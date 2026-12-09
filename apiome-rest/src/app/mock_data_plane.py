@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 __all__ = [
+    "activity_flush_loop",
     "ACTIVITY_FLUSH_SECONDS",
     "ActivityBuffer",
     "SpecCache",
@@ -208,3 +209,33 @@ def flush_activity(database: Any, buffer: Optional[ActivityBuffer] = None) -> in
         logger.warning("Failed to flush mock activity for %d instance(s): %s", len(batch), exc)
         target.restore(batch)
         return 0
+
+
+async def activity_flush_loop() -> None:
+    """Write this process's buffered mock request counts every few seconds (#7196).
+
+    Served requests are counted in memory so the data plane does not write a row per request; each
+    pass adds the counts in one ``UPDATE``. An idle pass (nothing served) touches neither a thread
+    nor the database. The buffer is this process's own, so the loop runs wherever HTTP is served
+    (``app.process_role.HTTP_BUFFER_TASKS``) and is not a scheduled job.
+    """
+    import asyncio
+
+    from .sweep_runtime import sweep_database, sweep_tick
+
+    sweep_db = sweep_database()
+    while True:
+        await asyncio.sleep(ACTIVITY_FLUSH_SECONDS)
+        if not len(activity_buffer):
+            continue
+        try:
+
+            def _flush() -> int:
+                with sweep_tick(sweep_db) as thread_db:
+                    return flush_activity(thread_db)
+
+            await asyncio.to_thread(_flush)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("mock activity flush")

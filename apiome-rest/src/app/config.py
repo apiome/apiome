@@ -105,12 +105,13 @@ class Settings(BaseSettings):
     # Process role (JOB-1.3, #7901). One image, four ways to start it:
     #   api        serves the REST API; starts no background sweep and runs no job handler.
     #   worker     drains the work queues (webhook delivery, repository scans, MCP discovery,
-    #              SDK regeneration, auto-exports); serves only health and metrics.
-    #   scheduler  runs the timed sweeps (refreshes, roll-ups, expiry, retention, lifecycle);
+    #              SDK regeneration, auto-exports) and runs the scheduled jobs (refreshes,
+    #              roll-ups, expiry, retention, lifecycle); serves only health and metrics.
+    #   scheduler  decides which schedules are due and enqueues a job for each; runs no handler;
     #              serves only health and metrics.
-    #   all        everything in one process — today's behaviour, for local development and
-    #              single-container installs (the default).
-    # Which sweep belongs to which role is ``app.process_role.SWEEP_ROLES``.
+    #   all        everything in one process, for local development and single-container
+    #              installs (the default).
+    # Which task belongs to which role is ``app.process_role.SWEEP_ROLES``.
     role: Literal["api", "worker", "scheduler", "all"] = Field(
         default="all",
         validation_alias=AliasChoices("APIOME_ROLE", "role"),
@@ -130,6 +131,123 @@ class Settings(BaseSettings):
         default=25.0,
         ge=0,
         validation_alias=AliasChoices("APIOME_SHUTDOWN_GRACE_SECONDS", "shutdown_grace_seconds"),
+    )
+
+    # Scheduler and scheduled jobs (JOB-1.4, #7902). Each timed sweep is a row of
+    # ``apiome.job_schedule`` plus a job kind (``app.scheduled_jobs``). The interval settings of
+    # the sweeps (``APIOME_REFRESH_MIN_INTERVAL`` and the others) are the **defaults** a row is
+    # created with on the scheduler's first start; after that the row is what counts.
+    #
+    # job_scheduler_poll_seconds      How often the active scheduler looks for due schedules.
+    # job_scheduler_standby_seconds   How often a standby scheduler asks for the leader lock.
+    # job_runner_poll_seconds         How often a worker looks for scheduled jobs to run.
+    # job_runner_concurrency          Most scheduled jobs one worker runs at once. Each holds a
+    #                                 database connection, so keep it well below DB_POOL_MAX_IN_USE.
+    job_scheduler_poll_seconds: float = Field(
+        default=2.0,
+        gt=0,
+        validation_alias=AliasChoices("APIOME_JOB_SCHEDULER_POLL_SECONDS", "job_scheduler_poll_seconds"),
+    )
+    job_scheduler_standby_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        validation_alias=AliasChoices("APIOME_JOB_SCHEDULER_STANDBY_SECONDS", "job_scheduler_standby_seconds"),
+    )
+    job_runner_poll_seconds: float = Field(
+        default=2.0,
+        gt=0,
+        validation_alias=AliasChoices("APIOME_JOB_RUNNER_POLL_SECONDS", "job_runner_poll_seconds"),
+    )
+    job_runner_concurrency: int = Field(
+        default=4,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices("APIOME_JOB_RUNNER_CONCURRENCY", "job_runner_concurrency"),
+    )
+    # Retention of the job table itself (``apiome.prune_finished_jobs``, JOB-1.2).
+    #
+    # job_retention_interval_seconds  Default interval of the ``retention_jobs`` schedule; 0 creates
+    #                                 it disabled.
+    # job_retention_hours             Finished jobs older than this move to ``apiome.job_history``.
+    # job_history_retention_days      History rows older than this are deleted.
+    # job_retention_batch_size        Jobs one statement moves; a run takes up to 20 batches.
+    job_retention_interval_seconds: int = Field(
+        default=900,
+        validation_alias=AliasChoices("APIOME_JOB_RETENTION_INTERVAL_SECONDS", "job_retention_interval_seconds"),
+    )
+    job_retention_hours: int = Field(
+        default=24,
+        ge=1,
+        validation_alias=AliasChoices("APIOME_JOB_RETENTION_HOURS", "job_retention_hours"),
+    )
+    job_history_retention_days: int = Field(
+        default=30,
+        ge=1,
+        validation_alias=AliasChoices("APIOME_JOB_HISTORY_RETENTION_DAYS", "job_history_retention_days"),
+    )
+    job_retention_batch_size: int = Field(
+        default=1000,
+        ge=1,
+        le=10000,
+        validation_alias=AliasChoices("APIOME_JOB_RETENTION_BATCH_SIZE", "job_retention_batch_size"),
+    )
+    # Retention purges (#7787): database purge functions that nothing called until JOB-1.4. Each
+    # is a daily scheduled job (``retention_<name>``). Days are clamped to at least 1 before the
+    # call, so no value can delete everything.
+    #
+    # retention_purge_interval_seconds  Default interval of every purge schedule (one day); 0
+    #                                   creates them disabled.
+    retention_purge_interval_seconds: int = Field(
+        default=86400,
+        validation_alias=AliasChoices(
+            "APIOME_RETENTION_PURGE_INTERVAL_SECONDS", "retention_purge_interval_seconds"
+        ),
+    )
+    verification_evidence_retention_days: int = Field(
+        default=365,
+        validation_alias=AliasChoices(
+            "APIOME_VERIFICATION_EVIDENCE_RETENTION_DAYS", "verification_evidence_retention_days"
+        ),
+    )
+    verification_target_audit_retention_days: int = Field(
+        default=365,
+        validation_alias=AliasChoices(
+            "APIOME_VERIFICATION_TARGET_AUDIT_RETENTION_DAYS", "verification_target_audit_retention_days"
+        ),
+    )
+    payload_analysis_retention_days: int = Field(
+        default=90,
+        validation_alias=AliasChoices("APIOME_PAYLOAD_ANALYSIS_RETENTION_DAYS", "payload_analysis_retention_days"),
+    )
+    conversion_evidence_snapshot_retention_days: int = Field(
+        default=90,
+        validation_alias=AliasChoices(
+            "APIOME_CONVERSION_EVIDENCE_SNAPSHOT_RETENTION_DAYS", "conversion_evidence_snapshot_retention_days"
+        ),
+    )
+    preservation_claim_retention_days: int = Field(
+        default=30,
+        validation_alias=AliasChoices(
+            "APIOME_PRESERVATION_CLAIM_RETENTION_DAYS", "preservation_claim_retention_days"
+        ),
+    )
+    provider_verification_report_retention_days: int = Field(
+        default=365,
+        validation_alias=AliasChoices(
+            "APIOME_PROVIDER_VERIFICATION_REPORT_RETENTION_DAYS", "provider_verification_report_retention_days"
+        ),
+    )
+    verification_schedule_run_retention_days: int = Field(
+        default=365,
+        validation_alias=AliasChoices(
+            "APIOME_VERIFICATION_SCHEDULE_RUN_RETENTION_DAYS", "verification_schedule_run_retention_days"
+        ),
+    )
+    security_probe_report_retention_days: int = Field(
+        default=365,
+        validation_alias=AliasChoices(
+            "APIOME_SECURITY_PROBE_REPORT_RETENTION_DAYS", "security_probe_report_retention_days"
+        ),
     )
 
     # Deployment environment. "production"/"prod" enables fail-closed checks (e.g. the JWT

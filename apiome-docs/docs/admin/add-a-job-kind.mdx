@@ -60,22 +60,54 @@ job, created = queue.enqueue(
 
 ### Periodic work
 
-Work that runs on a timetable is a schedule row as well as a kind: add a row to
-`apiome.job_schedule` in a database migration, with a stable **name**, either a `run_interval` or a
-`cron_expression` (UTC), and the first `next_run_at`. The scheduler enqueues one job per due slot,
-keyed by the schedule name and the slot, so a slot runs once even with two schedulers. See
-[Schedules](./background-jobs.mdx#schedules).
+Work that runs on a timetable is one entry in `SCHEDULED_JOBS` in `app/scheduled_jobs.py`. The
+entry names the schedule row, the job kind and the handler, and says where the default interval
+comes from:
+
+```python
+ScheduledJob(
+    "lint_waiver_expiry",            # the apiome.job_schedule row's name; never rename it
+    "sweep.lint_waiver_expiry",      # the job kind
+    _lint_waiver_expiry,             # the handler: takes a database handle, does one pass
+    _fixed(300),                     # default seconds between runs
+    "Notify lint waivers that expire soon",
+)
+```
+
+- **No migration.** The scheduler inserts the row the first time it runs and never changes a row
+  that exists, so an operator's interval survives upgrades. Use `_floor("<setting>", minimum)` or
+  `_raw("<setting>")` to read the default from a setting; with `_raw`, a setting of `0` creates the
+  row turned off.
+- **The handler does one pass and returns.** It is a plain function (it runs on a worker thread)
+  or an `async` one (it runs on the event loop). Return a count or a small dict of counts and it
+  becomes the job's result.
+- **One attempt.** A scheduled job that fails is not retried; the next slot runs the work again.
+  So the handler must pick up where a failed pass stopped.
+- **One job per slot, for the whole installation.** The job has no tenant; the handler chooses the
+  tenants and rows that are due. Work that should be shared fairly between tenants is a job per
+  tenant with its own kind — enqueue those from the handler.
+- **Lanes.** Jobs of one `lane` never run at the same time in one worker. A job is its own lane
+  unless you give it one; the daily purges share `retention`.
+
+The scheduler enqueues one job per due slot, keyed by the schedule name and the slot, so a slot
+runs once even with two schedulers. See [Schedules](./background-jobs.mdx#schedules) and the
+[table of scheduled jobs](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — add your job to
+that table in the same pull request.
 
 ### Which process runs it
 
 The worker runs handlers and the scheduler enqueues periodic work; the API process (role `api`)
-runs neither (see [Process roles](./operating-apiome.mdx#process-roles)). Until the job runner
-arrives, the existing sweeps still start from `app.main`'s startup, each through
-`start_sweep("<name>", …)`, and `app/process_role.py` lists the role that owns each name:
-`WORKER_SWEEPS` for a sweep that drains a queue, `SCHEDULER_SWEEPS` for one on a timer.
-`tests/test_process_role.py` fails when `app.main` starts a task that neither set names, or starts
-one with `asyncio.create_task` directly. Don't add a name to either set for new work: define a job
-kind.
+runs neither (see [Process roles](./operating-apiome.mdx#process-roles)). `app.main` starts no
+background work of its own: its startup calls `start_background_tasks()` (`app/background_tasks.py`),
+which starts what the process's role owns — for a worker the five queue loops
+(`app/worker_loops.py`) and the runner for scheduled jobs (`app/job_runner.py`), for a scheduler
+the scheduler loop (`app/job_scheduler.py`). `tests/test_process_role.py` fails when `app.main`
+defines a sweep or creates a task. Don't add a loop for new work: define a job kind, and a
+`ScheduledJob` if it is periodic.
+
+The runner for scheduled jobs is a small one: it polls, runs one job per lane, heartbeats and
+records the outcome. The full runner — wake-up by `NOTIFY`, time limits, child processes and
+per-tenant caps — replaces it in the next step of the job-handling work (#7903).
 
 ## 3. Write the handler
 

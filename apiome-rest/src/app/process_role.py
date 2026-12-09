@@ -1,23 +1,24 @@
-"""Which process role runs which background work (JOB-1.3, #7901).
+"""Which process role runs which background work (JOB-1.3, #7901; JOB-1.4, #7902).
 
 One image starts in one of four roles, chosen by ``APIOME_ROLE`` (``settings.role``) or by the
 first argument of ``python -m app``:
 
-* ``api`` — serves the REST API. Starts **no** background sweep and runs no job handler.
-* ``worker`` — drains the work queues: the sweeps whose job is to claim rows from an existing
-  queue table and do the work (:data:`WORKER_SWEEPS`). Serves only health and metrics.
-* ``scheduler`` — runs the timed sweeps that decide what is due, refresh, roll up, expire and
-  prune (:data:`SCHEDULER_SWEEPS`). Serves only health and metrics.
-* ``all`` — every sweep plus the REST API in one process: today's behaviour, for local development
-  and single-container installs.
+* ``api`` — serves the REST API. Starts **no** sweep, scheduler or job handler.
+* ``worker`` — does the work: the loops that drain an existing queue table
+  (:data:`WORKER_SWEEPS`, :mod:`app.worker_loops`) and the runner for scheduled jobs
+  (``job_runner``, :mod:`app.job_runner`). Serves only health and metrics.
+* ``scheduler`` — decides what is due and enqueues it (``job_scheduler``,
+  :mod:`app.job_scheduler`); it runs no handler. Serves only health and metrics.
+* ``all`` — every task plus the REST API in one process, for local development and
+  single-container installs.
 
-No sweep moved in this step: each still runs the code in ``app.main``'s startup, and
-:func:`start_sweep` decides whether this process starts it. JOB-1.4 (#7902) turns the scheduler's
-sweeps into schedule rows and JOB-1.5 (#7903) turns the worker's into job handlers.
+Since JOB-1.4 no sweep lives in ``app.main``: each timed sweep is a schedule row and a job kind
+(:mod:`app.scheduled_jobs`), and :mod:`app.background_tasks` starts this process's tasks through
+:func:`start_sweep`.
 
-One task is not a sweep: the mock data plane's activity flush writes the request counts *this
-process* buffered while serving mock requests (#7196), so it runs wherever HTTP is served
-(:data:`HTTP_BUFFER_TASKS`) and nowhere else.
+One task is not background work in that sense: the mock data plane's activity flush writes the
+request counts *this process* buffered while serving mock requests (#7196), so it runs wherever
+HTTP is served (:data:`HTTP_BUFFER_TASKS`) and nowhere else.
 
 The module also holds each role's default connection budget (:data:`ROLE_CONNECTION_BUDGETS`), so
 one of each role together uses no more database connections than one ``all`` process did.
@@ -40,9 +41,10 @@ __all__ = [
     "ROLES",
     "ROLE_CONNECTION_BUDGETS",
     "RoleBudget",
-    "SCHEDULER_SWEEPS",
+    "SCHEDULER_TASKS",
     "SWEEP_ROLES",
     "WORKER_SWEEPS",
+    "WORKER_TASKS",
     "apply_role_connection_budget",
     "current_role",
     "reset_started_tasks",
@@ -58,7 +60,7 @@ HTTP_ROLES: FrozenSet[str] = frozenset({"api", "all"})
 #: Roles that start no REST application, only the health and metrics port.
 BACKGROUND_ROLES: FrozenSet[str] = frozenset({"worker", "scheduler"})
 
-#: Sweeps that drain an existing queue table (claim rows, do the work): the worker's.
+#: Loops that drain an existing queue table (claim rows, do the work): the worker's.
 WORKER_SWEEPS: FrozenSet[str] = frozenset(
     {
         "webhook_delivery",
@@ -69,37 +71,20 @@ WORKER_SWEEPS: FrozenSet[str] = frozenset(
     }
 )
 
-#: Sweeps that run on a timer to refresh, roll up, expire or prune: the scheduler's.
-SCHEDULER_SWEEPS: FrozenSet[str] = frozenset(
-    {
-        "repository_refresh",
-        "url_import_refresh",
-        "repository_quality",
-        "mcp_health",
-        "catalog_refresh",
-        "mcp_catalog_digest",
-        "catalog_graph",
-        "usage_index",
-        "lint_waiver_expiry",
-        "verification_schedule",
-        "contract_automation",
-        "pact_remediation",
-        "pact_migration_sync",
-        "async_job_retention",
-        "document_lifecycle",
-        "repository_webhook_secret",
-        "repository_webhook_ip_range",
-        "agreement_lifecycle",
-    }
-)
+#: Everything the worker starts: the queue drains and the runner for scheduled jobs.
+WORKER_TASKS: FrozenSet[str] = WORKER_SWEEPS | frozenset({"job_runner"})
+
+#: Everything the scheduler starts: the loop that enqueues due schedules. The timed sweeps
+#: themselves are schedule rows and job kinds (``app.scheduled_jobs``), run by the worker.
+SCHEDULER_TASKS: FrozenSet[str] = frozenset({"job_scheduler"})
 
 #: Process-local write buffers flushed on a timer; they follow HTTP serving, not a background role.
 HTTP_BUFFER_TASKS: FrozenSet[str] = frozenset({"mock_activity_flush"})
 
-#: Owning role of each sweep, built from the two sets above.
+#: Owning role of each background task, built from the two sets above.
 SWEEP_ROLES: Dict[str, str] = {
-    **{name: "worker" for name in WORKER_SWEEPS},
-    **{name: "scheduler" for name in SCHEDULER_SWEEPS},
+    **{name: "worker" for name in WORKER_TASKS},
+    **{name: "scheduler" for name in SCHEDULER_TASKS},
 }
 
 
@@ -117,15 +102,17 @@ class RoleBudget:
     request_thread_pool_size: int
 
 
-#: Each role's defaults. ``api`` + ``worker`` + ``scheduler`` = 50 + 20 + 10 = 80 connections, what
+#: Each role's defaults. ``api`` + ``worker`` + ``scheduler`` = 50 + 25 + 5 = 80 connections, what
 #: one ``all`` process used before the split, so a deployment that adds the two roles next to its
-#: API keeps the same ``max_connections`` arithmetic. An explicit ``DB_POOL_MAX_IN_USE`` or
+#: API keeps the same ``max_connections`` arithmetic. The worker runs the queue drains and the
+#: scheduled jobs (JOB-1.4), so it has the larger share; the scheduler only reads the schedule
+#: table and enqueues, on one connection. An explicit ``DB_POOL_MAX_IN_USE`` or
 #: ``REQUEST_THREAD_POOL_SIZE`` on the service always wins.
 ROLE_CONNECTION_BUDGETS: Dict[str, RoleBudget] = {
     "all": RoleBudget(db_pool_max_in_use=80, request_thread_pool_size=40),
     "api": RoleBudget(db_pool_max_in_use=50, request_thread_pool_size=25),
-    "worker": RoleBudget(db_pool_max_in_use=20, request_thread_pool_size=10),
-    "scheduler": RoleBudget(db_pool_max_in_use=10, request_thread_pool_size=5),
+    "worker": RoleBudget(db_pool_max_in_use=25, request_thread_pool_size=12),
+    "scheduler": RoleBudget(db_pool_max_in_use=5, request_thread_pool_size=2),
 }
 
 _started: List[str] = []
@@ -174,8 +161,7 @@ def start_sweep(
 
     Args:
         name: The task's name (see :func:`runs_task`).
-        factory: Builds the task's coroutine, e.g. ``_webhook_delivery_sweep`` or a lambda that
-            passes its interval.
+        factory: Builds the task's coroutine, e.g. ``webhook_delivery_loop``.
         role: Override for :func:`current_role` (tests).
 
     Returns:

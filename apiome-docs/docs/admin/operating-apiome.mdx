@@ -20,8 +20,8 @@ beside it (`yarn dev` in development, its own image in production).
 | `migrate` | Applies the `apiome-db` migrations, then exits | — |
 | `seed` | Loads the development seed data, then exits (never in production; the command refuses a database that holds other users) | — |
 | `rest` | `apiome-rest`, the REST API (role `api`: it starts no background work) | `8000` (`APIOME_REST_HTTP_PORT`) |
-| `apiome-worker` | The `apiome-rest` image as a **worker**: delivers webhooks and runs repository scans, MCP discovery, SDK regeneration and auto-exports | — |
-| `apiome-scheduler` | The `apiome-rest` image as the **scheduler**: runs the timed sweeps (refreshes, roll-ups, expiry, retention) | — |
+| `apiome-worker` | The `apiome-rest` image as a **worker**: delivers webhooks, runs repository scans, MCP discovery, SDK regeneration and auto-exports, and runs the scheduled jobs (refreshes, roll-ups, expiry, retention) | — |
+| `apiome-scheduler` | The `apiome-rest` image as the **scheduler**: decides which scheduled jobs are due and queues them for the worker | — |
 | `mcp` | `apiome-mcp`, the MCP server | `8765` (`APIOME_MCP_HTTP_PORT`) |
 | `mock` | `apiome-mock`, the mock runtime | `8775` (`APIOME_MOCK_HTTP_PORT`) |
 | `minio` | S3-compatible object storage for the [document store](./document-store.mdx#the-bundled-minio-local-development); used only when `APIOME_DOCUMENT_STORE=s3` (never in production) | `9000`, console `9001` (`MINIO_API_PUBLISH_PORT`, `MINIO_CONSOLE_PUBLISH_PORT`) |
@@ -87,7 +87,7 @@ transaction still fails that request or that run of a job; the next one gets a n
 
 `DB_POOL_MAX_IN_USE` caps the connections one `apiome-rest` process can have in use at once,
 counting worker threads and background jobs together. Its default depends on the process's
-[role](#process-roles): `50` for `api`, `20` for `worker`, `10` for `scheduler` and `80` for `all`.
+[role](#process-roles): `50` for `api`, `25` for `worker`, `5` for `scheduler` and `80` for `all`.
 One of each of the three split roles adds up to `80`, what one process used before the split.
 Setting `DB_POOL_MAX_IN_USE` on a service overrides its role's default. A request that needs a connection past the
 cap fails at once with `503` and error type `database_busy`, instead of opening another connection.
@@ -101,7 +101,7 @@ superuser sessions need:
 browse site instances
 
 With the defaults, two API instances, two workers, one scheduler and one of each app need
-50 × 2 + 20 × 2 + 10 + 10 + 10 = 170 connections, which is more than PostgreSQL's default of `100`. Raise `max_connections` or lower
+50 × 2 + 25 × 2 + 5 + 10 + 10 = 175 connections, which is more than PostgreSQL's default of `100`. Raise `max_connections` or lower
 `DB_POOL_MAX_IN_USE`.
 
 Add the MCP server too: each `apiome-mcp` instance serving HTTP keeps two pools, up to
@@ -772,13 +772,15 @@ an address that clients can connect from directly, or they can choose their own 
 
 ## Background work
 
-Apiome's background work — its scheduled sweeps and the queues for deliveries, scans and runs —
+Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
-[Process roles](#process-roles)). Imports, exports, lints and conversions that a request starts
-still run in the API process for now. RC10 moves all of it under one
-[job contract](./background-jobs.mdx) — one set of states, one claim, a lease that returns the work
-of a stopped process to the queue, and retries with back-off. The contract page lists how each of
-today's queues moves over.
+[Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
+the work. Imports, exports, lints and conversions that a request starts still run in the API
+process for now. RC10 moves all of it under one [job contract](./background-jobs.mdx) — one set of
+states, one claim, a lease that returns the work of a stopped process to the queue, and retries
+with back-off. The contract page lists [every scheduled job and worker
+loop](./background-jobs.mdx#scheduled-jobs-and-worker-loops) and how each of today's queues moves
+over.
 
 ### Process roles
 
@@ -787,9 +789,9 @@ The `apiome-rest` image starts in one of four roles. `APIOME_ROLE` picks it, or 
 
 | Role | Start it with | Runs | Serves |
 | --- | --- | --- | --- |
-| `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background sweep | The REST API on `8000` |
-| `worker` | `python -m app worker` | The sweeps that drain a queue: webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports | Health and metrics on `8001` only |
-| `scheduler` | `python -m app scheduler` | The timed sweeps: repository and URL-import refresh, repository quality, MCP uptime checks, catalog refresh, catalog digests, catalog graph, usage roll-up, lint-waiver expiry, verification schedules, contract automation, pact remediation, pact migration sync, retention, document lifecycle, webhook secret rotation, webhook IP ranges, agreement lifecycle | Health and metrics on `8001` only |
+| `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background work | The REST API on `8000` |
+| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops): refreshes, roll-ups, expiry, retention, lifecycle | Health and metrics on `8001` only |
+| `scheduler` | `python -m app scheduler` | No work of its own: it finds the schedules that are due and queues one job for each | Health and metrics on `8001` only |
 | `all` | The image's default command with `APIOME_ROLE` unset | Everything | The REST API on `8000` |
 
 `all` is the default, for local development and an install that runs a single container. The
@@ -801,8 +803,15 @@ request counts of the mocks it served to the database every five seconds. Only t
 those counts.
 
 You can run more than one worker. Every queue the worker drains is claimed with
-`FOR UPDATE SKIP LOCKED`, so two workers never take the same row. Run one scheduler: its sweeps
-used to run on every API instance, so a second one does no harm, but it does the timed work twice.
+`FOR UPDATE SKIP LOCKED`, so two workers never take the same row or the same job.
+
+You can run more than one scheduler too. **One scheduler is active at a time**: it holds a
+database lock for as long as its connection lives. The others are standbys that ask for the lock
+every `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) and take over when the active one stops
+or loses its connection. `/metrics` says which one is active (`scheduler.leader`).
+
+Run at least one of each. A scheduler without a worker queues jobs that nobody runs, and a worker
+without a scheduler runs its five queue loops but no scheduled job.
 
 Workers and the scheduler talk only to PostgreSQL and object storage. They publish no port, and no
 service calls them over REST. Each one serves these on `APIOME_ROLE_HEALTH_PORT` (default `8001`)
@@ -813,7 +822,7 @@ inside the network, for health checks:
 | `/livez` | `200` while the process is up; never touches the database |
 | `/readyz` | `200` when the database answers, `503` when it does not |
 | `/health` | Like `/readyz`, plus the toolchain and document store, as on the API |
-| `/metrics` | JSON: the role, uptime, the background tasks it started, the ticks running now and its `DB_POOL_MAX_IN_USE` |
+| `/metrics` | JSON: the role, uptime, the background tasks it started, the ticks running now and its `DB_POOL_MAX_IN_USE`. A scheduler adds `scheduler` (`leader`, when it last looked, how many jobs it queued and how many slots it skipped); a worker adds `runner` (the scheduled jobs running now, and how many succeeded and failed) |
 
 Check what a role started:
 
@@ -824,30 +833,127 @@ docker compose exec apiome-worker python -c "import urllib.request;print(urllib.
 The startup log says the same:
 
 ```text
-process role: worker (DB_POOL_MAX_IN_USE=20)
-background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, sdk_regen, export_auto
+process role: worker (DB_POOL_MAX_IN_USE=25)
+background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, sdk_regen, export_auto, job_runner
 ```
+
+A scheduler logs `job scheduler: active` when it takes the lock, and `job scheduler: standby` while
+another one holds it.
+
+#### Scheduled jobs
+
+Each scheduled job is a row of the `apiome.job_schedule` table: a name, an interval, the next run
+and whether it is on. The scheduler creates the rows it does not find the first time it runs, with
+the interval from the job's setting (for example `APIOME_REFRESH_MIN_INTERVAL`). **After that the
+row is what counts**: changing the setting later does not change a row that exists. The
+[table of scheduled jobs](./background-jobs.mdx#scheduled-jobs-and-worker-loops) lists every name,
+its default interval and its setting.
+
+List the schedules:
+
+```sql
+SELECT name, run_interval, enabled, last_run_at, next_run_at
+FROM apiome.job_schedule
+ORDER BY name;
+```
+
+Change an interval, turn a schedule off, or run one now:
+
+```sql
+UPDATE apiome.job_schedule SET run_interval = interval '10 minutes' WHERE name = 'usage_index';
+UPDATE apiome.job_schedule SET enabled = false WHERE name = 'mcp_catalog_digest';
+UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'retention_jobs';
+```
+
+The scheduler picks a change up on its next look, within `APIOME_JOB_SCHEDULER_POLL_SECONDS`. Four
+jobs also stay off while their interval setting is `0`, whatever the row says: catalog refresh
+(`APIOME_CATALOG_REFRESH_TICK`), the usage roll-up (`APIOME_USAGE_SWEEP_INTERVAL_SECONDS`), the
+document lifecycle (`APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS`) and the agreement lifecycle
+(`APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`).
+
+See what ran:
+
+```sql
+SELECT kind, state, started_at, finished_at, last_error, result
+FROM apiome.job
+ORDER BY created_at DESC
+LIMIT 20;
+```
+
+**When a run is late or slow.** Every schedule follows the same rule. After the scheduler was down,
+a schedule runs **once**, then again one interval later — not once for every run it missed. A run
+that comes due while the schedule's previous job is still waiting or running is **skipped**, so a
+slow job or a stopped worker never builds a backlog. A scheduled job gets one attempt: if it fails,
+or its worker stops in the middle, the job ends as `failed` and the next run is the retry.
+
+A worker runs at most `APIOME_JOB_RUNNER_CONCURRENCY` scheduled jobs at once (default `4`), each on
+its own database connection. A worker that starts with every schedule due works through them in
+turn.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_JOB_SCHEDULER_POLL_SECONDS` | `2` | How often the active scheduler looks for due schedules |
+| `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` | `5` | How often a standby scheduler asks for the lock |
+| `APIOME_JOB_RUNNER_POLL_SECONDS` | `2` | How often a worker looks for scheduled jobs to run |
+| `APIOME_JOB_RUNNER_CONCURRENCY` | `4` | Scheduled jobs one worker runs at once |
+
+#### Retention jobs
+
+Ten of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of `apiome.job`
+into `apiome.job_history` and prunes old history; the other nine each call one of the database's
+purge functions once a day. Until RC10 nothing called those nine, so their tables only grew.
+
+:::caution The first run deletes what has built up
+A day after the scheduler first starts on this release, each purge deletes every row older than its
+retention — everything those tables have kept since they were created. To keep more, raise the
+setting **before** you upgrade. To hold a purge back, turn its schedule off
+(`UPDATE apiome.job_schedule SET enabled = false WHERE name = 'retention_verification_evidence'`),
+or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all nine turned
+off.
+:::
+
+| Schedule | Deletes | Setting | Default |
+| --- | --- | --- | --- |
+| `retention_jobs` | Finished jobs, into the job history; then old history | `APIOME_JOB_RETENTION_HOURS`, `APIOME_JOB_HISTORY_RETENTION_DAYS` | `24` hours, `30` days |
+| `retention_verification_evidence` | Verification runs with their operations and assertions | `APIOME_VERIFICATION_EVIDENCE_RETENTION_DAYS` | `365` days |
+| `retention_verification_target_audit` | Verification-target audit entries | `APIOME_VERIFICATION_TARGET_AUDIT_RETENTION_DAYS` | `365` days |
+| `retention_payload_analysis` | Payload analyses a newer one replaced, or of a deleted revision | `APIOME_PAYLOAD_ANALYSIS_RETENTION_DAYS` | `90` days |
+| `retention_conversion_evidence_snapshots` | Conversion evidence snapshots nothing refers to | `APIOME_CONVERSION_EVIDENCE_SNAPSHOT_RETENTION_DAYS` | `90` days |
+| `retention_preservation_claims` | Preservation claims removed that long ago | `APIOME_PRESERVATION_CLAIM_RETENTION_DAYS` | `30` days |
+| `retention_mock_capture_exchanges` | Captured mock traffic past its own expiry | — | — |
+| `retention_provider_verification_reports` | Provider verification reports | `APIOME_PROVIDER_VERIFICATION_REPORT_RETENTION_DAYS` | `365` days |
+| `retention_verification_schedule_runs` | Verification schedule runs | `APIOME_VERIFICATION_SCHEDULE_RUN_RETENTION_DAYS` | `365` days |
+| `retention_security_probe_reports` | Security probe reports | `APIOME_SECURITY_PROBE_REPORT_RETENTION_DAYS` | `365` days |
+
+A retention of `0` or less counts as `1` day, so no value deletes everything. The nine purges run
+one after another, never side by side. `APIOME_JOB_RETENTION_INTERVAL_SECONDS` (default `900`) and
+`APIOME_RETENTION_PURGE_INTERVAL_SECONDS` (default `86400`) are the default intervals of their
+schedules.
 
 #### Stopping a worker or the scheduler
 
-On `SIGTERM` (`docker compose stop`, a deploy) a process stops starting new sweep ticks and waits
-up to `APIOME_SHUTDOWN_GRACE_SECONDS` (default `25`) for the ticks already running to finish.
-Then it closes its database connections. A tick still running at that point loses its connection
-and its transaction rolls back. The rows it had claimed are handed out again on a later tick, by
-`SKIP LOCKED` or by the queue's lease. Keep the setting below the orchestrator's stop timeout: the
-Compose files set `stop_grace_period: 30s`.
+On `SIGTERM` (`docker compose stop`, a deploy) a worker stops taking new work and waits up to
+`APIOME_SHUTDOWN_GRACE_SECONDS` (default `25`) for the jobs and queue passes already running to
+finish. Then it closes its database connections. A scheduled job still running at that point is
+handed back to the queue and runs again on another worker; a queue pass loses its connection, its
+transaction rolls back, and the rows it had claimed are handed out again by `SKIP LOCKED` or by
+the queue's lease. Keep the setting below the orchestrator's stop timeout: the Compose files set
+`stop_grace_period: 30s`.
+
+A scheduler that stops gives up its lock at once, so a standby takes over on its next try. If the
+only scheduler is down, nothing new is queued until one is back; each schedule then runs once.
 
 | Setting | Default | Means |
 | --- | --- | --- |
 | `APIOME_ROLE` | `all` | `api`, `worker`, `scheduler` or `all` |
 | `APIOME_REST_ROLE` | `api` | Compose only: the role of the `rest` service |
 | `APIOME_ROLE_HEALTH_PORT` | `8001` | Port of the worker's and scheduler's health and metrics |
-| `APIOME_SHUTDOWN_GRACE_SECONDS` | `25` | Seconds shutdown waits for running ticks |
+| `APIOME_SHUTDOWN_GRACE_SECONDS` | `25` | Seconds shutdown waits for running jobs and queue passes |
 
 The database already holds the shared job table (`apiome.job`), the scheduler's table
 (`apiome.job_schedule`) and the history of finished jobs (`apiome.job_history`), from migration
-`V496`. Nothing writes to them until the worker and scheduler roles arrive. Inserting jobs sends a
-`NOTIFY` on the `apiome_jobs` channel.
+`V496`. The scheduler writes the schedules and queues the scheduled jobs; the worker runs them.
+Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel.
 
 ## Runbooks
 

@@ -158,13 +158,13 @@ The same code starts in one of four roles — `python -m app [api|worker|schedul
 `APIOME_ROLE`:
 
 ```bash
-PYTHONPATH=src python -m app            # all: the API plus every background sweep (default)
-PYTHONPATH=src python -m app api        # the API only, no background sweep
-PYTHONPATH=src python -m app worker     # queue drains; /livez /readyz /health /metrics on :8001
-PYTHONPATH=src python -m app scheduler  # timed sweeps; health and metrics on :8001
+PYTHONPATH=src python -m app            # all: the API plus all background work (default)
+PYTHONPATH=src python -m app api        # the API only, no background work
+PYTHONPATH=src python -m app worker     # queue drains + scheduled jobs; /livez /readyz /health /metrics on :8001
+PYTHONPATH=src python -m app scheduler  # queues the due scheduled jobs; health and metrics on :8001
 ```
 
-`app/process_role.py` assigns each sweep to `worker` or `scheduler` and holds each role's default
+`app/process_role.py` assigns each background task to `worker` or `scheduler` and holds each role's default
 `DB_POOL_MAX_IN_USE`; `app/role_runner.py` serves the background roles' health port. See
 **Operating Apiome → Process roles** in the docs.
 

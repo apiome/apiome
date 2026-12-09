@@ -43,8 +43,12 @@ The production stack is the base [`docker-compose.yml`](../../docker-compose.yml
 
 `rest` runs as role `api`: it answers requests and starts no background sweep. The same image runs
 twice more without a published port — `apiome-worker` (`python -m app worker`) drains the work
-queues and `apiome-scheduler` (`python -m app scheduler`) runs the timed sweeps (JOB-1.3, #7901).
-Run all three; with `rest` alone nothing delivers webhooks or refreshes repositories. For one
+queues and runs the scheduled jobs, and `apiome-scheduler` (`python -m app scheduler`) decides which
+scheduled jobs are due and queues them (JOB-1.3, #7901; JOB-1.4, #7902). Run all three; with `rest`
+alone nothing delivers webhooks or refreshes repositories, and a scheduler without a worker queues
+jobs that nobody runs. Schedules live in `apiome.job_schedule` (created on the scheduler's first
+start); the nine daily retention purges first run a day after that — see **Operating Apiome →
+Retention jobs** before upgrading if those tables must keep more than the defaults. For one
 container, set `APIOME_REST_ROLE=all` and leave the other two stopped.
 
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by
