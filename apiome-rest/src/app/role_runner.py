@@ -10,7 +10,8 @@ self-check, document store — and serves only a small health and metrics app on
   the API serves.
 * ``GET /metrics`` — the role, uptime, the background tasks it started and the ticks at work now;
   a scheduler adds whether it is the active one (``scheduler.leader``) and what it enqueued, a
-  worker the scheduled jobs it is running and has finished (``runner``).
+  worker the jobs it is running and has finished, its pools and whether its wake-up connection
+  is listening (``runner``).
 
 The health app's lifespan wraps :func:`app.main.startup_event` and :func:`app.main.shutdown_event`,
 so on ``SIGTERM`` uvicorn stops the health port, the sweep loops are cancelled, ticks already at

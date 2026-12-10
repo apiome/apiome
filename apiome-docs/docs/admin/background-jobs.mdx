@@ -75,7 +75,8 @@ background work) and then by **age** (`retry_at`, then `created_at`).
 
 **Fairness is per tenant.** One claim takes at most a set number of jobs of one tenant, and skips the
 tenants the worker is already running its share of — the same per-key bound as today's sweep worker
-pool (`sweep_worker_pool.drain_keyed`). One tenant's backlog therefore never holds up the others.
+pool (`sweep_worker_pool.drain_keyed`). One tenant's backlog therefore never holds up the others;
+[Pools and fairness](#pools-and-fairness) gives the bound.
 
 ### Lease and heartbeat
 
@@ -147,7 +148,7 @@ The notification comes from a statement trigger on the job table (`trg_job_notif
 of many jobs sends **one notification per kind**, not one per row. An enqueue that finds its
 idempotency key already taken inserts nothing and sends nothing. A job that becomes due later — a
 retry after its back-off, or a lease that expired — sends nothing either: the periodic scan picks
-it up.
+it up. The scan runs every `APIOME_JOB_RUNNER_POLL_SECONDS` (default `5`).
 
 ### Schedules
 
@@ -333,15 +334,103 @@ Any number of workers share these queues: every claim is `FOR UPDATE SKIP LOCKED
 | --- | --- | --- |
 | `_mock_activity_flush_sweep` | `mock_activity_flush`, started where HTTP is served (roles `api` and `all`) when the mock server is on | It writes the request counts the serving process buffered in memory; no other process has them |
 
-### The runner for scheduled jobs
+## The runner
 
-The worker's runner (`app.job_runner`) is small on purpose. It polls every
-`APIOME_JOB_RUNNER_POLL_SECONDS`, claims the due scheduled jobs, runs at most
-`APIOME_JOB_RUNNER_CONCURRENCY` at once and one per **lane** (a job is its own lane; the daily
-purges share one), heartbeats each lease three times per lease, and records `succeeded` or
-`failed`. On shutdown it lets running jobs finish for the grace period and hands the rest back.
-The full runner — wake-up by `NOTIFY`, per-kind time limits, child processes for heavy work and
-per-tenant caps — replaces it in the next step (#7903).
+The worker's runner (`app.job_runner`) is the one place jobs are executed. It claims jobs under
+the contract above and calls each kind's **handler**. A handler does the work and returns; the
+runner does everything else: it extends the lease, enforces the kind's limits, records the outcome
+and hands work back when the worker stops. Until each engine moves onto the queue
+(see [the table below](#how-todays-queues-map-onto-the-contract)) the handlers it has are the
+[scheduled jobs](#scheduled-jobs).
+
+### How a handler runs
+
+Each kind registers a handler with a **mode** (`app.job_handlers`):
+
+| Mode | Runs | For | At a limit or a cancel request |
+| --- | --- | --- | --- |
+| `thread` | A plain function on a worker thread | Work that mostly waits on the database — every scheduled job that is not `async` | Cannot be stopped; see below |
+| `async` | A coroutine on the worker's event loop | I/O work: webhook delivery, discovery, probes. Many run side by side | Cancelled |
+| `process` | A function in a child process of its own | CPU-heavy work: parse, convert, lint, export | Killed |
+
+A `process` kind gets **one child per job**, a fresh interpreter. One large document therefore
+cannot stall the worker's other jobs, and the runner can stop the work for real. The child opens
+its own database connections if it needs any. A child whose worker disappears exits by itself.
+
+### Heartbeat, cancel and lost leases
+
+The runner heartbeats every lease **three times per lease**. The heartbeat also brings back two
+things:
+
+- **A cancel request.** An `async` handler is cancelled and a child process is killed; a `thread`
+  handler sees `cancel_requested` at its next safe point. The job ends as `cancelled`.
+- **A lost lease.** Another worker holds the job now. The handler is stopped where its mode
+  allows, and nothing more is written for this attempt.
+
+### Time limit and memory guard
+
+A kind can set a **time limit** per attempt and, for a `process` kind, a **memory limit**:
+
+- At the time limit an `async` handler is cancelled and a child process is killed.
+- The runner reads each child's resident memory once a second. A child over its kind's limit is
+  killed.
+- A **thread cannot be stopped**. At its time limit the outcome is recorded and the heartbeat
+  stops, but the job's slot — and its lane — stay taken until the function returns, so a worker
+  never runs more than its pools allow. Scheduled jobs have no time limit.
+
+What happens to the job is the kind's choice (`on_limit`): `retry` (the default) sends it back to
+the queue with the kind's back-off, within its attempts; `fail` ends it as `failed`. `last_error`
+says which limit it was: `time limit of 300 s exceeded`, or
+`memory limit of 512 MiB exceeded (the job used 530 MiB)`.
+
+### Pools and fairness
+
+A worker shares its capacity between kinds with **pools**. A pool is a set of kinds with a number
+of **slots**; a job takes one slot of its kind's pool while it runs. Heavy exports in one pool
+cannot use up the slots webhook deliveries need in another.
+
+| Pool | Kinds | Slots | One tenant holds at most |
+| --- | --- | --- | --- |
+| `scheduled` | `sweep.*`, `retention.*` | `APIOME_JOB_RUNNER_CONCURRENCY` (4) | No cap — scheduled jobs have no tenant |
+| `default` | Every other kind | `APIOME_JOB_POOL_DEFAULT_SIZE` (4) | `APIOME_JOB_POOL_DEFAULT_PER_TENANT` (2) |
+
+`APIOME_JOB_POOLS` adds pools or changes these two, and `APIOME_JOB_WORKER_POOLS` makes a worker run
+only some of them — see [Worker pools](./operating-apiome.mdx#worker-pools). A kind belongs to the
+first pool whose pattern matches it.
+
+Three caps apply inside a pool:
+
+- **Per kind.** A handler's `max_running` is the most jobs of that kind one worker runs at once,
+  across all tenants.
+- **Per lane.** Kinds that share a lane run one at a time. Each scheduled job is its own lane; the
+  daily purges share one.
+- **Per tenant.** One tenant holds at most the pool's `per_tenant` slots in one worker. A tenant at
+  its share is left out of the claim, so its backlog is not even looked at.
+
+**The bound.** While `per_tenant` is below the pool's size, a slot is always open to other tenants.
+Another tenant's job is then claimed at the worker's next wake-up — at once when the notification
+arrives, and at the latest one scan (`APIOME_JOB_RUNNER_POLL_SECONDS`, 5 seconds) after it was
+queued — however many jobs the first tenant has waiting. The caps count per worker: with three
+workers a tenant can hold three times its share.
+
+### When a worker stops or dies
+
+On `SIGTERM` the runner claims nothing more and lets running jobs finish for
+`APIOME_SHUTDOWN_GRACE_SECONDS`. What is still running then is stopped — `async` handlers
+cancelled, children killed — and handed back to the queue; the attempt is not counted.
+
+A worker that is killed hands nothing back. Its jobs keep their lease until it runs out; then the
+[stuck-job rule](#lease-and-heartbeat) puts them back in the queue and another worker runs them.
+Every worker applies that rule on each scan, and so does the scheduler, so recovery takes one
+lease plus one scan at most.
+
+### Logs and metrics
+
+Every log line of a job carries `job_id`, `kind`, `tenant_id` and `attempt` — the runner's own
+lines, the lines a handler logs, and the lines of a child process. A worker's `/metrics` reports
+each pool's slots in use and how many jobs succeeded, failed, were cancelled, hit a time limit,
+were killed for memory or were handed back; see
+[Process roles](./operating-apiome.mdx#process-roles).
 
 ## How today's queues map onto the contract
 

@@ -140,9 +140,12 @@ class Settings(BaseSettings):
     #
     # job_scheduler_poll_seconds      How often the active scheduler looks for due schedules.
     # job_scheduler_standby_seconds   How often a standby scheduler asks for the leader lock.
-    # job_runner_poll_seconds         How often a worker looks for scheduled jobs to run.
-    # job_runner_concurrency          Most scheduled jobs one worker runs at once. Each holds a
-    #                                 database connection, so keep it well below DB_POOL_MAX_IN_USE.
+    # job_runner_poll_seconds         The worker's slow scan: how often it looks for due jobs when
+    #                                 no notification woke it (retries coming due, a lost
+    #                                 notification) and applies the stuck-job rule.
+    # job_runner_concurrency          Slots of the ``scheduled`` pool: most scheduled jobs one
+    #                                 worker runs at once. Each holds a database connection, so
+    #                                 keep the pools' total well below DB_POOL_MAX_IN_USE.
     job_scheduler_poll_seconds: float = Field(
         default=2.0,
         gt=0,
@@ -154,7 +157,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_JOB_SCHEDULER_STANDBY_SECONDS", "job_scheduler_standby_seconds"),
     )
     job_runner_poll_seconds: float = Field(
-        default=2.0,
+        default=5.0,
         gt=0,
         validation_alias=AliasChoices("APIOME_JOB_RUNNER_POLL_SECONDS", "job_runner_poll_seconds"),
     )
@@ -163,6 +166,42 @@ class Settings(BaseSettings):
         ge=1,
         le=64,
         validation_alias=AliasChoices("APIOME_JOB_RUNNER_CONCURRENCY", "job_runner_concurrency"),
+    )
+    # The job runner (JOB-1.5, #7903): worker pools, wake-up and child processes
+    # (``app.job_pools``, ``app.job_listener``, ``app.job_child``).
+    #
+    # job_pools                    JSON object of pool name to {"kinds": [...], "size": n,
+    #                              "per_tenant": n|null}. Adds pools, or changes ``scheduled`` and
+    #                              ``default``. Empty: only those two.
+    # job_worker_pools             Comma-separated pool names this worker runs. Empty: every pool.
+    # job_pool_default_size        Slots of the ``default`` pool (every kind no other pool names).
+    # job_pool_default_per_tenant  Most of those slots one tenant holds in one worker. Keep it
+    #                              below the size, so a slot is always open to other tenants.
+    # job_listen                   Wake up on the database's notification of a queued job. Off:
+    #                              the worker finds jobs by the slow scan alone.
+    # job_child_kill_grace_seconds Seconds a job's child process gets between SIGTERM and SIGKILL.
+    job_pools: str = Field(default="", validation_alias=AliasChoices("APIOME_JOB_POOLS", "job_pools"))
+    job_worker_pools: str = Field(
+        default="", validation_alias=AliasChoices("APIOME_JOB_WORKER_POOLS", "job_worker_pools")
+    )
+    job_pool_default_size: int = Field(
+        default=4,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices("APIOME_JOB_POOL_DEFAULT_SIZE", "job_pool_default_size"),
+    )
+    job_pool_default_per_tenant: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices("APIOME_JOB_POOL_DEFAULT_PER_TENANT", "job_pool_default_per_tenant"),
+    )
+    job_listen: bool = Field(default=True, validation_alias=AliasChoices("APIOME_JOB_LISTEN", "job_listen"))
+    job_child_kill_grace_seconds: float = Field(
+        default=5.0,
+        ge=0,
+        le=300,
+        validation_alias=AliasChoices("APIOME_JOB_CHILD_KILL_GRACE_SECONDS", "job_child_kill_grace_seconds"),
     )
     # Retention of the job table itself (``apiome.prune_finished_jobs``, JOB-1.2).
     #

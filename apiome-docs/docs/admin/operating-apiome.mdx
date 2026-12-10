@@ -790,7 +790,7 @@ The `apiome-rest` image starts in one of four roles. `APIOME_ROLE` picks it, or 
 | Role | Start it with | Runs | Serves |
 | --- | --- | --- | --- |
 | `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background work | The REST API on `8000` |
-| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops): refreshes, roll-ups, expiry, retention, lifecycle | Health and metrics on `8001` only |
+| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops): refreshes, roll-ups, expiry, retention, lifecycle | Health and metrics on `8001` only |
 | `scheduler` | `python -m app scheduler` | No work of its own: it finds the schedules that are due and queues one job for each | Health and metrics on `8001` only |
 | `all` | The image's default command with `APIOME_ROLE` unset | Everything | The REST API on `8000` |
 
@@ -822,7 +822,7 @@ inside the network, for health checks:
 | `/livez` | `200` while the process is up; never touches the database |
 | `/readyz` | `200` when the database answers, `503` when it does not |
 | `/health` | Like `/readyz`, plus the toolchain and document store, as on the API |
-| `/metrics` | JSON: the role, uptime, the background tasks it started, the ticks running now and its `DB_POOL_MAX_IN_USE`. A scheduler adds `scheduler` (`leader`, when it last looked, how many jobs it queued and how many slots it skipped); a worker adds `runner` (the scheduled jobs running now, and how many succeeded and failed) |
+| `/metrics` | JSON: the role, uptime, the background tasks it started, the ticks running now and its `DB_POOL_MAX_IN_USE`. A scheduler adds `scheduler` (`leader`, when it last looked, how many jobs it queued and how many slots it skipped); a worker adds `runner` (see [The job runner](#the-job-runner)) |
 
 Check what a role started:
 
@@ -894,8 +894,110 @@ turn.
 | --- | --- | --- |
 | `APIOME_JOB_SCHEDULER_POLL_SECONDS` | `2` | How often the active scheduler looks for due schedules |
 | `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` | `5` | How often a standby scheduler asks for the lock |
-| `APIOME_JOB_RUNNER_POLL_SECONDS` | `2` | How often a worker looks for scheduled jobs to run |
-| `APIOME_JOB_RUNNER_CONCURRENCY` | `4` | Scheduled jobs one worker runs at once |
+
+#### The job runner
+
+Each worker has one **job runner**. It claims jobs from the shared job table and runs them: today
+the scheduled jobs, and each engine's work as it moves onto the queue. The
+[job contract page](./background-jobs.mdx#the-runner) describes how it works; this section is what
+you set and what you watch.
+
+**It wakes up when a job is queued.** The worker keeps one database connection listening for the
+job table's notification, so a new job starts at once. That connection is one more than
+`DB_POOL_MAX_IN_USE`. Every `APIOME_JOB_RUNNER_POLL_SECONDS` the runner also scans the table: that
+finds retries that came due, and it puts jobs whose worker died back in the queue. If the listening
+connection drops, the worker logs `job listener: connection lost`, keeps working from the scan and
+reconnects by itself.
+
+**A worker that dies loses no job.** Its jobs keep their lease (60 seconds unless the kind says
+otherwise). When the lease runs out, another worker's next scan puts the job back and runs it. A
+scheduled job has one attempt, so it ends as `failed` with `lease expired` instead, and its next
+run is the retry.
+
+**A worker that is stopped hands its jobs back.** On `SIGTERM` it takes no new job, lets running
+ones finish for `APIOME_SHUTDOWN_GRACE_SECONDS` (default `25`) and returns the rest to the queue.
+Keep the orchestrator's stop timeout above that value.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_JOB_RUNNER_POLL_SECONDS` | `5` | How often a worker scans for due jobs and expired leases. Was `2` before the worker listened for new jobs |
+| `APIOME_JOB_RUNNER_CONCURRENCY` | `4` | Slots of the `scheduled` pool: scheduled jobs one worker runs at once |
+| `APIOME_JOB_POOL_DEFAULT_SIZE` | `4` | Slots of the `default` pool: jobs of every other kind one worker runs at once |
+| `APIOME_JOB_POOL_DEFAULT_PER_TENANT` | `2` | Most `default` slots one tenant holds in one worker. Keep it below the size |
+| `APIOME_JOB_POOLS` | empty | More pools, or changes to the two above; see [Worker pools](#worker-pools) |
+| `APIOME_JOB_WORKER_POOLS` | empty | The pools this worker runs, comma-separated. Empty runs every pool |
+| `APIOME_JOB_LISTEN` | `true` | `false` turns the listening connection off; the worker then finds jobs by the scan alone |
+| `APIOME_JOB_CHILD_KILL_GRACE_SECONDS` | `5` | Seconds a job's child process gets to exit before it is killed outright |
+
+A worker's `/metrics` has a `runner` object:
+
+| Field | Means |
+| --- | --- |
+| `running` | The kinds of the jobs running now |
+| `pools` | For each pool this worker runs: `size` and `running` |
+| `listening` | `true` while the listening connection is up |
+| `succeeded_total`, `failed_total`, `cancelled_total` | Jobs ended since the worker started. A failed attempt that will be retried counts as failed |
+| `timed_out_total` | Jobs stopped at their time limit |
+| `memory_killed_total` | Jobs whose child process was killed for using too much memory |
+| `released_total` | Jobs handed back to the queue unrun: over a cap when claimed, or at shutdown |
+
+A pool whose `running` stays at its `size` is full: give it more slots or run another worker.
+
+**Job logs.** Every log line of a job carries `job_id`, `kind`, `tenant_id` and `attempt`, so you
+can follow one job, or one tenant's jobs, across workers:
+
+```json
+{"event": "job succeeded in 0.412 s", "job_id": "8a214077-9e53-4ea0-a2c1-33ce89fc3bcb", "kind": "sweep.usage_index", "tenant_id": null, "attempt": 1, "level": "info", "logger": "app.job_runner"}
+```
+
+A job that ends logs `job succeeded`, `job cancelled`, `job attempt failed` or `job stopped` (at a
+time or memory limit, with the limit in the message).
+
+#### Worker pools
+
+A worker shares its capacity between kinds of jobs with **pools**. Each pool has a number of
+**slots**, and a job takes one slot of its kind's pool while it runs. Two pools always exist:
+`scheduled` for the scheduled jobs, and `default` for every other kind.
+
+Add a pool when one kind of work should not crowd out the rest. `APIOME_JOB_POOLS` is a JSON object
+of pool name to its kinds (patterns over the kind's name), its slots and the most slots one tenant
+may hold:
+
+```bash
+APIOME_JOB_POOLS={"heavy": {"kinds": ["export.*", "import.*"], "size": 2, "per_tenant": 1}}
+```
+
+- A kind runs in the first pool that matches it: the pools you name, in the order written, then
+  `scheduled`, then `default`.
+- `per_tenant` may be `null` for no tenant cap. Jobs without a tenant are never held to it.
+- Name `scheduled` or `default` to change their slots or tenant cap; leave `kinds` out to keep
+  theirs.
+
+**One tenant cannot hold up the others.** A tenant holds at most `per_tenant` of a pool's slots in
+one worker. While that is below the pool's `size`, another tenant's job starts as soon as it is
+queued — at the latest one scan later — however long the first tenant's backlog is.
+
+To give heavy work its own worker, run two worker services and name the pools each one runs:
+
+```bash
+# apiome-worker: everything except heavy exports and imports
+APIOME_JOB_WORKER_POOLS=scheduled,default
+# apiome-worker-heavy: only those
+APIOME_JOB_WORKER_POOLS=heavy
+```
+
+Set the same `APIOME_JOB_POOLS` on every worker, so they agree which kinds are `heavy`. Make sure
+every pool is run by at least one worker: jobs of a pool nobody runs wait in the queue.
+
+A worker does not start when either setting is wrong — the JSON does not parse, a pool has no
+`size`, or `APIOME_JOB_WORKER_POOLS` names a pool that does not exist. The start-up log names the
+problem.
+
+**Connections.** Each running job of the `scheduled` and `default` pools holds a database
+connection, so keep the pools' slots together well below the worker's `DB_POOL_MAX_IN_USE` (`25`
+by default, which also covers the five queue loops). A job that runs in a child process opens its
+own connections; they do not count against the worker's budget, so count them when you size
+PostgreSQL's `max_connections`.
 
 #### Retention jobs
 

@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.958.0] - 2026-12-08
+
+### Changed
+- **The worker's job runner (JOB-1.5, #7903).** OpenAPI 1.775.15 (no route changed). `app.job_runner` is now the
+  full runner; the small one from JOB-1.4 is gone. Handlers no longer touch the queue: they return or raise, and
+  the runner heartbeats, enforces limits and records the outcome.
+  - **Handler registry** (`app.job_handlers`). A `JobHandler` joins a job kind to its code and a mode: `thread`
+    (worker thread), `async` (event loop, for I/O work) or `process` (a child process per job, named
+    `"package.module:function"`, for CPU-heavy work). The worker claims only kinds it has a handler for and the
+    payload versions each reads; anything else waits for a newer worker. `NonRetryableJobError` fails a job at once.
+    The 28 scheduled jobs are registered through `scheduled_handlers()` and run as before.
+  - **Wake-up.** The worker listens on the `apiome_jobs` channel (`app.job_listener`, one connection outside the
+    pool) and claims as soon as a job is queued or one of its own ends. The scan every
+    `APIOME_JOB_RUNNER_POLL_SECONDS` is the safety net, and its default is now `5` (was `2`). Each scan also puts
+    jobs with an expired lease back in the queue, so a killed worker's job is run by another worker within the
+    lease time plus one scan. `APIOME_JOB_LISTEN=false` turns the listener off.
+  - **Time limit and memory guard.** `time_limit_seconds` per attempt: an `async` handler is cancelled, a child is
+    killed; a thread cannot be stopped, so its outcome is recorded and its slot stays taken until it returns.
+    `memory_limit_mb` for `process` kinds: the runner reads the child's resident memory every second and kills it
+    over the limit. `on_limit` picks `retry` (default) or `fail`.
+  - **Pools and caps** (`app.job_pools`). A job takes a slot of its kind's pool: `scheduled`
+    (`sweep.*`, `retention.*`; `APIOME_JOB_RUNNER_CONCURRENCY`) or `default` (everything else;
+    `APIOME_JOB_POOL_DEFAULT_SIZE` = 4, one tenant holds at most `APIOME_JOB_POOL_DEFAULT_PER_TENANT` = 2).
+    `APIOME_JOB_POOLS` (JSON) adds pools or changes those two; `APIOME_JOB_WORKER_POOLS` makes a worker run only
+    some. `max_running` caps a kind per worker across tenants. A tenant at its share is left out of the claim, so
+    another tenant's job starts at the next wake-up. A worker with invalid pool settings does not start.
+  - **Shutdown.** On `SIGTERM` the runner claims nothing more, waits `APIOME_SHUTDOWN_GRACE_SECONDS`, then
+    cancels `async` handlers, kills children (`APIOME_JOB_CHILD_KILL_GRACE_SECONDS`) and hands the jobs back
+    uncounted.
+  - **Logs and metrics.** Every log line of a job carries `job_id`, `kind`, `tenant_id` and `attempt`, in the
+    worker and in a child. A worker's `/metrics` `runner` object adds `pools`, `listening`, `cancelled_total`,
+    `timed_out_total`, `memory_killed_total` and `released_total`.
+  - No on-demand engine runs as a job yet: imports, exports and the rest move in JOB-1.6 (#7904), which is when
+    the per-tenant and per-kind caps start to apply to them (#7545, #7548).
+
 ## [1.957.0] - 2026-12-08
 
 ### Changed

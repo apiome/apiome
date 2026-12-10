@@ -11,7 +11,11 @@ sweep to the API process, a `BackgroundTasks` call for work that can fail or run
 table with its own claim logic.
 
 The code is in `apiome-rest`: `app/job_contract.py` (the rules and the `JobQueue` interface),
+`app/job_handlers.py` (the handler registry), `app/job_runner.py` (the worker's runner),
 `app/job_queue_pg.py` (PostgreSQL) and `app/job_queue_memory.py` (in-process, for tests).
+
+The steps: [define the kind](#1-define-the-kind), [enqueue it](#2-enqueue-it),
+[write the handler](#3-write-the-handler) and [register it](#4-register-the-handler).
 
 ## 1. Define the kind
 
@@ -29,8 +33,9 @@ EXPORT_WEBHOOK_DELIVERY = JobKind(
 )
 ```
 
-- **`lease_seconds`** — how long a worker may go without a heartbeat. Pick it so the handler can
-  heartbeat at least three times per lease; a lease that is too long delays recovery after a crash.
+- **`lease_seconds`** — how long a worker may go without a heartbeat before another worker takes
+  the job. The runner heartbeats for you, three times per lease. A lease that is too long delays
+  recovery after a crash; the minimum is 5 seconds.
 - **`max_attempts`** — attempts before the job fails for good.
 - **`priority`** — lower runs first. Use `PRIORITY_INTERACTIVE` (`0`) only when a person waits on
   the answer.
@@ -56,7 +61,7 @@ job, created = queue.enqueue(
 - **The payload** is small JSON — ids and options, at most 64 KiB. Put documents and archives in
   object storage and pass the reference.
 - **`tenant_id`** is the tenant the work is for, so the worker can share capacity fairly. Leave it
-  out only for installation-wide work.
+  out only for installation-wide work: a job without a tenant is not held to the per-tenant cap.
 
 ### Periodic work
 
@@ -100,50 +105,96 @@ The worker runs handlers and the scheduler enqueues periodic work; the API proce
 runs neither (see [Process roles](./operating-apiome.mdx#process-roles)). `app.main` starts no
 background work of its own: its startup calls `start_background_tasks()` (`app/background_tasks.py`),
 which starts what the process's role owns — for a worker the five queue loops
-(`app/worker_loops.py`) and the runner for scheduled jobs (`app/job_runner.py`), for a scheduler
-the scheduler loop (`app/job_scheduler.py`). `tests/test_process_role.py` fails when `app.main`
-defines a sweep or creates a task. Don't add a loop for new work: define a job kind, and a
-`ScheduledJob` if it is periodic.
-
-The runner for scheduled jobs is a small one: it polls, runs one job per lane, heartbeats and
-records the outcome. The full runner — wake-up by `NOTIFY`, time limits, child processes and
-per-tenant caps — replaces it in the next step of the job-handling work (#7903).
+(`app/worker_loops.py`) and the job runner (`app/job_runner.py`), for a scheduler the scheduler
+loop (`app/job_scheduler.py`). `tests/test_process_role.py` fails when `app.main` defines a sweep
+or creates a task. Don't add a loop for new work: define a job kind, and a `ScheduledJob` if it is
+periodic.
 
 ## 3. Write the handler
 
-A handler gets the claimed job, does the work, and finishes it exactly once:
+A handler does the work and returns. It never touches the queue: [the runner](./background-jobs.mdx#the-runner)
+claims the job, extends its lease, enforces its limits and records the outcome.
 
 ```python
-from app.job_contract import LeaseLostError
+from app.job_handlers import JobContext, NonRetryableJobError
 
-def deliver(queue, claimed):
-    run_id = claimed.job.payload["run_id"]
+def deliver(context: JobContext) -> dict:
+    run_id = context.payload["run_id"]
+    run = load_run(context.db, run_id)
+    if run is None:
+        raise NonRetryableJobError(f"run {run_id} was deleted")
     sent = 0
-    try:
-        for chunk in chunks_of(run_id):
-            send(chunk)
-            sent += 1
-            beat = queue.heartbeat(claimed, EXPORT_WEBHOOK_DELIVERY.lease_seconds)
-            if beat.cancel_requested:
-                queue.cancelled(claimed)
-                return
-        queue.complete(claimed, {"chunks": sent})
-    except LeaseLostError:
-        return  # another attempt holds the job now: write nothing more
-    except ReceiverRejected as exc:
-        queue.fail(claimed, exc, retryable=False)
-    except Exception as exc:
-        queue.fail(claimed, exc, backoff=EXPORT_WEBHOOK_DELIVERY.backoff)
+    for chunk in chunks_of(run):
+        if context.cancel_requested:
+            break
+        send(chunk)
+        sent += 1
+    return {"chunks": sent}
 ```
 
-- **Heartbeat between steps**, and check `cancel_requested` there: those are the handler's safe
-  points.
-- **Stop on `LeaseLostError`.** The lease ran out and another attempt may be running; anything you
-  write now would overwrite it.
-- **Not retryable** is for errors another attempt cannot fix: a payload that does not validate, a
-  resource that was deleted, a receiver that refused the request for good.
-- **Results** are small JSON (64 KiB). Put larger output in object storage and pass
-  `result_ref=` to `complete`.
+- **The context** has the job's `job_id`, `kind`, `tenant_id`, `attempt`, `payload` and
+  `payload_version`, and `db`: a database handle for this run.
+- **Return** a count, a small dict or nothing. It becomes the job's result (64 KiB at most). Put
+  larger output in object storage and return its reference.
+- **Raise** to fail the attempt. The runner retries it after the kind's back-off until its
+  attempts are used. Raise `NonRetryableJobError` for an error another attempt cannot fix: a
+  payload that does not validate, a resource that was deleted, a receiver that refused the request
+  for good. The job then ends as `failed` at once.
+- **Check `context.cancel_requested` between steps** in a long `thread` handler and return early.
+  The runner ends the job as `cancelled`. An `async` handler is cancelled for you.
+- **Log normally.** Every line already carries `job_id`, `kind`, `tenant_id` and `attempt`.
+
+### Pick a mode
+
+| Your work | Mode | The handler is |
+| --- | --- | --- |
+| Mostly waits on the database | `thread` | A plain function taking the context |
+| Mostly waits on the network: deliveries, discovery, probes | `async` | An `async` function taking the context |
+| Uses the CPU: parse, convert, lint, export | `process` | A function named as `"package.module:function"`, taking `(payload, info)` |
+
+A `process` handler runs in a child process of its own, so it gets plain data, not the context:
+the payload, and `info` with `job_id`, `kind`, `tenant_id`, `attempt` and `payload_version`. It
+opens its own database connection if it needs one.
+
+```python
+# app/export_jobs.py
+def build_archive(payload: dict, info: dict) -> dict:
+    reference = write_archive(payload["version_id"], key=f"exports/{info['job_id']}.zip")
+    return {"archive": reference}
+```
+
+## 4. Register the handler
+
+Add a `JobHandler` to `default_registry()` in `app/job_handlers.py`. Set only what the kind needs:
+
+```python
+from app.job_handlers import ON_LIMIT_FAIL, JobHandler
+
+JobHandler(
+    EXPORT_ARCHIVE,                       # the JobKind
+    "app.export_jobs:build_archive",      # a string: process mode
+    time_limit_seconds=600,
+    memory_limit_mb=1024,
+    max_running=2,
+)
+```
+
+| Setting | Means | Default |
+| --- | --- | --- |
+| `mode` | `thread`, `async` or `process` | Worked out: a string is `process`, an `async` function `async`, anything else `thread` |
+| `time_limit_seconds` | Longest one attempt may take. An `async` handler is cancelled and a child killed. A thread cannot be stopped: its outcome is recorded and its slot stays taken until it returns — so give CPU-heavy work `process` mode | No limit |
+| `memory_limit_mb` | Most resident memory a child may use before it is killed. `process` mode only | No limit |
+| `on_limit` | `retry` or `fail`: what a job stopped at a limit becomes | `retry` |
+| `max_running` | Most jobs of this kind one worker runs at once, across all tenants | The pool's size |
+| `lane` | Kinds that share a lane run one at a time | None |
+
+**Pools.** A kind runs in the first [pool](./background-jobs.mdx#pools-and-fairness) whose pattern
+matches its name: `sweep.*` and `retention.*` in `scheduled`, everything else in `default` unless
+an operator configured a pool for it. Name the kind so an operator can match its family
+(`export.*`, `import.*`).
+
+A worker claims only the kinds that have a handler, and only the payload versions the kind reads.
+A job of a kind this release does not register waits for a worker that does.
 
 ## Make the handler safe to run twice
 
@@ -174,7 +225,23 @@ Add a field the old handler can ignore without a version change. For anything el
 
 ## Test it
 
-Run the handler against `InMemoryJobQueue`, which follows the same contract as the PostgreSQL
-queue (the shared suite in `tests/test_job_queue.py` runs both). Cover at least: success, a
-retryable failure, a non-retryable failure, a cancel request, a lost lease, and a second run of the
-same job.
+Call a `thread` or `async` handler directly with a `JobContext`, and a `process` handler with a
+payload and an `info` dict. Cover at least: success, a retryable failure, a non-retryable failure,
+a cancel request for a long handler, and a second run of the same job.
+
+To test it under the runner, build a `JobRunner` on `InMemoryJobQueue`, which follows the same
+contract as the PostgreSQL queue (the shared suite in `tests/test_job_queue.py` runs both):
+
+```python
+runner = JobRunner(
+    queue,
+    handlers=HandlerRegistry([handler]),
+    pools=[JobPool("test", ("*",), 4, None)],
+    handle_factory=lambda: None,
+)
+await runner.run_once()   # claim and start
+await runner.drain(5)     # wait for the jobs to end
+```
+
+`tests/test_job_runner.py` and `tests/test_job_child.py` show time limits, cancel requests, caps
+and child processes.
