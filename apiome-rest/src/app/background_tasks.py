@@ -4,7 +4,7 @@
 :func:`start_background_tasks`, which starts what the process's role owns
 (:mod:`app.process_role`):
 
-* ``worker`` — the five queue drains (:mod:`app.worker_loops`) and the runner for scheduled jobs
+* ``worker`` — the five queue drains (:mod:`app.worker_loops`) and the job runner
   (:mod:`app.job_runner`);
 * ``scheduler`` — the scheduler loop (:mod:`app.job_scheduler`), which only enqueues;
 * ``api`` — nothing but the mock request-count flush, when the mock server is on;
@@ -21,7 +21,7 @@ import logging
 from typing import Any, Callable, Coroutine, Dict, List, Optional
 
 from .config import settings
-from .process_role import start_sweep, started_tasks
+from .process_role import runs_task, start_sweep, started_tasks
 
 __all__ = ["background_task_factories", "start_background_tasks", "stop_background_tasks"]
 
@@ -64,8 +64,17 @@ def start_background_tasks(
 
     Returns:
         The names started, in start order (empty for ``api`` with the mock server off).
+
+    Raises:
+        ValueError: This process runs jobs and ``APIOME_JOB_POOLS`` or ``APIOME_JOB_WORKER_POOLS``
+            is not valid.
     """
     global _flushes_mock_activity
+    if runs_task("job_runner", role):
+        # A typo in the pool settings stops start-up here, where it is seen, not inside the task.
+        from .job_runner import validate_runner_settings
+
+        validate_runner_settings()
     for name, factory in background_task_factories(apiome_version).items():
         task = start_sweep(name, factory, role=role)
         if task is not None:

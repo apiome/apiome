@@ -5,7 +5,7 @@ first argument of ``python -m app``:
 
 * ``api`` — serves the REST API. Starts **no** sweep, scheduler or job handler.
 * ``worker`` — does the work: the loops that drain an existing queue table
-  (:data:`WORKER_SWEEPS`, :mod:`app.worker_loops`) and the runner for scheduled jobs
+  (:data:`WORKER_SWEEPS`, :mod:`app.worker_loops`) and the job runner
   (``job_runner``, :mod:`app.job_runner`). Serves only health and metrics.
 * ``scheduler`` — decides what is due and enqueues it (``job_scheduler``,
   :mod:`app.job_scheduler`); it runs no handler. Serves only health and metrics.
@@ -71,7 +71,7 @@ WORKER_SWEEPS: FrozenSet[str] = frozenset(
     }
 )
 
-#: Everything the worker starts: the queue drains and the runner for scheduled jobs.
+#: Everything the worker starts: the queue drains and the job runner.
 WORKER_TASKS: FrozenSet[str] = WORKER_SWEEPS | frozenset({"job_runner"})
 
 #: Everything the scheduler starts: the loop that enqueues due schedules. The timed sweeps
