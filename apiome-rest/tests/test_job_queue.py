@@ -413,3 +413,40 @@ def test_cancel_respects_tenant_and_finished_jobs(harness):
     assert harness.queue.request_cancel("not-a-uuid") is None
     harness.queue.complete(_claim_one(harness))
     assert harness.queue.request_cancel(job.id, tenant_id=TENANT_A).state is JobState.SUCCEEDED
+
+
+# -- list (JOB-1.7, #7905) ------------------------------------------------------------------------
+
+
+def test_list_jobs_is_one_tenants_newest_first_and_pages_by_cursor(harness):
+    """The tenant list never shows another tenant's or installation-wide work, and pages cleanly."""
+    mine = [harness.queue.enqueue(_new(f"mine-{i}"), EXPORT)[0] for i in range(5)]
+    harness.queue.enqueue(_new("theirs", tenant=TENANT_B), EXPORT)
+    harness.queue.enqueue(_new("install", tenant=None), EXPORT)
+
+    seen: List[str] = []
+    before = None
+    for _ in range(10):
+        page = harness.queue.list_jobs(TENANT_A, limit=2, before=before)
+        if not page:
+            break
+        keys = [(j.created_at, j.id) for j in page]
+        assert keys == sorted(keys, reverse=True)
+        seen.extend(j.id for j in page)
+        before = (page[-1].created_at, page[-1].id)
+    assert sorted(seen) == sorted(j.id for j in mine)
+
+
+def test_list_jobs_filters_by_state_and_kind(harness):
+    """``states`` and ``kind`` narrow the list."""
+    harness.queue.enqueue(_new("a"), EXPORT)
+    harness.queue.enqueue(_new("b"), EXPORT)
+    harness.queue.enqueue(_new("s", kind=SWEEP), SWEEP)
+    running = _claim_one(harness)
+
+    only_running = harness.queue.list_jobs(TENANT_A, limit=10, states=[JobState.RUNNING])
+    assert [j.id for j in only_running] == [running.id]
+    sweeps = harness.queue.list_jobs(TENANT_A, limit=10, kind=SWEEP.name)
+    assert [j.kind for j in sweeps] == [SWEEP.name]
+    assert harness.queue.list_jobs(TENANT_A, limit=10, states=[JobState.FAILED]) == []
+    assert harness.queue.list_jobs("not-a-uuid", limit=10) == []

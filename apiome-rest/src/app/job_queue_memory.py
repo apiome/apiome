@@ -214,6 +214,31 @@ class InMemoryJobQueue:
         with self._lock:
             return self._jobs.get(str(job_id))
 
+    def list_jobs(
+        self,
+        tenant_id: str,
+        *,
+        limit: int,
+        states: Optional[Sequence[JobState]] = None,
+        kind: Optional[str] = None,
+        before: Optional[Tuple[datetime, str]] = None,
+    ) -> List[Job]:
+        """See :meth:`app.job_contract.JobQueue.list_jobs`."""
+        wanted = {JobState(s) for s in states} if states else None
+        with self._lock:
+            jobs = [
+                j
+                for j in self._jobs.values()
+                if j.tenant_id is not None
+                and str(j.tenant_id) == str(tenant_id)
+                and (wanted is None or j.state in wanted)
+                and (not kind or j.kind == kind)
+            ]
+        jobs.sort(key=lambda j: (j.created_at, j.id), reverse=True)
+        if before is not None:
+            jobs = [j for j in jobs if (j.created_at, j.id) < (before[0], str(before[1]))]
+        return jobs[: max(1, int(limit))]
+
     # -- helpers (call with the lock held) ----------------------------------------------------
 
     def _held(self, claimed: ClaimedJob) -> Job:

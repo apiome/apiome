@@ -582,3 +582,27 @@ class JobQueue(Protocol):
     def get(self, job_id: str) -> Optional[Job]:
         """The job, or ``None``."""
         ...
+
+    def list_jobs(
+        self,
+        tenant_id: str,
+        *,
+        limit: int,
+        states: Optional[Sequence[JobState]] = None,
+        kind: Optional[str] = None,
+        before: Optional[Tuple[datetime, str]] = None,
+    ) -> List[Job]:
+        """One tenant's jobs, newest first (``created_at DESC, id DESC``) — JOB-1.7 (#7905).
+
+        Args:
+            tenant_id: The tenant; installation-wide jobs are never listed.
+            limit: Most jobs returned (a caller pages by reading ``limit + 1``).
+            states: Only jobs in one of these states; ``None`` for every state.
+            kind: Only jobs of this kind; ``None`` for every kind.
+            before: ``(created_at, id)`` of the last job of the previous page; ``None`` for the
+                first page.
+
+        Returns:
+            The jobs, newest first.
+        """
+        ...

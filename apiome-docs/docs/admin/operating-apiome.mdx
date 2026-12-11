@@ -1006,7 +1006,8 @@ PostgreSQL's `max_connections`.
 
 The API does not run an import. `POST /v1/tenants/{tenant}/imports` — and a bulk import, the import
 a conversion ends with, and a URL refresh — stores the document, queues one `import.spec` job and
-answers `202`. A worker runs the job in a child process and writes its progress where
+answers — `200` with the finished import when it ended within the [submit wait](#job-api-waits-and-polling),
+else `202`. A worker runs the job in a child process and writes its progress where
 `GET …/imports/{job_id}` reads it, on any API instance. The paths, bodies and states of the import
 API are unchanged.
 
@@ -1051,6 +1052,24 @@ Follow one import in the worker's log by its job id — the id the API returned:
 
 `job succeeded` means the import ran to its end; whether it imported anything is the state in its
 poll payload (`completed`, `failed`, `canceled`).
+
+#### Job API: waits and polling
+
+A request that starts a job waits a moment for it before it answers, so quick work comes back
+finished in one request and only longer work is polled (see [The job
+API](./background-jobs.mdx#the-job-api)). Every job — whatever its kind — is read at
+`GET /v1/jobs/{id}`, listed at `GET /v1/tenants/{tenant}/jobs` and cancelled at
+`POST /v1/jobs/{id}/cancel`. Clients poll the API, which reads the job row; nothing calls a worker.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_JOB_SUBMIT_WAIT_SECONDS` | `2` | How long a job-creating request waits for its job before it answers `202`. `0` answers `202` at once, as before RC10. A caller can ask for another wait with `Prefer: wait=N` |
+| `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS` | `10` | The longest wait a caller's `Prefer: wait=N` gets |
+| `APIOME_JOB_POLL_RETRY_AFTER_SECONDS` | `2` | The `Retry-After` on a `202` and on a status read of an unfinished job: how long clients wait before they poll again |
+
+A waiting request holds one API connection and reads the job row a few times a second, from a
+worker thread. Keep the wait short: raising it trades API concurrency for fewer polls. Without a
+running worker, every submit waits the full time and then answers `202`.
 
 #### Retention jobs
 

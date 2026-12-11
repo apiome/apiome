@@ -724,6 +724,7 @@ def _run_openapi_import(
             metadata=metadata,
             file_bytes=file_bytes,
             filename=upload_name,
+            wait=wait,
         )
     else:
         body = build_spec_import_json_body(
@@ -732,7 +733,7 @@ def _run_openapi_import(
             filename=upload_name,
             content_type="application/json",
         )
-        response = post_spec_import_json(client, tenant_slug, body)
+        response = post_spec_import_json(client, tenant_slug, body, wait=wait)
     json_mode = json_mode_from_context(ctx)
     resolution = resolve_import_result(
         response,
@@ -2765,7 +2766,7 @@ def _run_git_adapter_import(
     )
 
     import_started_at = time.monotonic()
-    job_response = post_spec_import_json(client, tenant_slug, body)
+    job_response = post_spec_import_json(client, tenant_slug, body, wait=wait)
     json_mode = json_mode_from_context(ctx)
     resolution = resolve_import_result(
         job_response,
@@ -2904,7 +2905,7 @@ def _run_generic_adapter_import(
         )
 
     import_started_at = time.monotonic()
-    response = post_spec_import_json(client, tenant_slug, body)
+    response = post_spec_import_json(client, tenant_slug, body, wait=wait)
     json_mode = json_mode_from_context(ctx)
     resolution = resolve_import_result(
         response,

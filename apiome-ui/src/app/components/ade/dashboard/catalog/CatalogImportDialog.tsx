@@ -27,6 +27,7 @@ import {
   CATALOG_ALTERNATE_INTAKE_PANELS,
 } from './catalogAlternateIntakePanels';
 import { isFeatureReleased } from '@lib/feature-release';
+import { JobPollTimeoutError, pollJob, readJson } from '@lib/job-poller';
 import { Dialog, DialogContent } from '../../../ui/Dialog';
 import { Button } from '../../../ui/Button';
 import { Alert } from '../../../ui/Alert';
@@ -94,6 +95,14 @@ import {
 } from '../../../../utils/import-preflight';
 import { predictCatalogImport, type CatalogDryRunPrediction } from './catalogImportDryRun';
 import { CatalogImportDryRunPanel } from './CatalogImportDryRunPanel';
+
+/** The fields of an import's poll payload (`GET …/imports/{jobId}`) this dialog reads. */
+interface ImportPollStatus {
+  state?: string;
+  error?: { message?: unknown; remediation?: unknown; code?: unknown } | null;
+  events?: Array<{ level?: string; message?: string }>;
+  result?: unknown;
+}
 
 interface CatalogImportDialogProps {
   open: boolean;
@@ -803,53 +812,56 @@ export function CatalogImportDialog({
       const jobId: string | undefined = startData?.job_id;
       if (!jobId) throw new Error('The import did not start (no job id returned).');
 
+      // JOB-1.7: one shared poller. An import that finished within the server's wait comes back
+      // with its final state already, and nothing is polled.
       const terminal = new Set(['completed', 'failed', 'canceled', 'rolled-back', 'pending-approval']);
-      for (let i = 0; i < 150; i++) {
-        await new Promise((r) => setTimeout(r, 400));
-        const pollRes = await fetch(`/api/catalog/import/${encodeURIComponent(jobId)}`);
-        const pollData = await pollRes.json().catch(() => ({}));
-        if (!pollRes.ok || pollData?.success === false) {
-          throw new Error(pollData?.error || 'Failed to check import status.');
+      let pollData: ImportPollStatus;
+      try {
+        pollData = await pollJob<ImportPollStatus>({
+          read: (signal) => readJson(`/api/catalog/import/${encodeURIComponent(jobId)}`, signal),
+          isDone: (status) => typeof status?.state === 'string' && terminal.has(status.state),
+          initial: typeof startData?.state === 'string' ? (startData as ImportPollStatus) : undefined,
+          intervalMs: 400,
+          timeoutMs: 60_000,
+        });
+      } catch (pollError) {
+        if (pollError instanceof JobPollTimeoutError) {
+          throw new Error('The import is taking longer than expected. Check the catalog shortly.');
         }
-        const jobState: string | undefined = pollData?.state;
-        if (jobState && terminal.has(jobState)) {
-          if (jobState === 'completed') {
-            setStoredItemId(storedCatalogItemId(pollData));
-            setState('done');
-            onSuccess?.();
-            return;
-          }
-          // IXH-6.4: prefer the structured taxonomy error over scraping event messages.
-          const taxonomyError = pollData?.error;
-          if (
-            taxonomyError &&
-            typeof taxonomyError === 'object' &&
-            (typeof taxonomyError.message === 'string' ||
-              typeof taxonomyError.remediation === 'string' ||
-              typeof taxonomyError.code === 'string')
-          ) {
-            const parts: string[] = [];
-            if (typeof taxonomyError.message === 'string' && taxonomyError.message.trim()) {
-              parts.push(taxonomyError.message.trim());
-            }
-            if (
-              typeof taxonomyError.remediation === 'string' &&
-              taxonomyError.remediation.trim()
-            ) {
-              parts.push(taxonomyError.remediation.trim());
-            }
-            if (typeof taxonomyError.code === 'string' && taxonomyError.code.trim()) {
-              parts.push(`(code ${taxonomyError.code.trim()})`);
-            }
-            throw new Error(parts.join(' ') || `Import ${jobState}.`);
-          }
-          const failEvent = Array.isArray(pollData?.events)
-            ? [...pollData.events].reverse().find((e: { level?: string }) => e?.level === 'error')
-            : null;
-          throw new Error(failEvent?.message || `Import ${jobState}.`);
-        }
+        throw pollError;
       }
-      throw new Error('The import is taking longer than expected. Check the catalog shortly.');
+      const jobState = pollData.state ?? 'failed';
+      if (jobState === 'completed') {
+        setStoredItemId(storedCatalogItemId(pollData));
+        setState('done');
+        onSuccess?.();
+        return;
+      }
+      // IXH-6.4: prefer the structured taxonomy error over scraping event messages.
+      const taxonomyError = pollData?.error;
+      if (
+        taxonomyError &&
+        typeof taxonomyError === 'object' &&
+        (typeof taxonomyError.message === 'string' ||
+          typeof taxonomyError.remediation === 'string' ||
+          typeof taxonomyError.code === 'string')
+      ) {
+        const parts: string[] = [];
+        if (typeof taxonomyError.message === 'string' && taxonomyError.message.trim()) {
+          parts.push(taxonomyError.message.trim());
+        }
+        if (typeof taxonomyError.remediation === 'string' && taxonomyError.remediation.trim()) {
+          parts.push(taxonomyError.remediation.trim());
+        }
+        if (typeof taxonomyError.code === 'string' && taxonomyError.code.trim()) {
+          parts.push(`(code ${taxonomyError.code.trim()})`);
+        }
+        throw new Error(parts.join(' ') || `Import ${jobState}.`);
+      }
+      const failEvent = Array.isArray(pollData?.events)
+        ? [...pollData.events].reverse().find((e) => e?.level === 'error')
+        : null;
+      throw new Error(failEvent?.message || `Import ${jobState}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to store the source.');
       setState('idle');

@@ -280,6 +280,8 @@ from .snippet_routes import versions_router as snippet_versions_router
 from .source_provenance_routes import router as source_provenance_router
 from .source_review_routes import router as source_review_router
 from .spec_import_routes import router as spec_import_router
+from .job_routes import router as job_router
+from .job_routes import tenant_router as job_tenant_router
 from .spec_sync_routes import router as spec_sync_router
 from .sso_provider_routes import admin_router as sso_provider_admin_router
 from .sso_provider_routes import internal_router as sso_provider_internal_router
@@ -842,6 +844,10 @@ app.include_router(mcp_policy_router)
 # MCP API key lifecycle (MTG-3.2, #4776): tenant-admin CRUD over mcp_api_keys.
 app.include_router(mcp_key_router)
 app.include_router(spec_import_router)
+# The job resource (JOB-1.7, #7905): GET/DELETE /v1/jobs/{id}, POST /v1/jobs/{id}/cancel and
+# GET /v1/tenants/{tenant}/jobs — one shape for every background job.
+app.include_router(job_router)
+app.include_router(job_tenant_router)
 # Git-repository intake (MFI-29.3, #4390): POST /v1/tenants/{tenant}/import/git/fileset —
 # fetches a repo path/glob at a ref as the archive payload the import flow already accepts.
 app.include_router(git_import_router)

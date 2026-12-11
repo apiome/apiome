@@ -10,6 +10,7 @@ from typing import Any
 from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
 from apiome_cli.extract.openapi_info import extract_info_metadata
+from apiome_cli.job_wait import submit_headers
 
 
 def infer_source_kind(document: dict[str, Any], *, filename: str | None = None) -> str:
@@ -94,7 +95,13 @@ def post_spec_import_json(
     client: RestClient,
     tenant_slug: str,
     body: dict[str, Any],
+    *,
+    wait: bool = True,
 ) -> Any:
+    """``POST …/imports``. With ``wait=False`` it asks for an immediate ``202`` (JOB-1.7)."""
+    extra = submit_headers(wait)
+    if extra:
+        return client.post(api_paths.tenant_imports(tenant_slug), json=body, headers=extra)
     return client.post(api_paths.tenant_imports(tenant_slug), json=body)
 
 
@@ -106,13 +113,17 @@ def post_spec_import_multipart(
     file_bytes: bytes,
     filename: str,
     content_type: str = "application/json",
+    wait: bool = True,
 ) -> Any:
+    """``POST …/imports/upload``. With ``wait=False`` it asks for an immediate ``202`` (JOB-1.7)."""
     # The document is always uploaded as JSON (see document_bytes_from_spec), so the part's content
     # type is application/json unless a caller explicitly overrides it.
+    extra = submit_headers(wait)
     return client.post(
         api_paths.tenant_imports_upload(tenant_slug),
         data={"metadata": json.dumps(metadata)},
         files={"file": (filename, file_bytes, content_type)},
+        **({"headers": extra} if extra else {}),
     )
 
 
