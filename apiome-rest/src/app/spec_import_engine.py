@@ -1,8 +1,18 @@
 """
-Async spec-import jobs: schedule work and run the apiome-ui tsx worker (#3329).
+Async spec-import jobs: submit work to the job queue and run it in the worker (#3329; JOB-1.6, #7904).
 
-The worker uses incremental import mode so the open transaction is not held across
-HTTP requests; commit/rollback endpoints are idempotent or return 409 when N/A.
+Two halves, in two processes:
+
+* **The API** (``schedule_spec_import*``, status, list, cancel, commit, rollback) stashes the
+  document, enqueues one ``import.spec`` job (:mod:`app.spec_import_jobs`) and writes the first
+  poll payload to ``apiome.async_job``. It runs no import and keeps no record of one in memory.
+* **The worker** runs :func:`run_import_job` in a child process: the ``apiome-ui`` ``tsx``
+  importer for OpenAPI, the in-process adapter pipeline for every other format. It mirrors each
+  status change to ``apiome.async_job``, which is what every poll reads.
+
+The import job id is the queue job's id. The tsx importer uses incremental import mode so the
+open transaction is not held across HTTP requests; commit/rollback endpoints are idempotent or
+return 409 when N/A.
 """
 
 from __future__ import annotations
@@ -13,8 +23,10 @@ import json
 import logging
 import os
 import shutil
+import signal
+import tempfile
+import threading
 import time
-import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +34,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tup
 
 from fastapi import HTTPException
 
+from . import job_submit
 from .config import settings
 from .db_timeouts import long_statements
 from .import_source import (
@@ -36,6 +49,7 @@ from .import_source_pipeline import (
     run_adapter_import_job,
 )
 from .intake_streaming import cleanup_intake_tempfile
+from .job_contract import JobState, PayloadTooLargeError
 from .keyset_pagination import encode_time_id_cursor
 from .logging_config import bind_contextvars
 from .models import (
@@ -49,9 +63,20 @@ from .models import (
     SpecImportStartJsonRequest,
     SpecImportStartMetadata,
 )
+from .spec_import_jobs import IMPORT_SPEC
 from .version_quality_capture import capture_version_quality_score
 
 logger = logging.getLogger(__name__)
+
+#: States an import job never leaves by itself. ``pending-approval`` waits for a person.
+_SETTLED_STATES = frozenset({"completed", "failed", "canceled", "rolled-back", "pending-approval"})
+
+#: How often a running import looks for a cancel request made on another process, in seconds.
+_CANCEL_POLL_SECONDS = 2.0
+
+# Test hook: drive an accepted job as a task on the caller's loop instead of leaving it to a
+# worker (``tests/conftest.py`` turns it on; there is no worker in a route test).
+_run_inline = False
 
 # Import milestone / benchmark-phase event codes surfaced at INFO so the phase timings are
 # easy to follow in the REST logs as the import runs. Other (e.g. per-row DEBUG_*) events are
@@ -324,8 +349,27 @@ def _set_status(
     rec.status = status
 
 
+# The imports *this process is running right now* (JOB-1.6, #7904): one entry in the worker's
+# child process for the life of the run, removed when it ends (:func:`run_import_job`). The API
+# process never adds one, so nothing accumulates there (#7547); every poll reads the shared store.
 _jobs: Dict[str, _JobRecord] = {}
 _jobs_lock = asyncio.Lock()
+
+
+def kill_import_subprocesses() -> None:
+    """Kill the ``tsx`` importer of every import this process is running. Safe from any thread.
+
+    Called when the import must stop now: a cancel request seen by the cancel watcher, or the
+    worker stopping this child (``SIGTERM``).
+    """
+    for rec in list(_jobs.values()):
+        proc = rec.proc
+        if proc is None or proc.returncode is not None:
+            continue
+        try:
+            os.kill(proc.pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            pass
 
 # Kind discriminator for the shared async-job store (apiome.async_job, migration V158).
 _SHARED_JOB_KIND = "spec_import"
@@ -366,11 +410,11 @@ def _raise_preview_owner_constraint() -> None:
 async def _mirror_job(job_id: str) -> None:
     """Best-effort mirror of a job's current poll payload into the shared store.
 
-    Round-robin deployments poll across instances, but the in-memory ``_jobs`` dict only
-    exists on the instance that received the POST; without this, pollers on the other
-    instances 404. The driving instance mirrors every state change so any instance can serve
-    ``GET/list`` from Postgres. Strictly best-effort — a mirror failure never affects the run;
-    the in-memory record stays authoritative for the driver.
+    The shared store is what every poll reads: the record in ``_jobs`` lives only in the process
+    running the import (the worker's child). That process mirrors every state change, so any
+    API instance can serve ``GET/list`` from Postgres. A mirror failure never stops the run —
+    a missed snapshot is replaced by the next — and :func:`_record_final_state` makes sure the
+    last one is written.
     """
     async with _jobs_lock:
         rec = _jobs.get(job_id)
@@ -397,6 +441,45 @@ async def _mirror_job(job_id: str) -> None:
         )
     except Exception:  # noqa: BLE001 - mirroring is best-effort
         logger.warning("Failed to mirror import job %s to shared store", job_id, exc_info=True)
+
+
+#: Times the final poll payload is written before the job's attempt is failed instead.
+_FINAL_WRITE_ATTEMPTS = 3
+#: Pause between those tries, in seconds.
+_FINAL_WRITE_RETRY_SECONDS = 1.0
+
+
+def _record_final_state(rec: _JobRecord) -> None:
+    """Write a finished import's poll payload to the shared store, trying again on a fault.
+
+    The snapshots along the way are best-effort; this one is not. The record in ``_jobs`` is
+    dropped when the run ends, so a final payload that was never stored would leave the import
+    ``running`` for every poller.
+
+    Args:
+        rec: The finished run's record.
+
+    Raises:
+        Exception: The store refused :data:`_FINAL_WRITE_ATTEMPTS` writes. The job's attempt
+            fails with this error, which is what a poll then reports.
+    """
+    from .database import db
+
+    for attempt in range(1, _FINAL_WRITE_ATTEMPTS + 1):
+        try:
+            db.upsert_async_job(
+                job_id=rec.job_id,
+                kind=_SHARED_JOB_KIND,
+                tenant_slug=rec.tenant_slug,
+                state=rec.state,
+                status=rec.status.model_dump(mode="json"),
+                extra=_build_shared_extra(rec),
+            )
+            return
+        except Exception:
+            if attempt == _FINAL_WRITE_ATTEMPTS:
+                raise
+            time.sleep(_FINAL_WRITE_RETRY_SECONDS)
 
 
 async def _fetch_shared_job(tenant_slug: str, job_id: str) -> Optional[Dict[str, Any]]:
@@ -434,27 +517,6 @@ async def _sync_cancel_flag(job_id: str) -> None:
             rec = _jobs.get(job_id)
             if rec is not None:
                 rec.cancel_requested = True
-
-
-def _build_worker_payload(
-    *,
-    rest_job_id: str,
-    tenant_slug: str,
-    tenant_id: str,
-    user_id: str,
-    body: SpecImportStartJsonRequest,
-) -> Dict[str, Any]:
-    meta = body.metadata
-    return {
-        "rest_job_id": rest_job_id,
-        "tenant_slug": tenant_slug,
-        "tenant_id": tenant_id,
-        "user_id": user_id,
-        "metadata": json.loads(meta.model_dump_json()),
-        "document_base64": body.document_base64,
-        "filename": body.filename,
-        "content_type": body.content_type,
-    }
 
 
 def _default_result_status(
@@ -1158,13 +1220,105 @@ async def _resolve_project_target(
         raise exc.as_http_exception() from exc
 
 
+def _stash_and_enqueue(
+    tenant_id: str, payload: Dict[str, Any], document: Any, content_type: Optional[str]
+) -> str:
+    """Put the document in object storage and enqueue the import (blocking).
+
+    Args:
+        tenant_id: The importing tenant.
+        payload: The job payload, without its document reference.
+        document: The document's bytes, or a binary stream of them.
+        content_type: The document's media type, when known.
+
+    Returns:
+        The queue job's id, which is the import job id.
+    """
+    payload["document"] = job_submit.stash_job_document(tenant_id, document, content_type)
+    return job_submit.submit_job(IMPORT_SPEC, payload, tenant_id=tenant_id).id
+
+
+async def _submit_import(
+    tenant_slug: str,
+    tenant_id: str,
+    user_id: str,
+    metadata: SpecImportStartMetadata,
+    *,
+    document: Any,
+    bytes_in: Optional[int],
+    filename: Optional[str],
+    content_type: Optional[str],
+) -> SpecImportJobAccepted:
+    """Hand one import to the job queue and write its first poll payload.
+
+    The order matters: the document is stored, then the job is enqueued, then the ``queued`` row
+    is written *only if the job has none yet* — a worker may already be running the job, and its
+    row is the newer one.
+
+    Args:
+        tenant_slug: Slug of the importing tenant (scopes the status path).
+        tenant_id: Id of the importing tenant.
+        user_id: The acting user.
+        metadata: The start request's metadata, its project target already resolved.
+        document: The document's bytes, or an open binary stream of them.
+        bytes_in: The document's size, for the job metrics.
+        filename: Upload filename, when known.
+        content_type: Upload content type, when known.
+
+    Returns:
+        The accepted job's id and the path to poll it on.
+
+    Raises:
+        HTTPException: 413 when the request's metadata is too large to queue.
+    """
+    payload: Dict[str, Any] = {
+        "tenant_slug": tenant_slug,
+        "tenant_id": tenant_id,
+        "user_id": user_id,
+        "metadata": json.loads(metadata.model_dump_json()),
+        "filename": filename,
+        "content_type": content_type,
+        "correlation_id": _current_correlation_id(""),
+        "bytes_in": bytes_in,
+    }
+    try:
+        job_id = await asyncio.to_thread(_stash_and_enqueue, tenant_id, payload, document, content_type)
+    except PayloadTooLargeError as exc:
+        raise HTTPException(
+            status_code=413, detail=f"The import request's metadata is too large to queue: {exc}"
+        ) from exc
+    correlation_id = payload["correlation_id"] or job_id
+    initial = SpecImportJobStatus(job_id=job_id, state="queued", percent=0, correlation_id=correlation_id)
+    # Written before the 202 so the very first poll — on any instance — finds the job.
+    try:
+        from .database import db
+
+        await asyncio.to_thread(
+            lambda: db.create_async_job(
+                job_id=job_id,
+                kind=_SHARED_JOB_KIND,
+                tenant_slug=tenant_slug,
+                state="queued",
+                status=initial.model_dump(mode="json"),
+            )
+        )
+    except Exception:  # noqa: BLE001 - the worker writes the row when it starts the job
+        logger.warning("Failed to write the queued row of import job %s", job_id, exc_info=True)
+    if _run_inline:
+        asyncio.create_task(run_import_job(job_id, payload))
+    return SpecImportJobAccepted(
+        job_id=job_id,
+        status_path=f"/v1/tenants/{tenant_slug}/imports/{job_id}",
+    )
+
+
 async def schedule_spec_import(
     tenant_slug: str,
     tenant_id: str,
     user_id: str,
     body: SpecImportStartJsonRequest,
 ) -> SpecImportJobAccepted:
-    """Accept a JSON+base64 import and drive it in the background.
+    """Accept a JSON+base64 import and queue it for a worker.
 
     Args:
         tenant_slug: Slug of the importing tenant (scopes the status path).
@@ -1176,41 +1330,23 @@ async def schedule_spec_import(
         The accepted job's id and the path to poll it on.
 
     Raises:
-        HTTPException: The request names an existing project it may not append to (BLK-1.1).
+        HTTPException: The request names an existing project it may not append to (BLK-1.1);
+            422 when ``document_base64`` is not base64.
     """
     metadata = await _resolve_project_target(body.metadata, tenant_id=tenant_id)
-    if metadata is not body.metadata:
-        body = body.model_copy(update={"metadata": metadata})
-    job_id = str(uuid.uuid4())
-    correlation_id = _current_correlation_id(job_id)
-    payload = _build_worker_payload(
-        rest_job_id=job_id,
-        tenant_slug=tenant_slug,
-        tenant_id=tenant_id,
-        user_id=user_id,
-        body=body,
-    )
-    payload["correlation_id"] = correlation_id
-    initial = SpecImportJobStatus(
-        job_id=job_id, state="queued", percent=0, correlation_id=correlation_id
-    )
-    async with _jobs_lock:
-        _jobs[job_id] = _JobRecord(
-            tenant_slug=tenant_slug,
-            job_id=job_id,
-            state="queued",
-            status=initial,
-            correlation_id=correlation_id,
-            # Base64 arithmetic sizes the source without re-decoding it (IXH-6.6).
-            bytes_in=(len(body.document_base64) * 3) // 4 if body.document_base64 else None,
-        )
-    # Mirror the initial 'queued' row before returning 202 so the very first poll — which
-    # round-robin may route to any instance — already finds the job in the shared store.
-    await _mirror_job(job_id)
-    asyncio.create_task(_drive_job(job_id, payload))
-    return SpecImportJobAccepted(
-        job_id=job_id,
-        status_path=f"/v1/tenants/{tenant_slug}/imports/{job_id}",
+    try:
+        document = base64.standard_b64decode(body.document_base64 or "")
+    except ValueError as exc:  # binascii.Error is a ValueError
+        raise HTTPException(status_code=422, detail=f"document_base64 is not valid base64: {exc}") from exc
+    return await _submit_import(
+        tenant_slug,
+        tenant_id,
+        user_id,
+        metadata,
+        document=document,
+        bytes_in=len(document),
+        filename=body.filename,
+        content_type=body.content_type,
     )
 
 
@@ -1224,55 +1360,276 @@ async def schedule_spec_import_from_path(
     filename: Optional[str],
     content_type: Optional[str],
 ) -> SpecImportJobAccepted:
-    """Schedule an import whose document already lives on a bounded tempfile."""
+    """Queue an import whose document already lives on a bounded tempfile.
+
+    The file is streamed into object storage and removed once the job is accepted: the worker is
+    another process, often another host, and cannot read this one's temporary files. When this
+    raises, the file is left for the caller to remove.
+
+    Args:
+        tenant_slug: Slug of the importing tenant.
+        tenant_id: Id of the importing tenant.
+        user_id: The acting user.
+        metadata: The start request's metadata.
+        document_path: The uploaded document's tempfile.
+        filename: Upload filename, when known.
+        content_type: Upload content type, when known.
+
+    Returns:
+        The accepted job's id and the path to poll it on.
+    """
     metadata = await _resolve_project_target(metadata, tenant_id=tenant_id)
-    job_id = str(uuid.uuid4())
-    correlation_id = _current_correlation_id(job_id)
-    payload: Dict[str, Any] = {
-        "rest_job_id": job_id,
-        "tenant_slug": tenant_slug,
-        "tenant_id": tenant_id,
-        "user_id": user_id,
-        "metadata": json.loads(metadata.model_dump_json()),
-        "document_path": document_path,
-        "filename": filename,
-        "content_type": content_type,
-        "correlation_id": correlation_id,
-    }
     try:
         bytes_in: Optional[int] = os.path.getsize(document_path)
     except OSError:
         bytes_in = None
-    initial = SpecImportJobStatus(
-        job_id=job_id, state="queued", percent=0, correlation_id=correlation_id
-    )
+    with open(document_path, "rb") as stream:
+        accepted = await _submit_import(
+            tenant_slug,
+            tenant_id,
+            user_id,
+            metadata,
+            document=stream,
+            bytes_in=bytes_in,
+            filename=filename,
+            content_type=content_type,
+        )
+    cleanup_intake_tempfile(document_path)
+    return accepted
+
+
+def _watch_cancel_requests(job_id: str, stop: threading.Event) -> None:
+    """Worker side: pick up a cancel request made on another process (runs on its own thread).
+
+    ``DELETE …/imports/{job_id}`` sets ``cancel_requested`` on the job's shared row. This polls
+    it every :data:`_CANCEL_POLL_SECONDS`; once set it marks the running record — the pipeline
+    stops at its next stage boundary and the job ends ``canceled`` — and kills the ``tsx``
+    importer, which has no stage boundary to stop at.
+
+    Args:
+        job_id: The import job.
+        stop: Set when the import has ended.
+    """
+    from .database import db
+
+    while not stop.wait(_CANCEL_POLL_SECONDS):
+        try:
+            requested = db.async_job_cancel_requested(job_id)
+        except Exception:  # noqa: BLE001 - try again at the next poll
+            continue
+        if requested:
+            rec = _jobs.get(job_id)
+            if rec is not None:
+                rec.cancel_requested = True
+            kill_import_subprocesses()
+            return
+
+
+def _write_document_tempfile(raw: bytes, filename: Optional[str]) -> str:
+    """Write a job's document where the importer reads it and return the path."""
+    suffix = Path(filename or "").suffix or ".upload"
+    fd, path = tempfile.mkstemp(prefix="apiome-intake-", suffix=suffix)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+    except Exception:
+        cleanup_intake_tempfile(path)
+        raise
+    return path
+
+
+def _write_final_status(job_id: str, tenant_slug: str, status: SpecImportJobStatus) -> None:
+    """Record a final status for a job no run is driving (blocking, best-effort).
+
+    Args:
+        job_id: The import job.
+        tenant_slug: Its tenant.
+        status: The final poll payload.
+    """
+    try:
+        from .database import db
+
+        db.upsert_async_job(
+            job_id=job_id,
+            kind=_SHARED_JOB_KIND,
+            tenant_slug=tenant_slug,
+            state=status.state,
+            status=status.model_dump(mode="json"),
+            extra=None,
+        )
+    except Exception:  # noqa: BLE001 - the queue's own state still tells the caller
+        logger.warning("Failed to record the final state of import job %s", job_id, exc_info=True)
+
+
+async def _settle_without_running(
+    job_id: str, tenant_slug: str, status: SpecImportJobStatus
+) -> None:
+    """:func:`_write_final_status` off the event loop, for the API's request handlers."""
+    await asyncio.to_thread(_write_final_status, job_id, tenant_slug, status)
+
+
+async def run_import_job(
+    job_id: str, payload: Dict[str, Any], *, watch_cancel: bool = False
+) -> Dict[str, Any]:
+    """Run one queued import to its end. The body of the ``import.spec`` job handler.
+
+    Safe to run twice (see :mod:`app.spec_import_jobs`): an import that already ended is not run
+    again, and one an earlier run left half-done is failed rather than repeated.
+
+    Args:
+        job_id: The import job id (the queue job's id).
+        payload: The job payload: tenant, user, metadata and the document reference.
+        watch_cancel: Poll the shared store for a cancel request while the import runs (the
+            worker's child process does; an inline test run cancels through the record).
+
+    Returns:
+        ``{"state": ...}``, with ``replayed`` or ``interrupted`` set when nothing was run.
+
+    Raises:
+        Exception: The shared store could not be read to see whether the import already ran
+            (nothing was imported), or the final poll payload could not be written. Either way
+            the job's attempt fails, and a poll reports the import ``failed`` with that error.
+    """
+    from .database import db
+
+    tenant_slug = str(payload.get("tenant_slug") or "")
+    correlation_id = str(payload.get("correlation_id") or "") or job_id
+    # Blocking calls, on purpose: this coroutine is the only work of its process (the worker's
+    # child), and a thread hop here would outlive a loop that ends with the request (tests).
+    row = db.get_async_job(job_id, tenant_slug, _SHARED_JOB_KIND)
+    earlier = str(row["state"]) if row else ""
+    if earlier in _SETTLED_STATES:
+        return {"state": earlier, "replayed": True}
+    if earlier and earlier != "queued":
+        message = (
+            "The import was interrupted when its worker stopped, and it is not repeated: it may "
+            "have written part of its result. Check the project, then start the import again."
+        )
+        _write_final_status(
+            job_id,
+            tenant_slug,
+            _default_result_status(job_id, message, code="WORKER_EXCEPTION", correlation_id=correlation_id),
+        )
+        return {"state": "failed", "interrupted": True}
+
+    payload = {**payload, "rest_job_id": job_id, "correlation_id": correlation_id}
+    try:
+        raw = job_submit.load_job_document(payload.get("document") or {})
+        if raw:
+            # An empty document gets no file: the importers then report it as missing input
+            # (INPUT_EMPTY), as they did when the payload carried an empty ``document_base64``.
+            payload["document_path"] = _write_document_tempfile(raw, payload.get("filename"))
+        del raw
+    except Exception as exc:  # noqa: BLE001 - no document, no import
+        logger.warning("import job %s has no readable document: %s", job_id, exc)
+        _write_final_status(
+            job_id,
+            tenant_slug,
+            _default_result_status(job_id, str(exc), code="WORKER_EXCEPTION", correlation_id=correlation_id),
+        )
+        return {"state": "failed"}
+
     async with _jobs_lock:
         _jobs[job_id] = _JobRecord(
             tenant_slug=tenant_slug,
             job_id=job_id,
             state="queued",
-            status=initial,
+            status=SpecImportJobStatus(
+                job_id=job_id, state="queued", percent=0, correlation_id=correlation_id
+            ),
             correlation_id=correlation_id,
-            bytes_in=bytes_in,
+            bytes_in=payload.get("bytes_in"),
+            # A cancel that arrived while the job was queued.
+            cancel_requested=bool(row and row.get("cancel_requested")),
         )
-    await _mirror_job(job_id)
-    asyncio.create_task(_drive_job(job_id, payload))
-    return SpecImportJobAccepted(
-        job_id=job_id,
-        status_path=f"/v1/tenants/{tenant_slug}/imports/{job_id}",
-    )
+    stop = threading.Event()
+    if watch_cancel:
+        threading.Thread(
+            target=_watch_cancel_requests, args=(job_id, stop), name="import-cancel-watch", daemon=True
+        ).start()
+    try:
+        await _drive_job(job_id, payload)
+        rec = _jobs.get(job_id)
+        if rec is None:
+            return {"state": "failed"}
+        _record_final_state(rec)
+        return {"state": rec.status.state}
+    finally:
+        stop.set()
+        async with _jobs_lock:
+            _jobs.pop(job_id, None)
+
+
+async def _settle_lost_job(
+    tenant_slug: str, job_id: str, status: SpecImportJobStatus
+) -> SpecImportJobStatus:
+    """Give an unfinished poll payload its final state when the queue says the job is over.
+
+    A worker normally writes the final payload itself. It cannot when it was killed (cancel, time
+    limit, a crash) or when the job was cancelled before any worker took it. The queue knows:
+    a ``cancelled`` job becomes ``canceled`` here and a ``failed`` one ``failed`` with the queue's
+    error. A store that cannot be reached leaves the payload as it is.
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The import job.
+        status: The unfinished payload just read.
+
+    Returns:
+        The payload to answer with.
+    """
+    try:
+        job = await asyncio.to_thread(job_submit.get_job, job_id)
+    except Exception:  # noqa: BLE001 - the queue is not needed to answer a poll
+        logger.debug("Could not read queue job %s", job_id, exc_info=True)
+        return status
+    if job is None or job.state in (JobState.QUEUED, JobState.RUNNING):
+        return status
+    # The worker writes its final payload before the queue records the outcome, so a second read
+    # now is never older than the queue's state.
+    row = await _fetch_shared_job(tenant_slug, job_id)
+    if row is None:
+        return status
+    latest = SpecImportJobStatus.model_validate(row["status"])
+    if latest.state in _SETTLED_STATES:
+        return latest
+    if job.state == JobState.CANCELLED:
+        final = SpecImportJobStatus(
+            job_id=job_id, state="canceled", percent=0, correlation_id=latest.correlation_id
+        )
+    else:
+        message = job.last_error or "The import's worker ended without recording a result."
+        final = _default_result_status(
+            job_id, message, code="WORKER_FAILED", correlation_id=latest.correlation_id
+        )
+        final.correlation_id = latest.correlation_id
+    await _settle_without_running(job_id, tenant_slug, final)
+    return final
 
 
 async def get_spec_import_status(tenant_slug: str, job_id: str) -> SpecImportJobStatus:
-    # Fast path: this instance drives the job, so its in-memory record is authoritative and
-    # freshest. Otherwise (round-robin: another instance drives it) consult the shared store so
-    # the poll still resolves instead of 404-ing.
+    """The job's poll payload.
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The import job.
+
+    Returns:
+        The latest payload a worker mirrored to the shared store (or this process's own record
+        while it runs the job).
+
+    Raises:
+        HTTPException: 404 when the tenant has no such job.
+    """
     rec = _jobs.get(job_id)
     if rec is not None and rec.tenant_slug == tenant_slug:
         return rec.status
     row = await _fetch_shared_job(tenant_slug, job_id)
     if row is not None:
-        return SpecImportJobStatus.model_validate(row["status"])
+        status = SpecImportJobStatus.model_validate(row["status"])
+        if status.state not in _SETTLED_STATES:
+            status = await _settle_lost_job(tenant_slug, job_id, status)
+        return status
     raise HTTPException(status_code=404, detail="Import job not found")
 
 
@@ -1392,10 +1749,22 @@ async def list_spec_import_jobs(
 
 
 async def cancel_spec_import_job(tenant_slug: str, job_id: str) -> None:
+    """Cancel an import: at once when it is still queued, at its next safe point when it runs.
+
+    Sets the cancel flag on the job's shared row (the worker running it polls that flag, stops,
+    and records ``canceled``) and asks the queue to cancel the job. A job no worker has taken yet
+    is cancelled in the queue right away, and its poll payload is settled here.
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The import job.
+
+    Raises:
+        HTTPException: 404 when the tenant has no such job.
+    """
     from .database import db
 
-    # Set the shared cancel flag so the driving instance (which may be a different process)
-    # honors it at its next stage boundary. Whether it matched a row tells us if the job exists.
+    # Whether it matched a row tells us if the job exists for this tenant.
     try:
         matched = await asyncio.to_thread(
             db.request_async_job_cancel, job_id, tenant_slug, _SHARED_JOB_KIND
@@ -1417,6 +1786,27 @@ async def cancel_spec_import_job(tenant_slug: str, job_id: str) -> None:
         raise HTTPException(status_code=404, detail="Import job not found")
     if proc is not None and proc.returncode is None:
         proc.kill()
+    if owned:
+        return
+    # The job belongs to a worker, or to no one yet. The tenant check above already passed.
+    try:
+        job = await asyncio.to_thread(job_submit.cancel_job, job_id)
+    except Exception:  # noqa: BLE001 - the flag above still stops a running import
+        logger.warning("Failed to cancel queue job %s", job_id, exc_info=True)
+        return
+    if job is not None and job.state == JobState.CANCELLED:
+        row = await _fetch_shared_job(tenant_slug, job_id)
+        if row is not None and str(row["state"]) not in _SETTLED_STATES:
+            await _settle_without_running(
+                job_id,
+                tenant_slug,
+                SpecImportJobStatus(
+                    job_id=job_id,
+                    state="canceled",
+                    percent=0,
+                    correlation_id=(row.get("status") or {}).get("correlation_id"),
+                ),
+            )
 
 
 async def commit_spec_import_job(tenant_slug: str, job_id: str) -> SpecImportCommitResponse:

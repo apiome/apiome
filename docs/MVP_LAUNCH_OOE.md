@@ -90,7 +90,7 @@ Move background work out of apiome-rest before building more features on it. Fro
 | 51 | ☑ | [#7901](https://github.com/apiome/apiome/issues/7901) | JOB-1.3 | Run apiome-rest as three commands from one image: `api`, `worker`, `scheduler` | M | No code moves — same image, three commands. Measure API latency before and after. |
 | 52 | ☑ | [#7902](https://github.com/apiome/apiome/issues/7902) | JOB-1.4 | Scheduler: move the 19 in-process sweeps out of the API process | L | |
 | 53 | ☑ | [#7903](https://github.com/apiome/apiome/issues/7903) | JOB-1.5 | Worker: the job runner (claim, heartbeat, time limit, retry, fairness, shutdown) | L | |
-| 54 | ☐ | [#7904](https://github.com/apiome/apiome/issues/7904) | JOB-1.6 | Move on-demand engine work out of the request: import, conversion, lint, export, SDK… | L | One engine family per PR, import first. |
+| 54 | ☐ | [#7904](https://github.com/apiome/apiome/issues/7904) | JOB-1.6 | Move on-demand engine work out of the request: import, conversion, lint, export, SDK… | L | One engine family per PR, import first. Spec import done (family 1 of 8); next: the synchronous catalog imports, then export. |
 | 55 | ☐ | [#7905](https://github.com/apiome/apiome/issues/7905) | JOB-1.7 | API contract for jobs: submit, wait briefly, then poll — one job resource for REST, CLI and UI | M | |
 | 56 | ☐ | [#7906](https://github.com/apiome/apiome/issues/7906) | JOB-1.8 | Stuck work and retention under the new contract: fold the existing queue bugs into the job… | M | |
 | 57 | ☐ | [#7907](https://github.com/apiome/apiome/issues/7907) | JOB-1.9 | See and operate the queue: metrics, an admin view, alerts and a runbook | M | Metrics and alerts only; the admin pages are below. |

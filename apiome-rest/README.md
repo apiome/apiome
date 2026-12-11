@@ -166,8 +166,10 @@ PYTHONPATH=src python -m app scheduler  # queues the due scheduled jobs; health 
 
 `app/process_role.py` assigns each background task to `worker` or `scheduler` and holds each role's default
 `DB_POOL_MAX_IN_USE`; `app/role_runner.py` serves the background roles' health port; `app/job_runner.py`
-is the worker's job runner (handlers in `app/job_handlers.py`, pools in `app/job_pools.py`). See
-**Operating Apiome → Process roles** and **The job runner** in the docs.
+is the worker's job runner (handlers in `app/job_handlers.py`, pools in `app/job_pools.py`). A route
+submits engine work with `app/job_submit.py` instead of running it; specification imports run this way
+(`app/spec_import_jobs.py`), so imports need a worker — or role `all`. See
+**Operating Apiome → Process roles**, **The job runner** and **Specification imports** in the docs.
 
 The API will be available at `http://localhost:8000`
 

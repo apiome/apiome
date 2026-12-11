@@ -343,11 +343,13 @@ def scheduled_handlers(jobs: Iterable[Any]) -> List[JobHandler]:
 
 
 def default_registry() -> HandlerRegistry:
-    """Every handler this release has: today the scheduled jobs (:mod:`app.scheduled_jobs`).
+    """Every handler this release has.
 
-    On-demand kinds (import, export, lint and the rest) register here as each engine moves onto
-    the queue (JOB-1.6, #7904).
+    The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
+    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`). Export, lint,
+    conversion and the rest register here as each engine moves.
     """
     from .scheduled_jobs import SCHEDULED_JOBS
+    from .spec_import_jobs import import_handlers
 
-    return HandlerRegistry(scheduled_handlers(SCHEDULED_JOBS))
+    return HandlerRegistry([*scheduled_handlers(SCHEDULED_JOBS), *import_handlers()])

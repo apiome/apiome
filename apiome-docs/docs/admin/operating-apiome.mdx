@@ -775,8 +775,9 @@ an address that clients can connect from directly, or they can choose their own 
 Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
-the work. Imports, exports, lints and conversions that a request starts still run in the API
-process for now. RC10 moves all of it under one [job contract](./background-jobs.mdx) — one set of
+the work. [Specification imports](#specification-imports) run in the worker too: the API only
+queues them. Exports, lints and conversions that a request starts still run in the API process for
+now. RC10 moves all of it under one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker
 loop](./background-jobs.mdx#scheduled-jobs-and-worker-loops) and how each of today's queues moves
@@ -790,7 +791,7 @@ The `apiome-rest` image starts in one of four roles. `APIOME_ROLE` picks it, or 
 | Role | Start it with | Runs | Serves |
 | --- | --- | --- | --- |
 | `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background work | The REST API on `8000` |
-| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops): refreshes, roll-ups, expiry, retention, lifecycle | Health and metrics on `8001` only |
+| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle — and every [specification import](#specification-imports) | Health and metrics on `8001` only |
 | `scheduler` | `python -m app scheduler` | No work of its own: it finds the schedules that are due and queues one job for each | Health and metrics on `8001` only |
 | `all` | The image's default command with `APIOME_ROLE` unset | Everything | The REST API on `8000` |
 
@@ -811,7 +812,8 @@ every `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) and take over when th
 or loses its connection. `/metrics` says which one is active (`scheduler.leader`).
 
 Run at least one of each. A scheduler without a worker queues jobs that nobody runs, and a worker
-without a scheduler runs its five queue loops but no scheduled job.
+without a scheduler runs its five queue loops but no scheduled job. An API without a worker accepts
+imports that stay `queued`.
 
 Workers and the scheduler talk only to PostgreSQL and object storage. They publish no port, and no
 service calls them over REST. Each one serves these on `APIOME_ROLE_HEALTH_PORT` (default `8001`)
@@ -898,7 +900,8 @@ turn.
 #### The job runner
 
 Each worker has one **job runner**. It claims jobs from the shared job table and runs them: today
-the scheduled jobs, and each engine's work as it moves onto the queue. The
+the scheduled jobs and specification imports, and each other engine's work as it moves onto the
+queue. The
 [job contract page](./background-jobs.mdx#the-runner) describes how it works; this section is what
 you set and what you watch.
 
@@ -998,6 +1001,49 @@ connection, so keep the pools' slots together well below the worker's `DB_POOL_M
 by default, which also covers the five queue loops). A job that runs in a child process opens its
 own connections; they do not count against the worker's budget, so count them when you size
 PostgreSQL's `max_connections`.
+
+#### Specification imports
+
+The API does not run an import. `POST /v1/tenants/{tenant}/imports` — and a bulk import, the import
+a conversion ends with, and a URL refresh — stores the document, queues one `import.spec` job and
+answers `202`. A worker runs the job in a child process and writes its progress where
+`GET …/imports/{job_id}` reads it, on any API instance. The paths, bodies and states of the import
+API are unchanged.
+
+What that means for an install:
+
+- **Run a worker.** With `APIOME_ROLE=api` and no worker, imports stay `queued`. A single container
+  in role `all` runs them itself.
+- **The worker needs what the API needed**: Node and the importer (the same image has both) and
+  the same [document store](#document-store) settings. With `APIOME_DOCUMENT_STORE=filesystem`,
+  mount the same volume in the API and the worker — the worker reads the document the API stored.
+- **Imports queue.** One worker runs at most `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` imports at once,
+  and one tenant holds at most its [pool](#worker-pools) share. A bulk import of 50 documents is 50
+  queued jobs, not 50 Node processes. To run more at once, raise the setting together with the
+  pool's size, or add a worker.
+- **An import runs once.** If its worker is stopped in the middle — a deploy that takes longer than
+  `APIOME_SHUTDOWN_GRACE_SECONDS` — the import ends `failed` with a message that says it was
+  interrupted. Check the project and start it again. Nothing is imported twice.
+- **A document waits at most a day.** A queued import whose document the store's clean-up has
+  collected (`APIOME_DOCUMENT_GC_GRACE_HOURS`, 24 hours) fails with a message that says so.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` | `2` | Imports one worker runs at once, across all tenants. Each is a child process; an OpenAPI import also starts a Node process |
+| `SPEC_IMPORT_TIME_LIMIT_SECONDS` | `1800` | Longest one import may run before the worker stops it and it fails. `0` is no limit |
+| `APIOME_TOOLCHAIN_MAX_CONCURRENCY` | `4` | External tools (parsers, linters) one process runs at once. Now also holds for tools started from synchronous code, which used to escape it |
+
+Both import settings also read with the `APIOME_` prefix. To give imports their own slots or
+their own worker, name `import.*` in a pool: see [Worker pools](#worker-pools).
+
+Follow one import in the worker's log by its job id — the id the API returned:
+
+```json
+{"event": "job succeeded in 3.217 s", "job_id": "5b0c7a55-3a51-4a56-9d0c-3f7f3e1c9a10", "kind": "import.spec", "tenant_id": "550e8400-e29b-41d4-a716-446655440000", "attempt": 1, "level": "info", "logger": "app.job_runner"}
+```
+
+`job succeeded` means the import ran to its end; whether it imported anything is the state in its
+poll payload (`completed`, `failed`, `canceled`).
 
 #### Retention jobs
 

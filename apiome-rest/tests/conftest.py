@@ -1,8 +1,10 @@
 """Shared pytest fixtures for apiome-rest tests."""
 
+import hashlib
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -249,6 +251,12 @@ def _in_memory_async_job_store(monkeypatch):
             row["extra"] = extra
         store[job_id] = row
 
+    def _create(*, job_id, kind, tenant_slug, state, status):
+        if job_id in store:  # ON CONFLICT DO NOTHING: a worker's row is newer
+            return False
+        _upsert(job_id=job_id, kind=kind, tenant_slug=tenant_slug, state=state, status=status)
+        return True
+
     def _matches(row, tenant_slug, kind):
         return row is not None and row["tenant_slug"] == tenant_slug and row["kind"] == kind
 
@@ -378,6 +386,7 @@ def _in_memory_async_job_store(monkeypatch):
         return reaped
 
     monkeypatch.setattr(module.db, "upsert_async_job", _upsert)
+    monkeypatch.setattr(module.db, "create_async_job", _create)
     monkeypatch.setattr(module.db, "get_async_job", _get)
     monkeypatch.setattr(module.db, "list_async_jobs", _list)
     monkeypatch.setattr(module.db, "request_async_job_cancel", _request_cancel)
@@ -387,6 +396,57 @@ def _in_memory_async_job_store(monkeypatch):
     monkeypatch.setattr(module.db, "delete_export_job_artifact", _delete_artifact)
     monkeypatch.setattr(module.db, "reap_expired_export_job_artifacts", _reap_expired)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _inline_import_jobs(monkeypatch):
+    """Run accepted specification imports in the test process, with no queue table or worker.
+
+    Since JOB-1.6 (#7904) the API only *submits* an import: it stashes the document, enqueues an
+    ``import.spec`` job and a worker's child process runs it. Route tests have neither Postgres
+    nor a worker, so here:
+
+    * the queue is a fresh :class:`~app.job_queue_memory.InMemoryJobQueue` (same contract);
+    * stashed documents go to a per-test in-memory store instead of the install's document store;
+    * ``spec_import_engine._run_inline`` is on, so an accepted job is driven as a task on the
+      request's loop — the same handler body the worker runs, minus the child process.
+
+    A test of the real submit path turns ``_run_inline`` off and claims from ``job_submit.job_queue()``.
+    """
+    try:
+        from app import job_submit
+        from app import spec_import_engine as engine
+        from app.document_store import DocumentNotFound
+        from app.job_queue_memory import InMemoryJobQueue
+    except Exception:
+        yield
+        return
+
+    class _MemoryDocuments:
+        """The two document store calls a job document needs, on a dict."""
+
+        def __init__(self):
+            self.objects: dict = {}
+
+        def put(self, tenant_id, data, media_type=None):
+            raw = bytes(data) if isinstance(data, (bytes, bytearray)) else data.read()
+            digest = hashlib.sha256(raw).hexdigest()
+            self.objects[(tenant_id, digest)] = raw
+            return SimpleNamespace(tenant_id=tenant_id, sha256=digest, size_bytes=len(raw))
+
+        def get(self, tenant_id, sha256):
+            try:
+                return self.objects[(tenant_id, sha256)]
+            except KeyError:
+                raise DocumentNotFound(tenant_id, sha256) from None
+
+    documents = _MemoryDocuments()
+    job_submit.set_job_queue(InMemoryJobQueue())
+    monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
+    monkeypatch.setattr(engine, "_run_inline", True)
+    yield
+    job_submit.set_job_queue(None)
+
 
 @pytest.fixture(autouse=True)
 def _pin_test_tool_availability(monkeypatch):

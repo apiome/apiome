@@ -918,6 +918,11 @@ default_runner = ToolchainRunner(
 )
 
 
+#: Process-wide cap on tools started through :func:`run_tool_blocking` (#7548): at most
+#: ``toolchain_max_concurrency`` run at once; the rest wait their turn.
+_blocking_slots = threading.BoundedSemaphore(default_runner.max_concurrency)
+
+
 async def run_tool(
     key: str,
     args: Sequence[str] = (),
@@ -974,6 +979,12 @@ def run_tool_blocking(
     box: Dict[str, Any] = {}
 
     def _worker() -> None:
+        # Each call has a runner (and so an asyncio semaphore) of its own, which caps nothing
+        # across calls. This lock-based one is shared by every blocking caller in the process.
+        with _blocking_slots:
+            _run()
+
+    def _run() -> None:
         async def _drive() -> ToolRunResult:
             runner = ToolchainRunner(
                 max_concurrency=default_runner.max_concurrency,

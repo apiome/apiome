@@ -33422,6 +33422,39 @@ class Database:
             ),
         )
 
+    def create_async_job(
+        self,
+        *,
+        job_id: str,
+        kind: str,
+        tenant_slug: str,
+        state: str,
+        status: Dict[str, Any],
+    ) -> bool:
+        """Write a job's first poll payload unless the job already has one (JOB-1.6, #7904).
+
+        The API writes this row after it enqueues the work. A worker may have picked the job up
+        (and even finished it) by then, so this never overwrites: the worker's row is newer.
+
+        Args:
+            job_id: The job id callers poll.
+            kind: Job kind (``spec_import``).
+            tenant_slug: Owning tenant.
+            state: The first state (``queued``).
+            status: The first poll payload.
+
+        Returns:
+            ``True`` when this call wrote the row.
+        """
+        query = """
+            INSERT INTO apiome.async_job
+                (job_id, kind, tenant_slug, state, status, updated_at)
+            VALUES (%s, %s, %s, %s, %s, now())
+            ON CONFLICT (job_id) DO NOTHING
+            RETURNING job_id
+        """
+        return bool(self.execute_query(query, (job_id, kind, tenant_slug, state, Json(status))))
+
     def get_async_job(
         self, job_id: str, tenant_slug: str, kind: str
     ) -> Optional[Dict[str, Any]]:

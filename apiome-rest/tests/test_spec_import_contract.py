@@ -919,6 +919,26 @@ class _TargetDb:
         return {"id": "v-rec"} if version_id in self._taken else None
 
 
+def _with_job_store(fake):
+    """Give a stand-in ``db`` the shared job store of the real one (the conftest's in-memory fake).
+
+    Since JOB-1.6 (#7904) a poll reads the shared store only — the API keeps no record of its
+    own — so a test that swaps the whole ``db`` must keep the store for its job to be found.
+    """
+    from app.database import db as real
+
+    for name in (
+        "create_async_job",
+        "upsert_async_job",
+        "get_async_job",
+        "list_async_jobs",
+        "request_async_job_cancel",
+        "async_job_cancel_requested",
+    ):
+        setattr(fake, name, getattr(real, name))
+    return fake
+
+
 def _publishable_target_db(**kwargs):
     return _TargetDb(
         project={
@@ -981,7 +1001,7 @@ def test_start_with_project_id_appends_to_that_project(monkeypatch, spec_import_
             },
         }
 
-    monkeypatch.setattr("app.database.db", _publishable_target_db())
+    monkeypatch.setattr("app.database.db", _with_job_store(_publishable_target_db()))
     monkeypatch.setattr("app.spec_import_engine._worker_runner", _capture)
 
     r = client.post("/v1/tenants/acme/imports", json=_start_body({"project_id": _TARGET_PROJECT_ID}))
@@ -1007,7 +1027,7 @@ def test_start_without_project_id_is_unchanged(monkeypatch, spec_import_fake_wor
         def get_version_by_version_id(self, *a, **k):  # pragma: no cover
             raise AssertionError("the create-a-project branch must not resolve a version")
 
-    monkeypatch.setattr("app.database.db", _ExplodingDb())
+    monkeypatch.setattr("app.database.db", _with_job_store(_ExplodingDb()))
 
     r = client.post(
         "/v1/tenants/acme/imports",

@@ -12,7 +12,8 @@ table with its own claim logic.
 
 The code is in `apiome-rest`: `app/job_contract.py` (the rules and the `JobQueue` interface),
 `app/job_handlers.py` (the handler registry), `app/job_runner.py` (the worker's runner),
-`app/job_queue_pg.py` (PostgreSQL) and `app/job_queue_memory.py` (in-process, for tests).
+`app/job_submit.py` (what a route calls), `app/job_queue_pg.py` (PostgreSQL) and
+`app/job_queue_memory.py` (in-process, for tests).
 
 The steps: [define the kind](#1-define-the-kind), [enqueue it](#2-enqueue-it),
 [write the handler](#3-write-the-handler) and [register it](#4-register-the-handler).
@@ -62,6 +63,48 @@ job, created = queue.enqueue(
   object storage and pass the reference.
 - **`tenant_id`** is the tenant the work is for, so the worker can share capacity fairly. Leave it
   out only for installation-wide work: a job without a tenant is not held to the per-tenant cap.
+
+### From a route
+
+A route that starts engine work submits a job and answers with its id. `app/job_submit.py` is the
+request side: it uses the process's queue, so the route never builds one.
+
+```python
+import asyncio
+from app import job_submit
+
+def _submit(tenant_id: str, document: bytes, options: dict) -> str:
+    reference = job_submit.stash_job_document(tenant_id, document, "application/yaml")
+    job = job_submit.submit_job(
+        EXPORT_ARCHIVE, {"document": reference, "options": options}, tenant_id=tenant_id
+    )
+    return job.id
+
+job_id = await asyncio.to_thread(_submit, tenant_id, document, options)
+```
+
+- **`submit_job`** makes a new job on every call. Pass `key=` when the work has an identity of its
+  own (a run id), so a second submit returns the first job.
+- **`stash_job_document`** puts a document in the document store and returns the reference to
+  keep in the payload; the handler reads it back with `load_job_document`. Never delete the
+  object: it is content-addressed and may be shared, and the store's clean-up collects it.
+- **`get_job`** and **`cancel_job`** are the status and cancel verbs. `cancel_job` ends a queued
+  job at once and asks a running one to stop.
+- **All of them block.** Call them with `asyncio.to_thread`, never on the event loop.
+- **Use the job's id as the id you hand out**, as the import does. A second run of the handler
+  can then look up what the first one recorded.
+
+The route must not call the engine itself. `tests/test_job_request_boundary.py` reads the source
+of every module and fails when a module outside the engine and its handler names an engine entry
+point. When you move an engine, add its entry points to `ENGINE_ENTRY_POINTS` in
+`app/job_request_boundary.py` and its handler module to `WORKER_MODULES`. A small check that must
+answer in the request goes on `REQUEST_ALLOWLIST`, with the largest input it accepts and the
+longest it runs. `app/spec_import_jobs.py` and `schedule_spec_import` in
+`app/spec_import_engine.py` are the worked example.
+
+**Route tests have no worker.** `tests/conftest.py` gives every test an in-memory queue and
+document store. Either run the handler's body yourself after the submit, or do as the import
+does: a flag the conftest turns on that runs an accepted job in the test process.
 
 ### Periodic work
 
