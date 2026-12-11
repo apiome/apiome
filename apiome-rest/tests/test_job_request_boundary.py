@@ -41,11 +41,23 @@ def _names_used(tree: ast.AST) -> Set[str]:
     return used
 
 
+def _module_name(path: Path) -> str:
+    """Dotted name of a module below ``app``: ``x`` for ``x.py``, ``pkg.x`` for ``pkg/x.py``."""
+    return ".".join(path.relative_to(_APP).with_suffix("").parts)
+
+
+def test_modules_in_subpackages_are_scanned():
+    """The scan reaches below the top level, so a subpackage cannot hide a call."""
+    assert _module_name(_APP / "main.py") == "main"
+    assert _module_name(_APP / "mcp_client" / "__init__.py") == "mcp_client.__init__"
+    assert any(path.parent != _APP for path in _APP.rglob("*.py"))
+
+
 def _engine_references() -> Set[Tuple[str, str]]:
     """``(module, entry point)`` for every module outside the engines that names an entry point."""
     found: Set[Tuple[str, str]] = set()
-    for path in sorted(_APP.glob("*.py")):
-        module = path.stem
+    for path in sorted(_APP.rglob("*.py")):
+        module = _module_name(path)
         if module in WORKER_MODULES:
             continue
         for name in _names_used(ast.parse(path.read_text(encoding="utf-8"))) & _ENTRY_POINTS:
@@ -119,14 +131,14 @@ def test_the_import_engine_starts_a_run_only_from_the_job_handler():
 def _add_task_calls() -> Dict[str, int]:
     """``add_task`` calls per module."""
     counts: Dict[str, int] = {}
-    for path in sorted(_APP.glob("*.py")):
+    for path in sorted(_APP.rglob("*.py")):
         calls = sum(
             1
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "add_task"
         )
         if calls:
-            counts[path.stem] = calls
+            counts[_module_name(path)] = calls
     return counts
 
 

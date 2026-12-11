@@ -37,6 +37,7 @@ from fastapi import HTTPException
 from . import job_submit
 from .config import settings
 from .db_timeouts import long_statements
+from .document_store import DocumentStoreError, DocumentTooLarge
 from .import_source import (
     ImportSource,
     available_import_sources,
@@ -821,6 +822,7 @@ async def _drive_job(job_id: str, payload: Dict[str, Any]) -> None:
     finally:
         _record_terminal_import_metrics(job_id, payload)
         cleanup_intake_tempfile(payload.get("document_path"))
+        _document_tempfiles.discard(payload.get("document_path"))
 
 
 def _record_terminal_import_metrics(job_id: str, payload: Dict[str, Any]) -> None:
@@ -1269,7 +1271,8 @@ async def _submit_import(
         The accepted job's id and the path to poll it on.
 
     Raises:
-        HTTPException: 413 when the request's metadata is too large to queue.
+        HTTPException: 413 when the request's metadata is too large to queue or the document is
+            larger than the document store accepts; 503 when the document store fails.
     """
     payload: Dict[str, Any] = {
         "tenant_slug": tenant_slug,
@@ -1286,6 +1289,13 @@ async def _submit_import(
     except PayloadTooLargeError as exc:
         raise HTTPException(
             status_code=413, detail=f"The import request's metadata is too large to queue: {exc}"
+        ) from exc
+    except DocumentTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except DocumentStoreError as exc:
+        logger.warning("Could not store the document of an import for tenant %s", tenant_slug, exc_info=True)
+        raise HTTPException(
+            status_code=503, detail="The import's document could not be stored; try again shortly."
         ) from exc
     correlation_id = payload["correlation_id"] or job_id
     initial = SpecImportJobStatus(job_id=job_id, state="queued", percent=0, correlation_id=correlation_id)
@@ -1435,7 +1445,19 @@ def _write_document_tempfile(raw: bytes, filename: Optional[str]) -> str:
     except Exception:
         cleanup_intake_tempfile(path)
         raise
+    _document_tempfiles.add(path)
     return path
+
+
+#: Document tempfiles of the imports this process is running; removed on a hard stop (SIGTERM).
+_document_tempfiles: set = set()
+
+
+def remove_document_tempfiles() -> None:
+    """Delete every document tempfile this process wrote (the SIGTERM path skips ``finally``)."""
+    for path in list(_document_tempfiles):
+        cleanup_intake_tempfile(path)
+        _document_tempfiles.discard(path)
 
 
 def _write_final_status(job_id: str, tenant_slug: str, status: SpecImportJobStatus) -> None:

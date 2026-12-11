@@ -196,7 +196,58 @@ def test_metadata_too_large_to_queue_is_a_413():
     assert response.status_code in (413, 422), response.text
 
 
+def test_a_document_the_store_refuses_as_too_large_is_a_413(monkeypatch):
+    from app.document_store import DocumentTooLarge
+
+    def _refuse(*_args, **_kwargs):
+        raise DocumentTooLarge(1024)
+
+    monkeypatch.setattr(job_submit, "stash_job_document", _refuse)
+
+    response = client.post("/v1/tenants/acme/imports", json=_body())
+
+    assert response.status_code == 413, response.text
+    assert "1024 bytes" in response.json()["detail"]
+
+
+def test_a_document_store_failure_is_a_503(monkeypatch):
+    from app.document_store import DocumentStoreError
+
+    def _down(*_args, **_kwargs):
+        raise DocumentStoreError("The storage directory could not be read (OSError).")
+
+    monkeypatch.setattr(job_submit, "stash_job_document", _down)
+
+    response = client.post("/v1/tenants/acme/imports", json=_body())
+
+    assert response.status_code == 503, response.text
+    assert "storage directory" not in response.text
+
+
 # -- the handler runs --------------------------------------------------------------------------
+
+
+def test_a_hard_stop_removes_the_document_tempfile(monkeypatch):
+    """SIGTERM ends the child with ``os._exit``, which skips the ``finally`` that removes it."""
+    import os
+    import signal
+
+    from app import spec_import_jobs
+
+    path = sie._write_document_tempfile(_DOCUMENT, "spec.yaml")
+    assert os.path.exists(path) and path in sie._document_tempfiles
+    handlers: dict = {}
+    exits: list = []
+    monkeypatch.setattr(signal, "signal", lambda signum, handler: handlers.update({signum: handler}))
+    monkeypatch.setattr(os, "_exit", exits.append)
+    monkeypatch.setattr(sie, "kill_import_subprocesses", lambda: None)
+
+    spec_import_jobs._stop_on_sigterm()
+    handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+    assert not os.path.exists(path)
+    assert sie._document_tempfiles == set()
+    assert exits == [spec_import_jobs._EXIT_TERMINATED]
 
 
 def test_the_handler_gives_the_importer_the_document_and_removes_it(monkeypatch):
@@ -218,6 +269,7 @@ def test_the_handler_gives_the_importer_the_document_and_removes_it(monkeypatch)
     import os
 
     assert not os.path.exists(seen["path"])
+    assert seen["path"] not in sie._document_tempfiles
     final = _poll(job_id)
     assert final["result"]["project_slug"] == "payments-api"
     assert client.post(f"/v1/tenants/acme/imports/{job_id}/commit").status_code == 200

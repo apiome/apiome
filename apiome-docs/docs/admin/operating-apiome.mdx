@@ -1026,6 +1026,13 @@ What that means for an install:
   interrupted. Check the project and start it again. Nothing is imported twice.
 - **A document waits at most a day.** A queued import whose document the store's clean-up has
   collected (`APIOME_DOCUMENT_GC_GRACE_HOURS`, 24 hours) fails with a message that says so.
+- **The document store can refuse an import.** A document larger than the store accepts — with
+  `APIOME_DOCUMENT_STORE=db`, larger than `APIOME_DOCUMENT_STORE_DB_MAX_BYTES` (32 MiB) — answers
+  `413`, and nothing is queued. A store that cannot be written (a full volume, object storage or
+  the database unreachable) answers `503`: send the import again once the store is back.
+- **A stopped import leaves no file behind.** The worker writes the document to a temporary file
+  for the importer and removes it when the import ends, also when it stops the import at the time
+  limit, on a lost lease or at shutdown.
 
 | Setting | Default | Means |
 | --- | --- | --- |

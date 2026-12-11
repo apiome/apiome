@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     allowlist entry (import pre-flight, with its size and time bound), the synchronous catalog imports still to
     move, and the remaining `BackgroundTasks` calls. `tests/test_job_request_boundary.py` enforces all four.
   - New settings: `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2), `SPEC_IMPORT_TIME_LIMIT_SECONDS` (1800).
+  - **Document store errors at submit.** A document larger than the store accepts is a `413`, and a store
+    failure a `503`, instead of an unhandled `500`.
+  - **Hard stop.** A child stopped by `SIGTERM` (time limit, lost lease, shutdown) removes its document
+    tempfile before it exits.
+  - The boundary test scans subpackages of `app` too.
 
 ### Fixed
 - **Imports no longer block the API's event loop (#7567).** Parsing, external tools, remote `$ref` fetches and

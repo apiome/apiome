@@ -56,7 +56,7 @@ _EXIT_TERMINATED = 143
 
 
 def _stop_on_sigterm() -> None:
-    """Child side: on ``SIGTERM`` stop the import's own subprocess, then exit.
+    """Child side: on ``SIGTERM`` stop the import's own subprocess, remove its document, then exit.
 
     The runner stops a child with ``SIGTERM`` (cancel request, time limit, lost lease, shutdown).
     Python's default would end this process and leave the ``tsx`` importer it started running.
@@ -66,9 +66,11 @@ def _stop_on_sigterm() -> None:
         return
 
     def _terminate(_signum: int, _frame: Any) -> None:
-        from .spec_import_engine import kill_import_subprocesses
+        from .spec_import_engine import kill_import_subprocesses, remove_document_tempfiles
 
         kill_import_subprocesses()
+        # ``os._exit`` skips the ``finally`` that removes the import's document tempfile.
+        remove_document_tempfiles()
         os._exit(_EXIT_TERMINATED)
 
     signal.signal(signal.SIGTERM, _terminate)
