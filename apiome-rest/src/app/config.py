@@ -203,6 +203,32 @@ class Settings(BaseSettings):
         le=300,
         validation_alias=AliasChoices("APIOME_JOB_CHILD_KILL_GRACE_SECONDS", "job_child_kill_grace_seconds"),
     )
+    # On-demand job kinds (JOB-1.6, #7904): engine work the API submits and the worker runs.
+    #
+    # spec_import_max_concurrent_workers  Most specification imports (``import.spec``) one worker
+    #                                     runs at once, across all tenants (#7548). Each is a child
+    #                                     process, and an OpenAPI import also starts a node process.
+    # spec_import_time_limit_seconds      Longest one import may run before the worker stops it and
+    #                                     the import fails. 0: no limit.
+    spec_import_max_concurrent_workers: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices(
+            "SPEC_IMPORT_MAX_CONCURRENT_WORKERS",
+            "APIOME_SPEC_IMPORT_MAX_CONCURRENT_WORKERS",
+            "spec_import_max_concurrent_workers",
+        ),
+    )
+    spec_import_time_limit_seconds: float = Field(
+        default=1800.0,
+        ge=0,
+        validation_alias=AliasChoices(
+            "SPEC_IMPORT_TIME_LIMIT_SECONDS",
+            "APIOME_SPEC_IMPORT_TIME_LIMIT_SECONDS",
+            "spec_import_time_limit_seconds",
+        ),
+    )
     # Retention of the job table itself (``apiome.prune_finished_jobs``, JOB-1.2).
     #
     # job_retention_interval_seconds  Default interval of the ``retention_jobs`` schedule; 0 creates

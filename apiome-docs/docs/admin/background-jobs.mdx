@@ -339,9 +339,9 @@ Any number of workers share these queues: every claim is `FOR UPDATE SKIP LOCKED
 The worker's runner (`app.job_runner`) is the one place jobs are executed. It claims jobs under
 the contract above and calls each kind's **handler**. A handler does the work and returns; the
 runner does everything else: it extends the lease, enforces the kind's limits, records the outcome
-and hands work back when the worker stops. Until each engine moves onto the queue
-(see [the table below](#how-todays-queues-map-onto-the-contract)) the handlers it has are the
-[scheduled jobs](#scheduled-jobs).
+and hands work back when the worker stops. The handlers it has are the
+[scheduled jobs](#scheduled-jobs) and the [on-demand kinds](#on-demand-jobs) that have moved onto
+the queue; the other engines follow (see [the table below](#how-todays-queues-map-onto-the-contract)).
 
 ### How a handler runs
 
@@ -432,6 +432,66 @@ each pool's slots in use and how many jobs succeeded, failed, were cancelled, hi
 were killed for memory or were handed back; see
 [Process roles](./operating-apiome.mdx#process-roles).
 
+## On-demand jobs
+
+Work a request starts — an import, an export, a lint — is **submitted**, not run, by the API. The
+route puts any document in object storage, enqueues one job and answers with the job's id. A
+worker runs it. The route keeps three verbs: submit, status and cancel.
+
+The engines move one family at a time. This is what has moved:
+
+| Kind | Work | Runs as | Caps | Attempts |
+| --- | --- | --- | --- | --- |
+| `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
+
+Still run where they are started, and moving next, in this order: the synchronous catalog imports
+(upload, refresh, connector sync, migration, schema registry), export, lint, conversion, SDK
+regeneration, contract and verification runs, MCP discovery and probes, and the sends that use
+`BackgroundTasks`.
+
+### How an import runs
+
+1. **Submit.** The API stores the document in the [document store](./document-store.mdx), enqueues
+   an `import.spec` job whose payload holds the reference (never the document) and writes the
+   `queued` poll payload. The import job id is the job's id. Nothing is parsed in the API.
+2. **Run.** A worker claims the job and runs it in a child process: the Node importer for OpenAPI,
+   the in-process pipeline for every other format. The child writes each progress snapshot to the
+   poll payload (`apiome.async_job`), which is what `GET …/imports/{job_id}` reads on any API
+   instance.
+3. **End.** The child writes the final payload, then the job ends `succeeded`. An import that
+   fails — a document that does not parse, a refused target — is still a job that succeeded: the
+   failure is in the poll payload, for the caller. A job ends `failed` only when the work could not
+   be done: the child crashed, ran past its time limit, or its worker died.
+
+A poll that finds the job over in the queue but no final payload — the child was killed — settles
+the payload from the queue: `canceled`, or `failed` with the queue's error
+(`time limit of 1800 s exceeded`, `lease expired`).
+
+### Cancel
+
+`DELETE …/imports/{job_id}` cancels a queued import at once. For a running one it sets a flag the
+child reads every two seconds: the child stops its importer and records `canceled`. The worker's
+heartbeat stops a child that does not.
+
+### An import runs once
+
+An import writes projects and versions as it goes, so it is never repeated:
+
+- A second run of an import that already ended does nothing.
+- A second run of an import that had started — its worker was stopped in the middle and handed the
+  job back — records `failed` with a message that says the import was interrupted. Start it again.
+
+That is why the kind has one attempt. During a deploy a worker lets a running import finish for
+`APIOME_SHUTDOWN_GRACE_SECONDS`; one that needs longer fails this way.
+
+### What may still run in a request
+
+A request runs engine work itself only when it is on an allowlist with a stated size and time
+bound (`app/job_request_boundary.py`). Today that is one entry: the import pre-flight and quality
+gate, a dry run of one document within the tenant's intake limits. A test reads the source of
+every module and fails when another module starts calling an engine, and when a
+`BackgroundTasks` call is added.
+
 ## How today's queues map onto the contract
 
 Each queue table that exists today moves onto the contract in one of three ways:
@@ -444,7 +504,7 @@ Each queue table that exists today moves onto the contract in one of three ways:
 
 | Queue table | States today | Recovery today | Under the contract |
 | --- | --- | --- | --- |
-| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | None — the API instance that started a job runs it, and the row is only its shared status | **Migrate.** Moves into the shared job table when spec import and export run as jobs (#7904); `completed` → `succeeded`, `canceled` → `cancelled`. Until then `async_job` keeps its own retention sweep, which the shared retention then replaces. |
+| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | Spec import: the job's lease. Export: none — the API instance that started it runs it | **Wrap.** Spec import is done: each import runs as kind `import.spec`, whose job id is the row's id; the row stays as the poll payload callers read (events, progress, result), with its own retention sweep. Export follows the same way (#7904). The one job resource for both is JOB-1.7 (#7905). |
 | `contract_run_queue` | `queued`, `running`, `done`, `skipped`, `error` | None | **Migrate** to kind `contract.run`; the run id goes in the payload. `skipped` is `succeeded` with a result that says so; `error` is `failed`. |
 | `mcp_discovery_jobs` | `queued`, `running`, `completed`, `failed` | None — a stuck row blocks its endpoint (#7539) | **Wrap.** The rows stay as the endpoint's discovery history; each discovery runs as kind `mcp.discovery`, keyed by the row id. |
 | `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |
@@ -461,4 +521,5 @@ The queue bugs named above are closed as each table moves.
 From RC10 on, no new background work is added to the API process: no new sweep, no
 `BackgroundTasks` for work that can fail or run long, and no new queue table with its own claim
 logic. Define a job kind instead, and a scheduled job if the work is periodic — see
-[Add a job kind](./add-a-job-kind.mdx).
+[Add a job kind](./add-a-job-kind.mdx). A route that starts engine work submits a job; see
+[What may still run in a request](#what-may-still-run-in-a-request) for the one exception.

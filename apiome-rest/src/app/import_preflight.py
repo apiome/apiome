@@ -490,8 +490,8 @@ def _preflight_payload(
 ) -> Dict[str, Any]:
     """Build the worker payload the pipeline runs, with ``dry_run`` forced on.
 
-    Identical in shape to :func:`app.spec_import_engine._build_worker_payload` so the
-    pipeline cannot tell a pre-flight from a real import — except for ``dry_run``, which
+    Identical in shape to the payload :func:`app.spec_import_engine.run_import_job` drives, so
+    the pipeline cannot tell a pre-flight from a real import — except for ``dry_run``, which
     makes its persistence branch unreachable, and the placeholder project/version identity,
     which nothing reads on a dry run.
     """

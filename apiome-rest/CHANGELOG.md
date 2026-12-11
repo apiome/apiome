@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.959.0] - 2026-12-10
+
+### Changed
+- **Specification imports run in the worker (JOB-1.6, #7904 — family 1 of 8).** OpenAPI 1.775.16 (no route
+  changed). `schedule_spec_import` and `schedule_spec_import_from_path` no longer start a task in the API
+  process: they store the document, enqueue one `import.spec` job and write the `queued` poll payload. The
+  worker runs `app.spec_import_jobs:run_spec_import_job` in a child process. Bulk import, conversion and URL
+  refresh call the same function, so they move too. The import job id is the queue job's id.
+  - **`app.job_submit`** — the request side of a job: `submit_job`, `get_job`, `cancel_job`, and
+    `stash_job_document` / `load_job_document` for a document the payload refers to (the install's document
+    store; the payload stays under 64 KiB).
+  - **Run once.** `import.spec` has one attempt. A second run of an import that ended does nothing; a second
+    run of one that had started (its worker was stopped mid-import) records `failed` with a message, and
+    writes nothing twice.
+  - **Cancel.** `DELETE …/imports/{job_id}` cancels a queued job in the queue at once; a running import reads
+    the cancel flag every two seconds, stops its importer and records `canceled`.
+  - **Lost jobs.** A poll that finds the queue job over without a final payload (child killed at the time
+    limit, worker died) settles it: `canceled`, or `failed` with the queue's error.
+  - **Request boundary.** `app.job_request_boundary` lists the engine entry points, the one request-side
+    allowlist entry (import pre-flight, with its size and time bound), the synchronous catalog imports still to
+    move, and the remaining `BackgroundTasks` calls. `tests/test_job_request_boundary.py` enforces all four.
+  - New settings: `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2), `SPEC_IMPORT_TIME_LIMIT_SECONDS` (1800).
+  - **Document store errors at submit.** A document larger than the store accepts is a `413`, and a store
+    failure a `503`, instead of an unhandled `500`.
+  - **Hard stop.** A child stopped by `SIGTERM` (time limit, lost lease, shutdown) removes its document
+    tempfile before it exits.
+  - The boundary test scans subpackages of `app` too.
+
+### Fixed
+- **Imports no longer block the API's event loop (#7567).** Parsing, external tools, remote `$ref` fetches and
+  database reads of a non-OpenAPI import ran on the server's loop; they now run in the worker's child process.
+- **Imports have a concurrency cap (#7548).** A worker runs at most `SPEC_IMPORT_MAX_CONCURRENT_WORKERS`
+  imports, and a tenant its pool share; a bulk import queues instead of starting one Node process per item.
+  `run_tool_blocking` now holds a process-wide slot, so `APIOME_TOOLCHAIN_MAX_CONCURRENCY` also caps tools
+  started from synchronous code.
+- **Import job records no longer accumulate in the API process (#7547, import half).** The API keeps none; the
+  worker's child holds one for the life of the run.
+
 ## [1.958.0] - 2026-12-08
 
 ### Changed
