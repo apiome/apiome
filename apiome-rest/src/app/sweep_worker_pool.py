@@ -12,9 +12,14 @@ runs that work on a small thread pool instead:
 * **Drains.** It keeps claiming as workers free up until the claim comes back empty, so a backlog
   clears in one tick rather than ten rows per tick. After ``deadline_seconds`` it stops claiming,
   lets the items in flight finish, and returns — the next tick picks up the rest.
+* **Never stuck.** With ``join_timeout_seconds`` it waits at most that long for the items in flight
+  once it has stopped claiming; an item still running then is abandoned (#7544), and its row is
+  taken back by the queue's lease.
 
 Items a claim returned but that cannot start yet (their key is saturated) wait in a local queue and
-always run before the call returns: once claimed, an item is never dropped.
+run before the call returns: once claimed, an item is never dropped — unless the join timeout
+abandons the call, when those never-started items go to ``on_abandon`` so the caller can hand their
+rows back at once, uncharged.
 
 The work and claim callables run on pool threads and on the calling thread respectively; anything
 they share (a quota tracker) must be thread-safe. Use :func:`run_keyed` for a list that is already
@@ -52,12 +57,17 @@ class DrainResult:
         claims: Claim calls made.
         drained: True when the last claim came back empty (the queue was empty), False when the
             deadline stopped claiming first.
+        abandoned: Claimed items the call stopped waiting for when its join timeout passed (still
+            running, or not started); ``0`` when every item finished.
+        released: Of those, the items that never started and were handed to ``on_abandon``.
     """
 
     processed: int = 0
     failed: int = 0
     claims: int = 0
     drained: bool = False
+    abandoned: int = 0
+    released: int = 0
 
 
 def drain_keyed(
@@ -73,6 +83,8 @@ def drain_keyed(
     after_each: Optional[Callable[[], None]] = None,
     thread_name_prefix: str = "sweep-worker",
     clock: Callable[[], float] = time.monotonic,
+    join_timeout_seconds: Optional[float] = None,
+    on_abandon: Optional[Callable[[List[T]], None]] = None,
 ) -> DrainResult:
     """Claim and process rows on a bounded pool until the queue is empty or the deadline passes.
 
@@ -92,6 +104,14 @@ def drain_keyed(
             connection back to the pool.
         thread_name_prefix: Names the pool threads (shows in logs and thread dumps).
         clock: Monotonic clock (tests).
+        join_timeout_seconds: How long to wait, once ``deadline_seconds`` has passed, for the items
+            still in flight (#7544). After it the call returns without them: their threads finish
+            on their own, the items not started yet are handed to ``on_abandon``, and both count
+            in :attr:`DrainResult.abandoned`. The rows of the items still running stay claimed
+            until the queue's lease takes them back. ``None`` waits for every item.
+        on_abandon: Called on the calling thread, at the join timeout, with the claimed items that
+            never started, so the caller can hand their rows back at once without charging an
+            attempt. Its exceptions are logged; without it those rows too wait for the lease.
 
     Returns:
         A :class:`DrainResult`.
@@ -102,9 +122,14 @@ def drain_keyed(
     #: Claimed items waiting for their key to free up; bounded so a claim never runs far ahead.
     max_waiting = workers * 4
     started = clock()
+    #: When a stuck tick stops waiting: the claim deadline plus the join timeout.
+    hard_stop: Optional[float] = None
+    if join_timeout_seconds is not None and deadline_seconds != float("inf"):
+        hard_stop = started + float(deadline_seconds) + max(0.0, float(join_timeout_seconds))
     result = DrainResult()
     waiting: Deque[T] = deque()
     in_flight: Dict[Future, str] = {}
+    in_flight_items: Dict[Future, T] = {}
     running: CounterType[str] = Counter()
     claim_idle = False
 
@@ -127,7 +152,9 @@ def drain_keyed(
                 except Exception:  # noqa: BLE001
                     _logger.exception("%s: after_each failed", thread_name_prefix)
 
-    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix=thread_name_prefix) as pool:
+    pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix=thread_name_prefix)
+    abandoned = False
+    try:
 
         def _dispatch() -> None:
             """Start waiting items whose key has room, oldest first, while workers are free."""
@@ -140,7 +167,9 @@ def drain_keyed(
                     waiting.append(item)
                     continue
                 running[item_key] += 1
-                in_flight[pool.submit(_run, item)] = item_key
+                future = pool.submit(_run, item)
+                in_flight[future] = item_key
+                in_flight_items[future] = item
 
         while True:
             _dispatch()
@@ -174,9 +203,38 @@ def drain_keyed(
                     claim_idle = False
                     continue
                 break
-            done, _ = wait(list(in_flight), return_when=FIRST_COMPLETED)
+            remaining = None if hard_stop is None else max(0.0, hard_stop - clock())
+            done, _ = wait(list(in_flight), timeout=remaining, return_when=FIRST_COMPLETED)
+            if not done and hard_stop is not None and clock() >= hard_stop:
+                # Stuck items: stop waiting for them; their rows wait for the queue's lease.
+                abandoned = True
+                result.abandoned = len(in_flight) + len(waiting)
+                # Items that never started (still in the local queue, or submitted but not yet
+                # picked up by a thread) were never attempted: hand them back now, uncharged.
+                unstarted: List[T] = list(waiting)
+                waiting.clear()
+                for future in list(in_flight):
+                    if future.cancel():
+                        unstarted.append(in_flight_items[future])
+                if unstarted and on_abandon is not None:
+                    try:
+                        on_abandon(unstarted)
+                        result.released = len(unstarted)
+                    except Exception:  # noqa: BLE001 - the lease still takes them back
+                        _logger.exception("%s: releasing unstarted items failed", thread_name_prefix)
+                _logger.warning(
+                    "%s: abandoned %d items still running or waiting %.0f s after claiming stopped"
+                    " (%d never started, %d handed back)",
+                    thread_name_prefix,
+                    result.abandoned,
+                    join_timeout_seconds,
+                    len(unstarted),
+                    result.released,
+                )
+                break
             for future in done:
                 item_key = in_flight.pop(future)
+                in_flight_items.pop(future, None)
                 running[item_key] -= 1
                 if running[item_key] <= 0:
                     del running[item_key]
@@ -186,6 +244,9 @@ def drain_keyed(
             # A finished item may unblock a saturated key the last claim skipped.
             if not result.drained:
                 claim_idle = False
+    finally:
+        # An abandoned item's thread is left to finish on its own; nothing waits for it.
+        pool.shutdown(wait=not abandoned, cancel_futures=abandoned)
     return result
 
 

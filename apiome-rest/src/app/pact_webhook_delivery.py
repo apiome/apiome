@@ -31,7 +31,6 @@ What is specific here:
 from __future__ import annotations
 
 import logging
-import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -59,6 +58,7 @@ from .push_webhook_delivery import (
     retry_after_seconds,
 )
 from .ssrf_guard import build_guarded_client
+from .webhook_http import delivery_timeout, send_bounded
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +72,6 @@ __all__ = [
 ]
 
 USER_AGENT = "Apiome-Webhooks/1.0"
-#: Seconds one request may take.
-REQUEST_TIMEOUT_SEC = 30.0
 #: How much of a response body an execution log and a test run keep.
 _RESPONSE_BODY_LIMIT = 4096
 _LAST_ERROR_LIMIT = 2000
@@ -177,10 +175,10 @@ def send_request(
         success=False, request_headers=shown_headers, request_body=shown_body, url=shown_url, method=rendered.method
     )
     try:
-        with build_guarded_client(timeout=REQUEST_TIMEOUT_SEC, follow_redirects=False) as client:
-            started = time.perf_counter()
-            response = client.request(rendered.method, rendered.url, content=body, headers=headers)
-            result.latency_ms = int((time.perf_counter() - started) * 1000)
+        with build_guarded_client(timeout=delivery_timeout(), follow_redirects=False) as client:
+            # Streamed, at most 16 KiB kept, under one total deadline (#7544).
+            response = send_bounded(client, rendered.method, rendered.url, content=body, headers=headers)
+            result.latency_ms = response.latency_ms
     except Exception as exc:  # noqa: BLE001 - whatever went wrong is a failed attempt, scrubbed
         # Among them: a connection error, a timeout, the SSRF guard refusing the destination
         # (ValueError), and a header value the HTTP library will not send.

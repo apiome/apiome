@@ -34,6 +34,7 @@ from .database import Database
 from .export_webhook_delivery import EVENT_TYPE
 from .push_webhook_delivery import BACKOFF_AFTER_FAILURE_SEC, MAX_DELIVERY_ATTEMPTS, retry_after_seconds
 from .ssrf_guard import build_guarded_client
+from .webhook_http import delivery_join_timeout_seconds, delivery_lease_seconds, delivery_timeout, send_bounded
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,6 @@ ERROR_INTERNAL = "export-webhook-delivery-internal-error"
 
 #: Statuses worth trying again: the receiver is busy, rate-limiting, or broken for now.
 _RETRYABLE_STATUSES = frozenset({408, 425, 429})
-_REQUEST_TIMEOUT_SEC = 30.0
 _RESPONSE_PREVIEW_CHARS = 512
 _ERROR_MESSAGE_CHARS = 2000
 
@@ -149,15 +149,16 @@ def send_attempt(
     }
     started = time.perf_counter()
     try:
-        with client_factory(timeout=_REQUEST_TIMEOUT_SEC, follow_redirects=False) as client:
-            response = client.post(url, content=body, headers=headers)
+        with client_factory(timeout=delivery_timeout(), follow_redirects=False) as client:
+            # Streamed, at most 16 KiB kept, under one total deadline (#7544).
+            response = send_bounded(client, "POST", url, content=body, headers=headers)
     except ValueError as exc:  # SSRFError (a ValueError): the guard refused this hop
         return AttemptResult(http_status=None, error=f"destination refused: {exc}", refused=True)
     except httpx.HTTPError as exc:
         latency = int((time.perf_counter() - started) * 1000)
         return AttemptResult(http_status=None, latency_ms=latency,
                              error=f"no response: {type(exc).__name__}: {exc}"[:_ERROR_MESSAGE_CHARS])
-    latency = int((time.perf_counter() - started) * 1000)
+    latency = response.latency_ms
     status = response.status_code
     preview = (response.text or "")[:_RESPONSE_PREVIEW_CHARS] or None
     if 200 <= status < 300:
@@ -307,7 +308,10 @@ def process_due_export_webhook_deliveries(
     Runs are claimed in batches (:meth:`app.database.Database.claim_due_export_webhook_deliveries`)
     and attempted by up to ``workers`` threads at once, at most ``per_tenant`` for one tenant, so a
     slow receiver never holds up the other tenants (DBP-1.18, #7201). The tick keeps claiming until
-    nothing is due or ``deadline_seconds`` pass; attempts in flight then finish.
+    nothing is due or ``deadline_seconds`` pass; attempts in flight then finish, or are abandoned
+    after ``APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`` (#7544) and taken back when their lease
+    (``APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS``) runs out. Claimed runs that never started by then
+    are handed straight back (:meth:`app.database.Database.release_unstarted_export_webhook_deliveries`).
 
     Args:
         database: The sweep's database handle; each worker thread borrows its own connection from
@@ -328,13 +332,17 @@ def process_due_export_webhook_deliveries(
     from .sweep_worker_pool import drain_keyed, thread_connection_release
 
     budget: List[Optional[int]] = [max_runs]
+    # One lease for both webhook queues (#7537): never shorter than a tick could hold a run.
+    lease = delivery_lease_seconds()
 
     def _claim(limit: int, saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
         if budget[0] is not None:
             limit = min(limit, budget[0])
             if limit <= 0:
                 return []
-        runs = database.claim_due_export_webhook_deliveries(limit=limit, exclude_tenant_ids=sorted(saturated))
+        runs = database.claim_due_export_webhook_deliveries(
+            limit=limit, exclude_tenant_ids=sorted(saturated), stale_after_seconds=lease
+        )
         if budget[0] is not None:
             budget[0] -= len(runs)
         return runs
@@ -352,5 +360,9 @@ def process_due_export_webhook_deliveries(
         on_error=lambda run, exc: _record_internal_error(database, run, exc),
         after_each=thread_connection_release(database),
         thread_name_prefix="export-webhook",
+        join_timeout_seconds=delivery_join_timeout_seconds(),
+        on_abandon=lambda runs: database.release_unstarted_export_webhook_deliveries(
+            [str(run.get("id") or "") for run in runs]
+        ),
     )
     return result.processed

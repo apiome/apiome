@@ -20,6 +20,7 @@ import httpx
 import pytest
 
 from app import export_webhook_delivery_pipeline as pipeline
+from app.config import settings
 from app.push_webhook_delivery import process_due_push_webhook_deliveries
 
 #: Seconds the stub's slow route takes to answer.
@@ -44,10 +45,21 @@ class _StubHandler(BaseHTTPRequestHandler):
         pass
 
 
+class _StubServer(ThreadingHTTPServer):
+    """The stub's listen backlog is deep enough for every worker to connect at once.
+
+    ``socketserver``'s default backlog is 5. Eight workers opening connections together overflow
+    it, and macOS answers an overflowing connect with a reset (``[Errno 54] Connection reset by
+    peer``), which the pipeline rightly records as a failed attempt (``retrying``).
+    """
+
+    request_queue_size = 128
+
+
 @pytest.fixture(scope="module")
 def receiver() -> Iterator[str]:
     """A local stub receiver; yields its base URL."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _StubHandler)
+    server = _StubServer(("127.0.0.1", 0), _StubHandler)
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -78,6 +90,10 @@ class PushQueue:
                 self.pending.remove(event)
             self.claim_sizes.append(len(taken))
             return [dict(e) for e in taken]
+
+    def reclaim_stale_push_webhook_deliveries(self, **_kwargs: Any) -> int:
+        """Nothing is ever lost in memory (#7537 is covered in test_push_webhook_delivery)."""
+        return 0
 
     def finalize_push_webhook_delivery_attempt(self, event_id: str, **kwargs: Any) -> None:
         with self.lock:
@@ -145,7 +161,7 @@ class ExportQueue:
         self.started = time.monotonic()
 
     def claim_due_export_webhook_deliveries(
-        self, *, limit: int, exclude_tenant_ids: Sequence[str] = ()
+        self, *, limit: int, exclude_tenant_ids: Sequence[str] = (), stale_after_seconds: int = 600
     ) -> List[Dict[str, Any]]:
         with self.lock:
             taken = [r for r in self.pending if r["tenant_id"] not in set(exclude_tenant_ids)][:limit]
@@ -160,7 +176,7 @@ class ExportQueue:
 
 
 def test_export_delivery_isolates_a_slow_receiver(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(pipeline, "_REQUEST_TIMEOUT_SEC", 5.0, raising=False)
+    monkeypatch.setattr(settings, "webhook_delivery_timeout_seconds", 5)
     slow_tenant, fast_tenant = str(uuid.uuid4()), str(uuid.uuid4())
 
     def _run(tenant: str, url: str) -> Dict[str, Any]:

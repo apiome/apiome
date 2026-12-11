@@ -14,9 +14,10 @@ The live schema, the usage query and tenant scoping are proved in ``test_pact_se
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -250,6 +251,11 @@ class _Client:
 
     def __exit__(self, *_exc: Any) -> None:
         return None
+
+    @contextlib.contextmanager
+    def stream(self, method: str, url: str, *, content: bytes, headers: Dict[str, str]) -> Iterator[Any]:
+        """``httpx.Client.stream``, as the bounded sender calls it (#7544)."""
+        yield self.request(method, url, content=content, headers=headers)
 
     def request(self, method: str, url: str, *, content: bytes, headers: Dict[str, str]) -> Any:
         import httpx

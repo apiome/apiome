@@ -60,7 +60,7 @@ class FakeDatabase:
         return None
 
     def claim_due_export_webhook_deliveries(
-        self, *, limit: int, exclude_tenant_ids: Any = ()
+        self, *, limit: int, exclude_tenant_ids: Any = (), stale_after_seconds: int = 600
     ) -> List[Dict[str, Any]]:
         claimed: List[Dict[str, Any]] = []
         while len(claimed) < limit:
@@ -253,3 +253,17 @@ def test_attempt_results_classify_answers() -> None:
     assert not pipeline.AttemptResult(http_status=None, refused=True).retryable
     assert pipeline.AttemptResult(http_status=503).retryable
     assert not pipeline.AttemptResult(http_status=403).retryable
+
+
+def test_the_sweep_hands_back_runs_its_pool_never_started(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import MagicMock
+
+    from app import sweep_worker_pool
+
+    database = MagicMock()
+    drain = MagicMock()
+    drain.return_value.processed = 0
+    monkeypatch.setattr(sweep_worker_pool, "drain_keyed", drain)
+    pipeline.process_due_export_webhook_deliveries(database)
+    drain.call_args.kwargs["on_abandon"]([{"id": "r1"}, {"id": "r2"}])
+    database.release_unstarted_export_webhook_deliveries.assert_called_once_with(["r1", "r2"])

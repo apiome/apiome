@@ -305,6 +305,23 @@ does no harm:
 - **Make database writes upserts** keyed by the job or the record it works on, inside one
   transaction with the step they belong to.
 
+## Bound every call to a receiver
+
+A handler that waits on someone else's server must not wait forever: a stuck call holds its worker
+slot until the lease runs out, and then runs again. httpx's `timeout` bounds each socket read, not
+the call, so a receiver that drips its answer outlasts it. Send through
+`app.webhook_http.send_bounded`, as the webhook senders do: it streams the answer, keeps at most
+16 KiB of it, and stops reading at one total deadline (`APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS`
+unless you pass another).
+
+```python
+from app.webhook_http import delivery_timeout, send_bounded
+
+with httpx.Client(timeout=delivery_timeout()) as client:
+    answer = send_bounded(client, "POST", url, content=body, headers=headers)
+# answer.status_code, answer.headers, answer.text (cut), answer.truncated, answer.latency_ms
+```
+
 ## Change a payload
 
 Add a field the old handler can ignore without a version change. For anything else:

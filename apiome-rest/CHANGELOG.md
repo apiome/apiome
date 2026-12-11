@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.961.0] - 2026-12-10
+
+### Fixed
+- **Webhook delivery under the job contract (JOB-1.8, #7906 — webhook queues).** OpenAPI 1.776.1 (no route
+  changed). Needs apiome-db V497.
+  - **Lost push deliveries are taken back (#7537).** A `push_webhook_delivery_events` row left `processing` by a
+    worker that stopped stayed there forever. Each delivery tick now starts with
+    `reclaim_lost_push_webhook_deliveries`: a row claimed longer than the lease ago counts the lost attempt (an
+    attempt row with `lease expired: …`) and goes back to `retrying`, due at once, or to `dead_letter` after its
+    last attempt (`Database.reclaim_stale_push_webhook_deliveries`, index `idx_push_webhook_delivery_events_processing`).
+    A late write from the stopped worker fails on the attempt's unique key instead of overwriting the row.
+    Export webhook runs use the same lease for their existing stale-`delivering` claim.
+  - **A slow or endless answer no longer stalls delivery (#7544).** `app.webhook_http.send_bounded` streams the
+    answer, keeps at most 16 KiB and stops reading at one total deadline; the push, export and contract webhook
+    senders (and contract webhook **Test**) all use it. `drain_keyed` takes `join_timeout_seconds`: a tick stops
+    waiting for attempts still running that long after it stopped claiming, and reports them in
+    `DrainResult.abandoned`; their rows wait for the lease. Claimed items that never started are passed to the
+    new `on_abandon` callback (`DrainResult.released`), which hands them back at once without charging an attempt
+    (`Database.release_unstarted_push_webhook_deliveries`, `release_unstarted_export_webhook_deliveries`). A
+    receiver that sends its status line and then goes silent past the read timeout keeps that status instead of
+    being recorded as "no response".
+  - New settings: `APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS` (30), `APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`
+    (60, never below the timeout), `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` (600, never below the tick, the join
+    timeout and two attempt timeouts together).
+
 ## [1.960.0] - 2026-12-10
 
 ### Added

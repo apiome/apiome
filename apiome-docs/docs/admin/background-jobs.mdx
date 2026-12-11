@@ -571,11 +571,19 @@ Each queue table that exists today moves onto the contract in one of three ways:
 | `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |
 | `tenant_repository_file_scan_jobs` | `queued`, `running`, `succeeded`, `failed` | None — a crashed scan blocks its branch (#7538) | **Migrate** to kind `repository.file_scan`, keyed by repository, branch and commit. |
 | `sdk_regen_jobs` | `pending`, `running`, `retrying`, `succeeded`, `dead_letter`, `cancelled`; attempts, `next_attempt_at`, claim token | Claim token and retries | **Adopt** as kind `sdk.regen`: `pending` and `retrying` → `queued`, `next_attempt_at` → `retry_at`, `dead_letter` → `failed`, the claim token → lease and attempt fencing. |
-| Delivery runs: `export_webhook_delivery_runs`, `export_git_delivery_runs`, `export_object_storage_delivery_runs`, `sdk_git_delivery_runs` | Per table (`pending` … `delivered` / `failed`, or `in_progress` … `failed`), with an attempts log | Retries on the webhook table; none on the others | **Wrap.** The run keeps its status and attempts log, which customers see. Each delivery runs as a job (`export.webhook_delivery`, `export.git_delivery`, `export.object_storage_delivery`, `sdk.git_delivery`) keyed by the run id. |
-| `push_webhook_delivery_events` | `pending`, `retrying`, `processing`, `delivered`, `dead_letter` | None — a `processing` row is never reclaimed (#7537) | **Wrap.** The event keeps its attempts; delivery runs as kind `webhook.push_delivery` keyed by the event id. |
+| Delivery runs: `export_webhook_delivery_runs`, `export_git_delivery_runs`, `export_object_storage_delivery_runs`, `sdk_git_delivery_runs` | Per table (`pending` … `delivered` / `failed`, or `in_progress` … `failed`), with an attempts log | Retries on the webhook table, and a `delivering` run older than `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` is taken again; none on the others | **Wrap.** The run keeps its status and attempts log, which customers see. Each delivery runs as a job (`export.webhook_delivery`, `export.git_delivery`, `export.object_storage_delivery`, `sdk.git_delivery`) keyed by the run id. |
+| `push_webhook_delivery_events` | `pending`, `retrying`, `processing`, `delivered`, `dead_letter` | The stuck-job rule, applied to the table (JOB-1.8, #7537): a `processing` row older than `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` counts the lost attempt and goes back to `retrying`, or to `dead_letter` after its last | **Wrap.** The event keeps its attempts; delivery runs as kind `webhook.push_delivery` keyed by the event id. |
 | `pact_migration_run` | `running`, `completed`, `stopped`, `failed`, with `heartbeat_at` | Resumable when the heartbeat is old | **Wrap.** The run keeps its progress; the migration runs as kind `pact.migration`, whose lease and heartbeat replace `heartbeat_at`, and whose retry is the resume. |
 
-The queue bugs named above are closed as each table moves.
+The queue bugs named above are closed as each table moves. JOB-1.8 (#7906) folds them in one queue
+at a time; done so far:
+
+- **Webhook delivery** (`push_webhook_delivery_events`, `export_webhook_delivery_runs`, contract
+  webhook firings). A lost `processing` delivery is taken back by the stuck-job rule above (#7537).
+  Every attempt is bounded: one total deadline (`APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS`) and at
+  most 16 KiB of the answer read, and a tick stops waiting for a stuck attempt after
+  `APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`, so one receiver cannot stall the replica (#7544).
+  See [Webhook delivery](./operating-apiome.mdx#webhook-delivery).
 
 ## Rule for new work
 

@@ -2505,6 +2505,15 @@ class Settings(BaseSettings):
     # webhook_delivery_tick_seconds      How long one tick keeps claiming; it then lets the attempts
     #                                    in flight finish and sleeps. A tick drains the due queue
     #                                    before that whenever it can.
+    # webhook_delivery_timeout_seconds   Total time one attempt may take, reading the answer
+    #                                    included; at most 16 KiB of the answer is read (#7544).
+    # webhook_delivery_join_timeout_seconds  How long a tick waits, after it stops claiming, for the
+    #                                    attempts in flight. A stuck attempt is then abandoned; its
+    #                                    delivery is taken back when its lease runs out (#7544).
+    # webhook_delivery_lease_seconds     How long a claimed delivery may stay in flight before it is
+    #                                    presumed lost (restart, crash) and queued again, counting
+    #                                    the lost attempt (#7537). Never shorter than one tick, its
+    #                                    join timeout and two attempt timeouts together.
     # mcp_discovery_job_retention_days   Finished discovery jobs older than this are deleted.
     #                                    0 or below keeps them forever.
     # mcp_discovery_job_keep_per_endpoint  Each endpoint's newest finished jobs kept regardless of age.
@@ -2550,6 +2559,24 @@ class Settings(BaseSettings):
         default=60,
         validation_alias=AliasChoices(
             "APIOME_WEBHOOK_DELIVERY_TICK_SECONDS", "webhook_delivery_tick_seconds"
+        ),
+    )
+    webhook_delivery_timeout_seconds: int = Field(
+        default=30,
+        validation_alias=AliasChoices(
+            "APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS", "webhook_delivery_timeout_seconds"
+        ),
+    )
+    webhook_delivery_join_timeout_seconds: int = Field(
+        default=60,
+        validation_alias=AliasChoices(
+            "APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS", "webhook_delivery_join_timeout_seconds"
+        ),
+    )
+    webhook_delivery_lease_seconds: int = Field(
+        default=600,
+        validation_alias=AliasChoices(
+            "APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS", "webhook_delivery_lease_seconds"
         ),
     )
     mcp_discovery_job_retention_days: int = Field(
