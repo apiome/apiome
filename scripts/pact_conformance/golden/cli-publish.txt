@@ -1,3 +1,4 @@
 Created ConformanceWeb version 1.0.0 with branch main
 Pact successfully published for ConformanceWeb version 1.0.0 and provider ConformanceAPI.
   View the published pact at {rest}/v1/tenants/acme-corp/pact-broker/pacts/provider/conformanceapi/consumer/conformanceweb/version/1.0.0
+Consumer contract of conformanceweb -> conformanceapi not refreshed: provider ConformanceAPI is not bound to a project, so there is no specification to resolve the pact against; bind it with PATCH …/pacticipants/conformanceapi (project)

@@ -21,6 +21,7 @@
           "title": "Verification result"
         }
       },
+      "kind": "native",
       "providerApplicationVersion": "1.0.0",
       "providerName": "ConformanceAPI",
       "providerVersionBranch": "main",
@@ -49,7 +50,7 @@
             "content-length": "16",
             "content-type": "application/json",
             "date": "{http-date}",
-            "server": "BaseHTTP/0.6 Python/3.11.16"
+            "server": "BaseHTTP/{version} Python/{version}"
           },
           "interactionDescription": "a request for the health of the service",
           "interactionProviderState": "the service is up",

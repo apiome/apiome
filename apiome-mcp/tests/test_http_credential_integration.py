@@ -16,9 +16,9 @@ from typing import Any
 import httpx
 import pytest
 from fastmcp import Context, FastMCP
-from tests.http_server_harness import serve_http_app
 
 from apiome_mcp.agent_access import _presented_secret
+from http_server_harness import serve_http_app
 
 _test_mcp = FastMCP("IntegrationTestServer")
 

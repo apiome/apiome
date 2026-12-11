@@ -80,6 +80,8 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?")
 _HTTP_DATE = re.compile(r"[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT")
+#: The stub provider's ``Server`` header names the runner's Python version.
+_PYTHON_SERVER = re.compile(r"BaseHTTP/[\d.]+ Python/[\d.]+")
 #: The for-verification link's metadata segment: base64 of a query naming a consumer version id.
 _METADATA = re.compile(r"/metadata/([A-Za-z0-9_-]+={0,2})")
 
@@ -202,6 +204,7 @@ def normalise(config: Config, value: Any) -> Any:
         text = value.replace(config.rest_url, "{rest}").replace(config.provider_url, "{provider}")
         text = _METADATA.sub(_readable_metadata, text)
         text = _HTTP_DATE.sub("{http-date}", text)
+        text = _PYTHON_SERVER.sub("BaseHTTP/{version} Python/{version}", text)
         return _TIMESTAMP.sub("{timestamp}", _UUID.sub("{uuid}", text))
     return value
 
@@ -595,16 +598,18 @@ def run_cli_suite(config: Config) -> None:
     golden_http(config, "not-implemented-unknown", "GET", "/no/such/resource", expect=501)
 
 
-def open_to_container(*dirs: Path) -> None:
-    """Make mounted project directories writable whatever uid the Docker daemon maps the container user to.
+def open_to_container(work: Path, project: Path) -> None:
+    """Make a mounted project directory writable whatever uid the Docker daemon maps the container user to.
 
     ``tempfile`` directories are ``0700``; on a runner whose daemon remaps uids (rootless or userns) the
-    container user then cannot create ``node_modules`` in the mount (EACCES).
+    container user then cannot create ``node_modules`` in the mount (EACCES). Only ``work`` itself is opened,
+    not its contents: an earlier client's files there were written by the container's uid and cannot be
+    chmodded by the runner (EPERM).
     """
-    for top in dirs:
-        top.chmod(0o777)
-        for path in top.rglob("*"):
-            path.chmod(0o777 if path.is_dir() else path.stat().st_mode | 0o666)
+    work.chmod(0o777)
+    project.chmod(0o777)
+    for path in project.rglob("*"):
+        path.chmod(0o777 if path.is_dir() else path.stat().st_mode | 0o666)
 
 
 def run_pact_js_suite(config: Config, work: Path) -> None:
@@ -742,7 +747,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(f"Broker: {config.broker_url}   clients: {', '.join(config.clients)}")
     provider = start_provider(config.provider_port)
     try:
-        with tempfile.TemporaryDirectory(prefix="pact-conformance-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="pact-conformance-", ignore_cleanup_errors=True) as tmp:
             step("Tracked client version")
             check_client_version()
             run_cli_suite(config)
