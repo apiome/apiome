@@ -19158,6 +19158,46 @@ class Database:
             conn.rollback()
             raise
 
+    def release_unstarted_push_webhook_deliveries(self, event_ids: Sequence[str]) -> int:
+        """Hand back claimed deliveries a tick never started (#7544), without charging an attempt.
+
+        A tick that hits its join timeout drops the events still waiting in its local queue. They
+        were claimed (``processing``) but never sent, so instead of waiting for the lease — which
+        would count a lost attempt — they go back to ``pending`` (no attempt yet) or ``retrying``,
+        due at once. Only rows still ``processing`` move, so a row another path already settled is
+        left alone.
+
+        Args:
+            event_ids: The never-started events; malformed ids are ignored.
+
+        Returns:
+            How many deliveries were handed back.
+        """
+        ids = [str(i) for i in event_ids if is_uuid_string(str(i or ""))]
+        if not ids:
+            return 0
+        conn = self.connect()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE apiome.push_webhook_delivery_events
+                    SET status = CASE WHEN attempt_count = 0 THEN 'pending' ELSE 'retrying'
+                                 END::apiome.push_webhook_delivery_status,
+                        next_retry_at = CURRENT_TIMESTAMP,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ANY(%s::uuid[])
+                      AND status = 'processing'
+                    """,
+                    (ids,),
+                )
+                count = cursor.rowcount or 0
+            conn.commit()
+            return int(count)
+        except Exception:
+            conn.rollback()
+            raise
+
     def finalize_push_webhook_delivery_attempt(
         self,
         event_id: str,
@@ -41592,6 +41632,43 @@ class Database:
         """
         runs = self.claim_due_export_webhook_deliveries(limit=1, stale_after_seconds=stale_after_seconds)
         return runs[0] if runs else None
+
+    def release_unstarted_export_webhook_deliveries(self, run_ids: Sequence[str]) -> int:
+        """Hand back claimed export deliveries a tick never started (#7544).
+
+        The export counterpart of :meth:`release_unstarted_push_webhook_deliveries`: runs still
+        ``delivering`` go back to ``pending`` (no attempt yet) or ``retrying``, due at once, instead
+        of waiting for the stale-claim lease.
+
+        Args:
+            run_ids: The never-started runs; malformed ids are ignored.
+
+        Returns:
+            How many runs were handed back.
+        """
+        ids = [str(i) for i in run_ids if is_uuid_string(str(i or ""))]
+        if not ids:
+            return 0
+        conn = self.connect()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE apiome.export_webhook_delivery_runs
+                    SET status = CASE WHEN attempt_count = 0 THEN 'pending' ELSE 'retrying' END,
+                        next_attempt_at = CURRENT_TIMESTAMP,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ANY(%s::uuid[])
+                      AND status = 'delivering'
+                    """,
+                    (ids,),
+                )
+                count = cursor.rowcount or 0
+            conn.commit()
+            return int(count)
+        except Exception:
+            conn.rollback()
+            raise
 
     def claim_due_export_webhook_deliveries(
         self,

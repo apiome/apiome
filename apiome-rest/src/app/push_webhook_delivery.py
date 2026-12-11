@@ -350,7 +350,9 @@ def process_due_push_webhook_deliveries(
     ``per_tenant`` of them for one tenant, so a slow receiver never holds up the other tenants
     (:func:`app.sweep_worker_pool.drain_keyed`). The tick keeps claiming as workers free up until
     nothing is due or ``deadline_seconds`` pass; attempts in flight then finish, or are abandoned
-    after ``APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`` (#7544).
+    after ``APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`` (#7544). Claimed events that never
+    started by then are handed straight back, uncharged
+    (:meth:`app.database.Database.release_unstarted_push_webhook_deliveries`).
 
     Before claiming, the tick takes back the deliveries whose lease ran out
     (:func:`reclaim_lost_push_webhook_deliveries`, #7537).
@@ -399,6 +401,9 @@ def process_due_push_webhook_deliveries(
         after_each=thread_connection_release(database),
         thread_name_prefix="push-webhook",
         join_timeout_seconds=delivery_join_timeout_seconds(),
+        on_abandon=lambda rows: database.release_unstarted_push_webhook_deliveries(
+            [str(row.get("event_id") or "") for row in rows]
+        ),
     )
     return result.processed
 

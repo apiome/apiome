@@ -148,3 +148,17 @@ def test_the_reclaim_scan_reads_the_lease_index(seeded: Dict[str, Any]) -> None:
     )
     plan = "\n".join(next(iter(r.values())) for r in cursor.fetchall())
     assert "idx_push_webhook_delivery_events_processing" in plan
+
+
+def test_a_delivery_never_started_is_handed_back_without_an_attempt(seeded: Dict[str, Any]) -> None:
+    db, cursor, tenant = seeded["db"], seeded["cursor"], seeded["tenant"]
+    fresh = _event(cursor, tenant, status="processing", attempts=0)
+    retried = _event(cursor, tenant, status="processing", attempts=2)
+    settled = _event(cursor, tenant, status="delivered", attempts=1)
+
+    assert db.release_unstarted_push_webhook_deliveries([fresh, retried, settled, "not-a-uuid"]) == 2
+
+    assert (_row(cursor, fresh)["status"], _row(cursor, fresh)["attempt_count"]) == ("pending", 0)
+    assert (_row(cursor, retried)["status"], _row(cursor, retried)["attempt_count"]) == ("retrying", 2)
+    assert _row(cursor, settled)["status"] == "delivered"
+    assert _attempts(cursor, fresh) == [] and _attempts(cursor, retried) == []

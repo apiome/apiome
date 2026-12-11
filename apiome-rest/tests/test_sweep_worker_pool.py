@@ -286,6 +286,64 @@ def test_claimed_items_not_started_yet_count_as_abandoned() -> None:
     assert result.abandoned == 3 and result.processed == 0
 
 
+def test_claimed_items_never_started_are_handed_back_at_the_join_timeout() -> None:
+    release = threading.Event()
+    rows = [{"id": str(i), "k": "same"} for i in range(3)]
+    handed_back: List[List[str]] = []
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    try:
+        result = drain_keyed(
+            _claim, lambda _row: release.wait(10), lambda r: r["k"], workers=3, per_key=1, batch_size=3,
+            deadline_seconds=0.05, join_timeout_seconds=0.2,
+            on_abandon=lambda items: handed_back.append([r["id"] for r in items]),
+        )
+    finally:
+        release.set()
+    # The running one is left to the lease; the two that waited behind it are handed back once.
+    assert result.abandoned == 3 and result.released == 2
+    assert handed_back == [["1", "2"]]
+
+
+def test_a_failing_hand_back_is_logged_and_the_tick_still_returns() -> None:
+    release = threading.Event()
+    rows = [{"id": str(i), "k": "same"} for i in range(2)]
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    def _boom(_items: List[Dict[str, Any]]) -> None:
+        raise RuntimeError("db down")
+
+    try:
+        result = drain_keyed(
+            _claim, lambda _row: release.wait(10), lambda r: r["k"], workers=2, per_key=1, batch_size=2,
+            deadline_seconds=0.05, join_timeout_seconds=0.2, on_abandon=_boom,
+        )
+    finally:
+        release.set()
+    assert result.abandoned == 2 and result.released == 0
+
+
+def test_nothing_is_handed_back_when_every_item_finishes() -> None:
+    rows = [{"id": "a", "k": "a"}]
+    handed_back: List[Any] = []
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    result = drain_keyed(
+        _claim, lambda _row: None, lambda r: r["k"], workers=1, per_key=1, batch_size=1,
+        deadline_seconds=0.05, join_timeout_seconds=1.0, on_abandon=handed_back.append,
+    )
+    assert result.processed == 1 and result.released == 0 and handed_back == []
+
+
 def test_without_a_join_timeout_every_item_is_waited_for() -> None:
     rows = [{"id": "slow", "k": "a"}]
 

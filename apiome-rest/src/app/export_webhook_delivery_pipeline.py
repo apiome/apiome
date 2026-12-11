@@ -310,7 +310,8 @@ def process_due_export_webhook_deliveries(
     slow receiver never holds up the other tenants (DBP-1.18, #7201). The tick keeps claiming until
     nothing is due or ``deadline_seconds`` pass; attempts in flight then finish, or are abandoned
     after ``APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`` (#7544) and taken back when their lease
-    (``APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS``) runs out.
+    (``APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS``) runs out. Claimed runs that never started by then
+    are handed straight back (:meth:`app.database.Database.release_unstarted_export_webhook_deliveries`).
 
     Args:
         database: The sweep's database handle; each worker thread borrows its own connection from
@@ -360,5 +361,8 @@ def process_due_export_webhook_deliveries(
         after_each=thread_connection_release(database),
         thread_name_prefix="export-webhook",
         join_timeout_seconds=delivery_join_timeout_seconds(),
+        on_abandon=lambda runs: database.release_unstarted_export_webhook_deliveries(
+            [str(run.get("id") or "") for run in runs]
+        ),
     )
     return result.processed

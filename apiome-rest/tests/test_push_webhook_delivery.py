@@ -263,6 +263,17 @@ def test_the_tick_gives_its_pool_a_join_timeout():
     assert drain.call_args.kwargs["join_timeout_seconds"] == 75.0
 
 
+def test_the_tick_hands_back_events_its_pool_never_started():
+    db = MagicMock()
+    db.reclaim_stale_push_webhook_deliveries.return_value = 0
+    with patch("app.sweep_worker_pool.drain_keyed") as drain:
+        drain.return_value.processed = 0
+        process_due_push_webhook_deliveries(db)
+    on_abandon = drain.call_args.kwargs["on_abandon"]
+    on_abandon([{"event_id": "e1"}, {"event_id": "e2"}])
+    db.release_unstarted_push_webhook_deliveries.assert_called_once_with(["e1", "e2"])
+
+
 def test_only_the_start_of_a_long_answer_is_read_and_kept():
     db = MagicMock()
     client = _Client(_answer(500, "x" * 100_000))

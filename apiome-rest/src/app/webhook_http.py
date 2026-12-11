@@ -13,7 +13,8 @@ the replica.
 * the body is read under one **total deadline** (``APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS``, 30 s
   by default), measured from the moment the request is sent. When it passes, reading stops and the
   part read so far is returned. The status line and headers have already arrived by then, so the
-  outcome (delivered or not) is known and the attempt is recorded as usual;
+  outcome (delivered or not) is known and the attempt is recorded as usual. A body that goes
+  silent past the read timeout once the headers are in is cut the same way, keeping its status;
 * every connect and socket read is also bounded by that deadline, so the time before the status
   line arrives is bounded by httpx's own timeout.
 
@@ -187,17 +188,22 @@ def send_bounded(
     with client.stream(method, url, content=content, headers=dict(headers)) as response:
         kept = bytearray()
         truncated = False
-        for chunk in response.iter_bytes():
-            room = limit - len(kept)
-            if len(chunk) > room:
-                kept += chunk[:room]
-                truncated = True
-                break
-            kept += chunk
-            if clock() - started >= deadline:
-                # The answer is still coming: keep what arrived and stop waiting for the rest.
-                truncated = True
-                break
+        try:
+            for chunk in response.iter_bytes():
+                room = limit - len(kept)
+                if len(chunk) > room:
+                    kept += chunk[:room]
+                    truncated = True
+                    break
+                kept += chunk
+                if clock() - started >= deadline:
+                    # The answer is still coming: keep what arrived and stop waiting for the rest.
+                    truncated = True
+                    break
+        except httpx.TimeoutException:
+            # The status line already arrived; a body that stalls past the read timeout is cut
+            # like one that drips past the deadline, so the outcome keeps its status.
+            truncated = True
         latency_ms = int((clock() - started) * 1000)
         return BoundedResponse(
             status_code=response.status_code,

@@ -125,8 +125,10 @@ def test_a_network_failure_is_raised_for_the_sender_to_record() -> None:
 class _DripServer:
     """A local receiver that answers ``200`` at once and then sends one byte every ``interval`` s, forever."""
 
-    def __init__(self, interval: float = 0.05) -> None:
+    def __init__(self, interval: float = 0.05, silent: bool = False) -> None:
         self.interval = interval
+        #: Send the ``200`` headers and then nothing at all, until closed.
+        self.silent = silent
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", 0))
@@ -153,7 +155,8 @@ class _DripServer:
             conn.recv(65536)
             conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n")
             while not self.stop.is_set():
-                conn.sendall(b"1\r\nx\r\n")
+                if not self.silent:
+                    conn.sendall(b"1\r\nx\r\n")
                 time.sleep(self.interval)
         except OSError:
             pass
@@ -184,6 +187,24 @@ def test_a_real_receiver_that_drips_forever_is_cut_off_at_the_deadline(drip: _Dr
     assert elapsed < 3.0, elapsed
 
 
+@pytest.fixture
+def silent() -> Iterator[_DripServer]:
+    server = _DripServer(silent=True)
+    try:
+        yield server
+    finally:
+        server.close()
+
+
+def test_a_real_receiver_that_goes_silent_after_its_headers_keeps_its_status(silent: _DripServer) -> None:
+    started = time.monotonic()
+    with httpx.Client(timeout=delivery_timeout(1.0)) as client:
+        answer = send_bounded(client, "POST", silent.url, content=b"{}", headers={}, deadline_seconds=1.0)
+    elapsed = time.monotonic() - started
+    assert answer.status_code == 200 and answer.truncated and answer.content == b""
+    assert elapsed < 3.0, elapsed
+
+
 def _settings(monkeypatch: pytest.MonkeyPatch, **values: Any) -> None:
     for name, value in values.items():
         monkeypatch.setattr(settings, name, value)
@@ -202,6 +223,32 @@ def test_the_push_sender_returns_from_a_dripping_receiver(drip: _DripServer, mon
         "payload": {"k": "v"},
         "attempt_count": 0,
         "subscription_url": drip.url,
+        "subscription_active": True,
+        "signing_secret_encrypted": b"x",
+    }
+    started = time.monotonic()
+    with patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"):
+        deliver_one_due_event(database, row)
+    assert time.monotonic() - started < 3.0
+    outcome = database.finalize_push_webhook_delivery_attempt.call_args.kwargs
+    assert outcome["new_status"] == "delivered" and outcome["http_status"] == 200
+
+
+def test_the_push_sender_records_a_silent_200_as_delivered(
+    silent: _DripServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.push_webhook_delivery import deliver_one_due_event
+
+    _settings(monkeypatch, webhook_delivery_timeout_seconds=1)
+    database = MagicMock()
+    row = {
+        "event_id": "11111111-1111-1111-1111-111111111111",
+        "tenant_id": "550e8400-e29b-41d4-a716-446655440000",
+        "subscription_id": "22222222-2222-2222-2222-222222222222",
+        "event_type": "test.event",
+        "payload": {"k": "v"},
+        "attempt_count": 0,
+        "subscription_url": silent.url,
         "subscription_active": True,
         "signing_secret_encrypted": b"x",
     }

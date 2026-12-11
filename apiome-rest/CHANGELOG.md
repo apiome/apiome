@@ -22,7 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     answer, keeps at most 16 KiB and stops reading at one total deadline; the push, export and contract webhook
     senders (and contract webhook **Test**) all use it. `drain_keyed` takes `join_timeout_seconds`: a tick stops
     waiting for attempts still running that long after it stopped claiming, and reports them in
-    `DrainResult.abandoned`; their rows wait for the lease.
+    `DrainResult.abandoned`; their rows wait for the lease. Claimed items that never started are passed to the
+    new `on_abandon` callback (`DrainResult.released`), which hands them back at once without charging an attempt
+    (`Database.release_unstarted_push_webhook_deliveries`, `release_unstarted_export_webhook_deliveries`). A
+    receiver that sends its status line and then goes silent past the read timeout keeps that status instead of
+    being recorded as "no response".
   - New settings: `APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS` (30), `APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`
     (60, never below the timeout), `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` (600, never below the tick, the join
     timeout and two attempt timeouts together).
