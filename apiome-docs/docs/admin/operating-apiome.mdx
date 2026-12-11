@@ -2175,12 +2175,29 @@ and keeps going until nothing is due, then sleeps:
 | `APIOME_WEBHOOK_DELIVERY_PER_TENANT` | `2` | Most of those one workspace may hold, so a slow receiver delays only its own workspace's deliveries |
 | `APIOME_WEBHOOK_DELIVERY_BATCH_SIZE` | `50` | Deliveries taken from the queue at a time |
 | `APIOME_WEBHOOK_DELIVERY_TICK_SECONDS` | `60` | How long one tick keeps taking new deliveries. Deliveries already started then finish, and the rest wait for the next tick. |
+| `APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS` | `30` | Total time one attempt may take, reading the receiver's answer included. Only the first 16 KiB of an answer are read. |
+| `APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS` | `60` | How long a tick waits for the deliveries it has started once it stops taking new ones. A delivery still running after that is left behind, and its lease brings it back. Never shorter than the attempt timeout. |
+| `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` | `600` | How long a delivery may stay in flight before it is presumed lost (the worker restarted or crashed) and sent again. Never shorter than the tick, the join timeout and two attempt timeouts together. |
 
 Against a receiver that answers at once, one API instance delivered about 4,600 webhooks a minute
 with the defaults. Several replicas share the queues safely: a delivery taken by one is skipped by
-the others. A receiver that is slow or times out (30 seconds) holds at most
+the others. A receiver that is slow or times out holds at most
 `APIOME_WEBHOOK_DELIVERY_PER_TENANT` workers; raise `APIOME_WEBHOOK_DELIVERY_WORKERS` if many
 workspaces have slow receivers at once.
+
+**A slow or endless answer cannot stall delivery.** An attempt ends after
+`APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS` however the receiver behaves: a receiver that answers `200`
+and then sends its body one byte at a time, or sends gigabytes, gets its attempt recorded with the
+status it sent and the first part of its body. Push, export and contract webhooks, and **Test** on a
+contract webhook, all send this way.
+
+**A delivery lost in a restart is sent again.** A worker that is restarted, killed or redeployed
+in the middle of a push or contract webhook delivery leaves it in flight. Once
+`APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` have passed, the next tick queues it again: the lost attempt
+counts as one of the four, the delivery log shows it with the error `lease expired: …`, and a
+delivery that loses its last attempt this way is dead-lettered. The delivery keeps its id
+(`X-Apiome-Delivery` for contract webhooks), so a receiver that got the lost attempt can tell the
+repeat apart. Export webhooks are taken back after the same lease.
 
 ### Catalog graph edges
 

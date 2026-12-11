@@ -19080,6 +19080,84 @@ class Database:
             conn.rollback()
             raise
 
+    def reclaim_stale_push_webhook_deliveries(
+        self, *, lease_seconds: int, max_attempts: int, limit: int, error: str
+    ) -> int:
+        """Take back deliveries claimed as ``processing`` longer than ``lease_seconds`` ago (#7537).
+
+        The claim stamps ``updated_at``, and only the attempt's own write moves a row out of
+        ``processing``; a row still there after the lease belongs to a worker that stopped. Each
+        such row counts the lost attempt: one ``push_webhook_delivery_attempts`` row carries
+        ``error``, and the event goes to ``retrying`` with ``next_retry_at`` now, or to
+        ``dead_letter`` when that was its last attempt. A late write by the stopped worker for the
+        same attempt then fails on the attempt's unique key instead of overwriting the new state.
+
+        Reads ``idx_push_webhook_delivery_events_processing`` (V497) oldest first under
+        ``FOR UPDATE SKIP LOCKED``, so two workers never take one row back twice.
+
+        Args:
+            lease_seconds: How long a claim may last; values below 1 count as 1.
+            max_attempts: The event's attempt budget (``WEBHOOK_MAX_DELIVERY_ATTEMPTS``).
+            limit: The most rows taken back; values below 1 count as 1.
+            error: Recorded as the attempt's error and the event's ``last_error``.
+
+        Returns:
+            How many deliveries were taken back.
+        """
+        lease = max(1, int(lease_seconds))
+        budget = max(1, int(max_attempts))
+        batch = max(1, int(limit))
+        conn = self.connect()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    WITH lost AS (
+                        SELECT id
+                        FROM apiome.push_webhook_delivery_events
+                        WHERE status = 'processing'
+                          AND updated_at < CURRENT_TIMESTAMP - make_interval(secs => %s)
+                        ORDER BY updated_at ASC
+                        FOR UPDATE SKIP LOCKED
+                        LIMIT %s
+                    ),
+                    reclaimed AS (
+                        UPDATE apiome.push_webhook_delivery_events e
+                        SET attempt_count = LEAST(e.attempt_count + 1, %s),
+                            status = CASE WHEN e.attempt_count + 1 >= %s
+                                          THEN 'dead_letter'
+                                          ELSE 'retrying'
+                                     END::apiome.push_webhook_delivery_status,
+                            next_retry_at = CASE WHEN e.attempt_count + 1 >= %s
+                                                 THEN NULL
+                                                 ELSE CURRENT_TIMESTAMP
+                                            END,
+                            last_error = %s,
+                            updated_at = CURRENT_TIMESTAMP
+                        FROM lost
+                        WHERE e.id = lost.id
+                        RETURNING e.id, e.attempt_count
+                    ),
+                    recorded AS (
+                        INSERT INTO apiome.push_webhook_delivery_attempts
+                          (delivery_event_id, attempt_number, http_status, response_body_preview,
+                           error_message, latency_ms)
+                        SELECT r.id, r.attempt_count, NULL, NULL, %s, 0
+                        FROM reclaimed r
+                        ON CONFLICT DO NOTHING
+                        RETURNING 1
+                    )
+                    SELECT count(*)::int AS n FROM reclaimed
+                    """,
+                    (lease, batch, budget, budget, budget, error, error),
+                )
+                row = cursor.fetchone()
+                conn.commit()
+                return int((row or {}).get("n") or 0)
+        except Exception:
+            conn.rollback()
+            raise
+
     def finalize_push_webhook_delivery_attempt(
         self,
         event_id: str,

@@ -17,6 +17,7 @@ import json
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 from app import mcp_change_events, mcp_discovery_engine
@@ -244,15 +245,15 @@ def _queued_row(payload, attempt_count=0):
 def _send(row, status_code):
     """Run one worker attempt for ``row`` against a receiver answering ``status_code``."""
     database = MagicMock()
-    response = MagicMock(status_code=status_code, text="", headers={})
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="whsec"),
         patch("app.push_webhook_delivery.httpx.Client") as client,
     ):
-        post = client.return_value.__enter__.return_value.post
-        post.return_value = response
+        # The sender streams the answer (#7544): ``client.stream(...)`` is a context manager.
+        stream = client.return_value.__enter__.return_value.stream
+        stream.return_value.__enter__.return_value = httpx.Response(status_code)
         deliver_one_due_event(database, row)
-    return post, database.finalize_push_webhook_delivery_attempt.call_args.kwargs
+    return stream, database.finalize_push_webhook_delivery_attempt.call_args.kwargs
 
 
 def test_subscribed_webhook_receives_a_signed_change_payload():

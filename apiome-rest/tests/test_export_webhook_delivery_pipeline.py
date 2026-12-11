@@ -60,7 +60,7 @@ class FakeDatabase:
         return None
 
     def claim_due_export_webhook_deliveries(
-        self, *, limit: int, exclude_tenant_ids: Any = ()
+        self, *, limit: int, exclude_tenant_ids: Any = (), stale_after_seconds: int = 600
     ) -> List[Dict[str, Any]]:
         claimed: List[Dict[str, Any]] = []
         while len(claimed) < limit:

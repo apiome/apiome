@@ -13,6 +13,12 @@ Three kinds of delivery share this worker:
 **Rate limits are honoured** (CDG-2.3): a ``429`` or ``503`` carrying ``Retry-After`` (seconds or an
 HTTP date) schedules the next attempt no sooner than the receiver asked, capped at
 :data:`RETRY_AFTER_MAX_SEC`, instead of the fixed backoff.
+
+**Bounded attempts** (#7544): every request goes through :func:`app.webhook_http.send_bounded` — one
+total deadline, at most 16 KiB of the answer read.
+
+**Lost deliveries are taken back** (#7537): a delivery claimed as ``processing`` by a worker that then
+stopped is queued again once its lease runs out (:func:`reclaim_lost_push_webhook_deliveries`).
 """
 
 from __future__ import annotations
@@ -21,7 +27,6 @@ import hashlib
 import hmac
 import json
 import logging
-import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, FrozenSet, List, Optional
@@ -32,6 +37,7 @@ from .config import WEBHOOK_MAX_DELIVERY_ATTEMPTS
 from .database import Database
 from .push_webhook_crypto import decrypt_signing_secret
 from .ssrf_guard import build_guarded_client
+from .webhook_http import delivery_join_timeout_seconds, delivery_lease_seconds, delivery_timeout, send_bounded
 
 logger = logging.getLogger(__name__)
 
@@ -116,20 +122,18 @@ def _deliver_one_http(
     if signature:
         headers["X-Apiome-Signature"] = signature
     try:
-        client_cm = build_guarded_client(timeout=30.0) if guarded else httpx.Client(timeout=30.0)
+        timeout = delivery_timeout()
+        client_cm = build_guarded_client(timeout=timeout) if guarded else httpx.Client(timeout=timeout)
         with client_cm as client:
-            t0 = time.perf_counter()
-            r = client.post(url, content=body, headers=headers)
-            latency_ms = int((time.perf_counter() - t0) * 1000)
+            # Streamed, at most 16 KiB kept, under one total deadline (#7544).
+            r = send_bounded(client, "POST", url, content=body, headers=headers)
             preview = _truncate(r.text, _RESPONSE_PREVIEW_LEN)
             ok = 200 <= r.status_code < 300
             err = None if ok else f"HTTP {r.status_code}"
             retry_after = None
             if r.status_code in _RATE_LIMIT_STATUSES:
-                headers_in = getattr(r, "headers", None)
-                raw = headers_in.get("Retry-After") if isinstance(headers_in, httpx.Headers) else None
-                retry_after = retry_after_seconds(raw)
-            return r.status_code, preview, err, latency_ms, retry_after
+                retry_after = retry_after_seconds(r.headers.get("Retry-After"))
+            return r.status_code, preview, err, r.latency_ms, retry_after
     except (httpx.HTTPError, ValueError) as e:
         # ValueError: the SSRF guard refused the destination.
         return None, None, str(e), 0, None
@@ -345,7 +349,11 @@ def process_due_push_webhook_deliveries(
     Events are claimed in batches and POSTed by up to ``workers`` threads at once, at most
     ``per_tenant`` of them for one tenant, so a slow receiver never holds up the other tenants
     (:func:`app.sweep_worker_pool.drain_keyed`). The tick keeps claiming as workers free up until
-    nothing is due or ``deadline_seconds`` pass; attempts in flight then finish.
+    nothing is due or ``deadline_seconds`` pass; attempts in flight then finish, or are abandoned
+    after ``APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`` (#7544).
+
+    Before claiming, the tick takes back the deliveries whose lease ran out
+    (:func:`reclaim_lost_push_webhook_deliveries`, #7537).
 
     Args:
         database: The sweep's database handle; each worker thread borrows its own connection
@@ -365,6 +373,7 @@ def process_due_push_webhook_deliveries(
     from .sweep_worker_pool import drain_keyed, thread_connection_release
 
     budget: List[Optional[int]] = [max_events]
+    reclaim_lost_push_webhook_deliveries(database)
 
     def _claim(limit: int, saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
         if budget[0] is not None:
@@ -389,6 +398,47 @@ def process_due_push_webhook_deliveries(
         on_error=lambda row, exc: _record_internal_error(database, row, exc),
         after_each=thread_connection_release(database),
         thread_name_prefix="push-webhook",
+        join_timeout_seconds=delivery_join_timeout_seconds(),
     )
     return result.processed
+
+
+#: Most lost deliveries one tick takes back; the rest wait for the next tick.
+RECLAIM_BATCH = 500
+#: ``last_error`` and the attempt's error for a delivery whose lease ran out.
+LEASE_EXPIRED_ERROR = "lease expired: the worker making this attempt stopped (restart, crash or a stuck receiver)"
+
+
+def reclaim_lost_push_webhook_deliveries(database: Database, *, lease_seconds: Optional[int] = None) -> int:
+    """Take back deliveries left ``processing`` by a worker that stopped (#7537).
+
+    The job contract's stuck-job rule (JOB-1.1) applied to ``push_webhook_delivery_events``: a row
+    claimed longer than the lease ago counts the lost attempt — an attempt row says so — and goes
+    back to ``retrying``, due at once, or to ``dead_letter`` once it has used its attempts. The
+    event id stays the same, so a receiver that got the lost attempt sees the same delivery again.
+
+    A fault here is logged and never stops the tick.
+
+    Args:
+        database: The database.
+        lease_seconds: The lease; default :func:`app.webhook_http.delivery_lease_seconds`.
+
+    Returns:
+        How many deliveries were taken back.
+    """
+    lease = int(lease_seconds if lease_seconds is not None else delivery_lease_seconds())
+    try:
+        reclaimed = database.reclaim_stale_push_webhook_deliveries(
+            lease_seconds=lease,
+            max_attempts=MAX_DELIVERY_ATTEMPTS,
+            limit=RECLAIM_BATCH,
+            error=LEASE_EXPIRED_ERROR,
+        )
+    except Exception:  # noqa: BLE001 - the claim still runs; the next tick tries again
+        logger.exception("push webhook delivery: could not take back lost deliveries")
+        return 0
+    count = int(reclaimed or 0)
+    if count:
+        logger.warning("push webhook delivery: took back %d deliveries whose lease (%d s) ran out", count, lease)
+    return count
 

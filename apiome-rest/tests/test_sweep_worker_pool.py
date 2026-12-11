@@ -234,3 +234,81 @@ def test_thread_connection_release_calls_this_thread_only() -> None:
     release()
     assert calls == [{"this_thread_only": True}]
     assert thread_connection_release(object()) is None
+
+
+# --- The join timeout (#7544) --------------------------------------------------------------------
+
+
+def test_a_stuck_item_is_abandoned_after_the_join_timeout_and_the_rest_still_run() -> None:
+    release = threading.Event()
+    done: List[str] = []
+    rows = [{"id": "stuck", "k": "a"}, {"id": "quick", "k": "b"}]
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    def _work(row: Dict[str, Any]) -> None:
+        if row["id"] == "stuck":
+            release.wait(10)
+        done.append(row["id"])
+
+    started = time.monotonic()
+    try:
+        result = drain_keyed(
+            _claim, _work, lambda r: r["k"], workers=2, per_key=1, batch_size=2,
+            deadline_seconds=0.1, join_timeout_seconds=0.3,
+        )
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+    assert elapsed < 2.0, elapsed
+    assert result.abandoned == 1 and result.processed == 1
+    assert "quick" in done
+
+
+def test_claimed_items_not_started_yet_count_as_abandoned() -> None:
+    release = threading.Event()
+    rows = [{"id": str(i), "k": "same"} for i in range(3)]
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    try:
+        result = drain_keyed(
+            _claim, lambda _row: release.wait(10), lambda r: r["k"], workers=3, per_key=1, batch_size=3,
+            deadline_seconds=0.05, join_timeout_seconds=0.2,
+        )
+    finally:
+        release.set()
+    # One runs (stuck), two wait behind it for the same key: all three are left to the lease.
+    assert result.abandoned == 3 and result.processed == 0
+
+
+def test_without_a_join_timeout_every_item_is_waited_for() -> None:
+    rows = [{"id": "slow", "k": "a"}]
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    result = drain_keyed(
+        _claim, lambda _row: time.sleep(0.3), lambda r: r["k"], workers=1, per_key=1, batch_size=1,
+        deadline_seconds=0.05,
+    )
+    assert result.processed == 1 and result.abandoned == 0
+
+
+def test_an_item_that_finishes_within_the_join_timeout_is_not_abandoned() -> None:
+    rows = [{"id": "slow", "k": "a"}]
+
+    def _claim(limit: int, _saturated: FrozenSet[str]) -> List[Dict[str, Any]]:
+        taken, rows[:] = rows[:limit], rows[limit:]
+        return taken
+
+    result = drain_keyed(
+        _claim, lambda _row: time.sleep(0.2), lambda r: r["k"], workers=1, per_key=1, batch_size=1,
+        deadline_seconds=0.05, join_timeout_seconds=5.0,
+    )
+    assert result.processed == 1 and result.abandoned == 0

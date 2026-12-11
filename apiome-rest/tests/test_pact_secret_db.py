@@ -18,6 +18,7 @@ Skipped when no database is reachable or V450 is not applied.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from typing import Any, Dict, Iterator, List
 from unittest.mock import patch
@@ -87,6 +88,11 @@ class _Client:
 
     def __exit__(self, *_exc: Any) -> None:
         return None
+
+    @contextlib.contextmanager
+    def stream(self, method: str, url: str, *, content: bytes, headers: Dict[str, str]) -> Iterator[Any]:
+        """``httpx.Client.stream``, as the bounded sender calls it (#7544)."""
+        yield self.request(method, url, content=content, headers=headers)
 
     def request(self, method: str, url: str, *, content: bytes, headers: Dict[str, str]) -> httpx.Response:
         self.sent.append({"url": url, "content": content, "headers": dict(headers)})
