@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.960.0] - 2026-12-10
+
+### Added
+- **The job API contract: submit, wait briefly, then poll (JOB-1.7, #7905).** OpenAPI 1.776.0.
+  - **Submit-and-wait.** `POST /v1/tenants/{tenant}/imports` and `…/imports/upload` wait for the
+    import (`APIOME_JOB_SUBMIT_WAIT_SECONDS`, 2 s; or `Prefer: wait=N` up to
+    `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 s; `Prefer: respond-async` for none). Finished in time:
+    `200` with the import's status. Otherwise `202` with the accepted body, `Location: /v1/jobs/{id}`
+    and `Retry-After`. `Preference-Applied` echoes the wait. The OpenAPI document lists both answers.
+  - **One job resource** (`app.job_routes`): `GET /v1/jobs/{id}`, `POST /v1/jobs/{id}/cancel`,
+    `DELETE /v1/jobs/{id}` and `GET /v1/tenants/{tenant}/jobs` (cursor paging, `state` and `kind`
+    filters). A job is visible only to callers with access to its tenant (`404` otherwise). Cancelling
+    an `import.spec` job goes through the import's own cancel, so its status settles too.
+  - **Polling guidance** (`app.job_api`): `Retry-After` (`APIOME_JOB_POLL_RETRY_AFTER_SECONDS`, 2 s)
+    on a `202` and on status reads of unfinished work; `ETag` on every status read and `304` for a
+    matching `If-None-Match`. `GET …/imports/{job_id}` follows both, with the same body.
+  - `JobQueue.list_jobs` (PostgreSQL and in-memory): one tenant's jobs, newest first, by keyset.
+
+### Changed
+- `app/job_request_boundary.py`: the import pre-flight stays in the request for every format,
+  external tools included (the open question JOB-1.6 left to this ticket).
+
 ## [1.959.0] - 2026-12-10
 
 ### Changed

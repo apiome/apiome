@@ -441,6 +441,11 @@ def _inline_import_jobs(monkeypatch):
                 raise DocumentNotFound(tenant_id, sha256) from None
 
     documents = _MemoryDocuments()
+    # Submit-and-wait (JOB-1.7, #7905): no worker finishes a job here, so a default wait would only
+    # slow every import test by the full wait. Tests of the wait send ``Prefer: wait=N``.
+    from app.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "job_submit_wait_seconds", 0.0)
     job_submit.set_job_queue(InMemoryJobQueue())
     monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
     monkeypatch.setattr(engine, "_run_inline", True)

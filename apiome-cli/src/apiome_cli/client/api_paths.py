@@ -153,6 +153,21 @@ def tenant_import(tenant_slug: str, job_id: str) -> str:
     return f"{V1}/tenants/{tenant_slug}/imports/{job_id}"
 
 
+def job(job_id: str) -> str:
+    """The shared job resource (JOB-1.7): any background job's state, for ``apiome jobs``."""
+    return f"{V1}/jobs/{quote(str(job_id), safe='')}"
+
+
+def job_cancel(job_id: str) -> str:
+    """Cancel a job (JOB-1.7)."""
+    return f"{job(job_id)}/cancel"
+
+
+def tenant_jobs(tenant_slug: str) -> str:
+    """The tenant's jobs, newest first (JOB-1.7)."""
+    return f"{V1}/tenants/{tenant_slug}/jobs"
+
+
 def tenant_imports_upload(tenant_slug: str) -> str:
     return f"{V1}/tenants/{tenant_slug}/imports/upload"
 

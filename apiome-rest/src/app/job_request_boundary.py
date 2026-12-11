@@ -81,8 +81,9 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
         ),
         time=(
             "Each stage is checked against the intake profile's stageWallClockSeconds (20 s by "
-            "default) and an external tool against its own timeout. JOB-1.7 (#7905) decides "
-            "whether formats that need an external tool keep this path."
+            "default) and an external tool against its own timeout. JOB-1.7 (#7905) keeps every "
+            "format, external tools included, on this path: the pre-flight writes nothing and "
+            "the caller waits on its verdict, and the stage and tool timeouts already bound it."
         ),
     ),
 }

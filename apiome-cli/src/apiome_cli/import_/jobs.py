@@ -12,6 +12,7 @@ from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
 from apiome_cli.cli_context import DEFAULT_IMPORT_TIMEOUT
 from apiome_cli.exit_codes import EXIT_ERROR
+from apiome_cli.job_wait import poll_status
 from apiome_cli.progress import import_progress
 from apiome_cli.taxonomy_exit import taxonomy_failure_from_payload
 
@@ -114,6 +115,27 @@ def _exit_code_for_failure(payload: dict[str, Any]) -> int:
     return EXIT_ERROR
 
 
+def exit_for_unfinished_import(payload: dict[str, Any]) -> None:
+    """Exit when a final import status is not ``completed``; return when it is.
+
+    Shared by the poll loop and a start request the server answered ``200`` (the import finished
+    within its wait, JOB-1.7).
+
+    Args:
+        payload: A final import status.
+
+    Raises:
+        typer.Exit: The import ended ``failed``, ``canceled``, ``rolled-back`` or
+            ``pending-approval`` (the taxonomy's exit code, else ``1``).
+    """
+    job_state = payload.get("state")
+    if job_state == "completed":
+        return
+    detail = _failure_detail(payload)
+    typer.echo(f"Import {job_state}: {detail}" if detail else f"Import {job_state}.", err=True)
+    raise typer.Exit(_exit_code_for_failure(payload))
+
+
 def wait_for_import_job(
     client: RestClient,
     tenant_slug: str,
@@ -125,68 +147,82 @@ def wait_for_import_job(
     sleep: Callable[[float], None] = time.sleep,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
-    """Poll ``GET /v1/tenants/{tenant_slug}/imports/{job_id}`` until terminal."""
-    deadline = monotonic() + timeout
-    path = api_paths.tenant_import(tenant_slug, job_id)
+    """Poll ``GET /v1/tenants/{tenant_slug}/imports/{job_id}`` until terminal.
 
+    Polling is the shared job behaviour (:func:`apiome_cli.job_wait.poll_status`, JOB-1.7): it
+    honours ``Retry-After`` and answers ``304`` for an unchanged status.
+
+    Args:
+        client: The REST client.
+        tenant_slug: The importing tenant.
+        job_id: The import job.
+        poll_interval: The shortest pause between reads.
+        timeout: The longest wait, in seconds.
+        no_progress: Hide the spinner.
+        sleep: Pause (tests pass a fake).
+        monotonic: Clock (tests pass a fake).
+
+    Returns:
+        The final status, once ``completed``.
+
+    Raises:
+        typer.Exit: The import failed (the taxonomy's code), timed out (``1``) or answered a status
+            that cannot be read (``1``).
+    """
     # Error messaging is deferred until after the progress spinner's context exits: printing while the
     # Rich spinner is live renders the message on top of the spinner line (e.g.
-    # "Import running… (0s)Import failed: …"). Inside the loop we only set `error_message` and break;
-    # the message is echoed below, once the spinner has been cleared.
+    # "Import running… (0s)Import failed: …"). Inside the loop we only set `error_message`; the
+    # message is echoed below, once the spinner has been cleared.
     error_message: str | None = None
-    failure_exit: int = EXIT_ERROR
-    last_state: str | None = None
-    last_percent: float | None = None
-    polls = 0
+    last: dict[str, Any] = {"state": None, "percent": None}
+
     with import_progress(enabled=not no_progress) as status:
-        while True:
-            if monotonic() >= deadline:
-                error_message = format_import_timeout(
-                    timeout, job_id, last_state=last_state, last_percent=last_percent, polls=polls
-                )
-                failure_exit = EXIT_ERROR
-                break
 
-            response = client.get(path)
-            payload = response.json()
-            if not isinstance(payload, dict):
-                error_message = "Import status response was not a JSON object."
-                failure_exit = EXIT_ERROR
-                break
-
+        def _update(payload: dict[str, Any], elapsed: float) -> None:
             job_state = payload.get("state")
             if not isinstance(job_state, str) or not job_state:
-                error_message = "Import status response missing state field."
-                failure_exit = EXIT_ERROR
-                break
-
-            polls += 1
-            last_state = job_state
+                return
             percent = payload.get("percent")
-            last_percent = (
+            last["state"] = job_state
+            last["percent"] = (
                 float(percent)
                 if isinstance(percent, (int, float)) and not isinstance(percent, bool)
                 else None
             )
-
-            elapsed = timeout - (deadline - monotonic())
             if status is not None:
-                status.update(
-                    format_import_progress(job_state, elapsed_seconds=elapsed),
-                )
+                status.update(format_import_progress(job_state, elapsed_seconds=elapsed))
 
-            if job_state in _TERMINAL_STATES:
-                if job_state == "completed":
-                    return payload
-                detail = _failure_detail(payload)
-                error_message = f"Import {job_state}: {detail}" if detail else f"Import {job_state}."
-                failure_exit = _exit_code_for_failure(payload)
-                break
+        def _is_done(payload: dict[str, Any]) -> bool:
+            nonlocal error_message
+            job_state = payload.get("state")
+            if not isinstance(job_state, str) or not job_state:
+                error_message = "Import status response missing state field."
+                return True
+            return job_state in _TERMINAL_STATES
 
-            remaining = deadline - monotonic()
-            if remaining <= 0:
-                continue
-            sleep(min(poll_interval, remaining))
+        outcome = poll_status(
+            client,
+            api_paths.tenant_import(tenant_slug, job_id),
+            is_done=_is_done,
+            timeout=timeout,
+            poll_interval=poll_interval,
+            on_update=_update,
+            sleep=sleep,
+            monotonic=monotonic,
+        )
+
+    payload = outcome.payload or {}
+    if error_message is None and not outcome.done:
+        error_message = format_import_timeout(
+            timeout,
+            job_id,
+            last_state=last["state"],
+            last_percent=last["percent"],
+            polls=outcome.polls if last["state"] is not None else 0,
+        )
+    elif error_message is None:
+        exit_for_unfinished_import(payload)
+        return payload
 
     typer.echo(error_message, err=True)
-    raise typer.Exit(failure_exit)
+    raise typer.Exit(EXIT_ERROR)

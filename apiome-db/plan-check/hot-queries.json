@@ -1269,6 +1269,36 @@
       ]
     },
     {
+      "name": "job.list_tenant",
+      "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.list_jobs, GET /v1/tenants/{tenant}/jobs (JOB-1.7 #7905; V496 idx_job_tenant_created): one tenant's jobs newest first, first page of 51, no filters",
+      "sql": "SELECT id, kind, state, tenant_id, priority, payload, payload_version, idempotency_key, attempts, max_attempts, retry_at, leased_by, leased_until, cancel_requested, last_error, result, result_ref, created_at, finished_at FROM apiome.job WHERE tenant_id = $1::uuid AND ($2::boolean OR state = ANY($3::text[])) AND ($4::text IS NULL OR kind = $4::text) AND ($5::boolean OR created_at <= $6::timestamptz) AND ($5::boolean OR (created_at, id) < ($6::timestamptz, $7::uuid)) ORDER BY created_at DESC, id DESC LIMIT $8",
+      "params": [
+        "scale:tenant:0",
+        true,
+        [],
+        null,
+        true,
+        null,
+        null,
+        51
+      ]
+    },
+    {
+      "name": "job.list_tenant_cursor",
+      "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.list_jobs, GET /v1/tenants/{tenant}/jobs?cursor=… (JOB-1.7 #7905; V496 idx_job_tenant_created): a late page of 51, after seeded job 150003 (created 2026-01-18T08:40:30Z); the redundant created_at <= bound lets the index seek to the cursor",
+      "sql": "SELECT id, kind, state, tenant_id, priority, payload, payload_version, idempotency_key, attempts, max_attempts, retry_at, leased_by, leased_until, cancel_requested, last_error, result, result_ref, created_at, finished_at FROM apiome.job WHERE tenant_id = $1::uuid AND ($2::boolean OR state = ANY($3::text[])) AND ($4::text IS NULL OR kind = $4::text) AND ($5::boolean OR created_at <= $6::timestamptz) AND ($5::boolean OR (created_at, id) < ($6::timestamptz, $7::uuid)) ORDER BY created_at DESC, id DESC LIMIT $8",
+      "params": [
+        "scale:tenant:0",
+        true,
+        [],
+        null,
+        false,
+        "2026-01-18T08:40:30Z",
+        "scale:job:150003",
+        51
+      ]
+    },
+    {
       "name": "job.recover_expired_leases",
       "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.recover_expired_leases, the stuck-job rule (JOB-1.1 #7899; V496 idx_job_lease_expiry, JOB-1.2 #7900)",
       "sql": "WITH expired AS (SELECT id FROM apiome.job WHERE state = 'running' AND leased_until < now() ORDER BY leased_until LIMIT $1 FOR UPDATE SKIP LOCKED) UPDATE apiome.job j SET state = CASE WHEN j.cancel_requested THEN 'cancelled' WHEN j.attempts >= j.max_attempts THEN 'failed' ELSE 'queued' END, last_error = CASE WHEN j.cancel_requested THEN j.last_error ELSE $2 END, retry_at = CASE WHEN j.cancel_requested OR j.attempts >= j.max_attempts THEN j.retry_at ELSE now() END, finished_at = CASE WHEN j.cancel_requested OR j.attempts >= j.max_attempts THEN now() ELSE NULL END, leased_by = NULL, leased_until = NULL, updated_at = now() FROM expired e WHERE j.id = e.id RETURNING j.id",

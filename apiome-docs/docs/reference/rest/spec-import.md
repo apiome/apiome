@@ -1,7 +1,7 @@
 ---
 title: "Spec import"
 description: "REST endpoints tagged spec-import: 16 operations."
-sidebar_position: 110
+sidebar_position: 111
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---
@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.775.16**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.776.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `spec-import` · 16 operations
 
@@ -359,7 +359,7 @@ Operation id: `list_spec_import_jobs_v1_tenants__tenant_slug__imports_get`
 
 **Start specification import (JSON + base64)**
 
-Create an asynchronous import job using a JSON body. The document is sent as standard base64 in ``document_base64``.
+Create an asynchronous import job using a JSON body. The document is sent as standard base64 in ``document_base64``. The request waits briefly for the import to finish (JOB-1.7): `200` with the import's status (as `GET …/imports/{job_id}` returns it) when it finished in the wait, else `202` with the job id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the server's maximum) or `Prefer: respond-async` for an immediate `202`.
 
 Operation id: `start_spec_import_json_v1_tenants__tenant_slug__imports_post`
 
@@ -368,6 +368,7 @@ Operation id: `start_spec_import_json_v1_tenants__tenant_slug__imports_post`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -381,14 +382,15 @@ Request body for start specification import (json + base64).
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 202 | Successful response for start specification import (json + base64). | `application/json` [`SpecImportJobAccepted`](#schema-specimportjobaccepted) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`SpecImportJobStatus`](#schema-specimportjobstatus) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`SpecImportJobAccepted`](#schema-specimportjobaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/imports/upload` {#start-spec-import-multipart-v1-tenants-tenant-slug-imports-upload-post}
 
 **Start specification import (multipart file)**
 
-Create an asynchronous import job using multipart upload. The ``metadata`` field must be a JSON string matching ``SpecImportStartMetadata`` (same structure as the ``metadata`` object in the JSON endpoint). The ``file`` part carries raw spec bytes.
+Create an asynchronous import job using multipart upload. The ``metadata`` field must be a JSON string matching ``SpecImportStartMetadata`` (same structure as the ``metadata`` object in the JSON endpoint). The ``file`` part carries raw spec bytes. The request waits briefly for the import to finish (JOB-1.7): `200` with the import's status (as `GET …/imports/{job_id}` returns it) when it finished in the wait, else `202` with the job id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the server's maximum) or `Prefer: respond-async` for an immediate `202`.
 
 Operation id: `start_spec_import_multipart_v1_tenants__tenant_slug__imports_upload_post`
 
@@ -397,6 +399,7 @@ Operation id: `start_spec_import_multipart_v1_tenants__tenant_slug__imports_uplo
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -410,12 +413,15 @@ Request body for start specification import (multipart file).
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 202 | Successful response for start specification import (multipart file). | `application/json` [`SpecImportJobAccepted`](#schema-specimportjobaccepted) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`SpecImportJobStatus`](#schema-specimportjobstatus) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`SpecImportJobAccepted`](#schema-specimportjobaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/imports/{job_id}` {#get-spec-import-status-v1-tenants-tenant-slug-imports-job-id-get}
 
 **Get specification import job status**
+
+The import's poll payload. While the import is unfinished the response carries `Retry-After`; send the `ETag` back in `If-None-Match` and an unchanged status answers `304` (JOB-1.7). The same job is `GET /v1/jobs/{job_id}`.
 
 Operation id: `get_spec_import_status_v1_tenants__tenant_slug__imports__job_id__get`
 
@@ -433,6 +439,7 @@ Operation id: `get_spec_import_status_v1_tenants__tenant_slug__imports__job_id__
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for get specification import job status. | `application/json` [`SpecImportJobStatus`](#schema-specimportjobstatus) |
+| 304 | Not modified: the `If-None-Match` tag still matches. No body. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `DELETE /v1/tenants/{tenant_slug}/imports/{job_id}` {#cancel-spec-import-job-v1-tenants-tenant-slug-imports-job-id-delete}
