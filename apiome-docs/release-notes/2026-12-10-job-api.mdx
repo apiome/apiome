@@ -1,0 +1,33 @@
+---
+slug: job-api
+title: "One job API: quick work answers at once, long work says when to look again"
+description: "Job-creating requests wait briefly, then every job is polled at one address."
+authors: [apiome]
+---
+
+Starting an import now waits up to two seconds for it. A small import comes back **finished, in one
+request** (`200` with its status); a longer one comes back as **accepted** (`202`) with the address
+of its job and how long to wait before asking again. Every background job is read at one address,
+`GET /v1/jobs/{id}`, whatever its kind. See [The job API](/admin/background-jobs#the-job-api) and the
+[Jobs REST reference](/reference/rest/jobs).
+
+{/* truncate */}
+
+- **Submit and wait.** `POST /v1/tenants/{tenant}/imports` and `…/imports/upload` wait
+  `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 s) before they answer. Send `Prefer: wait=N` to wait longer
+  (up to `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 s) or `Prefer: respond-async` to get `202` at
+  once. A `202` carries `Location: /v1/jobs/{id}` and `Retry-After`.
+- **One job resource.** `GET /v1/jobs/{id}` (state, progress, attempts, result reference, error),
+  `POST /v1/jobs/{id}/cancel` or `DELETE /v1/jobs/{id}`, and `GET /v1/tenants/{tenant}/jobs` to list
+  a workspace's jobs. An import's `job_id` is its job id, and `GET …/imports/{job_id}` keeps working.
+- **Polling guidance.** Status reads of an unfinished job carry `Retry-After`; every status read
+  carries an `ETag`, and an unchanged job answers `304` to `If-None-Match`.
+- **CLI.** [`apiome jobs`](/reference/cli/jobs) `show [--wait]`, `list` and `cancel`. Import commands
+  take a finished import from the first answer, and `--no-wait` asks for an immediate `202`. Polling
+  follows `Retry-After`. An import that times out names the job to keep waiting on.
+- **App.** The catalog import wizard uses the one shared poller, which takes a finished answer
+  without polling.
+- **Operators.** Three settings — `APIOME_JOB_SUBMIT_WAIT_SECONDS`,
+  `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS` and `APIOME_JOB_POLL_RETRY_AFTER_SECONDS` — on
+  [Operating Apiome](/admin/operating-apiome#job-api-waits-and-polling). Set the wait to `0` to keep
+  every submit answering `202` at once.

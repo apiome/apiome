@@ -229,6 +229,32 @@ class Settings(BaseSettings):
             "spec_import_time_limit_seconds",
         ),
     )
+    # The job API contract (JOB-1.7, #7905): submit, wait briefly, then poll.
+    #
+    # job_submit_wait_seconds      How long a job-creating request waits for its job to finish
+    #                              before it answers 202. A caller may ask for another wait with
+    #                              ``Prefer: wait=N``. 0: always answer 202 at once.
+    # job_submit_max_wait_seconds  The longest wait a caller's ``Prefer: wait=N`` can ask for.
+    # job_poll_retry_after_seconds The ``Retry-After`` a 202 and a status read of an unfinished
+    #                              job carry: how long a client waits before it polls again.
+    job_submit_wait_seconds: float = Field(
+        default=2.0,
+        ge=0,
+        le=60,
+        validation_alias=AliasChoices("APIOME_JOB_SUBMIT_WAIT_SECONDS", "job_submit_wait_seconds"),
+    )
+    job_submit_max_wait_seconds: float = Field(
+        default=10.0,
+        ge=0,
+        le=60,
+        validation_alias=AliasChoices("APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS", "job_submit_max_wait_seconds"),
+    )
+    job_poll_retry_after_seconds: int = Field(
+        default=2,
+        ge=1,
+        le=300,
+        validation_alias=AliasChoices("APIOME_JOB_POLL_RETRY_AFTER_SECONDS", "job_poll_retry_after_seconds"),
+    )
     # Retention of the job table itself (``apiome.prune_finished_jobs``, JOB-1.2).
     #
     # job_retention_interval_seconds  Default interval of the ``retention_jobs`` schedule; 0 creates

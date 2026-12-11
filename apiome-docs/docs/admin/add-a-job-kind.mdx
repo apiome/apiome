@@ -239,6 +239,55 @@ an operator configured a pool for it. Name the kind so an operator can match its
 A worker claims only the kinds that have a handler, and only the payload versions the kind reads.
 A job of a kind this release does not register waits for a worker that does.
 
+## 5. Answer the request
+
+A route that submits a job answers by [the job API](./background-jobs.mdx#the-job-api): it waits
+briefly, then answers `200` with its normal result or `202` with the job. `app/job_api.py` holds
+the rules, so a route only says how to read its result:
+
+```python
+from fastapi import Response
+from app.job_api import prefer_header, respond_after_wait, submit_responses
+
+@router.post(
+    "/{tenant_slug}/exports",
+    status_code=202,
+    response_model=ExportAccepted,
+    responses=submit_responses(ExportStatus, ExportAccepted),  # documents 200 and 202
+)
+async def start_export(
+    tenant_slug: str,
+    body: ExportRequest,
+    prefer: Optional[str] = prefer_header(),  # Prefer: wait=N / respond-async
+) -> Response:
+    accepted = await submit_export(tenant_slug, body)
+
+    async def finished(job):
+        status = await read_export_status(tenant_slug, accepted.job_id)
+        return status if status.state in SETTLED else None  # None: answer 202 after all
+
+    return await respond_after_wait(accepted.job_id, prefer=prefer, accepted=accepted, finished=finished)
+```
+
+- **`respond_after_wait`** waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (or the caller's
+  `Prefer: wait=N`, capped), reading the job row from a worker thread. A finished job answers `200`
+  with what `finished` returns; anything else answers `202` with `accepted`,
+  `Location: /v1/jobs/{id}` and `Retry-After`.
+- **Your own status read** stays, with the same body. Return it through `conditional_response`
+  (with `status_read_responses()` on the route) so it carries an `ETag`, answers `304` while
+  unchanged and sends `Retry-After` until the work is over.
+- **The job resource needs nothing from you.** `GET /v1/jobs/{id}` serves every kind. If your
+  family keeps a status record of its own, register its cancel in `FEATURE_CANCEL`
+  (`app/job_routes.py`) so cancelling the job settles both, and name the permission a cancel needs
+  in `CANCEL_PERMISSIONS` — otherwise a cancel needs `projects:edit`.
+- **Clients.** In the CLI, poll with `apiome_cli.job_wait.poll_status` and send
+  `submit_headers(wait)` on the submit; in the app, poll with `pollJob` from `@lib/job-poller`, passing
+  the start response as `initial`.
+- **Test both outcomes.** `tests/test_job_routes.py` shows a contract test of each: a worker
+  thread that finishes the job within `Prefer: wait=5` (`200`), and a short wait the job outlives
+  (`202`, then `GET /v1/jobs/{id}`). The conftest sets the default wait to `0`, so other route
+  tests are not slowed.
+
 ## Make the handler safe to run twice
 
 A job can run more than once: the worker can die after the work is done but before `complete`

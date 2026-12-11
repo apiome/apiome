@@ -19,6 +19,7 @@ import json
 import random
 import re
 import uuid
+from datetime import datetime
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from psycopg2.extras import RealDictCursor
@@ -442,3 +443,47 @@ class PostgresJobQueue:
             return None
         rows = self._run(f"SELECT {_COLUMNS} FROM {{table}} WHERE id = %(id)s::uuid", {"id": job_uuid})
         return _to_job(rows[0]) if rows else None
+
+    def list_jobs(
+        self,
+        tenant_id: str,
+        *,
+        limit: int,
+        states: Optional[Sequence[JobState]] = None,
+        kind: Optional[str] = None,
+        before: Optional[Tuple[datetime, str]] = None,
+    ) -> List[Job]:
+        """See :meth:`app.job_contract.JobQueue.list_jobs`.
+
+        Walks ``idx_job_tenant_created`` (``tenant_id, created_at DESC``) from the cursor, so a
+        late page costs what the first one does.
+        """
+        tenant = _uuid_or_none(tenant_id)
+        if tenant is None:
+            return []
+        before_id = None if before is None else _uuid_or_none(before[1])
+        if before is not None and before_id is None:
+            return []
+        rows = self._run(
+            f"""
+            SELECT {_COLUMNS} FROM {{table}}
+            WHERE tenant_id = %(tenant)s::uuid
+              AND (%(no_states)s OR state = ANY(%(states)s::text[]))
+              AND (%(kind)s::text IS NULL OR kind = %(kind)s::text)
+              AND (%(no_cursor)s OR created_at <= %(before_at)s::timestamptz)
+              AND (%(no_cursor)s OR (created_at, id) <(%(before_at)s::timestamptz, %(before_id)s::uuid))
+            ORDER BY created_at DESC, id DESC
+            LIMIT %(limit)s
+            """,
+            {
+                "tenant": tenant,
+                "no_states": not states,
+                "states": [JobState(s).value for s in (states or [])],
+                "kind": kind or None,
+                "no_cursor": before is None,
+                "before_at": None if before is None else before[0],
+                "before_id": before_id,
+                "limit": max(1, int(limit)),
+            },
+        )
+        return [_to_job(r) for r in rows]

@@ -13,7 +13,11 @@ import typer
 from apiome_cli.client.http import RestClient
 from apiome_cli.exit_codes import EXIT_ERROR
 from apiome_cli.extract.slug import PROJECT_SLUG_RE, VERSION_SLUG_RE
-from apiome_cli.import_.jobs import DEFAULT_POLL_INTERVAL, wait_for_import_job
+from apiome_cli.import_.jobs import (
+    DEFAULT_POLL_INTERVAL,
+    exit_for_unfinished_import,
+    wait_for_import_job,
+)
 # OpenAPI ``info`` extensions carrying CLI slug overrides in the import request body.
 X_APIOME_PROJECT_SLUG = "x-apiome-project-slug"
 X_APIOME_VERSION_SLUG = "x-apiome-version-slug"
@@ -141,7 +145,20 @@ def resolve_import_result(
     timeout: float,
     no_progress: bool = False,
 ) -> ImportResolution:
-    """Return import payload from an async spec import response (HTTP 202)."""
+    """Return the import payload from a spec import start response.
+
+    ``200`` means the import finished within the server's wait (JOB-1.7): the body is its final
+    status and nothing is polled. ``202`` is an accepted job, polled until it ends unless
+    ``wait`` is false.
+    """
+    if response.status_code == 200:
+        final = response.json()
+        if not isinstance(final, dict) or not isinstance(final.get("job_id"), str):
+            typer.echo("Import response was not a job status.", err=True)
+            raise typer.Exit(EXIT_ERROR)
+        exit_for_unfinished_import(final)
+        return ImportResolution(kind="completed", payload=_completed_payload(final, final["job_id"]))
+
     if response.status_code == 202:
         accepted = response.json()
         if not isinstance(accepted, dict):
@@ -163,23 +180,36 @@ def resolve_import_result(
             timeout=timeout,
             no_progress=no_progress,
         )
-        result = final_job.get("result")
-        summary = final_job.get("summary")
-        payload: dict[str, Any]
-        if isinstance(result, dict):
-            payload = dict(result)
-        elif isinstance(summary, dict):
-            payload = dict(summary)
-        else:
-            payload = {"job_id": job_id.strip(), "state": final_job.get("state")}
-        payload.setdefault("job_id", job_id.strip())
-        return ImportResolution(kind="completed", payload=payload)
+        return ImportResolution(kind="completed", payload=_completed_payload(final_job, job_id.strip()))
 
     typer.echo(
         f"Unexpected import response status {response.status_code}.",
         err=True,
     )
     raise typer.Exit(EXIT_ERROR)
+
+
+def _completed_payload(final_job: dict[str, Any], job_id: str) -> dict[str, Any]:
+    """The payload a completed import prints: its ``result``, else its ``summary``.
+
+    Args:
+        final_job: The import's final status.
+        job_id: The import job.
+
+    Returns:
+        The payload, always with ``job_id``.
+    """
+    result = final_job.get("result")
+    summary = final_job.get("summary")
+    payload: dict[str, Any]
+    if isinstance(result, dict):
+        payload = dict(result)
+    elif isinstance(summary, dict):
+        payload = dict(summary)
+    else:
+        payload = {"job_id": job_id, "state": final_job.get("state")}
+    payload.setdefault("job_id", job_id)
+    return payload
 
 
 def import_result_has_errors(payload: dict[str, Any]) -> bool:

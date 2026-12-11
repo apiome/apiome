@@ -19,8 +19,12 @@ _JOB_ID = "11111111-2222-3333-4444-555555555555"
 
 
 class _Response:
+    status_code = 200
+    is_success = True
+
     def __init__(self, payload: Any) -> None:
         self._payload = payload
+        self.headers: dict[str, str] = {}
 
     def json(self) -> Any:
         return self._payload
@@ -33,7 +37,7 @@ class _Client:
         self._payloads = list(payloads)
         self.calls = 0
 
-    def get(self, path: str) -> _Response:
+    def get_raw(self, path: str, headers: dict[str, str] | None = None) -> _Response:
         payload = self._payloads[min(self.calls, len(self._payloads) - 1)]
         self.calls += 1
         return _Response(payload)

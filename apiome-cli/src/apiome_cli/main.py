@@ -25,6 +25,7 @@ from apiome_cli.commands import (
     formats,
     graph,
     health,
+    jobs,
     lint,
     login,
     mcp,
@@ -122,6 +123,8 @@ app.add_typer(arazzo.app, name="arazzo")
 app.add_typer(mcp.app, name="mcp")
 app.add_typer(mock.app, name="mock")
 app.add_typer(import_commands.app, name="import")
+# JOB-1.7 (#7905): the shared job resource — show / wait for / list / cancel any background job.
+app.add_typer(jobs.app, name="jobs")
 app.add_typer(export.app, name="export")
 app.command("convert")(convert.convert)
 app.command("upgrade")(upgrade.upgrade)

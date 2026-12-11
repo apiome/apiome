@@ -299,7 +299,8 @@ def test_wait_for_import_job_timeout_exits_error() -> None:
         clock["now"] += 2.0
 
     client = MagicMock(spec=RestClient)
-    client.get.return_value.json.return_value = {"status": "running"}
+    client.get_raw.return_value.status_code = 200
+    client.get_raw.return_value.json.return_value = {"status": "running"}
 
     with pytest.raises(typer.Exit) as exc_info:
         wait_for_import_job(
@@ -313,7 +314,7 @@ def test_wait_for_import_job_timeout_exits_error() -> None:
             monotonic=monotonic,
         )
     assert exc_info.value.exit_code == EXIT_ERROR
-    client.get.assert_called()
+    client.get_raw.assert_called()
 
 
 def test_wait_for_import_job_enables_progress_unless_disabled(

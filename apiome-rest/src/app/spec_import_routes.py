@@ -28,7 +28,7 @@ import logging
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
@@ -59,6 +59,14 @@ from .import_preview_manifest import (
     run_import_preview_manifest,
 )
 from .intake_error_taxonomy import descriptor_for
+from .job_api import (
+    conditional_response,
+    prefer_header,
+    respond_after_wait,
+    status_read_responses,
+    submit_responses,
+)
+from .job_contract import Job
 from .models import (
     REPOSITORY_AUTO_IMPORT_SOURCE_KIND,
     ImportPreflightReport,
@@ -401,6 +409,45 @@ async def list_spec_import_jobs(
     )
 
 
+#: The import states after which a status read stops carrying ``Retry-After``.
+_IMPORT_SETTLED_STATES = frozenset({"completed", "failed", "canceled", "rolled-back", "pending-approval"})
+
+_SUBMIT_AND_WAIT = (
+    " The request waits briefly for the import to finish (JOB-1.7): `200` with the import's "
+    "status (as `GET …/imports/{job_id}` returns it) when it finished in the wait, else `202` with "
+    "the job id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send "
+    "`Prefer: wait=N` to wait longer (up to the server's maximum) or `Prefer: respond-async` "
+    "for an immediate `202`."
+)
+
+
+async def _answer_submitted_import(
+    tenant_slug: str, accepted: SpecImportJobAccepted, prefer: Optional[str]
+) -> Response:
+    """Wait briefly for an accepted import, then answer ``200`` with its status or ``202``.
+
+    Args:
+        tenant_slug: The importing tenant.
+        accepted: The accepted job.
+        prefer: The request's ``Prefer`` header.
+
+    Returns:
+        The response (see :func:`app.job_api.respond_after_wait`).
+    """
+
+    async def finished(_job: Job) -> Optional[SpecImportJobStatus]:
+        # The job is accepted either way: a status that cannot be read yet is a 202, not an error.
+        try:
+            status = await engine_get_spec_import_status(tenant_slug, accepted.job_id)
+        except HTTPException:
+            return None
+        return status if status.state in _IMPORT_SETTLED_STATES else None
+
+    return await respond_after_wait(
+        accepted.job_id, prefer=prefer, accepted=accepted, finished=finished
+    )
+
+
 @router.post(
     "/{tenant_slug}/imports",
     status_code=202,
@@ -408,14 +455,16 @@ async def list_spec_import_jobs(
     summary="Start specification import (JSON + base64)",
     description=(
         "Create an asynchronous import job using a JSON body. "
-        "The document is sent as standard base64 in ``document_base64``."
+        "The document is sent as standard base64 in ``document_base64``." + _SUBMIT_AND_WAIT
     ),
+    responses=submit_responses(SpecImportJobStatus, SpecImportJobAccepted),
 )
 async def start_spec_import_json(
     tenant_slug: str,
     body: SpecImportStartJsonRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> SpecImportJobAccepted:
+    prefer: Optional[str] = prefer_header(),
+) -> Response:
     await run_in_threadpool(enforce_permission, db, auth_data, Resource.IMPORTS, Action.CREATE)
     tenant_id, user_id = _require_tenant_and_user(auth_data)
     try:
@@ -433,7 +482,8 @@ async def start_spec_import_json(
         filename=body.filename,
         content_type=body.content_type,
     )
-    return await schedule_spec_import(tenant_slug, tenant_id, user_id, body)
+    accepted = await schedule_spec_import(tenant_slug, tenant_id, user_id, body)
+    return await _answer_submitted_import(tenant_slug, accepted, prefer)
 
 
 @router.post(
@@ -445,8 +495,9 @@ async def start_spec_import_json(
         "Create an asynchronous import job using multipart upload. "
         "The ``metadata`` field must be a JSON string matching "
         "``SpecImportStartMetadata`` (same structure as the ``metadata`` object in the JSON "
-        "endpoint). The ``file`` part carries raw spec bytes."
+        "endpoint). The ``file`` part carries raw spec bytes." + _SUBMIT_AND_WAIT
     ),
+    responses=submit_responses(SpecImportJobStatus, SpecImportJobAccepted),
 )
 async def start_spec_import_multipart(
     tenant_slug: str,
@@ -456,7 +507,8 @@ async def start_spec_import_multipart(
         description="JSON string matching SpecImportStartMetadata (project, version, source_kind, options).",
     ),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> SpecImportJobAccepted:
+    prefer: Optional[str] = prefer_header(),
+) -> Response:
     await run_in_threadpool(enforce_permission, db, auth_data, Resource.IMPORTS, Action.CREATE)
     tenant_id, user_id = _require_tenant_and_user(auth_data)
     try:
@@ -505,7 +557,7 @@ async def start_spec_import_multipart(
             filename=file.filename,
             content_type=file.content_type,
         )
-        return await schedule_spec_import_from_path(
+        accepted = await schedule_spec_import_from_path(
             tenant_slug,
             tenant_id,
             user_id,
@@ -517,20 +569,34 @@ async def start_spec_import_multipart(
     except Exception:
         cleanup_intake_tempfile(path)
         raise
+    return await _answer_submitted_import(tenant_slug, accepted, prefer)
 
 
 @router.get(
     "/{tenant_slug}/imports/{job_id}",
     response_model=SpecImportJobStatus,
     summary="Get specification import job status",
+    description=(
+        "The import's poll payload. While the import is unfinished the response carries "
+        "`Retry-After`; send the `ETag` back in `If-None-Match` and an unchanged status answers "
+        "`304` (JOB-1.7). The same job is `GET /v1/jobs/{job_id}`."
+    ),
+    responses=status_read_responses(),
 )
 async def get_spec_import_status(
+    request: Request,
     tenant_slug: str,
     job_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> SpecImportJobStatus:
+) -> Response:
     _ = auth_data
-    return await engine_get_spec_import_status(tenant_slug, job_id)
+    status = await engine_get_spec_import_status(tenant_slug, job_id)
+    from .config import settings
+
+    retry_after = (
+        None if status.state in _IMPORT_SETTLED_STATES else int(settings.job_poll_retry_after_seconds)
+    )
+    return conditional_response(request, status, retry_after=retry_after)
 
 
 @router.delete(

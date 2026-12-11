@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.775.17
+  version: 1.776.1
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -104307,11 +104307,11 @@ paths:
       tags:
       - spec-import
       summary: List specification import jobs
-      description: 'Paginated tenant import jobs from the shared store (IXH-6.3),
-        newest first. Supports ``state`` and ``created_after`` / ``created_before``
-        filters. Default page size is 50 (max 200). Pages by `cursor`: pass the previous
-        page''s `next_cursor` until `has_more` is false; the `total` is counted only
-        when `include_total` is set.'
+      description: 'Paginated tenant import jobs from the shared store (IXH-6.3), newest
+        first. Supports ``state`` and ``created_after`` / ``created_before`` filters.
+        Default page size is 50 (max 200). Pages by `cursor`: pass the previous page''s
+        `next_cursor` until `has_more` is false; the `total` is counted only when `include_total`
+        is set.'
       operationId: list_spec_import_jobs_v1_tenants__tenant_slug__imports_get
       parameters:
       - name: tenant_slug
@@ -104343,8 +104343,8 @@ paths:
             description: Listspecificationimportjobscursor schema.
           - type: 'null'
             description: Listspecificationimportjobscursor schema.
-          description: Opaque cursor from the previous page (`next_cursor`, or the
-            `X-Next-Cursor` header). Omit for the first page.
+          description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+            header). Omit for the first page.
           title: Cursor
         description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
           header). Omit for the first page.
@@ -104357,8 +104357,8 @@ paths:
             reads every match; the count stops at 10,000.
           default: false
           title: Include Total
-        description: Also count the matching rows. Off by default because counting
-          reads every match; the count stops at 10,000.
+        description: Also count the matching rows. Off by default because counting reads
+          every match; the count stops at 10,000.
       - name: offset
         in: query
         required: false
@@ -104423,8 +104423,8 @@ paths:
             description: Listspecificationimportjobsauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -104456,8 +104456,13 @@ paths:
       tags:
       - spec-import
       summary: Start specification import (JSON + base64)
-      description: Create an asynchronous import job using a JSON body. The document
-        is sent as standard base64 in ``document_base64``.
+      description: 'Create an asynchronous import job using a JSON body. The document
+        is sent as standard base64 in ``document_base64``. The request waits briefly
+        for the import to finish (JOB-1.7): `200` with the import''s status (as `GET
+        …/imports/{job_id}` returns it) when it finished in the wait, else `202` with
+        the job id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send
+        `Prefer: wait=N` to wait longer (up to the server''s maximum) or `Prefer: respond-async`
+        for an immediate `202`.'
       operationId: start_spec_import_json_v1_tenants__tenant_slug__imports_post
       parameters:
       - name: tenant_slug
@@ -104468,6 +104473,23 @@ paths:
           title: Tenant Slug
           description: Tenant Slug schema.
         description: URL-safe tenant slug that scopes the request.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Startspecificationimport Jsonbase64 Prefer schema.
+          - type: 'null'
+            description: Startspecificationimport Jsonbase64 Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+            (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`,
+          10 by default) for the job to finish; `respond-async` alone answers 202 at
+          once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
       - name: authorization
         in: header
         required: false
@@ -104479,8 +104501,8 @@ paths:
             description: Startspecificationimport Jsonbase64authorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -104503,13 +104525,42 @@ paths:
         description: Request body for start specification import (json + base64).
       responses:
         '202':
-          description: Successful response for start specification import (json +
-            base64).
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpecImportJobAccepted'
                 description: Response payload for startspecificationimport jsonbase64response202.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+        '200':
+          description: 'The job finished within the wait (`Prefer: wait=N`, or the server''s
+            default): the operation''s normal result.'
+          headers:
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecImportJobStatus'
+                description: Response payload for startspecificationimport jsonbase64response200.
         '422':
           description: Validation Error
           content:
@@ -104522,10 +104573,14 @@ paths:
       tags:
       - spec-import
       summary: Start specification import (multipart file)
-      description: Create an asynchronous import job using multipart upload. The ``metadata``
+      description: 'Create an asynchronous import job using multipart upload. The ``metadata``
         field must be a JSON string matching ``SpecImportStartMetadata`` (same structure
         as the ``metadata`` object in the JSON endpoint). The ``file`` part carries
-        raw spec bytes.
+        raw spec bytes. The request waits briefly for the import to finish (JOB-1.7):
+        `200` with the import''s status (as `GET …/imports/{job_id}` returns it) when
+        it finished in the wait, else `202` with the job id, a `Location` header naming
+        `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up
+        to the server''s maximum) or `Prefer: respond-async` for an immediate `202`.'
       operationId: start_spec_import_multipart_v1_tenants__tenant_slug__imports_upload_post
       parameters:
       - name: tenant_slug
@@ -104536,6 +104591,23 @@ paths:
           title: Tenant Slug
           description: Tenant Slug schema.
         description: URL-safe tenant slug that scopes the request.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Startspecificationimportmultipartfile Prefer schema.
+          - type: 'null'
+            description: Startspecificationimportmultipartfile Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+            (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`,
+          10 by default) for the job to finish; `respond-async` alone answers 202 at
+          once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
       - name: authorization
         in: header
         required: false
@@ -104547,8 +104619,8 @@ paths:
             description: Startspecificationimportmultipartfileauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -104571,13 +104643,42 @@ paths:
         description: Request body for start specification import (multipart file).
       responses:
         '202':
-          description: Successful response for start specification import (multipart
-            file).
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpecImportJobAccepted'
                 description: Response payload for startspecificationimportmultipartfileresponse202.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+        '200':
+          description: 'The job finished within the wait (`Prefer: wait=N`, or the server''s
+            default): the operation''s normal result.'
+          headers:
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecImportJobStatus'
+                description: Response payload for startspecificationimportmultipartfileresponse200.
         '422':
           description: Validation Error
           content:
@@ -104590,6 +104691,9 @@ paths:
       tags:
       - spec-import
       summary: Get specification import job status
+      description: The import's poll payload. While the import is unfinished the response
+        carries `Retry-After`; send the `ETag` back in `If-None-Match` and an unchanged
+        status answers `304` (JOB-1.7). The same job is `GET /v1/jobs/{job_id}`.
       operationId: get_spec_import_status_v1_tenants__tenant_slug__imports__job_id__get
       parameters:
       - name: tenant_slug
@@ -104619,8 +104723,8 @@ paths:
             description: Getspecificationimportjobstatusauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -104641,6 +104745,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/SpecImportJobStatus'
                 description: Response payload for getspecificationimportjobstatusresponse200.
+          headers:
+            ETag:
+              description: Send it back in `If-None-Match` to get `304` while nothing
+                changed.
+              schema:
+                type: string
+            Retry-After:
+              description: 'While the job is unfinished: seconds to wait before polling
+                again.'
+              schema:
+                type: integer
+        '304':
+          description: 'Not modified: the `If-None-Match` tag still matches. No body.'
         '422':
           description: Validation Error
           content:
@@ -104681,8 +104798,8 @@ paths:
             description: Cancelspecificationimportjobauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -130053,6 +130170,306 @@ paths:
                       name: Rex
         description: Request body for check a payload against a published public version
           (no auth).
+  /v1/jobs/{job_id}:
+    get:
+      tags:
+      - jobs
+      summary: Get a job
+      description: Any background job's state (`queued`, `running`, `succeeded`, `failed`,
+        `cancelled`), progress, attempts, result and error. While the job is unfinished
+        the response carries `Retry-After`; send the `ETag` back in `If-None-Match`
+        and an unchanged job answers `304`. A job-creating operation's `202` names this
+        resource in its `Location` header.
+      operationId: get_job_v1_jobs__job_id__get
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The job id (an import's `job_id` is one).
+          title: Job Id
+        description: The job id (an import's `job_id` is one).
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Getajobauthorization schema.
+          - type: 'null'
+            description: Getajobauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Getajob Xapikey schema.
+          - type: 'null'
+            description: Getajob Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for get a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResource'
+                description: Response payload for getajobresponse200.
+          headers:
+            ETag:
+              description: Send it back in `If-None-Match` to get `304` while nothing
+                changed.
+              schema:
+                type: string
+            Retry-After:
+              description: 'While the job is unfinished: seconds to wait before polling
+                again.'
+              schema:
+                type: integer
+        '304':
+          description: 'Not modified: the `If-None-Match` tag still matches. No body.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for getajobresponse422.
+    delete:
+      tags:
+      - jobs
+      summary: Cancel a job (DELETE)
+      description: The same as `POST /v1/jobs/{job_id}/cancel`.
+      operationId: delete_job_v1_jobs__job_id__delete
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The job id.
+          title: Job Id
+        description: The job id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Cancelajob Deleteauthorization schema.
+          - type: 'null'
+            description: Cancelajob Deleteauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Cancelajob Deletexapikey schema.
+          - type: 'null'
+            description: Cancelajob Deletexapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for cancel a job (delete).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResource'
+                description: Response payload for cancelajob deleteresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for cancelajob deleteresponse422.
+  /v1/jobs/{job_id}/cancel:
+    post:
+      tags:
+      - jobs
+      summary: Cancel a job
+      description: Cancel a queued job at once, or ask a running one to stop at its
+        next safe point (`cancel_requested` turns true; poll until `done`). A finished
+        job is returned unchanged.
+      operationId: cancel_job_v1_jobs__job_id__cancel_post
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The job id.
+          title: Job Id
+        description: The job id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Cancelajobauthorization schema.
+          - type: 'null'
+            description: Cancelajobauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Cancelajob Xapikey schema.
+          - type: 'null'
+            description: Cancelajob Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for cancel a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResource'
+                description: Response payload for cancelajobresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for cancelajobresponse422.
+  /v1/tenants/{tenant_slug}/jobs:
+    get:
+      tags:
+      - jobs
+      summary: List the tenant's jobs
+      description: 'The tenant''s background jobs, newest first. Filter by `state` (repeat
+        it, or separate states with commas) and `kind`. Pages by `cursor`: pass the
+        previous page''s `next_cursor` until `has_more` is false. Finished jobs are
+        kept for `APIOME_JOB_RETENTION_HOURS`.'
+      operationId: list_jobs_v1_tenants__tenant_slug__jobs_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size. At most 200.
+          default: 50
+          title: Limit
+        description: Page size. At most 200.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            description: Listthetenantsjobscursor schema.
+          - type: 'null'
+            description: Listthetenantsjobscursor schema.
+          description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+            header). Omit for the first page.
+          title: Cursor
+        description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+          header). Omit for the first page.
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              type: string
+            description: Listthetenantsjobsstate schema.
+          - type: 'null'
+            description: Listthetenantsjobsstate schema.
+          description: 'Only jobs in these states: queued, running, succeeded, failed,
+            cancelled.'
+          title: State
+        description: 'Only jobs in these states: queued, running, succeeded, failed,
+          cancelled.'
+      - name: kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Listthetenantsjobskind schema.
+          - type: 'null'
+            description: Listthetenantsjobskind schema.
+          description: Only jobs of this kind, such as `import.spec`.
+          title: Kind
+        description: Only jobs of this kind, such as `import.spec`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listthetenantsjobsauthorization schema.
+          - type: 'null'
+            description: Listthetenantsjobsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listthetenantsjobs Xapikey schema.
+          - type: 'null'
+            description: Listthetenantsjobs Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list the tenant's jobs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobListResponse'
+                description: Response payload for listthetenantsjobsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listthetenantsjobsresponse422.
 components:
   schemas:
     AbsenceCategory:
@@ -254218,6 +254635,174 @@ components:
         an ``export``
 
         under ``no_export``) needs no limit: any use of it is a deviation.'
+    JobListResponse:
+      properties:
+        jobs:
+          items:
+            $ref: '#/components/schemas/JobResource'
+          type: array
+          title: Jobs
+          description: Jobs.
+          maxItems: 1000
+        limit:
+          type: integer
+          title: Limit
+          description: Page size applied to this response.
+          example: 50
+        has_more:
+          type: boolean
+          title: Has More
+          description: Whether another page exists.
+          default: false
+          example: true
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Response payload for job list.
+          - type: 'null'
+            description: Response payload for job list.
+          title: Next Cursor
+          description: Pass as `cursor` to read the next page; null on the last page.
+      type: object
+      required:
+      - jobs
+      - limit
+      title: JobListResponse
+      description: One page of the tenant's jobs, newest first.
+    JobResource:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: The job id. A feature's own job id (an import's `job_id`) is the
+            same id.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        kind:
+          type: string
+          title: Kind
+          description: The job kind, such as `import.spec`.
+          example: example
+        state:
+          $ref: '#/components/schemas/JobState'
+          description: '`queued`, `running`, `succeeded`, `failed` or `cancelled`; the
+            last three are final.'
+        done:
+          type: boolean
+          title: Done
+          description: 'True once the state is final: stop polling.'
+          example: false
+        progress:
+          anyOf:
+          - type: integer
+            maximum: 100.0
+            minimum: 0.0
+            description: Job Resource schema.
+          - type: 'null'
+            description: Job Resource schema.
+          title: Progress
+          description: Percent complete when the kind reports it; null otherwise. The
+            feature's own status endpoint carries its detailed progress.
+        attempts:
+          type: integer
+          title: Attempts
+          description: Attempts so far, the current one included while running.
+          example: 1
+        max_attempts:
+          type: integer
+          title: Max Attempts
+          description: Attempts before the job fails for good.
+          example: 1
+        cancel_requested:
+          type: boolean
+          title: Cancel Requested
+          description: Someone asked the running job to stop.
+          example: false
+        result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Job Resource schema.
+          - type: 'null'
+            description: Job Resource schema.
+          title: Result
+          description: Small JSON outcome, once succeeded.
+        result_ref:
+          anyOf:
+          - type: string
+            description: Job Resource schema.
+          - type: 'null'
+            description: Job Resource schema.
+          title: Result Ref
+          description: Reference to a larger outcome in object storage.
+        error:
+          anyOf:
+          - type: string
+            description: Job Resource schema.
+          - type: 'null'
+            description: Job Resource schema.
+          title: Error
+          description: The error of the last failed attempt.
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Job Resource schema.
+          - type: 'null'
+            description: Job Resource schema.
+          title: Created At
+          description: When the job was submitted.
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Job Resource schema.
+          - type: 'null'
+            description: Job Resource schema.
+          title: Finished At
+          description: When the job reached a final state.
+        links:
+          $ref: '#/components/schemas/JobResourceLinks'
+          description: Links.
+      type: object
+      required:
+      - id
+      - kind
+      - state
+      - done
+      - attempts
+      - max_attempts
+      - cancel_requested
+      - links
+      title: JobResource
+      description: 'One background job, whatever its kind (JOB-1.7, #7905).'
+    JobResourceLinks:
+      properties:
+        self:
+          type: string
+          title: Self
+          description: '`GET` this path for the job''s state.'
+          example: example
+        cancel:
+          type: string
+          title: Cancel
+          description: '`POST` this path (or `DELETE` the job) to cancel it.'
+          example: example
+      type: object
+      required:
+      - self
+      - cancel
+      title: JobResourceLinks
+      description: Where to read and cancel the job.
+    JobState:
+      type: string
+      enum:
+      - queued
+      - running
+      - succeeded
+      - failed
+      - cancelled
+      title: JobState
+      description: The one state vocabulary every job kind uses.
   securitySchemes:
     Bearer:
       type: http

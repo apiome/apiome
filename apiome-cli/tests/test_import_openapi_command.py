@@ -428,7 +428,10 @@ def test_import_openapi_uses_import_timeout(tmp_path: Path) -> None:
         accept = instance.post.return_value
         accept.status_code = 202
         accept.json.return_value = {"job_id": _JOB_ID, "state": "pending"}
-        status = instance.get.return_value
+        # Polling reads through ``get_raw`` (JOB-1.7: it sends If-None-Match and handles 304).
+        status = instance.get_raw.return_value
+        status.status_code = 200
+        status.headers = {}
         status.json.return_value = {
             "state": "completed",
             "job_id": _JOB_ID,
