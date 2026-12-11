@@ -45,10 +45,21 @@ class _StubHandler(BaseHTTPRequestHandler):
         pass
 
 
+class _StubServer(ThreadingHTTPServer):
+    """The stub's listen backlog is deep enough for every worker to connect at once.
+
+    ``socketserver``'s default backlog is 5. Eight workers opening connections together overflow
+    it, and macOS answers an overflowing connect with a reset (``[Errno 54] Connection reset by
+    peer``), which the pipeline rightly records as a failed attempt (``retrying``).
+    """
+
+    request_queue_size = 128
+
+
 @pytest.fixture(scope="module")
 def receiver() -> Iterator[str]:
     """A local stub receiver; yields its base URL."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _StubHandler)
+    server = _StubServer(("127.0.0.1", 0), _StubHandler)
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
