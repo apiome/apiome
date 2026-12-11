@@ -470,7 +470,8 @@ class PostgresJobQueue:
             WHERE tenant_id = %(tenant)s::uuid
               AND (%(no_states)s OR state = ANY(%(states)s::text[]))
               AND (%(kind)s::text IS NULL OR kind = %(kind)s::text)
-              AND (%(no_cursor)s OR (created_at, id) < (%(before_at)s::timestamptz, %(before_id)s::uuid))
+              AND (%(no_cursor)s OR created_at <= %(before_at)s::timestamptz)
+              AND (%(no_cursor)s OR (created_at, id) <(%(before_at)s::timestamptz, %(before_id)s::uuid))
             ORDER BY created_at DESC, id DESC
             LIMIT %(limit)s
             """,

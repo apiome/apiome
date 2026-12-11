@@ -132,6 +132,7 @@ describe("JOB-1.2 plan-check entries and scale rows (#7793)", () => {
       "job.claim_all_kinds_skip_large_tenant",
       // JOB-1.7 (#7905): GET /v1/tenants/{tenant}/jobs.
       "job.list_tenant",
+      "job.list_tenant_cursor",
       "job.recover_expired_leases",
       "job.schedule_due",
       "job.prune_finished",

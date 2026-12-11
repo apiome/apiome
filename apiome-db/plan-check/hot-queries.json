@@ -1271,7 +1271,7 @@
     {
       "name": "job.list_tenant",
       "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.list_jobs, GET /v1/tenants/{tenant}/jobs (JOB-1.7 #7905; V496 idx_job_tenant_created): one tenant's jobs newest first, first page of 51, no filters",
-      "sql": "SELECT id, kind, state, tenant_id, priority, payload, payload_version, idempotency_key, attempts, max_attempts, retry_at, leased_by, leased_until, cancel_requested, last_error, result, result_ref, created_at, finished_at FROM apiome.job WHERE tenant_id = $1::uuid AND ($2::boolean OR state = ANY($3::text[])) AND ($4::text IS NULL OR kind = $4::text) AND ($5::boolean OR (created_at, id) < ($6::timestamptz, $7::uuid)) ORDER BY created_at DESC, id DESC LIMIT $8",
+      "sql": "SELECT id, kind, state, tenant_id, priority, payload, payload_version, idempotency_key, attempts, max_attempts, retry_at, leased_by, leased_until, cancel_requested, last_error, result, result_ref, created_at, finished_at FROM apiome.job WHERE tenant_id = $1::uuid AND ($2::boolean OR state = ANY($3::text[])) AND ($4::text IS NULL OR kind = $4::text) AND ($5::boolean OR created_at <= $6::timestamptz) AND ($5::boolean OR (created_at, id) < ($6::timestamptz, $7::uuid)) ORDER BY created_at DESC, id DESC LIMIT $8",
       "params": [
         "scale:tenant:0",
         true,
@@ -1280,6 +1280,21 @@
         true,
         null,
         null,
+        51
+      ]
+    },
+    {
+      "name": "job.list_tenant_cursor",
+      "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.list_jobs, GET /v1/tenants/{tenant}/jobs?cursor=… (JOB-1.7 #7905; V496 idx_job_tenant_created): a late page of 51, after seeded job 150003 (created 2026-01-18T08:40:30Z); the redundant created_at <= bound lets the index seek to the cursor",
+      "sql": "SELECT id, kind, state, tenant_id, priority, payload, payload_version, idempotency_key, attempts, max_attempts, retry_at, leased_by, leased_until, cancel_requested, last_error, result, result_ref, created_at, finished_at FROM apiome.job WHERE tenant_id = $1::uuid AND ($2::boolean OR state = ANY($3::text[])) AND ($4::text IS NULL OR kind = $4::text) AND ($5::boolean OR created_at <= $6::timestamptz) AND ($5::boolean OR (created_at, id) < ($6::timestamptz, $7::uuid)) ORDER BY created_at DESC, id DESC LIMIT $8",
+      "params": [
+        "scale:tenant:0",
+        true,
+        [],
+        null,
+        false,
+        "2026-01-18T08:40:30Z",
+        "scale:job:150003",
         51
       ]
     },
