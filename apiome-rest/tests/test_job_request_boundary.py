@@ -128,6 +128,31 @@ def test_the_import_engine_starts_a_run_only_from_the_job_handler():
     assert len(guarded) == 1 and "run_import_job" in _names_used(guarded[0])
 
 
+def test_the_catalog_imports_run_the_pipeline_only_from_their_job_handler():
+    """JOB-1.13 (#7996): the caller side submits and waits; only the handler runs the pipeline."""
+    tree = _tree("catalog_import_jobs")
+    assert _functions_naming(tree, "run_adapter_import_job") == {"run_catalog_import_job"}
+    # The handler body runs in the caller's thread only from the test hook.
+    assert _functions_naming(tree, "run_catalog_import_job") == {"_play_worker"}
+    assert _functions_naming(tree, "_play_worker") == {"run_catalog_import"}
+    submit = next(
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "run_catalog_import"
+    )
+    guarded = [
+        node
+        for node in ast.walk(submit)
+        if isinstance(node, ast.If) and isinstance(node.test, ast.Name) and node.test.id == "_run_inline"
+    ]
+    assert len(guarded) == 1 and "_play_worker" in _names_used(guarded[0])
+
+
+def test_no_catalog_import_is_pending():
+    """The catalog imports moved in JOB-1.13; none of them may come back to the pending list."""
+    catalog = {"catalog_upload_reconcile", "catalog_refresh", "catalog_refresh_apply", "catalog_connector_sync",
+               "catalog_migration_store", "openapi_version_import", "schema_registry_service"}
+    assert not {module for module, _ in PENDING_MOVES} & catalog
+
+
 def _add_task_calls() -> Dict[str, int]:
     """``add_task`` calls per module."""
     counts: Dict[str, int] = {}

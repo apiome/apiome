@@ -16,8 +16,8 @@ Objects are immutable and content-addressed, so two jobs that emit the same byte
 object. Deleting or reaping an artifact therefore clears its row only; unreferenced objects are
 collected by the document store's reference-counted cleanup (COA-5.10, #7086).
 
-The owning instance may keep an in-memory :class:`~app.emitter.EmitResult` as a fast path;
-the shared store is authoritative for non-owners and for content-hash integrity headers.
+No process keeps a copy in memory (JOB-1.14, #7997): the worker that ran the job stores the bytes
+here, and every download, delivery and integrity header reads them back from this store.
 """
 
 from __future__ import annotations

@@ -33,6 +33,9 @@ SHIPPED_CODES = {
     # MFX-39.2 batch export.
     "EXPORT_BATCH_TOO_LARGE",
     "EXPORT_BATCH_FAILED",
+    # JOB-1.14 export in the worker.
+    "EXPORT_WORKER_FAILED",
+    "EXPORT_REQUEST_UNREADABLE",
 }
 
 

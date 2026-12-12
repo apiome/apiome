@@ -36,6 +36,7 @@ from app.sdk_publish_pipeline import (
     RUN_STATUS_PUBLISHED,
     PublishContext,
     PublishError,
+    preflight,
     publish,
     run_row_to_outcome,
 )
@@ -437,3 +438,67 @@ def test_a_stored_row_projects_back_onto_an_outcome():
     assert outcome.provenance["versionRecordId"] == _REVISION
     # A stored row does not keep the archive's file list — it is rebuildable, not a column.
     assert outcome.files == []
+
+
+# --------------------------------------------------------------------------------------------
+# The sdk.publish job's run id and pre-flight (JOB-1.17, #8000)
+# --------------------------------------------------------------------------------------------
+_PINNED = "77777777-7777-4777-8777-777777777777"
+
+
+def test_a_publish_writes_its_claim_under_the_pinned_run_id():
+    _outcome, ledger = _run(dry_run=False, transport=_accepting()[0], run_id=_PINNED)
+    assert [insert["run_id"] for insert in ledger.inserts] == [_PINNED]
+
+
+def test_a_dry_run_records_itself_under_the_pinned_run_id():
+    _outcome, ledger = _run(dry_run=True, run_id=_PINNED)
+    assert [insert["run_id"] for insert in ledger.inserts] == [_PINNED]
+
+
+def test_without_a_pinned_id_the_database_picks_one():
+    _outcome, ledger = _run(dry_run=False, transport=_accepting()[0])
+    assert ledger.inserts[0]["run_id"] is None
+
+
+class _PkeyConflict(psycopg2.errors.UniqueViolation):
+    """A unique violation on the run's primary key."""
+
+    @property
+    def diag(self):  # type: ignore[override]
+        return type("Diag", (), {"constraint_name": "sdk_publish_runs_pkey"})()
+
+
+def test_a_run_id_that_is_already_a_run_is_not_mistaken_for_a_claim_race():
+    """A second claim under one job's run id must fail loudly, never take the next version."""
+
+    class _Taken(_Ledger):
+        def insert(self, **kwargs):
+            raise _PkeyConflict("run exists")
+
+    uploads: List[Any] = []
+    with pytest.raises(psycopg2.errors.UniqueViolation):
+        _run(dry_run=False, ledger=_Taken(), transport=lambda d, c: uploads.append(d), run_id=_PINNED)
+    assert uploads == []
+
+
+def test_the_preflight_answers_the_cheap_refusals_without_building():
+    with patch("app.sdk_publish_pipeline.load_settings", return_value=_settings()), patch(
+        "app.sdk_publish_pipeline.credential_encryption_configured", return_value=True
+    ), patch("app.sdk_publish_pipeline.resolve_credential", return_value=_credential()), patch(
+        "app.sdk_publish_pipeline.build_distribution"
+    ) as build:
+        assert preflight(_CONTEXT, " NPM ") == "npm"
+        with pytest.raises(PublishError) as exc:
+            preflight(_CONTEXT, "gomod")
+    assert exc.value.code == "sdk-publish-ecosystem-unsupported"
+    build.assert_not_called()
+
+
+def test_the_preflight_refuses_a_missing_credential():
+    with patch("app.sdk_publish_pipeline.load_settings", return_value=_settings()), patch(
+        "app.sdk_publish_pipeline.credential_encryption_configured", return_value=True
+    ), patch("app.sdk_publish_pipeline.resolve_credential", return_value=None):
+        with pytest.raises(PublishError) as exc:
+            preflight(_CONTEXT, "npm")
+    assert exc.value.code == "sdk-publish-credential-missing"

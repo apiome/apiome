@@ -243,6 +243,13 @@ def _lint_waiver_expiry(db: Any) -> Any:
     return process_lint_waiver_expiry_sweep(db)
 
 
+def _sdk_regen(db: Any) -> Any:
+    """Regenerate and deliver the subscribed SDKs that publishes queued (SDK-4.3, JOB-1.17 #8000)."""
+    from .sdk_regen_worker import process_sdk_regen_sweep, worker_apiome_version
+
+    return process_sdk_regen_sweep(db, apiome_version=worker_apiome_version())
+
+
 def _verification_schedule(db: Any) -> Any:
     """Run the due deployment verification schedules and alert on drift (CTG-4.4)."""
     from .verification_schedule_sweep import process_verification_schedule_sweep
@@ -609,6 +616,15 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "Expire, flag and renew agreements; send renewal notices",
         setting="APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS",
         first_delay=lambda s: min(60, max(0, int(s.agreement_lifecycle_interval_seconds))),
+    ),
+    ScheduledJob(
+        "sdk_regen",
+        "sweep.sdk_regen",
+        _sdk_regen,
+        _floor("sdk_regen_interval_seconds", 1),
+        "Regenerate and deliver subscribed SDKs after a publish",
+        setting="APIOME_SDK_REGEN_INTERVAL",
+        lease_seconds=300,
     ),
     ScheduledJob(
         "retention_jobs",

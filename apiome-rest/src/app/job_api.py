@@ -285,9 +285,9 @@ async def wait_for_job(
         step += 1
 
 
-def _json(model: BaseModel) -> Any:
-    """A model as JSON-ready data, by its field aliases (as FastAPI serializes a ``response_model``)."""
-    return model.model_dump(mode="json", by_alias=True)
+def _json(model: BaseModel, by_alias: bool = False) -> Any:
+    """A model as JSON-ready data; ``by_alias`` writes each field's serialization alias."""
+    return model.model_dump(mode="json", by_alias=by_alias)
 
 
 async def respond_after_wait(
@@ -297,6 +297,7 @@ async def respond_after_wait(
     accepted: BaseModel,
     finished: Callable[[Job], Awaitable[Optional[BaseModel]]],
     wait: Callable[..., Awaitable[Optional[Job]]] = wait_for_job,
+    by_alias: bool = False,
 ) -> JSONResponse:
     """Answer a job-creating request: the result if the job finished in time, else ``202``.
 
@@ -307,6 +308,8 @@ async def respond_after_wait(
         finished: Builds the operation's normal result from the finished job. It returns ``None``
             when the result is not readable yet, and the request answers ``202`` instead.
         wait: Waits for the job (tests pass a fake).
+        by_alias: Write the bodies with their fields' serialization aliases (camelCase), for an
+            operation whose models declare them.
 
     Returns:
         ``200`` with the result, or ``202`` with ``accepted``, ``Location: /v1/jobs/{id}`` and
@@ -320,12 +323,12 @@ async def respond_after_wait(
     if job is not None and job.state in TERMINAL_STATES:
         result = await finished(job)
         if result is not None:
-            return JSONResponse(_json(result), status_code=200, headers=headers)
+            return JSONResponse(_json(result, by_alias), status_code=200, headers=headers)
     headers["Location"] = job_location(job_id)
     headers["Retry-After"] = str(
         (job_retry_after(job) if job is not None else None) or int(settings.job_poll_retry_after_seconds)
     )
-    return JSONResponse(_json(accepted), status_code=202, headers=headers)
+    return JSONResponse(_json(accepted, by_alias), status_code=202, headers=headers)
 
 
 def _format_seconds(seconds: float) -> str:
@@ -374,7 +377,7 @@ def etag_matches(if_none_match: Optional[str], etag: str) -> bool:
 
 
 def conditional_response(
-    request: Request, body: BaseModel, *, retry_after: Optional[int]
+    request: Request, body: BaseModel, *, retry_after: Optional[int], by_alias: bool = False
 ) -> Response:
     """A status read with polling guidance.
 
@@ -382,6 +385,7 @@ def conditional_response(
         request: The request (its ``If-None-Match`` header is read).
         body: The status body.
         retry_after: Seconds before the next poll for an unfinished job; ``None`` once finished.
+        by_alias: Write the body with its fields' serialization aliases (as :func:`respond_after_wait`).
 
     Returns:
         ``304`` with no body when ``If-None-Match`` matches, else ``200`` with ``body``; both carry
@@ -393,7 +397,7 @@ def conditional_response(
         headers["Retry-After"] = str(int(retry_after))
     if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
-    return JSONResponse(_json(body), status_code=200, headers=headers)
+    return JSONResponse(_json(body, by_alias), status_code=200, headers=headers)
 
 
 # -------------------------------------------------------------------------------------------------

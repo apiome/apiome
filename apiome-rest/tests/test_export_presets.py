@@ -251,7 +251,9 @@ def test_patching_and_deleting() -> None:
 
 
 def test_the_job_submit_expands_a_preset_before_scheduling() -> None:
-    schedule = AsyncMock(return_value={"job_id": "j", "status_path": "/p"})
+    from app.export_job_engine import ExportJobAccepted
+
+    schedule = AsyncMock(return_value=ExportJobAccepted(job_id="j", status_path="/p"))
     with patch(f"{_ROUTES}.db.get_export_preset", return_value=_row(delivery_profile_id=None)) as lookup, \
             patch("app.export_job_routes.schedule_export_job", new=schedule):
         response = client.post("/v1/export/acme/jobs", json={"artifact": "a1", "preset": "nightly-sync"})

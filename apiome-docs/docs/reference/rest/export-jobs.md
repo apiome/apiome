@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.777.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.778.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export-jobs` · 6 operations
 
@@ -63,6 +63,8 @@ Submit an export of one artifact/version to one target through the async job pip
 
 **Limits (X5):** each refusal names the limit it hit. A tenant runs at most ``APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT`` (default 5) queued or running export jobs; a submit past it is refused with **429**. A job running longer than ``APIOME_EXPORT_JOB_TIMEOUT_SECONDS`` (default 1800) fails with ``EXPORT_JOB_TIMED_OUT``; an artifact over ``APIOME_EXPORT_ARTIFACT_MAX_BYTES`` (default 32 MiB) fails with ``EXPORT_ARTIFACT_TOO_LARGE``; the download is kept for ``APIOME_EXPORT_ARTIFACT_RETENTION_HOURS`` (default 24) and is **410** after that. ``0`` turns a limit off.
 
+**Job API (JOB-1.7, JOB-1.14):** the export runs in a worker as an `export.run` job. The request waits briefly for it to finish: `200` with the job's status (as `GET …/jobs/{job_id}` returns it) when it finished in the wait, else `202` with the job id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the server's maximum) or `Prefer: respond-async` for an immediate `202`.
+
 Operation id: `start_export_job_v1_export__tenant_slug__jobs_post`
 
 **Parameters**
@@ -70,6 +72,7 @@ Operation id: `start_export_job_v1_export__tenant_slug__jobs_post`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -83,14 +86,15 @@ Request body for start an asynchronous export job.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 202 | Successful response for start an asynchronous export job. | `application/json` [`ExportJobAccepted`](#schema-exportjobaccepted) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`ExportJobStatus`](#schema-exportjobstatus) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`ExportJobAccepted`](#schema-exportjobaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/export/{tenant_slug}/jobs/{job_id}` {#get-export-job-status-v1-export-tenant-slug-jobs-job-id-get}
 
 **Get export job status**
 
-Poll payload for one export job: state, percent, structured events, and coarse progress. A terminal job is self-describing — a completed real export carries a ``result`` (resolved coordinates, fidelity envelope, transcode guard, emitted-file manifest, and a ``download_path`` for the artifact bytes); a dry-run carries the report only (no ``download_path``); a failed job carries a structured ``error``.
+Poll payload for one export job: state, percent, structured events, and coarse progress. A terminal job is self-describing — a completed real export carries a ``result`` (resolved coordinates, fidelity envelope, transcode guard, emitted-file manifest, and a ``download_path`` for the artifact bytes); a dry-run carries the report only (no ``download_path``); a failed job carries a structured ``error``. While the job is unfinished the response carries `Retry-After`; send the `ETag` back in `If-None-Match` and an unchanged status answers `304` (JOB-1.7). The same job is `GET /v1/jobs/{job_id}`.
 
 Operation id: `get_export_job_status_v1_export__tenant_slug__jobs__job_id__get`
 
@@ -108,13 +112,14 @@ Operation id: `get_export_job_status_v1_export__tenant_slug__jobs__job_id__get`
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for get export job status. | `application/json` [`ExportJobStatus`](#schema-exportjobstatus) |
+| 304 | Not modified: the `If-None-Match` tag still matches. No body. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `DELETE /v1/export/{tenant_slug}/jobs/{job_id}` {#cancel-export-job-v1-export-tenant-slug-jobs-job-id-delete}
 
 **Cancel an export job**
 
-Request cancellation. The pipeline stops at its next stage boundary; a job already in a terminal state is left unchanged (the request is a no-op).
+Request cancellation. A job no worker has started is cancelled at once; a running one stops at its next stage boundary (or when its worker stops it). A job already in a terminal state is left unchanged (the request is a no-op). Same as `POST /v1/jobs/{job_id}/cancel`.
 
 Operation id: `cancel_export_job_v1_export__tenant_slug__jobs__job_id__delete`
 
@@ -170,7 +175,7 @@ Operation id: `get_export_job_attestation_v1_export__tenant_slug__jobs__job_id__
 
 **Download a completed export job's artifact**
 
-Serve the artifact a completed export job produced — the target the poller was handed via ``result.download_path``. The bytes come from the job's retained emit result (no re-emit) and are **streamed** in fixed-size chunks with an up-front ``Content-Length`` (MFX-4.3), so a large bundle is not buffered whole. A **single-file** export (MFX-4.1) is served inline with the emitted file's content type and a ``Content-Disposition`` filename, byte-identical to the size the job manifest reported. A **multi-file** export (protobuf packages, WSDL+XSD, per-subject Avro) is served as an ``application/zip`` bundle (MFX-4.2) carrying every emitted file plus a root ``manifest.json``. A job that is not completed or is a dry-run (no artifact) is rejected with 409; a completed job whose retained artifact has passed its retention window (MFX-4.3) is 410 Gone.
+Serve the artifact a completed export job produced — the target the poller was handed via ``result.download_path``. The bytes come from the shared artifact store the worker wrote them to (no re-emit) and are **streamed** in fixed-size chunks with an up-front ``Content-Length`` (MFX-4.3), so a large bundle is not buffered whole. A **single-file** export (MFX-4.1) is served inline with the emitted file's content type and a ``Content-Disposition`` filename, byte-identical to the size the job manifest reported. A **multi-file** export (protobuf packages, WSDL+XSD, per-subject Avro) is served as an ``application/zip`` bundle (MFX-4.2) carrying every emitted file plus a root ``manifest.json``. A job that is not completed or is a dry-run (no artifact) is rejected with 409; a completed job whose retained artifact has passed its retention window (MFX-4.3) is 410 Gone.
 
 Operation id: `download_export_job_artifact_v1_export__tenant_slug__jobs__job_id__download_get`
 

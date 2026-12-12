@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.777.1
+  version: 1.778.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -10784,16 +10784,34 @@ paths:
       - sdk-publishing
       summary: Publish a version's SDK package to npm or PyPI (dry run by default)
       description: 'Builds the package a consumer would `npm install` / `pip install`
-        from one **published** revision and, unless `dryRun` is false, uploads it
-        with the tenant''s stored registry credential.
+        from one **published** revision and, unless `dryRun` is false, uploads it with
+        the tenant''s stored registry credential.
+
+
+        **It runs in the worker** as an `sdk.publish` job. The request checks what it
+        can at once (permission, project, revision published, ecosystem, package name,
+        version line, credential) and answers those refusals itself; then it waits briefly
+        for the job: `200` with the run when the job finished in the wait, else `202`
+        with the job id, the run id, a `Location` header naming `/v1/jobs/{id}` and
+        `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the server''s maximum)
+        or `Prefer: respond-async` for an immediate `202`. A refusal found by the worker
+        (no free version number, nothing to package) answers with its status when the
+        job finished in the wait. Cancel a job that has not started with `POST /v1/jobs/{id}/cancel`;
+        a started publish runs to an outcome.
+
+
+        **A retried job never publishes twice.** The run''s id is derived from the job''s,
+        so a job the worker lost and ran again returns the run it already wrote; a run
+        cut off after it claimed a version ends `failed` with `sdk-publish-interrupted`
+        rather than uploading again.
 
 
         **The version number is derived, not chosen.** It is `major.minor.<regen counter>`,
-        where `major.minor` come from the revision''s version line and the counter
-        is how many releases that line''s release series has already had. Re-publishing
+        where `major.minor` come from the revision''s version line and the counter is
+        how many releases that line''s release series has already had. Re-publishing
         the same line bumps the patch; a new line starts a new series. A prerelease
-        line stays a prerelease (`1.5.0-beta.2` on npm, `1.5.0b2` on PyPI). A line
-        with no leading number cannot be mapped and is refused.
+        line stays a prerelease (`1.5.0-beta.2` on npm, `1.5.0b2` on PyPI). A line with
+        no leading number cannot be mapped and is refused.
 
 
         **A dry run is the same work minus the upload.** It resolves the credential
@@ -10809,7 +10827,8 @@ paths:
         traces back to its spec.
 
 
-        Requires `versions:publish`, for a dry run too. Audited as `sdk.package_publish`.'
+        Requires `versions:publish`, for a dry run too. Audited as `sdk.package_publish`
+        when the run ends.'
       operationId: publish_project_sdk_v1_projects__tenant_slug___project_ref__sdk_publish_post
       parameters:
       - name: tenant_slug
@@ -10828,21 +10847,36 @@ paths:
           title: Project Ref
           description: Project Ref schema.
         description: Path parameter identifying the project ref segment.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Publishaversions Sdkpackagetonpmor Py Pidry Prefer schema.
+          - type: 'null'
+            description: Publishaversions Sdkpackagetonpmor Py Pidry Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+            (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`,
+          10 by default) for the job to finish; `respond-async` alone answers 202 at
+          once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
       - name: authorization
         in: header
         required: false
         schema:
           anyOf:
           - type: string
-            description: Publishaversions Sdkpackagetonpmor Py Pidryauthorization
-              schema.
+            description: Publishaversions Sdkpackagetonpmor Py Pidryauthorization schema.
           - type: 'null'
-            description: Publishaversions Sdkpackagetonpmor Py Pidryauthorization
-              schema.
+            description: Publishaversions Sdkpackagetonpmor Py Pidryauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -10861,27 +10895,56 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SdkPublishRequest'
-              description: Request body for publishaversions sdkpackagetonpmor py
-                pidryrequest.
+              description: Request body for publishaversions sdkpackagetonpmor py pidryrequest.
         description: Request body for publish a version's sdk package to npm or pypi
           (dry run by default).
       responses:
         '200':
-          description: Successful response for publish a version's sdk package to
-            npm or pypi (dry run by default).
+          description: 'The job finished within the wait (`Prefer: wait=N`, or the server''s
+            default): the operation''s normal result.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SdkPublishRunModel'
                 description: Response payload for publishaversions sdkpackagetonpmor
                   py pidryresponse200.
+          headers:
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+        '202':
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SdkPublishAccepted'
+                description: Response payload for publishaversions sdkpackagetonpmor
+                  py pidryresponse202.
         '400':
           description: Unsupported ecosystem, or the revision is not published.
         '404':
           description: Project or version not found in this tenant.
         '409':
-          description: 'No free version number: another publish of this series is
-            in flight.'
+          description: 'No free version number: another publish of this series is in
+            flight.'
         '422':
           description: No package name is configured, the version line cannot be mapped,
             no usable credential is stored, or there is nothing to package.
@@ -108365,7 +108428,15 @@ paths:
         than ``APIOME_EXPORT_JOB_TIMEOUT_SECONDS`` (default 1800) fails with ``EXPORT_JOB_TIMED_OUT``;
         an artifact over ``APIOME_EXPORT_ARTIFACT_MAX_BYTES`` (default 32 MiB) fails
         with ``EXPORT_ARTIFACT_TOO_LARGE``; the download is kept for ``APIOME_EXPORT_ARTIFACT_RETENTION_HOURS``
-        (default 24) and is **410** after that. ``0`` turns a limit off.'
+        (default 24) and is **410** after that. ``0`` turns a limit off.
+
+
+        **Job API (JOB-1.7, JOB-1.14):** the export runs in a worker as an `export.run`
+        job. The request waits briefly for it to finish: `200` with the job''s status
+        (as `GET …/jobs/{job_id}` returns it) when it finished in the wait, else `202`
+        with the job id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`.
+        Send `Prefer: wait=N` to wait longer (up to the server''s maximum) or `Prefer:
+        respond-async` for an immediate `202`.'
       operationId: start_export_job_v1_export__tenant_slug__jobs_post
       parameters:
       - name: tenant_slug
@@ -108376,6 +108447,24 @@ paths:
           title: Tenant Slug
           description: Tenant Slug schema.
         description: URL-safe tenant slug that scopes the request.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Startanasynchronousexportjob Prefer schema.
+          - type: 'null'
+            description: Startanasynchronousexportjob Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits
+            `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+          `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+          `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+          (2 by default).
       - name: authorization
         in: header
         required: false
@@ -108411,12 +108500,42 @@ paths:
         description: Request body for start an asynchronous export job.
       responses:
         '202':
-          description: Successful response for start an asynchronous export job.
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExportJobAccepted'
                 description: Response payload for startanasynchronousexportjobresponse202.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+        '200':
+          description: 'The job finished within the wait (`Prefer: wait=N`, or the
+            server''s default): the operation''s normal result.'
+          headers:
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportJobStatus'
+                description: Response payload for startanasynchronousexportjobresponse200.
         '422':
           description: Validation Error
           content:
@@ -108583,7 +108702,9 @@ paths:
         export carries a ``result`` (resolved coordinates, fidelity envelope, transcode
         guard, emitted-file manifest, and a ``download_path`` for the artifact bytes);
         a dry-run carries the report only (no ``download_path``); a failed job carries
-        a structured ``error``.'
+        a structured ``error``. While the job is unfinished the response carries `Retry-After`;
+        send the `ETag` back in `If-None-Match` and an unchanged status answers `304`
+        (JOB-1.7). The same job is `GET /v1/jobs/{job_id}`.'
       operationId: get_export_job_status_v1_export__tenant_slug__jobs__job_id__get
       parameters:
       - name: tenant_slug
@@ -108635,6 +108756,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExportJobStatus'
                 description: Response payload for getexportjobstatusresponse200.
+          headers:
+            ETag:
+              description: Send it back in `If-None-Match` to get `304` while nothing
+                changed.
+              schema:
+                type: string
+            Retry-After:
+              description: 'While the job is unfinished: seconds to wait before polling
+                again.'
+              schema:
+                type: integer
+        '304':
+          description: 'Not modified: the `If-None-Match` tag still matches. No body.'
         '422':
           description: Validation Error
           content:
@@ -108646,8 +108780,10 @@ paths:
       tags:
       - export-jobs
       summary: Cancel an export job
-      description: Request cancellation. The pipeline stops at its next stage boundary;
-        a job already in a terminal state is left unchanged (the request is a no-op).
+      description: Request cancellation. A job no worker has started is cancelled
+        at once; a running one stops at its next stage boundary (or when its worker
+        stops it). A job already in a terminal state is left unchanged (the request
+        is a no-op). Same as `POST /v1/jobs/{job_id}/cancel`.
       operationId: cancel_export_job_v1_export__tenant_slug__jobs__job_id__delete
       parameters:
       - name: tenant_slug
@@ -108708,16 +108844,16 @@ paths:
       summary: Download a completed export job's artifact
       description: Serve the artifact a completed export job produced — the target
         the poller was handed via ``result.download_path``. The bytes come from the
-        job's retained emit result (no re-emit) and are **streamed** in fixed-size
-        chunks with an up-front ``Content-Length`` (MFX-4.3), so a large bundle is
-        not buffered whole. A **single-file** export (MFX-4.1) is served inline with
-        the emitted file's content type and a ``Content-Disposition`` filename, byte-identical
-        to the size the job manifest reported. A **multi-file** export (protobuf packages,
-        WSDL+XSD, per-subject Avro) is served as an ``application/zip`` bundle (MFX-4.2)
-        carrying every emitted file plus a root ``manifest.json``. A job that is not
-        completed or is a dry-run (no artifact) is rejected with 409; a completed
-        job whose retained artifact has passed its retention window (MFX-4.3) is 410
-        Gone.
+        shared artifact store the worker wrote them to (no re-emit) and are **streamed**
+        in fixed-size chunks with an up-front ``Content-Length`` (MFX-4.3), so a large
+        bundle is not buffered whole. A **single-file** export (MFX-4.1) is served
+        inline with the emitted file's content type and a ``Content-Disposition``
+        filename, byte-identical to the size the job manifest reported. A **multi-file**
+        export (protobuf packages, WSDL+XSD, per-subject Avro) is served as an ``application/zip``
+        bundle (MFX-4.2) carrying every emitted file plus a root ``manifest.json``.
+        A job that is not completed or is a dry-run (no artifact) is rejected with
+        409; a completed job whose retained artifact has passed its retention window
+        (MFX-4.3) is 410 Gone.
       operationId: download_export_job_artifact_v1_export__tenant_slug__jobs__job_id__download_get
       parameters:
       - name: tenant_slug
@@ -162078,8 +162214,8 @@ components:
           title: Download Expires At
           description: Epoch-ms deadline after which the retained artifact is dropped
             and the download route returns 410 (MFX-4.3, temp artifact retention).
-            Null for a dry-run (no artifact) or when retention is disabled (retained
-            for the process lifetime).
+            Null for a dry-run (no artifact) or when retention is disabled (kept until
+            it is deleted).
         targets:
           anyOf:
           - items:
@@ -214790,6 +214926,61 @@ components:
       title: SdkPackageModel
       description: One resolved package name, as the tenant's SDK-3.4 patterns produce
         it.
+    SdkPublishAccepted:
+      properties:
+        jobId:
+          type: string
+          title: Jobid
+          description: The `sdk.publish` job.
+          example: example
+        runId:
+          type: string
+          title: Runid
+          description: The run the job writes; its path answers 404 until the worker starts
+            it.
+          example: example
+        state:
+          type: string
+          title: State
+          description: 'The job''s state: `queued` or `running`.'
+          example: example
+        dryRun:
+          type: boolean
+          title: Dryrun
+          description: Dry Run.
+          example: false
+        ecosystem:
+          type: string
+          title: Ecosystem
+          description: Ecosystem.
+          example: example
+        jobUrl:
+          type: string
+          title: Joburl
+          description: '`GET` it for the job''s state.'
+          example: example
+        runUrl:
+          type: string
+          title: Runurl
+          description: '`GET` it for the run.'
+          example: example
+      additionalProperties: false
+      type: object
+      required:
+      - jobId
+      - runId
+      - state
+      - dryRun
+      - ecosystem
+      - jobUrl
+      - runUrl
+      title: SdkPublishAccepted
+      description: "A publish the worker has not finished yet (``202``).\n\nAttributes:\n\
+        \    job_id: The ``sdk.publish`` job.\n    run_id: The run the job writes. ``GET\
+        \ …/sdk-publish-runs/{runId}`` answers ``404`` until\n        the worker starts\
+        \ it.\n    state: The job's state: ``queued`` or ``running``.\n    dry_run: Whether\
+        \ the publish stops before the upload.\n    ecosystem: ``npm`` or ``pypi``.\n\
+        \    job_url: The job resource to poll.\n    run_url: The run's own path."
     SdkPublishRequest:
       properties:
         ecosystem:

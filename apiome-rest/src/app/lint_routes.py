@@ -581,7 +581,7 @@ async def get_lint_run(
     _ = (tenant_slug, project_id)
     job = await _lint_run_or_404(job_id, version_record_id, auth_data["tenant_id"])
     status = await asyncio.to_thread(lint_run_status, job)
-    return conditional_response(request, status, retry_after=job_retry_after(job))
+    return conditional_response(request, status, retry_after=job_retry_after(job), by_alias=True)
 
 
 @router.delete(

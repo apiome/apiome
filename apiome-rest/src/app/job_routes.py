@@ -53,6 +53,8 @@ _NOT_FOUND = "Job not found"
 #: missing here needs ``projects:edit``. Add a family when its first kind moves onto the queue.
 CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "import": (Resource.IMPORTS, Action.DELETE),
+    # ``sdk.publish`` (JOB-1.17, #8000): whoever may publish may call a publish off.
+    "sdk": (Resource.VERSIONS, Action.PUBLISH),
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
@@ -78,7 +80,15 @@ async def _cancel_spec_import(tenant_slug: str, job_id: str) -> None:
     await cancel_spec_import_job(tenant_slug, job_id)
 
 
+async def _cancel_export(tenant_slug: str, job_id: str) -> None:
+    """``export.run``: the export's own cancel, which also settles its poll payload (JOB-1.14)."""
+    from .export_job_engine import cancel_export_job
+
+    await cancel_export_job(tenant_slug, job_id)
+
+
 FEATURE_CANCEL["import.spec"] = _cancel_spec_import
+FEATURE_CANCEL["export.run"] = _cancel_export
 
 
 def _queue_get(job_id: str) -> Optional[Job]:

@@ -9,8 +9,8 @@ hit behave exactly like a manual re-import of the discovered document, with no p
    (:func:`app.catalog_conversion.build_conversion_source`). :func:`app.versioning.decide_version`
    (MFI-3.4) compares the discovered model with it: equal → ``SKIP`` (no version), different →
    ``CREATE`` with a minted date/time label such as ``2026-10-27T14:03Z``.
-2. **Import.** On ``CREATE`` the discovered document goes through the in-process import pipeline
-   (:func:`app.import_source_pipeline.run_adapter_import_job`) onto the existing item
+2. **Import.** On ``CREATE`` the discovered document goes through the import pipeline, in the worker
+   (an ``import.catalog`` job, :func:`app.catalog_import_jobs.run_catalog_import`), onto the existing item
    (``existing_project_id``), so normalize, fingerprint, lint score capture (MFI-4.2), payload
    analysis, search rows and the verbatim source are stored just as a manual import stores them.
    The payload's ``refresh_source`` puts the pipeline in refresh mode: the result always lands in
@@ -36,7 +36,6 @@ a failed check never leaves a half-written version.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import logging
 from datetime import datetime, timezone
@@ -222,7 +221,7 @@ def apply_refresh_to_catalog(
     """Add a version to the catalog item when the live source differs from its current version.
 
     The registered refresh apply hook (see the module docstring). Blocking — the check runner calls
-    it in a worker thread, and the pipeline runs on a private event loop.
+    it in a worker thread, and it waits there while the worker runs the import (``import.catalog``).
 
     Args:
         db: Database handle for the reads.
@@ -244,8 +243,8 @@ def apply_refresh_to_catalog(
         ValueError: When the discovery carries no document to import.
         RuntimeError: When the import pipeline fails.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .import_source import get_import_source
-    from .import_source_pipeline import run_adapter_import_job
     from .versioning import decide_version
 
     del changed  # the baseline is the item's current version, read below
@@ -271,7 +270,7 @@ def apply_refresh_to_catalog(
     payload = _import_payload(
         row, item, result, version_label=str(decision.version_tag), trigger=trigger, actor_id=actor
     )
-    final = asyncio.run(run_adapter_import_job(get_import_source(str(row["adapter_key"])), payload))
+    final = run_catalog_import(get_import_source(str(row["adapter_key"])).key, payload)
     if final.state != "completed" or final.result is None or not final.result.version_record_id:
         reason = final.error.message if final.error is not None else f"the import ended {final.state}"
         raise RuntimeError(f"The changed source could not be imported: {reason}")

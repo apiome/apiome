@@ -53,7 +53,7 @@ from pydantic import BaseModel, Field
 from .config import settings
 from .job_api import respond_after_wait
 from .job_contract import MAX_RESULT_BYTES, TERMINAL_STATES, Job, JobKind, JobState
-from .job_handlers import ON_LIMIT_FAIL, RESULT_REF_KEY, JobHandler, NonRetryableJobError, split_result_ref
+from .job_handlers import ON_LIMIT_FAIL, RESULT_REF_KEY, JobHandler, NonRetryableJobError, job_outcome
 from .models import LintReportResponse
 
 __all__ = [
@@ -489,7 +489,7 @@ async def _run_inline_now() -> None:
         except Exception as exc:  # noqa: BLE001 - recorded as the job's failure, as the runner does
             await asyncio.to_thread(queue.fail, claimed, truncate_error(exc), retryable=False)
             continue
-        result, result_ref = split_result_ref(value)
+        result, result_ref = job_outcome(value, claimed.job.tenant_id)
         await asyncio.to_thread(queue.complete, claimed, result, result_ref)
 
 
@@ -575,6 +575,6 @@ async def read_or_submit_lint_report(
         status_path=lint_run_status_path(tenant_slug, project_id, str(version["id"]), job.id),
     )
     response: JSONResponse = await respond_after_wait(
-        job.id, prefer=prefer, accepted=accepted, finished=_finished_report
+        job.id, prefer=prefer, accepted=accepted, finished=_finished_report, by_alias=True
     )
     return response

@@ -21,7 +21,6 @@ the item's recorded source format, runs with default options, and says so (``spe
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import logging
 from dataclasses import dataclass
@@ -401,7 +400,8 @@ def reupload_catalog_item(
 ) -> ReuploadOutcome:
     """Re-import a new copy of an uploaded catalog item's file with its stored import spec.
 
-    Blocking (the pipeline runs on a private event loop) — call via ``asyncio.to_thread``.
+    Blocking (it waits while the worker runs the ``import.catalog`` job) — call via
+    ``asyncio.to_thread``.
 
     1. The item must be a live catalog item whose newest revision is an upload.
     2. The file is parsed with the stored spec's importer and compared with the current version
@@ -425,9 +425,9 @@ def reupload_catalog_item(
         RefreshSettingsError: ``item-unavailable`` when the item is gone or is a Project.
         ReuploadError: ``not-an-upload``, ``unknown-format`` or ``reupload-failed``.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .catalog_refresh_apply import _catalog_item, _revisions, previous_version
     from .import_source import ImportSourceError, get_import_source
-    from .import_source_pipeline import run_adapter_import_job
     from .versioning import decide_version, mint_version_tag
 
     item = _catalog_item(db, project_id, tenant_id)
@@ -472,7 +472,7 @@ def reupload_catalog_item(
         options=options,
         version_label=label,
     )
-    final = asyncio.run(run_adapter_import_job(adapter, payload))
+    final = run_catalog_import(adapter.key, payload)
     if final.state != "completed" or final.result is None or not final.result.version_record_id:
         reason = final.error.message if final.error is not None else f"the import ended {final.state}"
         raise ReuploadError(CODE_REUPLOAD_FAILED, f"The file could not be imported: {reason}")

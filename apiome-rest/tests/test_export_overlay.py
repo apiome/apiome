@@ -30,8 +30,8 @@ from app.export_delivery_gate import lint_delivery_source
 from app.export_job_engine import (
     ExportJobStartRequest,
     _jobs,
-    get_export_job_emit_result,
     get_export_job_status,
+    resolve_export_download,
     schedule_export_job,
 )
 from app.export_overlay import (
@@ -283,8 +283,13 @@ async def test_a_job_emits_the_post_overlay_document_and_reports_the_ledger():
     codes = [event["code"] for event in status["events"]]
     assert codes.index("SOURCE_LOADED") < codes.index("OVERLAYS_APPLIED") < codes.index("FIDELITY_COMPUTED")
 
-    emitted = get_export_job_emit_result(TENANT_SLUG, accepted.job_id).files[0].content
+    emitted = _stored_document(accepted.job_id)
     assert emitted["info"]["title"] == "Widgets for Partners"
+
+
+def _stored_document(job_id: str) -> dict:
+    """The single-file artifact the job stored, parsed (JOB-1.14: no emit result is kept in memory)."""
+    return json.loads(resolve_export_download(TENANT_SLUG, job_id).body)
 
 
 async def test_an_unmatched_overlay_exports_the_untouched_document_with_a_finding():
@@ -293,13 +298,13 @@ async def test_an_unmatched_overlay_exports_the_untouched_document_with_a_findin
         with patch("app.export_job_engine.load_export_source", return_value=_openapi_source()):
             accepted = await schedule_export_job(TENANT_SLUG, TENANT_ID, request)
             status = await _wait_terminal(accepted.job_id)
-        return status, get_export_job_emit_result(TENANT_SLUG, accepted.job_id)
+        return status, _stored_document(accepted.job_id)
 
     plain, plain_emit = await run(None)
     missed, missed_emit = await run([{"name": "misses.yaml", "document": _UNMATCHED}])
 
     assert missed["state"] == "completed"
-    assert missed_emit.files[0].content == plain_emit.files[0].content
+    assert missed_emit == plain_emit
     assert missed["result"]["snapshot_hash"] == plain["result"]["snapshot_hash"]
     [finding] = missed["result"]["overlay"]["findings"]
     assert finding["rule"] == "overlay.unmatched-target"

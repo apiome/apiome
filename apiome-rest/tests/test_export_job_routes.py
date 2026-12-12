@@ -525,17 +525,15 @@ def test_download_streams_with_a_content_length_header():
 
 def test_download_of_expired_artifact_is_410():
     """Once the retention window elapses the route answers 410 Gone (MFX-4.3)."""
-    from app import export_job_engine as eje
-
-    with patch("app.export_job_engine.load_export_source", return_value=_source()):
+    # The stored artifact's deadline is already past, so the download is 410 with a resubmit hint.
+    with patch("app.export_job_engine.load_export_source", return_value=_source()), \
+            patch("app.export_job_engine._artifact_expiry_from", lambda now_ms: now_ms - 1):
         r = client.post(
             "/v1/export/acme/jobs", json={"artifact": "artifact-1", "target": "openapi"}
         )
         job_id = r.json()["job_id"]
         _wait_terminal(job_id)
 
-    # Force the deadline into the past, then the download is 410 with a resubmit hint.
-    eje._jobs[job_id].artifact_expires_at_ms = int(time.time() * 1000) - 1
     dl = client.get(f"/v1/export/acme/jobs/{job_id}/download")
     assert dl.status_code == 410
     assert "expired" in dl.json()["detail"]

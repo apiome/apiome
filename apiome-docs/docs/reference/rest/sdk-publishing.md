@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.777.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.778.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `sdk-publishing` · 6 operations
 
@@ -19,13 +19,17 @@ Tag: `sdk-publishing` · 6 operations
 
 Builds the package a consumer would `npm install` / `pip install` from one **published** revision and, unless `dryRun` is false, uploads it with the tenant's stored registry credential.
 
+**It runs in the worker** as an `sdk.publish` job. The request checks what it can at once (permission, project, revision published, ecosystem, package name, version line, credential) and answers those refusals itself; then it waits briefly for the job: `200` with the run when the job finished in the wait, else `202` with the job id, the run id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the server's maximum) or `Prefer: respond-async` for an immediate `202`. A refusal found by the worker (no free version number, nothing to package) answers with its status when the job finished in the wait. Cancel a job that has not started with `POST /v1/jobs/{id}/cancel`; a started publish runs to an outcome.
+
+**A retried job never publishes twice.** The run's id is derived from the job's, so a job the worker lost and ran again returns the run it already wrote; a run cut off after it claimed a version ends `failed` with `sdk-publish-interrupted` rather than uploading again.
+
 **The version number is derived, not chosen.** It is `major.minor.<regen counter>`, where `major.minor` come from the revision's version line and the counter is how many releases that line's release series has already had. Re-publishing the same line bumps the patch; a new line starts a new series. A prerelease line stays a prerelease (`1.5.0-beta.2` on npm, `1.5.0b2` on PyPI). A line with no leading number cannot be mapped and is refused.
 
 **A dry run is the same work minus the upload.** It resolves the credential (proving it is present and still decryptable), computes the version the next real publish would claim, builds the archive and reports its SHA-256 and contents. The build is byte-deterministic, so the digest a dry run reports is the digest a publish uploads.
 
 **Provenance is embedded in the package's own metadata** — `package.json`'s `apiome` object, PyPI's `Project-URL` entries — naming the revision id, the version line, the release series and the generator, so an installed package traces back to its spec.
 
-Requires `versions:publish`, for a dry run too. Audited as `sdk.package_publish`.
+Requires `versions:publish`, for a dry run too. Audited as `sdk.package_publish` when the run ends.
 
 Operation id: `publish_project_sdk_v1_projects__tenant_slug___project_ref__sdk_publish_post`
 
@@ -35,6 +39,7 @@ Operation id: `publish_project_sdk_v1_projects__tenant_slug___project_ref__sdk_p
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `project_ref` | path | string | yes | Path parameter identifying the project ref segment. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -48,7 +53,8 @@ Request body for publish a version's sdk package to npm or pypi (dry run by defa
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for publish a version's sdk package to npm or pypi (dry run by default). | `application/json` [`SdkPublishRunModel`](#schema-sdkpublishrunmodel) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`SdkPublishRunModel`](#schema-sdkpublishrunmodel) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`SdkPublishAccepted`](#schema-sdkpublishaccepted) |
 | 400 | Unsupported ecosystem, or the revision is not published. | — |
 | 404 | Project or version not found in this tenant. | — |
 | 409 | No free version number: another publish of this series is in flight. | — |
@@ -301,6 +307,30 @@ Attributes:
 | --- | --- | --- | --- |
 | `token` | string | yes | The registry token — an npm automation token or a PyPI API token. Stored envelope-encrypted; never returned by any route. |
 | `registryUrl` | string or null | no | Registry endpoint. Defaults to `npm` → `https://registry.npmjs.org`, `pypi` → `https://upload.pypi.org/legacy/`. Must be `https://`. |
+
+### `SdkPublishAccepted` {#schema-sdkpublishaccepted}
+
+A publish the worker has not finished yet (``202``).
+
+Attributes:
+    job_id: The ``sdk.publish`` job.
+    run_id: The run the job writes. ``GET …/sdk-publish-runs/{runId}`` answers ``404`` until
+        the worker starts it.
+    state: The job's state: ``queued`` or ``running``.
+    dry_run: Whether the publish stops before the upload.
+    ecosystem: ``npm`` or ``pypi``.
+    job_url: The job resource to poll.
+    run_url: The run's own path.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `jobId` | string | yes | The `sdk.publish` job. |
+| `runId` | string | yes | The run the job writes; its path answers 404 until the worker starts it. |
+| `state` | string | yes | The job's state: `queued` or `running`. |
+| `dryRun` | boolean | yes | Dry Run. |
+| `ecosystem` | string | yes | Ecosystem. |
+| `jobUrl` | string | yes | `GET` it for the job's state. |
+| `runUrl` | string | yes | `GET` it for the run. |
 
 ### `SdkPublishRequest` {#schema-sdkpublishrequest}
 

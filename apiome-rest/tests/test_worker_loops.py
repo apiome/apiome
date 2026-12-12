@@ -57,9 +57,15 @@ def _run_for(loop_factory, seconds: float = 0.15) -> None:
     asyncio.run(run())
 
 
-def test_the_loops_are_the_five_drains_the_worker_owns():
+def test_the_loops_are_the_four_drains_the_worker_owns():
     assert set(worker_loops.WORKER_LOOPS) == WORKER_SWEEPS
-    assert set(worker_loops.worker_loop_factories("1.2.3")) == WORKER_SWEEPS
+    assert set(worker_loops.worker_loop_factories()) == WORKER_SWEEPS
+
+
+def test_sdk_regeneration_is_no_longer_a_loop():
+    # JOB-1.17 (#8000): the drain of sdk_regen_jobs is the scheduled job sweep.sdk_regen.
+    assert "sdk_regen" not in worker_loops.WORKER_LOOPS
+    assert not hasattr(worker_loops, "sdk_regen_loop")
 
 
 def test_webhook_delivery_drains_both_queues_and_survives_a_fault(fast, monkeypatch):
@@ -104,18 +110,6 @@ def test_mcp_discovery_runs_on_the_event_loop(fast, monkeypatch):
     monkeypatch.setattr("app.mcp_discovery_sweep.process_mcp_discovery_sweep", discover)
     _run_for(worker_loops.mcp_discovery_loop)
     assert len(calls) >= 2
-
-
-def test_sdk_regen_passes_the_application_version(fast, monkeypatch):
-    seen: List[str] = []
-
-    def regen(db: Any, *, apiome_version: str) -> int:
-        seen.append(apiome_version)
-        return 0
-
-    monkeypatch.setattr("app.sdk_regen_worker.process_sdk_regen_sweep", regen)
-    _run_for(worker_loops.worker_loop_factories("9.8.7")["sdk_regen"])
-    assert seen and set(seen) == {"9.8.7"}
 
 
 def test_export_auto_uses_the_shared_handle(fast, monkeypatch):

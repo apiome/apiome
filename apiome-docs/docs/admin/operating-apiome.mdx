@@ -775,9 +775,10 @@ an address that clients can connect from directly, or they can choose their own 
 Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
-the work. [Specification imports](#specification-imports) and [lint runs](#lint-runs) run in the
-worker too: the API only queues them. Exports and conversions that a request starts still run in
-the API process for now. RC10 moves all of it under one [job contract](./background-jobs.mdx) — one set of
+the work. [Specification imports](#specification-imports), [catalog imports](#catalog-imports),
+[exports](#exports) and [lint runs](#lint-runs) run in the worker too: the API only queues them.
+Conversions that a request starts still run in the API process for now. RC10 moves all of it under
+one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker
 loop](./background-jobs.mdx#scheduled-jobs-and-worker-loops) and how each of today's queues moves
@@ -791,7 +792,7 @@ The `apiome-rest` image starts in one of four roles. `APIOME_ROLE` picks it, or 
 | Role | Start it with | Runs | Serves |
 | --- | --- | --- | --- |
 | `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background work | The REST API on `8000` |
-| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle — and every [specification import](#specification-imports) | Health and metrics on `8001` only |
+| `worker` | `python -m app worker` | The four loops that drain a queue (webhook delivery, repository file scans, MCP discovery, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle, SDK regeneration — every [specification import](#specification-imports) and every [SDK publish](./background-jobs.mdx#how-an-sdk-publish-runs) | Health and metrics on `8001` only |
 | `scheduler` | `python -m app scheduler` | No work of its own: it finds the schedules that are due and queues one job for each | Health and metrics on `8001` only |
 | `all` | The image's default command with `APIOME_ROLE` unset | Everything | The REST API on `8000` |
 
@@ -812,7 +813,7 @@ every `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) and take over when th
 or loses its connection. `/metrics` says which one is active (`scheduler.leader`).
 
 Run at least one of each. A scheduler without a worker queues jobs that nobody runs, and a worker
-without a scheduler runs its five queue loops but no scheduled job. An API without a worker accepts
+without a scheduler runs its four queue loops but no scheduled job. An API without a worker accepts
 imports that stay `queued`.
 
 Workers and the scheduler talk only to PostgreSQL and object storage. They publish no port, and no
@@ -836,7 +837,7 @@ The startup log says the same:
 
 ```text
 process role: worker (DB_POOL_MAX_IN_USE=25)
-background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, sdk_regen, export_auto, job_runner
+background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, export_auto, job_runner
 ```
 
 A scheduler logs `job scheduler: active` when it takes the lock, and `job scheduler: standby` while
@@ -998,7 +999,7 @@ problem.
 
 **Connections.** Each running job of the `scheduled` and `default` pools holds a database
 connection, so keep the pools' slots together well below the worker's `DB_POOL_MAX_IN_USE` (`25`
-by default, which also covers the five queue loops). A job that runs in a child process opens its
+by default, which also covers the four queue loops). A job that runs in a child process opens its
 own connections; they do not count against the worker's budget, so count them when you size
 PostgreSQL's `max_connections`.
 
@@ -1052,6 +1053,68 @@ Follow one import in the worker's log by its job id — the id the API returned:
 
 `job succeeded` means the import ran to its end; whether it imported anything is the state in its
 poll payload (`completed`, `failed`, `canceled`).
+
+#### Catalog imports
+
+The imports that are one step of a larger catalog operation run in the worker as well, as kind
+`import.catalog`: a catalog re-upload, a catalog refresh (the dry run of the discovered document
+and the import of a changed one), a catalog connector sync, a Backstage migration, an OpenAPI
+upgrade, overlay or lint-fix version, and a schema registry registration. The operation stores the
+document, queues the job and waits for it, then goes on as before; its route answers as it always
+did. See [How a catalog import runs](./background-jobs.mdx#how-a-catalog-import-runs).
+
+What that means for an install:
+
+- **Run a worker**, as for specification imports. With no worker an operation waits
+  `CATALOG_IMPORT_WAIT_SECONDS`, then cancels its job and fails with "The import did not finish
+  within … s. Check that a worker is running, then try again." When a worker has the job, the
+  operation waits for it to stop. It then answers with the import's real result if the import
+  finished in the meantime, and otherwise warns that the import may have written part of its work.
+- **Catalog imports queue.** One worker runs at most `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` at
+  once, and one tenant holds at most its [pool](#worker-pools) share.
+- **A catalog import runs once.** A worker stopped in the middle fails the job, and the operation
+  reports it; nothing is imported twice.
+- **A large result goes to object storage.** An import status over the 64 KiB row limit is stored in
+  the [document store](#document-store) and the job keeps its `result_ref`.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` | `2` | Catalog imports one worker runs at once, across all tenants. Each is a child process |
+| `CATALOG_IMPORT_TIME_LIMIT_SECONDS` | `900` | Longest one catalog import may run before the worker stops it and it fails. `0` is no limit |
+| `CATALOG_IMPORT_WAIT_SECONDS` | `1200` | Longest an operation waits for its catalog import, time in the queue included. When it runs out the job is cancelled and the operation fails |
+
+All three also read with the `APIOME_` prefix. `import.*` in a [pool](#worker-pools) covers
+`import.catalog` too.
+
+#### Exports
+
+The API does not run an export either. `POST /v1/export/{tenant}/jobs` — and the MCP export tool
+and each automatic export on publish — checks the target and the workspace's cap, queues one
+`export.run` job and answers: `200` with the finished job's status when it ended within the
+[submit wait](#job-api-waits-and-polling), else `202` with `Location: /v1/jobs/{id}`. A worker runs
+the job in a child process, writes its progress where `GET /v1/export/{tenant}/jobs/{job_id}` reads
+it, and stores the artifact in the export artifact store, where every download and delivery reads
+it. No API process keeps an export or its artifact in memory, so a restart loses neither.
+
+What that means for an install:
+
+- **Run a worker.** With `APIOME_ROLE=api` and no worker, exports stay `queued`.
+- **The worker needs what the API needed**: the export toolchains (the same image has them), the
+  same [document store](#document-store) settings and the export artifact settings
+  (`APIOME_EXPORT_ARTIFACT_*`). An artifact above `APIOME_EXPORT_ARTIFACT_DB_MAX_BYTES` goes to the
+  document store, so with `APIOME_DOCUMENT_STORE=filesystem` mount the same volume in the API and
+  the worker.
+- **Exports queue.** One worker runs at most `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` exports at once;
+  a workspace has at most `APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT` queued or running (a
+  submit past it is `429`). To give exports their own worker, name `export.*` in a
+  [pool](#worker-pools).
+- **A stopped export runs again.** If its worker is stopped in the middle, the job's second attempt
+  exports again from the start; a delivery is never made twice.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` | `2` | Exports one worker runs at once, across all tenants. Each is a child process |
+| `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` | `1800` | Longest one export may run; it then fails with `EXPORT_JOB_TIMED_OUT`. The worker stops a child still running 10 minutes after that (its deliveries run after the export). `0` is no limit |
 
 #### Lint runs
 
@@ -2047,6 +2110,12 @@ every 5 seconds and shows:
 `GET /v1/ops/import-export` returns the same numbers under `export_health`, with every target, its
 failure codes and the duration histogram. The numbers are kept per server process and start again
 from zero when it restarts, so with several replicas, check each one.
+
+Since exports run in a worker's child process ([Exports](#exports)), each export records these
+numbers in that child, which ends with the job: the API's card shows only what that API process
+ran itself. Until the queue's own metrics replace them (JOB-1.9), follow export outcomes in the
+worker's log (`job succeeded` / `job attempt failed` with `"kind": "export.run"`) or with
+`GET /v1/tenants/{tenant}/jobs?kind=export.run`.
 
 ### The failure-rate alert
 

@@ -4284,7 +4284,10 @@ POST /v1/export/{tenant_slug}/jobs
 }
 ```
 
-1. The `202` response carries a `status_path`. Poll it until `state` is `completed` or `failed`.
+1. The response is `200` with the job's status when it finished within a short wait, or `202` with
+   a `status_path` (and `Location: /v1/jobs/{id}`). Poll it until `state` is `completed` or
+   `failed`, waiting `Retry-After` seconds between reads; send `Prefer: respond-async` for an
+   immediate `202`.
 2. Download the zip from `result.download_path`. Each format sits in its own folder, named after
    the resolved format key (`openapi-3.1/`, `graphql/`, …), and a root `manifest.json` lists
    every folder, its files, its fidelity tier and the version that produced it.
@@ -4329,7 +4332,10 @@ POST /v1/export/{tenant_slug}/jobs
 
 Each version × format pair is an **item**. An item that fails does not stop the others.
 
-1. The `202` response carries a `status_path`. Poll it until `state` is `completed` or `failed`.
+1. The response is `200` with the job's status when it finished within a short wait, or `202` with
+   a `status_path` (and `Location: /v1/jobs/{id}`). Poll it until `state` is `completed` or
+   `failed`, waiting `Retry-After` seconds between reads; send `Prefer: respond-async` for an
+   immediate `202`.
 2. Read `result.batch` on the completed job:
    - `completed_count` and `failed_count` say how many items made it into the zip.
    - `items[]` has one entry per item: its version, format, `state`, folder in the zip, fidelity
@@ -4456,7 +4462,7 @@ cannot be combined with `--items`, or with `--yaml` on `export openapi`.
 
 ## Limits
 
-Every export job runs inside these limits. A request that hits one is refused with a message naming
+Every export job runs in a background worker, never in the request, and inside these limits. A request that hits one is refused with a message naming
 the limit, so you know what to change. An administrator can change each one with the setting shown;
 `0` turns a limit off.
 
