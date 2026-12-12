@@ -224,7 +224,8 @@ async def start_export_job(
         HTTPException: 400 when a target is unknown or two targets of a multi-target job
             resolve to the same format; 422 when the emit options are invalid for a target or
             the request mixes ``target`` and ``targets``; 429 when the tenant already runs
-            ``export_max_concurrent_jobs_per_tenant`` export jobs (X5). Source-related failures
+            ``export_max_concurrent_jobs_per_tenant`` export jobs (X5); 503 when the request or
+            the job's ``queued`` poll row could not be stored (the job is not left queued). Source-related failures
             (unknown artifact/version, no reconstructable source) surface asynchronously in the
             job status.
     """

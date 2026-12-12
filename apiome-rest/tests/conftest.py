@@ -1,7 +1,9 @@
 """Shared pytest fixtures for apiome-rest tests."""
 
+import asyncio
 import hashlib
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -410,10 +412,11 @@ def _inline_import_jobs(monkeypatch):
     * stashed documents go to a per-test in-memory store instead of the install's document store;
     * ``spec_import_engine._run_inline`` is on, so an accepted job is driven as a task on the
       request's loop — the same handler body the worker runs, minus the child process;
-    * ``export_job_engine._run_inline`` is on too (JOB-1.14, #7997): an accepted export runs
+    * ``export_job_engine._after_submit`` runs an accepted export (JOB-1.14, #7997):
       :func:`~app.export_job_engine.run_export_job` on a thread of the test process.
 
-    A test of the real submit path turns ``_run_inline`` off and claims from ``job_submit.job_queue()``.
+    A test of the real submit path turns ``_run_inline`` off (or restores ``_after_submit`` to
+    ``_leave_to_worker``) and claims from ``job_submit.job_queue()``.
     """
     try:
         from app import export_job_engine, job_submit
@@ -451,7 +454,14 @@ def _inline_import_jobs(monkeypatch):
     job_submit.set_job_queue(InMemoryJobQueue())
     monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
     monkeypatch.setattr(engine, "_run_inline", True)
-    monkeypatch.setattr(export_job_engine, "_run_inline", True)
+    def _run_export_inline(job_id, payload):
+        threading.Thread(
+            target=lambda: asyncio.run(export_job_engine.run_export_job(job_id, payload)),
+            name=f"export-job-{job_id}",
+            daemon=True,
+        ).start()
+
+    monkeypatch.setattr(export_job_engine, "_after_submit", _run_export_inline)
     yield
     job_submit.set_job_queue(None)
 

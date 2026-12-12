@@ -493,7 +493,9 @@ That is why the kind has one attempt. During a deploy a worker lets a running im
    options a `422`) and the workspace's cap (`429`), enqueues an `export.run` job and writes the
    `queued` poll payload. The export job id is the job's id. The payload holds the request and who
    submitted it — never a token or key; a request too large for a job payload (inline overlays) goes
-   to the [document store](./document-store.mdx) and the payload holds the reference.
+   to the [document store](./document-store.mdx) and the payload holds the reference. If the
+   request or the `queued` poll payload cannot be stored, the API cancels the job it enqueued and
+   answers `503`, so no caller holds a job id it cannot poll or cancel.
 2. **Run.** A worker claims the job and runs it in a child process: load the source, fidelity,
    emit, validate, package. Each snapshot goes to the poll payload (`apiome.async_job`), which
    `GET /v1/export/{tenant}/jobs/{job_id}` reads on any API instance.

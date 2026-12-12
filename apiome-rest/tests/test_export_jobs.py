@@ -59,7 +59,7 @@ LOAD = "app.export_job_engine.load_export_source"
 @pytest.fixture(autouse=True)
 def _no_inline_run(monkeypatch):
     """The API half only: an accepted export waits in the queue for a (test-played) worker."""
-    monkeypatch.setattr(eje, "_run_inline", False)
+    monkeypatch.setattr(eje, "_after_submit", eje._leave_to_worker)
     app.dependency_overrides[validate_authentication] = lambda tenant_slug: {**AUTH, "tenant_slug": tenant_slug}
     eje._jobs.clear()
     yield
@@ -110,6 +110,27 @@ def test_a_submit_enqueues_one_job_and_runs_nothing():
     assert status["state"] == "queued" and status["job_id"] == job_id
     row = db.get_async_job(job_id, TENANT_SLUG, "export")
     assert row["extra"] == {"artifact": "artifact-1", "target": "openapi", "dry_run": False}
+
+
+def test_a_submit_whose_poll_row_cannot_be_written_is_refused_and_taken_back(monkeypatch):
+    """Without its ``queued`` row a job could be neither polled nor cancelled until a worker ran it."""
+    submitted = []
+    real_submit = job_submit.submit_job
+
+    def _submit_job(*args, **kwargs):
+        job = real_submit(*args, **kwargs)
+        submitted.append(job.id)
+        return job
+
+    monkeypatch.setattr(job_submit, "submit_job", _submit_job)
+    monkeypatch.setattr(db, "create_async_job", lambda **_: (_ for _ in ()).throw(RuntimeError("db down")))
+
+    with pytest.raises(eje.ExportError) as caught:
+        _submit()
+
+    assert caught.value.status_code == 503
+    assert len(submitted) == 1
+    assert job_submit.get_job(submitted[0]).state == JobState.CANCELLED
 
 
 def test_the_payload_carries_the_request_and_the_submitter_but_no_credential():

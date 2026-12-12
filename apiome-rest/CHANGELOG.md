@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `EXPORT_WORKER_FAILED`. A request that can no longer be read fails with `EXPORT_REQUEST_UNREADABLE`.
   - The concurrency cap (`APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT`) counts the shared store only.
     `GET /v1/export/{tenant}/jobs` answers `503` when the shared store cannot be read (no in-memory fallback).
+  - A submit whose `queued` poll payload cannot be written cancels the job it enqueued and answers `503`, so no
+    caller holds a job id that cannot be polled or cancelled.
 
 ## [1.961.0] - 2026-12-10
 

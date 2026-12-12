@@ -1095,9 +1095,13 @@ _SHARED_JOB_KIND = "export"
 #: Export states a job never leaves by itself.
 _SETTLED_STATES = _TERMINAL_STATES
 
-# Test hook: run an accepted job on a thread of the calling process instead of leaving it to a
-# worker (``tests/conftest.py`` turns it on; there is no worker in a route test).
-_run_inline = False
+def _leave_to_worker(job_id: str, payload: Dict[str, Any]) -> None:
+    """After a submit: nothing — a worker claims the job from the queue."""
+
+
+#: Called with ``(job_id, payload)`` once a job is accepted. A seam for the route tests, which have
+#: no worker: ``tests/conftest.py`` swaps in a runner that drives the job in the test process.
+_after_submit: Callable[[str, Dict[str, Any]], None] = _leave_to_worker
 
 
 def _mirror_export_job(job_id: str) -> None:
@@ -3404,8 +3408,10 @@ async def schedule_export_job(
     Raises:
         ExportError: When the target is unknown (400) or its options are invalid (422), the
             tenant already runs ``export_max_concurrent_jobs_per_tenant`` jobs (429, X5), the
-            request is too large to queue (413), or it could not be stored (503).
+            request is too large to queue (413), or it or its ``queued`` poll row could not be
+            stored (503; the queued job is cancelled again).
     """
+    from . import job_submit
     from .document_store import DocumentStoreError, DocumentTooLarge
     from .job_contract import PayloadTooLargeError
 
@@ -3463,14 +3469,16 @@ async def schedule_export_job(
                 extra=_list_extra(request),
             )
         )
-    except Exception:  # noqa: BLE001 - the worker writes the row when it starts the job
+    except Exception as exc:  # noqa: BLE001 - part of the submit: without the row the job cannot be polled
+        # Until a worker starts it, a job with no row answers 404 to a poll and a cancel and is not
+        # counted against the tenant's cap, so take it back out of the queue and refuse the submit.
         logger.warning("Failed to write the queued row of export job %s", job_id, exc_info=True)
-    if _run_inline:
-        threading.Thread(
-            target=lambda: asyncio.run(run_export_job(job_id, payload)),
-            name=f"export-job-{job_id}",
-            daemon=True,
-        ).start()
+        try:
+            await asyncio.to_thread(job_submit.cancel_job, job_id)
+        except Exception:  # noqa: BLE001 - nothing more to undo; the caller is told to retry
+            logger.warning("Failed to cancel export job %s after its row failed", job_id, exc_info=True)
+        raise ExportError("The export job could not be recorded; try again shortly.", status_code=503) from exc
+    _after_submit(job_id, payload)
     return ExportJobAccepted(job_id=job_id, status_path=_status_path(tenant_slug, job_id))
 
 
