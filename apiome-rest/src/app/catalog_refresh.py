@@ -214,13 +214,14 @@ def pipeline_discovery_result(
 ) -> DiscoveryResult:
     """Fingerprint a discovered document exactly as a manual import of it would (MFI-31.2).
 
-    Runs the in-process import pipeline (:func:`app.import_source_pipeline.run_adapter_import_job`)
-    as a **dry run** over the document — intake, parse, normalize, fingerprint, lint, nothing
-    written — and reads the model and fingerprint from the run's artifacts. No second parse path
-    exists, so a check and a manual import of the same document cannot disagree.
+    Runs the import pipeline in the worker (an ``import.catalog`` job,
+    :func:`app.catalog_import_jobs.run_catalog_import`) as a **dry run** over the document — intake,
+    parse, normalize, fingerprint, lint, nothing written — and reads the model and fingerprint from
+    the run's artifacts. No second parse path exists, so a check and a manual import of the same
+    document cannot disagree.
 
-    Runs the pipeline on a private event loop, so call it from a worker thread (the runners are
-    run with ``asyncio.to_thread``).
+    Blocks while the worker runs the import, so call it from a worker thread (the runners are run
+    with ``asyncio.to_thread``).
 
     Args:
         adapter_key: The import adapter's registry key.
@@ -234,8 +235,9 @@ def pipeline_discovery_result(
     Raises:
         ImportSourceError: When the pipeline cannot parse or normalize the document.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .import_source import ImportSourceError
-    from .import_source_pipeline import ImportRunArtifacts, run_adapter_import_job
+    from .import_source_pipeline import ImportRunArtifacts
 
     source = get_import_source(adapter_key)
     artifacts = ImportRunArtifacts()
@@ -245,7 +247,7 @@ def pipeline_discovery_result(
         "rest_job_id": f"refresh-dry-run-{adapter_key}",
         "metadata": {"source_kind": source.key, "options": {"dry_run": True}},
     }
-    final = asyncio.run(run_adapter_import_job(source, payload, artifacts=artifacts))
+    final = run_catalog_import(source.key, payload, artifacts=artifacts)
     if final.state != "completed" or artifacts.model is None or artifacts.fingerprint is None:
         reason = final.error.message if final.error is not None else f"the import ended {final.state}"
         raise ImportSourceError(f"The discovered source could not be imported: {reason}")

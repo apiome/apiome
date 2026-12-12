@@ -28,7 +28,6 @@ cursor that makes it.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import hashlib
 import json
@@ -480,9 +479,10 @@ def import_backstage_api(
     """Import one Backstage API definition through the import pipeline, as a catalog item.
 
     The first import creates the catalog item (slug: the API's name, or the name plus the
-    repository when another entity has it); later ones add a revision to the same item. Runs the
-    async pipeline on a private event loop, so call it from a thread with no running loop (the
-    repository scan worker is one).
+    repository when another entity has it); later ones add a revision to the same item. Submits an
+    ``import.catalog`` job and blocks until the worker has run it
+    (:func:`app.catalog_import_jobs.run_catalog_import`), so call it from a thread, never the
+    event loop (the repository scan worker is one).
 
     Args:
         tenant_id: The repository's tenant.
@@ -499,8 +499,8 @@ def import_backstage_api(
     Raises:
         ValueError: No importer reads the definition, or the import failed.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .import_source import get_import_source, resolve_import_source_key
-    from .import_source_pipeline import run_adapter_import_job
 
     kind = _detect_kind(api, text)
     adapter = get_import_source(resolve_import_source_key(kind)) if kind else None
@@ -537,7 +537,7 @@ def import_backstage_api(
             "definitionPath": api.definition_path,
         },
     }
-    final = asyncio.run(run_adapter_import_job(adapter, payload))
+    final = run_catalog_import(adapter.key, payload)
     if final.state != "completed" or final.result is None or not final.result.project_id:
         raise ValueError(final.error.message if final.error is not None else f"import ended {final.state}")
     return str(final.result.project_id)

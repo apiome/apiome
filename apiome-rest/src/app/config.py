@@ -229,6 +229,42 @@ class Settings(BaseSettings):
             "spec_import_time_limit_seconds",
         ),
     )
+    # catalog_import_max_concurrent_workers  Most catalog imports (``import.catalog``: re-upload,
+    #                                        refresh, connector sync, migration, OpenAPI upgrade,
+    #                                        schema registry) one worker runs at once (JOB-1.13).
+    # catalog_import_time_limit_seconds      Longest one catalog import may run before the worker
+    #                                        stops it and it fails. 0: no limit.
+    # catalog_import_wait_seconds            Longest a caller waits for its catalog import, queue
+    #                                        time included. At the end the job is cancelled and
+    #                                        the caller sees a failed import.
+    catalog_import_max_concurrent_workers: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices(
+            "CATALOG_IMPORT_MAX_CONCURRENT_WORKERS",
+            "APIOME_CATALOG_IMPORT_MAX_CONCURRENT_WORKERS",
+            "catalog_import_max_concurrent_workers",
+        ),
+    )
+    catalog_import_time_limit_seconds: float = Field(
+        default=900.0,
+        ge=0,
+        validation_alias=AliasChoices(
+            "CATALOG_IMPORT_TIME_LIMIT_SECONDS",
+            "APIOME_CATALOG_IMPORT_TIME_LIMIT_SECONDS",
+            "catalog_import_time_limit_seconds",
+        ),
+    )
+    catalog_import_wait_seconds: float = Field(
+        default=1200.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "CATALOG_IMPORT_WAIT_SECONDS",
+            "APIOME_CATALOG_IMPORT_WAIT_SECONDS",
+            "catalog_import_wait_seconds",
+        ),
+    )
     # The job API contract (JOB-1.7, #7905): submit, wait briefly, then poll.
     #
     # job_submit_wait_seconds      How long a job-creating request waits for its job to finish

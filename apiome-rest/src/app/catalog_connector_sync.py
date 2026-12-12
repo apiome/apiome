@@ -15,9 +15,9 @@ refresh (list → newer-than gate → fetch) on the same ledger and quota:
 4. **Gate on freshness.** :func:`~app.refresh_source.decide_refresh` applies the RAR-2.2
    newer-than rule to the remote revision / update time against the anchor stored at the last
    import. ``ignored`` items are skipped.
-5. **Fetch and import** each fresh candidate. The document goes through the in-process import
-   pipeline as a **catalog item** (the connector payload forces the catalog route, OpenAPI
-   included), with the source descriptor ``{inputKind: "connector", connectorId, remoteId,
+5. **Fetch and import** each fresh candidate. The document goes through the import pipeline, in
+   the worker (an ``import.catalog`` job), as a **catalog item** (the connector payload forces
+   the catalog route, OpenAPI included), with the source descriptor ``{inputKind: "connector", connectorId, remoteId,
    remoteRevision}`` in the revision's format metadata, which the Provenance tab shows. A
    remote revision becomes a new revision of the same catalog item.
 6. **Close the run**, count the pulls against the tenant's repository quota window
@@ -79,7 +79,6 @@ default importer writes a change report between the two revisions
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import hashlib
 import logging
@@ -407,15 +406,16 @@ def import_document_as_catalog_item(
     item_row: Mapping[str, Any],
     actor_id: Optional[str],
 ) -> str:
-    """Import a fetched document through the in-process pipeline as a catalog item.
+    """Import a fetched document through the import pipeline, in the worker, as a catalog item.
 
     The first import of a remote API creates the catalog item; later imports add a revision to
     the same item (its id is on the inventory row) and write a change report against the
     revision imported before it (CDG-1.2). An item that was deleted, or converted into a Project
     since, is not written to; a new catalog item is created instead.
 
-    Runs the async pipeline to completion on a private event loop, so it must be called from a
-    thread with no running loop (the routes and the sweep call the engine via ``to_thread``).
+    Submits an ``import.catalog`` job and blocks until the worker has run it
+    (:func:`app.catalog_import_jobs.run_catalog_import`), so call it from a thread, never the event
+    loop (the routes and the sweep call the engine via ``to_thread``).
 
     Returns:
         The catalog item (project) id.
@@ -423,9 +423,9 @@ def import_document_as_catalog_item(
     Raises:
         ConnectorImportError: When the import kind is unknown or the pipeline fails.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .database import db
     from .import_source import get_import_source, resolve_import_source_key
-    from .import_source_pipeline import run_adapter_import_job
 
     tenant_id = str(connector["tenant_id"])
     adapter = get_import_source(resolve_import_source_key(document.import_kind))
@@ -474,7 +474,7 @@ def import_document_as_catalog_item(
             source_uri=document.source_uri,
         ),
     }
-    final = asyncio.run(run_adapter_import_job(adapter, payload))
+    final = run_catalog_import(adapter.key, payload)
     if final.state != "completed" or final.result is None or not final.result.project_id:
         reason = final.error.message if final.error is not None else f"import ended {final.state}"
         raise ConnectorImportError(reason)
