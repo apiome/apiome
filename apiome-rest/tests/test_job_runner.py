@@ -128,6 +128,28 @@ def test_a_plain_handler_runs_on_a_thread_and_the_job_succeeds():
     assert handles[0].released == 1  # the tick gave its connection back
 
 
+def test_a_result_reference_is_recorded_as_the_jobs_result_ref():
+    """JOB-1.15: a handler that stored a large outcome returns its reference under ``result_ref``."""
+
+    def handler(context: JobContext) -> dict:
+        return {"score": 90, "result_ref": "document:t/abc"}
+
+    spec = _spec("test.large_result", handler)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec)
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"score": 90}
+    assert done.result_ref == "document:t/abc"
+
+
 def test_an_async_handler_runs_on_the_event_loop():
     seen = {}
 
@@ -148,6 +170,28 @@ def test_an_async_handler_runs_on_the_event_loop():
     asyncio.run(run())
     assert queue.get(job_id).result == {"checked": 3}
     assert seen["thread"] == threading.main_thread().name
+
+
+def test_a_result_ref_from_the_handler_is_recorded_on_the_job():
+    """JOB-1.14: a large outcome lives in object storage; the job keeps its reference, not its bytes."""
+
+    def handler(context: Any) -> dict:
+        return {"state": "completed", "result_ref": "export-artifact:acme/job-1"}
+
+    spec = _spec("export.test", handler)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec)
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"state": "completed"}
+    assert done.result_ref == "export-artifact:acme/job-1"
 
 
 def test_a_failing_handler_fails_the_job_with_its_error():
@@ -468,7 +512,7 @@ def test_job_result(value, expected):
 def test_a_result_reference_the_handler_returns_is_kept_on_the_job():
     """A handler whose answer went to object storage returns its reference (JOB-1.16, #7999)."""
     ref = "document:550e8400-e29b-41d4-a716-446655440000/" + "a" * 64
-    job = _job("large", lambda db: {"http_status": 200, "size_bytes": 99999, "$result_ref": ref})
+    job = _job("large", lambda db: {"http_status": 200, "size_bytes": 99999, "result_ref": ref})
     queue = InMemoryJobQueue()
     job_id = _enqueue(queue, job)
     runner = _runner(queue, [job])
@@ -989,3 +1033,47 @@ def test_heartbeats_do_not_wait_behind_running_jobs():
     asyncio.run(run())
     assert len(set(beats)) == 6
     assert len([n for n in names if not n.startswith("apiome-job-queue")]) == 6
+
+
+def test_a_result_ref_the_handler_returns_is_kept_as_the_jobs_result_ref():
+    """JOB-1.13 (#7996): a result the handler stored itself; the job keeps the reference."""
+
+    def handler(context: JobContext) -> dict:
+        return {"state": "completed", "result_ref": "platform/" + "a" * 64}
+
+    spec = _spec("demo.large_result", handler)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec)
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"state": "completed"}
+    assert done.result_ref == "platform/" + "a" * 64
+
+
+def test_a_result_over_the_row_limit_is_kept_in_object_storage():
+    """JOB-1.17 (#8000): the runner stores a large result and keeps ``result_ref``."""
+    from app.job_contract import MAX_RESULT_BYTES
+    from app.job_submit import load_job_result
+
+    big = {"log": ["x" * 1024] * (MAX_RESULT_BYTES // 1024 + 1)}
+    spec = _spec("test.big", lambda _context: big)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec, tenant="22222222-2222-4222-8222-222222222222")
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result is None
+    assert done.result_ref and load_job_result(done.result_ref) == big

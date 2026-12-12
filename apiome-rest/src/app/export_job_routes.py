@@ -8,8 +8,9 @@ asynchronously — submit, poll, terminal state — for large or toolchain-backe
 The route layout and status contract deliberately mirror the spec-import surface
 (:mod:`app.spec_import_routes`):
 
-* ``POST   /v1/export/{tenant_slug}/jobs``          → 202 + ``{job_id, status_path}``
-* ``GET    /v1/export/{tenant_slug}/jobs``          → summary list (in-memory, per process)
+* ``POST   /v1/export/{tenant_slug}/jobs``          → ``export.run`` job; 200 with the status when it
+  finished within the wait, else 202 + ``{job_id, status_path}`` and ``Location: /v1/jobs/{id}``
+* ``GET    /v1/export/{tenant_slug}/jobs``          → summary list (shared store, any instance)
 * ``GET    /v1/export/{tenant_slug}/jobs/{job_id}`` → ``{job_id, state, percent, events, progress, result, error}``
 * ``GET    /v1/export/{tenant_slug}/jobs/{job_id}/download`` → the emitted artifact, streamed (MFX-4.1/4.2; 4.3)
 * ``GET    /v1/export/{tenant_slug}/jobs/{job_id}/attestation`` → the delivery attestation (IXH-2.5)
@@ -17,6 +18,11 @@ The route layout and status contract deliberately mirror the spec-import surface
 
 All routes are tenant-scoped (JWT or API key) via :func:`app.auth.validate_authentication`,
 like the sibling export endpoints.
+
+The routes are *submit / status / cancel* over the job API (JOB-1.7, :mod:`app.job_api`): the
+export runs in a worker (JOB-1.14, :mod:`app.export_jobs`), the same job is
+``GET /v1/jobs/{job_id}``, and a status read carries ``ETag`` and, while unfinished,
+``Retry-After``.
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ import asyncio
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from .auth import validate_authentication
@@ -54,6 +60,14 @@ from .export_job_engine import (
 )
 from .export_preset_routes import expand_job_preset
 from .export_service import ExportError
+from .job_api import (
+    conditional_response,
+    prefer_header,
+    respond_after_wait,
+    status_read_responses,
+    submit_responses,
+)
+from .job_contract import Job
 from .keyset_pagination import (
     cursor_query,
     include_total_query,
@@ -89,10 +103,48 @@ def _check_delivery_profiles(auth_data: Dict[str, Any], tenant_id: str, profile_
         })
 
 
+#: Export job states after which a status read stops carrying ``Retry-After``.
+_EXPORT_SETTLED_STATES = frozenset({"completed", "failed", "canceled"})
+
+_SUBMIT_AND_WAIT = (
+    "\n\n**Job API (JOB-1.7, JOB-1.14):** the export runs in a worker as an `export.run` job. The "
+    "request waits briefly for it to finish: `200` with the job's status (as `GET …/jobs/{job_id}` "
+    "returns it) when it finished in the wait, else `202` with the job id, a `Location` header "
+    "naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the "
+    "server's maximum) or `Prefer: respond-async` for an immediate `202`."
+)
+
+
+async def _answer_submitted_export(
+    tenant_slug: str, accepted: ExportJobAccepted, prefer: Optional[str]
+) -> Response:
+    """Wait briefly for an accepted export, then answer ``200`` with its status or ``202``.
+
+    Args:
+        tenant_slug: The exporting tenant.
+        accepted: The accepted job.
+        prefer: The request's ``Prefer`` header.
+
+    Returns:
+        The response (see :func:`app.job_api.respond_after_wait`).
+    """
+
+    async def finished(_job: Job) -> Optional[ExportJobStatus]:
+        # The job is accepted either way: a status that cannot be read yet is a 202, not an error.
+        try:
+            status = await engine_get_export_job_status(tenant_slug, accepted.job_id)
+        except HTTPException:
+            return None
+        return status if status.state in _EXPORT_SETTLED_STATES else None
+
+    return await respond_after_wait(accepted.job_id, prefer=prefer, accepted=accepted, finished=finished)
+
+
 @router.post(
     "/{tenant_slug}/jobs",
     status_code=202,
     response_model=ExportJobAccepted,
+    responses=submit_responses(ExportJobStatus, ExportJobAccepted),
     summary="Start an asynchronous export job",
     description=(
         "Submit an export of one artifact/version to one target through the async job "
@@ -148,14 +200,15 @@ def _check_delivery_profiles(auth_data: Dict[str, Any], tenant_id: str, profile_
         "artifact over ``APIOME_EXPORT_ARTIFACT_MAX_BYTES`` (default 32 MiB) fails with "
         "``EXPORT_ARTIFACT_TOO_LARGE``; the download is kept for "
         "``APIOME_EXPORT_ARTIFACT_RETENTION_HOURS`` (default 24) and is **410** after that. ``0`` "
-        "turns a limit off."
+        "turns a limit off." + _SUBMIT_AND_WAIT
     ),
 )
 async def start_export_job(
     tenant_slug: str,
     request: ExportJobStartRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> ExportJobAccepted:
+    prefer: Optional[str] = prefer_header(),
+) -> Response:
     """Accept an export job for background execution.
 
     Args:
@@ -164,13 +217,15 @@ async def start_export_job(
         auth_data: Authenticated tenant context (JWT or API key).
 
     Returns:
-        The 202 acceptance payload (job id + poll path).
+        ``200`` with the job's status when it finished within the wait, else ``202`` with the
+        acceptance payload (job id + poll path), ``Location`` and ``Retry-After``.
 
     Raises:
         HTTPException: 400 when a target is unknown or two targets of a multi-target job
             resolve to the same format; 422 when the emit options are invalid for a target or
             the request mixes ``target`` and ``targets``; 429 when the tenant already runs
-            ``export_max_concurrent_jobs_per_tenant`` export jobs (X5). Source-related failures
+            ``export_max_concurrent_jobs_per_tenant`` export jobs (X5); 503 when the request or
+            the job's ``queued`` poll row could not be stored (the job is not left queued). Source-related failures
             (unknown artifact/version, no reconstructable source) surface asynchronously in the
             job status.
     """
@@ -180,9 +235,10 @@ async def start_export_job(
     if request.delivery_profiles:
         await asyncio.to_thread(_check_delivery_profiles, auth_data, tenant_id, request.delivery_profiles)
     try:
-        return await schedule_export_job(tenant_slug, tenant_id, request, auth_data=auth_data)
+        accepted = await schedule_export_job(tenant_slug, tenant_id, request, auth_data=auth_data)
     except ExportError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return await _answer_submitted_export(tenant_slug, accepted, prefer)
 
 
 @router.get(
@@ -255,14 +311,19 @@ async def list_export_jobs(
         "progress. A terminal job is self-describing — a completed real export carries a "
         "``result`` (resolved coordinates, fidelity envelope, transcode guard, emitted-file "
         "manifest, and a ``download_path`` for the artifact bytes); a dry-run carries the "
-        "report only (no ``download_path``); a failed job carries a structured ``error``."
+        "report only (no ``download_path``); a failed job carries a structured ``error``. "
+        "While the job is unfinished the response carries `Retry-After`; send the `ETag` back in "
+        "`If-None-Match` and an unchanged status answers `304` (JOB-1.7). The same job is "
+        "`GET /v1/jobs/{job_id}`."
     ),
+    responses=status_read_responses(),
 )
 async def get_export_job_status(
+    request: Request,
     tenant_slug: str,
     job_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> ExportJobStatus:
+) -> Response:
     """Return the current status of one export job.
 
     Args:
@@ -271,13 +332,20 @@ async def get_export_job_status(
         auth_data: Authenticated tenant context (JWT or API key).
 
     Returns:
-        The job's poll payload.
+        The job's poll payload, with ``ETag`` (``304`` when ``If-None-Match`` still matches) and,
+        while unfinished, ``Retry-After``.
 
     Raises:
-        HTTPException: 404 when the job is unknown for this tenant (or the process restarted).
+        HTTPException: 404 when the job is unknown for this tenant.
     """
+    from .config import settings
+
     _ = auth_data
-    return await engine_get_export_job_status(tenant_slug, job_id)
+    status = await engine_get_export_job_status(tenant_slug, job_id)
+    retry_after = (
+        None if status.state in _EXPORT_SETTLED_STATES else int(settings.job_poll_retry_after_seconds)
+    )
+    return conditional_response(request, status, retry_after=retry_after)
 
 
 @router.get(
@@ -285,8 +353,8 @@ async def get_export_job_status(
     summary="Download a completed export job's artifact",
     description=(
         "Serve the artifact a completed export job produced — the target the poller was handed "
-        "via ``result.download_path``. The bytes come from the job's retained emit result (no "
-        "re-emit) and are **streamed** in fixed-size chunks with an up-front ``Content-Length`` "
+        "via ``result.download_path``. The bytes come from the shared artifact store the worker "
+        "wrote them to (no re-emit) and are **streamed** in fixed-size chunks with an up-front ``Content-Length`` "
         "(MFX-4.3), so a large bundle is not buffered whole. A **single-file** export (MFX-4.1) "
         "is served inline with the emitted file's content type and a ``Content-Disposition`` "
         "filename, byte-identical to the size the job manifest reported. A **multi-file** export "
@@ -465,8 +533,10 @@ async def get_export_job_attestation(
     status_code=204,
     summary="Cancel an export job",
     description=(
-        "Request cancellation. The pipeline stops at its next stage boundary; a job "
-        "already in a terminal state is left unchanged (the request is a no-op)."
+        "Request cancellation. A job no worker has started is cancelled at once; a running "
+        "one stops at its next stage boundary (or when its worker stops it). A job already in a "
+        "terminal state is left unchanged (the request is a no-op). Same as "
+        "`POST /v1/jobs/{job_id}/cancel`."
     ),
 )
 async def cancel_export_job(

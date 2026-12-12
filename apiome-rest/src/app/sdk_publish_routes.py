@@ -10,6 +10,13 @@ POST           /v1/projects/{t}/{project}/sdk-publish
 GET            /v1/projects/{t}/{project}/sdk-publish-runs[/{run_id}]
 ```
 
+**A publish runs in the worker** (JOB-1.17, #8000). ``POST …/sdk-publish`` runs the cheap
+refusals in the request (permission, project, revision published, ecosystem, package name, version
+line, credential), then submits an ``sdk.publish`` job (:mod:`app.sdk_publish_jobs`) and waits
+briefly for it, as every job-creating route does (:mod:`app.job_api`): ``200`` with the run when it
+finished in the wait, else ``202`` with the job id and the run id to poll. ``GET /v1/jobs/{id}``
+reads the job and ``POST /v1/jobs/{id}/cancel`` cancels one that has not started.
+
 **Publishing is opt-in per request.** ``POST …/sdk-publish`` defaults to ``dryRun: true``: it
 resolves the branding, the credential and the version number, builds the exact archive a real
 publish would upload, reports its digest — and uploads nothing. Sending ``dryRun: false`` is the
@@ -35,16 +42,20 @@ coordinates and the run id.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import get_authenticated_user_id, validate_authentication
 from .database import db
 from .envelope_crypto import EnvelopeEncryptionError
-from .export_source import ExportSource, ExportSourceError, load_export_source
+from .export_source import ExportSource, ExportSourceError, load_export_source, resolve_revision_id
+from .job_api import job_location, prefer_header, respond_after_wait, submit_responses
+from .job_contract import Job, JobState
 from .keyset_pagination import (
     cursor_query,
     include_total_query,
@@ -60,7 +71,7 @@ from .sdk_publish_pipeline import (
     PublishContext,
     PublishError,
     PublishOutcome,
-    publish,
+    preflight,
     run_row_to_outcome,
 )
 from .sdk_publish_version import PUBLISH_ECOSYSTEMS
@@ -81,7 +92,9 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "load_published_source",
     "resolve_project",
+    "resolve_published_revision",
     "router",
+    "run_model",
     "tenant_id_of",
     "tenant_router",
     "write_audit",
@@ -98,7 +111,7 @@ tenant_router = APIRouter(prefix="/v1/tenants", tags=["governance"])
 #: Audit actions this module writes.
 AUDIT_CREDENTIAL_UPDATE = "governance.sdk_registry_credential.update"
 AUDIT_CREDENTIAL_CLEAR = "governance.sdk_registry_credential.clear"
-AUDIT_PUBLISH = "sdk.package_publish"
+AUDIT_PUBLISH = "sdk.package_publish"  # written by the worker: app.sdk_publish_jobs
 
 #: Largest history page. Publish runs are small rows, but an unbounded page is an unbounded
 #: response.
@@ -255,6 +268,34 @@ class SdkPublishRunModel(BaseModel):
     error_message: Optional[str] = Field(default=None, serialization_alias="errorMessage")
 
 
+class SdkPublishAccepted(BaseModel):
+    """A publish the worker has not finished yet (``202``).
+
+    Attributes:
+        job_id: The ``sdk.publish`` job.
+        run_id: The run the job writes. ``GET …/sdk-publish-runs/{runId}`` answers ``404`` until
+            the worker starts it.
+        state: The job's state: ``queued`` or ``running``.
+        dry_run: Whether the publish stops before the upload.
+        ecosystem: ``npm`` or ``pypi``.
+        job_url: The job resource to poll.
+        run_url: The run's own path.
+    """
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    job_id: str = Field(serialization_alias="jobId", description="The `sdk.publish` job.")
+    run_id: str = Field(
+        serialization_alias="runId",
+        description="The run the job writes; its path answers 404 until the worker starts it.",
+    )
+    state: str = Field(description="The job's state: `queued` or `running`.")
+    dry_run: bool = Field(serialization_alias="dryRun")
+    ecosystem: str
+    job_url: str = Field(serialization_alias="jobUrl", description="`GET` it for the job's state.")
+    run_url: str = Field(serialization_alias="runUrl", description="`GET` it for the run.")
+
+
 class SdkPublishRunListResponse(BaseModel):
     """A page of publish history.
 
@@ -278,7 +319,7 @@ class SdkPublishRunListResponse(BaseModel):
     next_cursor: Optional[str] = Field(default=None, serialization_alias="nextCursor")
 
 
-def _run_model(outcome: PublishOutcome) -> SdkPublishRunModel:
+def run_model(outcome: PublishOutcome) -> SdkPublishRunModel:
     """Project a pipeline outcome onto its wire model.
 
     Args:
@@ -416,6 +457,61 @@ def load_published_source(
             detail={"code": f"{code_prefix}-not-published", "message": refusal},
         )
     return source
+
+
+def resolve_published_revision(
+    tenant_id: str,
+    project_id: str,
+    version: Optional[str],
+    *,
+    code_prefix: str = "sdk-publish",
+) -> Dict[str, Any]:
+    """Resolve a revision and refuse one that is not published, without loading its model.
+
+    The request-side half of :func:`load_published_source`: a few indexed reads, so a route that
+    hands the build to the worker can still answer ``404`` / ``400`` at once.
+
+    Args:
+        tenant_id: The caller's tenant.
+        project_id: The resolved project id.
+        version: A revision UUID or version label, or ``None`` for the latest revision.
+        code_prefix: Prefix of the refusal codes.
+
+    Returns:
+        The revision's core row (``id``, ``version_id`` — its label — ``published``…).
+
+    Raises:
+        HTTPException: 404 ``<prefix>-source-unavailable`` for an unknown version; 400
+            ``<prefix>-not-published`` for a revision that is not published.
+    """
+    try:
+        revision_id = resolve_revision_id(tenant_id, project_id, version)
+    except ExportSourceError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": f"{code_prefix}-source-unavailable", "message": str(exc)},
+        ) from exc
+    revision = db.get_version_core(revision_id, tenant_id)
+    if not revision or str(revision.get("project_id")) != str(project_id):
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": f"{code_prefix}-source-unavailable",
+                "message": f"Version {version!r} was not found for artifact {project_id!r}.",
+            },
+        )
+    if not revision.get("published"):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": f"{code_prefix}-not-published",
+                "message": (
+                    "Only a published revision can be released as a package. Publish the version "
+                    "first, then publish its SDK."
+                ),
+            },
+        )
+    return revision
 
 
 def _credential_error(exc: RegistryCredentialError) -> HTTPException:
@@ -857,6 +953,49 @@ def delete_project_registry_credential(
 # ===========================================================================
 
 
+def _run_path(tenant_slug: str, project_ref: str, run_id: str) -> str:
+    """The path of one publish run."""
+    return f"/v1/projects/{tenant_slug}/{project_ref}/sdk-publish-runs/{run_id}"
+
+
+async def _finished_publish(job: Job) -> Optional[SdkPublishRunModel]:
+    """The publish route's ``200`` body for a finished ``sdk.publish`` job.
+
+    Args:
+        job: The finished job.
+
+    Returns:
+        The run; ``None`` when the job ended without one (cancelled, failed, or its stored result
+        is gone), so the route answers ``202`` and the caller reads the job resource.
+
+    Raises:
+        HTTPException: The job's refusal, with the status and code the request used to answer.
+    """
+    if job.state is not JobState.SUCCEEDED:
+        return None
+    result = job.result
+    if result is None and job.result_ref:
+        from .job_submit import JobDocumentMissingError, load_job_result
+
+        try:
+            result = await asyncio.to_thread(load_job_result, job.result_ref)
+        except JobDocumentMissingError:
+            return None
+    result = result or {}
+    refusal = result.get("refusal")
+    if isinstance(refusal, dict):
+        raise HTTPException(
+            status_code=int(refusal.get("statusCode") or 422),
+            detail={
+                **dict(refusal.get("detail") or {}),
+                "code": refusal.get("code"),
+                "message": refusal.get("message"),
+            },
+        )
+    run = result.get("run")
+    return SdkPublishRunModel.model_validate(run) if isinstance(run, dict) else None
+
+
 @router.post(
     "/{tenant_slug}/{project_ref}/sdk-publish",
     response_model=SdkPublishRunModel,
@@ -866,6 +1005,19 @@ def delete_project_registry_credential(
         "Builds the package a consumer would `npm install` / `pip install` from one **published** "
         "revision and, unless `dryRun` is false, uploads it with the tenant's stored registry "
         "credential.\n\n"
+        "**It runs in the worker** as an `sdk.publish` job. The request checks what it can at once "
+        "(permission, project, revision published, ecosystem, package name, version line, "
+        "credential) and answers those refusals itself; then it waits briefly for the job: `200` "
+        "with the run when the job finished in the wait, else `202` with the job id, the run id, a "
+        "`Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait "
+        "longer (up to the server's maximum) or `Prefer: respond-async` for an immediate `202`. "
+        "A refusal found by the worker (no free version number, nothing to package) answers with "
+        "its status when the job finished in the wait. Cancel a job that has not started with "
+        "`POST /v1/jobs/{id}/cancel`; a started publish runs to an outcome.\n\n"
+        "**A retried job never publishes twice.** The run's id is derived from the job's, so a job "
+        "the worker lost and ran again returns the run it already wrote; a run cut off after it "
+        "claimed a version ends `failed` with `sdk-publish-interrupted` rather than uploading "
+        "again.\n\n"
         "**The version number is derived, not chosen.** It is `major.minor.<regen counter>`, where "
         "`major.minor` come from the revision's version line and the counter is how many releases "
         "that line's release series has already had. Re-publishing the same line bumps the patch; "
@@ -879,9 +1031,11 @@ def delete_project_registry_credential(
         "**Provenance is embedded in the package's own metadata** — `package.json`'s `apiome` "
         "object, PyPI's `Project-URL` entries — naming the revision id, the version line, the "
         "release series and the generator, so an installed package traces back to its spec.\n\n"
-        "Requires `versions:publish`, for a dry run too. Audited as `sdk.package_publish`."
+        "Requires `versions:publish`, for a dry run too. Audited as `sdk.package_publish` when the "
+        "run ends."
     ),
     responses={
+        **submit_responses(SdkPublishRunModel, SdkPublishAccepted),
         400: {"description": "Unsupported ecosystem, or the revision is not published."},
         404: {"description": "Project or version not found in this tenant."},
         409: {"description": "No free version number: another publish of this series is in flight."},
@@ -894,14 +1048,15 @@ def delete_project_registry_credential(
         503: {"description": "No credential-encryption key is configured on this deployment."},
     },
 )
-def publish_project_sdk(
+async def publish_project_sdk(
     tenant_slug: str,
     project_ref: str,
     body: SdkPublishRequest,
     request: Request,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> SdkPublishRunModel:
-    """Validate or perform one package release for a published revision.
+    prefer: Optional[str] = prefer_header(),
+) -> Response:
+    """Check a publish, submit it as an ``sdk.publish`` job and wait briefly for it.
 
     Args:
         tenant_slug: Tenant in the URL; also what ``{tenant}`` resolves to in the package pattern.
@@ -909,62 +1064,62 @@ def publish_project_sdk(
         body: Which ecosystem and revision, and whether this is a dry run.
         request: Used only for the running API version, recorded as provenance.
         auth_data: Authenticated principal.
+        prefer: The ``Prefer`` header (``wait=N`` or ``respond-async``).
 
     Returns:
-        The run: what was built, what version it claimed, and what the registry said.
+        ``200`` with the run when the job finished in the wait, else ``202`` with
+        :class:`SdkPublishAccepted`.
 
     Raises:
         HTTPException: 403 without ``versions:publish``; 404 for an unknown project or version;
-            400 for an unpublished revision; and whatever status the pipeline chose for a refusal.
+            400 for an unpublished revision; and the pipeline's status for a refusal, whether the
+            request or the worker found it.
     """
-    enforce_permission(db, auth_data, Resource.VERSIONS, Action.PUBLISH)
-    tenant_id = tenant_id_of(auth_data)
-    project = resolve_project(tenant_id, project_ref)
-    source = load_published_source(tenant_id, str(project["id"]), body.version)
+    from .job_submit import submit_job
+    from .sdk_publish_jobs import SDK_PUBLISH, publish_payload, publish_run_id
 
-    context = PublishContext(
-        tenant_id=tenant_id,
-        tenant_slug=str(tenant_slug or ""),
-        project_id=str(project["id"]),
-        project_slug=str(project.get("slug") or ""),
-        version_record_id=source.version_record_id,
-        version_line=source.version_label,
-        actor_id=get_authenticated_user_id(auth_data),
-    )
-
-    try:
-        outcome = publish(
-            source.api,
-            context=context,
-            ecosystem=body.ecosystem,
-            dry_run=body.dry_run,
-            source_text=source.source_text,
-            source_format=source.source_format,
-            apiome_version=getattr(request.app, "version", None),
+    def check() -> tuple[PublishContext, str]:
+        enforce_permission(db, auth_data, Resource.VERSIONS, Action.PUBLISH)
+        tenant_id = tenant_id_of(auth_data)
+        project = resolve_project(tenant_id, project_ref)
+        revision = resolve_published_revision(tenant_id, str(project["id"]), body.version)
+        context = PublishContext(
+            tenant_id=tenant_id,
+            tenant_slug=str(tenant_slug or ""),
+            project_id=str(project["id"]),
+            project_slug=str(project.get("slug") or ""),
+            version_record_id=str(revision["id"]),
+            version_line=revision.get("version_id"),
+            actor_id=get_authenticated_user_id(auth_data),
         )
-    except PublishError as exc:
-        raise _publish_error(exc) from exc
+        try:
+            ecosystem = preflight(context, body.ecosystem)
+        except PublishError as exc:
+            raise _publish_error(exc) from exc
+        return context, ecosystem
 
-    write_audit(
-        tenant_id=tenant_id,
-        action=AUDIT_PUBLISH,
-        auth_data=auth_data,
-        target=str(project["id"]),
-        detail={
-            "runId": outcome.run_id,
-            "status": outcome.status,
-            "dryRun": outcome.dry_run,
-            "ecosystem": outcome.ecosystem,
-            "packageName": outcome.package_name,
-            "packageVersion": outcome.package_version,
-            "releaseSeries": outcome.release_series,
-            "regenCounter": outcome.regen_counter,
-            "versionRecordId": context.version_record_id,
-            "artifactSha256": outcome.artifact_sha256,
-            "registryUrl": outcome.registry_url,
-        },
+    context, ecosystem = await run_in_threadpool(check)
+    payload = publish_payload(
+        context,
+        ecosystem=ecosystem,
+        dry_run=body.dry_run,
+        actor_label=auth_data.get("user_email") or auth_data.get("user_name"),
+        apiome_version=getattr(request.app, "version", None),
     )
-    return _run_model(outcome)
+    job = await run_in_threadpool(submit_job, SDK_PUBLISH, payload, tenant_id=context.tenant_id)
+    run_id = publish_run_id(job.id)
+    accepted = SdkPublishAccepted(
+        job_id=job.id,
+        run_id=run_id,
+        state=job.state.value,
+        dry_run=body.dry_run,
+        ecosystem=ecosystem,
+        job_url=job_location(job.id),
+        run_url=_run_path(tenant_slug, project_ref, run_id),
+    )
+    return await respond_after_wait(
+        job.id, prefer=prefer, accepted=accepted, finished=_finished_publish, by_alias=True
+    )
 
 
 @router.get(
@@ -1022,7 +1177,7 @@ def list_project_publish_runs(
     )
     page = page_of(rows, limit, time_id_key("started_at"))
     return SdkPublishRunListResponse(
-        runs=[_run_model(run_row_to_outcome(row)) for row in page.items],
+        runs=[run_model(run_row_to_outcome(row)) for row in page.items],
         total=(
             db.count_sdk_publish_runs(tenant_id, project_id, ecosystem=ecosystem)
             if include_total
@@ -1080,4 +1235,4 @@ def get_project_publish_run(
                 "message": f"No publish run {run_id!r} belongs to this project.",
             },
         )
-    return _run_model(run_row_to_outcome(row))
+    return run_model(run_row_to_outcome(row))

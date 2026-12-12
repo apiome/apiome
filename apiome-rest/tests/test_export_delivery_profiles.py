@@ -26,7 +26,6 @@ from psycopg2 import errors as pg_errors
 from app.auth import validate_authentication
 from app.config import settings
 from app.database import Database
-from app.emitter import EmitResult, EmittedFile
 from app.export_delivery_profiles import (
     DeliveryProfileCreate,
     DeliveryProfileRequestError,
@@ -513,8 +512,8 @@ def test_an_object_storage_profile_records_itself_on_the_run_and_in_the_audit() 
             patch(f"{_ROUTES}.db.get_export_delivery_profile", return_value=_stored("object_storage", destination={
                 "credentialId": _CREDENTIAL, "bucket": "data-lake", "prefix": "exports", "partitioning": []})), \
             patch(f"{storage}.get_export_job_status", new=AsyncMock(return_value=status)), \
-            patch(f"{storage}.get_export_job_emit_result",
-                  return_value=EmitResult(files=[EmittedFile(path="openapi.yaml", content="openapi: 3.1.0\n")])), \
+            patch(f"{storage}.resolve_export_download",
+                  return_value=SimpleNamespace(body="openapi: 3.1.0\n", media_type="application/yaml")), \
             patch("app.export_git_delivery_routes.db.get_project_core", return_value={"slug": "orders"}), \
             patch(f"{storage}.deliver_to_object_storage", return_value=run) as deliver, \
             patch(f"{storage}.db.set_export_delivery_run_profile") as link, \
@@ -540,7 +539,8 @@ def test_a_direct_delivery_names_no_profile() -> None:
     run = dict(id=_RUN, status="failed", job_id=_JOB, bucket="data-lake", error_code="x")
     with patch(f"{storage}.enforce_permission"), _tenant(), \
             patch(f"{storage}.get_export_job_status", new=AsyncMock(return_value=status)), \
-            patch(f"{storage}.get_export_job_emit_result", return_value=EmitResult(files=[])), \
+            patch(f"{storage}.resolve_export_download",
+                  return_value=SimpleNamespace(body="openapi: 3.1.0\n", media_type="application/yaml")), \
             patch("app.export_git_delivery_routes.db.get_project_core", return_value=None), \
             patch(f"{storage}.deliver_to_object_storage", return_value=run), \
             patch(f"{storage}.db.set_export_delivery_run_profile") as link, \

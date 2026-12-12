@@ -501,6 +501,8 @@ apiome operations show createPayment --project payments-api --version 1.0.0
 # Score schema quality (server-computed, deterministic) and gate CI.
 # If the score persisted at import time is out of date, the report also prints the
 # stored "Stored score: N/100 (grade X)" line alongside the live recompute.
+# A revision with no current stored report is linted by a worker; the command follows that
+# lint run to its end (up to five minutes) and exits 1 if the run fails.
 apiome lint --project payments-api --version 1.0.0
 apiome lint --project payments-api --version 1.0.0 --base-version 0.9.0
 apiome lint --project payments-api --version 1.0.0 --min-grade B

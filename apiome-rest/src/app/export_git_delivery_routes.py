@@ -5,8 +5,8 @@ bundle into a registered repository — a pull request (``mode=pr``, default) or
 (``mode=commit``) — and ``GET`` on the same path lists that job's deliveries. The delivery itself is
 :func:`app.export_git_delivery_pipeline.deliver_export`.
 
-Where the bundle comes from: the job's retained emit result when this instance ran it, otherwise
-the job's stored download artifact (any instance can read it; a zip is unpacked). An artifact past its
+Where the bundle comes from: the job's stored download artifact (the worker that ran the job wrote
+it, and any instance can read it; a zip is unpacked). An artifact past its
 retention window answers ``410`` — export again, then deliver.
 
 **Permissions.** Delivering writes to a repository with the workspace's linked-account credential,
@@ -34,7 +34,6 @@ from .export_git_delivery import (
     ExportGitDeliveryRequestError,
     GitDeliveryRequest,
     bundle_files_from_artifact,
-    bundle_files_from_emit,
     fidelity_summary,
     normalize_request,
     report_url,
@@ -42,10 +41,8 @@ from .export_git_delivery import (
 from .export_git_delivery_pipeline import ExportDeliveryOutcome, deliver_export, run_row_to_outcome
 from .export_job_engine import (
     ExportJobResult,
-    get_export_job_emit_result,
     get_export_job_status,
     resolve_export_download,
-    serialize_file_content,
 )
 from .permissions import Action, Resource, enforce_permission
 from .sdk_publish_routes import tenant_id_of, write_audit
@@ -169,10 +166,7 @@ def _fidelity(result: ExportJobResult) -> Dict[str, Any]:
 
 
 def _bundle(tenant_slug: str, job_id: str, result: ExportJobResult) -> List[BundleFile]:
-    """The job's files: the retained emit result on this instance, else the stored artifact."""
-    emitted = get_export_job_emit_result(tenant_slug, job_id)
-    if emitted is not None:
-        return bundle_files_from_emit((f.path, serialize_file_content(f.content)) for f in emitted.files)
+    """The job's files, read from its stored artifact (the worker that ran the job stored it)."""
     artifact = resolve_export_download(tenant_slug, job_id)  # 409 / 410 propagate
     try:
         return bundle_files_from_artifact(

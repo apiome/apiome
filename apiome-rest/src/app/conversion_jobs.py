@@ -64,10 +64,10 @@ from .job_handlers import (
     ON_LIMIT_FAIL,
     JobHandler,
     NonRetryableJobError,
-    job_result,
+    job_outcome,
     resolve_handler,
 )
-from .job_results import job_outcome_response, split_result_ref, store_job_result
+from .job_results import job_outcome_response, store_job_result
 from .job_submit import job_queue, submit_job
 from .payload_analysis_store import load_analysis_for_item
 
@@ -239,7 +239,7 @@ def _run_now(kind: JobKind) -> None:
     except Exception as exc:  # noqa: BLE001 - recorded on the job, as the runner would
         queue.fail(claimed, exc, retryable=False)
         return
-    result, result_ref = split_result_ref(job_result(value))
+    result, result_ref = job_outcome(value, claimed.job.tenant_id)
     queue.complete(claimed, result, result_ref)
 
 

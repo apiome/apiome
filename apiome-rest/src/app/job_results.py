@@ -24,11 +24,12 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, Optional
 
 from fastapi.responses import JSONResponse
 
 from .job_contract import MAX_RESULT_BYTES, Job, JobState
+from .job_handlers import RESULT_REF_KEY, split_result_ref
 
 __all__ = [
     "HTTP_STATUS_KEY",
@@ -46,8 +47,6 @@ __all__ = [
 HTTP_STATUS_KEY = "http_status"
 #: Key of the JSON body in an answer kept in the row.
 _BODY_KEY = "body"
-#: Key a handler's return value uses to hand the runner a ``result_ref`` (it never reaches the row).
-RESULT_REF_KEY = "$result_ref"
 #: Prefix of a ``result_ref`` that names an object in the document store.
 RESULT_REF_PREFIX = "document:"
 #: Media type of a stored answer.
@@ -83,8 +82,8 @@ def store_job_result(tenant_id: str, body: Any, *, http_status: int = 200) -> Di
 
     Returns:
         ``{"http_status", "body"}`` when it fits in the row; otherwise ``{"http_status",
-        "size_bytes", RESULT_REF_KEY: "document:<tenant>/<sha256>"}`` — the runner moves the
-        reference to the job's ``result_ref`` (:func:`split_result_ref`).
+        "size_bytes", RESULT_REF_KEY: "document:<tenant>/<sha256>"}`` — the runner keeps a
+        handler's own reference as the job's ``result_ref`` (:func:`app.job_handlers.job_outcome`).
 
     Raises:
         DocumentTooLarge: The store caps object size and the answer is over it.
@@ -103,23 +102,6 @@ def store_job_result(tenant_id: str, body: Any, *, http_status: int = 200) -> Di
         "size_bytes": int(ref["size_bytes"]),
         RESULT_REF_KEY: f"{RESULT_REF_PREFIX}{ref['tenant_id']}/{ref['sha256']}",
     }
-
-
-def split_result_ref(value: Optional[Mapping[str, Any]]) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """Separate a handler's result from the object-storage reference it carries, if any.
-
-    Args:
-        value: What the handler returned, as small JSON (or ``None``).
-
-    Returns:
-        ``(result, result_ref)``: the result without :data:`RESULT_REF_KEY`, and the reference
-        (``None`` when the handler returned none).
-    """
-    if value is None:
-        return None, None
-    result = dict(value)
-    ref = result.pop(RESULT_REF_KEY, None)
-    return result, (str(ref) if ref else None)
 
 
 def parse_result_ref(result_ref: str) -> Dict[str, str]:

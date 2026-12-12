@@ -16,13 +16,14 @@ previewed, then applied — runs end to end over the fake store.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any, Dict, List
 
 import pytest
 from fastapi import HTTPException
 
 from app.export_overlay import ExportOverlay, apply_export_overlays
+from app.import_source_pipeline import build_job_error
+from app.models import SpecImportJobResult, SpecImportJobStatus
 from app.openapi_overlay import ACTION_APPLIED, ACTION_INVALID, ACTION_UNMATCHED, apply_overlays
 from app.version_overlay_diff import MISSING, overlay_value_diff, resolve_pointer
 from tests.test_export_overlay import _BASE, _PARTNER, _openapi_source
@@ -267,7 +268,10 @@ def importer(monkeypatch) -> Dict[str, Any]:
 
     async def _pipeline(adapter, payload):
         seen["imports"].append(payload)
-        return SimpleNamespace(state="completed", result=SimpleNamespace(version_record_id="new-rev"), error=None)
+        # A real status: since JOB-1.13 the import runs as an ``import.catalog`` job (JSON result).
+        return SpecImportJobStatus(
+            job_id="j", state="completed", result=SpecImportJobResult(version_record_id="new-rev")
+        )
 
     monkeypatch.setattr("app.spec_import_routes._enforce_quality_gate", _gate)
     monkeypatch.setattr("app.import_source_pipeline.run_adapter_import_job", _pipeline)
@@ -358,7 +362,9 @@ def test_apply_refusals(client, store, version, importer, documents: List[dict],
 
 def test_apply_reports_a_failed_import(client, store, version, importer, monkeypatch) -> None:  # noqa: F811
     async def _failed(adapter, payload):
-        return SimpleNamespace(state="failed", result=None, error=SimpleNamespace(message="bad document"))
+        return SpecImportJobStatus(
+            job_id="j", state="failed", error=build_job_error("INPUT_MALFORMED", "bad document")
+        )
 
     monkeypatch.setattr("app.import_source_pipeline.run_adapter_import_job", _failed)
     client.post(BASE, json={"name": "partner", "document": _PARTNER})

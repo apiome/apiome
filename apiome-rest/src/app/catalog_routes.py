@@ -85,7 +85,8 @@ from .keyset_pagination import (
 )
 from .project_list_paging import PROJECT_CURSOR_SIZE, project_row_cursor
 from .tenant_config_list_orders import CONVERSIONS_BY_SOURCE_ORDER
-from .lint_routes import build_lint_report
+from .job_api import prefer_header, submit_responses
+from .lint_jobs import LintRunAccepted, read_or_submit_lint_report
 from .models import (
     CatalogCategoriesResponse,
     CatalogCategoriesUpdate,
@@ -686,12 +687,14 @@ def get_catalog_item_analysis(
 @router.get(
     "/{tenant_slug}/{item_id}/lint",
     response_model=LintReportResponse,
+    responses=submit_responses(LintReportResponse, LintRunAccepted),
 )
 async def lint_catalog_item(
     tenant_slug: str,
     item_id: str,
+    prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> LintReportResponse:
+) -> Any:
     """
     Score a catalog item's latest revision and return itemized lint findings (MFI-23.10).
 
@@ -700,18 +703,25 @@ async def lint_catalog_item(
     Projects screens use, populated from the item's own revision rather than browser-local history.
 
     A catalog item's id *is* a project id (the Catalog is the non-publishable slice of projects,
-    MFI-23.1), so the latest revision is resolved here and fed to the shared
-    :func:`app.lint_routes.build_lint_report`. Like the other catalog reads this is restricted to
-    the non-publishable slice — a Project's id, or an unknown id, yields 404 — and authenticated via
+    MFI-23.1), so the latest revision is resolved here and handed to the shared
+    :func:`app.lint_jobs.read_or_submit_lint_report`. Like the other catalog reads this is restricted
+    to the non-publishable slice — a Project's id, or an unknown id, yields 404 — and authenticated via
     JWT token or API key.
+
+    The stored report is served when current; otherwise a worker lints the revision (job kind
+    ``lint.revision``, JOB-1.15) and the request answers by the job API: ``200`` with the report
+    when the run finished within the wait (``Prefer: wait=N``), else ``202`` with the run's
+    ``job_id`` and ``status_path`` (``GET /v1/versions/{tenant}/{item}/{revision}/lint/runs/{job_id}``).
 
     Args:
         tenant_slug: The tenant slug (used to reconstruct the OpenAPI document).
         item_id: The catalog item ID (a project id).
+        prefer: The ``Prefer`` header (``wait=N`` or ``respond-async``).
         auth_data: Authentication data (injected by dependency).
 
     Returns:
-        The server-computed quality score, A-F grade and itemized findings for the latest revision.
+        The quality score, A-F grade and itemized findings for the latest revision, or a ``202``
+        with the lint run to poll.
     """
     tenant_id = auth_data["tenant_id"]
 
@@ -736,7 +746,14 @@ async def lint_catalog_item(
             detail=f"Revision not found: {revision_id}",
         )
 
-    return await build_lint_report(version, item_id, tenant_slug, tenant_id, catalog_item=item)
+    return await read_or_submit_lint_report(
+        tenant_slug=tenant_slug,
+        tenant_id=tenant_id,
+        project_id=item_id,
+        version=version,
+        prefer=prefer,
+        catalog_item_id=item_id,
+    )
 
 
 def _conversion_defaults(request: Any) -> Optional[ConversionDefaults]:

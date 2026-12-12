@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.777.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.779.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `versions` · 71 operations
 
@@ -136,15 +136,14 @@ If source_version_id is provided, classes will be copied from that version. With
 `copyPaths: true` its paths are copied too (#771); `copyPaths` without
 source_version_id is a 422.
 
-A push is a *version change*, so the new revision's quality/lint score is captured onto its
-record after the response is sent (#5259) — the versions list then renders the badge from
-the stored score instead of linting on read.
+A push is a *version change*, so a worker lints the new revision and stores its quality/lint
+score on the record (#5259; job kind ``lint.revision``, JOB-1.15) — the versions list then
+renders the badge from the stored score instead of linting on read.
 
 Args:
     tenant_slug: The tenant slug
     project_id: The project ID
     request: Version creation data
-    background_tasks: FastAPI background tasks (post-response lint capture)
     auth_data: Authentication data (injected by dependency)
 
 Returns:
@@ -216,7 +215,7 @@ Operation id: `get_version_by_version_id_v1_versions__tenant_slug___project_id__
 Fork a schema version line into this project from a source revision in another project (sandbox / provenance).
 
 Not the same as a named branch within one project (#500): fork is cross-project isolation with recorded lineage.
-The forked revision's quality/lint score is captured after the response is sent (#5259).
+A worker captures the forked revision's quality/lint score (#5259; ``lint.revision``, JOB-1.15).
 
 Copies the source revision's classes and their properties (not its paths). A ``versionId``
 the target project already has is ``409`` with ``detail.code`` ``version_exists`` (#3211).

@@ -14,7 +14,7 @@ count, the upgraded document, and a ``plan_digest``.
 **Apply** re-plans the same source and target, refuses a ``plan_digest`` that no longer matches
 (the source changed since the review: 409 ``plan-stale``), and imports the upgraded document as
 a **new version** of the same project or catalog item through the import pipeline
-(:func:`app.import_source_pipeline.run_adapter_import_job`, as a catalog re-upload does). The
+(an ``import.catalog`` job the worker runs, as a catalog re-upload does). The
 new version gets ``version_label`` or a date/time label; an existing label is refused (409
 ``version-exists``). Every apply writes a workflow-audit row.
 

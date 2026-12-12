@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.962.0] - 2026-12-12
+## [1.966.0] - 2026-12-12
 
 ### Changed
-- **Conversion and round-trip run in the worker (JOB-1.16, #7999).** OpenAPI 1.777.0.
+- **Conversion and round-trip run in the worker (JOB-1.16, #7999).** OpenAPI 1.779.0.
   - `POST /v1/catalog/{tenant}/{item}/convert` submits a `convert.preview` (dry-run) or `convert.commit` job and
     `POST /v1/export/{tenant}/roundtrip` a `convert.roundtrip` job (`app.conversion_jobs`); the worker runs each in a
     child process, stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (900). The request still checks the target,
@@ -20,13 +20,106 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     grant its operation needs (`RESULT_PERMISSIONS` in `app.job_routes`): `projects:create` for `convert.commit`
     (`403` otherwise); a preview or round-trip needs only tenant access, as their routes do.
   - `app.job_results`: an answer over 64 KiB goes to the document store and the job keeps `result_ref`
-    (`document:<tenant>/<sha256>`); the runner now records a handler's `result_ref`. `respond_after_wait` accepts a
-    whole response from `finished`.
+    (`document:<tenant>/<sha256>`), which the runner keeps as the job's `result_ref` (`job_handlers.RESULT_REF_KEY`,
+    `job_outcome`). `respond_after_wait` accepts a whole response from `finished`.
   - `convert.commit` has one attempt and refuses a second (it writes a Project); one runs per worker, so the
     `import.spec` job it waits on always finds a slot. Previews and round-trips have two attempts.
   - Cancel of `convert.*` needs `projects:create`. New settings `CONVERSION_MAX_CONCURRENT_WORKERS` (2) and
-    `CONVERSION_TIME_LIMIT_SECONDS` (900). The request boundary lists the conversion engines; the projection page's
-    dry-run is a pending move.
+    `CONVERSION_TIME_LIMIT_SECONDS` (900). The request boundary lists the conversion engines (conversion's own lint is
+    no longer a pending move); the projection page's dry-run is a pending move.
+
+## [1.965.0] - 2026-12-12
+
+### Changed
+- **Whole-document lint runs in the worker (JOB-1.15, #7998).** OpenAPI 1.778.0.
+  - New job kind `lint.revision` (`app.lint_jobs`): a `process` handler, at most `LINT_MAX_CONCURRENT_WORKERS`
+    (2) per worker, failed at `LINT_TIME_LIMIT_SECONDS` (600), three attempts. The engine moved from
+    `app.lint_routes` to `app.lint_report_engine` (`stored_lint_report` — a read; `build_lint_report` — the entry
+    point).
+  - `GET /v1/versions/{tenant}/{project}/{revision}/lint` and `GET /v1/catalog/{tenant}/{item}/lint` serve the
+    stored report when current; otherwise they submit a keyed `lint.revision` job and answer by the job API: `200`
+    with the report, or `202` with `LintRunAccepted` (`job_id`, `status_path`), `Location` and `Retry-After`. A run
+    that failed within the wait is `500`, a cancelled one `409`. They read `Prefer: wait=N`.
+  - New `GET …/lint/runs/{job_id}` (`LintRunStatus`, `ETag` / `304`, `Retry-After`) and `DELETE …/lint/runs/{job_id}`.
+  - A report over 60 KiB goes to the document store; the job's `result_ref` is `document:<tenant>/<sha256>`. The
+    runner keeps a handler's own `result_ref` (`app.job_handlers.RESULT_REF_KEY`, `job_outcome`).
+  - Push and fork submit a `lint.revision` job instead of `BackgroundTasks.add_task(capture_version_quality_score)`
+    (two `BackgroundTasks` calls fewer).
+  - `app.job_request_boundary` lists the lint engine entry points; the custom-rule preview is allowlisted, and the
+    lint fix, publish pre-check, conversion and check-suite lint are pending moves.
+  - The lint routes answer by alias, as FastAPI does for a `response_model`: `respond_after_wait(by_alias=True)`
+    and the new `conditional_response(by_alias=True)`; other job routes are unchanged.
+
+### Fixed
+- **Lint runs (JOB-1.15, #7998), review fixes.**
+  - `DELETE …/lint/runs/{job_id}` now needs the permission cancelling a `lint.*` job through `/v1/jobs` needs
+    (`projects:edit`, `app.job_routes.cancel_permission`): a keyed run is shared by every caller who opened the
+    same report, and a cancel ends it for all of them.
+  - The lint run key includes the `content_stamp` of the revision and its base. Edits to the rows the document is
+    rebuilt from move the stamp but not `versions.updated_at`, so a base comparison could keep returning the
+    earlier report for edited content.
+
+## [1.964.0] - 2026-12-12
+
+### Changed
+- **Export jobs run in the worker (JOB-1.14, #7997; closes #7547).** OpenAPI 1.777.0.
+  - `POST /v1/export/{tenant}/jobs` (and the MCP export tool and auto-export, through `schedule_export_job`)
+    validates the request, enqueues one `export.run` job (`app.export_jobs`) and writes the `queued` poll payload;
+    the worker runs it in a child process, at most `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` (2) at once, stopped at
+    `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` plus 600 s. The API keeps no export record or artifact in memory: the
+    engine's own event loop, the retained `EmitResult` / bundle, the in-memory expiry sweep,
+    `get_export_job_emit_result` and the in-memory list fallback are gone. Downloads, git / object-storage /
+    webhook deliveries, tool checks and the MCP inline text all read the shared artifact store.
+  - The routes follow the job API (JOB-1.7): the submit waits briefly and answers `200` with the status when the
+    job finished, else `202` with `Location: /v1/jobs/{id}` and `Retry-After`; a status read carries `ETag`
+    (`304` on `If-None-Match`) and, while unfinished, `Retry-After`. `/v1/jobs/{id}` cancels an export through the
+    export's own cancel.
+  - The job's `result_ref` names the stored artifact (the runner now records a handler's `result_ref`).
+  - Safe to run twice: a completed job is not emitted again and a delivery profile with an event or attempt for
+    the job is not delivered again; a job left `running` by a stopped worker runs again from the start.
+  - A poll settles a job whose worker ended without writing a result: `canceled`, or `failed` with the new
+    `EXPORT_WORKER_FAILED`. A request that can no longer be read fails with `EXPORT_REQUEST_UNREADABLE`.
+  - The concurrency cap (`APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT`) counts the shared store only.
+    `GET /v1/export/{tenant}/jobs` answers `503` when the shared store cannot be read (no in-memory fallback).
+  - A submit whose `queued` poll payload cannot be written cancels the job it enqueued and answers `503`, so no
+    caller holds a job id that cannot be polled or cancelled.
+
+## [1.963.0] - 2026-12-12
+
+### Changed
+- **The synchronous catalog imports run in the worker (JOB-1.13, #7996).** OpenAPI 1.776.3 (no route changed).
+  Catalog re-upload, catalog refresh (dry run and apply), connector sync, Backstage migration, OpenAPI
+  upgrade / overlay / lint-fix versions and schema registry registrations no longer run the import pipeline in
+  the calling process. `app.catalog_import_jobs.run_catalog_import` stashes the document, submits one
+  `import.catalog` job (one attempt, a child process, `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` = 2,
+  `CATALOG_IMPORT_TIME_LIMIT_SECONDS` = 900) and waits for it (`CATALOG_IMPORT_WAIT_SECONDS` = 1200; on
+  timeout the job is cancelled and the import reported failed). `job_request_boundary.PENDING_MOVES` is empty.
+  - On timeout, the job is read again after the cancel. A running job is given one heartbeat plus the child's
+    kill grace to stop. A job that ended other than `cancelled` hands back its real status. A stopped
+    running import warns that part of it may be written, and one still running names its job.
+  - A handler may also store a result over the row limit itself and return `{"result_ref": …}`: `job_outcome`
+    keeps that reference as it is (`job_handlers.split_result_ref`). `import.catalog` does, so a refresh dry run
+    of no tenant files its status and model under `platform` instead of dropping them.
+
+## [1.962.0] - 2026-12-12
+
+### Changed
+- **SDK publish and regeneration run in the worker (JOB-1.17, #8000).** OpenAPI 1.776.2.
+  - **`POST /v1/projects/{tenant}/{project}/sdk-publish` submits an `sdk.publish` job.** The request still answers
+    its own refusals at once (permission, project, unknown or unpublished revision, ecosystem, package name,
+    version line, credential: `preflight`), then waits briefly as the job API says: `200` with the run when the job
+    finished in the wait, else `202` `SdkPublishAccepted` (`jobId`, `runId`, `jobUrl`, `runUrl`) with `Location`
+    and `Retry-After`. A refusal the worker finds (no free version, nothing to package) answers with its status
+    when it finished in the wait. Cancel with `POST /v1/jobs/{id}/cancel` (needs `versions:publish`); a started
+    publish runs to an outcome. The audit row is written by the worker when the run ends.
+  - **A retried publish never claims or uploads twice.** The run's id is derived from the job's
+    (`publish_run_id`; `insert_sdk_publish_run(run_id=…)`). A second run of a job whose run ended returns it
+    (`replayed`); one whose run was still `in_progress` marks it `failed` with `sdk-publish-interrupted` instead
+    of uploading again.
+  - **SDK regeneration is the scheduled job `sweep.sdk_regen`** (every `APIOME_SDK_REGEN_INTERVAL`, 30 s), run
+    by the job runner; the `sdk_regen` worker loop is gone. The sweep itself is unchanged.
+  - **Results over the job row's limit go to object storage.** The runner stores a result over 64 KiB in the
+    document store and keeps `result_ref` (`job_outcome`, `stash_job_result`, `load_job_result`).
 
 ## [1.961.0] - 2026-12-10
 

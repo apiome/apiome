@@ -55,6 +55,8 @@ SWEEP_CALLS = {
     "repository_webhook_secret": [("app.repository_webhook_secret_sweep", "process_repository_webhook_secret_sweep")],
     "repository_webhook_ip_range": [("app.repository_webhook_ip_allowlist", "refresh_due_provider_ip_ranges")],
     "agreement_lifecycle": [("app.agreement_lifecycle", "process_agreement_lifecycle")],
+    # JOB-1.17 (#8000): the former sdk_regen worker loop.
+    "sdk_regen": [("app.sdk_regen_worker", "process_sdk_regen_sweep")],
 }
 
 ASYNC_SWEEPS = {"url_import_refresh", "mcp_health", "catalog_refresh"}
@@ -134,9 +136,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 28
+    assert len(set(names)) == len(names) == 29
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 28
+    assert len(scheduled_kinds()) == 29
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -145,12 +147,33 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_eighteen_sweeps_job_retention_and_the_nine_purges():
+def test_the_table_is_the_nineteen_sweeps_job_retention_and_the_nine_purges():
     names = {job.name for job in SCHEDULED_JOBS}
-    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 18
+    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 19
     assert "retention_jobs" in names
     assert set(PURGES) | {"retention_mock_capture_exchanges"} <= names
-    assert len(names) == 18 + 1 + 9
+    assert len(names) == 19 + 1 + 9
+
+
+def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):
+    """JOB-1.17 (#8000): the regen sweep stamps the version the worker started with."""
+    from app import sdk_regen_worker
+
+    seen: List[Any] = []
+
+    def regen(db: Any, *, apiome_version: Any = None) -> int:
+        seen.append((db, apiome_version))
+        return 2
+
+    monkeypatch.setattr(sdk_regen_worker, "process_sdk_regen_sweep", regen)
+    monkeypatch.setattr(sdk_regen_worker, "_worker_apiome_version", "")
+    job = scheduled_job("sdk_regen")
+    assert job.kind_name == "sweep.sdk_regen"
+    handle = FakeDb()
+    assert _run(job, handle) == 2
+    sdk_regen_worker.set_worker_apiome_version("9.8.7")
+    _run(job, handle)
+    assert seen == [(handle, None), (handle, "9.8.7")]
 
 
 def test_scheduled_kinds_have_one_attempt_and_background_priority():

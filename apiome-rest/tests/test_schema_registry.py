@@ -30,7 +30,9 @@ from fastapi.testclient import TestClient
 from app import schema_registry_service as service
 from app import schema_registry_store as store
 from app.avro_emitter import AvroEmitOptions, AvroSubjectNamingStrategy
+from app.import_source_pipeline import build_job_error
 from app.main import app
+from app.models import SpecImportJobStatus
 from app.schema_registry import (
     FINGERPRINT_KIND,
     STRATEGIES,
@@ -347,7 +349,10 @@ def test_invalid_input_is_refused_before_anything_is_imported(registry):
 
 def test_a_failed_import_is_a_clean_refusal(registry):
     async def failing(adapter, payload):
-        return SimpleNamespace(state="failed", result=None, error=SimpleNamespace(message="parse exploded"))
+        # A real status: the import runs as an ``import.catalog`` job, whose result is JSON.
+        return SpecImportJobStatus(
+            job_id="j", state="failed", error=build_job_error("INPUT_MALFORMED", "parse exploded")
+        )
 
     with patch("app.import_source_pipeline.run_adapter_import_job", failing):
         with pytest.raises(SchemaRegistryError) as exc:

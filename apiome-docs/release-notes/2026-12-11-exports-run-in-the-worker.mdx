@@ -1,0 +1,29 @@
+---
+slug: exports-run-in-the-worker
+title: "Exports run in the background worker and survive a restart"
+description: "Export jobs are queued and run by a worker; nothing of them is kept in the API's memory."
+authors: [apiome]
+---
+
+Export jobs no longer run inside the API server. Starting one queues an `export.run` job and a
+**background worker** runs it, so a busy server no longer holds every export and its download in
+memory, and **a restart loses neither the job nor its download**. A quick export still comes back
+finished in one request. See [How an export runs](/admin/background-jobs#how-an-export-runs).
+
+{/* truncate */}
+
+- **Submit and wait.** `POST /v1/export/{tenant}/jobs` follows [the job API](/admin/background-jobs#the-job-api):
+  `200` with the job's status when it finished within the short wait, else `202` with
+  `Location: /v1/jobs/{id}` and `Retry-After`. `Prefer: wait=N` and `Prefer: respond-async` work as
+  for imports. `GET …/jobs/{job_id}` carries an `ETag` (`304` while unchanged) and, until the job
+  ends, `Retry-After`. The same export is `GET /v1/jobs/{id}`; its `result_ref` names the stored
+  download.
+- **Downloads and deliveries read the stored artifact** on any server, with the same retention as
+  before (`APIOME_EXPORT_ARTIFACT_RETENTION_HOURS`).
+- **Safe to run again.** If a worker stops in the middle, the export runs again from the start; a
+  delivery profile is never delivered twice.
+- **Clearer failures.** A job whose worker stopped without a result fails with
+  `EXPORT_WORKER_FAILED` and the reason in `error.context.detail`, instead of staying `running`.
+- **Operators.** Run a worker: with only `APIOME_ROLE=api`, exports stay `queued`. One worker runs
+  at most `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` (2) exports at once. See
+  [Exports](/admin/operating-apiome#exports).

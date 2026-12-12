@@ -7,7 +7,7 @@ Nothing here is a new analysis:
 ============  ==============================================================================
 Component     Read through
 ============  ==============================================================================
-lint          :func:`app.lint_routes.build_lint_report` — the stored-first report (#5259): the
+lint          :func:`app.lint_report_engine.build_lint_report` — the stored-first report (#5259): the
               revision's stored report when it still matches the content, otherwise one lint,
               persisted, so the next reader gets the stored one.
 breaking      :func:`app.change_taxonomy.classify_openapi_changes` of the draft against
@@ -144,7 +144,8 @@ async def read_lint_facts(
     Returns:
         The report's facts.
     """
-    from .lint_routes import build_lint_report  # Lazy: a routes module, imported only when used.
+    # JOB-1.15 (#7998): still linted where the suite runs; moves with the check-suite runs (#8001).
+    from .lint_report_engine import build_lint_report
 
     report = await build_lint_report(dict(version), project_id, tenant_slug, tenant_id)
     return LintFacts(

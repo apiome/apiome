@@ -47,7 +47,14 @@ from .keyset_pagination import (
 )
 from .permissions import Action, Resource, enforce_permission
 
-__all__ = ["CANCEL_PERMISSIONS", "FEATURE_CANCEL", "RESULT_PERMISSIONS", "router", "tenant_router"]
+__all__ = [
+    "CANCEL_PERMISSIONS",
+    "FEATURE_CANCEL",
+    "RESULT_PERMISSIONS",
+    "cancel_permission",
+    "router",
+    "tenant_router",
+]
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
 tenant_router = APIRouter(prefix="/v1/tenants", tags=["jobs"])
@@ -60,6 +67,8 @@ CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "import": (Resource.IMPORTS, Action.DELETE),
     # Conversion and round-trip (JOB-1.16): the grant a committed conversion needs.
     "convert": (Resource.PROJECTS, Action.CREATE),
+    # ``sdk.publish`` (JOB-1.17, #8000): whoever may publish may call a publish off.
+    "sdk": (Resource.VERSIONS, Action.PUBLISH),
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
@@ -74,6 +83,14 @@ RESULT_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "convert.commit": (Resource.PROJECTS, Action.CREATE),
 }
 
+def cancel_permission(kind: str) -> tuple[Resource, Action]:
+    """The permission cancelling a job of ``kind`` needs (see :data:`CANCEL_PERMISSIONS`).
+
+    A feature's own cancel route (``DELETE …/lint/runs/{job_id}``) checks the same one, so both
+    ways to cancel a job ask the same of the caller.
+    """
+    return CANCEL_PERMISSIONS.get(str(kind).split(".", 1)[0], _DEFAULT_CANCEL_PERMISSION)
+
 #: A feature's own cancel, by job kind, for kinds that keep a status record of their own beside the
 #: job row (so both settle together). Each takes ``(tenant_slug, job_id)``.
 FEATURE_CANCEL: Dict[str, Callable[[str, str], Awaitable[None]]] = {}
@@ -86,7 +103,15 @@ async def _cancel_spec_import(tenant_slug: str, job_id: str) -> None:
     await cancel_spec_import_job(tenant_slug, job_id)
 
 
+async def _cancel_export(tenant_slug: str, job_id: str) -> None:
+    """``export.run``: the export's own cancel, which also settles its poll payload (JOB-1.14)."""
+    from .export_job_engine import cancel_export_job
+
+    await cancel_export_job(tenant_slug, job_id)
+
+
 FEATURE_CANCEL["import.spec"] = _cancel_spec_import
+FEATURE_CANCEL["export.run"] = _cancel_export
 
 
 def _queue_get(job_id: str) -> Optional[Job]:
@@ -249,7 +274,7 @@ async def _cancel(
         HTTPException: ``401`` / ``403`` / ``404``.
     """
     job, tenant_slug, auth_data = await _authorized_job(request, job_id, authorization, x_api_key)
-    resource, action = CANCEL_PERMISSIONS.get(job.kind.split(".", 1)[0], _DEFAULT_CANCEL_PERMISSION)
+    resource, action = cancel_permission(job.kind)
     await run_in_threadpool(enforce_permission, db, auth_data, resource, action)
     feature_cancel = FEATURE_CANCEL.get(job.kind)
     if feature_cancel is not None:

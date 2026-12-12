@@ -20,9 +20,11 @@ its work and says how the runner (:mod:`app.job_runner`) must run it:
 A ``thread`` or ``async`` handler takes one :class:`JobContext` and returns the job's small JSON
 result (or nothing). A ``process`` handler takes ``(payload, info)`` — the payload and a dict with
 ``job_id``, ``kind``, ``tenant_id``, ``attempt`` and ``payload_version`` — and returns the same.
-No handler touches the queue: the runner heartbeats the lease and records the outcome. To fail a
-job for good, raise :class:`NonRetryableJobError`; any other exception is retried within the kind's
-attempts.
+A result over the row limit is stored by the runner (:func:`job_outcome`); a handler that stored
+one itself (:func:`app.job_submit.stash_job_result`) returns its reference under
+:data:`RESULT_REF_KEY` and the runner keeps it as the job's ``result_ref``. No handler touches
+the queue: the runner heartbeats the lease and records the outcome. To fail a job for good, raise
+:class:`NonRetryableJobError`; any other exception is retried within the kind's attempts.
 
 The :class:`HandlerRegistry` is also the worker's version tolerance: the runner claims only the
 kinds registered here and the payload versions each kind reads, so a job of an unknown kind or a
@@ -34,12 +36,15 @@ from __future__ import annotations
 import dataclasses
 import importlib
 import inspect
+import logging
 import re
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Union
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple, Union
 
 from .job_contract import MAX_RESULT_BYTES, JobKind, encode_bounded
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "HandlerRegistry",
@@ -52,11 +57,17 @@ __all__ = [
     "NonRetryableJobError",
     "ON_LIMIT_FAIL",
     "ON_LIMIT_RETRY",
+    "RESULT_REF_KEY",
     "default_registry",
+    "job_outcome",
     "job_result",
     "resolve_handler",
     "scheduled_handlers",
+    "split_result_ref",
 ]
+
+#: The key of a handler's result that carries a ``result_ref`` instead of a value.
+RESULT_REF_KEY = "result_ref"
 
 MODE_THREAD = "thread"
 MODE_ASYNC = "async"
@@ -68,6 +79,9 @@ MODES = frozenset({MODE_THREAD, MODE_ASYNC, MODE_PROCESS})
 ON_LIMIT_RETRY = "retry"
 #: A job stopped at its time or memory limit fails for good.
 ON_LIMIT_FAIL = "fail"
+
+#: The key of a handler's result that holds the object-storage reference of a large outcome.
+RESULT_REF_KEY = "result_ref"
 
 #: ``package.module:function`` — how a ``process`` handler is named, so a child can import it.
 _HANDLER_PATH = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
@@ -277,6 +291,19 @@ def resolve_handler(path: str) -> Callable[..., Any]:
     return function
 
 
+def _as_result(value: Any) -> Optional[Dict[str, Any]]:
+    """A handler's return value as a dict, or ``None`` when it is nothing a result can be."""
+    if value is None:
+        return None
+    if isinstance(value, (bool, int, float)):
+        return {"count": value}
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return dataclasses.asdict(value)
+    if isinstance(value, Mapping):
+        return dict(value)
+    return None
+
+
 def job_result(value: Any) -> Optional[Dict[str, Any]]:
     """What a handler returned, as the job's small JSON result.
 
@@ -287,21 +314,84 @@ def job_result(value: Any) -> Optional[Dict[str, Any]]:
         A dict, or ``None`` when there is nothing to keep or it is not small JSON (a result is a
         convenience for whoever reads the job, never worth failing the job over).
     """
-    if value is None:
-        return None
-    if isinstance(value, (bool, int, float)):
-        result: Any = {"count": value}
-    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
-        result = dataclasses.asdict(value)
-    elif isinstance(value, Mapping):
-        result = dict(value)
-    else:
+    result = _as_result(value)
+    if result is None:
         return None
     try:
         encode_bounded(result, MAX_RESULT_BYTES, "result")
     except Exception:
         return None
     return result
+
+
+def split_result_ref(result: Optional[Mapping[str, Any]]) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Take the ``result_ref`` out of a handler's result.
+
+    Args:
+        result: The handler's result, as :func:`job_result` made it.
+
+    Returns:
+        ``(result without the reference, reference)``; the reference is ``None`` when the result
+        names none (or names one that is not a non-empty string).
+    """
+    if result is None:
+        return None, None
+    rest = dict(result)
+    ref = rest.pop(RESULT_REF_KEY, None)
+    if not isinstance(ref, str) or not ref:
+        return dict(result), None
+    return rest, ref
+
+
+def job_outcome(
+    value: Any,
+    tenant_id: Optional[str],
+    stash: Optional[Callable[[str, Mapping[str, Any]], str]] = None,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """What a handler returned, as the job's ``(result, result_ref)`` (JOB-1.17, #8000).
+
+    A result that fits the row (:data:`~app.job_contract.MAX_RESULT_BYTES`) is kept in it. A larger
+    one goes to object storage and the job keeps the reference, so a handler whose outcome carries
+    a log or a file list never loses it.
+
+    Blocks on the object store: call it from a worker thread.
+
+    Args:
+        value: What the handler returned (see :func:`job_result`).
+        tenant_id: The job's tenant. An installation-wide job (``None``) has no owner to store
+            under, so its oversized result is dropped as before.
+        stash: Stores a result and returns its reference (defaults to
+            :func:`app.job_submit.stash_job_result`; tests pass a fake).
+
+    A handler that stored its result itself returns the reference under :data:`RESULT_REF_KEY`
+    (JOB-1.13, #7996: the catalog import files a result of no tenant under ``platform``); that
+    reference is kept as it is, beside whatever else the result holds.
+
+    Returns:
+        ``(result, None)`` when it fits; ``(None, result_ref)`` when it was stored; ``(rest,
+        result_ref)`` when the handler stored it; ``(None, None)`` when there is nothing to keep,
+        or it could not be stored (a result is never worth failing a job over).
+    """
+    result = _as_result(value)
+    if result is None:
+        return None, None
+    rest, ref = split_result_ref(result)
+    if ref is not None:
+        return rest, ref
+    try:
+        encode_bounded(result, MAX_RESULT_BYTES, "result")
+        return result, None
+    except Exception:
+        pass
+    if not tenant_id:
+        return None, None
+    if stash is None:
+        from .job_submit import stash_job_result as stash
+    try:
+        return None, stash(str(tenant_id), result)
+    except Exception:
+        log.warning("job result over the row limit could not be stored", exc_info=True)
+        return None, None
 
 
 def _scheduled_call(job: Any) -> Callable[[JobContext], Any]:
@@ -346,14 +436,29 @@ def default_registry() -> HandlerRegistry:
     """Every handler this release has.
 
     The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
-    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`), conversion and
-    round-trip (:mod:`app.conversion_jobs`, JOB-1.16). Export, lint and the rest register here as
-    each engine moves.
+    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`), the
+    synchronous catalog imports (:mod:`app.catalog_import_jobs`, JOB-1.13, #7996) and SDK package
+    publish (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000), export (:mod:`app.export_jobs`,
+    JOB-1.14, #7997), whole-document lint (:mod:`app.lint_jobs`, JOB-1.15, #7998) and conversion
+    and round-trip (:mod:`app.conversion_jobs`, JOB-1.16, #7999); SDK regeneration is the scheduled
+    ``sweep.sdk_regen``. The rest register here as each engine moves.
     """
+    from .catalog_import_jobs import catalog_import_handlers
     from .conversion_jobs import conversion_handlers
+    from .export_jobs import export_handlers
+    from .lint_jobs import lint_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
+    from .sdk_publish_jobs import publish_handlers
     from .spec_import_jobs import import_handlers
 
     return HandlerRegistry(
-        [*scheduled_handlers(SCHEDULED_JOBS), *import_handlers(), *conversion_handlers()]
+        [
+            *scheduled_handlers(SCHEDULED_JOBS),
+            *import_handlers(),
+            *catalog_import_handlers(),
+            *publish_handlers(),
+            *export_handlers(),
+            *lint_handlers(),
+            *conversion_handlers(),
+        ]
     )

@@ -564,8 +564,11 @@ def test_lint_catalog_item_returns_report():
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
         with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.lint_routes.openapi_for_revision", return_value=_LINT_HEAD_SPEC
-        ), patch("app.lint_routes.db.get_version_quality_score", return_value={}):
+            "app.lint_report_engine.openapi_for_revision", return_value=_LINT_HEAD_SPEC
+        ), patch("app.lint_routes.db.get_version_quality_score", return_value={}), patch(
+            # JOB-1.15: the lint run (a worker, run inline here) reads the rows itself.
+            "app.database.db.get_version_by_id", return_value=_lint_version_row("rev-1")
+        ), patch("app.database.db.get_catalog_item_by_id", return_value=_CATALOG_ACTIVE):
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ACTIVE
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
             mock_db.get_version_by_id.return_value = _lint_version_row("rev-1")
@@ -594,8 +597,11 @@ def test_lint_catalog_item_returns_category_rollup():
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
         with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.lint_routes.openapi_for_revision", return_value=_LINT_HEAD_SPEC
-        ), patch("app.lint_routes.db.get_version_quality_score", return_value={}):
+            "app.lint_report_engine.openapi_for_revision", return_value=_LINT_HEAD_SPEC
+        ), patch("app.lint_routes.db.get_version_quality_score", return_value={}), patch(
+            # JOB-1.15: the lint run (a worker, run inline here) reads the rows itself.
+            "app.database.db.get_version_by_id", return_value=_lint_version_row("rev-1")
+        ), patch("app.database.db.get_catalog_item_by_id", return_value=_CATALOG_ACTIVE):
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ACTIVE
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
             mock_db.get_version_by_id.return_value = _lint_version_row("rev-1")

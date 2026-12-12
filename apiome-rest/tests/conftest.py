@@ -1,7 +1,9 @@
 """Shared pytest fixtures for apiome-rest tests."""
 
+import asyncio
 import hashlib
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -251,10 +253,10 @@ def _in_memory_async_job_store(monkeypatch):
             row["extra"] = extra
         store[job_id] = row
 
-    def _create(*, job_id, kind, tenant_slug, state, status):
+    def _create(*, job_id, kind, tenant_slug, state, status, extra=None):
         if job_id in store:  # ON CONFLICT DO NOTHING: a worker's row is newer
             return False
-        _upsert(job_id=job_id, kind=kind, tenant_slug=tenant_slug, state=state, status=status)
+        _upsert(job_id=job_id, kind=kind, tenant_slug=tenant_slug, state=state, status=status, extra=extra)
         return True
 
     def _matches(row, tenant_slug, kind):
@@ -410,13 +412,20 @@ def _inline_import_jobs(monkeypatch):
     * stashed documents go to a per-test in-memory store instead of the install's document store;
     * ``spec_import_engine._run_inline`` is on, so an accepted job is driven as a task on the
       request's loop — the same handler body the worker runs, minus the child process;
+    * ``export_job_engine._after_submit`` runs an accepted export (JOB-1.14, #7997):
+      :func:`~app.export_job_engine.run_export_job` on a thread of the test process;
+    * ``catalog_import_jobs._run_inline`` is on, so a catalog import (JOB-1.13) is claimed and run
+      in the calling thread before it is waited on;
+    * ``lint_jobs._run_inline`` is on, so a submitted ``lint.revision`` job is claimed and run
+      before the lint route answers (JOB-1.15);
     * ``conversion_jobs._run_inline`` is on, so a ``convert.*`` job (JOB-1.16) is claimed and run
       by its handler as it is submitted, and the route answers with its result.
 
-    A test of the real submit path turns ``_run_inline`` off and claims from ``job_submit.job_queue()``.
+    A test of the real submit path turns ``_run_inline`` off (or restores ``_after_submit`` to
+    ``_leave_to_worker``) and claims from ``job_submit.job_queue()``.
     """
     try:
-        from app import conversion_jobs, job_submit
+        from app import catalog_import_jobs, conversion_jobs, export_job_engine, job_submit, lint_jobs
         from app import spec_import_engine as engine
         from app.document_store import DocumentNotFound
         from app.job_queue_memory import InMemoryJobQueue
@@ -451,6 +460,17 @@ def _inline_import_jobs(monkeypatch):
     job_submit.set_job_queue(InMemoryJobQueue())
     monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
     monkeypatch.setattr(engine, "_run_inline", True)
+    monkeypatch.setattr(lint_jobs, "_run_inline", True)
+    monkeypatch.setattr(catalog_import_jobs, "_run_inline", True)
+
+    def _run_export_inline(job_id, payload):
+        threading.Thread(
+            target=lambda: asyncio.run(export_job_engine.run_export_job(job_id, payload)),
+            name=f"export-job-{job_id}",
+            daemon=True,
+        ).start()
+
+    monkeypatch.setattr(export_job_engine, "_after_submit", _run_export_inline)
     monkeypatch.setattr(conversion_jobs, "_run_inline", True)
     yield
     job_submit.set_job_queue(None)
