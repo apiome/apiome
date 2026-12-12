@@ -1066,7 +1066,9 @@ What that means for an install:
 
 - **Run a worker**, as for specification imports. With no worker an operation waits
   `CATALOG_IMPORT_WAIT_SECONDS`, then cancels its job and fails with "The import did not finish
-  within … s. Check that a worker is running, then try again."
+  within … s. Check that a worker is running, then try again." When a worker has the job, the
+  operation waits for it to stop. It then answers with the import's real result if the import
+  finished in the meantime, and otherwise warns that the import may have written part of its work.
 - **Catalog imports queue.** One worker runs at most `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` at
   once, and one tenant holds at most its [pool](#worker-pools) share.
 - **A catalog import runs once.** A worker stopped in the middle fails the job, and the operation

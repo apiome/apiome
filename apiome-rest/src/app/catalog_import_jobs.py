@@ -309,7 +309,7 @@ def run_catalog_import(
         job could not be submitted, failed, or did not finish in time.
     """
     from .document_store import DocumentStoreError, DocumentTooLarge
-    from .job_submit import cancel_job, stash_job_document, submit_job
+    from .job_submit import stash_job_document, submit_job
 
     label = str(payload.get("rest_job_id") or "")
     tenant_id = str(payload.get("tenant_id") or "") or None
@@ -340,11 +340,56 @@ def run_catalog_import(
     if finished is None:
         return _failed(label, "The import job is gone from the queue.")
     if finished.state not in TERMINAL_STATES:
-        cancel_job(job.id)
-        log.warning("catalog import %s (job %s) did not finish in %g s; cancelled", label, job.id, seconds)
+        return _cancel_after_timeout(job.id, label, seconds, artifacts, adapter_key)
+    return _status_of(finished, label, artifacts, adapter_key)
+
+
+def _cancel_settle_seconds() -> float:
+    """How long to wait for a running job to stop after its cancel is requested.
+
+    The runner sees the request at its next heartbeat (every third of the lease), then gives the
+    child its kill grace; a few seconds more cover the outcome's write.
+    """
+    heartbeat = max(1.0, IMPORT_CATALOG.lease_seconds / 3.0)
+    return heartbeat + float(settings.job_child_kill_grace_seconds) + 5.0
+
+
+def _cancel_after_timeout(job_id: str, label: str, seconds: float, artifacts: Any, adapter_key: str) -> Any:
+    """Cancel a job the caller stopped waiting for, and report what it really ended as.
+
+    A queued job is cancelled at once. A running one is only asked to stop: the worker kills its
+    child at the next heartbeat, so this waits (:func:`_cancel_settle_seconds`) for the outcome. A
+    job that finished before the cancel took hold keeps its real result.
+
+    Returns:
+        The job's own status when it ended other than cancelled; otherwise a ``failed`` status
+        saying whether the import may have written part of its work.
+    """
+    from .job_submit import cancel_job
+
+    after = cancel_job(job_id)
+    was_running = after is not None and after.state is JobState.RUNNING
+    if was_running:
+        after = _wait(job_id, _cancel_settle_seconds())
+    if after is not None and after.state in TERMINAL_STATES and after.state is not JobState.CANCELLED:
+        log.info("catalog import %s (job %s) ended as %s as it was cancelled", label, job_id, after.state.value)
+        return _status_of(after, label, artifacts, adapter_key)
+    if after is not None and after.state not in TERMINAL_STATES:
+        log.warning("catalog import %s (job %s) did not stop after its cancel was requested", label, job_id)
         return _failed(
             label,
-            f"The import did not finish within {seconds:g} s and was cancelled. "
-            "Check that a worker is running, then try again.",
+            f"The import did not finish within {seconds:g} s. It was asked to stop but is still "
+            f"running, and may still write a version: check job {job_id} before trying again.",
         )
-    return _status_of(finished, label, artifacts, adapter_key)
+    log.warning("catalog import %s (job %s) did not finish in %g s; cancelled", label, job_id, seconds)
+    if was_running:
+        return _failed(
+            label,
+            f"The import did not finish within {seconds:g} s and was stopped. It may have written "
+            "part of its work before it stopped: check the item's versions before trying again.",
+        )
+    return _failed(
+        label,
+        f"The import did not finish within {seconds:g} s and was cancelled. "
+        "Check that a worker is running, then try again.",
+    )

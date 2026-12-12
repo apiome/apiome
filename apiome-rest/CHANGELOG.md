@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `import.catalog` job (one attempt, a child process, `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` = 2,
   `CATALOG_IMPORT_TIME_LIMIT_SECONDS` = 900) and waits for it (`CATALOG_IMPORT_WAIT_SECONDS` = 1200; on
   timeout the job is cancelled and the import reported failed). `job_request_boundary.PENDING_MOVES` is empty.
+  - On timeout, the job is read again after the cancel. A running job is given one heartbeat plus the child's
+    kill grace to stop. A job that ended other than `cancelled` hands back its real status. A stopped
+    running import warns that part of it may be written, and one still running names its job.
   - A handler may return `{"result_ref": …}` for a result over the row limit: the runner records it as the
     job's `result_ref` (`job_handlers.split_result_ref`); `job_submit.stash_job_result` / `load_job_result`
     write and read it. `import.catalog` uses it for an import status over 64 KiB.

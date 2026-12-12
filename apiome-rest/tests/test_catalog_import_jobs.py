@@ -233,6 +233,73 @@ def test_a_cancelled_job_comes_back_canceled(monkeypatch):
     assert final.state == "canceled" and "cancelled" in final.error.message
 
 
+def test_a_job_that_finished_just_as_the_wait_ran_out_keeps_its_result(monkeypatch, pipeline):
+    """The worker completes the job between the caller's last read and its cancel."""
+    monkeypatch.setattr(cij, "_run_inline", False)
+
+    def finish_after_last_read(job_id: str, seconds: float):
+        last_read = job_submit.get_job(job_id)
+        cij._play_worker(last_read)
+        return last_read  # still ``queued`` as the caller last saw it
+
+    monkeypatch.setattr(cij, "_wait", finish_after_last_read)
+    final = cij.run_catalog_import("openapi", _payload(), wait_seconds=0)
+
+    assert final.state == "completed" and final.result.version_record_id == "rev-2"
+    assert _only_job().state is JobState.SUCCEEDED
+
+
+def _claim_for_a_worker():
+    """Claim the submitted job as a worker would, leaving it ``running``."""
+    (claimed,) = job_submit.job_queue().claim("worker-1", [cij.IMPORT_CATALOG], limit=1)
+    return claimed
+
+
+def test_a_running_job_is_stopped_and_the_caller_hears_it_may_have_written(monkeypatch):
+    monkeypatch.setattr(cij, "_run_inline", False)
+    waits: List[float] = []
+    claims: List[Any] = []
+
+    def worker_holds_it(job_id: str, seconds: float):
+        waits.append(seconds)
+        if not claims:
+            claims.append(_claim_for_a_worker())
+        elif job_submit.get_job(job_id).cancel_requested:
+            job_submit.job_queue().cancelled(claims[0])  # the runner kills the child at its heartbeat
+        return job_submit.get_job(job_id)
+
+    monkeypatch.setattr(cij, "_wait", worker_holds_it)
+    final = cij.run_catalog_import("openapi", _payload(), wait_seconds=0)
+
+    assert final.state == "failed" and "was stopped" in final.error.message
+    assert "may have written part of its work" in final.error.message
+    assert waits == [0.0, cij._cancel_settle_seconds()]
+    assert _only_job().state is JobState.CANCELLED
+
+
+def test_a_running_job_that_does_not_stop_is_reported_as_still_running(monkeypatch):
+    monkeypatch.setattr(cij, "_run_inline", False)
+    claims: List[Any] = []
+
+    def worker_holds_it(job_id: str, seconds: float):
+        if not claims:
+            claims.append(_claim_for_a_worker())
+        return job_submit.get_job(job_id)
+
+    monkeypatch.setattr(cij, "_wait", worker_holds_it)
+    final = cij.run_catalog_import("openapi", _payload(), wait_seconds=0)
+
+    job = _only_job()
+    assert final.state == "failed" and "still running" in final.error.message
+    assert f"check job {job.id}" in final.error.message
+    assert job.state is JobState.RUNNING and job.cancel_requested
+
+
+def test_the_cancel_settle_time_covers_a_heartbeat_and_the_kill_grace(monkeypatch):
+    monkeypatch.setattr(cij.settings, "job_child_kill_grace_seconds", 7.0)
+    assert cij._cancel_settle_seconds() == cij.IMPORT_CATALOG.lease_seconds / 3.0 + 7.0 + 5.0
+
+
 def test_a_dry_run_hands_back_the_same_model_and_fingerprint_as_the_pipeline():
     """The refresh dry run's artifacts survive the trip through the job result."""
     payload = {

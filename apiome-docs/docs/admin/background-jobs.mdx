@@ -501,7 +501,13 @@ a change report, link an inventory row, return a schema id). So the operation **
    storage and the job keeps its `result_ref`.
 3. **Wait.** The operation reads the job until it ends, at most `CATALOG_IMPORT_WAIT_SECONDS`
    (20 minutes) with the time in the queue. When that runs out the job is cancelled, so it never
-   runs later unseen, and the operation fails with "The import did not finish within … s".
+   runs later unseen, and the operation fails with "The import did not finish within … s". A
+   queued job is cancelled at once. A running one is asked to stop, and the worker kills its
+   child at the next heartbeat, so the operation waits a little longer (a third of the lease
+   plus `APIOME_JOB_CHILD_KILL_GRACE_SECONDS`, plus 5 s) for the outcome. If the job finished
+   before the cancel took hold, the operation answers with the real result. If it was stopped
+   mid-import, the message warns that part of the import may already be written. If it is still
+   running, the message names the job to check before trying again.
 
 The job is a job like any other: `GET /v1/tenants/{tenant}/jobs?kind=import.catalog` lists a
 tenant's catalog imports, `GET /v1/jobs/{id}` reads one and `POST /v1/jobs/{id}/cancel` stops it; the operation that
