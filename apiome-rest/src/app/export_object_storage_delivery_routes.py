@@ -32,14 +32,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import get_authenticated_user_id, validate_authentication
 from .database import db
-from .export_git_delivery import BundleFile, bundle_files_from_artifact, bundle_files_from_emit
+from .export_git_delivery import BundleFile, bundle_files_from_artifact
 from .export_git_delivery_routes import _check_tenant, _subject
 from .export_job_engine import (
     ExportJobResult,
-    get_export_job_emit_result,
     get_export_job_status,
     resolve_export_download,
-    serialize_file_content,
 )
 from .export_object_storage_delivery import (
     ExportObjectStorageRequestError,
@@ -344,10 +342,7 @@ def _completed_result(status: Any) -> ExportJobResult:
 
 
 def _bundle(tenant_slug: str, job_id: str, result: ExportJobResult) -> List[BundleFile]:
-    """The job's files: the retained emit result on this instance, else the stored artifact."""
-    emitted = get_export_job_emit_result(tenant_slug, job_id)
-    if emitted is not None:
-        return bundle_files_from_emit((f.path, serialize_file_content(f.content)) for f in emitted.files)
+    """The job's files, read from its stored artifact (the worker that ran the job stored it)."""
     artifact = resolve_export_download(tenant_slug, job_id)  # 409 / 410 propagate
     try:
         return bundle_files_from_artifact(

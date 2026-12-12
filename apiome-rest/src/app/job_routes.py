@@ -69,7 +69,15 @@ async def _cancel_spec_import(tenant_slug: str, job_id: str) -> None:
     await cancel_spec_import_job(tenant_slug, job_id)
 
 
+async def _cancel_export(tenant_slug: str, job_id: str) -> None:
+    """``export.run``: the export's own cancel, which also settles its poll payload (JOB-1.14)."""
+    from .export_job_engine import cancel_export_job
+
+    await cancel_export_job(tenant_slug, job_id)
+
+
 FEATURE_CANCEL["import.spec"] = _cancel_spec_import
+FEATURE_CANCEL["export.run"] = _cancel_export
 
 
 def _queue_get(job_id: str) -> Optional[Job]:

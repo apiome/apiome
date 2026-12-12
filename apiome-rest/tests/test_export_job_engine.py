@@ -59,9 +59,9 @@ from app.export_job_engine import (
     build_result_manifest,
     build_validation_events,
     cancel_export_job,
-    get_export_job_emit_result,
     get_export_job_status,
     list_export_jobs,
+    resolve_export_download,
     schedule_export_job,
 )
 from app.export_source import ExportSource, ExportSourceError
@@ -71,6 +71,16 @@ from app.models import ImportPreflightPolicy
 
 TENANT_SLUG = "acme"
 TENANT_ID = "550e8400-e29b-41d4-a716-446655440000"
+
+
+def _stored_artifact(tenant_slug: str, job_id: str):
+    """The job's artifact in the shared store, or ``None`` when it has none to serve."""
+    from fastapi import HTTPException
+
+    try:
+        return resolve_export_download(tenant_slug, job_id)
+    except HTTPException:
+        return None
 
 
 @pytest.fixture(autouse=True)
@@ -348,10 +358,10 @@ async def test_job_runs_end_to_end_to_completed():
     assert delivery["blocks_delivery"] is False
     assert delivery["attestation"]["predicate_type"].endswith("/export-delivery/v1")
 
-    # The raw emit result is retained for the delivery epics.
-    emit_result = get_export_job_emit_result(TENANT_SLUG, accepted.job_id)
-    assert emit_result is not None
-    assert emit_result.files[0].path == result["files"][0]["path"]
+    # The artifact is in the shared store for the delivery epics (JOB-1.14: nothing in memory).
+    stored = _stored_artifact(TENANT_SLUG, accepted.job_id)
+    assert stored is not None
+    assert stored.filename == result["files"][0]["path"].rsplit("/", 1)[-1]
 
 
 async def test_dry_run_completes_with_report_and_no_artifact():
@@ -375,7 +385,7 @@ async def test_dry_run_completes_with_report_and_no_artifact():
     # MFX-3.4: a dry-run emits no artifact, so it carries no download ref.
     assert result["download_path"] is None
     assert result["fidelity"]["summary"]["tier"] == "lossless"
-    assert get_export_job_emit_result(TENANT_SLUG, accepted.job_id) is None
+    assert _stored_artifact(TENANT_SLUG, accepted.job_id) is None
     codes = [e["code"] for e in status["events"]]
     assert codes[-1] == "DRY_RUN_COMPLETED"
     assert "EMITTED" not in codes
@@ -461,7 +471,7 @@ async def test_invalid_emitted_artifact_fails_the_job():
     assert codes[-1] == "EMITTED_ARTIFACT_INVALID"
     assert "EXPORT_COMPLETED" not in codes
     # The invalid artifact never becomes downloadable.
-    assert get_export_job_emit_result(TENANT_SLUG, accepted.job_id) is None
+    assert _stored_artifact(TENANT_SLUG, accepted.job_id) is None
 
 
 async def test_cancel_takes_effect_at_next_stage_boundary():
@@ -557,7 +567,7 @@ async def test_list_export_jobs_paginates_and_filters_state():
 
 
 async def test_status_and_emit_result_are_tenant_scoped():
-    """A job id from another tenant is a 404 for both status and emit-result lookups."""
+    """A job id from another tenant is a 404 for both status and download lookups."""
     from fastapi import HTTPException
 
     request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
@@ -570,7 +580,7 @@ async def test_status_and_emit_result_are_tenant_scoped():
     assert excinfo.value.status_code == 404
 
     with pytest.raises(HTTPException) as excinfo:
-        get_export_job_emit_result("other-tenant", accepted.job_id)
+        resolve_export_download("other-tenant", accepted.job_id)
     assert excinfo.value.status_code == 404
 
 
@@ -590,22 +600,6 @@ async def test_status_lookup_returns_a_snapshot():
     assert fresh.events
     assert fresh.result is not None
     assert fresh.result.artifact == "artifact-1"
-
-
-async def test_emit_result_lookup_returns_a_snapshot():
-    """Mutating a returned emit result must not mutate the shared in-memory job record."""
-    request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
-    with patch("app.export_job_engine.load_export_source", return_value=_source()):
-        accepted = await schedule_export_job(TENANT_SLUG, TENANT_ID, request)
-        await _wait_terminal(accepted.job_id)
-
-    emit_result = get_export_job_emit_result(TENANT_SLUG, accepted.job_id)
-    assert emit_result is not None
-    emit_result.files[0].path = "mutated.json"
-
-    fresh = get_export_job_emit_result(TENANT_SLUG, accepted.job_id)
-    assert fresh is not None
-    assert fresh.files[0].path != "mutated.json"
 
 
 # ---------------------------------------------------------------------------
@@ -746,7 +740,7 @@ def test_serialize_file_content_is_deterministic_for_dict_and_text():
 
 async def test_resolve_export_download_serves_the_single_emitted_file():
     """A completed single-file job resolves to filename + media type + manifest-sized body."""
-    from app.export_job_engine import resolve_export_download, serialize_file_content
+    from app.export_job_engine import resolve_export_download
 
     request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
     with patch("app.export_job_engine.load_export_source", return_value=_source()):
@@ -754,15 +748,13 @@ async def test_resolve_export_download_serves_the_single_emitted_file():
         status = await _wait_terminal(accepted.job_id)
 
     artifact = resolve_export_download(TENANT_SLUG, accepted.job_id)
-    emit_result = get_export_job_emit_result(TENANT_SLUG, accepted.job_id)
-    assert emit_result is not None
-    primary = emit_result.files[0]
+    [primary] = status["result"]["files"]
 
     # Filename is the basename of the emitted path; content type is the file's media type.
-    assert artifact.filename == primary.path.rsplit("/", 1)[-1]
-    assert artifact.media_type == (primary.media_type or emit_result.media_type)
+    assert artifact.filename == primary["path"].rsplit("/", 1)[-1]
+    assert artifact.media_type == (primary["media_type"] or status["result"]["media_type"])
     # The served body is exactly the canonical serialization the manifest measured.
-    assert artifact.body == serialize_file_content(primary.content)
+    assert len(artifact.body.encode("utf-8")) == primary["size_bytes"]
     manifest_size = status["result"]["files"][0]["size_bytes"]
     assert len(artifact.body.encode("utf-8")) == manifest_size
 
@@ -995,7 +987,6 @@ def test_iter_download_chunks_rejects_a_non_positive_chunk_size():
 
 async def test_completed_job_result_advertises_a_download_expiry():
     """A real export records the retention deadline on the result and the record (MFX-4.3)."""
-    from app.export_job_engine import _jobs
 
     request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
     with patch("app.export_job_engine.load_export_source", return_value=_source()), patch.object(
@@ -1011,13 +1002,17 @@ async def test_completed_job_result_advertises_a_download_expiry():
     # The deadline is ~2h out (window = 2 * 3_600_000 ms), bracketed by the emit instant.
     window = 2 * 3_600_000
     assert before + window <= expires <= after + window
-    # The record carries the same deadline the poller was handed.
-    assert _jobs[accepted.job_id].artifact_expires_at_ms == expires
+    # The stored artifact carries the same deadline the poller was handed.
+    from app.database import db
+
+    stored = db.get_export_job_artifact(accepted.job_id, TENANT_SLUG)
+    assert int(stored["expires_at"].timestamp() * 1000) == expires
 
 
 async def test_retention_disabled_leaves_no_expiry_and_still_downloads():
-    """A non-positive retention setting keeps the artifact for the process lifetime (MFX-4.3)."""
-    from app.export_job_engine import _jobs, resolve_export_download
+    """A non-positive retention setting keeps the artifact until it is deleted (MFX-4.3)."""
+    from app.database import db
+    from app.export_job_engine import resolve_export_download
 
     request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
     with patch("app.export_job_engine.load_export_source", return_value=_source()), patch.object(
@@ -1027,70 +1022,33 @@ async def test_retention_disabled_leaves_no_expiry_and_still_downloads():
         status = await _wait_terminal(accepted.job_id)
 
     assert status["result"]["download_expires_at"] is None
-    assert _jobs[accepted.job_id].artifact_expires_at_ms is None
+    assert db.get_export_job_artifact(accepted.job_id, TENANT_SLUG)["expires_at"] is None
     # No deadline ⇒ the download resolves normally, never a 410.
     assert resolve_export_download(TENANT_SLUG, accepted.job_id).filename.endswith(".json")
 
 
-async def test_expired_artifact_download_is_410_and_drops_the_bytes():
-    """Past the retention window the download is 410 Gone and the retained bytes are freed."""
+async def test_expired_artifact_download_is_410():
+    """Past the retention window the download is 410 Gone, on any instance (MFX-4.3, JOB-1.14)."""
     from fastapi import HTTPException
 
-    from app.export_job_engine import _jobs, resolve_export_download
+    from app.export_job_engine import resolve_export_download
 
     request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
-    with patch("app.export_job_engine.load_export_source", return_value=_source()):
+    # The deadline is already past when the artifact is stored — no sleeping on a real clock.
+    with patch("app.export_job_engine.load_export_source", return_value=_source()), patch(
+        "app.export_job_engine._artifact_expiry_from", lambda now_ms: now_ms - 1
+    ):
         accepted = await schedule_export_job(TENANT_SLUG, TENANT_ID, request)
         await _wait_terminal(accepted.job_id)
-
-    # Force the deadline into the past — deterministic, no sleeping on a real clock.
-    _jobs[accepted.job_id].artifact_expires_at_ms = int(time.time() * 1000) - 1
-    assert _jobs[accepted.job_id].emit_result is not None
 
     with pytest.raises(HTTPException) as excinfo:
         resolve_export_download(TENANT_SLUG, accepted.job_id)
     assert excinfo.value.status_code == 410
     assert "expired" in excinfo.value.detail
-    # The heavy bytes are dropped; the record (status, manifest) survives.
-    assert _jobs[accepted.job_id].emit_result is None
-    assert get_export_job_emit_result(TENANT_SLUG, accepted.job_id) is None
-
-
-async def test_download_resolve_sweeps_other_expired_artifacts():
-    """Resolving one download lazily reaps every other job's expired artifact (MFX-4.3)."""
-    from app.export_job_engine import _jobs, resolve_export_download
-
-    request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
-    with patch("app.export_job_engine.load_export_source", return_value=_source()):
-        first = await schedule_export_job(TENANT_SLUG, TENANT_ID, request)
-        await _wait_terminal(first.job_id)
-        second = await schedule_export_job(TENANT_SLUG, TENANT_ID, request)
-        await _wait_terminal(second.job_id)
-
-    # The first job's artifact is stale; the second is fresh. Downloading the second must still
-    # reap the first's bytes even though no one asked for it.
-    _jobs[first.job_id].artifact_expires_at_ms = int(time.time() * 1000) - 1
-    resolve_export_download(TENANT_SLUG, second.job_id)
-    assert _jobs[first.job_id].emit_result is None
-    assert _jobs[second.job_id].emit_result is not None
-
-
-async def test_get_emit_result_returns_none_after_expiry():
-    """The delivery seam drops and reports None once the artifact's window has elapsed."""
-    from app.export_job_engine import _jobs
-
-    request = ExportJobStartRequest(artifact="artifact-1", target="openapi")
-    with patch("app.export_job_engine.load_export_source", return_value=_source()):
-        accepted = await schedule_export_job(TENANT_SLUG, TENANT_ID, request)
-        await _wait_terminal(accepted.job_id)
-
-    _jobs[accepted.job_id].artifact_expires_at_ms = int(time.time() * 1000) - 1
-    assert get_export_job_emit_result(TENANT_SLUG, accepted.job_id) is None
-    assert _jobs[accepted.job_id].emit_result is None
 
 
 async def test_non_owning_instance_serves_download_from_shared_store():
-    """Clearing local _jobs (non-owner) still serves the artifact from the shared store (IXH-6.1)."""
+    """With no job record anywhere, the artifact is served from the shared store (IXH-6.1)."""
     from app.export_artifact_store import body_as_bytes, content_sha256_hex
     from app.export_job_engine import resolve_export_download
 
@@ -1277,7 +1235,7 @@ async def test_policy_blocked_delivery_fails_before_any_artifact_is_stored():
     assert codes[-1] == "EXPORT_DELIVERY_BLOCKED"
     assert "EXPORT_COMPLETED" not in codes
     # No artifact is retained, so the download route has nothing to serve.
-    assert get_export_job_emit_result(TENANT_SLUG, accepted.job_id) is None
+    assert _stored_artifact(TENANT_SLUG, accepted.job_id) is None
 
 
 async def test_delivery_warnings_are_logged_and_carried_on_the_result():

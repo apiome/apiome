@@ -22,7 +22,6 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.auth import validate_authentication
-from app.emitter import EmitResult, EmittedFile
 from app.export_git_delivery import (
     BRANCH_PREFIX,
     MANIFEST_RELATIVE_PATH,
@@ -275,17 +274,16 @@ def _outcome(**fields: Any) -> ExportDeliveryOutcome:
 class _Patches:
     """Every collaborator of the delivery route, with sensible defaults."""
 
-    def __init__(self, *, status: Any = None, tenant: Any = "default", emitted: Any = "default") -> None:
-        emit = EmitResult(files=[EmittedFile(path="openapi.yaml", content="openapi: 3.1.0\n")])
+    def __init__(self, *, status: Any = None, tenant: Any = "default") -> None:
         self.patches = [
             patch("app.export_git_delivery_routes.enforce_permission"),
             patch("app.export_git_delivery_routes.db.get_tenant_row_by_slug",
                   return_value={"id": _TENANT} if tenant == "default" else tenant),
             patch("app.export_git_delivery_routes.get_export_job_status",
                   new=AsyncMock(return_value=status or _status())),
-            patch("app.export_git_delivery_routes.get_export_job_emit_result",
-                  return_value=emit if emitted == "default" else emitted),
-            patch("app.export_git_delivery_routes.resolve_export_download"),
+            # The job's stored artifact (the worker wrote it; JOB-1.14).
+            patch("app.export_git_delivery_routes.resolve_export_download",
+                  return_value=SimpleNamespace(body="openapi: 3.1.0\n", media_type="application/yaml")),
             patch("app.export_git_delivery_routes.db.get_project_core",
                   return_value={"id": _ARTIFACT, "slug": "orders", "name": "Orders API"}),
             patch("app.export_git_delivery_routes.deliver_export", return_value=_outcome()),
@@ -294,7 +292,7 @@ class _Patches:
         self.mocks: Dict[str, Any] = {}
 
     def __enter__(self) -> "_Patches":
-        names = ["guard", "tenant", "status", "emitted", "download", "project", "deliver", "audit"]
+        names = ["guard", "tenant", "status", "download", "project", "deliver", "audit"]
         for name, item in zip(names, self.patches):
             self.mocks[name] = item.__enter__()
         return self
@@ -362,7 +360,7 @@ def test_a_job_that_cannot_be_delivered_is_409(status: Any, code: str) -> None:
 def test_another_instance_reads_the_stored_artifact() -> None:
     zipped = _zip({"orders.proto": "o", "common/money.proto": "m", "manifest.json": "{}"})
     result = _result(files=[SimpleNamespace(path="orders.proto"), SimpleNamespace(path="common/money.proto")])
-    with _Patches(status=_status(result=result), emitted=None) as p:
+    with _Patches(status=_status(result=result)) as p:
         p.mocks["download"].return_value = SimpleNamespace(body=zipped, media_type="application/zip")
         response = client.post(_DELIVER, json=_body())
     assert response.status_code == 200
@@ -371,7 +369,7 @@ def test_another_instance_reads_the_stored_artifact() -> None:
 
 
 def test_an_expired_artifact_is_410() -> None:
-    with _Patches(emitted=None) as p:
+    with _Patches() as p:
         p.mocks["download"].side_effect = HTTPException(status_code=410, detail="expired")
         response = client.post(_DELIVER, json=_body())
     assert response.status_code == 410 and not p.mocks["deliver"].called

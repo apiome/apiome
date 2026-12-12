@@ -222,8 +222,7 @@ def jobs(monkeypatch):
         }
 
     app.dependency_overrides[validate_authentication] = fake_auth
-    # The shared job store is best-effort; with no database it answers "not here".
-    monkeypatch.setattr(db, "get_async_job", lambda *a, **k: None, raising=False)
+    # Jobs live in the shared job store (the in-memory one from conftest): JOB-1.14.
     with patch("app.export_job_engine.load_export_source", return_value=_source()):
         yield login
     app.dependency_overrides.pop(validate_authentication, None)

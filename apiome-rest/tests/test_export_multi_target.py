@@ -55,7 +55,6 @@ from app.export_job_engine import (
     _jobs,
     build_multi_target_manifest,
     build_multi_target_zip,
-    get_export_job_emit_result,
     get_export_job_status,
     list_export_jobs,
     resolve_export_download,
@@ -386,8 +385,6 @@ async def test_one_job_emits_every_target_into_one_zip_with_a_manifest():
         manifest = json.loads(archive.read("manifest.json"))
     assert names == {f["path"] for f in result["files"]} | {"manifest.json"}
     assert manifest["target_count"] == 2
-    # A multi-target job retains its bundle, not a single emit result.
-    assert get_export_job_emit_result(TENANT_SLUG, job_id) is None
 
     codes = [e["code"] for e in status["events"]]
     assert codes[0] == "EXPORT_STARTED" and codes[-1] == "EXPORT_COMPLETED"
@@ -525,7 +522,7 @@ async def test_non_owning_instance_serves_the_combined_bundle_from_the_shared_st
     assert status["state"] == "completed"
     owner = resolve_export_download(TENANT_SLUG, job_id)
 
-    _jobs.clear()  # simulate another REST instance
+    _jobs.clear()  # no process holds the job: the store is what any instance reads
     remote = resolve_export_download(TENANT_SLUG, job_id)
     assert remote.filename == MULTI_TARGET_BUNDLE_FILENAME
     assert remote.media_type == "application/zip"
@@ -534,10 +531,8 @@ async def test_non_owning_instance_serves_the_combined_bundle_from_the_shared_st
 
 
 async def test_expired_multi_target_bundle_is_410():
-    job_id, _status = await _run(_multi("openapi", "graphql"))
-    rec = _jobs[job_id]
-    rec.artifact_expires_at_ms = 1  # long past
+    with patch("app.export_job_engine._artifact_expiry_from", lambda now_ms: now_ms - 1):
+        job_id, _status = await _run(_multi("openapi", "graphql"))
     with pytest.raises(HTTPException) as excinfo:
         resolve_export_download(TENANT_SLUG, job_id)
     assert excinfo.value.status_code == 410
-    assert rec.retained_download is None

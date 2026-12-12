@@ -38,22 +38,17 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def _auth_and_store(monkeypatch):
-    """Any tenant slug authenticates; the job store starts empty; no shared store answers."""
+    """Any tenant slug authenticates; no job record is left over from another test."""
     app.dependency_overrides[validate_authentication] = lambda tenant_slug: {
         "tenant_id": f"tenant-{tenant_slug}",
         "tenant_slug": tenant_slug,
         "user_id": "user-1",
         "auth_method": "jwt",
     }
-    monkeypatch.setattr(db, "list_async_jobs", _no_shared_store, raising=False)
     eje._jobs.clear()
     yield
     app.dependency_overrides.pop(validate_authentication, None)
     eje._jobs.clear()
-
-
-def _no_shared_store(*_args: Any, **_kwargs: Any) -> Dict[str, Any]:
-    raise RuntimeError("no shared store in this test")
 
 
 def _submit(tenant: str = "acme", **body: Any):
@@ -160,26 +155,26 @@ def test_items_times_targets_count_against_the_cap() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _expire(job_id: str) -> None:
-    eje._jobs[job_id].artifact_expires_at_ms = int(time.time() * 1000) - 1
-
-
-@pytest.mark.parametrize("trigger", ["submit", "list"])
-def test_an_expired_artifact_is_removed_without_a_download(trigger) -> None:
+def test_a_finished_job_keeps_nothing_in_memory(monkeypatch) -> None:
+    """#7547: once a job ends no process holds its record or its bytes; the store serves them."""
     with patch("app.export_job_engine.load_export_source", return_value=_source()):
         job_id = _submit().json()["job_id"]
         assert _wait(job_id)["state"] == "completed"
-        # A single-file job keeps its bytes as the emit result; a bundle as the retained download.
-        held = eje._jobs[job_id]
-        assert held.emit_result is not None or held.retained_download is not None
-        _expire(job_id)
-        if trigger == "submit":
-            _wait(_submit().json()["job_id"])
-        else:
-            client.get("/v1/export/acme/jobs")
-    record = eje._jobs[job_id]
-    assert record.retained_download is None
-    assert record.emit_result is None
+    for _ in range(200):  # the run removes its record as it returns
+        if job_id not in eje._jobs:
+            break
+        time.sleep(0.01)
+    assert job_id not in eje._jobs
+    assert not hasattr(eje, "get_export_job_emit_result")
+    assert client.get(f"/v1/export/acme/jobs/{job_id}/download").status_code == 200
+
+
+def test_an_expired_artifact_is_410(monkeypatch) -> None:
+    """The retention deadline travels with the stored artifact, so any instance answers 410."""
+    monkeypatch.setattr(eje, "_artifact_expiry_from", lambda now_ms: now_ms - 1)
+    with patch("app.export_job_engine.load_export_source", return_value=_source()):
+        job_id = _submit().json()["job_id"]
+        assert _wait(job_id)["state"] == "completed"
     assert client.get(f"/v1/export/acme/jobs/{job_id}/download").status_code == 410
 
 
@@ -258,13 +253,12 @@ def test_active_jobs_on_other_instances_count(monkeypatch, held_jobs) -> None:
     assert all(entry["kind"] == "export" and entry["created_after"] is not None for entry in asked)
 
 
-def test_a_job_on_both_views_counts_once(monkeypatch, held_jobs) -> None:
+def test_a_job_queued_and_running_on_the_store_counts_once(monkeypatch, held_jobs) -> None:
     monkeypatch.setattr(settings, "export_max_concurrent_jobs_per_tenant", 2)
-    local = _submit().json()["job_id"]
     monkeypatch.setattr(
         db,
         "list_async_jobs",
-        lambda *_a, **k: {"jobs": [{"status": {"job_id": local}}] if k["state"] == "running" else [], "total": 1},
+        lambda *_a, **_k: {"jobs": [{"status": {"job_id": "one"}}], "total": 1},
         raising=False,
     )
     assert _submit().status_code == 202

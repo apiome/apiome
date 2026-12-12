@@ -40,12 +40,12 @@ from .config import settings
 from .database import db
 from .export_dispatch import dispatch_from_source
 from .export_fidelity import ExportFidelityTier
+from .export_git_delivery import bundle_files_from_artifact
 from .export_job_engine import (
     ExportJobStartRequest,
-    get_export_job_emit_result,
     get_export_job_status,
+    resolve_export_download,
     schedule_export_job,
-    serialize_file_content,
 )
 from .export_routes import ExportTargetsResponse, build_target_fidelity_entries
 from .export_service import ExportError
@@ -152,15 +152,39 @@ def _dump(model: Any) -> Optional[Dict[str, Any]]:
     return model.model_dump(mode="json") if model is not None else None
 
 
+def _stored_texts(tenant_slug: str, job_id: str, result: Any) -> Dict[str, str]:
+    """The text of each file of a completed job, read from its stored artifact (blocking).
+
+    Args:
+        tenant_slug: The tenant the job ran under.
+        job_id: The job.
+        result: Its ``ExportJobResult``.
+
+    Returns:
+        ``{path: text}``; empty when the artifact cannot be read (gone, expired, not text).
+    """
+    listed = [f.path for f in result.files or []]
+    try:
+        artifact = resolve_export_download(tenant_slug, job_id)
+        files = bundle_files_from_artifact(artifact.body, media_type=artifact.media_type,
+                                           listed_paths=listed, multi_target=bool(result.targets))
+    except (HTTPException, ValueError, UnicodeDecodeError):
+        return {}
+    return {f.path: f.text for f in files}
+
+
 def _files(tenant_slug: str, job_id: str, result: Any) -> tuple[List[McpExportFile], bool]:
-    """The job's files, with their text inline when the whole set fits the inline cap."""
+    """The job's files, with their text inline when the whole set fits the inline cap (blocking).
+
+    The text comes from the artifact the worker stored (JOB-1.14); a file set over
+    ``mcp_export_inline_max_bytes``, or one whose artifact cannot be read, is listed without text.
+    """
     listed = list(result.files or [])
-    emitted = get_export_job_emit_result(tenant_slug, job_id)
     total = sum(int(f.size_bytes or 0) for f in listed)
-    inline = emitted is not None and total <= int(settings.mcp_export_inline_max_bytes)
     contents: Dict[str, str] = {}
-    if inline:
-        contents = {f.path: serialize_file_content(f.content) for f in emitted.files}
+    if listed and not result.dry_run and total <= int(settings.mcp_export_inline_max_bytes):
+        contents = _stored_texts(tenant_slug, job_id, result)
+    inline = bool(contents) and all(f.path in contents for f in listed)
     return [McpExportFile(path=f.path, media_type=f.media_type, size_bytes=int(f.size_bytes or 0),
                           content=contents.get(f.path) if inline else None) for f in listed], inline
 
@@ -208,7 +232,7 @@ def lossy_preflight(tenant_id: str, body: McpExportRunRequest) -> Optional[McpEx
 
 
 def run_response(tenant_slug: str, job_id: str, status: Any) -> McpExportRunResponse:
-    """Project a job's status onto the ``version.export`` answer.
+    """Project a job's status onto the ``version.export`` answer (blocking: reads the artifact).
 
     Args:
         tenant_slug: The tenant the job runs under.
@@ -319,5 +343,6 @@ async def mcp_export_run(body: McpExportRunRequest) -> McpExportRunResponse:
     while True:
         status = await get_export_job_status(tenant_slug, job_id)  # 404 for an unknown job
         if status.state in ("completed", "failed", "canceled") or time.monotonic() >= deadline:
-            return run_response(tenant_slug, job_id, status)
+            # Reads the stored artifact for inline text: off the event loop.
+            return await asyncio.to_thread(run_response, tenant_slug, job_id, status)
         await asyncio.sleep(POLL_SECONDS)

@@ -172,6 +172,22 @@ DELIVERY_ERROR_TAXONOMY: Dict[str, DeliveryErrorDescriptor] = {
             "This export ran longer than one export job may run. Export fewer items, versions or "
             "targets per job, or ask an administrator to raise APIOME_EXPORT_JOB_TIMEOUT_SECONDS.",
         ),
+        # JOB-1.14 (#7997): the export runs in a worker.
+        _d(
+            "EXPORT_WORKER_FAILED",
+            JobErrorCategory.INTERNAL,
+            True,
+            "The worker running this export stopped before it recorded a result (it hit its "
+            "time limit, ran out of memory, or was restarted). Run the export again; if it keeps "
+            "failing, export fewer items or targets per job, or report the job id to support.",
+        ),
+        _d(
+            "EXPORT_REQUEST_UNREADABLE",
+            JobErrorCategory.INTERNAL,
+            True,
+            "The export's stored request could no longer be read when a worker picked it up. "
+            "Submit the export again; if it persists, report the job id to support.",
+        ),
         _d(
             "EXPORT_BATCH_FAILED",
             JobErrorCategory.INPUT,

@@ -27,26 +27,31 @@ and then runs through the export pipeline in the background:
    has nothing to serve. An allowed delivery carries the decision — and, once the bytes exist, a
    signed attestation naming them — on ``result.delivery``;
 7. **package** — the MFX-EPIC-4 seam (:func:`build_result_manifest`): reduce the emitted
-   files to a download manifest. The raw :class:`~app.emitter.EmitResult` stays on the
-   in-memory job record (:func:`get_export_job_emit_result`) so the delivery routes can
-   serve bytes without re-emitting — a single file inline (MFX-4.1) or, for a multi-file
+   files to a download manifest and store the delivery bytes in the shared artifact store
+   (:mod:`app.export_artifact_store`) — a single file inline (MFX-4.1) or, for a multi-file
    target (protobuf packages, WSDL+XSD, per-subject Avro), a **zip bundle** carrying every
    emitted file plus a ``manifest.json`` (MFX-4.2, :func:`build_export_zip`).
 
-The retained artifact is **temporary** (MFX-4.3): a completed job records an expiry
-(``export_artifact_retention_hours`` after emit, or never when that setting is non-positive),
-surfaced to the poller on ``result.download_expires_at``. Past the deadline the bytes are
-dropped from the record and the download route answers ``410 Gone`` — a lazy sweep
-(:func:`_expire_stale_artifacts`) also drops any other expired artifacts on each download
-resolve, so memory is reclaimed without a background reaper. The download itself is
-**streamed** in fixed-size chunks (:func:`iter_download_chunks`) rather than buffered whole,
-so a large bundle does not force a second full copy through the response layer.
+**Where it runs (JOB-1.14, #7997).** The API process runs none of this. A submit
+(:func:`schedule_export_job`) validates the request, enqueues one ``export.run`` job
+(:mod:`app.export_jobs`) and writes the ``queued`` poll payload to ``apiome.async_job``; a worker
+runs :func:`run_export_job` in a child process of its own, which mirrors every snapshot to that
+row. Polls, lists, cancels and downloads read the shared row and the artifact store, so any API
+instance answers them and nothing is kept in the API's memory (#7547). The running job's record
+(:data:`_jobs`) lives only in the worker's child, for as long as the job runs.
 
-The status/polling contract deliberately matches the import engine's: the same job-record
-store (in-memory, per-process, tenant-scoped), the same state vocabulary (a subset —
+The artifact is **temporary** (MFX-4.3): a completed job records an expiry
+(``export_artifact_retention_hours`` after emit, or never when that setting is non-positive),
+surfaced to the poller on ``result.download_expires_at`` and kept on the artifact's row; past
+it the download route answers ``410 Gone`` and the scheduled reaper clears the bytes. The download
+itself is **streamed** in fixed-size chunks (:func:`iter_download_chunks`) rather than buffered
+whole, so a large bundle does not force a second full copy through the response layer.
+
+The status/polling contract matches the import engine's: the same state vocabulary (a subset —
 exports have no two-phase commit, so no ``pending-approval``/``committing``/``rolled-back``),
 the ``{job_id, state, percent, events, progress, result}`` poll payload shape, and the
-same 202-accepted + ``status_path`` submission response.
+same 202-accepted + ``status_path`` submission response (with the job API's submit-and-wait,
+JOB-1.7, on the route).
 
 Terminal jobs make the poll payload self-describing for UI/CLI pollers (MFX-3.4): a
 ``completed`` real export carries a ``result`` whose ``download_path`` points at the
@@ -56,24 +61,20 @@ a ``failed`` job carries a structured :class:`ExportJobError`
 ``status.error`` — the machine-readable twin of the terminal error event (IXH-6.4) —
 so a poller renders the failure without scraping the event log.
 
-Unlike imports (which shell out to the ``apiome-ui`` ``tsx`` worker for OpenAPI), the whole
-export pipeline is in-process Python. Jobs are driven on the engine's own process-lifetime
-event loop (a daemon thread), never on the submitting request's loop, so a job always
-outlives its request; blocking stages run via :func:`asyncio.to_thread` so that loop stays
-responsive, and a cancel request takes effect at the next stage boundary.
+Blocking stages run via :func:`asyncio.to_thread` so the child's loop stays responsive, and a
+cancel request takes effect at the next stage boundary (or at once, when the worker stops the
+child).
 """
 
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import io
 import json
 import logging
 import re
 import threading
 import time
-import uuid
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -156,7 +157,9 @@ __all__ = [
     "get_export_job_status",
     "list_export_jobs",
     "cancel_export_job",
-    "get_export_job_emit_result",
+    "job_principal",
+    "export_artifact_ref",
+    "run_export_job",
     "build_validation_events",
     "build_delivery_events",
     "build_result_manifest",
@@ -757,7 +760,7 @@ class ExportJobResult(BaseModel):
         default=None,
         description="Epoch-ms deadline after which the retained artifact is dropped and the "
         "download route returns 410 (MFX-4.3, temp artifact retention). Null for a dry-run "
-        "(no artifact) or when retention is disabled (retained for the process lifetime).",
+        "(no artifact) or when retention is disabled (kept until it is deleted).",
     )
     targets: Optional[List[ExportJobTargetResult]] = Field(
         default=None,
@@ -1005,9 +1008,8 @@ class ExportJobAccepted(BaseModel):
 class ExportDownloadArtifact:
     """The materialized bytes of an export ready to serve (MFX-4.1 / MFX-4.2).
 
-    Produced by :func:`resolve_export_download` from a completed job's retained
-    :class:`~app.emitter.EmitResult` (owner fast path) or the shared artifact store
-    (IXH-6.1, any instance); the delivery route wraps it in an HTTP download response
+    Produced by :func:`resolve_export_download` from the shared artifact store (IXH-6.1, any
+    instance; JOB-1.14); the delivery route wraps it in an HTTP download response
     (content-type + ``Content-Disposition`` filename + integrity headers).
 
     Two shapes flow through the same dataclass:
@@ -1059,26 +1061,17 @@ class _ExportJobRecord:
     cancel_requested: bool = False
     # Sequence for event ids ("export-1", "export-2", …) within this job.
     event_seq: int = 0
-    # The raw emit result, retained so the delivery epics (MFX-4.x) can serve the
-    # emitted bytes without re-running the emitter. None until emit succeeds, and dropped
-    # back to None once the retention window (below) elapses (MFX-4.3).
-    emit_result: Optional[EmitResult] = None
-    # Epoch-ms deadline after which the retained artifact expires and is dropped; None means
-    # no expiry (retention disabled) or no artifact yet (MFX-4.3).
-    artifact_expires_at_ms: Optional[int] = None
-    # Snapshot + version provenance for multi-file zip manifests (EFP-3.1); set at packaging.
-    bundle_provenance: Optional[Dict[str, Any]] = None
-    # The materialized combined bundle of a multi-target job (MFX-39.1), retained in place of
-    # ``emit_result`` (there is one emit result per target) and dropped on the same expiry.
-    retained_download: Optional[ExportDownloadArtifact] = None
+    # Where the stored artifact is (JOB-1.14): the object's URI, or ``export-artifact:<tenant>/<job>``
+    # for one kept on its database row. Set once the bytes are persisted; the job's ``result_ref``.
+    artifact_ref: Optional[str] = None
     # IXH-6.6: correlation id of the request that started the job, stamped onto every
     # published status; plus the whole-job clock and the in-flight stage for metrics.
     correlation_id: Optional[str] = None
     started_monotonic: float = 0.0
     current_stage: Optional[str] = None
     stage_started_monotonic: Optional[float] = None
-    # MFX-38.4: the submitter's authenticated context, kept (in memory only, never mirrored) so the
-    # deliveries named by ``request.delivery_profiles`` run — and are audited — as them on completion.
+    # MFX-38.4: the submitter, as the job payload carries it (:func:`job_principal`, no credentials),
+    # so the deliveries named by ``request.delivery_profiles`` run — and are audited — as them.
     auth_data: Optional[Dict[str, Any]] = None
     # MFX-46.1: when the job was submitted, the source's name once loaded, and whether its finished run
     # is already in the export history ledger (written once, at the first terminal mirror).
@@ -1087,25 +1080,32 @@ class _ExportJobRecord:
     ledger_recorded: bool = False
 
 
+#: The job a worker's child is running, by id (JOB-1.14): created by :func:`run_export_job` and
+#: removed when it returns. The API process never holds one; every poll reads the shared row.
 _jobs: Dict[str, _ExportJobRecord] = {}
 # A *threading* lock, not an asyncio one: critical sections are short, purely synchronous
-# dict/model mutations (no awaits while held), and the job store is touched from the
-# caller's event loop, the engine loop (below), and worker threads alike. An asyncio.Lock
-# would additionally bind to whichever event loop first contends on it.
+# dict/model mutations (no awaits while held), touched from the child's event loop and its
+# worker threads alike.
 _jobs_lock = threading.Lock()
 
-# Kind discriminator for the shared async-job store (apiome.async_job, migration V158).
-# The in-memory _jobs dict above lives only on the instance that received the POST; under a
-# round-robin deployment, polls balanced to any other instance 404 without this shared mirror.
+# Kind discriminator for the shared async-job store (apiome.async_job, migration V158): the poll
+# payload every instance reads.
 _SHARED_JOB_KIND = "export"
+
+#: Export states a job never leaves by itself.
+_SETTLED_STATES = _TERMINAL_STATES
+
+# Test hook: run an accepted job on a thread of the calling process instead of leaving it to a
+# worker (``tests/conftest.py`` turns it on; there is no worker in a route test).
+_run_inline = False
 
 
 def _mirror_export_job(job_id: str) -> None:
     """Best-effort mirror of a job's current poll payload into the shared store.
 
     Called (off the lock) after each :func:`_publish` so any instance can answer GET/list from
-    Postgres. Synchronous — it runs inside a ``to_thread`` worker on the engine loop's blocking
-    path — and never raises: a mirror failure must not disturb the running export.
+    Postgres. Synchronous — it runs inside a ``to_thread`` worker of the running job — and never
+    raises: a mirror failure must not disturb the running export.
     """
     with _jobs_lock:
         rec = _jobs.get(job_id)
@@ -1175,29 +1175,6 @@ def _sync_export_cancel_flag(job_id: str) -> None:
             if rec is not None:
                 rec.cancel_requested = True
 
-# The dedicated, process-lifetime event loop that drives job pipelines. Jobs must not run
-# on the submitting HTTP request's loop: a pipeline with real blocking stages outlives the
-# request, and under some server/test harnesses (per-request portals) that loop is torn
-# down when the response is sent, which would strand the job mid-flight. Lazily started as
-# a daemon thread on first submission.
-_engine_loop: Optional[asyncio.AbstractEventLoop] = None
-_engine_loop_lock = threading.Lock()
-
-
-def _get_engine_loop() -> asyncio.AbstractEventLoop:
-    """Return the engine's own event loop, starting its daemon thread on first use."""
-    global _engine_loop
-    with _engine_loop_lock:
-        if _engine_loop is None or _engine_loop.is_closed():
-            loop = asyncio.new_event_loop()
-            thread = threading.Thread(
-                target=loop.run_forever, name="export-job-engine", daemon=True
-            )
-            thread.start()
-            _engine_loop = loop
-        return _engine_loop
-
-
 def _now_ms() -> int:
     """Current wall-clock time in epoch milliseconds (event timestamps)."""
     return int(time.time() * 1000)
@@ -1208,7 +1185,7 @@ def _artifact_expiry_from(now_ms: int) -> Optional[int]:
 
     Reads ``export_artifact_retention_hours`` at call time so a config change (or a test
     override) takes effect on the next completed job. A non-positive setting disables expiry
-    (the artifact is kept for the process lifetime), signalled by ``None``.
+    (the artifact is kept until it is deleted), signalled by ``None``.
 
     Args:
         now_ms: The epoch-ms instant the artifact became available.
@@ -1221,20 +1198,6 @@ def _artifact_expiry_from(now_ms: int) -> Optional[int]:
     if hours <= 0:
         return None
     return now_ms + hours * 3_600_000
-
-
-def _expire_stale_artifacts(now_ms: int) -> None:
-    """Drop every retained emit result whose retention window has elapsed. Call under lock.
-
-    A lazy reaper (MFX-4.3): rather than run a background thread, each download resolve sweeps
-    the store so expired artifacts free their memory even if their own job is never polled
-    again. A record keeps its metadata (status, manifest) — only the heavy retained bytes go.
-    """
-    for rec in _jobs.values():
-        exp = rec.artifact_expires_at_ms
-        if exp is not None and now_ms >= exp:
-            rec.emit_result = None
-            rec.retained_download = None
 
 
 def _next_event(rec: _ExportJobRecord, level: str, code: str, message: str,
@@ -2043,7 +2006,7 @@ async def _persist_download(
 ) -> Optional[Tuple[ExportDownloadArtifact, Any]]:
     """Materialize delivery bytes and persist them to the shared store (IXH-6.1).
 
-    A non-owning instance serves the download from this store, so a size-cap, store, or
+    Every instance serves the download from this store, so a size-cap, store, or
     materialization failure fails the job rather than completing it with an undeliverable
     artifact. On success the store's content digest is stamped onto the download.
 
@@ -2102,7 +2065,28 @@ async def _persist_download(
         )
         return None
     download.content_sha256 = stored.content_sha256
+    with _jobs_lock:
+        rec = _jobs.get(job_id)
+        if rec is not None:
+            rec.artifact_ref = export_artifact_ref(tenant_slug, job_id, stored)
     return download, stored
+
+
+def export_artifact_ref(tenant_slug: str, job_id: str, stored: Any = None) -> str:
+    """The reference a finished export job keeps to its artifact (its ``result_ref``, JOB-1.14).
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The job.
+        stored: The persisted artifact record, when at hand.
+
+    Returns:
+        The object's URI when the bytes are in object storage, else
+        ``export-artifact:<tenant>/<job>`` — the artifact store's row for the job, which the
+        download route reads either way.
+    """
+    uri = getattr(stored, "storage_uri", None)
+    return str(uri) if uri else f"export-artifact:{tenant_slug}/{job_id}"
 
 
 def _attest_delivery(
@@ -2223,9 +2207,9 @@ def _attestation_event(
 async def _drive_export_job(job_id: str) -> None:
     """Drive a job to a terminal state, then record its IXH-6.6 job metrics.
 
-    The engine loop is a separate daemon thread, so the request's contextvars are
-    **not** reliably carried here — the correlation id is bound explicitly, which is
-    the contract the correlation tests pin. The wrapper (not the pipeline) owns the
+    It runs in the worker, so the submitting request's contextvars are **not** carried
+    here — the correlation id from the job payload is bound explicitly, which is the
+    contract the correlation tests pin. The wrapper (not the pipeline) owns the
     whole-job wall clock and the terminal metrics because every path exits through it.
     """
     with _jobs_lock:
@@ -2267,6 +2251,9 @@ async def _deliver_completed_job(job_id: str) -> None:
     ``EXPORT_DELIVERY_FAILED`` with the channel's ``errorCode`` (or the refusal's code when the delivery
     could not start). A delivery never changes the job's state, and one failing never stops the next.
 
+    Delivers once (JOB-1.14): a profile the job already has a delivery event or a delivery attempt
+    for — a second run of the job after its worker stopped — is skipped.
+
     Args:
         job_id: The job, just finished.
     """
@@ -2279,10 +2266,14 @@ async def _deliver_completed_job(job_id: str) -> None:
         tenant_slug, tenant_id = rec.tenant_slug, rec.tenant_id
         profile_ids = list(rec.request.delivery_profiles)
         auth_data = dict(rec.auth_data)
+        events = list(rec.status.events)
+    done = _delivered_profiles(events) | await asyncio.to_thread(_attempted_profiles, tenant_id, job_id)
     # Imported here: the delivery routes build on this module.
     from .export_delivery_profile_routes import deliver_with_profile
 
     for profile_id in profile_ids:
+        if profile_id in done:
+            continue
         context: Dict[str, Any] = {"profile_id": profile_id}
         try:
             attempt = await deliver_with_profile(tenant_slug, tenant_id, job_id, profile_id, auth_data)
@@ -2311,6 +2302,49 @@ async def _deliver_completed_job(job_id: str) -> None:
             await _publish(job_id, event=("info", "EXPORT_DELIVERED",
                                           f"Delivered with profile {attempt.profile_name!r} to "
                                           f"{attempt.destination} ({attempt.status}).", context))
+
+
+#: Job events that record one delivery with a profile (``context.profile_id``).
+_DELIVERY_EVENT_CODES = frozenset({"EXPORT_DELIVERED", "EXPORT_DELIVERY_FAILED"})
+
+
+def _delivered_profiles(events: List[ExportJobEvent]) -> set:
+    """The profiles a job's events say it was already delivered with (or tried to be).
+
+    Args:
+        events: The job's events.
+
+    Returns:
+        Profile ids.
+    """
+    return {
+        str((event.context or {}).get("profile_id"))
+        for event in events
+        if event.code in _DELIVERY_EVENT_CODES and (event.context or {}).get("profile_id")
+    }
+
+
+def _attempted_profiles(tenant_id: str, job_id: str) -> set:
+    """The profiles the delivery tables already hold an attempt of this job for (blocking).
+
+    Covers a delivery that started but whose job event was never written (the worker stopped in
+    between). Best-effort: an unreadable table answers an empty set.
+
+    Args:
+        tenant_id: The job's tenant.
+        job_id: The job.
+
+    Returns:
+        Profile ids.
+    """
+    try:
+        from .database import db
+
+        rows = db.list_export_delivery_attempts(tenant_id, job_id=job_id, limit=500)
+    except Exception:  # noqa: BLE001 - the job's own events still guard against a repeat
+        logger.debug("Could not read the delivery attempts of export job %s", job_id, exc_info=True)
+        return set()
+    return {str(row["delivery_profile_id"]) for row in rows or [] if row.get("delivery_profile_id")}
 
 
 async def _fail_timed_out(job_id: str, timeout: Optional[float]) -> None:
@@ -2662,12 +2696,12 @@ async def _drive_export_job_inner(job_id: str) -> None:
         manifest = build_result_manifest(emit_result)
         bundle_provenance = _bundle_provenance(snapshot_hash, source, request.options, fidelity)
 
-        # Retain the artifact under a temp-retention window (MFX-4.3): compute the expiry once
-        # so the record and the poller-facing result advertise the same deadline.
+        # Keep the artifact under a temp-retention window (MFX-4.3): compute the expiry once
+        # so the stored row and the poller-facing result advertise the same deadline.
         artifact_expires_at = _artifact_expiry_from(_now_ms())
 
-        # Materialize delivery bytes and persist to the shared artifact store (IXH-6.1) so a
-        # non-owning instance can serve the download. Fail the job on size-cap / store errors
+        # Materialize delivery bytes and persist to the shared artifact store (IXH-6.1) so any
+        # instance can serve the download. Fail the job on size-cap / store errors
         # rather than completing with an undeliverable artifact.
         persisted = await _persist_download(
             job_id,
@@ -2722,13 +2756,6 @@ async def _drive_export_job_inner(job_id: str) -> None:
             download_path=_download_path(tenant_slug, job_id),
             download_expires_at=artifact_expires_at,
         )
-
-        with _jobs_lock:
-            rec = _jobs.get(job_id)
-            if rec is not None:
-                rec.emit_result = emit_result
-                rec.artifact_expires_at_ms = artifact_expires_at
-                rec.bundle_provenance = bundle_provenance
 
         await _publish(
             job_id,
@@ -3131,12 +3158,6 @@ async def _drive_multi_target_job_inner(job_id: str) -> None:
             targets=target_results,
             fidelity_rollup=rollup,
         )
-        with _jobs_lock:
-            rec = _jobs.get(job_id)
-            if rec is not None:
-                rec.retained_download = download
-                rec.artifact_expires_at_ms = artifact_expires_at
-
         await _publish(
             job_id,
             state="completed",
@@ -3156,14 +3177,6 @@ async def _drive_multi_target_job_inner(job_id: str) -> None:
 # ===========================================================================
 # Public engine API (mirrors the spec-import engine's surface)
 # ===========================================================================
-
-
-def _get_record_locked(tenant_slug: str, job_id: str) -> _ExportJobRecord:
-    """Look up a job scoped to the tenant while :data:`_jobs_lock` is held."""
-    rec = _jobs.get(job_id)
-    if rec is None or rec.tenant_slug != tenant_slug:
-        raise HTTPException(status_code=404, detail="Export job not found")
-    return rec
 
 
 def _status_path(tenant_slug: str, job_id: str) -> str:
@@ -3264,11 +3277,12 @@ def _shared_active_job_ids(tenant_slug: str) -> set:
 
 
 def _concurrency_refusal(tenant_slug: str, shared_active: set) -> Optional[ExportError]:
-    """The ``429`` refusal when the tenant is at its concurrent-job cap. Call under the lock.
+    """The ``429`` refusal when the tenant is at its concurrent-job cap.
 
     Args:
         tenant_slug: The submitting tenant.
-        shared_active: Its active job ids in the shared store (:func:`_shared_active_job_ids`).
+        shared_active: Its queued and running job ids in the shared store
+            (:func:`_shared_active_job_ids`) — every instance's and every worker's.
 
     Returns:
         The error naming the limit and its setting, or ``None`` when the job may start.
@@ -3276,12 +3290,7 @@ def _concurrency_refusal(tenant_slug: str, shared_active: set) -> Optional[Expor
     cap = settings.export_max_concurrent_jobs_per_tenant
     if cap <= 0:
         return None
-    local_active = {
-        job_id
-        for job_id, rec in _jobs.items()
-        if rec.tenant_slug == tenant_slug and rec.state not in _TERMINAL_STATES
-    }
-    active = len(local_active | shared_active)
+    active = len(shared_active)
     if active < cap:
         return None
     return ExportError(
@@ -3292,6 +3301,81 @@ def _concurrency_refusal(tenant_slug: str, shared_active: set) -> Optional[Expor
     )
 
 
+# ===========================================================================
+# The request side: submit, status, list, cancel (JOB-1.14, #7997)
+# ===========================================================================
+
+#: The submitter's fields an ``export.run`` payload keeps, for its deliveries and the export
+#: history: who they are, never a credential (no token, no key material).
+_PRINCIPAL_KEYS = (
+    "tenant_id",
+    "user_id",
+    "user_email",
+    "email",
+    "user_name",
+    "name",
+    "auth_method",
+    "api_key_id",
+    "api_key_name",
+)
+
+#: A request whose JSON is larger than this (inline overlays, up to 10 MiB) is stored in the
+#: document store and the payload carries its reference, keeping the payload under 64 KiB.
+_INLINE_REQUEST_MAX_BYTES = 32 * 1024
+
+
+def job_principal(auth_data: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The part of a submitter's context an export job payload may carry.
+
+    The payload is stored in the job table, so it keeps identity only — the fields the delivery
+    channels and the export history read (:data:`_PRINCIPAL_KEYS`), and only plain values.
+
+    Args:
+        auth_data: The submitter's authenticated context, or ``None``.
+
+    Returns:
+        The kept fields, or ``None`` when there is no submitter.
+    """
+    if not auth_data:
+        return None
+    kept = {
+        key: auth_data[key]
+        for key in _PRINCIPAL_KEYS
+        if key in auth_data and isinstance(auth_data[key], (str, int, float, bool))
+    }
+    return {key: str(value) if key.endswith("_id") else value for key, value in kept.items()} or None
+
+
+def _list_extra(request: ExportJobStartRequest) -> Dict[str, Any]:
+    """The list-row fields outside the poll payload (artifact, target, dry-run)."""
+    return {
+        "artifact": request.artifact_label,
+        "target": request.target_label,
+        "dry_run": request.dry_run,
+    }
+
+
+def _enqueue_export(tenant_id: str, payload: Dict[str, Any]) -> str:
+    """Store a large request in the document store, then enqueue the job (blocking).
+
+    Args:
+        tenant_id: The submitting tenant.
+        payload: The job payload; ``request`` is moved to ``request_document`` when it is larger
+            than :data:`_INLINE_REQUEST_MAX_BYTES`.
+
+    Returns:
+        The queue job's id, which is the export job id.
+    """
+    from . import job_submit
+    from .export_jobs import EXPORT_RUN
+
+    encoded = json.dumps(payload["request"], separators=(",", ":")).encode("utf-8")
+    if len(encoded) > _INLINE_REQUEST_MAX_BYTES:
+        payload["request_document"] = job_submit.stash_job_document(tenant_id, encoded, "application/json")
+        payload["request"] = None
+    return job_submit.submit_job(EXPORT_RUN, payload, tenant_id=tenant_id).id
+
+
 async def schedule_export_job(
     tenant_slug: str,
     tenant_id: str,
@@ -3299,27 +3383,32 @@ async def schedule_export_job(
     *,
     auth_data: Optional[Dict[str, Any]] = None,
 ) -> ExportJobAccepted:
-    """Accept an export job and start it in the background.
+    """Accept an export job and hand it to a worker (JOB-1.14).
 
     The target and its options are validated **synchronously** so an unknown target or
     invalid options are rejected at submit time (400/422, matching the sibling
-    ``/export/document`` route) rather than surfacing as an async failure. The source
-    load — the DB-heavy part — happens inside the job.
+    ``/export/document`` route) rather than surfacing as an async failure. Then the request is
+    enqueued as one ``export.run`` job and its ``queued`` poll payload written; nothing runs here.
 
     Args:
         tenant_slug: The tenant slug (job scoping + status path).
         tenant_id: The authenticated tenant id (scopes the source lookup).
         request: The submitted job request.
         auth_data: The submitter's authenticated context — required for the job's
-            ``delivery_profiles`` to be delivered on completion (MFX-38.4); kept in memory only.
+            ``delivery_profiles`` to be delivered on completion (MFX-38.4). Only its identity
+            fields go into the job (:func:`job_principal`).
 
     Returns:
         The 202 acceptance payload (job id + poll path).
 
     Raises:
-        ExportError: When the target is unknown (400) or its options are invalid (422), or the
-            tenant already runs ``export_max_concurrent_jobs_per_tenant`` jobs (429, X5).
+        ExportError: When the target is unknown (400) or its options are invalid (422), the
+            tenant already runs ``export_max_concurrent_jobs_per_tenant`` jobs (429, X5), the
+            request is too large to queue (413), or it could not be stored (503).
     """
+    from .document_store import DocumentStoreError, DocumentTooLarge
+    from .job_contract import PayloadTooLargeError
+
     if request.preset is not None:
         # The route expands a preset (MFX-39.3, app.export_presets.apply_preset) before scheduling.
         raise ExportError("Apply the export preset before scheduling the job.", status_code=400)
@@ -3329,73 +3418,200 @@ async def schedule_export_job(
     else:
         resolve_emit_options(request.target, request.options)
 
-    job_id = str(uuid.uuid4())
-    # IXH-6.6: capture the submitting request's correlation id here, on the request
-    # loop — the engine loop below is a different thread whose context never saw it.
-    correlation_id = _current_export_correlation_id(job_id)
-    initial = ExportJobStatus(
-        job_id=job_id, state="queued", percent=0, correlation_id=correlation_id
-    )
     shared_active = await asyncio.to_thread(_shared_active_job_ids, tenant_slug)
-    with _jobs_lock:
-        # X5: every submit also reclaims expired artifacts, so retained bytes never wait on a
-        # download to be dropped.
-        _expire_stale_artifacts(_now_ms())
-        # The count and the insert share the lock, so two submits cannot both take the last slot.
-        refusal = _concurrency_refusal(tenant_slug, shared_active)
-        if refusal is not None:
-            raise refusal
-        _jobs[job_id] = _ExportJobRecord(
-            tenant_slug=tenant_slug,
-            tenant_id=tenant_id,
-            job_id=job_id,
-            state="queued",
-            status=initial,
-            request=request,
-            correlation_id=correlation_id,
-            auth_data=dict(auth_data) if auth_data else None,
+    refusal = _concurrency_refusal(tenant_slug, shared_active)
+    if refusal is not None:
+        raise refusal
+
+    # IXH-6.6: the submitting request's correlation id, carried to the worker in the payload.
+    correlation_id = _current_export_correlation_id("")
+    payload: Dict[str, Any] = {
+        "tenant_slug": tenant_slug,
+        "tenant_id": tenant_id,
+        "request": request.model_dump(mode="json"),
+        "correlation_id": correlation_id or None,
+        "principal": job_principal(auth_data),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        job_id = await asyncio.to_thread(_enqueue_export, tenant_id, payload)
+    except PayloadTooLargeError as exc:
+        raise ExportError(f"The export request is too large to queue: {exc}", status_code=413) from exc
+    except DocumentTooLarge as exc:
+        raise ExportError(str(exc), status_code=413) from exc
+    except DocumentStoreError as exc:
+        logger.warning("Could not store the request of an export for %s", tenant_slug, exc_info=True)
+        raise ExportError("The export request could not be stored; try again shortly.", status_code=503) from exc
+    except ValueError as exc:  # a tenant id that is not a UUID
+        raise ExportError(str(exc), status_code=400) from exc
+
+    initial = ExportJobStatus(
+        job_id=job_id, state="queued", percent=0, correlation_id=correlation_id or job_id
+    )
+    # Written before the 202 so the very first poll — on any instance — finds the job. Never
+    # overwrites: a worker may already have written a newer row.
+    try:
+        from .database import db
+
+        await asyncio.to_thread(
+            lambda: db.create_async_job(
+                job_id=job_id,
+                kind=_SHARED_JOB_KIND,
+                tenant_slug=tenant_slug,
+                state="queued",
+                status=initial.model_dump(mode="json"),
+                extra=_list_extra(request),
+            )
         )
-    # Mirror the initial 'queued' row before returning 202 so the first poll — which
-    # round-robin may route to any instance — already finds the job in the shared store.
-    await asyncio.to_thread(_mirror_export_job, job_id)
-    # Run on the engine's own loop (not the request's) so the job survives the request.
-    asyncio.run_coroutine_threadsafe(_drive_export_job(job_id), _get_engine_loop())
+    except Exception:  # noqa: BLE001 - the worker writes the row when it starts the job
+        logger.warning("Failed to write the queued row of export job %s", job_id, exc_info=True)
+    if _run_inline:
+        threading.Thread(
+            target=lambda: asyncio.run(run_export_job(job_id, payload)),
+            name=f"export-job-{job_id}",
+            daemon=True,
+        ).start()
     return ExportJobAccepted(job_id=job_id, status_path=_status_path(tenant_slug, job_id))
+
+
+async def _fetch_shared_job(tenant_slug: str, job_id: str) -> Optional[Dict[str, Any]]:
+    """The job's shared row, or ``None`` when there is none or the store cannot be read."""
+    from .database import db
+
+    try:
+        return await asyncio.to_thread(db.get_async_job, job_id, tenant_slug, _SHARED_JOB_KIND)
+    except Exception:  # noqa: BLE001 - shared store is best-effort; the caller answers 404
+        logger.warning("Failed to read export job %s from shared store", job_id, exc_info=True)
+        return None
+
+
+def _write_final_status(job_id: str, tenant_slug: str, status: ExportJobStatus) -> None:
+    """Record a final poll payload for a job no run is driving (blocking, best-effort)."""
+    try:
+        from .database import db
+
+        db.upsert_async_job(
+            job_id=job_id,
+            kind=_SHARED_JOB_KIND,
+            tenant_slug=tenant_slug,
+            state=status.state,
+            status=status.model_dump(mode="json"),
+            extra=None,
+        )
+    except Exception:  # noqa: BLE001 - the queue's own state still tells the caller
+        logger.warning("Failed to record the final state of export job %s", job_id, exc_info=True)
+
+
+def _lost_job_status(job_id: str, latest: ExportJobStatus, *, cancelled: bool, error: Optional[str]) -> ExportJobStatus:
+    """The final poll payload of a job whose worker ended without writing one.
+
+    Args:
+        job_id: The job.
+        latest: The last payload the worker mirrored.
+        cancelled: The queue says the job was cancelled (else it failed).
+        error: The queue's error for a failed job.
+
+    Returns:
+        ``canceled``, or ``failed`` with an ``EXPORT_WORKER_FAILED`` error.
+    """
+    if cancelled:
+        return ExportJobStatus(
+            job_id=job_id,
+            state="canceled",
+            percent=latest.percent,
+            events=latest.events,
+            progress=latest.progress,
+            correlation_id=latest.correlation_id,
+        )
+    detail = error or "The export's worker ended without recording a result."
+    fields = delivery_error_fields(
+        "EXPORT_WORKER_FAILED",
+        detail,
+        # The queue's error (a time or memory limit) for diagnosis; the message itself is sanitized.
+        context={"detail": detail[:500]},
+        correlation_id=latest.correlation_id or job_id,
+    )
+    return ExportJobStatus(
+        job_id=job_id,
+        state="failed",
+        percent=latest.percent,
+        events=latest.events,
+        progress=latest.progress,
+        error=ExportJobError(**fields),
+        correlation_id=latest.correlation_id,
+    )
+
+
+async def _settle_lost_job(tenant_slug: str, job_id: str, status: ExportJobStatus) -> ExportJobStatus:
+    """Give an unfinished poll payload its final state when the queue says the job is over.
+
+    A worker normally writes the final payload itself. It cannot when it was stopped (cancel,
+    time limit, a crash) or when the job was cancelled before any worker took it. The queue
+    knows: a ``cancelled`` job becomes ``canceled`` here, a ``failed`` one ``failed`` with the
+    queue's error. A queue that cannot be read leaves the payload as it is.
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The job.
+        status: The unfinished payload just read.
+
+    Returns:
+        The payload to answer with.
+    """
+    from . import job_submit
+    from .job_contract import JobState
+
+    try:
+        job = await asyncio.to_thread(job_submit.get_job, job_id)
+    except Exception:  # noqa: BLE001 - the queue is not needed to answer a poll
+        logger.debug("Could not read queue job %s", job_id, exc_info=True)
+        return status
+    if job is None or job.state in (JobState.QUEUED, JobState.RUNNING):
+        return status
+    # The worker writes its final payload before the queue records the outcome, so a second read
+    # now is never older than the queue's state.
+    row = await _fetch_shared_job(tenant_slug, job_id)
+    if row is None:
+        return status
+    latest = ExportJobStatus.model_validate(row["status"])
+    if latest.state in _SETTLED_STATES:
+        return latest
+    final = _lost_job_status(
+        job_id, latest, cancelled=job.state == JobState.CANCELLED, error=job.last_error
+    )
+    await asyncio.to_thread(_write_final_status, job_id, tenant_slug, final)
+    return final
 
 
 async def get_export_job_status(tenant_slug: str, job_id: str) -> ExportJobStatus:
     """Return the current poll payload for a job (404 when unknown for this tenant).
 
-    Fast path: this instance drives the job, so its in-memory record is authoritative and
-    freshest. Otherwise (round-robin: another instance drives it) consult the shared store so
-    the poll still resolves instead of 404-ing.
+    Reads the shared row the worker mirrors every snapshot to, so any instance answers. An
+    unfinished row whose queue job has ended (the worker was stopped, or the job was cancelled
+    while queued) is settled from the queue's outcome first.
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The job.
+
+    Returns:
+        The poll payload.
+
+    Raises:
+        HTTPException: 404 when the tenant has no such job.
     """
     with _jobs_lock:
+        # Only a process that runs the job itself (an inline test run) holds its record.
         rec = _jobs.get(job_id)
         if rec is not None and rec.tenant_slug == tenant_slug:
             return rec.status.model_copy(deep=True)
-    from .database import db
-
-    try:
-        row = await asyncio.to_thread(db.get_async_job, job_id, tenant_slug, _SHARED_JOB_KIND)
-    except Exception:  # noqa: BLE001 - shared store is best-effort; degrade to 404 below
-        logger.warning("Failed to read export job %s from shared store", job_id, exc_info=True)
-        row = None
-    if row is not None:
-        return ExportJobStatus.model_validate(row["status"])
-    raise HTTPException(status_code=404, detail="Export job not found")
-
-
-def _created_at_of_ms(created_ms: int) -> datetime:
-    """The in-memory fallback's sort timestamp as the ``created_at`` a cursor carries.
-
-    Args:
-        created_ms: A job's creation time in epoch milliseconds.
-
-    Returns:
-        The same instant, timezone-aware (UTC).
-    """
-    return datetime.fromtimestamp(created_ms / 1000.0, tz=timezone.utc)
+    row = await _fetch_shared_job(tenant_slug, job_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Export job not found")
+    status = ExportJobStatus.model_validate(row["status"])
+    if status.state not in _SETTLED_STATES:
+        status = await _settle_lost_job(tenant_slug, job_id, status)
+    return status
 
 
 async def list_export_jobs(
@@ -3411,8 +3627,7 @@ async def list_export_jobs(
 ) -> ExportJobListResponse:
     """List a tenant's export jobs from the shared store (summary rows, no event logs).
 
-    Paginated with stable newest-first ordering (IXH-6.3). Falls back to this process's
-    in-memory jobs if the shared store is unreachable (same filters/pagination applied).
+    Paginated with stable newest-first ordering (IXH-6.3).
 
     Args:
         tenant_slug: The tenant whose jobs to list.
@@ -3426,33 +3641,14 @@ async def list_export_jobs(
 
     Returns:
         The page, whether another follows, and the total when asked for.
+
+    Raises:
+        HTTPException: 503 when the shared store cannot be read (there is no other record).
     """
     from .database import db
 
-    with _jobs_lock:
-        # X5: listing reclaims expired artifacts too (see schedule_export_job).
-        _expire_stale_artifacts(_now_ms())
     page_limit = max(1, min(int(limit), 200))
     page_offset = 0 if cursor else max(0, int(offset))
-
-    def _item(st: ExportJobStatus, artifact: Any, target: Any, dry_run: Any) -> ExportJobListItem:
-        return ExportJobListItem(
-            job_id=st.job_id,
-            state=st.state,
-            percent=st.percent,
-            status_path=_status_path(tenant_slug, st.job_id),
-            artifact=artifact,
-            target=target,
-            dry_run=dry_run,
-            progress=st.progress,
-        )
-
-    def _state_matches(job_state: str) -> bool:
-        return state is None or not str(state).strip() or job_state == str(state).strip()
-
-    def _created_ms(st: ExportJobStatus) -> int:
-        return int(getattr(st, "created_at_ms", None) or getattr(st, "updated_at_ms", None) or 0)
-
     try:
         page = await asyncio.to_thread(
             lambda: db.list_async_jobs(
@@ -3467,41 +3663,27 @@ async def list_export_jobs(
                 include_total=include_total,
             )
         )
-    except Exception:  # noqa: BLE001 - shared store is best-effort; degrade to local view
-        logger.warning("Falling back to in-memory export job list for %s", tenant_slug, exc_info=True)
-        with _jobs_lock:
-            local = [
-                (r.status, r.request.artifact_label, r.request.target_label, r.request.dry_run)
-                for r in _jobs.values()
-                if r.tenant_slug == tenant_slug and _state_matches(r.status.state)
-            ]
-        local.sort(key=lambda t: (_created_ms(t[0]), t[0].job_id), reverse=True)
-        total = len(local)
-        if cursor is not None:
-            after = (cursor[0], str(cursor[1]))
-            local = [t for t in local if (_created_at_of_ms(_created_ms(t[0])), t[0].job_id) < after]
-        window = local[page_offset : page_offset + page_limit + 1]
-        slice_rows = window[:page_limit]
-        more = len(window) > page_limit
-        return ExportJobListResponse(
-            jobs=[_item(st, a, t, d) for (st, a, t, d) in slice_rows],
-            total=total if include_total else None,
-            limit=page_limit,
-            offset=page_offset,
-            has_more=more,
-            next_cursor=(
-                encode_time_id_cursor(
-                    _created_at_of_ms(_created_ms(slice_rows[-1][0])), slice_rows[-1][0].job_id
-                )
-                if more
-                else None
-            ),
-        )
+    except Exception as exc:  # noqa: BLE001 - the shared store is the only record of a job
+        logger.warning("Could not list export jobs for %s", tenant_slug, exc_info=True)
+        raise HTTPException(
+            status_code=503, detail="Export jobs cannot be listed right now; try again shortly."
+        ) from exc
     items: List[ExportJobListItem] = []
     for row in page["jobs"]:
         st = ExportJobStatus.model_validate(row["status"])
         extra = row.get("extra") or {}
-        items.append(_item(st, extra.get("artifact"), extra.get("target"), extra.get("dry_run")))
+        items.append(
+            ExportJobListItem(
+                job_id=st.job_id,
+                state=st.state,
+                percent=st.percent,
+                status_path=_status_path(tenant_slug, st.job_id),
+                artifact=extra.get("artifact"),
+                target=extra.get("target"),
+                dry_run=extra.get("dry_run"),
+                progress=st.progress,
+            )
+        )
     rows = page["jobs"]
     more = bool(page.get("has_more")) and bool(rows)
     counted = page.get("total")
@@ -3516,46 +3698,182 @@ async def list_export_jobs(
 
 
 async def cancel_export_job(tenant_slug: str, job_id: str) -> None:
-    """Request cancellation of a job; a no-op when it is already terminal.
+    """Cancel an export: at once when it is still queued, at its next stage when it runs.
 
-    Sets the shared cancel flag so the driving instance (possibly a different process) honours
-    it at its next stage boundary — an in-flight blocking stage (source load / emit) finishes
-    its thread first, then the job finalizes to ``canceled`` without further progress or result.
-    If this instance owns the job, the flag is also set locally for the immediate next boundary.
+    Sets the cancel flag on the job's shared row (the running job reads it at each stage
+    boundary and ends ``canceled``) and asks the queue to cancel the job: a job no worker has
+    taken yet is cancelled there at once and its poll payload settled here; a running one is
+    stopped by its worker. A job already in a terminal state is left unchanged.
+
+    Args:
+        tenant_slug: The job's tenant.
+        job_id: The job.
+
+    Raises:
+        HTTPException: 404 when the tenant has no such job.
+    """
+    from . import job_submit
+    from .database import db
+    from .job_contract import JobState
+
+    try:
+        matched = await asyncio.to_thread(
+            db.request_async_job_cancel, job_id, tenant_slug, _SHARED_JOB_KIND
+        )
+    except Exception:  # noqa: BLE001 - shared store is best-effort
+        logger.warning("Failed to set shared cancel flag for export job %s", job_id, exc_info=True)
+        matched = False
+    with _jobs_lock:
+        # Only a process that runs the job itself (an inline test run) holds its record.
+        rec = _jobs.get(job_id)
+        owned = rec is not None and rec.tenant_slug == tenant_slug
+        if owned and rec.state not in _TERMINAL_STATES:
+            rec.cancel_requested = True
+    if not matched and not owned:
+        raise HTTPException(status_code=404, detail="Export job not found")
+    if owned:
+        return
+    try:
+        job = await asyncio.to_thread(job_submit.cancel_job, job_id)
+    except Exception:  # noqa: BLE001 - the flag above still stops a running export
+        logger.warning("Failed to cancel queue job %s", job_id, exc_info=True)
+        return
+    if job is not None and job.state == JobState.CANCELLED:
+        row = await _fetch_shared_job(tenant_slug, job_id)
+        if row is not None and str(row["state"]) not in _SETTLED_STATES:
+            latest = ExportJobStatus.model_validate(row["status"])
+            final = _lost_job_status(job_id, latest, cancelled=True, error=None)
+            await asyncio.to_thread(_write_final_status, job_id, tenant_slug, final)
+
+
+# ===========================================================================
+# The worker side: run one ``export.run`` job (JOB-1.14, #7997)
+# ===========================================================================
+
+
+def _payload_request(payload: Dict[str, Any]) -> ExportJobStartRequest:
+    """The job's request: inline in the payload, or read back from the document store.
+
+    Raises:
+        JobDocumentMissingError: The stored request is gone.
+        ValueError: The request does not validate (a pydantic ``ValidationError``).
+    """
+    from . import job_submit
+
+    raw = payload.get("request")
+    if raw is None:
+        raw = json.loads(job_submit.load_job_document(payload.get("request_document") or {}))
+    return ExportJobStartRequest.model_validate(raw)
+
+
+def _created_at(payload: Dict[str, Any]) -> datetime:
+    """When the job was submitted, from the payload (now, for a payload without one)."""
+    raw = payload.get("created_at")
+    try:
+        value = datetime.fromisoformat(str(raw)) if raw else None
+    except ValueError:
+        value = None
+    return value or datetime.now(timezone.utc)
+
+
+def _finished_outcome(job_id: str, tenant_slug: str) -> Dict[str, Any]:
+    """The handler's return for a finished job: its state, and its artifact's ``result_ref``."""
+    with _jobs_lock:
+        rec = _jobs.get(job_id)
+        state = rec.state if rec is not None else "failed"
+        ref = rec.artifact_ref if rec is not None else None
+    outcome: Dict[str, Any] = {"state": state}
+    if state == "completed" and ref:
+        outcome["result_ref"] = ref
+    return outcome
+
+
+async def run_export_job(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Run one queued export to its end. The body of the ``export.run`` job handler.
+
+    Safe to run twice (see :mod:`app.export_jobs`):
+
+    * a job whose shared row already says ``completed`` is not run again; only the deliveries it
+      was submitted with that have no attempt yet are made (:func:`_deliver_completed_job`);
+    * a job that already ended ``failed`` or ``canceled`` is not run again;
+    * a job an earlier run left half-done (``running``) is run again from the start: the artifact
+      is stored under the job id (an upsert), the export history row is written once per job,
+      and deliveries only start once the job is ``completed``.
+
+    Args:
+        job_id: The export job id (the queue job's id).
+        payload: The job payload (see :mod:`app.export_jobs`).
+
+    Returns:
+        ``{"state": ...}`` — plus ``result_ref`` (the stored artifact) for a completed real export,
+        and ``replayed: True`` when the job had already ended and nothing was emitted.
     """
     from .database import db
 
-    matched = await asyncio.to_thread(
-        db.request_async_job_cancel, job_id, tenant_slug, _SHARED_JOB_KIND
+    tenant_slug = str(payload.get("tenant_slug") or "")
+    tenant_id = str(payload.get("tenant_id") or "")
+    correlation_id = str(payload.get("correlation_id") or "") or job_id
+    row = await asyncio.to_thread(db.get_async_job, job_id, tenant_slug, _SHARED_JOB_KIND)
+    earlier = str(row["state"]) if row else ""
+
+    try:
+        request = await asyncio.to_thread(_payload_request, payload)
+    except Exception as exc:  # noqa: BLE001 - no request, no export
+        logger.warning("export job %s has no readable request: %s", job_id, exc)
+        fields = delivery_error_fields(
+            "EXPORT_REQUEST_UNREADABLE", str(exc), context=None, correlation_id=correlation_id
+        )
+        await asyncio.to_thread(
+            _write_final_status,
+            job_id,
+            tenant_slug,
+            ExportJobStatus(
+                job_id=job_id,
+                state="failed",
+                percent=0,
+                error=ExportJobError(**fields),
+                correlation_id=correlation_id,
+            ),
+        )
+        return {"state": "failed"}
+
+    previous = ExportJobStatus.model_validate(row["status"]) if row and earlier in _SETTLED_STATES else None
+    status = previous or ExportJobStatus(
+        job_id=job_id, state="queued", percent=0, correlation_id=correlation_id
     )
-    owned = False
+    record = _ExportJobRecord(
+        tenant_slug=tenant_slug,
+        tenant_id=tenant_id,
+        job_id=job_id,
+        state=status.state,
+        status=status,
+        request=request,
+        # A cancel that arrived while the job was queued.
+        cancel_requested=bool(row and row.get("cancel_requested")),
+        event_seq=len(status.events),
+        correlation_id=correlation_id,
+        auth_data=payload.get("principal") or None,
+        created_at=_created_at(payload),
+        # A finished job's history row was written when it finished.
+        ledger_recorded=previous is not None,
+    )
+    if previous is not None:
+        record.artifact_ref = export_artifact_ref(tenant_slug, job_id) if (
+            previous.state == "completed" and previous.result is not None and not previous.result.dry_run
+        ) else None
     with _jobs_lock:
-        rec = _jobs.get(job_id)
-        if rec is not None and rec.tenant_slug == tenant_slug:
-            owned = True
-            if rec.state not in _TERMINAL_STATES:
-                rec.cancel_requested = True
-    if not matched and not owned:
-        raise HTTPException(status_code=404, detail="Export job not found")
-
-
-def get_export_job_emit_result(tenant_slug: str, job_id: str) -> Optional[EmitResult]:
-    """The retained raw emit result for a completed job, for the delivery routes (MFX-4.x).
-
-    Returns ``None`` while the job is running, after a failure/cancel, for a dry-run, once
-    the retention window has elapsed (MFX-4.3) — in which case the expired bytes are dropped —
-    or for a multi-target job (MFX-39.1), which retains its combined bundle instead.
-
-    Raises:
-        HTTPException: 404 when the job is unknown for this tenant.
-    """
-    with _jobs_lock:
-        rec = _get_record_locked(tenant_slug, job_id)
-        exp = rec.artifact_expires_at_ms
-        if exp is not None and rec.emit_result is not None and _now_ms() >= exp:
-            rec.emit_result = None
-        emit_result = rec.emit_result
-        return None if emit_result is None else emit_result.model_copy(deep=True)
+        _jobs[job_id] = record
+    try:
+        if previous is not None:
+            await _deliver_completed_job(job_id)
+            outcome = _finished_outcome(job_id, tenant_slug)
+            outcome["replayed"] = True
+            return outcome
+        await _drive_export_job(job_id)
+        return _finished_outcome(job_id, tenant_slug)
+    finally:
+        with _jobs_lock:
+            _jobs.pop(job_id, None)
 
 
 def _download_filename(path: str) -> str:
@@ -3591,26 +3909,8 @@ def _materialize_download_artifact(
     )
 
 
-def _artifact_from_local_emit(
-    emit_result: "EmitResult",
-    *,
-    target_format: str,
-    bundle_provenance: Optional[Dict[str, Any]],
-) -> ExportDownloadArtifact:
-    """Materialize from the owner fast path and attach a content hash."""
-    from .export_artifact_store import body_as_bytes, content_sha256_hex
-
-    artifact = _materialize_download_artifact(
-        emit_result,
-        target_format=target_format,
-        bundle_provenance=bundle_provenance,
-    )
-    artifact.content_sha256 = content_sha256_hex(body_as_bytes(artifact.body))
-    return artifact
-
-
 def _resolve_download_from_shared_store(tenant_slug: str, job_id: str) -> ExportDownloadArtifact:
-    """Serve a download from the shared artifact store + async_job status (non-owner path)."""
+    """Serve a download from the shared artifact store + the job's ``async_job`` status."""
     from .database import db
     from .export_artifact_store import (
         ExportArtifactExpired,
@@ -3689,18 +3989,17 @@ def _resolve_download_from_shared_store(tenant_slug: str, job_id: str) -> Export
 def resolve_export_download(tenant_slug: str, job_id: str) -> ExportDownloadArtifact:
     """Materialize a completed export job's artifact for download (MFX-4.1 / MFX-4.2 / IXH-6.1).
 
-    Serves the artifact the poller was pointed at via ``result.download_path``:
-
-    * **Owner fast path** — retained :class:`~app.emitter.EmitResult` on this process's
-      ``_jobs`` record (no re-emit).
-    * **Shared store** — when this instance does not own the job (round-robin), load the
-      delivery payload from ``apiome.export_job_artifact`` (IXH-6.1).
+    Serves the artifact the poller was pointed at via ``result.download_path``, from the shared
+    artifact store (``apiome.export_job_artifact`` and, for a large one, object storage): the
+    worker that ran the job stored it there, and no process keeps a copy in memory (JOB-1.14).
 
     Delivery shape:
 
     * a **single-file** export is served inline (MFX-4.1);
     * a **multi-file** export is served as a zip bundle (MFX-4.2);
-    * a **multi-target** export is served as its combined zip bundle (MFX-39.1).
+    * a **multi-target** or **batch** export is served as its combined zip bundle (MFX-39.1/39.2).
+
+    Blocks on the database: call it from a worker thread.
 
     Args:
         tenant_slug: The tenant slug the job was submitted under (scopes the lookup).
@@ -3714,54 +4013,6 @@ def resolve_export_download(tenant_slug: str, job_id: str) -> ExportDownloadArti
             downloadable artifact (not completed, or a dry-run that emitted nothing); 410 when
             the artifact was emitted but its retention window has since elapsed (MFX-4.3).
     """
-    with _jobs_lock:
-        # Sweep the local store first so expired bytes are reclaimed even for jobs no one polls.
-        now_ms = _now_ms()
-        _expire_stale_artifacts(now_ms)
-        rec = _jobs.get(job_id)
-        if rec is not None and rec.tenant_slug == tenant_slug:
-            state = rec.state
-            request_dry_run = rec.request.dry_run
-            emit_result = rec.emit_result
-            retained_download = rec.retained_download
-            artifact_expired = (
-                rec.artifact_expires_at_ms is not None and now_ms >= rec.artifact_expires_at_ms
-            )
-            result_target = rec.status.result.target if rec.status.result else None
-            bundle_provenance = rec.bundle_provenance
-        else:
-            rec = None
-
-    if rec is not None:
-        if state == "completed" and not request_dry_run and artifact_expired:
-            raise HTTPException(
-                status_code=410,
-                detail="This export artifact has expired and is no longer available for "
-                "download; resubmit the export job to regenerate it.",
-            )
-
-        if state != "completed":
-            raise HTTPException(
-                status_code=409,
-                detail=f"Export job is not downloadable in state {state!r}; "
-                "no artifact has been emitted.",
-            )
-        if retained_download is not None and not request_dry_run:
-            # A multi-target job (MFX-39.1) retains its already-packaged combined bundle.
-            return dataclasses.replace(retained_download)
-        if request_dry_run or emit_result is None or not emit_result.files:
-            raise HTTPException(
-                status_code=409,
-                detail="This export job produced no artifact to download (dry-run).",
-            )
-
-        return _artifact_from_local_emit(
-            emit_result,
-            target_format=result_target or "export",
-            bundle_provenance=bundle_provenance,
-        )
-
-    # Non-owning instance (or job already dropped from local memory): shared store.
     return _resolve_download_from_shared_store(tenant_slug, job_id)
 
 

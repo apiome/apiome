@@ -166,7 +166,7 @@ async def _job_files(tenant_slug: str, job_id: str, target_format: str) -> Dict[
             status_code=409,
             detail="That export job is not a completed export of this target; generate it again.",
         )
-    download = resolve_export_download(tenant_slug, job_id)
+    download = await asyncio.to_thread(resolve_export_download, tenant_slug, job_id)
     try:
         return files_from_download_body(download.filename, download.body)
     except ToolCheckArtifactError as exc:

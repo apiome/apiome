@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.962.0] - 2026-12-11
+
+### Changed
+- **Export jobs run in the worker (JOB-1.14, #7997; closes #7547).** OpenAPI 1.777.0.
+  - `POST /v1/export/{tenant}/jobs` (and the MCP export tool and auto-export, through `schedule_export_job`)
+    validates the request, enqueues one `export.run` job (`app.export_jobs`) and writes the `queued` poll payload;
+    the worker runs it in a child process, at most `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` (2) at once, stopped at
+    `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` plus 600 s. The API keeps no export record or artifact in memory: the
+    engine's own event loop, the retained `EmitResult` / bundle, the in-memory expiry sweep,
+    `get_export_job_emit_result` and the in-memory list fallback are gone. Downloads, git / object-storage /
+    webhook deliveries, tool checks and the MCP inline text all read the shared artifact store.
+  - The routes follow the job API (JOB-1.7): the submit waits briefly and answers `200` with the status when the
+    job finished, else `202` with `Location: /v1/jobs/{id}` and `Retry-After`; a status read carries `ETag`
+    (`304` on `If-None-Match`) and, while unfinished, `Retry-After`. `/v1/jobs/{id}` cancels an export through the
+    export's own cancel.
+  - The job's `result_ref` names the stored artifact (the runner now records a handler's `result_ref`).
+  - Safe to run twice: a completed job is not emitted again and a delivery profile with an event or attempt for
+    the job is not delivered again; a job left `running` by a stopped worker runs again from the start.
+  - A poll settles a job whose worker ended without writing a result: `canceled`, or `failed` with the new
+    `EXPORT_WORKER_FAILED`. A request that can no longer be read fails with `EXPORT_REQUEST_UNREADABLE`.
+  - The concurrency cap (`APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT`) counts the shared store only.
+    `GET /v1/export/{tenant}/jobs` answers `503` when the shared store cannot be read (no in-memory fallback).
+
 ## [1.961.0] - 2026-12-10
 
 ### Fixed

@@ -37,7 +37,7 @@ import inspect
 import re
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Union
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple, Union
 
 from .job_contract import MAX_RESULT_BYTES, JobKind, encode_bounded
 
@@ -53,6 +53,8 @@ __all__ = [
     "ON_LIMIT_FAIL",
     "ON_LIMIT_RETRY",
     "default_registry",
+    "RESULT_REF_KEY",
+    "job_outcome",
     "job_result",
     "resolve_handler",
     "scheduled_handlers",
@@ -304,6 +306,32 @@ def job_result(value: Any) -> Optional[Dict[str, Any]]:
     return result
 
 
+#: The key a handler's returned dict may carry to name a large outcome kept in object storage.
+RESULT_REF_KEY = "result_ref"
+
+
+def job_outcome(value: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """What a handler returned, split into the job's small JSON result and its ``result_ref``.
+
+    A handler whose outcome is too large for the job row (an export's artifact) stores it in object
+    storage and returns the reference under :data:`RESULT_REF_KEY`; the runner records it on the
+    job, where ``GET /v1/jobs/{id}`` shows it as ``result_ref``.
+
+    Args:
+        value: What the handler returned (see :func:`job_result`).
+
+    Returns:
+        ``(result, result_ref)``: the result without the reference, and the reference when it was
+        a non-empty string (``None`` otherwise).
+    """
+    ref: Optional[str] = None
+    if isinstance(value, Mapping) and RESULT_REF_KEY in value:
+        raw = value.get(RESULT_REF_KEY)
+        ref = str(raw) if isinstance(raw, str) and raw.strip() else None
+        value = {key: item for key, item in value.items() if key != RESULT_REF_KEY}
+    return job_result(value), ref
+
+
 def _scheduled_call(job: Any) -> Callable[[JobContext], Any]:
     """Wrap a scheduled job's ``handler(db)`` as a ``handler(context)``, plain or ``async`` alike."""
     if job.is_async:
@@ -346,10 +374,12 @@ def default_registry() -> HandlerRegistry:
     """Every handler this release has.
 
     The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
-    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`). Export, lint,
-    conversion and the rest register here as each engine moves.
+    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`) and export
+    (:mod:`app.export_jobs`, JOB-1.14). Lint, conversion and the rest register here as each
+    engine moves.
     """
+    from .export_jobs import export_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .spec_import_jobs import import_handlers
 
-    return HandlerRegistry([*scheduled_handlers(SCHEDULED_JOBS), *import_handlers()])
+    return HandlerRegistry([*scheduled_handlers(SCHEDULED_JOBS), *import_handlers(), *export_handlers()])
