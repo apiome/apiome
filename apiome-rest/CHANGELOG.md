@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.962.0] - 2026-12-11
+## [1.963.0] - 2026-12-12
 
 ### Changed
-- **The synchronous catalog imports run in the worker (JOB-1.13, #7996).** OpenAPI 1.776.2 (no route changed).
+- **The synchronous catalog imports run in the worker (JOB-1.13, #7996).** OpenAPI 1.776.3 (no route changed).
   Catalog re-upload, catalog refresh (dry run and apply), connector sync, Backstage migration, OpenAPI
   upgrade / overlay / lint-fix versions and schema registry registrations no longer run the import pipeline in
   the calling process. `app.catalog_import_jobs.run_catalog_import` stashes the document, submits one
@@ -19,9 +19,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - On timeout, the job is read again after the cancel. A running job is given one heartbeat plus the child's
     kill grace to stop. A job that ended other than `cancelled` hands back its real status. A stopped
     running import warns that part of it may be written, and one still running names its job.
-  - A handler may return `{"result_ref": …}` for a result over the row limit: the runner records it as the
-    job's `result_ref` (`job_handlers.split_result_ref`); `job_submit.stash_job_result` / `load_job_result`
-    write and read it. `import.catalog` uses it for an import status over 64 KiB.
+  - A handler may also store a result over the row limit itself and return `{"result_ref": …}`: `job_outcome`
+    keeps that reference as it is (`job_handlers.split_result_ref`). `import.catalog` does, so a refresh dry run
+    of no tenant files its status and model under `platform` instead of dropping them.
+
+## [1.962.0] - 2026-12-12
+
+### Changed
+- **SDK publish and regeneration run in the worker (JOB-1.17, #8000).** OpenAPI 1.776.2.
+  - **`POST /v1/projects/{tenant}/{project}/sdk-publish` submits an `sdk.publish` job.** The request still answers
+    its own refusals at once (permission, project, unknown or unpublished revision, ecosystem, package name,
+    version line, credential: `preflight`), then waits briefly as the job API says: `200` with the run when the job
+    finished in the wait, else `202` `SdkPublishAccepted` (`jobId`, `runId`, `jobUrl`, `runUrl`) with `Location`
+    and `Retry-After`. A refusal the worker finds (no free version, nothing to package) answers with its status
+    when it finished in the wait. Cancel with `POST /v1/jobs/{id}/cancel` (needs `versions:publish`); a started
+    publish runs to an outcome. The audit row is written by the worker when the run ends.
+  - **A retried publish never claims or uploads twice.** The run's id is derived from the job's
+    (`publish_run_id`; `insert_sdk_publish_run(run_id=…)`). A second run of a job whose run ended returns it
+    (`replayed`); one whose run was still `in_progress` marks it `failed` with `sdk-publish-interrupted` instead
+    of uploading again.
+  - **SDK regeneration is the scheduled job `sweep.sdk_regen`** (every `APIOME_SDK_REGEN_INTERVAL`, 30 s), run
+    by the job runner; the `sdk_regen` worker loop is gone. The sweep itself is unchanged.
+  - **Results over the job row's limit go to object storage.** The runner stores a result over 64 KiB in the
+    document store and keeps `result_ref` (`job_outcome`, `stash_job_result`, `load_job_result`).
 
 ## [1.961.0] - 2026-12-10
 

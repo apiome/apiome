@@ -17,7 +17,7 @@ from app import catalog_import_jobs as cij
 from app import job_submit
 from app.import_source_pipeline import ImportRunArtifacts, build_job_error, run_adapter_import_job
 from app.job_contract import MAX_RESULT_BYTES, JobState
-from app.job_handlers import MODE_PROCESS, ON_LIMIT_FAIL, NonRetryableJobError, default_registry, split_result_ref
+from app.job_handlers import MODE_PROCESS, ON_LIMIT_FAIL, NonRetryableJobError, default_registry
 from app.models import SpecImportJobResult, SpecImportJobStatus
 
 _TENANT = "550e8400-e29b-41d4-a716-446655440000"
@@ -127,7 +127,7 @@ def test_a_result_over_the_row_limit_goes_to_object_storage(monkeypatch):
     job = _only_job()
     assert job.state is JobState.SUCCEEDED
     assert job.result == {"state": "completed"}
-    assert job.result_ref and job.result_ref.startswith(job_submit.RESULT_REF_PREFIX + _TENANT + "/")
+    assert job.result_ref and job.result_ref.startswith(_TENANT + "/")
     # The caller reads the full status back from the store.
     assert final.state == "completed" and final.result.version_record_id == "rev-2"
     assert final.summary == {"notes": "x" * (MAX_RESULT_BYTES + 1)}
@@ -136,8 +136,7 @@ def test_a_result_over_the_row_limit_goes_to_object_storage(monkeypatch):
 def test_a_small_result_stays_in_the_row(pipeline):
     cij.run_catalog_import("openapi", _payload())
     job = _only_job()
-    kept, ref = split_result_ref(job.result)
-    assert ref is None and job.result_ref is None and kept["status"]["state"] == "completed"
+    assert job.result_ref is None and job.result["status"]["state"] == "completed"
 
 
 # -------------------------------------------------------------------------------------------------

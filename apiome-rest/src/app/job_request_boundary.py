@@ -63,11 +63,26 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
             "_run_inprocess_adapter_job",
         }
     ),
+    # SDK publish (JOB-1.17, #8000): build a package archive from a revision's model...
+    "sdk_distribution": frozenset({"build_distribution"}),
+    "sdk_publish_pipeline": frozenset({"build_release_distribution"}),
+    # ...and upload it to a registry.
+    "sdk_registry_client": frozenset({"publish_distribution"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
 WORKER_MODULES: FrozenSet[str] = frozenset(
-    {"catalog_import_jobs", "import_source_pipeline", "spec_import_engine", "spec_import_jobs"}
+    {
+        "catalog_import_jobs",
+        "import_source_pipeline",
+        "spec_import_engine",
+        "spec_import_jobs",
+        "sdk_distribution",
+        "sdk_publish_pipeline",
+        "sdk_registry_client",
+        "sdk_publish_jobs",
+        "sdk_regen_worker",
+    }
 )
 
 #: ``(module, entry point)`` pairs a request may run, each with its bound.
@@ -90,11 +105,14 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
     ),
 }
 
-#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. Empty since
-#: JOB-1.13 (#7996): the synchronous catalog imports (re-upload, refresh, connector sync, migration,
-#: OpenAPI upgrade, schema registry) submit an ``import.catalog`` job (:mod:`app.catalog_import_jobs`).
-#: A later family that cannot move in one pull request lists its pairs here until it does.
-PENDING_MOVES: Dict[Tuple[str, str], str] = {}
+#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. The
+#: synchronous catalog imports (re-upload, refresh, connector sync, migration, OpenAPI upgrade,
+#: schema registry) left this list in JOB-1.13 (#7996): they submit an ``import.catalog`` job
+#: (:mod:`app.catalog_import_jobs`). SDK git delivery builds the same package a publish does and
+#: moves as ``sdk.git_delivery`` with the delivery runs.
+PENDING_MOVES: Dict[Tuple[str, str], str] = {
+    ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
+}
 
 #: ``BackgroundTasks.add_task`` calls per module that still run after the response in the API
 #: process. No module may add one and no count may grow; they move with the notification family

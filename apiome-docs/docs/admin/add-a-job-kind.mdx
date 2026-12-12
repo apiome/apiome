@@ -147,7 +147,7 @@ that table in the same pull request.
 The worker runs handlers and the scheduler enqueues periodic work; the API process (role `api`)
 runs neither (see [Process roles](./operating-apiome.mdx#process-roles)). `app.main` starts no
 background work of its own: its startup calls `start_background_tasks()` (`app/background_tasks.py`),
-which starts what the process's role owns — for a worker the five queue loops
+which starts what the process's role owns — for a worker the four queue loops
 (`app/worker_loops.py`) and the job runner (`app/job_runner.py`), for a scheduler the scheduler
 loop (`app/job_scheduler.py`). `tests/test_process_role.py` fails when `app.main` defines a sweep
 or creates a task. Don't add a loop for new work: define a job kind, and a `ScheduledJob` if it is
@@ -177,8 +177,11 @@ def deliver(context: JobContext) -> dict:
 
 - **The context** has the job's `job_id`, `kind`, `tenant_id`, `attempt`, `payload` and
   `payload_version`, and `db`: a database handle for this run.
-- **Return** a count, a small dict or nothing. It becomes the job's result (64 KiB at most). Put
-  larger output in object storage and return its reference.
+- **Return** a count, a dict or nothing. It becomes the job's result. A dict over 64 KiB is
+  written to object storage by the runner, and the job keeps `result_ref` instead of `result`;
+  read it back with `app.job_submit.load_job_result` (a job with no tenant has nowhere to store it,
+  so keep its result small). Put files and archives in object storage yourself and return their
+  reference.
 - **Raise** to fail the attempt. The runner retries it after the kind's back-off until its
   attempts are used. Raise `NonRetryableJobError` for an error another attempt cannot fix: a
   payload that does not validate, a resource that was deleted, a receiver that refused the request
@@ -272,7 +275,10 @@ async def start_export(
 - **`respond_after_wait`** waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (or the caller's
   `Prefer: wait=N`, capped), reading the job row from a worker thread. A finished job answers `200`
   with what `finished` returns; anything else answers `202` with `accepted`,
-  `Location: /v1/jobs/{id}` and `Retry-After`.
+  `Location: /v1/jobs/{id}` and `Retry-After`. Pass `by_alias=True` when your models use camelCase
+  serialization aliases, so both bodies keep their wire names. `finished` may raise an
+  `HTTPException`: `POST …/sdk-publish` does, to answer a refusal the worker found with the status
+  the request would have answered.
 - **Your own status read** stays, with the same body. Return it through `conditional_response`
   (with `status_read_responses()` on the route) so it carries an `ETag`, answers `304` while
   unchanged and sends `Retry-After` until the work is over.
@@ -297,7 +303,10 @@ does no harm:
 - **Write results under a key derived from the job** (`exports/<job id>.zip`), so a second run
   overwrites rather than duplicates.
 - **Check before you act.** Look up whether the work is already done — the run is already
-  `delivered`, the pull request is already open — and finish without repeating it.
+  `delivered`, the pull request is already open — and finish without repeating it. `sdk.publish`
+  derives its run's id from the job id (`publish_run_id`), so a second run finds the run the first
+  one wrote: it returns a finished run as it is, and fails one cut off mid-upload instead of
+  uploading again.
 - **For external systems, send an idempotency key the receiver understands** — the job's
   idempotency key, or `<job id>:<step>` — in a header such as `Idempotency-Key`, or as the commit
   message or branch name a Git provider can find again. Record what you sent before you send it,

@@ -61,7 +61,7 @@ from .job_contract import (
     PayloadTooLargeError,
     encode_bounded,
 )
-from .job_handlers import ON_LIMIT_FAIL, RESULT_REF_KEY, JobHandler, NonRetryableJobError, split_result_ref
+from .job_handlers import ON_LIMIT_FAIL, RESULT_REF_KEY, JobHandler, NonRetryableJobError, job_outcome
 
 __all__ = [
     "IMPORT_CATALOG",
@@ -222,7 +222,7 @@ def _play_worker(job: Job) -> None:
         except Exception as exc:  # noqa: BLE001 - recorded on the job, as the runner does
             queue.fail(claimed, exc, retryable=False)
         else:
-            kept, ref = split_result_ref(result)
+            kept, ref = job_outcome(result, claimed.job.tenant_id)
             queue.complete(claimed, kept, ref)
 
 
@@ -267,7 +267,10 @@ def _status_of(job: Job, label: str, artifacts: Any, adapter_key: str) -> Any:
     if job.state is JobState.FAILED:
         return _failed(label, f"The import job failed: {job.last_error or 'no reason was recorded'}.")
     try:
-        result = load_job_result(job) or {}
+        if job.result_ref:
+            result = load_job_result(job.result_ref)
+        else:
+            result = dict(job.result or {})
         status = SpecImportJobStatus.model_validate(result["status"])
     except (JobDocumentMissingError, KeyError, ValueError) as exc:
         return _failed(label, f"The import job's result could not be read: {exc}")
