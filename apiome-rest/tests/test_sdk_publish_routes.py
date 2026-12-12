@@ -114,15 +114,58 @@ class _Source:
     source_format = "openapi-3.1"
 
 
+#: The revision's core row, as the request-side check reads it.
+_REVISION_ROW = {"id": _REVISION, "project_id": _PROJECT, "published": True, "version_id": "1.4.2"}
+
+
 def _publishable():
-    """Patch the source loader and the revision lookup so a publish can proceed."""
+    """Patch the request's checks and the worker's source loader so a publish can proceed.
+
+    Returns:
+        The patches: the revision resolver and lookup, the pre-flight, the worker's source loader,
+        and the worker's run lookup (no run yet).
+    """
     return (
-        patch("app.sdk_publish_routes.load_export_source", return_value=_Source()),
-        patch(
-            "app.sdk_publish_routes.db.get_version_core",
-            return_value={"id": _REVISION, "published": True},
-        ),
+        patch("app.sdk_publish_routes.resolve_revision_id", return_value=_REVISION),
+        patch("app.sdk_publish_routes.db.get_version_core", return_value=dict(_REVISION_ROW)),
+        patch("app.sdk_publish_routes.preflight", return_value="npm"),
+        patch("app.export_source.load_export_source", return_value=_Source()),
+        patch("app.sdk_publish_jobs.db.get_sdk_publish_run", return_value=None),
     )
+
+
+@pytest.fixture
+def inline_worker(monkeypatch):
+    """Run each submitted ``sdk.publish`` job at once, as a worker would, before the route waits.
+
+    The route submits to the in-memory queue (``conftest``); this claims the job, runs the real
+    handler and records its outcome the way the runner does, so the route's wait finds it done.
+    """
+    from app import job_submit
+    from app.job_handlers import JobContext, job_outcome
+    from app.sdk_publish_jobs import SDK_PUBLISH, run_sdk_publish_job
+
+    real_submit = job_submit.submit_job
+
+    def submit(kind, payload, **kwargs):
+        job = real_submit(kind, payload, **kwargs)
+        queue = job_submit.job_queue()
+        (claimed,) = queue.claim("worker-1", [SDK_PUBLISH], limit=1)
+        context = JobContext(
+            job_id=job.id, kind=job.kind, tenant_id=job.tenant_id, attempt=1, payload=dict(job.payload)
+        )
+        result, result_ref = job_outcome(run_sdk_publish_job(context), job.tenant_id)
+        queue.complete(claimed, result, result_ref)
+        return job
+
+    monkeypatch.setattr(job_submit, "submit_job", submit)
+
+
+def _queued_jobs():
+    """Every job in the test's queue."""
+    from app import job_submit
+
+    return job_submit.job_queue().list_jobs(tenant_id=_MOCK_AUTH["tenant_id"], limit=50)
 
 
 # ============================================================================
@@ -265,36 +308,66 @@ def test_clearing_an_unknown_ecosystem_is_422():
 # ============================================================================
 # Publishing
 # ============================================================================
-def test_publishing_requires_versions_publish():
-    source, revision = _publishable()
+_ASYNC = {"Prefer": "respond-async"}
+
+
+def test_publishing_requires_versions_publish_and_answers_202_with_the_job():
+    patches = _publishable()
     with patch("app.sdk_publish_routes.enforce_permission") as guard, _project_lookup(), \
-        source, revision, patch(
-            "app.sdk_publish_routes.publish", return_value=_outcome()
-        ), patch("app.sdk_publish_routes.db.write_access_audit"):
-        response = client.post(_PUBLISH, json={"ecosystem": "npm"})
-    assert response.status_code == 200
+        patches[0], patches[1], patches[2]:
+        response = client.post(_PUBLISH, json={"ecosystem": "npm"}, headers=_ASYNC)
+    assert response.status_code == 202
     assert guard.call_args.args[2:] == (Resource.VERSIONS, Action.PUBLISH)
+    body = response.json()
+    from app.sdk_publish_jobs import publish_run_id
+
+    assert body["runId"] == publish_run_id(body["jobId"])
+    assert body["state"] == "queued"
+    assert body["jobUrl"] == f"/v1/jobs/{body['jobId']}"
+    assert body["runUrl"] == f"{_RUNS}/{body['runId']}"
+    assert response.headers["Location"] == body["jobUrl"]
+    assert int(response.headers["Retry-After"]) >= 1
+
+
+def test_the_request_builds_and_uploads_nothing():
+    """JOB-1.17: the request only checks and submits; the archive is built in the worker."""
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patches[2], patch("app.sdk_publish_jobs.publish") as run, patch(
+            "app.export_source.load_export_source"
+        ) as load:
+        response = client.post(_PUBLISH, json={"ecosystem": "npm"}, headers=_ASYNC)
+    assert response.status_code == 202
+    run.assert_not_called()
+    load.assert_not_called()
+    (job,) = _queued_jobs()
+    assert job.kind == "sdk.publish"
+    assert job.tenant_id == _MOCK_AUTH["tenant_id"]
 
 
 def test_a_publish_defaults_to_a_dry_run():
     """Uploading to a public registry is irreversible, so it is never the default."""
-    source, revision = _publishable()
-    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), source, \
-        revision, patch(
-            "app.sdk_publish_routes.publish", return_value=_outcome()
-        ) as run, patch("app.sdk_publish_routes.db.write_access_audit"):
-        client.post(_PUBLISH, json={"ecosystem": "npm"})
-    assert run.call_args.kwargs["dry_run"] is True
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patches[2]:
+        client.post(_PUBLISH, json={"ecosystem": "npm"}, headers=_ASYNC)
+    (job,) = _queued_jobs()
+    assert job.payload["dry_run"] is True
+    assert job.payload["version_record_id"] == _REVISION
+    assert job.payload["version_line"] == "1.4.2"
+    assert job.payload["project_slug"] == "widgets"
+    assert job.payload["actor_id"] == _MOCK_AUTH["user_id"]
 
 
-def test_publishing_for_real_is_the_deliberate_choice():
-    source, revision = _publishable()
-    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), source, \
-        revision, patch(
-            "app.sdk_publish_routes.publish",
+def test_publishing_for_real_is_the_deliberate_choice(inline_worker):
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patches[2], patches[3], patches[4], patch(
+            "app.sdk_publish_jobs.publish",
             return_value=_outcome(status=RUN_STATUS_PUBLISHED, dry_run=False),
-        ) as run, patch("app.sdk_publish_routes.db.write_access_audit") as audit:
+        ) as run, patch("app.sdk_publish_jobs.db.write_access_audit") as audit:
         response = client.post(_PUBLISH, json={"ecosystem": "npm", "dryRun": False})
+    assert response.status_code == 200
     assert run.call_args.kwargs["dry_run"] is False
     body = response.json()
     assert body["status"] == "published"
@@ -303,22 +376,50 @@ def test_publishing_for_real_is_the_deliberate_choice():
     assert body["regenCounter"] == 3
     assert audit.call_args.kwargs["action"] == "sdk.package_publish"
     assert audit.call_args.kwargs["detail"]["packageName"] == "@acme/widgets-sdk"
+    assert audit.call_args.kwargs["actor_id"] == _MOCK_AUTH["user_id"]
+
+
+def test_the_worker_pins_the_run_id_to_the_job(inline_worker):
+    from app.sdk_publish_jobs import publish_run_id
+
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patches[2], patches[3], patches[4], patch(
+            "app.sdk_publish_jobs.publish", return_value=_outcome()
+        ) as run, patch("app.sdk_publish_jobs.db.write_access_audit"):
+        client.post(_PUBLISH, json={"ecosystem": "npm"})
+    (job,) = _queued_jobs()
+    assert run.call_args.kwargs["run_id"] == publish_run_id(job.id)
 
 
 def test_an_unpublished_revision_cannot_be_released():
-    source, _ = _publishable()
-    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), source, patch(
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patch(
+        "app.sdk_publish_routes.resolve_revision_id", return_value=_REVISION
+    ), patch(
         "app.sdk_publish_routes.db.get_version_core",
-        return_value={"id": _REVISION, "published": False},
+        return_value={**_REVISION_ROW, "published": False},
     ):
         response = client.post(_PUBLISH, json={"ecosystem": "npm"})
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "sdk-publish-not-published"
+    assert _queued_jobs() == []
+
+
+def test_a_revision_of_another_project_is_404():
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patch(
+        "app.sdk_publish_routes.resolve_revision_id", return_value=_REVISION
+    ), patch(
+        "app.sdk_publish_routes.db.get_version_core",
+        return_value={**_REVISION_ROW, "project_id": "66666666-6666-4666-8666-666666666666"},
+    ):
+        response = client.post(_PUBLISH, json={"ecosystem": "npm"})
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "sdk-publish-source-unavailable"
 
 
 def test_an_unresolvable_version_keeps_the_source_loaders_status():
     with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patch(
-        "app.sdk_publish_routes.load_export_source",
+        "app.sdk_publish_routes.resolve_revision_id",
         side_effect=ExportSourceError("Version '9.9' was not found.", status_code=404),
     ):
         response = client.post(_PUBLISH, json={"ecosystem": "npm", "version": "9.9"})
@@ -331,30 +432,64 @@ def test_an_unresolvable_version_keeps_the_source_loaders_status():
     [
         ("sdk-publish-ecosystem-unsupported", 400),
         ("sdk-publish-credential-missing", 422),
-        ("sdk-publish-version-unavailable", 409),
         ("sdk-publish-encryption-unconfigured", 503),
     ],
 )
-def test_a_pipeline_refusal_keeps_its_code_and_status(code, status):
-    source, revision = _publishable()
-    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), source, \
-        revision, patch(
-            "app.sdk_publish_routes.publish",
+def test_a_preflight_refusal_keeps_its_code_and_status_and_submits_nothing(code, status):
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patch(
+            "app.sdk_publish_routes.preflight",
             side_effect=PublishError(code, "nope", status_code=status, detail={"ecosystem": "npm"}),
         ):
         response = client.post(_PUBLISH, json={"ecosystem": "npm"})
     assert response.status_code == status
     assert response.json()["detail"]["code"] == code
     assert response.json()["detail"]["ecosystem"] == "npm"
+    assert _queued_jobs() == []
 
 
-def test_a_forbidden_caller_never_reaches_the_pipeline():
+def test_a_refusal_the_worker_finds_keeps_its_code_and_status(inline_worker):
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patches[2], patches[3], patches[4], patch(
+            "app.sdk_publish_jobs.publish",
+            side_effect=PublishError(
+                "sdk-publish-version-unavailable", "taken", status_code=409, detail={"releaseSeries": "1.4"}
+            ),
+        ):
+        response = client.post(_PUBLISH, json={"ecosystem": "npm", "dryRun": False})
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert (detail["code"], detail["message"], detail["releaseSeries"]) == (
+        "sdk-publish-version-unavailable",
+        "taken",
+        "1.4",
+    )
+
+
+def test_a_large_run_comes_back_from_object_storage(inline_worker):
+    """A run whose log is over the job row's limit is kept by reference and still answered."""
+    entries = [{"at": "2026-12-12T00:00:00Z", "step": "build", "level": "info", "message": "x" * 400}] * 200
+    patches = _publishable()
+    with patch("app.sdk_publish_routes.enforce_permission"), _project_lookup(), patches[0], \
+        patches[1], patches[2], patches[3], patches[4], patch(
+            "app.sdk_publish_jobs.publish", return_value=_outcome(log=entries)
+        ), patch("app.sdk_publish_jobs.db.write_access_audit"):
+        response = client.post(_PUBLISH, json={"ecosystem": "npm"})
+    assert response.status_code == 200
+    assert len(response.json()["log"]) == 200
+    (job,) = _queued_jobs()
+    assert job.result is None and job.result_ref
+
+
+def test_a_forbidden_caller_never_submits_a_job():
     with patch(
         "app.sdk_publish_routes.enforce_permission",
         side_effect=HTTPException(status_code=403, detail="denied"),
-    ), patch("app.sdk_publish_routes.publish") as run:
+    ):
         assert client.post(_PUBLISH, json={"ecosystem": "npm"}).status_code == 403
-    run.assert_not_called()
+    assert _queued_jobs() == []
 
 
 # ============================================================================

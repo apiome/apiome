@@ -791,7 +791,7 @@ The `apiome-rest` image starts in one of four roles. `APIOME_ROLE` picks it, or 
 | Role | Start it with | Runs | Serves |
 | --- | --- | --- | --- |
 | `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background work | The REST API on `8000` |
-| `worker` | `python -m app worker` | The five loops that drain a queue (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle — and every [specification import](#specification-imports) | Health and metrics on `8001` only |
+| `worker` | `python -m app worker` | The four loops that drain a queue (webhook delivery, repository file scans, MCP discovery, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle, SDK regeneration — every [specification import](#specification-imports) and every [SDK publish](./background-jobs.mdx#how-an-sdk-publish-runs) | Health and metrics on `8001` only |
 | `scheduler` | `python -m app scheduler` | No work of its own: it finds the schedules that are due and queues one job for each | Health and metrics on `8001` only |
 | `all` | The image's default command with `APIOME_ROLE` unset | Everything | The REST API on `8000` |
 
@@ -812,7 +812,7 @@ every `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) and take over when th
 or loses its connection. `/metrics` says which one is active (`scheduler.leader`).
 
 Run at least one of each. A scheduler without a worker queues jobs that nobody runs, and a worker
-without a scheduler runs its five queue loops but no scheduled job. An API without a worker accepts
+without a scheduler runs its four queue loops but no scheduled job. An API without a worker accepts
 imports that stay `queued`.
 
 Workers and the scheduler talk only to PostgreSQL and object storage. They publish no port, and no
@@ -836,7 +836,7 @@ The startup log says the same:
 
 ```text
 process role: worker (DB_POOL_MAX_IN_USE=25)
-background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, sdk_regen, export_auto, job_runner
+background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, export_auto, job_runner
 ```
 
 A scheduler logs `job scheduler: active` when it takes the lock, and `job scheduler: standby` while
@@ -998,7 +998,7 @@ problem.
 
 **Connections.** Each running job of the `scheduled` and `default` pools holds a database
 connection, so keep the pools' slots together well below the worker's `DB_POOL_MAX_IN_USE` (`25`
-by default, which also covers the five queue loops). A job that runs in a child process opens its
+by default, which also covers the four queue loops). A job that runs in a child process opens its
 own connections; they do not count against the worker's budget, so count them when you size
 PostgreSQL's `max_connections`.
 

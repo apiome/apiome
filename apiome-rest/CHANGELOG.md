@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.962.0] - 2026-12-12
+
+### Changed
+- **SDK publish and regeneration run in the worker (JOB-1.17, #8000).** OpenAPI 1.776.2.
+  - **`POST /v1/projects/{tenant}/{project}/sdk-publish` submits an `sdk.publish` job.** The request still answers
+    its own refusals at once (permission, project, unknown or unpublished revision, ecosystem, package name,
+    version line, credential: `preflight`), then waits briefly as the job API says: `200` with the run when the job
+    finished in the wait, else `202` `SdkPublishAccepted` (`jobId`, `runId`, `jobUrl`, `runUrl`) with `Location`
+    and `Retry-After`. A refusal the worker finds (no free version, nothing to package) answers with its status
+    when it finished in the wait. Cancel with `POST /v1/jobs/{id}/cancel` (needs `versions:publish`); a started
+    publish runs to an outcome. The audit row is written by the worker when the run ends.
+  - **A retried publish never claims or uploads twice.** The run's id is derived from the job's
+    (`publish_run_id`; `insert_sdk_publish_run(run_id=…)`). A second run of a job whose run ended returns it
+    (`replayed`); one whose run was still `in_progress` marks it `failed` with `sdk-publish-interrupted` instead
+    of uploading again.
+  - **SDK regeneration is the scheduled job `sweep.sdk_regen`** (every `APIOME_SDK_REGEN_INTERVAL`, 30 s), run
+    by the job runner; the `sdk_regen` worker loop is gone. The sweep itself is unchanged.
+  - **Results over the job row's limit go to object storage.** The runner stores a result over 64 KiB in the
+    document store and keeps `result_ref` (`job_outcome`, `stash_job_result`, `load_job_result`).
+
 ## [1.961.0] - 2026-12-10
 
 ### Fixed

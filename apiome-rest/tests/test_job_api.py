@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import job_api
 from app.config import settings
@@ -285,3 +285,36 @@ def test_submit_responses_document_both_outcomes():
 def test_the_module_lists_what_it_exports():
     for name in job_api.__all__:
         assert hasattr(job_api, name), name
+
+
+class _AliasedBody(BaseModel):
+    """A body whose field has a camelCase serialization alias."""
+
+    job_id: str = Field(serialization_alias="jobId")
+
+
+async def test_bodies_can_be_written_with_their_aliases():
+    """JOB-1.17 (#8000): a camelCase operation keeps its wire names in 200 and 202."""
+
+    async def _finished(job: Job) -> _AliasedBody:
+        return _AliasedBody(job_id=job.id)
+
+    done = await respond_after_wait(
+        "j",
+        prefer=None,
+        accepted=_AliasedBody(job_id="j"),
+        finished=_finished,
+        wait=_waiter(_job(JobState.SUCCEEDED, finished_at=_NOW)),
+        by_alias=True,
+    )
+    assert json.loads(done.body) == {"jobId": _job(JobState.SUCCEEDED).id}
+    pending = await respond_after_wait(
+        "j",
+        prefer=None,
+        accepted=_AliasedBody(job_id="j"),
+        finished=_finished,
+        wait=_waiter(_job(JobState.RUNNING)),
+        by_alias=True,
+    )
+    assert pending.status_code == 202
+    assert json.loads(pending.body) == {"jobId": "j"}

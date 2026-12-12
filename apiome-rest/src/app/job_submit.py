@@ -10,7 +10,9 @@ to the shared queue (:mod:`app.job_contract`), and answers with the job's id; a 
 
 A job's payload is small JSON (64 KiB). A document the work reads goes to object storage first
 (:func:`stash_job_document`, the install's document store) and the payload carries the reference;
-the handler reads it back with :func:`load_job_document`. Objects are content-addressed and may be
+the handler reads it back with :func:`load_job_document`. A result over the row's limit goes the
+same way (:func:`stash_job_result`): the job keeps ``result_ref`` and a reader calls
+:func:`load_job_result` (JOB-1.17, #8000). Objects are content-addressed and may be
 shared, so nothing here deletes one: the document store's clean-up collects an object nothing
 references once its grace period is over (``APIOME_DOCUMENT_GC_GRACE_HOURS``).
 
@@ -20,6 +22,7 @@ Every function blocks on the database or the store: call them from a worker thre
 
 from __future__ import annotations
 
+import json
 import threading
 import uuid
 from typing import Any, BinaryIO, Dict, Mapping, Optional, Union
@@ -27,15 +30,21 @@ from typing import Any, BinaryIO, Dict, Mapping, Optional, Union
 from .job_contract import Job, JobKind, JobQueue, NewJob, idempotency_key
 
 __all__ = [
+    "JOB_RESULT_MEDIA_TYPE",
     "JobDocumentMissingError",
     "cancel_job",
     "get_job",
     "job_queue",
     "load_job_document",
+    "load_job_result",
     "set_job_queue",
     "stash_job_document",
+    "stash_job_result",
     "submit_job",
 ]
+
+#: Media type of a result stored in object storage.
+JOB_RESULT_MEDIA_TYPE = "application/json"
 
 _queue: Optional[JobQueue] = None
 _queue_lock = threading.Lock()
@@ -192,3 +201,46 @@ def load_job_document(reference: Mapping[str, Any]) -> bytes:
         raise JobDocumentMissingError(
             "the job's document is no longer in the document store; submit the work again"
         ) from exc
+
+
+def stash_job_result(tenant_id: str, result: Mapping[str, Any]) -> str:
+    """Put a job result that is too large for the job row into object storage.
+
+    Args:
+        tenant_id: The tenant the job is for (a stored object always has an owner).
+        result: The result: JSON-encodable.
+
+    Returns:
+        The reference the job keeps as ``result_ref``: ``"<tenant_id>/<sha256>"``.
+
+    Raises:
+        TypeError: The result is not JSON-encodable.
+        DocumentTooLarge: The store caps object size and the result is over it.
+        DocumentStoreError: The store failed.
+    """
+    raw = json.dumps(dict(result), separators=(",", ":"), default=str).encode("utf-8")
+    reference = stash_job_document(tenant_id, raw, JOB_RESULT_MEDIA_TYPE)
+    return f"{reference['tenant_id']}/{reference['sha256']}"
+
+
+def load_job_result(result_ref: str) -> Dict[str, Any]:
+    """Read back a result :func:`stash_job_result` stored.
+
+    Args:
+        result_ref: The job's ``result_ref``.
+
+    Returns:
+        The result.
+
+    Raises:
+        JobDocumentMissingError: The reference is malformed, or the object is gone.
+    """
+    tenant_id, _, sha256 = str(result_ref or "").partition("/")
+    raw = load_job_document({"tenant_id": tenant_id, "sha256": sha256})
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise JobDocumentMissingError("the job's stored result is not readable") from exc
+    if not isinstance(value, dict):
+        raise JobDocumentMissingError("the job's stored result is not readable")
+    return value

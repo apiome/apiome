@@ -122,3 +122,25 @@ def test_blocking_tool_runs_share_one_cap(monkeypatch):
 
     assert results == ["any-tool"] * 6
     assert state["peak"] == 2
+
+
+# ── Results in object storage (JOB-1.17, #8000) ─────────────────────────────────────────────
+
+
+def test_a_stashed_result_reads_back():
+    ref = job_submit.stash_job_result("t-1", {"run": {"log": ["a", "b"]}})
+    tenant_id, _, sha256 = ref.partition("/")
+    assert tenant_id == "t-1" and len(sha256) == 64
+    assert job_submit.load_job_result(ref) == {"run": {"log": ["a", "b"]}}
+
+
+@pytest.mark.parametrize("ref", ["", "no-slash", "t-1/" + "0" * 64])
+def test_a_result_reference_that_is_malformed_or_gone_is_missing(ref):
+    with pytest.raises(job_submit.JobDocumentMissingError):
+        job_submit.load_job_result(ref)
+
+
+def test_a_stored_object_that_is_not_a_result_is_missing():
+    reference = job_submit.stash_job_document("t-1", b"[1, 2]")
+    with pytest.raises(job_submit.JobDocumentMissingError):
+        job_submit.load_job_result(f"{reference['tenant_id']}/{reference['sha256']}")
