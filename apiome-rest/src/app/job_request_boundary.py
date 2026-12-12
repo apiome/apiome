@@ -89,6 +89,11 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
     "version_quality_capture": frozenset({"capture_version_quality_score"}),
     # Lint: the ``lint.revision`` job handler.
     "lint_jobs": frozenset({"run_lint_revision_job", "lint_revision_outcome"}),
+    # Conversion (JOB-1.16, #7999): emit, analyze and (for a commit) mint a Project from a catalog
+    # item; a conversion pack may run an external converter.
+    "conversion_job": frozenset({"preview_conversion", "run_conversion"}),
+    # Round-trip (JOB-1.16): emit, re-import, diff and reconcile one export.
+    "export_roundtrip": frozenset({"run_export_roundtrip"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
@@ -111,6 +116,9 @@ WORKER_MODULES: FrozenSet[str] = frozenset(
         "lint_report_engine",
         "style_guide_engine",
         "version_quality_capture",
+        "conversion_job",
+        "conversion_jobs",
+        "export_roundtrip",
     }
 )
 
@@ -155,14 +163,16 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
 #: schema registry) left this list in JOB-1.13 (#7996): they submit an ``import.catalog`` job
 #: (:mod:`app.catalog_import_jobs`). SDK git delivery builds the same package a publish does and
 #: moves as ``sdk.git_delivery`` with the delivery runs. The lint runs that are one step of another
-#: family's operation move with it (JOB-1.15, #7998).
+#: family's operation move with it (JOB-1.15, #7998); conversion's own lint moved with conversion
+#: (JOB-1.16, #7999). The conversion projection page still rebuilds its dry run in the request.
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
+    ("catalog_routes", "preview_conversion"): (
+        "conversion projection page: rebuilds the dry-run to page its manifest; moves once the "
+        "manifest a convert.preview job builds is kept for paging"
+    ),
     ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
     ("api_check_suite_evidence", "build_lint_report"): (
         "API check suite: the lint component of a suite run; moves with the check-suite runs (JOB-1.18)"
-    ),
-    ("conversion_job", "guided_lint_openapi_spec"): (
-        "conversion: score the converted document; moves with conversion (JOB-1.16)"
     ),
     ("lint_fix_routes", "guided_lint_openapi_spec"): (
         "lint fix: score the revision a fix plan just wrote, in the same call that wrote it"

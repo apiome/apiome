@@ -158,6 +158,11 @@ def job(job_id: str) -> str:
     return f"{V1}/jobs/{quote(str(job_id), safe='')}"
 
 
+def job_result(job_id: str) -> str:
+    """A job's answer (JOB-1.16): ``202`` while it runs, then the operation's own response."""
+    return f"{V1}/jobs/{quote(str(job_id), safe='')}/result"
+
+
 def job_cancel(job_id: str) -> str:
     """Cancel a job (JOB-1.7)."""
     return f"{job(job_id)}/cancel"

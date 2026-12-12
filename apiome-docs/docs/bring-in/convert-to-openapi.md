@@ -267,6 +267,7 @@ its refinements and documented losses, for example
 | Purpose | Route |
 |---|---|
 | Convert, or dry-run preview | `POST /v1/catalog/{tenant}/{item_id}/convert?dryRun=true` |
+| A conversion's answer, when the convert call answered `202` | `GET /v1/jobs/{job_id}/result` |
 | Projection manifest, cursor-paginated (read-only despite POST) | `POST /v1/catalog/{tenant}/{item_id}/projection` |
 | Conversion history | `GET /v1/catalog/{tenant}/{item_id}/conversions` |
 | Historical evidence page | `GET /v1/catalog/{tenant}/{item_id}/conversions/{provenance_id}/evidence` |
@@ -274,6 +275,13 @@ its refinements and documented losses, for example
 
 All routes require `imports:view` for the evidence surfaces; item lookups are
 tenant-scoped.
+
+The conversion itself runs in a worker. The convert call waits briefly (`Prefer: wait=N`, up to
+10 s) and answers `200` with the preview or the created Project, as before. A conversion that takes
+longer answers `202` with its `job_id` and `result_path`: poll `GET /v1/jobs/{job_id}` until it is
+`done`, then read the answer — the same body, or the same refusal — from
+`GET /v1/jobs/{job_id}/result`. The app and `apiome convert` do this for you. See
+[Background jobs](../admin/background-jobs.mdx#how-a-conversion-or-a-round-trip-runs).
 
 ## Verify
 

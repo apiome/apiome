@@ -23,7 +23,7 @@
         { "method": "POST", "path": "/v1/export/{tenant}/preview-manifest", "body": { "artifact": "{item}", "target": "openapi" }, "reach": "app.export_routes.load_export_source" },
         { "method": "POST", "path": "/v1/export/{tenant}/projection-evidence", "body": { "artifact": "{item}", "target": "openapi" }, "reach": "app.export_routes.load_export_source" },
         { "method": "POST", "path": "/v1/export/{tenant}/projection-metrics", "body": { "kind": "evidence_page" }, "reach": "app.export_routes.projection_telemetry.record" },
-        { "method": "POST", "path": "/v1/export/{tenant}/roundtrip", "body": { "artifact": "{item}", "target": "openapi" }, "reach": "app.export_routes.load_export_source" },
+        { "method": "POST", "path": "/v1/export/{tenant}/roundtrip", "body": { "artifact": "{item}", "target": "openapi" }, "reach": "app.conversion_jobs.submit_conversion_job" },
         { "method": "POST", "path": "/v1/tenants/{tenant}/export/preflight", "body": { "artifact": "{item}" }, "reach": "app.export_routes.load_export_source" }
       ],
       "ui": [],

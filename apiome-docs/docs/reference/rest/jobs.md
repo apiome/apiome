@@ -1,6 +1,6 @@
 ---
 title: "Jobs"
-description: "REST endpoints tagged jobs: 4 operations."
+description: "REST endpoints tagged jobs: 5 operations."
 sidebar_position: 54
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.778.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.779.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `jobs` · 4 operations
+Tag: `jobs` · 5 operations
 
 ## `GET /v1/jobs/{job_id}` {#get-job-v1-jobs-job-id-get}
 
@@ -81,6 +81,33 @@ Operation id: `cancel_job_v1_jobs__job_id__cancel_post`
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for cancel a job. | `application/json` [`JobResource`](#schema-jobresource) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/jobs/{job_id}/result` {#get-job-result-v1-jobs-job-id-result-get}
+
+**Get a job's result**
+
+The answer of a job-creating operation whose work ran in a worker (conversion and round-trip, JOB-1.16): `202` with the job resource and `Retry-After` while the job is unfinished; once it succeeded, the response the operation would have given, with its own status (a `200` result, or a refusal such as `404` or `422`), read from the job row or, for a large result, from object storage (`result_ref`). A failed or cancelled job answers `409` with its error; a large result no longer stored answers `410`. A kind that keeps its own status (`import.spec`) answers `200` with the job's small result. Reading the result needs the grant its operation needs: `projects:create` for a committed conversion (`convert.commit`); a preview or a round-trip needs only access to the job's tenant.
+
+Operation id: `get_job_result_v1_jobs__job_id__result_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `job_id` | path | string | yes | The job id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for get a job's result. | `application/json` any |
+| 202 | The job is unfinished; poll again after `Retry-After`. | `application/json` [`JobResource`](#schema-jobresource) |
+| 403 | The caller lacks the grant the job's operation needs (`projects:create` for `convert.commit`). | — |
+| 409 | The job failed or was cancelled: `detail`, `job_id`, `state`. | — |
+| 410 | The job's large result is no longer stored; submit the work again. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/jobs` {#list-jobs-v1-tenants-tenant-slug-jobs-get}

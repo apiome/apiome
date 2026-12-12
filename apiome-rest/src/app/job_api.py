@@ -27,7 +27,7 @@ import math
 import re
 import time
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Union
 
 from fastapi import Header, Request, Response
 from fastapi.responses import JSONResponse
@@ -38,6 +38,7 @@ from .job_contract import TERMINAL_STATES, Job, JobState
 
 __all__ = [
     "JOB_LIST_PATH",
+    "JobAccepted",
     "JobListResponse",
     "JobResource",
     "JobResourceLinks",
@@ -117,6 +118,40 @@ class JobListResponse(BaseModel):
     next_cursor: Optional[str] = Field(
         None, description="Pass as `cursor` to read the next page; null on the last page."
     )
+
+
+class JobAccepted(BaseModel):
+    """The ``202`` body of an operation whose answer is the job's own (JOB-1.16, #7999)."""
+
+    job_id: str = Field(description="The job id.")
+    kind: str = Field(description="The job kind, such as `convert.preview`.")
+    state: JobState = Field(description="The job's state when the request answered.")
+    status_path: str = Field(description="`GET` it for the job's state (the job resource).")
+    result_path: str = Field(
+        description=(
+            "`GET` it for the operation's answer: `202` while the job is unfinished, then the "
+            "result the request would have returned (its status included)."
+        )
+    )
+
+    @classmethod
+    def for_job(cls, job: Job) -> "JobAccepted":
+        """The accepted body of ``job``.
+
+        Args:
+            job: The job just submitted.
+
+        Returns:
+            Its id, kind and state, and the paths to read its state and its answer.
+        """
+        location = job_location(job.id)
+        return cls(
+            job_id=job.id,
+            kind=job.kind,
+            state=job.state,
+            status_path=location,
+            result_path=f"{location}/result",
+        )
 
 
 def job_location(job_id: str) -> str:
@@ -295,10 +330,10 @@ async def respond_after_wait(
     *,
     prefer: Optional[str],
     accepted: BaseModel,
-    finished: Callable[[Job], Awaitable[Optional[BaseModel]]],
+    finished: Callable[[Job], Awaitable[Optional[Union[BaseModel, Response]]]],
     wait: Callable[..., Awaitable[Optional[Job]]] = wait_for_job,
     by_alias: bool = False,
-) -> JSONResponse:
+) -> Response:
     """Answer a job-creating request: the result if the job finished in time, else ``202``.
 
     Args:
@@ -306,7 +341,9 @@ async def respond_after_wait(
         prefer: The request's ``Prefer`` header.
         accepted: The ``202`` body (the operation's accepted shape, with its own status path).
         finished: Builds the operation's normal result from the finished job. It returns ``None``
-            when the result is not readable yet, and the request answers ``202`` instead.
+            when the result is not readable yet, and the request answers ``202`` instead. It may
+            return a whole ``Response`` (the job's own answer, with its own status, as
+            :func:`app.job_results.job_outcome_response` builds it); the headers are added to it.
         wait: Waits for the job (tests pass a fake).
         by_alias: Write the bodies with their fields' serialization aliases (camelCase), for an
             operation whose models declare them.
@@ -322,6 +359,9 @@ async def respond_after_wait(
     job = await wait(job_id, seconds)
     if job is not None and job.state in TERMINAL_STATES:
         result = await finished(job)
+        if isinstance(result, Response):
+            result.headers.update(headers)
+            return result
         if result is not None:
             return JSONResponse(_json(result, by_alias), status_code=200, headers=headers)
     headers["Location"] = job_location(job_id)

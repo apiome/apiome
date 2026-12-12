@@ -12,12 +12,18 @@
  * defaults (info title/version, servers) that close cheap gaps before committing. The `dryRun` flag
  * is forwarded both as a query param (authoritative) and in the body, so the REST layer can honour
  * whichever it reads.
+ *
+ * The conversion runs in a worker (JOB-1.16): when it outlasts REST's short wait the answer is a
+ * `202` with the job id, which this route follows to the job's result (`followJobResult`), so the
+ * preview screen and the commit still receive the conversion's response.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { proxyRestGet } from '@lib/primitives-api-proxy';
+import { followJobResult } from '@lib/rest-job-result';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -104,7 +110,22 @@ export async function POST(
         { status: response.status || 500 }
       );
     }
-    if (!response.ok) {
+    if (response.status === 202) {
+      const result = await followJobResult({ data, error: null, status: 202 }, (resultPath) =>
+        proxyRestGet(user, resultPath)
+      );
+      if (result.error) {
+        return NextResponse.json(
+          { success: false, error: result.error, detail: result.detail },
+          { status: result.status }
+        );
+      }
+      data = result.data;
+      if (result.status === 202) {
+        // Still running after the follow: hand back the accepted job so the caller can poll it.
+        return NextResponse.json({ success: true, ...(data as object) }, { status: 202 });
+      }
+    } else if (!response.ok) {
       return NextResponse.json(
         {
           success: false,

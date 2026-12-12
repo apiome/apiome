@@ -296,6 +296,22 @@ async def start_export(
   (`202`, then `GET /v1/jobs/{id}`). The conftest sets the default wait to `0`, so other route
   tests are not slowed.
 
+### When the answer is the job's own
+
+A family with no status record of its own — conversion and round-trip (`app/conversion_jobs.py`)
+are the example — keeps the request's answer on the job instead:
+
+- **The handler** returns `store_job_result(tenant_id, body, http_status=…)` from
+  `app/job_results.py`, the body dumped with `mode="json", by_alias=True`. An answer up to 64 KiB
+  stays in the row; a larger one goes to the document store and the runner records its
+  `result_ref`. A refusal the request used to send (`404`, `422`) is an answer too, so the job
+  succeeds; raise only when the work could not run.
+- **The route** answers with `respond_after_wait(..., accepted=JobAccepted.for_job(job),
+  finished=...)`, where `finished` returns `job_outcome_response(job)` (a whole response, with the
+  answer's own status). Callers whose job outlived the wait read `GET /v1/jobs/{id}/result`.
+- **Route tests** run the handler inline when the module has a `_run_inline` hook the conftest turns
+  on; `tests/test_conversion_jobs.py` turns it off and plays the worker.
+
 ## Make the handler safe to run twice
 
 A job can run more than once: the worker can die after the work is done but before `complete`

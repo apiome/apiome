@@ -277,7 +277,7 @@ def test_route_maps_unknown_artifact_to_404() -> None:
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
         with patch(
-            "app.export_routes.load_export_source",
+            "app.export_source.load_export_source",
             side_effect=ExportSourceError("Artifact 'nope' has no versions.", status_code=404),
         ):
             response = _post_roundtrip({"artifact": "nope", "target": "openapi"})
@@ -289,7 +289,7 @@ def test_route_maps_unknown_artifact_to_404() -> None:
 def test_route_maps_unknown_target_to_400() -> None:
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.export_routes.load_export_source", return_value=_source()):
+        with patch("app.export_source.load_export_source", return_value=_source()):
             response = _post_roundtrip({"artifact": "artifact-1", "target": "not-a-target"})
         assert response.status_code == 400
     finally:
@@ -304,7 +304,7 @@ def test_route_returns_full_envelope_with_shared_serialization() -> None:
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
         with (
-            patch("app.export_routes.load_export_source", return_value=_source(api)),
+            patch("app.export_source.load_export_source", return_value=_source(api)),
             patch.object(export_roundtrip_module, "reimport_emitted", lambda *a, **k: mutated),
         ):
             response = _post_roundtrip(
@@ -330,7 +330,7 @@ def test_route_returns_full_envelope_with_shared_serialization() -> None:
 def test_route_skip_envelope_for_unsupported_target() -> None:
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.export_routes.load_export_source", return_value=_source()):
+        with patch("app.export_source.load_export_source", return_value=_source()):
             response = _post_roundtrip({"artifact": "artifact-1", "target": "sample"})
         assert response.status_code == 200
         body = response.json()

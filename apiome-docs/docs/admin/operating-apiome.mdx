@@ -776,9 +776,9 @@ Apiome's background work — its scheduled jobs and the queues for deliveries, s
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
 the work. [Specification imports](#specification-imports), [catalog imports](#catalog-imports),
-[exports](#exports) and [lint runs](#lint-runs) run in the worker too: the API only queues them.
-Conversions that a request starts still run in the API process for now. RC10 moves all of it under
-one [job contract](./background-jobs.mdx) — one set of
+[exports](#exports), [lint runs](#lint-runs) and [conversions and
+round-trips](#conversions-and-round-trips) run in the worker too: the API only queues them. RC10
+moves all of it under one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker
 loop](./background-jobs.mdx#scheduled-jobs-and-worker-loops) and how each of today's queues moves
@@ -1142,6 +1142,36 @@ The app and `apiome lint` follow a `202` to the finished report.
 
 Both also read with the `APIOME_` prefix. To give lint runs their own slots, name `lint.*` in a
 pool: see [Worker pools](#worker-pools).
+
+#### Conversions and round-trips
+
+Converting a catalog item to OpenAPI (`POST /v1/catalog/{tenant}/{item}/convert`, a dry-run or a
+commit) and an Export Studio round-trip (`POST /v1/export/{tenant}/roundtrip`) run in the worker as
+`convert.preview`, `convert.commit` and `convert.roundtrip` jobs. The routes answer within the
+[submit wait](#job-api-waits-and-polling) with the same body as before; a longer run answers `202`
+with the job id, and `GET /v1/jobs/{id}/result` gives the answer once it is done. The app and
+`apiome convert` follow that for you.
+
+- **Run a worker.** With `APIOME_ROLE=api` and no worker, conversions stay `queued`.
+- **External converters run in the worker.** A conversion pack's tool and `tsp` must be on the
+  worker's image (the same image has them), and the runner stops a conversion past its time limit,
+  tool included.
+- **A commit runs once and waits for its import.** One worker runs one commit at a time; it waits
+  for the `import.spec` job of its emitted document, so keep `APIOME_JOB_POOL_DEFAULT_PER_TENANT`
+  at 2 or more. An interrupted commit ends `failed`: check the item's conversions, then convert
+  again.
+- **Large answers go to the [document store](#document-store).** A preview or round-trip over 64 KiB
+  is stored there and read back by `GET /v1/jobs/{id}/result` until the store's clean-up collects it
+  (`APIOME_DOCUMENT_GC_GRACE_HOURS`); after that the read answers `410`.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `CONVERSION_MAX_CONCURRENT_WORKERS` | `2` | Previews, and as many round-trips, one worker runs at once, across all tenants. Each is a child process |
+| `CONVERSION_TIME_LIMIT_SECONDS` | `900` | Longest one conversion or round-trip may run before the worker stops it and it fails. A commit waits up to 600 s for its import, so keep it above that. `0` is no limit |
+
+Both settings also read with the `APIOME_` prefix. To give conversions their own slots, name
+`convert.*` in a pool: see [Worker pools](#worker-pools).
+
 #### Job API: waits and polling
 
 A request that starts a job waits a moment for it before it answers, so quick work comes back

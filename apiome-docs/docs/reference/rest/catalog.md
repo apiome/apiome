@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.778.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.779.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog` · 12 operations
 
@@ -432,6 +432,12 @@ The single convert verb behind the UI preview (MFI-22.4), CLI (``apiome convert`
   Project + ``v1`` (or appends a new version to the previously-converted Project on a re-convert),
   captures its lint score, persists provenance, and returns the created ids + the report.
 
+**The work runs in a worker** (JOB-1.16, #7999): the request checks the target, the item and the
+caller's permission, then submits a ``convert.preview`` or ``convert.commit`` job and waits
+briefly (``Prefer: wait=N``). A job that finishes in time answers ``200`` with the response
+above (or the conversion's own refusal, such as ``422``); otherwise ``202`` with the job id, its
+status path (``GET /v1/jobs/{id}``) and its result path (``GET /v1/jobs/{id}/result``).
+
 The ``dryRun`` **query param is authoritative** for the side-effect decision (falling back to the
 body's ``dryRun``), so a malformed/omitted body defaults to a safe dry-run and never silently
 commits. ``target`` is ``openapi`` today; other targets yield 400 (the verb is target-generic for
@@ -448,10 +454,13 @@ Args:
     item_id: The catalog item ID (a project id).
     request: The conversion target + dryRun + optional defaults.
     dry_run: Authoritative dryRun query override (``None`` falls back to the body).
+    prefer: The ``Prefer`` header (``wait=N`` / ``respond-async``).
     auth_data: Authentication data (injected by dependency).
 
 Returns:
-    A :class:`ConvertDryRunResponse` for a dry-run, or a :class:`ConvertCommitResponse` for a commit.
+    ``200`` with a :class:`ConvertDryRunResponse` (dry-run) or :class:`ConvertCommitResponse`
+    (commit) when the job finished within the wait, the job's refusal with its own status, or
+    ``202`` with a :class:`~app.job_api.JobAccepted`.
 
 Operation id: `convert_catalog_item_v1_catalog__tenant_slug___item_id__convert_post`
 
@@ -462,6 +471,7 @@ Operation id: `convert_catalog_item_v1_catalog__tenant_slug___item_id__convert_p
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `item_id` | path | string | yes | Catalog item identifier. |
 | `dryRun` | query | boolean or null | no | Authoritative side-effect switch; overrides the body's dryRun when present. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -475,7 +485,8 @@ Request body for convert catalog item.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for convert catalog item. | `application/json` any |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`ConvertDryRunResponse`](#schema-convertdryrunresponse) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`JobAccepted`](#schema-jobaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/lint` {#lint-catalog-item-v1-catalog-tenant-slug-item-id-lint-get}
@@ -883,6 +894,25 @@ decision; this mirrors it so a body-only caller still works), and the optional u
 | `dry_run` | boolean | no | When true, return the fidelity report with no side effects; when false, commit. |
 | `defaults` | `ConversionDefaultsRequest` or null | no | Optional user-supplied fallbacks applied only where the source is empty. |
 
+### `ConvertDryRunResponse` {#schema-convertdryrunresponse}
+
+The ``dryRun=true`` response: the fidelity report + the would-be OpenAPI document, no side
+effects (MFI-22.6).
+
+Backs the preview screen (MFI-22.4) and the CLI ``convert --dry-run`` summary. ``report`` is the
+serialized MFI-22.3 :class:`~app.fidelity.FidelityReport`; ``openapi`` is the document a commit
+would emit, for the collapsible raw preview and the CLI ``--out`` write-out.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `report` | object | yes | The serialized fidelity report (MFI-22.3). |
+| `openapi` | object | yes | The OpenAPI 3.1 document the conversion would emit. |
+| `sourceFormat` | string or null | no | The source format that was converted (e.g. 'graphql'), echoed for display. |
+| `target` | string | no | The conversion target (only 'openapi' today). |
+| `conversionMode` | string | no | How the document was produced: passthrough (OpenAPI/Swagger), typespec_native, or lossy (MFI-22.7). |
+| `projection` | object | no | The bounded projection-manifest summary for this conversion (CPDO-1.3): the snapshot hash, the converter tool versions, and the per-status/reason/scope tallies. The node/edge graph itself is paged from POST .../projection using this hash. |
+| `conversionPack` | object or null | no | The per-format conversion pack that shaped this conversion (MFI-22.8): its key and label, whether the document came from the native projection or an installed external converter (and why not, when not), the refinements it made, its documented losses and expected tiers. Null on the passthrough/native paths and for a format with no pack. |
+
 ### `HTTPValidationError` {#schema-httpvalidationerror}
 
 Validation error response emitted when request data fails schema checks.
@@ -890,6 +920,18 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `JobAccepted` {#schema-jobaccepted}
+
+The ``202`` body of an operation whose answer is the job's own (JOB-1.16, #7999).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job_id` | string | yes | The job id. |
+| `kind` | string | yes | The job kind, such as `convert.preview`. |
+| `state` | `JobState` | yes | The job's state when the request answered. |
+| `status_path` | string | yes | `GET` it for the job's state (the job resource). |
+| `result_path` | string | yes | `GET` it for the operation's answer: `202` while the job is unfinished, then the result the request would have returned (its status included). |
 
 ### `LintReportResponse` {#schema-lintreportresponse}
 

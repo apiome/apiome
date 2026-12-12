@@ -324,7 +324,7 @@ def test_route_returns_measurement() -> None:
     }
     try:
         with (
-            patch("app.export_routes.load_export_source", return_value=_source(api)),
+            patch("app.export_source.load_export_source", return_value=_source(api)),
             patch.object(export_roundtrip_module, "reimport_emitted", lambda *a, **k: mutated),
         ):
             response = TestClient(app).post(

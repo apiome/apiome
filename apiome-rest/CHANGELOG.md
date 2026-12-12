@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.966.0] - 2026-12-12
+
+### Changed
+- **Conversion and round-trip run in the worker (JOB-1.16, #7999).** OpenAPI 1.779.0.
+  - `POST /v1/catalog/{tenant}/{item}/convert` submits a `convert.preview` (dry-run) or `convert.commit` job and
+    `POST /v1/export/{tenant}/roundtrip` a `convert.roundtrip` job (`app.conversion_jobs`); the worker runs each in a
+    child process, stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (900). The request still checks the target,
+    the item and the permission. A job that finishes within the submit wait answers `200` with the same body (or the
+    same `404` / `400` / `422`); otherwise `202` with the new `JobAccepted` body. The in-process path is gone.
+  - New `GET /v1/jobs/{id}/result`: `202` while the job runs, then the operation's answer with its own status;
+    `409` for a failed or cancelled job, `410` for a large answer no longer stored. Reading a result needs the
+    grant its operation needs (`RESULT_PERMISSIONS` in `app.job_routes`): `projects:create` for `convert.commit`
+    (`403` otherwise); a preview or round-trip needs only tenant access, as their routes do.
+  - `app.job_results`: an answer over 64 KiB goes to the document store and the job keeps `result_ref`
+    (`document:<tenant>/<sha256>`), which the runner keeps as the job's `result_ref` (`job_handlers.RESULT_REF_KEY`,
+    `job_outcome`). `respond_after_wait` accepts a whole response from `finished`.
+  - `convert.commit` has one attempt and refuses a second (it writes a Project); one runs per worker, so the
+    `import.spec` job it waits on always finds a slot. Previews and round-trips have two attempts.
+  - Cancel of `convert.*` needs `projects:create`. New settings `CONVERSION_MAX_CONCURRENT_WORKERS` (2) and
+    `CONVERSION_TIME_LIMIT_SECONDS` (900). The request boundary lists the conversion engines (conversion's own lint is
+    no longer a pending move); the projection page's dry-run is a pending move.
+
 ## [1.965.0] - 2026-12-12
 
 ### Changed

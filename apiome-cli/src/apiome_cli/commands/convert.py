@@ -8,6 +8,10 @@ summary + the mandatory warning, and — mirroring how ``lint --min-grade`` gate
 on a *low* fidelity tier unless ``--force`` is given, so a scripted convert surfaces an incomplete
 result instead of silently accepting it.
 
+The conversion runs in a worker (JOB-1.16): when it outlasts the server's short wait the server
+answers ``202`` and the command waits for the job, then reads its result from
+``GET /v1/jobs/{id}/result``.
+
 ``--to openapi`` is the only target today, but the verb is target-generic for future emitters. Optional
 ``--title`` / ``--api-version`` / ``--server`` supply defaults the conversion applies only where the
 source left a gap (info title/version, servers), so a converted spec starts less incomplete.
@@ -43,6 +47,7 @@ from apiome_cli.client.http import RestClient
 from apiome_cli.client.tenant_scope import require_tenant_slug
 from apiome_cli.config import require_api_key
 from apiome_cli.exit_codes import EXIT_ERROR
+from apiome_cli.job_wait import wait_for_job_result
 from apiome_cli.output import emit_json, json_mode_from_context
 from apiome_cli.spec_output import write_document_bytes
 
@@ -166,7 +171,11 @@ def convert(
         body["defaults"] = defaults
 
     path = api_paths.catalog_convert(tenant_slug, artifact, dry_run=dry_run)
-    response = client.post(path, json=body).json()
+    reply = client.post(path, json=body)
+    response = reply.json()
+    if reply.status_code == 202:
+        # The conversion runs in a worker and outlasted the server's wait (JOB-1.16): wait for it.
+        response = wait_for_job_result(client, str(response.get("job_id") or ""))
 
     if out is not None:
         document = response.get("openapi")

@@ -509,6 +509,25 @@ def test_job_result(value, expected):
     assert job_result(value) == expected
 
 
+def test_a_result_reference_the_handler_returns_is_kept_on_the_job():
+    """A handler whose answer went to object storage returns its reference (JOB-1.16, #7999)."""
+    ref = "document:550e8400-e29b-41d4-a716-446655440000/" + "a" * 64
+    job = _job("large", lambda db: {"http_status": 200, "size_bytes": 99999, "result_ref": ref})
+    queue = InMemoryJobQueue()
+    job_id = _enqueue(queue, job)
+    runner = _runner(queue, [job])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"http_status": 200, "size_bytes": 99999}
+    assert done.result_ref == ref
+
+
 def test_runner_status_counts_outcomes():
     before = job_runner.runner_status()
     ok = _job("ok", lambda db: 1)
