@@ -63,10 +63,24 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
             "_run_inprocess_adapter_job",
         }
     ),
+    # Conversion (JOB-1.16, #7999): emit, analyze and (for a commit) mint a Project from a catalog
+    # item; a conversion pack may run an external converter.
+    "conversion_job": frozenset({"preview_conversion", "run_conversion"}),
+    # Round-trip (JOB-1.16): emit, re-import, diff and reconcile one export.
+    "export_roundtrip": frozenset({"run_export_roundtrip"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
-WORKER_MODULES: FrozenSet[str] = frozenset({"import_source_pipeline", "spec_import_engine", "spec_import_jobs"})
+WORKER_MODULES: FrozenSet[str] = frozenset(
+    {
+        "conversion_job",
+        "conversion_jobs",
+        "export_roundtrip",
+        "import_source_pipeline",
+        "spec_import_engine",
+        "spec_import_jobs",
+    }
+)
 
 #: ``(module, entry point)`` pairs a request may run, each with its bound.
 REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
@@ -88,10 +102,14 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
     ),
 }
 
-#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. They are
-#: the rest of the import family: synchronous catalog imports whose callers read the result from
-#: the same call. Each becomes an ``import.*`` job kind in a later pull request of #7904.
+#: ``(module, entry point)`` pairs that still run outside the queue, and what each is: the rest
+#: of the import family (synchronous catalog imports whose callers read the result from the same
+#: call, each to become an ``import.*`` job kind), and the conversion projection page.
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
+    ("catalog_routes", "preview_conversion"): (
+        "conversion projection page: rebuilds the dry-run to page its manifest; moves once the "
+        "manifest a convert.preview job builds is kept for paging"
+    ),
     ("catalog_upload_reconcile", "run_adapter_import_job"): "catalog upload: re-import onto an existing item",
     ("catalog_refresh", "run_adapter_import_job"): "catalog refresh: dry run of the refreshed document",
     ("catalog_refresh_apply", "run_adapter_import_job"): "catalog refresh: apply the refreshed document",

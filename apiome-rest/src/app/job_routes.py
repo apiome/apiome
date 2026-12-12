@@ -2,6 +2,8 @@
 
 * ``GET /v1/jobs/{job_id}`` — the job's state, progress, attempts, result reference and error, with
   ``ETag`` / ``If-None-Match`` (``304``) and, while unfinished, ``Retry-After``.
+* ``GET /v1/jobs/{job_id}/result`` — the answer of an operation whose work ran in a worker
+  (``202`` while it runs), read from the row or object storage (JOB-1.16, #7999).
 * ``POST /v1/jobs/{job_id}/cancel`` and ``DELETE /v1/jobs/{job_id}`` — cancel it: at once while it is
   queued, at its next safe point while it runs.
 * ``GET /v1/tenants/{tenant_slug}/jobs`` — the tenant's jobs, newest first, paged by cursor.
@@ -22,6 +24,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 
 from .auth import validate_authentication
 from .database import db
@@ -29,11 +32,13 @@ from .job_api import (
     JobListResponse,
     JobResource,
     conditional_response,
+    job_location,
     job_resource,
     job_retry_after,
     status_read_responses,
 )
 from .job_contract import Job, JobState
+from .job_results import job_outcome_response
 from .keyset_pagination import (
     cursor_query,
     encode_time_id_cursor,
@@ -53,6 +58,8 @@ _NOT_FOUND = "Job not found"
 #: missing here needs ``projects:edit``. Add a family when its first kind moves onto the queue.
 CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "import": (Resource.IMPORTS, Action.DELETE),
+    # Conversion and round-trip (JOB-1.16): the grant a committed conversion needs.
+    "convert": (Resource.PROJECTS, Action.CREATE),
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
@@ -152,6 +159,58 @@ async def get_job(
     """
     job, _slug, _auth = await _authorized_job(request, job_id, authorization, x_api_key)
     return conditional_response(request, job_resource(job), retry_after=job_retry_after(job))
+
+
+@router.get(
+    "/{job_id}/result",
+    response_model=None,
+    summary="Get a job's result",
+    description=(
+        "The answer of a job-creating operation whose work ran in a worker (conversion and "
+        "round-trip, JOB-1.16): `202` with the job resource and `Retry-After` while the job is "
+        "unfinished; once it succeeded, the response the operation would have given, with its own "
+        "status (a `200` result, or a refusal such as `404` or `422`), read from the job row or, "
+        "for a large result, from object storage (`result_ref`). A failed or cancelled job answers "
+        "`409` with its error; a large result no longer stored answers `410`. A kind that keeps "
+        "its own status (`import.spec`) answers `200` with the job's small result."
+    ),
+    responses={
+        202: {"model": JobResource, "description": "The job is unfinished; poll again after `Retry-After`."},
+        409: {"description": "The job failed or was cancelled: `detail`, `job_id`, `state`."},
+        410: {"description": "The job's large result is no longer stored; submit the work again."},
+    },
+)
+async def get_job_result(
+    request: Request,
+    job_id: str = Path(..., description="The job id."),
+    authorization: Optional[str] = Header(None),
+    x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
+) -> Response:
+    """Read one job's answer.
+
+    Args:
+        request: The request.
+        job_id: The job.
+        authorization: Bearer token.
+        x_api_key: API key.
+
+    Returns:
+        ``202`` with the job resource while it runs; then its answer (see the route description).
+
+    Raises:
+        HTTPException: ``401`` / ``404`` (see :func:`_authorized_job`).
+    """
+    job, _slug, _auth = await _authorized_job(request, job_id, authorization, x_api_key)
+    outcome = await asyncio.to_thread(job_outcome_response, job)
+    if outcome is not None:
+        return outcome
+    location = job_location(job.id)
+    headers = {
+        "Location": location,
+        "Retry-After": str(job_retry_after(job) or 1),
+        "Cache-Control": "private, no-cache",
+    }
+    return JSONResponse(job_resource(job).model_dump(mode="json"), status_code=202, headers=headers)
 
 
 async def _cancel(

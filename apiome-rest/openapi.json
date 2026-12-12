@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.776.1",
+    "version": "1.777.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -27101,7 +27101,7 @@
           "catalog"
         ],
         "summary": "Convert Catalog Item",
-        "description": "Convert a catalog item to OpenAPI \u2014 a dry-run preview or a committed Project (MFI-22.6).\n\nThe single convert verb behind the UI preview (MFI-22.4), CLI (``apiome convert``), and API:\n\n* ``dryRun=true`` (the default) reconstructs the item's canonical model from its captured source,\n  emits the OpenAPI 3.1 document (MFI-22.1) and analyzes its fidelity (MFI-22.3), and returns the\n  **fidelity report + the would-be document with no side effects** \u2014 nothing is created.\n* ``dryRun=false`` runs the convert-to-project/version commit job (MFI-22.5): it mints a new\n  Project + ``v1`` (or appends a new version to the previously-converted Project on a re-convert),\n  captures its lint score, persists provenance, and returns the created ids + the report.\n\nThe ``dryRun`` **query param is authoritative** for the side-effect decision (falling back to the\nbody's ``dryRun``), so a malformed/omitted body defaults to a safe dry-run and never silently\ncommits. ``target`` is ``openapi`` today; other targets yield 400 (the verb is target-generic for\nfuture emitters). Optional ``defaults`` (info title/version, servers) fill cheap gaps only where\nthe source is empty.\n\nA catalog item's id is a project id; this is restricted to the non-publishable slice, so a\nProject's id \u2014 or an unknown id \u2014 yields 404. An item with no captured source material to\nreconstruct from yields 422. A commit needs ``projects:create`` (403 otherwise); a dry-run needs\nonly membership. Authenticated via JWT token or API key.\n\nArgs:\n    tenant_slug: The tenant slug (used to reconstruct/commit the OpenAPI document).\n    item_id: The catalog item ID (a project id).\n    request: The conversion target + dryRun + optional defaults.\n    dry_run: Authoritative dryRun query override (``None`` falls back to the body).\n    auth_data: Authentication data (injected by dependency).\n\nReturns:\n    A :class:`ConvertDryRunResponse` for a dry-run, or a :class:`ConvertCommitResponse` for a commit.",
+        "description": "Convert a catalog item to OpenAPI \u2014 a dry-run preview or a committed Project (MFI-22.6).\n\nThe single convert verb behind the UI preview (MFI-22.4), CLI (``apiome convert``), and API:\n\n* ``dryRun=true`` (the default) reconstructs the item's canonical model from its captured source,\n  emits the OpenAPI 3.1 document (MFI-22.1) and analyzes its fidelity (MFI-22.3), and returns the\n  **fidelity report + the would-be document with no side effects** \u2014 nothing is created.\n* ``dryRun=false`` runs the convert-to-project/version commit job (MFI-22.5): it mints a new\n  Project + ``v1`` (or appends a new version to the previously-converted Project on a re-convert),\n  captures its lint score, persists provenance, and returns the created ids + the report.\n\n**The work runs in a worker** (JOB-1.16, #7999): the request checks the target, the item and the\ncaller's permission, then submits a ``convert.preview`` or ``convert.commit`` job and waits\nbriefly (``Prefer: wait=N``). A job that finishes in time answers ``200`` with the response\nabove (or the conversion's own refusal, such as ``422``); otherwise ``202`` with the job id, its\nstatus path (``GET /v1/jobs/{id}``) and its result path (``GET /v1/jobs/{id}/result``).\n\nThe ``dryRun`` **query param is authoritative** for the side-effect decision (falling back to the\nbody's ``dryRun``), so a malformed/omitted body defaults to a safe dry-run and never silently\ncommits. ``target`` is ``openapi`` today; other targets yield 400 (the verb is target-generic for\nfuture emitters). Optional ``defaults`` (info title/version, servers) fill cheap gaps only where\nthe source is empty.\n\nA catalog item's id is a project id; this is restricted to the non-publishable slice, so a\nProject's id \u2014 or an unknown id \u2014 yields 404. An item with no captured source material to\nreconstruct from yields 422. A commit needs ``projects:create`` (403 otherwise); a dry-run needs\nonly membership. Authenticated via JWT token or API key.\n\nArgs:\n    tenant_slug: The tenant slug (used to reconstruct/commit the OpenAPI document).\n    item_id: The catalog item ID (a project id).\n    request: The conversion target + dryRun + optional defaults.\n    dry_run: Authoritative dryRun query override (``None`` falls back to the body).\n    prefer: The ``Prefer`` header (``wait=N`` / ``respond-async``).\n    auth_data: Authentication data (injected by dependency).\n\nReturns:\n    ``200`` with a :class:`ConvertDryRunResponse` (dry-run) or :class:`ConvertCommitResponse`\n    (commit) when the job finished within the wait, the job's refusal with its own status, or\n    ``202`` with a :class:`~app.job_api.JobAccepted`.",
         "operationId": "convert_catalog_item_v1_catalog__tenant_slug___item_id__convert_post",
         "parameters": [
           {
@@ -27145,6 +27145,26 @@
               "title": "Dryrun"
             },
             "description": "Authoritative side-effect switch; overrides the body's dryRun when present."
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Convert Catalog Item Prefer schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Convert Catalog Item Prefer schema."
+                }
+              ],
+              "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).",
+              "title": "Prefer"
+            },
+            "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default)."
           },
           {
             "name": "authorization",
@@ -27204,11 +27224,51 @@
         },
         "responses": {
           "200": {
-            "description": "Successful response for convert catalog item.",
+            "description": "The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result.",
             "content": {
               "application/json": {
                 "schema": {
+                  "$ref": "#/components/schemas/ConvertDryRunResponse",
                   "description": "Response payload for convert catalog itemresponse200."
+                }
+              }
+            },
+            "headers": {
+              "Preference-Applied": {
+                "description": "`wait=N`: the wait the server applied, when the request sent `Prefer: wait`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads.",
+            "headers": {
+              "Location": {
+                "description": "The job resource, `/v1/jobs/{id}`, to poll.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling again.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Preference-Applied": {
+                "description": "`wait=N`: the wait the server applied, when the request sent `Prefer: wait`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted",
+                  "description": "Response payload for convert catalog itemresponse202."
                 }
               }
             }
@@ -146530,7 +146590,7 @@
           "export"
         ],
         "summary": "On-demand round-trip comparison: emit \u2192 re-import \u2192 diff \u2192 reconcile with fidelity",
-        "description": "The Export Studio's round-trip evidence action (IXH-4.4): emit the source revision to ``target`` in a **temporary buffer**, re-import the emitted artifact through the matching import adapter, diff the re-imported canonical model against the source with ``canonical_diff``, and reconcile every difference against the fidelity report \u2014 the same loop the IXH-1.7 conformance matrix runs in CI, applied to the user's own document on demand. Differences the report explains come back ``matched`` (expected loss); ``unexplained`` differences and ``overclaims`` flag a fidelity bug worth reporting, with reproduction provenance (fingerprints + emitter/registry/apiome versions) inline. When no import adapter can re-ingest the emit format the comparison is **skipped with the matrix's own explanation** (``status: unsupported``), never silently. The run is explicit and bounded \u2014 one emit, one re-import, nothing persisted (no artifact, no job row, no field-identity rows) \u2014 and is rate-limited by the global per-tenant middleware. A severe conversion (MFX-3.3) is measured, not blocked: the round-trip exists precisely to show what a lossy conversion does.",
+        "description": "The Export Studio's round-trip evidence action (IXH-4.4): emit the source revision to ``target`` in a **temporary buffer**, re-import the emitted artifact through the matching import adapter, diff the re-imported canonical model against the source with ``canonical_diff``, and reconcile every difference against the fidelity report \u2014 the same loop the IXH-1.7 conformance matrix runs in CI, applied to the user's own document on demand. Differences the report explains come back ``matched`` (expected loss); ``unexplained`` differences and ``overclaims`` flag a fidelity bug worth reporting, with reproduction provenance (fingerprints + emitter/registry/apiome versions) inline. When no import adapter can re-ingest the emit format the comparison is **skipped with the matrix's own explanation** (``status: unsupported``), never silently. The run is explicit and bounded \u2014 one emit, one re-import, nothing persisted but its answer (no artifact, no field-identity rows). A severe conversion (MFX-3.3) is measured, not blocked: the round-trip exists precisely to show what a lossy conversion does.\n\n**It runs in a worker** as a ``convert.roundtrip`` job (JOB-1.16): a run that finishes within the submit wait (``Prefer: wait=N``) answers ``200`` with the comparison, or its refusal with its own status (404 unknown artifact, 400 unsupported target, 422 no reconstructable source or invalid options); otherwise ``202`` with the job id. Poll ``GET /v1/jobs/{id}`` and read the comparison from ``GET /v1/jobs/{id}/result``.",
         "operationId": "roundtrip_export_v1_export__tenant_slug__roundtrip_post",
         "parameters": [
           {
@@ -146543,6 +146603,26 @@
               "description": "Tenant Slug schema."
             },
             "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Ondemandroundtripcomparisonemitreimportd Prefer schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Ondemandroundtripcomparisonemitreimportd Prefer schema."
+                }
+              ],
+              "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).",
+              "title": "Prefer"
+            },
+            "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default)."
           },
           {
             "name": "authorization",
@@ -146599,12 +146679,51 @@
         },
         "responses": {
           "200": {
-            "description": "Successful response for on-demand round-trip comparison: emit \u2192 re-import \u2192 diff \u2192 reconcile with fidelity.",
+            "description": "The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportRoundtripResponse",
                   "description": "Response payload for ondemandroundtripcomparisonemitreimportdresponse200."
+                }
+              }
+            },
+            "headers": {
+              "Preference-Applied": {
+                "description": "`wait=N`: the wait the server applied, when the request sent `Prefer: wait`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads.",
+            "headers": {
+              "Location": {
+                "description": "The job resource, `/v1/jobs/{id}`, to poll.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling again.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Preference-Applied": {
+                "description": "`wait=N`: the wait the server applied, when the request sent `Prefer: wait`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted",
+                  "description": "Response payload for ondemandroundtripcomparisonemitreimportdresponse202."
                 }
               }
             }
@@ -175628,6 +175747,109 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for listthetenantsjobsresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{job_id}/result": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Get a job's result",
+        "description": "The answer of a job-creating operation whose work ran in a worker (conversion and round-trip, JOB-1.16): `202` with the job resource and `Retry-After` while the job is unfinished; once it succeeded, the response the operation would have given, with its own status (a `200` result, or a refusal such as `404` or `422`), read from the job row or, for a large result, from object storage (`result_ref`). A failed or cancelled job answers `409` with its error; a large result no longer stored answers `410`. A kind that keeps its own status (`import.spec`) answers `200` with the job's small result.",
+        "operationId": "get_job_result_v1_jobs__job_id__result_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The job id.",
+              "title": "Job Id"
+            },
+            "description": "The job id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Getajobsresultauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Getajobsresultauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Getajobsresult Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Getajobsresult Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for get a job's result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Response payload for getajobsresultresponse200."
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The job is unfinished; poll again after `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResource",
+                  "description": "Response payload for getajobsresultresponse202."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The job failed or was cancelled: `detail`, `job_id`, `state`."
+          },
+          "410": {
+            "description": "The job's large result is no longer stored; submit the work again."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for getajobsresultresponse422."
                 }
               }
             }
@@ -338600,6 +338822,120 @@
         ],
         "title": "JobState",
         "description": "The one state vocabulary every job kind uses."
+      },
+      "JobAccepted": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id",
+            "description": "The job id.",
+            "example": "job_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "The job kind, such as `convert.preview`.",
+            "example": "example"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "The job's state when the request answered."
+          },
+          "status_path": {
+            "type": "string",
+            "title": "Status Path",
+            "description": "`GET` it for the job's state (the job resource).",
+            "example": "active"
+          },
+          "result_path": {
+            "type": "string",
+            "title": "Result Path",
+            "description": "`GET` it for the operation's answer: `202` while the job is unfinished, then the result the request would have returned (its status included).",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "kind",
+          "state",
+          "status_path",
+          "result_path"
+        ],
+        "title": "JobAccepted",
+        "description": "The ``202`` body of an operation whose answer is the job's own (JOB-1.16, #7999)."
+      },
+      "ConvertDryRunResponse": {
+        "properties": {
+          "report": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Report",
+            "description": "The serialized fidelity report (MFI-22.3)."
+          },
+          "openapi": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Openapi",
+            "description": "The OpenAPI 3.1 document the conversion would emit."
+          },
+          "sourceFormat": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for convert dry run."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for convert dry run."
+              }
+            ],
+            "title": "Sourceformat",
+            "description": "The source format that was converted (e.g. 'graphql'), echoed for display."
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "The conversion target (only 'openapi' today).",
+            "default": "openapi",
+            "example": "example"
+          },
+          "conversionMode": {
+            "type": "string",
+            "title": "Conversionmode",
+            "description": "How the document was produced: passthrough (OpenAPI/Swagger), typespec_native, or lossy (MFI-22.7).",
+            "default": "lossy",
+            "example": "1.0.0"
+          },
+          "projection": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Projection",
+            "description": "The bounded projection-manifest summary for this conversion (CPDO-1.3): the snapshot hash, the converter tool versions, and the per-status/reason/scope tallies. The node/edge graph itself is paged from POST .../projection using this hash."
+          },
+          "conversionPack": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object",
+                "description": "Response payload for convert dry run."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for convert dry run."
+              }
+            ],
+            "title": "Conversionpack",
+            "description": "The per-format conversion pack that shaped this conversion (MFI-22.8): its key and label, whether the document came from the native projection or an installed external converter (and why not, when not), the refinements it made, its documented losses and expected tiers. Null on the passthrough/native paths and for a format with no pack."
+          }
+        },
+        "type": "object",
+        "required": [
+          "report",
+          "openapi"
+        ],
+        "title": "ConvertDryRunResponse",
+        "description": "The ``dryRun=true`` response: the fidelity report + the would-be OpenAPI document, no side\neffects (MFI-22.6).\n\nBacks the preview screen (MFI-22.4) and the CLI ``convert --dry-run`` summary. ``report`` is the\nserialized MFI-22.3 :class:`~app.fidelity.FidelityReport`; ``openapi`` is the document a commit\nwould emit, for the collapsible raw preview and the CLI ``--out`` write-out."
       }
     },
     "securitySchemes": {

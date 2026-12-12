@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedTenantContext, proxyRestPost } from '@lib/primitives-api-proxy';
+import { getAuthenticatedTenantContext, proxyRestGet, proxyRestPost } from '@lib/primitives-api-proxy';
+import { followJobResult } from '@lib/rest-job-result';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,10 @@ export const dynamic = 'force-dynamic';
  * re-ingest the emit format the comparison is skipped with an explanation
  * (`status: unsupported`). The run is explicit and bounded — the Studio's action posts here;
  * nothing runs implicitly — and the server persists nothing.
+ *
+ * The comparison runs in a worker (JOB-1.16): when it outlasts REST's short wait the answer is a
+ * `202`, which this route follows to the job's result (`followJobResult`), so the Studio still
+ * receives the comparison.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -31,17 +36,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data, error, status } = await proxyRestPost(
-      ctx.user,
-      `/export/${ctx.tenantSlug}/roundtrip`,
-      body,
+    const submitted = await proxyRestPost(ctx.user, `/export/${ctx.tenantSlug}/roundtrip`, body);
+    const { data, error, status } = await followJobResult(submitted, (resultPath) =>
+      proxyRestGet(ctx.user, resultPath),
     );
 
     if (error) {
       return NextResponse.json({ success: false, error }, { status });
     }
 
-    return NextResponse.json({ success: true, ...(data as Record<string, unknown>) });
+    return NextResponse.json({ success: true, ...(data as Record<string, unknown>) }, { status });
   } catch (error) {
     console.error('Error running the export round-trip comparison:', error);
     const message = error instanceof Error ? error.message : 'Internal server error';

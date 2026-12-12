@@ -1,0 +1,29 @@
+---
+slug: conversion-jobs
+title: "Conversions and round-trips run in the worker"
+description: "Converting to OpenAPI and the Export Studio round-trip no longer run inside the API request."
+authors: [apiome]
+---
+
+Converting a catalog item to OpenAPI — the preview and the commit — and the Export Studio's
+round-trip comparison now run in `apiome-worker`, in a process of their own, stopped at a time
+limit. A large or slow conversion, or a converter tool that hangs, no longer holds an API request.
+Quick ones answer exactly as before. See [How a conversion or a round-trip
+runs](/admin/background-jobs#how-a-conversion-or-a-round-trip-runs).
+
+{/* truncate */}
+
+- **Same answers.** `POST /v1/catalog/{tenant}/{item}/convert` and `POST /v1/export/{tenant}/roundtrip`
+  wait briefly (`Prefer: wait=N`) and answer `200` with the same body — or the same `404`, `400` or
+  `422` — when the work finishes in time. A longer run answers `202` with the job's id.
+- **One place for the answer.** New `GET /v1/jobs/{id}/result`: `202` while the job runs, then the
+  response the request would have given. A failed or cancelled job answers `409`.
+- **Large answers in object storage.** A preview or round-trip over 64 KiB is kept in the document
+  store, and the job keeps its reference (`result_ref`).
+- **Runs once where it must.** A commit writes a Project, so it is never repeated: an interrupted
+  commit ends `failed`. A preview and a round-trip can be retried safely.
+- **App and CLI.** The conversion preview, the commit and the Studio's round-trip follow a `202` for
+  you; so does `apiome convert`.
+- **Operators.** Run a worker. Two settings, `CONVERSION_MAX_CONCURRENT_WORKERS` (2) and
+  `CONVERSION_TIME_LIMIT_SECONDS` (900), on [Operating
+  Apiome](/admin/operating-apiome#conversions-and-round-trips).

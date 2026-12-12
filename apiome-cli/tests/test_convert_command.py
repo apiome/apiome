@@ -295,3 +295,63 @@ def test_projection_out_forwards_the_conversion_defaults(tmp_path: Path, httpx_m
     assert body["defaults"] == {"title": "My API", "servers": ["https://x"]}
     assert body["target"] == "openapi"
     assert body["limit"] == 500
+
+
+# ---------------------------------------------------------------------------
+# A conversion that outlasts the server's wait (JOB-1.16): 202, then the job's result
+# ---------------------------------------------------------------------------
+_JOB_ID = "11111111-2222-3333-4444-555555555555"
+_JOB_URL = f"http://localhost:8000/v1/jobs/{_JOB_ID}"
+
+
+def _accepted() -> dict:
+    return {
+        "job_id": _JOB_ID, "kind": "convert.commit", "state": "queued",
+        "status_path": f"/v1/jobs/{_JOB_ID}", "result_path": f"/v1/jobs/{_JOB_ID}/result",
+    }
+
+
+def _job(state: str, error: str | None = None) -> dict:
+    return {
+        "id": _JOB_ID, "kind": "convert.commit", "state": state, "done": state != "running",
+        "progress": None, "attempts": 1, "max_attempts": 1, "cancel_requested": False,
+        "result": None, "result_ref": None, "error": error, "created_at": None, "finished_at": None,
+        "links": {"self": f"/v1/jobs/{_JOB_ID}", "cancel": f"/v1/jobs/{_JOB_ID}/cancel"},
+    }
+
+
+def test_convert_waits_for_a_job_that_outlasts_the_servers_wait(httpx_mock) -> None:
+    """A 202 is followed to the job's result: the summary is the same as a direct 200."""
+    httpx_mock.add_response(url=f"{_CONVERT_BASE}?dryRun=false", status_code=202, json=_accepted())
+    httpx_mock.add_response(url=_JOB_URL, json=_job("succeeded"))
+    httpx_mock.add_response(
+        url=f"{_JOB_URL}/result",
+        json={
+            "report": _report(), "projectId": "proj-9", "versionId": "1.0.0",
+            "versionRecordId": "ver-9", "createdProject": True, "reconverted": False,
+            "provenanceId": "prov-9",
+        },
+    )
+    result = runner.invoke(app, ["convert", _ITEM])
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "Converted into project proj-9 version 1.0.0" in result.stdout
+
+
+def test_convert_exits_non_zero_when_the_job_fails(httpx_mock) -> None:
+    httpx_mock.add_response(url=f"{_CONVERT_BASE}?dryRun=true", status_code=202, json=_accepted())
+    httpx_mock.add_response(url=_JOB_URL, json=_job("failed", "time limit of 900 s exceeded"))
+    result = runner.invoke(app, ["convert", _ITEM, "--dry-run"])
+    assert result.exit_code == EXIT_ERROR
+    assert "time limit of 900 s exceeded" in result.output
+
+
+def test_convert_reports_the_jobs_refusal(httpx_mock) -> None:
+    """A refusal stored as the job's answer (422: no captured source) exits like a direct 422."""
+    httpx_mock.add_response(url=f"{_CONVERT_BASE}?dryRun=true", status_code=202, json=_accepted())
+    httpx_mock.add_response(url=_JOB_URL, json=_job("succeeded"))
+    httpx_mock.add_response(
+        url=f"{_JOB_URL}/result", status_code=422, json={"detail": "No captured source to convert."}
+    )
+    result = runner.invoke(app, ["convert", _ITEM, "--dry-run"])
+    assert result.exit_code == EXIT_USAGE
+    assert "No captured source" in result.output

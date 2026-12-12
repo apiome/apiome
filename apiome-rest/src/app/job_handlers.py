@@ -346,10 +346,14 @@ def default_registry() -> HandlerRegistry:
     """Every handler this release has.
 
     The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
-    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`). Export, lint,
-    conversion and the rest register here as each engine moves.
+    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`), conversion and
+    round-trip (:mod:`app.conversion_jobs`, JOB-1.16). Export, lint and the rest register here as
+    each engine moves.
     """
+    from .conversion_jobs import conversion_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .spec_import_jobs import import_handlers
 
-    return HandlerRegistry([*scheduled_handlers(SCHEDULED_JOBS), *import_handlers()])
+    return HandlerRegistry(
+        [*scheduled_handlers(SCHEDULED_JOBS), *import_handlers(), *conversion_handlers()]
+    )

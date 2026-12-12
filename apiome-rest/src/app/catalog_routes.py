@@ -42,7 +42,6 @@ from .catalog_categories import (
     normalize_domain,
     normalize_tags,
 )
-from .catalog_conversion import build_conversion_source
 from .catalog_drift_routes import drift_badges
 from .catalog_detail import (
     derive_catalog_source,
@@ -59,9 +58,14 @@ from .conversion_evidence import (
 from .conversion_job import (
     ConversionDefaults,
     ConversionError,
-    default_ports,
     preview_conversion,
-    run_conversion,
+)
+from .conversion_jobs import (
+    CONVERT_COMMIT,
+    CONVERT_PREVIEW,
+    conversion_defaults_payload,
+    load_conversion_source,
+    submit_and_respond,
 )
 from .conversion_projection import (
     ConversionEdgeScope,
@@ -69,6 +73,7 @@ from .conversion_projection import (
     summarize_conversion_manifest,
 )
 from .database import db
+from .job_api import JobAccepted, prefer_header, submit_responses
 from .keyset_pagination import (
     MAX_PAGE_LIMIT,
     Page,
@@ -96,7 +101,6 @@ from .models import (
     CatalogSourceDescriptor,
     ConversionEvidenceResponse,
     ConvertCatalogItemRequest,
-    ConvertCommitResponse,
     ConvertDryRunResponse,
     LintReportResponse,
 )
@@ -752,32 +756,10 @@ def _conversion_defaults(request: Any) -> Optional[ConversionDefaults]:
     )
 
 
-def _load_conversion_source(tenant_id: str, item: Dict[str, Any]):
-    """Rebuild the conversion source for a catalog item, with its payload analysis attached.
-
-    The analysis read is best-effort by design: a store fault must not make a catalog item
-    unconvertible, and the manifest already has a truthful way to say an analysis was not available
-    (:class:`~app.conversion_projection.ConversionAnalysisRef`). Returns the source plus the revision
-    id it was built from, which the projection response echoes.
-    """
-    item_id = str(item["id"])
-    source_version_id = db.get_latest_revision_id_for_project(item_id, tenant_id)
-    try:
-        analysis = load_analysis_for_item(
-            tenant_id, item, version_record_id=source_version_id
-        ).analysis
-    except Exception:  # noqa: BLE001 - a missing analysis must never block a conversion
-        logger.warning("Payload analysis unreadable for catalog item %s", item_id, exc_info=True)
-        analysis = None
-    source = build_conversion_source(
-        item, source_version_id=source_version_id, analysis=analysis
-    )
-    return source, source_version_id
-
-
 @router.post(
     "/{tenant_slug}/{item_id}/convert",
     response_model=None,
+    responses=submit_responses(ConvertDryRunResponse, JobAccepted),
 )
 async def convert_catalog_item(
     tenant_slug: str,
@@ -788,8 +770,9 @@ async def convert_catalog_item(
         alias="dryRun",
         description="Authoritative side-effect switch; overrides the body's dryRun when present.",
     ),
+    prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-):
+) -> Response:
     """Convert a catalog item to OpenAPI — a dry-run preview or a committed Project (MFI-22.6).
 
     The single convert verb behind the UI preview (MFI-22.4), CLI (``apiome convert``), and API:
@@ -800,6 +783,12 @@ async def convert_catalog_item(
     * ``dryRun=false`` runs the convert-to-project/version commit job (MFI-22.5): it mints a new
       Project + ``v1`` (or appends a new version to the previously-converted Project on a re-convert),
       captures its lint score, persists provenance, and returns the created ids + the report.
+
+    **The work runs in a worker** (JOB-1.16, #7999): the request checks the target, the item and the
+    caller's permission, then submits a ``convert.preview`` or ``convert.commit`` job and waits
+    briefly (``Prefer: wait=N``). A job that finishes in time answers ``200`` with the response
+    above (or the conversion's own refusal, such as ``422``); otherwise ``202`` with the job id, its
+    status path (``GET /v1/jobs/{id}``) and its result path (``GET /v1/jobs/{id}/result``).
 
     The ``dryRun`` **query param is authoritative** for the side-effect decision (falling back to the
     body's ``dryRun``), so a malformed/omitted body defaults to a safe dry-run and never silently
@@ -817,10 +806,13 @@ async def convert_catalog_item(
         item_id: The catalog item ID (a project id).
         request: The conversion target + dryRun + optional defaults.
         dry_run: Authoritative dryRun query override (``None`` falls back to the body).
+        prefer: The ``Prefer`` header (``wait=N`` / ``respond-async``).
         auth_data: Authentication data (injected by dependency).
 
     Returns:
-        A :class:`ConvertDryRunResponse` for a dry-run, or a :class:`ConvertCommitResponse` for a commit.
+        ``200`` with a :class:`ConvertDryRunResponse` (dry-run) or :class:`ConvertCommitResponse`
+        (commit) when the job finished within the wait, the job's refusal with its own status, or
+        ``202`` with a :class:`~app.job_api.JobAccepted`.
     """
     tenant_id = auth_data["tenant_id"]
 
@@ -842,48 +834,16 @@ async def convert_catalog_item(
             enforce_permission,
             db, auth_data, Resource.PROJECTS, Action.CREATE, target=f"catalog:{item_id}:convert"
         )
-    defaults = _conversion_defaults(request)
 
-    try:
-        source, _source_version_id = await run_in_threadpool(_load_conversion_source, tenant_id, item)
-
-        if effective_dry_run:
-            preview = preview_conversion(source, defaults)
-            return ConvertDryRunResponse(
-                report=preview.fidelity.model_dump(mode="json"),
-                openapi=preview.document,
-                source_format=source.source_format,
-                target="openapi",
-                conversion_mode=preview.conversion_mode,
-                projection=summarize_conversion_manifest(preview.manifest).model_dump(mode="json"),
-                conversion_pack=(
-                    preview.pack.model_dump(mode="json") if preview.pack is not None else None
-                ),
-            )
-
-        result = await run_conversion(
-            tenant_slug=tenant_slug,
-            tenant_id=tenant_id,
-            user_id=get_authenticated_user_id(auth_data),
-            source=source,
-            defaults=defaults,
-            **default_ports(),
-        )
-    except ConversionError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-
-    return ConvertCommitResponse(
-        project_id=result.project_id,
-        project_slug=result.project_slug,
-        version_id=result.version_id,
-        version_record_id=result.version_record_id,
-        created_project=result.created_project,
-        reconverted=result.reconverted,
-        provenance_id=result.provenance_id,
-        report=result.fidelity.model_dump(mode="json"),
-        conversion_mode=result.conversion_mode,
-        projection=result.projection.model_dump(mode="json"),
-    )
+    payload = {
+        "tenant_slug": tenant_slug,
+        "tenant_id": tenant_id,
+        "user_id": get_authenticated_user_id(auth_data),
+        "item_id": item_id,
+        "defaults": conversion_defaults_payload(_conversion_defaults(request)),
+    }
+    kind = CONVERT_PREVIEW if effective_dry_run else CONVERT_COMMIT
+    return await submit_and_respond(kind, payload, tenant_id=tenant_id, prefer=prefer)
 
 
 @router.post(
@@ -963,7 +923,7 @@ def get_catalog_projection(
 
     started = time.monotonic()
     try:
-        source, source_version_id = _load_conversion_source(tenant_id, item)
+        source, source_version_id = load_conversion_source(tenant_id, item)
         preview = preview_conversion(source, _conversion_defaults(request))
     except ConversionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

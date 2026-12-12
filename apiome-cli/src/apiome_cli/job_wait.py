@@ -45,6 +45,7 @@ __all__ = [
     "retry_after_seconds",
     "submit_headers",
     "wait_for_job",
+    "wait_for_job_result",
 ]
 
 #: Seconds between polls when the server sends no ``Retry-After``.
@@ -249,3 +250,51 @@ def wait_for_job(
     detail = f": {error}" if isinstance(error, str) and error.strip() else "."
     typer.echo(f"Job {job_id} {job.get('state')}{detail}", err=True)
     raise typer.Exit(EXIT_ERROR)
+
+
+def wait_for_job_result(
+    client: RestClient,
+    job_id: str,
+    *,
+    timeout: float = DEFAULT_JOB_TIMEOUT,
+    poll_interval: float = DEFAULT_JOB_POLL_INTERVAL,
+    no_progress: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
+    monotonic: Callable[[], float] = time.monotonic,
+) -> dict[str, Any]:
+    """Wait for a job whose answer is the operation's own response, then read it (JOB-1.16).
+
+    Conversion and round-trip answer ``202`` when their job outlasts the server's wait. This polls
+    ``GET /v1/jobs/{job_id}`` until the job finishes (:func:`wait_for_job`), then reads
+    ``GET /v1/jobs/{job_id}/result`` — the body the request would have returned.
+
+    Args:
+        client: The REST client.
+        job_id: The job.
+        timeout: The longest wait, in seconds.
+        poll_interval: The shortest pause between reads.
+        no_progress: Hide the spinner.
+        sleep: Pause (tests pass a fake).
+        monotonic: Clock (tests pass a fake).
+
+    Returns:
+        The operation's response body.
+
+    Raises:
+        typer.Exit: ``1`` when the job failed, was cancelled or did not finish in time; the HTTP
+            code when the answer is a refusal (4xx → 2, 5xx → 1), with the server's message.
+    """
+    wait_for_job(
+        client,
+        job_id,
+        timeout=timeout,
+        poll_interval=poll_interval,
+        no_progress=no_progress,
+        sleep=sleep,
+        monotonic=monotonic,
+    )
+    body = client.get(api_paths.job_result(job_id)).json()
+    if not isinstance(body, dict):
+        typer.echo("The job's result was not a JSON object.", err=True)
+        raise typer.Exit(EXIT_ERROR)
+    return body

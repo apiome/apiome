@@ -113,7 +113,7 @@ def test_the_route_serializes_the_text_diff() -> None:
     app.dependency_overrides[validate_authentication] = lambda: {
         "tenant_id": "test-tenant-id", "user_id": "test-user-id", "auth_method": "jwt"}
     try:
-        with patch("app.export_routes.load_export_source", return_value=_source()):
+        with patch("app.export_source.load_export_source", return_value=_source()):
             response = client.post("/v1/export/test-tenant/roundtrip", json={"artifact": "a1", "target": "openapi"})
     finally:
         app.dependency_overrides.clear()

@@ -57,6 +57,7 @@ from . import __version__ as APIOME_VERSION
 from .api_plans import PLANS_EXTRAS_KEY
 from .auth import validate_authentication
 from .capability_registry import REGISTRY_VERSION, CapabilityRegistrySnapshot, registry_snapshot
+from .conversion_jobs import CONVERT_ROUNDTRIP, submit_and_respond
 from .download_headers import attachment_headers
 from .emitter import (
     CapabilityProfile,
@@ -114,7 +115,6 @@ from .export_projection import (
 from .export_roundtrip import (
     ExportRoundtripRequest,
     ExportRoundtripResponse,
-    run_export_roundtrip,
 )
 from .export_service import (
     ExportError,
@@ -128,6 +128,7 @@ from .export_fidelity_jobs import fidelity_jobs
 from .export_targets_cache import build_targets_cache_key, targets_cache
 from .export_validation import validate_emitted_artifact
 from .export_validation_gate import EmittedValidationReport, build_validation_report
+from .job_api import JobAccepted, prefer_header, submit_responses
 from .lossiness import LossinessSeverity
 from .projection_manifest_cache import build_manifest_cache_key, manifest_cache
 from .projection_telemetry import ALLOWED_METRIC_KINDS, ALLOWED_REASON_CATEGORIES, projection_telemetry
@@ -2013,7 +2014,8 @@ async def verify_export(
 
 @router.post(
     "/{tenant_slug}/roundtrip",
-    response_model=ExportRoundtripResponse,
+    response_model=None,
+    responses=submit_responses(ExportRoundtripResponse, JobAccepted),
     summary="On-demand round-trip comparison: emit → re-import → diff → reconcile with fidelity",
     description=(
         "The Export Studio's round-trip evidence action (IXH-4.4): emit the source revision to "
@@ -2026,49 +2028,39 @@ async def verify_export(
         "reproduction provenance (fingerprints + emitter/registry/apiome versions) inline. When "
         "no import adapter can re-ingest the emit format the comparison is **skipped with the "
         "matrix's own explanation** (``status: unsupported``), never silently. The run is "
-        "explicit and bounded — one emit, one re-import, nothing persisted (no artifact, no job "
-        "row, no field-identity rows) — and is rate-limited by the global per-tenant middleware. "
-        "A severe conversion (MFX-3.3) is measured, not blocked: the round-trip exists precisely "
-        "to show what a lossy conversion does."
+        "explicit and bounded — one emit, one re-import, nothing persisted but its answer (no "
+        "artifact, no field-identity rows). A severe conversion (MFX-3.3) is measured, not "
+        "blocked: the round-trip exists precisely to show what a lossy conversion does.\n\n"
+        "**It runs in a worker** as a ``convert.roundtrip`` job (JOB-1.16): a run that finishes "
+        "within the submit wait (``Prefer: wait=N``) answers ``200`` with the comparison, or its "
+        "refusal with its own status (404 unknown artifact, 400 unsupported target, 422 no "
+        "reconstructable source or invalid options); otherwise ``202`` with the job id. Poll "
+        "``GET /v1/jobs/{id}`` and read the comparison from ``GET /v1/jobs/{id}/result``."
     ),
 )
-def roundtrip_export(
+async def roundtrip_export(
     tenant_slug: str,
     request: ExportRoundtripRequest,
+    prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> ExportRoundtripResponse:
-    """Run one explicit round-trip comparison for a (source revision, target) pair.
+) -> Response:
+    """Submit one round-trip comparison for a (source revision, target) pair.
 
     Args:
-        tenant_slug: The tenant slug (scopes the artifact lookup).
+        tenant_slug: The tenant slug (resolved and checked by authentication).
         request: Source coordinates + chosen target + per-emit options.
+        prefer: The ``Prefer`` header (``wait=N`` / ``respond-async``).
+        auth_data: Authentication data (injected by dependency).
 
     Returns:
-        The round-trip verdict (``pass`` / ``fail`` / ``unsupported``) with differences grouped
-        into explained (``matched``), ``unexplained``, and ``overclaims``, plus reproduction
-        provenance. Nothing is persisted.
-
-    Raises:
-        HTTPException: 404 when the artifact/version is unknown; 422 when the revision has no
-            reconstructable source, the emit options are invalid, or the emitter produced no
-            document; 400 when the target is unsupported.
+        The comparison (``pass`` / ``fail`` / ``unsupported`` with its difference groups and
+        reproduction provenance) or its refusal, when the job finished within the wait; else
+        ``202`` with a :class:`~app.job_api.JobAccepted`.
     """
+    _ = tenant_slug
     tenant_id = auth_data["tenant_id"]
-    try:
-        source = load_export_source(tenant_id, request.artifact, request.version)
-    except ExportSourceError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.http_detail()) from exc
-
-    try:
-        return run_export_roundtrip(
-            source,
-            request.target,
-            version=request.version,
-            options=request.options,
-            min_severity=request.min_severity,
-        )
-    except ExportError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    payload = {"tenant_id": tenant_id, "request": request.model_dump(mode="json")}
+    return await submit_and_respond(CONVERT_ROUNDTRIP, payload, tenant_id=tenant_id, prefer=prefer)
 
 
 @tenant_router.post(

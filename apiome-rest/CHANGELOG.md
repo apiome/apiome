@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.962.0] - 2026-12-12
+
+### Changed
+- **Conversion and round-trip run in the worker (JOB-1.16, #7999).** OpenAPI 1.777.0.
+  - `POST /v1/catalog/{tenant}/{item}/convert` submits a `convert.preview` (dry-run) or `convert.commit` job and
+    `POST /v1/export/{tenant}/roundtrip` a `convert.roundtrip` job (`app.conversion_jobs`); the worker runs each in a
+    child process, stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (900). The request still checks the target,
+    the item and the permission. A job that finishes within the submit wait answers `200` with the same body (or the
+    same `404` / `400` / `422`); otherwise `202` with the new `JobAccepted` body. The in-process path is gone.
+  - New `GET /v1/jobs/{id}/result`: `202` while the job runs, then the operation's answer with its own status;
+    `409` for a failed or cancelled job, `410` for a large answer no longer stored.
+  - `app.job_results`: an answer over 64 KiB goes to the document store and the job keeps `result_ref`
+    (`document:<tenant>/<sha256>`); the runner now records a handler's `result_ref`. `respond_after_wait` accepts a
+    whole response from `finished`.
+  - `convert.commit` has one attempt and refuses a second (it writes a Project); one runs per worker, so the
+    `import.spec` job it waits on always finds a slot. Previews and round-trips have two attempts.
+  - Cancel of `convert.*` needs `projects:create`. New settings `CONVERSION_MAX_CONCURRENT_WORKERS` (2) and
+    `CONVERSION_TIME_LIMIT_SECONDS` (900). The request boundary lists the conversion engines; the projection page's
+    dry-run is a pending move.
+
 ## [1.961.0] - 2026-12-10
 
 ### Fixed

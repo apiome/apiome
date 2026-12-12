@@ -64,6 +64,7 @@ from .job_handlers import (
     job_result,
 )
 from .job_pools import JobPool, PoolState, active_pool_names, configured_pools
+from .job_results import split_result_ref
 from .logging_config import bind_contextvars
 from .sweep_runtime import async_sweep_tick, sweep_database, sweep_tick
 
@@ -559,7 +560,9 @@ class JobRunner:
                 return
             _count("succeeded_total")
             log.info("job succeeded in %.3f s", seconds)
-            await self._finish(claimed, self._queue.complete, job_result(work.result()))
+            # A handler whose answer is too large for the row stored it and returns its reference.
+            result, result_ref = split_result_ref(job_result(work.result()))
+            await self._finish(claimed, self._queue.complete, result, result_ref)
             return
         _count("failed_total")
         retryable = not isinstance(error, NonRetryableJobError)

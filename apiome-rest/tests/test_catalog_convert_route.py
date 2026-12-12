@@ -17,6 +17,7 @@ malformed cursor, and degrades truthfully when the payload-analysis store is unr
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
@@ -32,6 +33,13 @@ from app.fidelity import FidelityReport, FidelityTier
 from app.main import app
 
 client = TestClient(app)
+
+
+@contextmanager
+def _patched_db():
+    """One fake database for the route (item lookup) and the conversion job it runs (JOB-1.16)."""
+    with patch("app.catalog_routes.db") as mock_db, patch("app.conversion_jobs.db", mock_db):
+        yield mock_db
 
 _MOCK_AUTH = {"tenant_id": "test-tenant-id", "user_id": "test-user-id", "auth_method": "jwt"}
 
@@ -105,7 +113,7 @@ def test_convert_404_when_not_catalog_item():
     """A publishable Project's id (or an unknown id) is not a catalog item → 404."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = None
             response = client.post("/v1/catalog/test-tenant/proj-x/convert")
         assert response.status_code == 404
@@ -118,7 +126,7 @@ def test_convert_unsupported_target_400():
     """Only 'openapi' is a supported target today; anything else is 400."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             response = client.post(
                 "/v1/catalog/test-tenant/cat-1/convert",
@@ -137,8 +145,8 @@ def test_convert_dry_run_returns_report_and_document():
     """dryRun=true returns the fidelity report + would-be OpenAPI doc and never commits."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.run_conversion", new_callable=AsyncMock
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.run_conversion", new_callable=AsyncMock
         ) as mock_run:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -170,8 +178,8 @@ def test_convert_defaults_to_dry_run_with_empty_body():
     """With no body and no query flag, the endpoint defaults to a safe dry-run (never commits)."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.run_conversion", new_callable=AsyncMock
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.run_conversion", new_callable=AsyncMock
         ) as mock_run:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -187,8 +195,8 @@ def test_convert_query_param_overrides_body_dry_run():
     """The dryRun query param is authoritative: ?dryRun=false commits even if the body says true."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.run_conversion", new_callable=AsyncMock
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.run_conversion", new_callable=AsyncMock
         ) as mock_run:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -221,8 +229,8 @@ def test_convert_forwards_defaults_to_the_job():
     """User-supplied defaults flow into run_conversion so they land in the committed spec."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.run_conversion", new_callable=AsyncMock
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.run_conversion", new_callable=AsyncMock
         ) as mock_run:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -252,7 +260,7 @@ def test_convert_422_when_no_captured_source():
     """An item with no captured source to reconstruct from surfaces the loader's 422."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM_NO_SOURCE
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
             response = client.post("/v1/catalog/test-tenant/cat-nosrc/convert?dryRun=true")
@@ -269,8 +277,8 @@ def test_dry_run_returns_the_projection_summary():
     """A dry-run names the snapshot it previewed, so a caller can page the matching manifest."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -296,7 +304,7 @@ def test_projection_404_when_not_a_catalog_item():
     """An unknown id (or a publishable Project's id) is 404, as on every catalog read."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = None
             response = client.post("/v1/catalog/test-tenant/nope/projection")
         assert response.status_code == 404
@@ -308,8 +316,8 @@ def test_projection_returns_a_page_matching_the_dry_run_snapshot():
     """The page and the dry-run describe one snapshot: same hash, same defaults."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -337,8 +345,8 @@ def test_projection_can_be_restricted_to_one_scope():
     """A renderer that only wants the construct lane asks for just that scope."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -359,7 +367,7 @@ def test_projection_rejects_an_unknown_scope():
     """An unknown scope is a 400 naming the vocabulary, not a silently unfiltered page."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             response = client.post(
                 "/v1/catalog/test-tenant/cat-1/projection", json={"scope": "everything"}
@@ -374,8 +382,8 @@ def test_projection_rejects_a_malformed_cursor():
     """A malformed cursor is a 422, not a silent restart from the first page."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -392,8 +400,8 @@ def test_projection_defaults_change_the_snapshot():
     """Gap-filling defaults are folded into the hash, so a different set is a different snapshot."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -424,8 +432,8 @@ def test_approved_defaults_recompute_report_and_manifest_together():
     app.dependency_overrides[validate_authentication] = _override_auth
     defaults = {"version": "9.9.9", "servers": ["https://api.example.com"]}
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -477,8 +485,8 @@ def test_projection_page_carries_drawer_evidence_and_no_raw_source():
     app.dependency_overrides[validate_authentication] = _override_auth
     location_keys = {"file", "line", "column", "offset", "length", "ordinal", "path"}
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -519,7 +527,7 @@ def test_projection_400_on_unsupported_target():
     """Only ``openapi`` is a conversion target today, on the projection read as on the convert verb."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             response = client.post(
                 "/v1/catalog/test-tenant/cat-1/projection", json={"target": "asyncapi"}
@@ -533,8 +541,8 @@ def test_projection_422_when_no_captured_source():
     """An item with nothing to reconstruct surfaces the loader's 422 here too."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM_NO_SOURCE
             mock_db.get_latest_revision_id_for_project.return_value = "rev-1"
@@ -549,7 +557,7 @@ def test_projection_is_gated_on_imports_view():
     """The page carries source-native coordinates, so it needs the permission governing them."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = _CATALOG_ITEM
             mock_db.user_has_permission.return_value = False
             response = client.post("/v1/catalog/test-tenant/cat-1/projection")
@@ -563,7 +571,7 @@ def test_projection_checks_the_item_before_the_permission():
     """An id in another tenant must 404 rather than confirm itself with a 403."""
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db:
+        with _patched_db() as mock_db:
             mock_db.get_catalog_item_by_id.return_value = None
             mock_db.user_has_permission.return_value = False
             response = client.post("/v1/catalog/test-tenant/cat-other-tenant/projection")

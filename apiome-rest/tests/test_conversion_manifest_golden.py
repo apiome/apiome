@@ -22,6 +22,7 @@ The acceptance criteria this file stands for:
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -61,6 +62,13 @@ _ENTRIES = conversion_entries()
 _IDS = [entry.path for entry in _ENTRIES]
 
 client = TestClient(app)
+
+
+@contextmanager
+def _patched_db():
+    """One fake database for the route (item lookup) and the conversion job it runs (JOB-1.16)."""
+    with patch("app.catalog_routes.db") as mock_db, patch("app.conversion_jobs.db", mock_db):
+        yield mock_db
 
 _MOCK_AUTH = {"tenant_id": "corpus-tenant", "user_id": "corpus-user", "auth_method": "jwt"}
 
@@ -230,8 +238,8 @@ def _record_parity_conversation() -> dict:
 
     app.dependency_overrides[validate_authentication] = _override_auth
     try:
-        with patch("app.catalog_routes.db") as mock_db, patch(
-            "app.catalog_routes.load_analysis_for_item"
+        with _patched_db() as mock_db, patch(
+            "app.conversion_jobs.load_analysis_for_item"
         ) as mock_analysis:
             mock_db.get_catalog_item_by_id.return_value = item
             mock_db.get_latest_revision_id_for_project.return_value = "rev-corpus"

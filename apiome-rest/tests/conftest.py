@@ -409,12 +409,14 @@ def _inline_import_jobs(monkeypatch):
     * the queue is a fresh :class:`~app.job_queue_memory.InMemoryJobQueue` (same contract);
     * stashed documents go to a per-test in-memory store instead of the install's document store;
     * ``spec_import_engine._run_inline`` is on, so an accepted job is driven as a task on the
-      request's loop — the same handler body the worker runs, minus the child process.
+      request's loop — the same handler body the worker runs, minus the child process;
+    * ``conversion_jobs._run_inline`` is on, so a ``convert.*`` job (JOB-1.16) is claimed and run
+      by its handler as it is submitted, and the route answers with its result.
 
     A test of the real submit path turns ``_run_inline`` off and claims from ``job_submit.job_queue()``.
     """
     try:
-        from app import job_submit
+        from app import conversion_jobs, job_submit
         from app import spec_import_engine as engine
         from app.document_store import DocumentNotFound
         from app.job_queue_memory import InMemoryJobQueue
@@ -449,6 +451,7 @@ def _inline_import_jobs(monkeypatch):
     job_submit.set_job_queue(InMemoryJobQueue())
     monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
     monkeypatch.setattr(engine, "_run_inline", True)
+    monkeypatch.setattr(conversion_jobs, "_run_inline", True)
     yield
     job_submit.set_job_queue(None)
 

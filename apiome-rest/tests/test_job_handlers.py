@@ -118,6 +118,7 @@ def test_scheduled_jobs_become_handlers_that_pass_the_database_handle():
 def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
     registry = default_registry()
     scheduled = {job.kind_name for job in SCHEDULED_JOBS}
-    # JOB-1.6 (#7904): the on-demand kinds that have moved onto the queue so far.
-    assert {handler.name for handler in registry} == scheduled | {"import.spec"}
+    # JOB-1.6 (#7904) and its families: the on-demand kinds that have moved onto the queue so far.
+    on_demand = {"import.spec", "convert.preview", "convert.commit", "convert.roundtrip"}
+    assert {handler.name for handler in registry} == scheduled | on_demand
     assert all(handler.lane for handler in registry if handler.name in scheduled)

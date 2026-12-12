@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.776.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.777.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export` · 19 operations
 
@@ -244,7 +244,9 @@ Request body for record a privacy-safe projection metric.
 
 **On-demand round-trip comparison: emit → re-import → diff → reconcile with fidelity**
 
-The Export Studio's round-trip evidence action (IXH-4.4): emit the source revision to ``target`` in a **temporary buffer**, re-import the emitted artifact through the matching import adapter, diff the re-imported canonical model against the source with ``canonical_diff``, and reconcile every difference against the fidelity report — the same loop the IXH-1.7 conformance matrix runs in CI, applied to the user's own document on demand. Differences the report explains come back ``matched`` (expected loss); ``unexplained`` differences and ``overclaims`` flag a fidelity bug worth reporting, with reproduction provenance (fingerprints + emitter/registry/apiome versions) inline. When no import adapter can re-ingest the emit format the comparison is **skipped with the matrix's own explanation** (``status: unsupported``), never silently. The run is explicit and bounded — one emit, one re-import, nothing persisted (no artifact, no job row, no field-identity rows) — and is rate-limited by the global per-tenant middleware. A severe conversion (MFX-3.3) is measured, not blocked: the round-trip exists precisely to show what a lossy conversion does.
+The Export Studio's round-trip evidence action (IXH-4.4): emit the source revision to ``target`` in a **temporary buffer**, re-import the emitted artifact through the matching import adapter, diff the re-imported canonical model against the source with ``canonical_diff``, and reconcile every difference against the fidelity report — the same loop the IXH-1.7 conformance matrix runs in CI, applied to the user's own document on demand. Differences the report explains come back ``matched`` (expected loss); ``unexplained`` differences and ``overclaims`` flag a fidelity bug worth reporting, with reproduction provenance (fingerprints + emitter/registry/apiome versions) inline. When no import adapter can re-ingest the emit format the comparison is **skipped with the matrix's own explanation** (``status: unsupported``), never silently. The run is explicit and bounded — one emit, one re-import, nothing persisted but its answer (no artifact, no field-identity rows). A severe conversion (MFX-3.3) is measured, not blocked: the round-trip exists precisely to show what a lossy conversion does.
+
+**It runs in a worker** as a ``convert.roundtrip`` job (JOB-1.16): a run that finishes within the submit wait (``Prefer: wait=N``) answers ``200`` with the comparison, or its refusal with its own status (404 unknown artifact, 400 unsupported target, 422 no reconstructable source or invalid options); otherwise ``202`` with the job id. Poll ``GET /v1/jobs/{id}`` and read the comparison from ``GET /v1/jobs/{id}/result``.
 
 Operation id: `roundtrip_export_v1_export__tenant_slug__roundtrip_post`
 
@@ -253,6 +255,7 @@ Operation id: `roundtrip_export_v1_export__tenant_slug__roundtrip_post`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -266,7 +269,8 @@ Request body for on-demand round-trip comparison: emit → re-import → diff �
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for on-demand round-trip comparison: emit → re-import → diff → reconcile with fidelity. | `application/json` [`ExportRoundtripResponse`](#schema-exportroundtripresponse) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`ExportRoundtripResponse`](#schema-exportroundtripresponse) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`JobAccepted`](#schema-jobaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/export/{tenant_slug}/runs` {#list-export-runs-v1-export-tenant-slug-runs-get}
@@ -984,6 +988,18 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `JobAccepted` {#schema-jobaccepted}
+
+The ``202`` body of an operation whose answer is the job's own (JOB-1.16, #7999).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job_id` | string | yes | The job id. |
+| `kind` | string | yes | The job kind, such as `convert.preview`. |
+| `state` | `JobState` | yes | The job's state when the request answered. |
+| `status_path` | string | yes | `GET` it for the job's state (the job resource). |
+| `result_path` | string | yes | `GET` it for the operation's answer: `202` while the job is unfinished, then the result the request would have returned (its status included). |
 
 ### `RegistryPushRequest` {#schema-registrypushrequest}
 

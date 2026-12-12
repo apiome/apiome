@@ -229,6 +229,35 @@ class Settings(BaseSettings):
             "spec_import_time_limit_seconds",
         ),
     )
+    # Conversion and round-trip jobs (``convert.preview``, ``convert.commit``,
+    # ``convert.roundtrip``; JOB-1.16, #7999).
+    #
+    # conversion_max_concurrent_workers  Most previews, and as many round-trips, one worker runs at
+    #                                    once across all tenants. Each is a child process. A worker
+    #                                    runs one commit at a time whatever this says.
+    # conversion_time_limit_seconds      Longest one conversion or round-trip may run before the
+    #                                    worker stops it and the job fails. A commit waits up to
+    #                                    600 s for the import of its document, so keep it above
+    #                                    that. 0: no limit.
+    conversion_max_concurrent_workers: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices(
+            "CONVERSION_MAX_CONCURRENT_WORKERS",
+            "APIOME_CONVERSION_MAX_CONCURRENT_WORKERS",
+            "conversion_max_concurrent_workers",
+        ),
+    )
+    conversion_time_limit_seconds: float = Field(
+        default=900.0,
+        ge=0,
+        validation_alias=AliasChoices(
+            "CONVERSION_TIME_LIMIT_SECONDS",
+            "APIOME_CONVERSION_TIME_LIMIT_SECONDS",
+            "conversion_time_limit_seconds",
+        ),
+    )
     # The job API contract (JOB-1.7, #7905): submit, wait briefly, then poll.
     #
     # job_submit_wait_seconds      How long a job-creating request waits for its job to finish

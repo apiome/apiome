@@ -444,11 +444,15 @@ The engines move one family at a time. This is what has moved:
 | Kind | Work | Runs as | Caps | Attempts |
 | --- | --- | --- | --- | --- |
 | `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
+| `convert.preview` | A dry-run conversion of a catalog item to OpenAPI: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=true` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (15 minutes) | 2 |
+| `convert.commit` | A committed conversion, which mints a Project or a new version: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=false` | A child process of the worker | One per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 1 |
+| `convert.roundtrip` | An export round-trip (emit, re-import, diff, reconcile): `POST /v1/export/{tenant}/roundtrip` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 2 |
 
 Still run where they are started, and moving next, in this order: the synchronous catalog imports
-(upload, refresh, connector sync, migration, schema registry), export, lint, conversion, SDK
-regeneration, contract and verification runs, MCP discovery and probes, and the sends that use
-`BackgroundTasks`.
+(upload, refresh, connector sync, migration, schema registry), export, lint, SDK regeneration,
+contract and verification runs, MCP discovery and probes, and the sends that use
+`BackgroundTasks`. The conversion projection page (`POST …/{item}/projection`) still rebuilds its
+dry-run in the request until the manifest a `convert.preview` job builds is kept for paging.
 
 ### How an import runs
 
@@ -485,6 +489,34 @@ An import writes projects and versions as it goes, so it is never repeated:
 That is why the kind has one attempt. During a deploy a worker lets a running import finish for
 `APIOME_SHUTDOWN_GRACE_SECONDS`; one that needs longer fails this way.
 
+### How a conversion or a round-trip runs
+
+The convert and round-trip routes check what is cheap in the request — the target, that the
+catalog item exists, the caller's permission — then submit a `convert.*` job with ids and options
+only. A worker runs the conversion (parsers, emitters and a conversion pack's external converter,
+or `tsp`) in a child process, which the runner stops at `CONVERSION_TIME_LIMIT_SECONDS`.
+
+- **The answer.** The job stores the response the request used to give, with its status: the
+  conversion or the comparison (`200`), or its refusal (`404` unknown item or artifact, `400`
+  unsupported target, `422` no captured source). A refusal is an answer, so its job *succeeds*; the
+  job fails only when the work could not run. A finished job answers the submit within the wait
+  exactly as before; otherwise the submit answers `202` and `GET /v1/jobs/{id}/result` gives the
+  answer once the job is done (`202` until then).
+- **Large answers.** An answer up to 64 KiB stays in the job row (`result`). A larger one — a
+  preview carries the whole OpenAPI document, a round-trip both texts — goes to the
+  [document store](./document-store.mdx) and the row keeps `result_ref` (`document:<tenant>/<sha256>`)
+  with the status and size in `result`. It is collected like any unreferenced object, after
+  `APIOME_DOCUMENT_GC_GRACE_HOURS`; a read after that answers `410`.
+- **Running twice.** A preview and a round-trip write nothing but their answer, which is
+  content-addressed: a retry stores the same object again. A commit writes a Project, a version
+  and a provenance row, so it has one attempt and refuses a second: an interrupted commit ends
+  `failed`; check the item's conversions, then convert again.
+- **Nested work.** A commit imports its emitted document through an `import.spec` job and waits for
+  it. One commit per worker leaves a slot of the tenant's pool share free for that import; keep
+  `APIOME_JOB_POOL_DEFAULT_PER_TENANT` at 2 or more.
+- **Cancel.** `POST /v1/jobs/{id}/cancel` needs `projects:create`; a running conversion's child is
+  stopped.
+
 ### What may still run in a request
 
 A request runs engine work itself only when it is on an allowlist with a stated size and time
@@ -512,8 +544,10 @@ A request that creates a job waits a short time for it to finish before it answe
 | Still queued or running | `202` | The operation's accepted body (an import's `job_id` and `status_path`) | `Location: /v1/jobs/{id}`, `Retry-After`, and `Preference-Applied` as above |
 
 An import that *failed* within the wait is also a `200`: the failure is in the status, as it is
-when polled. Today the import routes (`POST /v1/tenants/{tenant}/imports` and `…/imports/upload`)
-follow this; each family follows it as it moves onto the queue (see [Add a job
+when polled. Today the import routes (`POST /v1/tenants/{tenant}/imports` and `…/imports/upload`),
+the catalog convert route and the export round-trip route follow this — the last two answer `202`
+with a `JobAccepted` body (`job_id`, `kind`, `state`, `status_path`, `result_path`); each family
+follows it as it moves onto the queue (see [Add a job
 kind](./add-a-job-kind.mdx#5-answer-the-request)).
 
 ### The job resource
@@ -521,12 +555,13 @@ kind](./add-a-job-kind.mdx#5-answer-the-request)).
 | Operation | Does |
 | --- | --- |
 | `GET /v1/jobs/{id}` | The job: `id`, `kind`, `state`, `done`, `progress`, `attempts`, `max_attempts`, `cancel_requested`, `result`, `result_ref`, `error`, `created_at`, `finished_at` and `links` |
+| `GET /v1/jobs/{id}/result` | The answer of an operation that ran in a worker (conversion, round-trip): `202` with the job while it runs, then the operation's response with its own status. A failed or cancelled job answers `409`; a large answer no longer stored, `410` |
 | `POST /v1/jobs/{id}/cancel`, `DELETE /v1/jobs/{id}` | Cancel: a queued job at once, a running one at its next safe point (`cancel_requested` turns true). A finished job is returned unchanged |
 | `GET /v1/tenants/{tenant}/jobs` | The tenant's jobs, newest first, by `cursor`; filter with `state` (repeatable) and `kind` |
 
 A job belongs to one tenant. A caller reads or cancels it with access to that tenant; anyone else,
 and any installation-wide job, gets `404`. A cancel needs the permission of the job's family —
-`imports:delete` for `import.*`. A job's own id is the feature's id (an import's `job_id`), and
+`imports:delete` for `import.*`, `projects:create` for `convert.*`. A job's own id is the feature's id (an import's `job_id`), and
 the feature's status endpoints keep working with the same bodies.
 
 `progress` is `100` once a job succeeded and `null` until then; a feature's own status (an
@@ -551,7 +586,10 @@ import's `percent` and events) carries its detail.
   read the job resource.
 - **App.** One poller (`apiome-ui/lib/job-poller.ts`) returns a finished start response at once
   and otherwise polls, waiting `Retry-After`; `/api/jobs/{id}` reads and cancels the job resource.
-  The catalog import wizard uses it; the other screens move to it with #7850.
+  The catalog import wizard uses it; the other screens move to it with #7850. The conversion
+  preview and the Export Studio round-trip keep their screens: their proxy routes follow a `202` to
+  `GET /v1/jobs/{id}/result` on the server (`apiome-ui/lib/rest-job-result.ts`), for up to two
+  minutes. `apiome convert` does the same from the CLI.
 
 ## How today's queues map onto the contract
 
