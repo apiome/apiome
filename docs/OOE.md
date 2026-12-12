@@ -23,42 +23,42 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 1 | ⬜ [#7822](https://github.com/apiome/apiome/issues/7822) | — | ? | Account takeover: the `oauth_link_intent` cookie is unsigned and never compared with the…; Key: RCU-18; Effort: —; Notes: Fix first. Then check existing linked identities for ones added without a session. |
-| 2 | ⬜ [#7823](https://github.com/apiome/apiome/issues/7823) | — | ? | Account takeover through link-first providers: Better Auth re-resolves the user by provider…; Key: RCU-19; Effort: —; Notes: Check which unverified-e-mail providers are enabled in production. |
-| 3 | ⬜ [#7833](https://github.com/apiome/apiome/issues/7833) | — | ? | Import accepts an `existingProjectId` from another tenant; Key: RCU-29; Effort: — |
-| 4 | ⬜ [#7832](https://github.com/apiome/apiome/issues/7832) | — | ? | "Undo import" permanently deletes a pre-existing project; Key: RCU-28; Effort: —; Notes: Until fixed, hide the Undo button for imports into an existing project. |
-| 5 | ⬜ [#7835](https://github.com/apiome/apiome/issues/7835) | — | ? | `/api/ollama/chat` and `/api/ollama/models` have no authentication, and the chat cache is…; Key: RCU-31; Effort: — |
-| 6 | ⬜ [#7805](https://github.com/apiome/apiome/issues/7805) | — | ? | Disabling a user does not end their sessions; Key: RCU-1; Effort: —; Notes: Disabled users must lose their sessions. |
-| 7 | ⬜ [#7806](https://github.com/apiome/apiome/issues/7806) | — | ? | The server-action membership guard ignores suspended members and disabled or soft-deleted…; Key: RCU-2; Effort: — |
-| 8 | ⬜ [#7807](https://github.com/apiome/apiome/issues/7807) | — | ? | The Tenants page writes members and administrators by direct SQL, bypassing the seat limit,…; Key: RCU-3; Effort: — |
-| 9 | ⬜ [#7524](https://github.com/apiome/apiome/issues/7524) | — | ? | Path link, content-type and copy-from-class routes act on other tenants' rows; Key: RCH-1; Effort: M |
-| 10 | ⬜ [#7526](https://github.com/apiome/apiome/issues/7526) | — | ? | MCP catalog and mock write routes have no RBAC check — a Viewer can set credentials,…; Key: RCH-3; Effort: L; Notes: Viewers must be read-only; add the MCP and mock rows to the role matrix. |
-| 11 | ⬜ [#7527](https://github.com/apiome/apiome/issues/7527) | — | ? | Restricted-scope API keys bypass the scope allowlist on Browse optional-auth routes and the…; Key: RCH-4; Effort: S |
-| 12 | ⬜ [#7528](https://github.com/apiome/apiome/issues/7528) | — | ? | Global rate limiter is bypassed by any made-up `X-API-Key`, lets one client throttle a…; Key: RCH-5; Effort: M |
-| 13 | ⬜ [#7529](https://github.com/apiome/apiome/issues/7529) | — | ? | MCP outbound client can be pointed at loopback and at hostnames that resolve to private…; Key: RCH-6; Effort: S |
-| 14 | ⬜ [#7580](https://github.com/apiome/apiome/issues/7580) | — | ? | Public changelogs can expose a private baseline version; Key: RCB-1; Effort: M |
-| 15 | ⬜ [#7581](https://github.com/apiome/apiome/issues/7581) | — | ? | A disabled workspace's public content stays visible in Browse; Key: RCB-2; Effort: M |
-| 16 | ⬜ [#7582](https://github.com/apiome/apiome/issues/7582) | — | ? | The Try It relay is an anonymous, unthrottled HTTP proxy to any public host; Key: RCB-3; Effort: M |
-| 17 | ⬜ [#7583](https://github.com/apiome/apiome/issues/7583) | — | ? | `POST /api/try-it/sample` can be hung or OOM-killed by one small anonymous request;…; Key: RCB-4; Effort: S |
-| 18 | ⬜ [#7632](https://github.com/apiome/apiome/issues/7632) | — | ? | Agent proxy: the response size cap is applied after httpx decompresses each chunk…; Key: RCM-1; Effort: S |
-| 19 | ⬜ [#7633](https://github.com/apiome/apiome/issues/7633) | — | ? | Agent proxy: a spec-supplied `pattern` is evaluated on the event loop for every call (ReDoS); Key: RCM-2; Effort: S |
-| 20 | ⬜ [#7634](https://github.com/apiome/apiome/issues/7634) | — | ? | `spec.describe_operation` / `spec.describe_component`: `$ref` expansion is exponential and…; Key: RCM-3; Effort: S |
-| 21 | ⬜ [#7635](https://github.com/apiome/apiome/issues/7635) | — | ? | A `tools/call` without `Authorization` authenticates as the key that opened the session; Key: RCM-4; Effort: S |
-| 22 | ⬜ [#7637](https://github.com/apiome/apiome/issues/7637) | — | ? | Catalog MCP keys of a deleted or disabled workspace keep working, and its specs stay in listings; Key: RCM-6; Effort: S |
-| 23 | ⬜ [#7638](https://github.com/apiome/apiome/issues/7638) | — | ? | `spec.search`, `spec.search_semantic` and `spec.list_tags` ignore the key's scope; the scope…; Key: RCM-7; Effort: S |
-| 24 | ⬜ [#7666](https://github.com/apiome/apiome/issues/7666) | — | ? | `--spec FILE` with a relative `$ref` zips and uploads every JSON / YAML file under the…; Key: RCC-1; Effort: S |
-| 25 | ⬜ [#7667](https://github.com/apiome/apiome/issues/7667) | — | ? | The credentials file is written world-readable and non-atomically, and every rewrite drops…; Key: RCC-2; Effort: S |
-| 26 | ⬜ [#7668](https://github.com/apiome/apiome/issues/7668) | — | ? | A `.env` in the current directory can redirect the saved API key to another host; Key: RCC-3; Effort: S |
-| 27 | ⬜ [#7725](https://github.com/apiome/apiome/issues/7725) | — | ? | The callback delivery log is process-wide: any mock's `__mock__/callbacks/deliveries`…; Key: RMK-1; Effort: S |
-| 28 | ⬜ [#7726](https://github.com/apiome/apiome/issues/7726) | — | ? | A published spec can hang or OOM the single-worker event loop through example synthesis and…; Key: RMK-2; Effort: M |
-| 29 | ⬜ [#7727](https://github.com/apiome/apiome/issues/7727) | — | ? | A scenario rule's `matches` regex can freeze the whole event loop for every tenant; Key: RMK-3; Effort: S |
-| 30 | ⬜ [#7728](https://github.com/apiome/apiome/issues/7728) | — | ? | Anyone can exhaust a tenant's monthly mock quota and write junk rows to its usage and audit…; Key: RMK-4; Effort: S |
-| 31 | ⬜ [#7729](https://github.com/apiome/apiome/issues/7729) | — | ? | No request body size limit on the hosted data plane; the internal routes parse the body…; Key: RMK-5; Effort: S |
-| 32 | ⬜ [#7770](https://github.com/apiome/apiome/issues/7770) | — | ? | `migrate` drops the whole `apiome` schema when it cannot find its history table; Key: RDB-1; Effort: M; Notes: Do before any further deploy that runs `migrate`. |
-| 33 | ⬜ [#7771](https://github.com/apiome/apiome/issues/7771) | — | ? | The production backup wrapper points at a CLI path that does not exist, so no scheduled…; Key: RDB-2; Effort: S; Notes: Confirm a backup file exists afterwards. |
-| 34 | ⬜ [#7772](https://github.com/apiome/apiome/issues/7772) | — | ? | Encrypted full backups cannot be decrypted by any command, are never restore-tested, and the…; Key: RDB-3; Effort: M; Notes: Finish with a real restore drill. |
-| 35 | ⬜ [#7773](https://github.com/apiome/apiome/issues/7773) | — | ? | Backups stop working at about 512 MB / 1 GiB, a failed same-day dump deletes the existing…; Key: RDB-4; Effort: L |
-| 36 | ⬜ [#7774](https://github.com/apiome/apiome/issues/7774) | — | ? | `seed` can be pointed at a real database: it installs published credentials, or rewrites…; Key: RDB-5; Effort: S |
+| 1 | ✅ [#7822](https://github.com/apiome/apiome/issues/7822) | — | ? | Account takeover: the `oauth_link_intent` cookie is unsigned and never compared with the…; Key: RCU-18; Effort: —; Notes: Fix first. Then check existing linked identities for ones added without a session. |
+| 2 | ✅ [#7823](https://github.com/apiome/apiome/issues/7823) | — | ? | Account takeover through link-first providers: Better Auth re-resolves the user by provider…; Key: RCU-19; Effort: —; Notes: Check which unverified-e-mail providers are enabled in production. |
+| 3 | ✅ [#7833](https://github.com/apiome/apiome/issues/7833) | — | ? | Import accepts an `existingProjectId` from another tenant; Key: RCU-29; Effort: — |
+| 4 | ✅ [#7832](https://github.com/apiome/apiome/issues/7832) | — | ? | "Undo import" permanently deletes a pre-existing project; Key: RCU-28; Effort: —; Notes: Until fixed, hide the Undo button for imports into an existing project. |
+| 5 | ✅ [#7835](https://github.com/apiome/apiome/issues/7835) | — | ? | `/api/ollama/chat` and `/api/ollama/models` have no authentication, and the chat cache is…; Key: RCU-31; Effort: — |
+| 6 | ✅ [#7805](https://github.com/apiome/apiome/issues/7805) | — | ? | Disabling a user does not end their sessions; Key: RCU-1; Effort: —; Notes: Disabled users must lose their sessions. |
+| 7 | ✅ [#7806](https://github.com/apiome/apiome/issues/7806) | — | ? | The server-action membership guard ignores suspended members and disabled or soft-deleted…; Key: RCU-2; Effort: — |
+| 8 | ✅ [#7807](https://github.com/apiome/apiome/issues/7807) | — | ? | The Tenants page writes members and administrators by direct SQL, bypassing the seat limit,…; Key: RCU-3; Effort: — |
+| 9 | ✅ [#7524](https://github.com/apiome/apiome/issues/7524) | — | ? | Path link, content-type and copy-from-class routes act on other tenants' rows; Key: RCH-1; Effort: M |
+| 10 | ✅ [#7526](https://github.com/apiome/apiome/issues/7526) | — | ? | MCP catalog and mock write routes have no RBAC check — a Viewer can set credentials,…; Key: RCH-3; Effort: L; Notes: Viewers must be read-only; add the MCP and mock rows to the role matrix. |
+| 11 | ✅ [#7527](https://github.com/apiome/apiome/issues/7527) | — | ? | Restricted-scope API keys bypass the scope allowlist on Browse optional-auth routes and the…; Key: RCH-4; Effort: S |
+| 12 | ✅ [#7528](https://github.com/apiome/apiome/issues/7528) | — | ? | Global rate limiter is bypassed by any made-up `X-API-Key`, lets one client throttle a…; Key: RCH-5; Effort: M |
+| 13 | ✅ [#7529](https://github.com/apiome/apiome/issues/7529) | — | ? | MCP outbound client can be pointed at loopback and at hostnames that resolve to private…; Key: RCH-6; Effort: S |
+| 14 | ✅ [#7580](https://github.com/apiome/apiome/issues/7580) | — | ? | Public changelogs can expose a private baseline version; Key: RCB-1; Effort: M |
+| 15 | ✅ [#7581](https://github.com/apiome/apiome/issues/7581) | — | ? | A disabled workspace's public content stays visible in Browse; Key: RCB-2; Effort: M |
+| 16 | ✅ [#7582](https://github.com/apiome/apiome/issues/7582) | — | ? | The Try It relay is an anonymous, unthrottled HTTP proxy to any public host; Key: RCB-3; Effort: M |
+| 17 | ✅ [#7583](https://github.com/apiome/apiome/issues/7583) | — | ? | `POST /api/try-it/sample` can be hung or OOM-killed by one small anonymous request;…; Key: RCB-4; Effort: S |
+| 18 | ✅ [#7632](https://github.com/apiome/apiome/issues/7632) | — | ? | Agent proxy: the response size cap is applied after httpx decompresses each chunk…; Key: RCM-1; Effort: S |
+| 19 | ✅ [#7633](https://github.com/apiome/apiome/issues/7633) | — | ? | Agent proxy: a spec-supplied `pattern` is evaluated on the event loop for every call (ReDoS); Key: RCM-2; Effort: S |
+| 20 | ✅ [#7634](https://github.com/apiome/apiome/issues/7634) | — | ? | `spec.describe_operation` / `spec.describe_component`: `$ref` expansion is exponential and…; Key: RCM-3; Effort: S |
+| 21 | ✅ [#7635](https://github.com/apiome/apiome/issues/7635) | — | ? | A `tools/call` without `Authorization` authenticates as the key that opened the session; Key: RCM-4; Effort: S |
+| 22 | ✅ [#7637](https://github.com/apiome/apiome/issues/7637) | — | ? | Catalog MCP keys of a deleted or disabled workspace keep working, and its specs stay in listings; Key: RCM-6; Effort: S |
+| 23 | ✅ [#7638](https://github.com/apiome/apiome/issues/7638) | — | ? | `spec.search`, `spec.search_semantic` and `spec.list_tags` ignore the key's scope; the scope…; Key: RCM-7; Effort: S |
+| 24 | ✅ [#7666](https://github.com/apiome/apiome/issues/7666) | — | ? | `--spec FILE` with a relative `$ref` zips and uploads every JSON / YAML file under the…; Key: RCC-1; Effort: S |
+| 25 | ✅ [#7667](https://github.com/apiome/apiome/issues/7667) | — | ? | The credentials file is written world-readable and non-atomically, and every rewrite drops…; Key: RCC-2; Effort: S |
+| 26 | ✅ [#7668](https://github.com/apiome/apiome/issues/7668) | — | ? | A `.env` in the current directory can redirect the saved API key to another host; Key: RCC-3; Effort: S |
+| 27 | ✅ [#7725](https://github.com/apiome/apiome/issues/7725) | — | ? | The callback delivery log is process-wide: any mock's `__mock__/callbacks/deliveries`…; Key: RMK-1; Effort: S |
+| 28 | ✅ [#7726](https://github.com/apiome/apiome/issues/7726) | — | ? | A published spec can hang or OOM the single-worker event loop through example synthesis and…; Key: RMK-2; Effort: M |
+| 29 | ✅ [#7727](https://github.com/apiome/apiome/issues/7727) | — | ? | A scenario rule's `matches` regex can freeze the whole event loop for every tenant; Key: RMK-3; Effort: S |
+| 30 | ✅ [#7728](https://github.com/apiome/apiome/issues/7728) | — | ? | Anyone can exhaust a tenant's monthly mock quota and write junk rows to its usage and audit…; Key: RMK-4; Effort: S |
+| 31 | ✅ [#7729](https://github.com/apiome/apiome/issues/7729) | — | ? | No request body size limit on the hosted data plane; the internal routes parse the body…; Key: RMK-5; Effort: S |
+| 32 | ✅ [#7770](https://github.com/apiome/apiome/issues/7770) | — | ? | `migrate` drops the whole `apiome` schema when it cannot find its history table; Key: RDB-1; Effort: M; Notes: Do before any further deploy that runs `migrate`. |
+| 33 | ✅ [#7771](https://github.com/apiome/apiome/issues/7771) | — | ? | The production backup wrapper points at a CLI path that does not exist, so no scheduled…; Key: RDB-2; Effort: S; Notes: Confirm a backup file exists afterwards. |
+| 34 | ✅ [#7772](https://github.com/apiome/apiome/issues/7772) | — | ? | Encrypted full backups cannot be decrypted by any command, are never restore-tested, and the…; Key: RDB-3; Effort: M; Notes: Finish with a real restore drill. |
+| 35 | ✅ [#7773](https://github.com/apiome/apiome/issues/7773) | — | ? | Backups stop working at about 512 MB / 1 GiB, a failed same-day dump deletes the existing…; Key: RDB-4; Effort: L |
+| 36 | ✅ [#7774](https://github.com/apiome/apiome/issues/7774) | — | ? | `seed` can be pointed at a real database: it installs published credentials, or rewrites…; Key: RDB-5; Effort: S |
 
 ## 2. Safety net and clean-up
 
@@ -66,18 +66,18 @@ Tests that actually run, then delete dead code so later steps have less to fix.
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 37 | ⬜ [#7871](https://github.com/apiome/apiome/issues/7871) | — | ? | CI for apiome-ui: the sign-in journey gate is a no-op that reports success, ESLint never…; Key: RCU-67; Effort: L; Notes: Do first: later fixes need these tests to exist. |
-| 38 | ⬜ [#7795](https://github.com/apiome/apiome/issues/7795) | — | ? | Four of the five database-backed tests never run in CI, and the rest of the suite asserts on…; Key: RDB-26; Effort: M |
-| 39 | ⬜ [#7662](https://github.com/apiome/apiome/issues/7662) | — | ? | CI never executes the catalog SQL, tests a different Python than it ships, builds the image…; Key: RCM-31; Effort: M |
-| 40 | ⬜ [#7766](https://github.com/apiome/apiome/issues/7766) | — | ? | CI tests a different Python than it ships, never builds the image on PRs, pushes mutable…; Key: RMK-42; Effort: S |
-| 41 | ⬜ [#7812](https://github.com/apiome/apiome/issues/7812) | — | ? | Admin console sign-in: rate limit bypass with a spoofed X-Forwarded-For, one shared…; Key: RCU-8; Effort: M; Notes: Short-term fix shipped (global budget, right-most hop, bounded limiter, revocable `jti`). Named operator accounts + 2FA, which job audit (#7919) needs to name an operator, still need their own ticket. |
-| 42 | ⬜ [#7887](https://github.com/apiome/apiome/issues/7887) | — | ? | apiome-rest: remove 51 definitions and one file that nothing references (about 855 lines); Key: RDC-10; Effort: XS; Notes: Pure deletion; no test changes. |
-| 43 | ⬜ [#7891](https://github.com/apiome/apiome/issues/7891) | — | ? | apiome-ui: remove 38 files that nothing imports (9,415 lines); Key: RDC-14; Effort: S; Notes: Pure deletion. `template-loader.ts` stays (the suite uses it). |
-| 44 | ⬜ [#7878](https://github.com/apiome/apiome/issues/7878) | — | ? | apiome-cli: remove the `repos` helper cluster — 9 modules (2,353 lines) and their tests…; Key: RDC-1; Effort: S; Notes: Done together with #7712 (RCC-47). |
-| 45 | ⬜ [#7879](https://github.com/apiome/apiome/issues/7879) | — | ? | apiome-cli: remove leftovers of the removed `data` and `types publish` commands and other…; Key: RDC-2; Effort: S |
-| 46 | ⬜ [#7889](https://github.com/apiome/apiome/issues/7889) | — | ? | apiome-rest: 18 test files at the package root (3,532 lines) are never collected; remove or…; Key: RDC-12; Effort: XS |
-| 47 | ⬜ [#7896](https://github.com/apiome/apiome/issues/7896) | — | ? | apiome-ui: remove the legacy sign-up sweep that runs at every start, orphan test scripts,…; Key: RDC-19; Effort: S; Notes: Remove the legacy sign-up sweep before dropping its tables. |
-| 48 | ⬜ [#7880](https://github.com/apiome/apiome/issues/7880) | — | ? | apiome-db: drop eight tables no package reads or writes (`groups`, `group_classes`,…; Key: RDC-3; Effort: S; Notes: Check production row counts first. |
+| 37 | ✅ [#7871](https://github.com/apiome/apiome/issues/7871) | — | ? | CI for apiome-ui: the sign-in journey gate is a no-op that reports success, ESLint never…; Key: RCU-67; Effort: L; Notes: Do first: later fixes need these tests to exist. |
+| 38 | ✅ [#7795](https://github.com/apiome/apiome/issues/7795) | — | ? | Four of the five database-backed tests never run in CI, and the rest of the suite asserts on…; Key: RDB-26; Effort: M |
+| 39 | ✅ [#7662](https://github.com/apiome/apiome/issues/7662) | — | ? | CI never executes the catalog SQL, tests a different Python than it ships, builds the image…; Key: RCM-31; Effort: M |
+| 40 | ✅ [#7766](https://github.com/apiome/apiome/issues/7766) | — | ? | CI tests a different Python than it ships, never builds the image on PRs, pushes mutable…; Key: RMK-42; Effort: S |
+| 41 | ✅ [#7812](https://github.com/apiome/apiome/issues/7812) | — | ? | Admin console sign-in: rate limit bypass with a spoofed X-Forwarded-For, one shared…; Key: RCU-8; Effort: M; Notes: Short-term fix shipped (global budget, right-most hop, bounded limiter, revocable `jti`). Named operator accounts + 2FA, which job audit (#7919) needs to name an operator, still need their own ticket. |
+| 42 | ✅ [#7887](https://github.com/apiome/apiome/issues/7887) | — | ? | apiome-rest: remove 51 definitions and one file that nothing references (about 855 lines); Key: RDC-10; Effort: XS; Notes: Pure deletion; no test changes. |
+| 43 | ✅ [#7891](https://github.com/apiome/apiome/issues/7891) | — | ? | apiome-ui: remove 38 files that nothing imports (9,415 lines); Key: RDC-14; Effort: S; Notes: Pure deletion. `template-loader.ts` stays (the suite uses it). |
+| 44 | ✅ [#7878](https://github.com/apiome/apiome/issues/7878) | — | ? | apiome-cli: remove the `repos` helper cluster — 9 modules (2,353 lines) and their tests…; Key: RDC-1; Effort: S; Notes: Done together with #7712 (RCC-47). |
+| 45 | ✅ [#7879](https://github.com/apiome/apiome/issues/7879) | — | ? | apiome-cli: remove leftovers of the removed `data` and `types publish` commands and other…; Key: RDC-2; Effort: S |
+| 46 | ✅ [#7889](https://github.com/apiome/apiome/issues/7889) | — | ? | apiome-rest: 18 test files at the package root (3,532 lines) are never collected; remove or…; Key: RDC-12; Effort: XS |
+| 47 | ✅ [#7896](https://github.com/apiome/apiome/issues/7896) | — | ? | apiome-ui: remove the legacy sign-up sweep that runs at every start, orphan test scripts,…; Key: RDC-19; Effort: S; Notes: Remove the legacy sign-up sweep before dropping its tables. |
+| 48 | ✅ [#7880](https://github.com/apiome/apiome/issues/7880) | — | ? | apiome-db: drop eight tables no package reads or writes (`groups`, `group_classes`,…; Key: RDC-3; Effort: S; Notes: Check production row counts first. |
 
 ## 3. Job handling
 
@@ -85,14 +85,14 @@ Move background work out of apiome-rest before building more features on it. Fro
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 49 | ⬜ [#7899](https://github.com/apiome/apiome/issues/7899) | — | ? | Job contract and decision record: one way to queue, claim, retry and report background work; Key: JOB-1.1; Effort: M; Notes: Design first; everything below builds on it. |
-| 50 | ⬜ [#7900](https://github.com/apiome/apiome/issues/7900) | — | ? | Database: the shared job table, wake-up notification, indexes and plan-check entries; Key: JOB-1.2; Effort: M |
-| 51 | ⬜ [#7901](https://github.com/apiome/apiome/issues/7901) | — | ? | Run apiome-rest as three commands from one image: `api`, `worker`, `scheduler`; Key: JOB-1.3; Effort: M; Notes: No code moves — same image, three commands. Measure API latency before and after. |
-| 52 | ⬜ [#7902](https://github.com/apiome/apiome/issues/7902) | — | ? | Scheduler: move the 19 in-process sweeps out of the API process; Key: JOB-1.4; Effort: L |
-| 53 | ⬜ [#7903](https://github.com/apiome/apiome/issues/7903) | — | ? | Worker: the job runner (claim, heartbeat, time limit, retry, fairness, shutdown); Key: JOB-1.5; Effort: L |
-| 54 | ⬜ [#7904](https://github.com/apiome/apiome/issues/7904) | — | ? | Move on-demand engine work out of the request: import, conversion, lint, export, SDK…; Key: JOB-1.6; Effort: L; Notes: One engine family per PR, import first. Spec import done (family 1 of 8); next: the synchronous catalog imports, then export. |
-| 55 | ⬜ [#7905](https://github.com/apiome/apiome/issues/7905) | — | ? | API contract for jobs: submit, wait briefly, then poll — one job resource for REST, CLI and UI; Key: JOB-1.7; Effort: M; Notes: Imports follow it today; each family adopts `app.job_api` as it moves (#7904). UI screens other than the catalog import move to the shared poller with #7850. |
-| 56 | ⬜ [#7906](https://github.com/apiome/apiome/issues/7906) | — | ? | Stuck work and retention under the new contract: fold the existing queue bugs into the job…; Key: JOB-1.8; Effort: M; Notes: One queue per PR. Webhook delivery done (#7537, #7544); next: repository file scans (#7538), MCP discovery (#7539), auto-export (#7545), then the sweeps (#7572, #7787, #7792). |
+| 49 | ✅ [#7899](https://github.com/apiome/apiome/issues/7899) | — | ? | Job contract and decision record: one way to queue, claim, retry and report background work; Key: JOB-1.1; Effort: M; Notes: Design first; everything below builds on it. |
+| 50 | ✅ [#7900](https://github.com/apiome/apiome/issues/7900) | — | ? | Database: the shared job table, wake-up notification, indexes and plan-check entries; Key: JOB-1.2; Effort: M |
+| 51 | ✅ [#7901](https://github.com/apiome/apiome/issues/7901) | — | ? | Run apiome-rest as three commands from one image: `api`, `worker`, `scheduler`; Key: JOB-1.3; Effort: M; Notes: No code moves — same image, three commands. Measure API latency before and after. |
+| 52 | ✅ [#7902](https://github.com/apiome/apiome/issues/7902) | — | ? | Scheduler: move the 19 in-process sweeps out of the API process; Key: JOB-1.4; Effort: L |
+| 53 | ✅ [#7903](https://github.com/apiome/apiome/issues/7903) | — | ? | Worker: the job runner (claim, heartbeat, time limit, retry, fairness, shutdown); Key: JOB-1.5; Effort: L |
+| 54 | ✅ [#7904](https://github.com/apiome/apiome/issues/7904) | — | ? | Move on-demand engine work out of the request: import, conversion, lint, export, SDK…; Key: JOB-1.6; Effort: L; Notes: One engine family per PR, import first. Spec import done (family 1 of 8); next: the synchronous catalog imports, then export. |
+| 55 | ✅ [#7905](https://github.com/apiome/apiome/issues/7905) | — | ? | API contract for jobs: submit, wait briefly, then poll — one job resource for REST, CLI and UI; Key: JOB-1.7; Effort: M; Notes: Imports follow it today; each family adopts `app.job_api` as it moves (#7904). UI screens other than the catalog import move to the shared poller with #7850. |
+| 56 | ✅ [#7906](https://github.com/apiome/apiome/issues/7906) | — | ? | Stuck work and retention under the new contract: fold the existing queue bugs into the job…; Key: JOB-1.8; Effort: M; Notes: One queue per PR. Webhook delivery done (#7537, #7544); next: repository file scans (#7538), MCP discovery (#7539), auto-export (#7545), then the sweeps (#7572, #7787, #7792). |
 | 57 | ⬜ [#7907](https://github.com/apiome/apiome/issues/7907) | — | ? | See and operate the queue: metrics, an admin view, alerts and a runbook; Key: JOB-1.9; Effort: M; Notes: Metrics and alerts only; the admin pages are below. |
 | 58 | ⬜ [#7909](https://github.com/apiome/apiome/issues/7909) | — | ? | Tests for job handling against a real database: crash, retry, idempotency, fairness, deploy skew; Key: JOB-1.11; Effort: M |
 | 59 | ⬜ [#7910](https://github.com/apiome/apiome/issues/7910) | — | ? | Documentation and upgrade notes for job handling; Key: JOB-1.12; Effort: S |
