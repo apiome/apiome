@@ -275,6 +275,34 @@ def test_a_content_change_or_another_base_is_another_run():
     assert compared.payload["base_revision_id"] == OTHER_VID
 
 
+def test_an_edit_that_moves_only_the_content_stamp_is_another_run():
+    # Rows the document is rebuilt from bump ``content_stamp`` (V427), not ``versions.updated_at``;
+    # a base comparison is never stored, so only the stamp tells the edited content apart.
+    row = _version_row(updated_at="2026-12-01T00:00:00Z", content_stamp=3)
+    base = _version_row(OTHER_VID, updated_at="2026-12-01T00:00:00Z", content_stamp=7)
+    compared = submit_lint_run(tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=row, base_version=base)
+    _finish(compared.id, report_outcome(_report(1), TENANT))
+    head_edited = submit_lint_run(
+        tenant_slug="acme", tenant_id=TENANT, project_id=PID, version={**row, "content_stamp": 4}, base_version=base
+    )
+    base_edited = submit_lint_run(
+        tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=row, base_version={**base, "content_stamp": 8}
+    )
+    assert len({compared.id, head_edited.id, base_edited.id}) == 3
+
+
+def test_the_key_reads_the_content_stamp_when_the_row_has_none():
+    row = _version_row(updated_at="2026-12-01T00:00:00Z")
+    with patch("app.database.db.get_version_content_stamp", return_value=1):
+        first = submit_lint_run(tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=row)
+    with patch("app.database.db.get_version_content_stamp", return_value=2):
+        edited = submit_lint_run(tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=row)
+    with patch("app.database.db.get_version_content_stamp", side_effect=RuntimeError("db down")):
+        unreadable = submit_lint_run(tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=row)
+    assert first.id != edited.id
+    assert unreadable.state is JobState.QUEUED
+
+
 def test_a_failed_run_is_not_reused():
     first = submit_lint_run(tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=_version_row())
     _finish(first.id, error="boom")
@@ -374,6 +402,27 @@ def test_cancel_stops_a_queued_run(monkeypatch):
     assert r.status_code == 200
     assert r.json()["state"] == "cancelled" and r.json()["done"] is True
     assert job_queue().get(job.id).state is JobState.CANCELLED
+
+
+def test_cancel_needs_the_lint_job_cancel_permission(monkeypatch):
+    # A run is shared by everyone who opened the same report, so a cancel needs what cancelling a
+    # ``lint.*`` job through ``/v1/jobs`` needs (``projects:edit``), not only tenant access.
+    from app.permissions import Action, Resource
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(lint_jobs, "_run_inline", False)
+    job = submit_lint_run(tenant_slug="acme", tenant_id=TENANT, project_id=PID, version=_version_row())
+    checked = []
+
+    def _deny(_db, _auth, resource, action):
+        checked.append((resource, action))
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    with patch("app.lint_routes.enforce_permission", side_effect=_deny):
+        r = client.delete(lint_run_status_path("acme", PID, VID, job.id))
+    assert r.status_code == 403
+    assert checked == [(Resource.PROJECTS, Action.EDIT)]
+    assert job_queue().get(job.id).state is JobState.QUEUED
 
 
 @pytest.mark.parametrize("verb", ["get", "delete"])

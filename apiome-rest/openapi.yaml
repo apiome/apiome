@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.777.0
+  version: 1.777.1
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -69039,7 +69039,16 @@ paths:
         one when its worker stops it.
 
 
-        A finished run is returned unchanged.'
+        A finished run is returned unchanged. A run is shared by everyone who opened
+        the same report
+
+        (it is keyed on the content), so a cancel ends it for every waiter: each then
+        gets ``409`` and
+
+        opens the report again. That is why a cancel needs the permission cancelling
+        a ``lint.*`` job
+
+        through ``/v1/jobs`` needs (``projects:edit``), not only access to the tenant.'
       operationId: cancel_lint_run_v1_versions__tenant_slug___project_id___version_record_id__lint_runs__job_id__delete
       parameters:
       - name: tenant_slug

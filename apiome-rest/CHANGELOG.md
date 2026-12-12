@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.962.1] - 2026-12-12
+
+### Fixed
+- **Lint runs (JOB-1.15, #7998), review fixes.** OpenAPI 1.777.1.
+  - `DELETE …/lint/runs/{job_id}` now needs the permission cancelling a `lint.*` job through `/v1/jobs` needs
+    (`projects:edit`, `app.job_routes.cancel_permission`): a keyed run is shared by every caller who opened the
+    same report, and a cancel ends it for all of them.
+  - The lint run key includes the `content_stamp` of the revision and its base. Edits to the rows the document is
+    rebuilt from move the stamp but not `versions.updated_at`, so a base comparison could keep returning the
+    earlier report for edited content.
+
 ## [1.962.0] - 2026-12-12
 
 ### Changed

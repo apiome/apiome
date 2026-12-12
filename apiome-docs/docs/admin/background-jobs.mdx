@@ -497,7 +497,8 @@ That is why the kind has one attempt. During a deploy a worker lets a running im
    by [the job API](#the-job-api): `200` with the report when the run finished within the wait,
    else `202` with `job_id` and `status_path`. Opening the same report again while it is being
    linted joins the same run: the job is keyed on the tenant, the revision and its base, their last
-   change and the stored report. A keyed run that failed or was cancelled is not reused.
+   change (`updated_at` and `content_stamp`, which moves on every edit of the rows the document is
+   rebuilt from) and the stored report. A keyed run that failed or was cancelled is not reused.
 3. **Run.** A worker lints the revision in a child process — the rebuilt OpenAPI document under the
    resolved style guide, plus the external validation pack — and stores a base-less report on the
    revision, so the next read is a plain read.
@@ -507,6 +508,11 @@ That is why the kind has one attempt. During a deploy a worker lets a running im
 
 `GET …/lint/runs/{job_id}` reads a run — its state and, once it succeeded, the report — with
 `ETag` and `Retry-After`; `DELETE …/lint/runs/{job_id}` cancels it. `/v1/jobs/{id}` works too.
+
+**A cancel ends the run for every waiter.** Everyone who opens the same report joins one keyed run,
+so cancelling it stops it for all of them: each gets `409` and opens the report again, which starts
+a fresh run. A cancel therefore needs `projects:edit`, whichever route it goes through
+(`DELETE …/lint/runs/{job_id}` or `/v1/jobs/{id}`); reading a run needs only access to the tenant.
 
 A lint is **safe to run twice**, so the kind keeps three attempts: a second run finds the first
 run's report stored and current and returns it, storing a report overwrites the same row with the

@@ -597,10 +597,17 @@ async def cancel_lint_run(
 ) -> LintRunStatus:
     """Cancel a lint run (JOB-1.15): a queued run at once, a running one when its worker stops it.
 
-    A finished run is returned unchanged.
+    A finished run is returned unchanged. A run is shared by everyone who opened the same report
+    (it is keyed on the content), so a cancel ends it for every waiter: each then gets ``409`` and
+    opens the report again. That is why a cancel needs the permission cancelling a ``lint.*`` job
+    through ``/v1/jobs`` needs (``projects:edit``), not only access to the tenant.
     """
+    from .job_routes import cancel_permission
+
     _ = (tenant_slug, project_id)
     job = await _lint_run_or_404(job_id, version_record_id, auth_data["tenant_id"])
+    resource, action = cancel_permission(job.kind)
+    await run_in_threadpool(enforce_permission, db, auth_data, resource, action)
     job = await asyncio.to_thread(cancel_job, job.id) or job
     return await asyncio.to_thread(lint_run_status, job)
 

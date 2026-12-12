@@ -27,10 +27,15 @@ report on the revision, and a second run finds it stored and current and returns
 overwrites the same row with the same values; evidence runs are de-duplicated by the evidence store;
 a large report is stored content-addressed, so storing it twice writes one object.
 
-**One job per content.** A lint route keys its submit on the revision, the base, and what is stored
-on them (:func:`lint_run_key`), so opening the report again while it is being linted joins the same
-run instead of starting another. A keyed run that failed or was cancelled is not reused: the next
-open starts a fresh one.
+**One job per content.** A lint route keys its submit on the revision, the base, their content
+stamps and what is stored on them (:func:`lint_run_key`), so opening the report again while it is
+being linted joins the same run instead of starting another. A keyed run that failed or was
+cancelled is not reused: the next open starts a fresh one.
+
+**A cancel ends the run for every waiter.** Everyone who opens the same report joins the same
+keyed run, so ``DELETE …/lint/runs/{job_id}`` needs the same permission as cancelling a ``lint.*``
+job through ``/v1/jobs`` (``projects:edit``); a waiter whose run was cancelled gets ``409`` and opens
+the report again to start a fresh run.
 """
 
 from __future__ import annotations
@@ -265,10 +270,15 @@ def lint_run_key(
 ) -> str:
     """What identifies one lint run's work: the tenant, the revisions, their last change, the stored report.
 
+    A revision's "last change" is its ``updated_at`` and its ``content_stamp`` (COA-5.2). The stamp
+    moves on every edit of the rows the OpenAPI document is rebuilt from (classes, properties,
+    paths, …), which do not touch ``versions.updated_at``. Without it a base comparison, which is
+    never stored, would keep returning the earlier report for an edited revision.
+
     Args:
         tenant_id: The tenant the run is for (keys are unique per kind across tenants).
-        version: The linted revision row.
-        base_version: The base revision row, if any.
+        version: The linted revision row (``content_stamp`` when :func:`submit_lint_run` read it).
+        base_version: The base revision row, if any (likewise with ``content_stamp``).
         catalog_item_id: The catalog item, when the catalog route asked.
         stored_fingerprint: The fingerprint of the report stored on the revision, if any.
 
@@ -279,12 +289,38 @@ def lint_run_key(
         str(tenant_id or ""),
         str(version.get("id") or ""),
         str(version.get("updated_at") or ""),
+        _stamp_text(version),
         str((base_version or {}).get("id") or ""),
         str((base_version or {}).get("updated_at") or ""),
+        _stamp_text(base_version),
         str(catalog_item_id or ""),
         str(stored_fingerprint or ""),
     ]
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+
+
+def _stamp_text(row: Optional[Mapping[str, Any]]) -> str:
+    """A revision row's ``content_stamp`` as key text (``""`` when unknown)."""
+    stamp = (row or {}).get("content_stamp")
+    return "" if stamp is None else str(stamp)
+
+
+def _with_content_stamp(row: Optional[Mapping[str, Any]]) -> Optional[Mapping[str, Any]]:
+    """The row with its current ``content_stamp``, read when the row does not carry one.
+
+    Best-effort: an unreadable stamp leaves the row as it is (the key then falls back to
+    ``updated_at`` and the stored fingerprint).
+    """
+    if row is None or row.get("content_stamp") is not None:
+        return row
+    from .database import db
+
+    try:
+        stamp = db.get_version_content_stamp(str(row["id"]))
+    except Exception:  # noqa: BLE001 - a missing stamp only makes the key coarser
+        log.debug("could not read the content stamp of revision %s", row.get("id"), exc_info=True)
+        return row
+    return row if stamp is None else {**row, "content_stamp": stamp}
 
 
 def submit_lint_run(
@@ -324,8 +360,8 @@ def submit_lint_run(
     }
     key = lint_run_key(
         tenant_id,
-        version,
-        base_version=base_version,
+        _with_content_stamp(version) or version,
+        base_version=_with_content_stamp(base_version),
         catalog_item_id=catalog_item_id,
         stored_fingerprint=stored_fingerprint,
     )

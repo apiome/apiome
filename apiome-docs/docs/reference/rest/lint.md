@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.777.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.777.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `lint` · 18 operations
 
@@ -604,7 +604,10 @@ Operation id: `get_lint_run_v1_versions__tenant_slug___project_id___version_reco
 
 Cancel a lint run (JOB-1.15): a queued run at once, a running one when its worker stops it.
 
-A finished run is returned unchanged.
+A finished run is returned unchanged. A run is shared by everyone who opened the same report
+(it is keyed on the content), so a cancel ends it for every waiter: each then gets ``409`` and
+opens the report again. That is why a cancel needs the permission cancelling a ``lint.*`` job
+through ``/v1/jobs`` needs (``projects:edit``), not only access to the tenant.
 
 Operation id: `cancel_lint_run_v1_versions__tenant_slug___project_id___version_record_id__lint_runs__job_id__delete`
 
