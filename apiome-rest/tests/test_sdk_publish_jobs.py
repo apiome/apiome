@@ -288,3 +288,19 @@ def test_a_second_run_of_an_interrupted_publish_fails_it_and_never_uploads_again
     assert result["interrupted"] is True
     assert result["run"]["status"] == RUN_STATUS_FAILED
     assert result["run"]["error_code"] == ERROR_INTERRUPTED
+
+
+def test_a_second_run_that_loses_the_race_to_a_still_running_first_attempt_replays_its_outcome():
+    """A thread handler runs on after a time limit: if it closes the run first, its outcome stands."""
+    rows = iter([_row(RUN_STATUS_IN_PROGRESS), _row(RUN_STATUS_PUBLISHED)])
+    with patch(
+        "app.sdk_publish_jobs.db.get_sdk_publish_run", side_effect=lambda *_: next(rows)
+    ), patch("app.sdk_publish_jobs.publish") as run, patch(
+        "app.sdk_publish_jobs.db.finish_sdk_publish_run", return_value=None
+    ) as finish:
+        result = run_sdk_publish_job(_context(attempt=2))
+    run.assert_not_called()
+    finish.assert_called_once()
+    assert result["replayed"] is True
+    assert "interrupted" not in result
+    assert result["run"]["status"] == RUN_STATUS_PUBLISHED

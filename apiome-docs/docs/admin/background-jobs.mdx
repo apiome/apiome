@@ -517,7 +517,10 @@ That is why the kind has one attempt. During a deploy a worker lets a running im
 of the same job — a worker that died, a lease that ran out — finds that run: one that ended is
 returned as it is; one still `in_progress` (the worker stopped after it claimed a version, perhaps
 mid-upload) is marked `failed` with `sdk-publish-interrupted` and a message to check the registry,
-and is **not** uploaded again. Cancel (`POST /v1/jobs/{id}/cancel`, which needs `versions:publish`)
+and is **not** uploaded again. The first attempt may still be running: a worker thread runs on
+past its time limit or a lost lease. Only a run still `in_progress` can be closed, so the first
+outcome recorded stands. If the first attempt finishes first, the second returns its run. If the
+second finishes first, the first attempt's late outcome is not written over it. Cancel (`POST /v1/jobs/{id}/cancel`, which needs `versions:publish`)
 stops a publish that has not started; a started one runs to an outcome the run records.
 
 ### What may still run in a request

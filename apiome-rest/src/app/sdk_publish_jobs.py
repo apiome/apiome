@@ -191,6 +191,12 @@ def _replay(row: Mapping[str, Any], tenant_id: str) -> Dict[str, Any]:
     Returns:
         The run, ``replayed`` when it had ended, or ``interrupted`` when it was still in progress
         and has now been marked failed.
+
+    The earlier attempt may not be dead: a ``thread`` handler runs on after its time limit or a
+    lost lease. Closing a run only succeeds while it is ``in_progress``
+    (:meth:`~app.database.Database.finish_sdk_publish_run`), so whichever attempt records an
+    outcome first wins. If the earlier attempt won the race, its run is replayed as it ended; if
+    this one won, the earlier attempt's late outcome is not written over the interrupted one.
     """
     if row.get("status") != RUN_STATUS_IN_PROGRESS:
         return outcome_result(run_row_to_outcome(dict(row)), replayed=True)
@@ -204,6 +210,11 @@ def _replay(row: Mapping[str, Any], tenant_id: str) -> Dict[str, Any]:
         error_code=ERROR_INTERRUPTED,
         error_message=INTERRUPTED_MESSAGE,
     )
+    if closed is None:
+        # The earlier attempt closed the run first: report what it recorded.
+        ended = db.get_sdk_publish_run(str(row["id"]), tenant_id)
+        if ended and ended.get("status") != RUN_STATUS_IN_PROGRESS:
+            return outcome_result(run_row_to_outcome(dict(ended)), replayed=True)
     log.warning("sdk.publish: run %s was interrupted after its claim; marked failed, not repeated", row.get("id"))
     return outcome_result(run_row_to_outcome(dict(closed or row)), interrupted=True)
 

@@ -40553,6 +40553,11 @@ class Database:
         number for the next attempt; ``published`` and ``already_published`` keep it claimed
         forever.
 
+        Only a run still ``in_progress`` is closed: the first outcome written wins. A worker thread
+        that runs on after its ``sdk.publish`` job was retried (JOB-1.17, #8000) can therefore
+        neither overwrite the ``sdk-publish-interrupted`` outcome the retry wrote, nor be
+        overwritten by it.
+
         Args:
             run_id: The run to close.
             tenant_id: The caller's tenant, which also scopes the update.
@@ -40567,7 +40572,8 @@ class Database:
             error_message: Redacted failure message.
 
         Returns:
-            The updated row, or ``None`` when the ids are not UUIDs or nothing matched.
+            The updated row, or ``None`` when the ids are not UUIDs, nothing matched, or the run
+            had already been closed.
         """
         if not (is_uuid_string(str(run_id or "")) and is_uuid_string(str(tenant_id or ""))):
             return None
@@ -40581,7 +40587,7 @@ class Database:
                 error_code = %s,
                 error_message = %s,
                 finished_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid AND tenant_id = %s::uuid
+            WHERE id = %s::uuid AND tenant_id = %s::uuid AND status = 'in_progress'
             RETURNING {self._SDK_PUBLISH_RUN_COLUMNS}
         """
         params = (

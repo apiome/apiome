@@ -871,7 +871,7 @@ def _finish(
     if not run_id:
         return
     try:
-        db.finish_sdk_publish_run(
+        closed = db.finish_sdk_publish_run(
             run_id,
             context.tenant_id,
             status=status,
@@ -884,6 +884,11 @@ def _finish(
         )
     except Exception:  # noqa: BLE001 - the upload already happened; the ledger is not the truth
         logger.warning("Could not close SDK publish run %s", run_id, exc_info=True)
+        return
+    if closed is None:
+        # Only an ``in_progress`` run is closed: a retry of its job already recorded an outcome
+        # (``sdk-publish-interrupted``) while this attempt ran on, and that outcome stands.
+        logger.warning("SDK publish run %s was already closed; its %s outcome was not recorded", run_id, status)
 
 
 def _outcome(
