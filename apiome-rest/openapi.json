@@ -175760,7 +175760,7 @@
           "jobs"
         ],
         "summary": "Get a job's result",
-        "description": "The answer of a job-creating operation whose work ran in a worker (conversion and round-trip, JOB-1.16): `202` with the job resource and `Retry-After` while the job is unfinished; once it succeeded, the response the operation would have given, with its own status (a `200` result, or a refusal such as `404` or `422`), read from the job row or, for a large result, from object storage (`result_ref`). A failed or cancelled job answers `409` with its error; a large result no longer stored answers `410`. A kind that keeps its own status (`import.spec`) answers `200` with the job's small result.",
+        "description": "The answer of a job-creating operation whose work ran in a worker (conversion and round-trip, JOB-1.16): `202` with the job resource and `Retry-After` while the job is unfinished; once it succeeded, the response the operation would have given, with its own status (a `200` result, or a refusal such as `404` or `422`), read from the job row or, for a large result, from object storage (`result_ref`). A failed or cancelled job answers `409` with its error; a large result no longer stored answers `410`. A kind that keeps its own status (`import.spec`) answers `200` with the job's small result. Reading the result needs the grant its operation needs: `projects:create` for a committed conversion (`convert.commit`); a preview or a round-trip needs only access to the job's tenant.",
         "operationId": "get_job_result_v1_jobs__job_id__result_get",
         "parameters": [
           {
@@ -175836,6 +175836,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The caller lacks the grant the job's operation needs (`projects:create` for `convert.commit`)."
           },
           "409": {
             "description": "The job failed or was cancelled: `detail`, `job_id`, `state`."

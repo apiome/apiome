@@ -17,7 +17,9 @@ runs](/admin/background-jobs#how-a-conversion-or-a-round-trip-runs).
   wait briefly (`Prefer: wait=N`) and answer `200` with the same body — or the same `404`, `400` or
   `422` — when the work finishes in time. A longer run answers `202` with the job's id.
 - **One place for the answer.** New `GET /v1/jobs/{id}/result`: `202` while the job runs, then the
-  response the request would have given. A failed or cancelled job answers `409`.
+  response the request would have given. A failed or cancelled job answers `409`. Reading a
+  commit's result needs `projects:create`, as the commit did; a preview's or round-trip's needs
+  only access to the tenant.
 - **Large answers in object storage.** A preview or round-trip over 64 KiB is kept in the document
   store, and the job keeps its reference (`result_ref`).
 - **Runs once where it must.** A commit writes a Project, so it is never repeated: an interrupted

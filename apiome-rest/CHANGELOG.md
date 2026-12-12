@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     the item and the permission. A job that finishes within the submit wait answers `200` with the same body (or the
     same `404` / `400` / `422`); otherwise `202` with the new `JobAccepted` body. The in-process path is gone.
   - New `GET /v1/jobs/{id}/result`: `202` while the job runs, then the operation's answer with its own status;
-    `409` for a failed or cancelled job, `410` for a large answer no longer stored.
+    `409` for a failed or cancelled job, `410` for a large answer no longer stored. Reading a result needs the
+    grant its operation needs (`RESULT_PERMISSIONS` in `app.job_routes`): `projects:create` for `convert.commit`
+    (`403` otherwise); a preview or round-trip needs only tenant access, as their routes do.
   - `app.job_results`: an answer over 64 KiB goes to the document store and the job keeps `result_ref`
     (`document:<tenant>/<sha256>`); the runner now records a handler's `result_ref`. `respond_after_wait` accepts a
     whole response from `finished`.

@@ -310,8 +310,6 @@ def run_convert_commit_job(payload: Mapping[str, Any], info: Mapping[str, Any]) 
         NonRetryableJobError: This is not the first attempt — an earlier one may have written the
             Project already, and writing it twice is worse than asking again.
     """
-    import asyncio
-
     from .models import ConvertCommitResponse
 
     if int(info.get("attempt") or 1) > 1:

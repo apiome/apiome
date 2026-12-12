@@ -516,6 +516,8 @@ or `tsp`) in a child process, which the runner stops at `CONVERSION_TIME_LIMIT_S
   `APIOME_JOB_POOL_DEFAULT_PER_TENANT` at 2 or more.
 - **Cancel.** `POST /v1/jobs/{id}/cancel` needs `projects:create`; a running conversion's child is
   stopped.
+- **Reading the result.** `GET /v1/jobs/{id}/result` of a commit needs `projects:create`, as the
+  commit did; a preview's or a round-trip's needs only access to the tenant, as their routes do.
 
 ### What may still run in a request
 
@@ -561,7 +563,10 @@ kind](./add-a-job-kind.mdx#5-answer-the-request)).
 
 A job belongs to one tenant. A caller reads or cancels it with access to that tenant; anyone else,
 and any installation-wide job, gets `404`. A cancel needs the permission of the job's family —
-`imports:delete` for `import.*`, `projects:create` for `convert.*`. A job's own id is the feature's id (an import's `job_id`), and
+`imports:delete` for `import.*`, `projects:create` for `convert.*`. Reading a job's result needs
+the grant its operation needs (`RESULT_PERMISSIONS` in `app/job_routes.py`): `projects:create` for
+a committed conversion (`convert.commit`, `403` without it); a preview or a round-trip needs only
+access to the tenant, as their routes do. A job's own id is the feature's id (an import's `job_id`), and
 the feature's status endpoints keep working with the same bodies.
 
 `progress` is `100` once a job succeeded and `null` until then; a feature's own status (an

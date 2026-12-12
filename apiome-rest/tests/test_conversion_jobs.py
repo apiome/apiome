@@ -344,6 +344,32 @@ def test_cancelling_a_queued_conversion_needs_projects_create(_wiring):
     assert result.status_code == 409 and result.json()["state"] == "cancelled"
 
 
+def test_reading_a_preview_result_needs_only_tenant_access(_wiring):
+    accepted = client.post("/v1/catalog/acme/cat-1/convert", headers={"Prefer": "respond-async"}).json()
+
+    assert client.get(accepted["result_path"], headers=_ACME).status_code == 202
+    assert _wiring == []
+
+
+def test_reading_a_commit_result_needs_projects_create(_wiring, monkeypatch):
+    monkeypatch.setattr("app.catalog_routes.enforce_permission", lambda *_a, **_k: None)
+    accepted = client.post("/v1/catalog/acme/cat-1/convert?dryRun=false", headers={"Prefer": "respond-async"}).json()
+
+    assert client.get(accepted["result_path"], headers=_ACME).status_code == 202
+    assert _wiring == [(Resource.PROJECTS, Action.CREATE)]
+
+
+def test_a_commit_result_is_refused_without_projects_create(monkeypatch):
+    monkeypatch.setattr("app.catalog_routes.enforce_permission", lambda *_a, **_k: None)
+    accepted = client.post("/v1/catalog/acme/cat-1/convert?dryRun=false", headers={"Prefer": "respond-async"}).json()
+
+    def _refuse(_db, _auth, resource, action):
+        raise HTTPException(status_code=403, detail="Missing permission projects:create")
+
+    monkeypatch.setattr(job_routes, "enforce_permission", _refuse)
+    assert client.get(accepted["result_path"], headers=_ACME).status_code == 403
+
+
 def test_another_tenant_cannot_read_the_result():
     accepted = client.post("/v1/catalog/acme/cat-1/convert", headers={"Prefer": "respond-async"}).json()
     response = client.get(accepted["result_path"], headers={"Authorization": "Bearer other"})
