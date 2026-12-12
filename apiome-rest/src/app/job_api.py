@@ -286,8 +286,8 @@ async def wait_for_job(
 
 
 def _json(model: BaseModel) -> Any:
-    """A model as JSON-ready data."""
-    return model.model_dump(mode="json")
+    """A model as JSON-ready data, by its field aliases (as FastAPI serializes a ``response_model``)."""
+    return model.model_dump(mode="json", by_alias=True)
 
 
 async def respond_after_wait(

@@ -95,7 +95,7 @@ Move background work out of apiome-rest before building more features on it. Fro
 | 56 | ✅ [#7906](https://github.com/apiome/apiome/issues/7906) | — | ? | Stuck work and retention under the new contract: fold the existing queue bugs into the job…; Key: JOB-1.8; Effort: M; Notes: Closed after webhook delivery (#7537, #7544; PR #7995); the remaining queues are the rows below #8003. |
 | 57 | ⬜ [#7996](https://github.com/apiome/apiome/issues/7996) | — | ? | Move the synchronous catalog imports into the worker; Key: JOB-1.13; Effort: S; Notes: Split from #7904; the rest of family 1. |
 | 58 | ⬜ [#7997](https://github.com/apiome/apiome/issues/7997) | — | ? | Move export and artifact generation into the worker; Key: JOB-1.14; Effort: M; Notes: Closes #7547. |
-| 59 | ⬜ [#7998](https://github.com/apiome/apiome/issues/7998) | — | ? | Move lint and style-guide evaluation into the worker; Key: JOB-1.15; Effort: M |
+| 59 | ✅ [#7998](https://github.com/apiome/apiome/issues/7998) | — | ? | Move lint and style-guide evaluation into the worker; Key: JOB-1.15; Effort: M; Notes: Job kind `lint.revision`; lint fix, publish pre-check, conversion and check-suite lint move with their families. |
 | 60 | ⬜ [#7999](https://github.com/apiome/apiome/issues/7999) | — | ? | Move conversion and round-trip into the worker; Key: JOB-1.16; Effort: M |
 | 61 | ⬜ [#8000](https://github.com/apiome/apiome/issues/8000) | — | ? | Move SDK regeneration and publish into the worker; Key: JOB-1.17; Effort: M |
 | 62 | ⬜ [#8001](https://github.com/apiome/apiome/issues/8001) | — | ? | Move contract, schema-suite and verification runs into the worker; Key: JOB-1.18; Effort: M; Notes: Closes #7573. |

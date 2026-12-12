@@ -207,7 +207,7 @@ from .provider_contract_auto_publish import run_on_project_version as run_contra
 from .version_publish_prechecks import enforce_publish_prechecks
 from .version_pull_delta import SCHEMA_PULL_DELTA_GUARANTEE, build_schema_pull_delta
 from .version_pull_payload import filter_version_pull_dump, resolve_pull_sections
-from .version_quality_capture import capture_version_quality_score
+from .lint_jobs import submit_revision_lint
 
 from .mock_settings_util import is_private_mock_mode
 from . import notification_store
@@ -1540,7 +1540,6 @@ def create_version(
     tenant_slug: str,
     project_id: str,
     request: VersionCreateRequest,
-    background_tasks: BackgroundTasks,
     auth_data: Dict[str, Any] = Depends(validate_authentication)
 ) -> VersionSchema:
     """
@@ -1560,15 +1559,14 @@ def create_version(
     `copyPaths: true` its paths are copied too (#771); `copyPaths` without
     source_version_id is a 422.
 
-    A push is a *version change*, so the new revision's quality/lint score is captured onto its
-    record after the response is sent (#5259) — the versions list then renders the badge from
-    the stored score instead of linting on read.
+    A push is a *version change*, so a worker lints the new revision and stores its quality/lint
+    score on the record (#5259; job kind ``lint.revision``, JOB-1.15) — the versions list then
+    renders the badge from the stored score instead of linting on read.
 
     Args:
         tenant_slug: The tenant slug
         project_id: The project ID
         request: Version creation data
-        background_tasks: FastAPI background tasks (post-response lint capture)
         auth_data: Authentication data (injected by dependency)
 
     Returns:
@@ -1890,11 +1888,9 @@ def create_version(
                     exc_info=True,
                 )
 
-        # #5259: lint on version change — capture the stored score for the new revision once
-        # the response is sent (best-effort; never delays or fails the push).
-        background_tasks.add_task(
-            capture_version_quality_score, tenant_slug, tenant_id, str(version["id"])
-        )
+        # #5259 / JOB-1.15: lint on version change — a worker captures the stored score for the
+        # new revision (best-effort; never delays or fails the push).
+        submit_revision_lint(tenant_slug, tenant_id, version)
 
         response_data = {**version}
         if copy_warning:
@@ -1941,14 +1937,13 @@ def fork_version_from_revision(
     tenant_slug: str,
     project_id: str,
     request: VersionForkRequest,
-    background_tasks: BackgroundTasks,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> VersionSchema:
     """
     Fork a schema version line into this project from a source revision in another project (sandbox / provenance).
 
     Not the same as a named branch within one project (#500): fork is cross-project isolation with recorded lineage.
-    The forked revision's quality/lint score is captured after the response is sent (#5259).
+    A worker captures the forked revision's quality/lint score (#5259; ``lint.revision``, JOB-1.15).
 
     Copies the source revision's classes and their properties (not its paths). A ``versionId``
     the target project already has is ``409`` with ``detail.code`` ``version_exists`` (#3211).
@@ -2037,10 +2032,8 @@ def fork_version_from_revision(
         raise HTTPException(status_code=400, detail=err)
 
     version = result["version"]
-    # #5259: a fork is a version change — capture the stored score once the response is sent.
-    background_tasks.add_task(
-        capture_version_quality_score, tenant_slug, auth_data["tenant_id"], str(version["id"])
-    )
+    # #5259 / JOB-1.15: a fork is a version change — a worker captures the stored score.
+    submit_revision_lint(tenant_slug, auth_data["tenant_id"], version)
     return VersionSchema(**version)
 
 

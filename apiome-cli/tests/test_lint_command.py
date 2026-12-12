@@ -327,3 +327,44 @@ def test_lint_fail_on_policy_with_base_version(httpx_mock: object) -> None:
         ],
     )
     assert result.exit_code == EXIT_SUCCESS
+
+
+# ---------------------------------------------------------------------------
+# JOB-1.15 (#7998): a report that is not stored yet is linted by a worker
+# ---------------------------------------------------------------------------
+
+_RUN_PATH = f"/v1/versions/acme-corp/{_PROJECT_ID}/{_VERSION_ID}/lint/runs/job-1"
+_ACCEPTED = {"job_id": "job-1", "state": "queued", "status_path": _RUN_PATH}
+
+
+def test_lint_asks_the_server_to_wait_for_the_lint_run(httpx_mock: object) -> None:
+    _mock_scope(httpx_mock)
+    httpx_mock.add_response(url=_LINT_URL, json=_REPORT)
+    result = runner.invoke(app, ["lint", "--project", "payments-api", "--version", "1.0.0"])
+    assert result.exit_code == EXIT_SUCCESS
+    lint_request = [r for r in httpx_mock.get_requests() if str(r.url) == _LINT_URL][0]
+    assert lint_request.headers["Prefer"] == "wait=10"
+
+
+def test_lint_follows_a_lint_run_to_its_report(httpx_mock: object) -> None:
+    _mock_scope(httpx_mock)
+    httpx_mock.add_response(url=_LINT_URL, status_code=202, json=_ACCEPTED)
+    httpx_mock.add_response(
+        url=f"http://localhost:8000{_RUN_PATH}",
+        json={"job_id": "job-1", "state": "succeeded", "done": True, "report": _REPORT},
+    )
+    result = runner.invoke(app, ["--json", "lint", "--project", "payments-api", "--version", "1.0.0"])
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert json.loads(result.stdout)["score"] == 72
+
+
+def test_lint_exits_1_when_the_lint_run_failed(httpx_mock: object) -> None:
+    _mock_scope(httpx_mock)
+    httpx_mock.add_response(url=_LINT_URL, status_code=202, json=_ACCEPTED)
+    httpx_mock.add_response(
+        url=f"http://localhost:8000{_RUN_PATH}",
+        json={"job_id": "job-1", "state": "failed", "done": True, "error": "boom"},
+    )
+    result = runner.invoke(app, ["lint", "--project", "payments-api", "--version", "1.0.0"])
+    assert result.exit_code == EXIT_ERROR
+    assert "Lint run job-1 failed: boom" in result.output

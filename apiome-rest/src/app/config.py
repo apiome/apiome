@@ -229,6 +229,30 @@ class Settings(BaseSettings):
             "spec_import_time_limit_seconds",
         ),
     )
+    # lint_max_concurrent_workers  Most whole-document lint runs (``lint.revision``, JOB-1.15,
+    #                              #7998) one worker runs at once, across all tenants. Each is a
+    #                              child process.
+    # lint_time_limit_seconds      Longest one lint run may take before the worker stops it and
+    #                              the run fails. 0: no limit.
+    lint_max_concurrent_workers: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices(
+            "LINT_MAX_CONCURRENT_WORKERS",
+            "APIOME_LINT_MAX_CONCURRENT_WORKERS",
+            "lint_max_concurrent_workers",
+        ),
+    )
+    lint_time_limit_seconds: float = Field(
+        default=600.0,
+        ge=0,
+        validation_alias=AliasChoices(
+            "LINT_TIME_LIMIT_SECONDS",
+            "APIOME_LINT_TIME_LIMIT_SECONDS",
+            "lint_time_limit_seconds",
+        ),
+    )
     # The job API contract (JOB-1.7, #7905): submit, wait briefly, then poll.
     #
     # job_submit_wait_seconds      How long a job-creating request waits for its job to finish

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.776.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.777.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog` · 12 operations
 
@@ -489,18 +489,25 @@ it lets the Catalog card/detail lint orbs open the *same* server-computed lint r
 Projects screens use, populated from the item's own revision rather than browser-local history.
 
 A catalog item's id *is* a project id (the Catalog is the non-publishable slice of projects,
-MFI-23.1), so the latest revision is resolved here and fed to the shared
-:func:`app.lint_routes.build_lint_report`. Like the other catalog reads this is restricted to
-the non-publishable slice — a Project's id, or an unknown id, yields 404 — and authenticated via
+MFI-23.1), so the latest revision is resolved here and handed to the shared
+:func:`app.lint_jobs.read_or_submit_lint_report`. Like the other catalog reads this is restricted
+to the non-publishable slice — a Project's id, or an unknown id, yields 404 — and authenticated via
 JWT token or API key.
+
+The stored report is served when current; otherwise a worker lints the revision (job kind
+``lint.revision``, JOB-1.15) and the request answers by the job API: ``200`` with the report
+when the run finished within the wait (``Prefer: wait=N``), else ``202`` with the run's
+``job_id`` and ``status_path`` (``GET /v1/versions/{tenant}/{item}/{revision}/lint/runs/{job_id}``).
 
 Args:
     tenant_slug: The tenant slug (used to reconstruct the OpenAPI document).
     item_id: The catalog item ID (a project id).
+    prefer: The ``Prefer`` header (``wait=N`` or ``respond-async``).
     auth_data: Authentication data (injected by dependency).
 
 Returns:
-    The server-computed quality score, A-F grade and itemized findings for the latest revision.
+    The quality score, A-F grade and itemized findings for the latest revision, or a ``202``
+    with the lint run to poll.
 
 Operation id: `lint_catalog_item_v1_catalog__tenant_slug___item_id__lint_get`
 
@@ -510,6 +517,7 @@ Operation id: `lint_catalog_item_v1_catalog__tenant_slug___item_id__lint_get`
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `item_id` | path | string | yes | Catalog item identifier. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -517,7 +525,8 @@ Operation id: `lint_catalog_item_v1_catalog__tenant_slug___item_id__lint_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for lint catalog item. | `application/json` [`LintReportResponse`](#schema-lintreportresponse) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`LintReportResponse`](#schema-lintreportresponse) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`LintRunAccepted`](#schema-lintrunaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/catalog/{tenant_slug}/{item_id}/projection` {#get-catalog-projection-v1-catalog-tenant-slug-item-id-projection-post}
@@ -915,6 +924,16 @@ Server-computed quality score + itemized findings for one project version (#3609
 | `requiredCoverageMet` | boolean or null | no | True when required axes (v1: quality) are assessed. |
 | `securityScore` | integer or null | no | 0-100 security score of this revision (ASP-1.3): the `security` axis of the clx-axis-v1 evaluation, scored from the report's security findings under the published per-rule weights. Null when the axis is not assessed — no security rule pack evaluated the revision, or its style guide disables the pack. |
 | `securityGrade` | string or null | no | A-F grade of securityScore; null when securityScore is null. |
+
+### `LintRunAccepted` {#schema-lintrunaccepted}
+
+A lint run that is still queued or running (the ``202`` body).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job_id` | string | yes | The lint run's id; the job resource is `/v1/jobs/{job_id}`. |
+| `state` | `JobState` | yes | The run's state when the answer was made, usually `queued` or `running`. |
+| `status_path` | string | yes | `GET` this path for the run's state and, once done, its report. |
 
 ### `PayloadAnalysisRecord` {#schema-payloadanalysisrecord}
 

@@ -221,8 +221,8 @@ def test_list_versions_carries_stored_quality_without_linting(client: TestClient
     rows = [_list_row(), _list_row(id=BASE_VID, quality_score=None, quality_grade=None)]
     with patch("app.versions_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.versions_routes.db.get_versions_for_project", return_value=rows
-    ), patch("app.lint_routes.guided_lint_openapi_spec") as m_lint, patch(
-        "app.lint_routes.openapi_for_revision"
+    ), patch("app.lint_report_engine.guided_lint_openapi_spec") as m_lint, patch(
+        "app.lint_report_engine.openapi_for_revision"
     ) as m_recon:
         r = client.get(f"/v1/versions/acme/{PID}")
     assert r.status_code == 200, r.text
@@ -283,8 +283,8 @@ def test_list_versions_carries_the_stored_security_headline_for_fifty_revisions(
     ]
     with patch("app.versions_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.versions_routes.db.get_versions_for_project", return_value=rows
-    ) as m_list, patch("app.lint_routes.guided_lint_openapi_spec") as m_lint, patch(
-        "app.lint_routes.openapi_for_revision"
+    ) as m_list, patch("app.lint_report_engine.guided_lint_openapi_spec") as m_lint, patch(
+        "app.lint_report_engine.openapi_for_revision"
     ) as m_recon, patch("app.lint_routes.db.get_latest_axis_evaluation_for_version") as m_axis:
         r = client.get(f"/v1/versions/acme/{PID}")
     assert r.status_code == 200, r.text
@@ -346,7 +346,7 @@ def test_lint_persists_live_report_onto_the_revision(client: TestClient):
     """A never-scored revision is linted once and the report is stored on its record."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(None, None, None),
     ), patch("app.database.db.set_version_quality_score", return_value=True) as m_set:
@@ -375,11 +375,11 @@ def test_lint_serves_current_stored_report_without_relinting(client: TestClient)
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
     ), patch(
-        "app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC
+        "app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC
     ) as m_recon, patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored", quality_report=stored),
-    ), patch("app.lint_routes.guided_lint_openapi_spec") as m_lint, patch(
+    ), patch("app.lint_report_engine.guided_lint_openapi_spec") as m_lint, patch(
         "app.database.db.set_version_quality_score"
     ) as m_set:
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint")
@@ -419,10 +419,10 @@ def test_lint_serves_the_security_headline_beside_the_grade(client: TestClient):
     )
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored", quality_report=stored),
-    ), patch("app.lint_routes.guided_lint_openapi_spec") as m_lint:
+    ), patch("app.lint_report_engine.guided_lint_openapi_spec") as m_lint:
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint")
     assert r.status_code == 200, r.text
     body = r.json()
@@ -443,7 +443,7 @@ def test_lint_relints_and_repersists_when_content_changed(client: TestClient):
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
     ), patch(
-        "app.lint_routes.openapi_for_revision", return_value=EDITED_SPEC
+        "app.lint_report_engine.openapi_for_revision", return_value=EDITED_SPEC
     ) as m_recon, patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored", quality_report=stored),
@@ -451,8 +451,9 @@ def test_lint_relints_and_repersists_when_content_changed(client: TestClient):
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint")
     assert r.status_code == 200, r.text
     body = r.json()
-    # The document is rebuilt exactly once and reused for the re-lint.
-    m_recon.assert_called_once()
+    # JOB-1.15: the request rebuilds the document once for the freshness check; the lint run (a
+    # worker, here run inline) rebuilds it once more and reuses it for the re-lint.
+    assert m_recon.call_count == 2
     m_set.assert_called_once()
     stored_now = m_set.call_args.kwargs["quality_report"]
     assert stored_now[SOURCE_FINGERPRINT_KEY] == openapi_source_fingerprint(EDITED_SPEC)
@@ -470,7 +471,7 @@ def test_lint_legacy_stored_report_without_fingerprint_is_served_as_is(client: T
     }
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
-    ), patch("app.lint_routes.openapi_for_revision") as m_recon, patch(
+    ), patch("app.lint_report_engine.openapi_for_revision") as m_recon, patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored", quality_report=legacy),
     ), patch("app.database.db.set_version_quality_score") as m_set:
@@ -486,11 +487,11 @@ def test_lint_freshness_probe_failure_serves_the_stored_report(client: TestClien
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
     ), patch(
-        "app.lint_routes.openapi_for_revision", side_effect=RuntimeError("no classes table")
+        "app.lint_report_engine.openapi_for_revision", side_effect=RuntimeError("no classes table")
     ), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored", quality_report=stored),
-    ), patch("app.lint_routes.guided_lint_openapi_spec") as m_lint, patch(
+    ), patch("app.lint_report_engine.guided_lint_openapi_spec") as m_lint, patch(
         "app.database.db.set_version_quality_score"
     ) as m_set:
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint")
@@ -506,7 +507,7 @@ def test_lint_base_revision_comparison_is_never_persisted(client: TestClient):
     stored = _stored_report(HEAD_SPEC)
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", side_effect=lambda vid, tid: rows.get(vid)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored", quality_report=stored),
     ), patch("app.database.db.set_version_quality_score") as m_set:
@@ -524,7 +525,7 @@ def test_lint_persist_failure_keeps_serving_the_live_report(client: TestClient):
     """A failed write is best-effort: the live report is returned with the prior captured values."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(42, "F", "fp-old"),
     ), patch(
@@ -551,11 +552,11 @@ def test_lint_persists_canonical_relint_for_legacy_native_imports(client: TestCl
     }
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row()
-    ), patch("app.lint_routes.openapi_for_revision") as m_recon, patch(
+    ), patch("app.lint_report_engine.openapi_for_revision") as m_recon, patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(71, "C", "fp-canonical"),
     ), patch(
-        "app.lint_routes._try_relint_canonical_source", return_value=canonical
+        "app.lint_report_engine._try_relint_canonical_source", return_value=canonical
     ), patch("app.lint_routes.db.set_version_quality_score", return_value=True) as m_set:
         body = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
     m_recon.assert_not_called()
@@ -579,7 +580,7 @@ def test_push_schedules_lint_capture_for_the_new_revision(client: TestClient):
     """Creating a revision (push) captures its stored score after the response (#5259)."""
     with patch("app.versions_routes.enforce_permission"), patch(
         "app.versions_routes.db"
-    ) as mdb, patch("app.versions_routes.capture_version_quality_score") as m_capture:
+    ) as mdb, patch("app.versions_routes.submit_revision_lint") as m_capture:
         mdb.get_project_by_id.return_value = {"id": PID, "slug": "payments", "metadata": {}}
         mdb.get_project_core.return_value = {"id": PID, "slug": "payments", "metadata": {}}
         mdb.get_latest_version_for_project.return_value = None
@@ -592,15 +593,17 @@ def test_push_schedules_lint_capture_for_the_new_revision(client: TestClient):
         )
     assert r.status_code == 200, r.text
     # The new revision has no stored score yet — the list shows it as unscored until the
-    # background capture lands, then renders the badge from the record.
+    # lint run (JOB-1.15) lands, then renders the badge from the record.
     assert r.json()["qualityScore"] is None
-    m_capture.assert_called_once_with("acme", "t1", VID)
+    m_capture.assert_called_once()
+    tenant_slug, tenant_id, row = m_capture.call_args.args
+    assert (tenant_slug, tenant_id, str(row["id"])) == ("acme", "t1", VID)
 
 
 def test_fork_schedules_lint_capture_for_the_forked_revision(client: TestClient):
     with patch("app.versions_routes.enforce_permission"), patch(
         "app.versions_routes.db"
-    ) as mdb, patch("app.versions_routes.capture_version_quality_score") as m_capture:
+    ) as mdb, patch("app.versions_routes.submit_revision_lint") as m_capture:
         mdb.get_project_by_id.return_value = {"id": PID, "slug": "payments", "metadata": {}}
         mdb.get_project_core.return_value = {"id": PID, "slug": "payments", "metadata": {}}
         mdb.get_latest_version_for_project.return_value = None
@@ -610,7 +613,9 @@ def test_fork_schedules_lint_capture_for_the_forked_revision(client: TestClient)
             json={"sourceRevisionId": BASE_VID, "version_id": "1.0.0", "shortMessage": "fork"},
         )
     assert r.status_code == 200, r.text
-    m_capture.assert_called_once_with("acme", "t1", VID)
+    m_capture.assert_called_once()
+    tenant_slug, tenant_id, row = m_capture.call_args.args
+    assert (tenant_slug, tenant_id, str(row["id"])) == ("acme", "t1", VID)
 
 
 def test_publish_precheck_persists_the_report_it_computes():

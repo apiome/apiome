@@ -5,12 +5,15 @@
  * Returns the server-computed quality score + itemized lint findings for a version (#3609).
  * This is the authoritative source of truth for quality badges — no client-side scoring.
  * Optional query: ?baseRevisionId=<versions.id> folds breaking-change risk into the report.
+ * When REST answers 202 (a worker is linting the revision, JOB-1.15) the lint run is followed to
+ * its end, so callers always get the finished report.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { fetchLintReport } from '@lib/lint-run';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -73,9 +76,10 @@ export async function GET(
     const url =
       `${REST_API_BASE_URL}/versions/${encodeURIComponent(tenant.slug)}` +
       `/${encodeURIComponent(projectId)}/${encodeURIComponent(versionId)}/lint${query}`;
-    const response = await fetch(url, {
-      method: 'GET',
+    // JOB-1.15: a report that is not stored yet is linted by a worker; follow the run to its end.
+    const response = await fetchLintReport(url, {
       headers: createAuthHeaders(user),
+      restBaseUrl: REST_API_BASE_URL,
     });
     const text = await response.text();
     let data: unknown = null;

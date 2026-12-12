@@ -42,6 +42,7 @@ from apiome_cli.lint_fix_suggest import (
     build_suggestions,
     format_suggestions_markdown,
 )
+from apiome_cli.lint_report import fetch_lint_report
 from apiome_cli.output import emit_json, json_mode_from_context
 from apiome_cli.output_lint import (
     emit_gate_output,
@@ -126,6 +127,8 @@ def lint(
     OpenAPI/JSON-Schema — deterministic for a fixed input. ``--base-version`` folds
     breaking-change risk into the report; ``--min-grade`` turns the report into a CI gate;
     ``--fail-on-policy`` also evaluates style-guide policy gates (GET .../lint/policy).
+    A revision without a current stored report is linted by a worker; the command follows that
+    lint run until it ends (up to five minutes).
 
     ``--fix`` plans the version's deterministic lint fixes (GET .../lint/fixes) and applies the
     ready ones as a new revision (POST .../lint/fixes/apply), printing its id. ``--dry-run``
@@ -187,7 +190,8 @@ def lint(
         )
         path = f"{path}?baseRevisionId={base_version_id}"
 
-    report = client.get(path).json()
+    # JOB-1.15: a report that is not stored yet is linted by a worker; follow the run to its end.
+    report = fetch_lint_report(client, path)
 
     policy = None
     if fail_on_policy:

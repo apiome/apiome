@@ -96,7 +96,7 @@ def test_the_lint_report_is_read_stored_first_and_its_errors_are_kept(monkeypatc
             report_fingerprint="sha256:report",
         )
 
-    monkeypatch.setattr("app.lint_routes.build_lint_report", build_lint_report)
+    monkeypatch.setattr("app.lint_report_engine.build_lint_report", build_lint_report)
     facts = asyncio.run(
         evidence.read_lint_facts(
             tenant_id=TENANT, tenant_slug="acme", project_id=PROJECT, version={"id": VERSION}

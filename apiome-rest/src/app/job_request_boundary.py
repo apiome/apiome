@@ -13,8 +13,9 @@ stated size and time bound.
   request of #7904. That list only shrinks: the test fails when an entry is no longer needed, and
   when a module that is on none of the three starts calling an engine.
 
-The engines move one family at a time (import first), so :data:`ENGINE_ENTRY_POINTS` grows with
-each family and :data:`PENDING_MOVES` and :data:`BACKGROUND_TASK_CALLS` shrink to nothing.
+The engines move one family at a time (import first, then lint: JOB-1.15, #7998), so
+:data:`ENGINE_ENTRY_POINTS` grows with each family and :data:`PENDING_MOVES` and
+:data:`BACKGROUND_TASK_CALLS` shrink to nothing.
 """
 
 from __future__ import annotations
@@ -63,10 +64,31 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
             "_run_inprocess_adapter_job",
         }
     ),
+    # Lint: score a whole document under the resolved style guide.
+    "style_guide_engine": frozenset({"guided_lint_openapi_spec"}),
+    # Lint: evaluate a style guide's custom rules over a document.
+    "custom_rule_dsl": frozenset({"evaluate_custom_rules"}),
+    # Lint: a revision's report — the stored one when current, else a fresh lint (JOB-1.15).
+    "lint_report_engine": frozenset({"build_lint_report", "_lint_revision"}),
+    # Lint: rebuild, lint and store a revision's score (import, push, fork).
+    "version_quality_capture": frozenset({"capture_version_quality_score"}),
+    # Lint: the ``lint.revision`` job handler.
+    "lint_jobs": frozenset({"run_lint_revision_job", "lint_revision_outcome"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
-WORKER_MODULES: FrozenSet[str] = frozenset({"import_source_pipeline", "spec_import_engine", "spec_import_jobs"})
+WORKER_MODULES: FrozenSet[str] = frozenset(
+    {
+        "import_source_pipeline",
+        "spec_import_engine",
+        "spec_import_jobs",
+        "custom_rule_dsl",
+        "lint_jobs",
+        "lint_report_engine",
+        "style_guide_engine",
+        "version_quality_capture",
+    }
+)
 
 #: ``(module, entry point)`` pairs a request may run, each with its bound.
 REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
@@ -86,11 +108,27 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
             "the caller waits on its verdict, and the stage and tool timeouts already bound it."
         ),
     ),
+    ("style_guide_routes", "evaluate_custom_rules"): RequestBound(
+        what=(
+            "Preview of a style guide's draft custom rules against one revision "
+            "(POST /v1/style-guides/{tenant}/{guide}/custom-rules/preview). It writes nothing and the "
+            "rule editor waits on its findings."
+        ),
+        size=(
+            "The draft's custom rules only — no built-in rules, no external validation pack, no "
+            "tool — over one revision's rebuilt document; the draft is parsed and validated first."
+        ),
+        time=(
+            "One pass of the rule DSL over the document, in memory, with no external tool or "
+            "network call. It is not separately time-limited: a draft that names many rules over a "
+            "very large revision is the case to move to lint.revision if it ever runs long."
+        ),
+    ),
 }
 
-#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. They are
-#: the rest of the import family: synchronous catalog imports whose callers read the result from
-#: the same call. Each becomes an ``import.*`` job kind in a later pull request of #7904.
+#: ``(module, entry point)`` pairs that still run outside the queue, and what each is: the
+#: synchronous catalog imports (each becomes an ``import.*`` job kind, JOB-1.13), and the lint runs
+#: that are one step of another family's operation and move with it.
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
     ("catalog_upload_reconcile", "run_adapter_import_job"): "catalog upload: re-import onto an existing item",
     ("catalog_refresh", "run_adapter_import_job"): "catalog refresh: dry run of the refreshed document",
@@ -99,6 +137,18 @@ PENDING_MOVES: Dict[Tuple[str, str], str] = {
     ("catalog_migration_store", "run_adapter_import_job"): "catalog migration: import one migrated item",
     ("openapi_version_import", "run_adapter_import_job"): "OpenAPI upgrade: import the upgraded document",
     ("schema_registry_service", "run_adapter_import_job"): "schema registry: register a schema as a revision",
+    ("api_check_suite_evidence", "build_lint_report"): (
+        "API check suite: the lint component of a suite run; moves with the check-suite runs (JOB-1.18)"
+    ),
+    ("conversion_job", "guided_lint_openapi_spec"): (
+        "conversion: score the converted document; moves with conversion (JOB-1.16)"
+    ),
+    ("lint_fix_routes", "guided_lint_openapi_spec"): (
+        "lint fix: score the revision a fix plan just wrote, in the same call that wrote it"
+    ),
+    ("version_publish_prechecks", "guided_lint_openapi_spec"): (
+        "publish pre-check: lint the head before it is published; the publish waits on the verdict"
+    ),
 }
 
 #: ``BackgroundTasks.add_task`` calls per module that still run after the response in the API
@@ -111,5 +161,5 @@ BACKGROUND_TASK_CALLS: Dict[str, int] = {
     "agreement_routes": 1,
     "agreement_usage_routes": 1,
     "repository_webhook_routes": 2,
-    "versions_routes": 12,
+    "versions_routes": 10,
 }

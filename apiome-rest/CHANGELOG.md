@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.962.0] - 2026-12-12
+
+### Changed
+- **Whole-document lint runs in the worker (JOB-1.15, #7998).** OpenAPI 1.777.0.
+  - New job kind `lint.revision` (`app.lint_jobs`): a `process` handler, at most `LINT_MAX_CONCURRENT_WORKERS`
+    (2) per worker, failed at `LINT_TIME_LIMIT_SECONDS` (600), three attempts. The engine moved from
+    `app.lint_routes` to `app.lint_report_engine` (`stored_lint_report` — a read; `build_lint_report` — the entry
+    point).
+  - `GET /v1/versions/{tenant}/{project}/{revision}/lint` and `GET /v1/catalog/{tenant}/{item}/lint` serve the
+    stored report when current; otherwise they submit a keyed `lint.revision` job and answer by the job API: `200`
+    with the report, or `202` with `LintRunAccepted` (`job_id`, `status_path`), `Location` and `Retry-After`. A run
+    that failed within the wait is `500`, a cancelled one `409`. They read `Prefer: wait=N`.
+  - New `GET …/lint/runs/{job_id}` (`LintRunStatus`, `ETag` / `304`, `Retry-After`) and `DELETE …/lint/runs/{job_id}`.
+  - A report over 60 KiB goes to the document store; the job's `result_ref` is `document:<tenant>/<sha256>`. The
+    runner now records a handler's `result_ref` (`app.job_handlers.RESULT_REF_KEY`, `split_result_ref`).
+  - Push and fork submit a `lint.revision` job instead of `BackgroundTasks.add_task(capture_version_quality_score)`
+    (two `BackgroundTasks` calls fewer).
+  - `app.job_request_boundary` lists the lint engine entry points; the custom-rule preview is allowlisted, and the
+    lint fix, publish pre-check, conversion and check-suite lint are pending moves.
+  - `app.job_api.respond_after_wait` and `conditional_response` serialize by alias, as FastAPI does for a
+    `response_model` (the import bodies have no aliases and are unchanged).
+
 ## [1.961.0] - 2026-12-10
 
 ### Fixed

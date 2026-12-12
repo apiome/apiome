@@ -1,6 +1,6 @@
 {
   "name": "@apiome/cli",
-  "version": "0.204.6",
+  "version": "0.204.7",
   "private": true,
   "description": "Command-line client for the Apiome REST API",
   "scripts": {

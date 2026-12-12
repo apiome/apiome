@@ -444,11 +444,14 @@ The engines move one family at a time. This is what has moved:
 | Kind | Work | Runs as | Caps | Attempts |
 | --- | --- | --- | --- | --- |
 | `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
+| `lint.revision` | One whole-document lint of a revision: `GET /v1/versions/{tenant}/{project}/{revision}/lint` and `GET /v1/catalog/{tenant}/{item}/lint` when the stored report is missing or out of date, and the score captured after a push or a fork | A child process of the worker | `LINT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `LINT_TIME_LIMIT_SECONDS` (10 minutes) | 3 |
 
 Still run where they are started, and moving next, in this order: the synchronous catalog imports
-(upload, refresh, connector sync, migration, schema registry), export, lint, conversion, SDK
+(upload, refresh, connector sync, migration, schema registry), export, conversion, SDK
 regeneration, contract and verification runs, MCP discovery and probes, and the sends that use
-`BackgroundTasks`.
+`BackgroundTasks`. Three lint steps that are part of another operation move with it: the lint fix
+(the score of the revision a fix just wrote), the publish pre-check, and the API check suite's
+lint component.
 
 ### How an import runs
 
@@ -485,13 +488,45 @@ An import writes projects and versions as it goes, so it is never repeated:
 That is why the kind has one attempt. During a deploy a worker lets a running import finish for
 `APIOME_SHUTDOWN_GRACE_SECONDS`; one that needs longer fails this way.
 
+### How a lint runs
+
+1. **Read.** A lint route serves the report stored on the revision when it is current: the
+   revision's content still hashes to the fingerprint stored with it. That is a read; nothing is
+   linted.
+2. **Submit.** Otherwise the route enqueues one `lint.revision` job (payload: ids only) and answers
+   by [the job API](#the-job-api): `200` with the report when the run finished within the wait,
+   else `202` with `job_id` and `status_path`. Opening the same report again while it is being
+   linted joins the same run: the job is keyed on the tenant, the revision and its base, their last
+   change and the stored report. A keyed run that failed or was cancelled is not reused.
+3. **Run.** A worker lints the revision in a child process — the rebuilt OpenAPI document under the
+   resolved style guide, plus the external validation pack — and stores a base-less report on the
+   revision, so the next read is a plain read.
+4. **Result.** A report that fits in the job row (under 60 KiB) is the job's `result`; a larger one
+   goes to the [document store](./document-store.mdx) and the job's `result_ref` names it
+   (`document:<tenant>/<sha256>`), with a summary (score, grade, finding count) in `result`.
+
+`GET …/lint/runs/{job_id}` reads a run — its state and, once it succeeded, the report — with
+`ETag` and `Retry-After`; `DELETE …/lint/runs/{job_id}` cancels it. `/v1/jobs/{id}` works too.
+
+A lint is **safe to run twice**, so the kind keeps three attempts: a second run finds the first
+run's report stored and current and returns it, storing a report overwrites the same row with the
+same values, evidence runs are de-duplicated, and a large report is stored content-addressed.
+
+A push and a fork submit a `lint.revision` job for the new revision instead of linting it after the
+response in the API process.
+
 ### What may still run in a request
 
 A request runs engine work itself only when it is on an allowlist with a stated size and time
-bound (`app/job_request_boundary.py`). Today that is one entry: the import pre-flight and quality
-gate, a dry run of one document within the tenant's intake limits. It stays in the request for
-every format, those that need an external tool included: it writes nothing, the caller waits on
-its verdict, and its stage and tool timeouts bound it. A test reads the source of every module and
+bound (`app/job_request_boundary.py`). Today that is two entries:
+
+- the import pre-flight and quality gate, a dry run of one document within the tenant's intake
+  limits. It stays in the request for every format, those that need an external tool included: it
+  writes nothing, the caller waits on its verdict, and its stage and tool timeouts bound it;
+- the preview of a style guide's draft custom rules
+  (`POST /v1/style-guides/{tenant}/{guide}/custom-rules/preview`): only the draft's rules, no
+  built-in rules and no external tool, over one revision, writing nothing.
+ A test reads the source of every module and
 fails when another module starts calling an engine, and when a `BackgroundTasks` call is added.
 
 ## The job API
@@ -512,7 +547,9 @@ A request that creates a job waits a short time for it to finish before it answe
 | Still queued or running | `202` | The operation's accepted body (an import's `job_id` and `status_path`) | `Location: /v1/jobs/{id}`, `Retry-After`, and `Preference-Applied` as above |
 
 An import that *failed* within the wait is also a `200`: the failure is in the status, as it is
-when polled. Today the import routes (`POST /v1/tenants/{tenant}/imports` and `…/imports/upload`)
+when polled. A lint run that failed within the wait answers `500` (`409` when it was cancelled).
+Today the import routes (`POST /v1/tenants/{tenant}/imports` and `…/imports/upload`) and the lint
+routes (`GET /v1/versions/{tenant}/{project}/{revision}/lint`, `GET /v1/catalog/{tenant}/{item}/lint`)
 follow this; each family follows it as it moves onto the queue (see [Add a job
 kind](./add-a-job-kind.mdx#5-answer-the-request)).
 
@@ -526,7 +563,7 @@ kind](./add-a-job-kind.mdx#5-answer-the-request)).
 
 A job belongs to one tenant. A caller reads or cancels it with access to that tenant; anyone else,
 and any installation-wide job, gets `404`. A cancel needs the permission of the job's family —
-`imports:delete` for `import.*`. A job's own id is the feature's id (an import's `job_id`), and
+`imports:delete` for `import.*`, `projects:edit` for the others (`lint.*`). A job's own id is the feature's id (an import's `job_id`), and
 the feature's status endpoints keep working with the same bodies.
 
 `progress` is `100` once a job succeeded and `null` until then; a feature's own status (an

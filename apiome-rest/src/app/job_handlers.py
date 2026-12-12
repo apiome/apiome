@@ -22,7 +22,9 @@ result (or nothing). A ``process`` handler takes ``(payload, info)`` — the pay
 ``job_id``, ``kind``, ``tenant_id``, ``attempt`` and ``payload_version`` — and returns the same.
 No handler touches the queue: the runner heartbeats the lease and records the outcome. To fail a
 job for good, raise :class:`NonRetryableJobError`; any other exception is retried within the kind's
-attempts.
+attempts. A handler whose outcome is too large for the row stores it in object storage and returns
+its reference under :data:`RESULT_REF_KEY`; the runner records it as the job's ``result_ref``
+(:func:`split_result_ref`).
 
 The :class:`HandlerRegistry` is also the worker's version tolerance: the runner claims only the
 kinds registered here and the payload versions each kind reads, so a job of an unknown kind or a
@@ -52,10 +54,12 @@ __all__ = [
     "NonRetryableJobError",
     "ON_LIMIT_FAIL",
     "ON_LIMIT_RETRY",
+    "RESULT_REF_KEY",
     "default_registry",
     "job_result",
     "resolve_handler",
     "scheduled_handlers",
+    "split_result_ref",
 ]
 
 MODE_THREAD = "thread"
@@ -68,6 +72,9 @@ MODES = frozenset({MODE_THREAD, MODE_ASYNC, MODE_PROCESS})
 ON_LIMIT_RETRY = "retry"
 #: A job stopped at its time or memory limit fails for good.
 ON_LIMIT_FAIL = "fail"
+
+#: The key of a handler's result that holds the object-storage reference of a large outcome.
+RESULT_REF_KEY = "result_ref"
 
 #: ``package.module:function`` — how a ``process`` handler is named, so a child can import it.
 _HANDLER_PATH = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
@@ -304,6 +311,23 @@ def job_result(value: Any) -> Optional[Dict[str, Any]]:
     return result
 
 
+def split_result_ref(result: Optional[Dict[str, Any]]) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Take the object-storage reference out of a handler's result.
+
+    Args:
+        result: The job's small JSON result (:func:`job_result`), or ``None``.
+
+    Returns:
+        ``(result, result_ref)``: the result without :data:`RESULT_REF_KEY` (``None`` when nothing
+        else is left), and the reference when the key held a non-empty string (else ``None``).
+    """
+    if not result or RESULT_REF_KEY not in result:
+        return result, None
+    rest = {key: value for key, value in result.items() if key != RESULT_REF_KEY}
+    ref = result.get(RESULT_REF_KEY)
+    return (rest or None), (ref if isinstance(ref, str) and ref.strip() else None)
+
+
 def _scheduled_call(job: Any) -> Callable[[JobContext], Any]:
     """Wrap a scheduled job's ``handler(db)`` as a ``handler(context)``, plain or ``async`` alike."""
     if job.is_async:
@@ -346,10 +370,12 @@ def default_registry() -> HandlerRegistry:
     """Every handler this release has.
 
     The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
-    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`). Export, lint,
-    conversion and the rest register here as each engine moves.
+    the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`) and whole-document
+    lint (:mod:`app.lint_jobs`, JOB-1.15). Export, conversion and the rest register here as each
+    engine moves.
     """
+    from .lint_jobs import lint_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .spec_import_jobs import import_handlers
 
-    return HandlerRegistry([*scheduled_handlers(SCHEDULED_JOBS), *import_handlers()])
+    return HandlerRegistry([*scheduled_handlers(SCHEDULED_JOBS), *import_handlers(), *lint_handlers()])

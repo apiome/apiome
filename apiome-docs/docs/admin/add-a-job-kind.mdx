@@ -178,7 +178,10 @@ def deliver(context: JobContext) -> dict:
 - **The context** has the job's `job_id`, `kind`, `tenant_id`, `attempt`, `payload` and
   `payload_version`, and `db`: a database handle for this run.
 - **Return** a count, a small dict or nothing. It becomes the job's result (64 KiB at most). Put
-  larger output in object storage and return its reference.
+  larger output in object storage and return its reference under the key `result_ref`
+  (`app.job_handlers.RESULT_REF_KEY`): the runner records it as the job's `result_ref` and keeps
+  the rest of the dict as the result. `app/lint_jobs.py` does this with the document store
+  (`document:<tenant>/<sha256>`).
 - **Raise** to fail the attempt. The runner retries it after the kind's back-off until its
   attempts are used. Raise `NonRetryableJobError` for an error another attempt cannot fix: a
   payload that does not validate, a resource that was deleted, a receiver that refused the request
