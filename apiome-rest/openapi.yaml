@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.777.0
+  version: 1.778.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -18060,14 +18060,20 @@ paths:
         \ lint report the\nProjects screens use, populated from the item's own revision\
         \ rather than browser-local history.\n\nA catalog item's id *is* a project\
         \ id (the Catalog is the non-publishable slice of projects,\nMFI-23.1), so\
-        \ the latest revision is resolved here and fed to the shared\n:func:`app.lint_routes.build_lint_report`.\
-        \ Like the other catalog reads this is restricted to\nthe non-publishable\
+        \ the latest revision is resolved here and handed to the shared\n:func:`app.lint_jobs.read_or_submit_lint_report`.\
+        \ Like the other catalog reads this is restricted\nto the non-publishable\
         \ slice — a Project's id, or an unknown id, yields 404 — and authenticated\
-        \ via\nJWT token or API key.\n\nArgs:\n    tenant_slug: The tenant slug (used\
-        \ to reconstruct the OpenAPI document).\n    item_id: The catalog item ID\
-        \ (a project id).\n    auth_data: Authentication data (injected by dependency).\n\
-        \nReturns:\n    The server-computed quality score, A-F grade and itemized\
-        \ findings for the latest revision."
+        \ via\nJWT token or API key.\n\nThe stored report is served when current;\
+        \ otherwise a worker lints the revision (job kind\n``lint.revision``, JOB-1.15)\
+        \ and the request answers by the job API: ``200`` with the report\nwhen the\
+        \ run finished within the wait (``Prefer: wait=N``), else ``202`` with the\
+        \ run's\n``job_id`` and ``status_path`` (``GET /v1/versions/{tenant}/{item}/{revision}/lint/runs/{job_id}``).\n\
+        \nArgs:\n    tenant_slug: The tenant slug (used to reconstruct the OpenAPI\
+        \ document).\n    item_id: The catalog item ID (a project id).\n    prefer:\
+        \ The ``Prefer`` header (``wait=N`` or ``respond-async``).\n    auth_data:\
+        \ Authentication data (injected by dependency).\n\nReturns:\n    The quality\
+        \ score, A-F grade and itemized findings for the latest revision, or a ``202``\n\
+        \    with the lint run to poll."
       operationId: lint_catalog_item_v1_catalog__tenant_slug___item_id__lint_get
       parameters:
       - name: tenant_slug
@@ -18086,6 +18092,24 @@ paths:
           title: Item Id
           description: Item Id schema.
         description: Catalog item identifier.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Lint Catalog Item Prefer schema.
+          - type: 'null'
+            description: Lint Catalog Item Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits
+            `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+          `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+          `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+          (2 by default).
       - name: authorization
         in: header
         required: false
@@ -18113,12 +18137,42 @@ paths:
         description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
       responses:
         '200':
-          description: Successful response for lint catalog item.
+          description: 'The job finished within the wait (`Prefer: wait=N`, or the
+            server''s default): the operation''s normal result.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LintReportResponse'
                 description: Response payload for lint catalog itemresponse200.
+          headers:
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+        '202':
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LintRunAccepted'
+                description: Response payload for lint catalog itemresponse202.
         '422':
           description: Validation Error
           content:
@@ -68799,7 +68853,19 @@ paths:
         breaking
 
         and unknown compatibility findings relative to that revision are folded into
-        the report.'
+        the report.
+
+
+        The report stored on the revision is served when it is current. Otherwise
+        the revision is
+
+        linted by a worker (job kind ``lint.revision``, JOB-1.15): the request waits
+        briefly
+
+        (``Prefer: wait=N``) and answers ``200`` with the report, or ``202`` with
+        the run''s ``job_id``
+
+        and ``status_path`` to poll.'
       operationId: lint_revision_v1_versions__tenant_slug___project_id___version_record_id__lint_get
       parameters:
       - name: tenant_slug
@@ -68840,6 +68906,24 @@ paths:
           title: Baserevisionid
         description: Optional base revision (versions.id) to flag breaking changes
           against.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Lint Revision Prefer schema.
+          - type: 'null'
+            description: Lint Revision Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits
+            `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+          `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+          `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+          (2 by default).
       - name: authorization
         in: header
         required: false
@@ -68867,12 +68951,42 @@ paths:
         description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
       responses:
         '200':
-          description: Successful response for lint revision.
+          description: 'The job finished within the wait (`Prefer: wait=N`, or the
+            server''s default): the operation''s normal result.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LintReportResponse'
                 description: Response payload for lint revisionresponse200.
+          headers:
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+        '202':
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LintRunAccepted'
+                description: Response payload for lint revisionresponse202.
         '422':
           description: Validation Error
           content:
@@ -68880,6 +68994,198 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for lint revisionresponse422.
+  /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint/runs/{job_id}:
+    get:
+      tags:
+      - lint
+      summary: Get Lint Run
+      description: 'Read one lint run (JOB-1.15): its state and, once it succeeded,
+        the report.
+
+
+        Carries ``ETag`` (send it back in ``If-None-Match`` for ``304``) and, while
+        the run is
+
+        unfinished, ``Retry-After``.'
+      operationId: get_lint_run_v1_versions__tenant_slug___project_id___version_record_id__lint_runs__job_id__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Project Id
+          description: Project Id schema.
+        description: Project identifier that scopes the request.
+      - name: version_record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Version Record Id
+          description: Version Record Id schema.
+        description: Version row identifier (``versions.id`` UUID).
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+          description: Job Id schema.
+        description: Asynchronous job identifier.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get Lint Runauthorization schema.
+          - type: 'null'
+            description: Get Lint Runauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get Lint Run Xapikey schema.
+          - type: 'null'
+            description: Get Lint Run Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for get lint run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LintRunStatus'
+                description: Response payload for get lint runresponse200.
+          headers:
+            ETag:
+              description: Send it back in `If-None-Match` to get `304` while nothing
+                changed.
+              schema:
+                type: string
+            Retry-After:
+              description: 'While the job is unfinished: seconds to wait before polling
+                again.'
+              schema:
+                type: integer
+        '304':
+          description: 'Not modified: the `If-None-Match` tag still matches. No body.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for get lint runresponse422.
+    delete:
+      tags:
+      - lint
+      summary: Cancel Lint Run
+      description: 'Cancel a lint run (JOB-1.15): a queued run at once, a running
+        one when its worker stops it.
+
+
+        A finished run is returned unchanged. A run is shared by everyone who opened
+        the same report
+
+        (it is keyed on the content), so a cancel ends it for every waiter: each then
+        gets ``409`` and
+
+        opens the report again. That is why a cancel needs the permission cancelling
+        a ``lint.*`` job
+
+        through ``/v1/jobs`` needs (``projects:edit``), not only access to the tenant.'
+      operationId: cancel_lint_run_v1_versions__tenant_slug___project_id___version_record_id__lint_runs__job_id__delete
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Project Id
+          description: Project Id schema.
+        description: Project identifier that scopes the request.
+      - name: version_record_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Version Record Id
+          description: Version Record Id schema.
+        description: Version row identifier (``versions.id`` UUID).
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+          description: Job Id schema.
+        description: Asynchronous job identifier.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Cancel Lint Runauthorization schema.
+          - type: 'null'
+            description: Cancel Lint Runauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Cancel Lint Run Xapikey schema.
+          - type: 'null'
+            description: Cancel Lint Run Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for cancel lint run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LintRunStatus'
+                description: Response payload for cancel lint runresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for cancel lint runresponse422.
   /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint/evidence:
     get:
       tags:
@@ -77805,13 +78111,13 @@ paths:
         \ bump, or 'patch' (default) for patch bump.\n\nIf source_version_id is provided,\
         \ classes will be copied from that version. With\n`copyPaths: true` its paths\
         \ are copied too (#771); `copyPaths` without\nsource_version_id is a 422.\n\
-        \nA push is a *version change*, so the new revision's quality/lint score is\
-        \ captured onto its\nrecord after the response is sent (#5259) — the versions\
-        \ list then renders the badge from\nthe stored score instead of linting on\
-        \ read.\n\nArgs:\n    tenant_slug: The tenant slug\n    project_id: The project\
-        \ ID\n    request: Version creation data\n    background_tasks: FastAPI background\
-        \ tasks (post-response lint capture)\n    auth_data: Authentication data (injected\
-        \ by dependency)\n\nReturns:\n    The created version"
+        \nA push is a *version change*, so a worker lints the new revision and stores\
+        \ its quality/lint\nscore on the record (#5259; job kind ``lint.revision``,\
+        \ JOB-1.15) — the versions list then\nrenders the badge from the stored score\
+        \ instead of linting on read.\n\nArgs:\n    tenant_slug: The tenant slug\n\
+        \    project_id: The project ID\n    request: Version creation data\n    auth_data:\
+        \ Authentication data (injected by dependency)\n\nReturns:\n    The created\
+        \ version"
       operationId: create_version_v1_versions__tenant_slug___project_id__post
       parameters:
       - name: tenant_slug
@@ -78401,8 +78707,8 @@ paths:
         Not the same as a named branch within one project (#500): fork is cross-project
         isolation with recorded lineage.
 
-        The forked revision''s quality/lint score is captured after the response is
-        sent (#5259).
+        A worker captures the forked revision''s quality/lint score (#5259; ``lint.revision``,
+        JOB-1.15).
 
 
         Copies the source revision''s classes and their properties (not its paths).
@@ -175193,6 +175499,80 @@ components:
       title: LintReportResponse
       description: Server-computed quality score + itemized findings for one project
         version (#3609).
+    LintRunAccepted:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+          description: The lint run's id; the job resource is `/v1/jobs/{job_id}`.
+          example: job_01h2xcejqtf3fz5y5j0v8k9m2p
+        state:
+          $ref: '#/components/schemas/JobState'
+          description: The run's state when the answer was made, usually `queued`
+            or `running`.
+        status_path:
+          type: string
+          title: Status Path
+          description: '`GET` this path for the run''s state and, once done, its report.'
+          example: active
+      type: object
+      required:
+      - job_id
+      - state
+      - status_path
+      title: LintRunAccepted
+      description: A lint run that is still queued or running (the ``202`` body).
+    LintRunStatus:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+          description: The lint run's id.
+          example: job_01h2xcejqtf3fz5y5j0v8k9m2p
+        state:
+          $ref: '#/components/schemas/JobState'
+          description: '`queued`, `running`, `succeeded`, `failed` or `cancelled`;
+            the last three are final.'
+        done:
+          type: boolean
+          title: Done
+          description: 'True once the state is final: stop polling.'
+          example: false
+        version_record_id:
+          type: string
+          title: Version Record Id
+          description: The linted revision.
+          example: version_01h2xcejqtf3fz5y5j0v8k9m2p
+        base_revision_id:
+          anyOf:
+          - type: string
+            description: Lint Run schema.
+          - type: 'null'
+            description: Lint Run schema.
+          title: Base Revision Id
+          description: The base revision compared against, if any.
+        error:
+          anyOf:
+          - type: string
+            description: Lint Run schema.
+          - type: 'null'
+            description: Lint Run schema.
+          title: Error
+          description: Why the run failed, or why its report cannot be read.
+        report:
+          anyOf:
+          - $ref: '#/components/schemas/LintReportResponse'
+          - type: 'null'
+            description: Lint Run schema.
+          description: The lint report, once the run succeeded.
+      type: object
+      required:
+      - job_id
+      - state
+      - done
+      - version_record_id
+      title: LintRunStatus
+      description: 'One lint run: its state and, once it succeeded, the report.'
     LintRuleCatalogResponse:
       properties:
         rules:

@@ -80,6 +80,9 @@ ON_LIMIT_RETRY = "retry"
 #: A job stopped at its time or memory limit fails for good.
 ON_LIMIT_FAIL = "fail"
 
+#: The key of a handler's result that holds the object-storage reference of a large outcome.
+RESULT_REF_KEY = "result_ref"
+
 #: ``package.module:function`` — how a ``process`` handler is named, so a child can import it.
 _HANDLER_PATH = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
 
@@ -435,12 +438,14 @@ def default_registry() -> HandlerRegistry:
     The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
     the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`), the
     synchronous catalog imports (:mod:`app.catalog_import_jobs`, JOB-1.13, #7996) and SDK package
-    publish (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000) and export (:mod:`app.export_jobs`,
-    JOB-1.14, #7997); SDK regeneration is the scheduled ``sweep.sdk_regen``. Lint, conversion and
-    the rest register here as each engine moves.
+    publish (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000), export (:mod:`app.export_jobs`,
+    JOB-1.14, #7997) and whole-document lint (:mod:`app.lint_jobs`, JOB-1.15, #7998); SDK
+    regeneration is the scheduled ``sweep.sdk_regen``. Conversion and the rest register here as
+    each engine moves.
     """
     from .catalog_import_jobs import catalog_import_handlers
     from .export_jobs import export_handlers
+    from .lint_jobs import lint_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .sdk_publish_jobs import publish_handlers
     from .spec_import_jobs import import_handlers
@@ -452,5 +457,6 @@ def default_registry() -> HandlerRegistry:
             *catalog_import_handlers(),
             *publish_handlers(),
             *export_handlers(),
+            *lint_handlers(),
         ]
     )

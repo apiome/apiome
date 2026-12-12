@@ -181,7 +181,9 @@ def deliver(context: JobContext) -> dict:
   written to object storage by the runner, and the job keeps `result_ref` instead of `result`;
   read it back with `app.job_submit.load_job_result` (a job with no tenant has nowhere to store it,
   so keep its result small). Put files and archives in object storage yourself and return their
-  reference.
+  reference under the key `result_ref` (`app.job_handlers.RESULT_REF_KEY`): the runner keeps it as
+  the job's `result_ref` and the rest of the dict as the result. `app/lint_jobs.py` does this with
+  the document store (`document:<tenant>/<sha256>`).
 - **Raise** to fail the attempt. The runner retries it after the kind's back-off until its
   attempts are used. Raise `NonRetryableJobError` for an error another attempt cannot fix: a
   payload that does not validate, a resource that was deleted, a receiver that refused the request

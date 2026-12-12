@@ -415,13 +415,15 @@ def _inline_import_jobs(monkeypatch):
     * ``export_job_engine._after_submit`` runs an accepted export (JOB-1.14, #7997):
       :func:`~app.export_job_engine.run_export_job` on a thread of the test process;
     * ``catalog_import_jobs._run_inline`` is on, so a catalog import (JOB-1.13) is claimed and run
-      in the calling thread before it is waited on.
+      in the calling thread before it is waited on;
+    * ``lint_jobs._run_inline`` is on, so a submitted ``lint.revision`` job is claimed and run
+      before the lint route answers (JOB-1.15).
 
     A test of the real submit path turns ``_run_inline`` off (or restores ``_after_submit`` to
     ``_leave_to_worker``) and claims from ``job_submit.job_queue()``.
     """
     try:
-        from app import catalog_import_jobs, export_job_engine, job_submit
+        from app import catalog_import_jobs, export_job_engine, job_submit, lint_jobs
         from app import spec_import_engine as engine
         from app.document_store import DocumentNotFound
         from app.job_queue_memory import InMemoryJobQueue
@@ -456,6 +458,7 @@ def _inline_import_jobs(monkeypatch):
     job_submit.set_job_queue(InMemoryJobQueue())
     monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
     monkeypatch.setattr(engine, "_run_inline", True)
+    monkeypatch.setattr(lint_jobs, "_run_inline", True)
     monkeypatch.setattr(catalog_import_jobs, "_run_inline", True)
 
     def _run_export_inline(job_id, payload):

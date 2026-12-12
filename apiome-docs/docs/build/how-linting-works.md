@@ -74,11 +74,15 @@ number with its own weights; see [Axis score](./axis-score.md).
 ## The stored score and the live report
 
 When an import or conversion commits a new version, its score is **captured** and stored on the
-version, with its fingerprint. Lists and badges read that stored score, so showing them never
-re-lints anything.
+version, with its fingerprint; a push or a fork has a background worker capture it. Lists and
+badges read that stored score, so showing them never re-lints anything.
 
-Opening a report computes it from the version as it is now. When the fingerprints differ, the
-stored score is out of date, and each surface says so:
+Opening a report serves the stored one while the version's content is unchanged. When there is
+none, or the content changed, a background worker lints the version as it is now and stores the
+new report (see [Lint runs](../admin/operating-apiome.mdx#lint-runs)); the app and `apiome lint`
+wait for it, and `GET …/lint` answers `202` with a `status_path` to poll when it takes longer than
+the request's wait. When the fingerprints differ, the stored score is out of date, and each
+surface says so:
 
 | Where | What you see |
 | --- | --- |

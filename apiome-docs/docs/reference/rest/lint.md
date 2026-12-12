@@ -1,6 +1,6 @@
 ---
 title: "Lint"
-description: "REST endpoints tagged lint: 16 operations."
+description: "REST endpoints tagged lint: 18 operations."
 sidebar_position: 56
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.777.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.778.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `lint` · 16 operations
+Tag: `lint` · 18 operations
 
 ## `POST /v1/lint/custom-rules/import` {#import-spectral-ruleset-document-v1-lint-custom-rules-import-post}
 
@@ -301,6 +301,11 @@ The score (0-100) and A-F grade are computed by the server from the reconstructe
 OpenAPI/JSON-Schema — no client-side scoring. When ``baseRevisionId`` is supplied, breaking
 and unknown compatibility findings relative to that revision are folded into the report.
 
+The report stored on the revision is served when it is current. Otherwise the revision is
+linted by a worker (job kind ``lint.revision``, JOB-1.15): the request waits briefly
+(``Prefer: wait=N``) and answers ``200`` with the report, or ``202`` with the run's ``job_id``
+and ``status_path`` to poll.
+
 Operation id: `lint_revision_v1_versions__tenant_slug___project_id___version_record_id__lint_get`
 
 **Parameters**
@@ -311,6 +316,7 @@ Operation id: `lint_revision_v1_versions__tenant_slug___project_id___version_rec
 | `project_id` | path | string | yes | Project identifier that scopes the request. |
 | `version_record_id` | path | string | yes | Version row identifier (``versions.id`` UUID). |
 | `baseRevisionId` | query | string or null | no | Optional base revision (versions.id) to flag breaking changes against. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -318,7 +324,8 @@ Operation id: `lint_revision_v1_versions__tenant_slug___project_id___version_rec
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for lint revision. | `application/json` [`LintReportResponse`](#schema-lintreportresponse) |
+| 200 | The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result. | `application/json` [`LintReportResponse`](#schema-lintreportresponse) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`LintRunAccepted`](#schema-lintrunaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint/axes` {#lint-revision-axes-v1-versions-tenant-slug-project-id-version-record-id-lint-axes-get}
@@ -561,6 +568,67 @@ Operation id: `lint_revision_policy_v1_versions__tenant_slug___project_id___vers
 | 200 | Successful response for lint revision policy. | `application/json` [`LintPolicyResponse`](#schema-lintpolicyresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint/runs/{job_id}` {#get-lint-run-v1-versions-tenant-slug-project-id-version-record-id-lint-runs-job-id-get}
+
+**Get Lint Run**
+
+Read one lint run (JOB-1.15): its state and, once it succeeded, the report.
+
+Carries ``ETag`` (send it back in ``If-None-Match`` for ``304``) and, while the run is
+unfinished, ``Retry-After``.
+
+Operation id: `get_lint_run_v1_versions__tenant_slug___project_id___version_record_id__lint_runs__job_id__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_id` | path | string | yes | Project identifier that scopes the request. |
+| `version_record_id` | path | string | yes | Version row identifier (``versions.id`` UUID). |
+| `job_id` | path | string | yes | Asynchronous job identifier. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for get lint run. | `application/json` [`LintRunStatus`](#schema-lintrunstatus) |
+| 304 | Not modified: the `If-None-Match` tag still matches. No body. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `DELETE /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint/runs/{job_id}` {#cancel-lint-run-v1-versions-tenant-slug-project-id-version-record-id-lint-runs-job-id-delete}
+
+**Cancel Lint Run**
+
+Cancel a lint run (JOB-1.15): a queued run at once, a running one when its worker stops it.
+
+A finished run is returned unchanged. A run is shared by everyone who opened the same report
+(it is keyed on the content), so a cancel ends it for every waiter: each then gets ``409`` and
+opens the report again. That is why a cancel needs the permission cancelling a ``lint.*`` job
+through ``/v1/jobs`` needs (``projects:edit``), not only access to the tenant.
+
+Operation id: `cancel_lint_run_v1_versions__tenant_slug___project_id___version_record_id__lint_runs__job_id__delete`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_id` | path | string | yes | Project identifier that scopes the request. |
+| `version_record_id` | path | string | yes | Version row identifier (``versions.id`` UUID). |
+| `job_id` | path | string | yes | Asynchronous job identifier. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for cancel lint run. | `application/json` [`LintRunStatus`](#schema-lintrunstatus) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## Schemas used {#schemas-used}
 
 ### `CustomRulesValidateRequest` {#schema-customrulesvalidaterequest}
@@ -770,6 +838,30 @@ The full built-in lint-rule catalog (GOV-1.2, #4428), sorted by rule id.
 | `rules` | array of `LintRuleOut` | yes | Every registered built-in rule, sorted by ruleId (deterministic). |
 | `count` | integer | yes | Number of registered rules (== len(rules)). |
 | `docsPage` | string | yes | Repository-relative path of the rule reference page docsAnchor points into. |
+
+### `LintRunAccepted` {#schema-lintrunaccepted}
+
+A lint run that is still queued or running (the ``202`` body).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job_id` | string | yes | The lint run's id; the job resource is `/v1/jobs/{job_id}`. |
+| `state` | `JobState` | yes | The run's state when the answer was made, usually `queued` or `running`. |
+| `status_path` | string | yes | `GET` this path for the run's state and, once done, its report. |
+
+### `LintRunStatus` {#schema-lintrunstatus}
+
+One lint run: its state and, once it succeeded, the report.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job_id` | string | yes | The lint run's id. |
+| `state` | `JobState` | yes | `queued`, `running`, `succeeded`, `failed` or `cancelled`; the last three are final. |
+| `done` | boolean | yes | True once the state is final: stop polling. |
+| `version_record_id` | string | yes | The linted revision. |
+| `base_revision_id` | string or null | no | The base revision compared against, if any. |
+| `error` | string or null | no | Why the run failed, or why its report cannot be read. |
+| `report` | [`LintReportResponse`](#schema-lintreportresponse) or null | no | The lint report, once the run succeeded. |
 
 ### `OverlayLintRequest` {#schema-overlaylintrequest}
 

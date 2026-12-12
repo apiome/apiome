@@ -128,6 +128,28 @@ def test_a_plain_handler_runs_on_a_thread_and_the_job_succeeds():
     assert handles[0].released == 1  # the tick gave its connection back
 
 
+def test_a_result_reference_is_recorded_as_the_jobs_result_ref():
+    """JOB-1.15: a handler that stored a large outcome returns its reference under ``result_ref``."""
+
+    def handler(context: JobContext) -> dict:
+        return {"score": 90, "result_ref": "document:t/abc"}
+
+    spec = _spec("test.large_result", handler)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec)
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"score": 90}
+    assert done.result_ref == "document:t/abc"
+
+
 def test_an_async_handler_runs_on_the_event_loop():
     seen = {}
 

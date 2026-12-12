@@ -54,7 +54,7 @@ def _version_row(vid: str):
 def test_lint_returns_score_and_findings():
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint")
     assert r.status_code == 200
     body = r.json()
@@ -72,7 +72,7 @@ def test_lint_returns_score_and_findings():
 def test_lint_is_deterministic_for_fixed_input():
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         a = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
         b = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
     assert a["reportFingerprint"] == b["reportFingerprint"]
@@ -86,7 +86,7 @@ def test_lint_returns_category_score_rollup():
     # driving the UI's category bars with real values. The in-spec categories are always present.
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         body = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
 
     categories = body["categories"]
@@ -111,7 +111,7 @@ def test_lint_with_base_revision_adds_compatibility_category():
         "app.lint_routes.db.get_version_by_id",
         side_effect=lambda vid, _tid: _version_row(vid),
     ), patch(
-        "app.lint_routes.openapi_for_revision",
+        "app.lint_report_engine.openapi_for_revision",
         side_effect=[HEAD_SPEC, {**HEAD_SPEC, "paths": {"/gone": {"get": {}}}}],
     ):
         body = client.get(
@@ -148,7 +148,7 @@ def test_lint_with_base_revision_folds_compatibility():
     rows = {VID: _version_row(VID), BASE_VID: _version_row(BASE_VID)}
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", side_effect=lambda vid, tid: rows.get(vid)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint?baseRevisionId={BASE_VID}")
     assert r.status_code == 200
     body = r.json()
@@ -160,7 +160,7 @@ def test_lint_with_base_revision_folds_compatibility():
 def test_lint_base_revision_must_differ():
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint?baseRevisionId={VID}")
     assert r.status_code == 400
 
@@ -182,7 +182,7 @@ def test_lint_surfaces_captured_score_when_current():
     """When the persisted fingerprint matches the live recompute, the score is not stale."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         # First read the live fingerprint (no captured score), then claim it as the stored one.
         with patch(
             "app.lint_routes.db.get_version_quality_score",
@@ -204,7 +204,7 @@ def test_lint_flags_stale_captured_score():
     """A persisted fingerprint that differs from the live recompute marks the score stale."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(42, "F", "stale-fingerprint-does-not-match"),
     ):
@@ -218,7 +218,7 @@ def test_lint_no_captured_score_is_not_stale():
     """A never-scored version surfaces null captured fields and is not stale."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score", return_value=_captured(None, None, None)
     ):
         body = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
@@ -233,7 +233,7 @@ def test_lint_base_revision_comparison_never_stale():
     rows = {VID: _version_row(VID), BASE_VID: _version_row(BASE_VID)}
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", side_effect=lambda vid, tid: rows.get(vid)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(42, "F", "definitely-different-fingerprint"),
     ):
@@ -266,7 +266,7 @@ def test_lint_serves_stored_quality_report_without_recompute():
     }
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision") as m_recon, patch(
+    ), patch("app.lint_report_engine.openapi_for_revision") as m_recon, patch(
         "app.lint_routes.db.get_version_quality_score",
         return_value=_captured(56, "C", "fp-stored-capnp", quality_report=stored),
     ):
@@ -285,7 +285,7 @@ def test_lint_captured_read_failure_does_not_break_live_report():
     """A failure reading the persisted score degrades gracefully to no captured score."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_version_quality_score", side_effect=RuntimeError("no db")
     ):
         r = client.get(f"/v1/versions/acme/{PID}/{VID}/lint")
@@ -424,7 +424,7 @@ def test_lint_report_findings_attributable_to_rule_catalog():
     # Acceptance: every violation the lint report emits carries a registered rule id.
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         report = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
     catalog = client.get("/v1/lint/rules").json()
     registered = {rule["ruleId"] for rule in catalog["rules"]}
@@ -449,7 +449,7 @@ def test_lint_reports_the_fallback_guide_when_nothing_is_assigned():
     """With no resolvable guide the report is scored (and labelled) by the in-code defaults."""
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC):
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC):
         body = client.get(f"/v1/versions/acme/{PID}/{VID}/lint").json()
 
     assert body["guideId"] is None
@@ -472,7 +472,7 @@ def test_lint_scores_under_the_assigned_style_guide():
 
     with patch("app.lint_routes.db.get_project_core", return_value={"id": PID}), patch(
         "app.lint_routes.db.get_version_by_id", return_value=_version_row(VID)
-    ), patch("app.lint_routes.openapi_for_revision", return_value=HEAD_SPEC), patch(
+    ), patch("app.lint_report_engine.openapi_for_revision", return_value=HEAD_SPEC), patch(
         "app.lint_routes.db.get_assigned_style_guide", return_value=guide_row
     ) as m_resolve, patch(
         "app.lint_routes.db.get_style_guide_rules", return_value=rules

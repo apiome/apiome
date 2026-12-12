@@ -377,7 +377,7 @@ def etag_matches(if_none_match: Optional[str], etag: str) -> bool:
 
 
 def conditional_response(
-    request: Request, body: BaseModel, *, retry_after: Optional[int]
+    request: Request, body: BaseModel, *, retry_after: Optional[int], by_alias: bool = False
 ) -> Response:
     """A status read with polling guidance.
 
@@ -385,6 +385,7 @@ def conditional_response(
         request: The request (its ``If-None-Match`` header is read).
         body: The status body.
         retry_after: Seconds before the next poll for an unfinished job; ``None`` once finished.
+        by_alias: Write the body with its fields' serialization aliases (as :func:`respond_after_wait`).
 
     Returns:
         ``304`` with no body when ``If-None-Match`` matches, else ``200`` with ``body``; both carry
@@ -396,7 +397,7 @@ def conditional_response(
         headers["Retry-After"] = str(int(retry_after))
     if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
-    return JSONResponse(_json(body), status_code=200, headers=headers)
+    return JSONResponse(_json(body, by_alias), status_code=200, headers=headers)
 
 
 # -------------------------------------------------------------------------------------------------

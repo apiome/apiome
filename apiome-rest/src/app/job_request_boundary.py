@@ -13,7 +13,7 @@ stated size and time bound.
   request of #7904. That list only shrinks: the test fails when an entry is no longer needed, and
   when a module that is on none of the three starts calling an engine.
 
-The engines move one family at a time (import first, then export with JOB-1.14), so
+The engines move one family at a time (import, export with JOB-1.14, lint with JOB-1.15), so
 :data:`ENGINE_ENTRY_POINTS` grows with each family and :data:`PENDING_MOVES` and
 :data:`BACKGROUND_TASK_CALLS` shrink to nothing.
 """
@@ -79,6 +79,16 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
     "sdk_publish_pipeline": frozenset({"build_release_distribution"}),
     # ...and upload it to a registry.
     "sdk_registry_client": frozenset({"publish_distribution"}),
+    # Lint: score a whole document under the resolved style guide.
+    "style_guide_engine": frozenset({"guided_lint_openapi_spec"}),
+    # Lint: evaluate a style guide's custom rules over a document.
+    "custom_rule_dsl": frozenset({"evaluate_custom_rules"}),
+    # Lint: a revision's report — the stored one when current, else a fresh lint (JOB-1.15).
+    "lint_report_engine": frozenset({"build_lint_report", "_lint_revision"}),
+    # Lint: rebuild, lint and store a revision's score (import, push, fork).
+    "version_quality_capture": frozenset({"capture_version_quality_score"}),
+    # Lint: the ``lint.revision`` job handler.
+    "lint_jobs": frozenset({"run_lint_revision_job", "lint_revision_outcome"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
@@ -96,6 +106,11 @@ WORKER_MODULES: FrozenSet[str] = frozenset(
         "export_job_engine",
         "export_batch",
         "export_jobs",
+        "custom_rule_dsl",
+        "lint_jobs",
+        "lint_report_engine",
+        "style_guide_engine",
+        "version_quality_capture",
     }
 )
 
@@ -117,15 +132,44 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
             "the caller waits on its verdict, and the stage and tool timeouts already bound it."
         ),
     ),
+    ("style_guide_routes", "evaluate_custom_rules"): RequestBound(
+        what=(
+            "Preview of a style guide's draft custom rules against one revision "
+            "(POST /v1/style-guides/{tenant}/{guide}/custom-rules/preview). It writes nothing and the "
+            "rule editor waits on its findings."
+        ),
+        size=(
+            "The draft's custom rules only — no built-in rules, no external validation pack, no "
+            "tool — over one revision's rebuilt document; the draft is parsed and validated first."
+        ),
+        time=(
+            "One pass of the rule DSL over the document, in memory, with no external tool or "
+            "network call. It is not separately time-limited: a draft that names many rules over a "
+            "very large revision is the case to move to lint.revision if it ever runs long."
+        ),
+    ),
 }
 
 #: ``(module, entry point)`` pairs that still run outside the queue, and what each is. The
 #: synchronous catalog imports (re-upload, refresh, connector sync, migration, OpenAPI upgrade,
 #: schema registry) left this list in JOB-1.13 (#7996): they submit an ``import.catalog`` job
 #: (:mod:`app.catalog_import_jobs`). SDK git delivery builds the same package a publish does and
-#: moves as ``sdk.git_delivery`` with the delivery runs.
+#: moves as ``sdk.git_delivery`` with the delivery runs. The lint runs that are one step of another
+#: family's operation move with it (JOB-1.15, #7998).
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
     ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
+    ("api_check_suite_evidence", "build_lint_report"): (
+        "API check suite: the lint component of a suite run; moves with the check-suite runs (JOB-1.18)"
+    ),
+    ("conversion_job", "guided_lint_openapi_spec"): (
+        "conversion: score the converted document; moves with conversion (JOB-1.16)"
+    ),
+    ("lint_fix_routes", "guided_lint_openapi_spec"): (
+        "lint fix: score the revision a fix plan just wrote, in the same call that wrote it"
+    ),
+    ("version_publish_prechecks", "guided_lint_openapi_spec"): (
+        "publish pre-check: lint the head before it is published; the publish waits on the verdict"
+    ),
 }
 
 #: ``BackgroundTasks.add_task`` calls per module that still run after the response in the API
@@ -138,5 +182,5 @@ BACKGROUND_TASK_CALLS: Dict[str, int] = {
     "agreement_routes": 1,
     "agreement_usage_routes": 1,
     "repository_webhook_routes": 2,
-    "versions_routes": 12,
+    "versions_routes": 10,
 }

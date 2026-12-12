@@ -5,7 +5,7 @@ class or property query. Each test warms the revisions it reads, clears the quer
 ``test_rendered_documents_db``'s fixture, runs the feature on the real tables and the ``db``
 store backend, and asserts that nothing touched the class, property, path or operation tables.
 
-* lint — :func:`app.lint_routes.build_lint_report`;
+* lint — :func:`app.lint_report_engine.build_lint_report`;
 * mock start — the document :func:`app.mock_routes._build_spec_for_version` hands the mock;
 * merge preview — ``POST …/version-branches/merge-preview``
   (:func:`app.version_merge_routes.version_branch_merge_preview`);
@@ -96,7 +96,7 @@ def test_the_cached_document_is_the_one_the_generator_builds(ctx) -> None:
 
 
 def test_lint_on_a_warm_revision_queries_no_class_or_property(ctx) -> None:
-    from app.lint_routes import build_lint_report
+    from app.lint_report_engine import build_lint_report
 
     _seed_order(ctx)
     row = _row(ctx, ctx["version"])
@@ -109,7 +109,7 @@ def test_lint_on_a_warm_revision_queries_no_class_or_property(ctx) -> None:
 
 
 def test_lint_against_a_base_on_warm_revisions_queries_no_class_or_property(ctx) -> None:
-    from app.lint_routes import build_lint_report
+    from app.lint_report_engine import build_lint_report
 
     _seed_order(ctx)
     head_id = _head(ctx)

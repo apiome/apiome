@@ -42,7 +42,7 @@ from .keyset_pagination import (
 )
 from .permissions import Action, Resource, enforce_permission
 
-__all__ = ["CANCEL_PERMISSIONS", "FEATURE_CANCEL", "router", "tenant_router"]
+__all__ = ["CANCEL_PERMISSIONS", "FEATURE_CANCEL", "cancel_permission", "router", "tenant_router"]
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
 tenant_router = APIRouter(prefix="/v1/tenants", tags=["jobs"])
@@ -58,6 +58,15 @@ CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
+
+
+def cancel_permission(kind: str) -> tuple[Resource, Action]:
+    """The permission cancelling a job of ``kind`` needs (see :data:`CANCEL_PERMISSIONS`).
+
+    A feature's own cancel route (``DELETE …/lint/runs/{job_id}``) checks the same one, so both
+    ways to cancel a job ask the same of the caller.
+    """
+    return CANCEL_PERMISSIONS.get(str(kind).split(".", 1)[0], _DEFAULT_CANCEL_PERMISSION)
 
 #: A feature's own cancel, by job kind, for kinds that keep a status record of their own beside the
 #: job row (so both settle together). Each takes ``(tenant_slug, job_id)``.
@@ -177,7 +186,7 @@ async def _cancel(
         HTTPException: ``401`` / ``403`` / ``404``.
     """
     job, tenant_slug, auth_data = await _authorized_job(request, job_id, authorization, x_api_key)
-    resource, action = CANCEL_PERMISSIONS.get(job.kind.split(".", 1)[0], _DEFAULT_CANCEL_PERMISSION)
+    resource, action = cancel_permission(job.kind)
     await run_in_threadpool(enforce_permission, db, auth_data, resource, action)
     feature_cancel = FEATURE_CANCEL.get(job.kind)
     if feature_cancel is not None:

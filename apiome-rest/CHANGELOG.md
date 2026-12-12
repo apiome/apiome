@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.965.0] - 2026-12-12
+
+### Changed
+- **Whole-document lint runs in the worker (JOB-1.15, #7998).** OpenAPI 1.778.0.
+  - New job kind `lint.revision` (`app.lint_jobs`): a `process` handler, at most `LINT_MAX_CONCURRENT_WORKERS`
+    (2) per worker, failed at `LINT_TIME_LIMIT_SECONDS` (600), three attempts. The engine moved from
+    `app.lint_routes` to `app.lint_report_engine` (`stored_lint_report` — a read; `build_lint_report` — the entry
+    point).
+  - `GET /v1/versions/{tenant}/{project}/{revision}/lint` and `GET /v1/catalog/{tenant}/{item}/lint` serve the
+    stored report when current; otherwise they submit a keyed `lint.revision` job and answer by the job API: `200`
+    with the report, or `202` with `LintRunAccepted` (`job_id`, `status_path`), `Location` and `Retry-After`. A run
+    that failed within the wait is `500`, a cancelled one `409`. They read `Prefer: wait=N`.
+  - New `GET …/lint/runs/{job_id}` (`LintRunStatus`, `ETag` / `304`, `Retry-After`) and `DELETE …/lint/runs/{job_id}`.
+  - A report over 60 KiB goes to the document store; the job's `result_ref` is `document:<tenant>/<sha256>`. The
+    runner keeps a handler's own `result_ref` (`app.job_handlers.RESULT_REF_KEY`, `job_outcome`).
+  - Push and fork submit a `lint.revision` job instead of `BackgroundTasks.add_task(capture_version_quality_score)`
+    (two `BackgroundTasks` calls fewer).
+  - `app.job_request_boundary` lists the lint engine entry points; the custom-rule preview is allowlisted, and the
+    lint fix, publish pre-check, conversion and check-suite lint are pending moves.
+  - The lint routes answer by alias, as FastAPI does for a `response_model`: `respond_after_wait(by_alias=True)`
+    and the new `conditional_response(by_alias=True)`; other job routes are unchanged.
+
+### Fixed
+- **Lint runs (JOB-1.15, #7998), review fixes.**
+  - `DELETE …/lint/runs/{job_id}` now needs the permission cancelling a `lint.*` job through `/v1/jobs` needs
+    (`projects:edit`, `app.job_routes.cancel_permission`): a keyed run is shared by every caller who opened the
+    same report, and a cancel ends it for all of them.
+  - The lint run key includes the `content_stamp` of the revision and its base. Edits to the rows the document is
+    rebuilt from move the stamp but not `versions.updated_at`, so a base comparison could keep returning the
+    earlier report for edited content.
+
 ## [1.964.0] - 2026-12-12
 
 ### Changed

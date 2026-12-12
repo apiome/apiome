@@ -8,7 +8,7 @@ from unittest.mock import patch
 from app.capnproto_import_source import CapnpImportSource
 from app.capnproto_normalizer import CapnpNormalizer
 from app.capnproto_parser import parse_capnproto
-from app.lint_routes import _try_relint_canonical_source
+from app.lint_report_engine import _try_relint_canonical_source
 
 _ADDRESS_BOOK = (
     Path(__file__).resolve().parents[2] / "apiome-ui/examples/capnproto/01-address-book.capnp"
@@ -53,7 +53,7 @@ def test_stored_report_skips_openapi_recompute_in_build_lint_report():
     """build_lint_report serves persisted findings without calling openapi_for_revision."""
     import asyncio
 
-    from app.lint_routes import build_lint_report
+    from app.lint_report_engine import build_lint_report
 
     adapter = CapnpImportSource()
     doc = parse_capnproto(_ADDRESS_BOOK)
@@ -66,7 +66,7 @@ def test_stored_report_skips_openapi_recompute_in_build_lint_report():
         "quality_report_fingerprint": persisted["report_fingerprint"],
         "quality_report": persisted,
     }
-    with patch("app.lint_routes.openapi_for_revision") as m_recon, patch(
+    with patch("app.lint_report_engine.openapi_for_revision") as m_recon, patch(
         "app.lint_routes.db.get_version_quality_score", return_value=captured
     ):
         response = asyncio.run(

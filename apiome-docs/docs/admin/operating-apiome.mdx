@@ -775,9 +775,10 @@ an address that clients can connect from directly, or they can choose their own 
 Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
-the work. [Specification imports](#specification-imports) and [catalog
-imports](#catalog-imports) run in the worker too: the API only queues them. Exports, lints and conversions that a request starts still run in the API process for
-now. RC10 moves all of it under one [job contract](./background-jobs.mdx) — one set of
+the work. [Specification imports](#specification-imports), [catalog imports](#catalog-imports),
+[exports](#exports) and [lint runs](#lint-runs) run in the worker too: the API only queues them.
+Conversions that a request starts still run in the API process for now. RC10 moves all of it under
+one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker
 loop](./background-jobs.mdx#scheduled-jobs-and-worker-loops) and how each of today's queues moves
@@ -1115,6 +1116,32 @@ What that means for an install:
 | `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` | `2` | Exports one worker runs at once, across all tenants. Each is a child process |
 | `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` | `1800` | Longest one export may run; it then fails with `EXPORT_JOB_TIMED_OUT`. The worker stops a child still running 10 minutes after that (its deliveries run after the export). `0` is no limit |
 
+#### Lint runs
+
+Scoring a revision lints its whole document, so the API does not do it. `GET …/lint` (per version)
+and `GET /v1/catalog/{tenant}/{item}/lint` serve the report stored on the revision when it is
+current; otherwise they queue one `lint.revision` job and answer — `200` with the report when the
+run ended within the [submit wait](#job-api-waits-and-polling), else `202` with the run's `job_id`
+and `status_path` (`GET …/lint/runs/{job_id}`, `DELETE` to cancel). A push and a fork queue the
+same job for the new revision, so its score lands on the record without a lint in the API process.
+The app and `apiome lint` follow a `202` to the finished report.
+
+- **Run a worker.** Without one, a revision with no stored report stays unscored: its lint run stays
+  `queued`, and the app's lint panel and `apiome lint` wait for it until they time out (two and five
+  minutes).
+- **A lint can run again safely**, so a crashed run is retried (three attempts); a run stopped at its
+  time limit fails.
+- **Large reports go to the document store.** A report over 60 KiB is stored there, and the run's
+  `result_ref` names it; the store's clean-up collects it after `APIOME_DOCUMENT_GC_GRACE_HOURS`. A
+  base-less report is also stored on the revision, so nothing is lost when it is collected.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `LINT_MAX_CONCURRENT_WORKERS` | `2` | Lint runs one worker runs at once, across all tenants. Each is a child process |
+| `LINT_TIME_LIMIT_SECONDS` | `600` | Longest one lint run may take before the worker stops it and it fails. `0` is no limit |
+
+Both also read with the `APIOME_` prefix. To give lint runs their own slots, name `lint.*` in a
+pool: see [Worker pools](#worker-pools).
 #### Job API: waits and polling
 
 A request that starts a job waits a moment for it before it answers, so quick work comes back

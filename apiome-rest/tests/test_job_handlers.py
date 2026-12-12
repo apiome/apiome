@@ -18,6 +18,7 @@ from app.job_handlers import (
     default_registry,
     resolve_handler,
     scheduled_handlers,
+    split_result_ref,
 )
 from app.scheduled_jobs import SCHEDULED_JOBS, ScheduledJob
 
@@ -118,14 +119,32 @@ def test_scheduled_jobs_become_handlers_that_pass_the_database_handle():
 def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
     registry = default_registry()
     scheduled = {job.kind_name for job in SCHEDULED_JOBS}
-    # JOB-1.6 (#7904), JOB-1.13 (#7996), JOB-1.14 (#7997), JOB-1.17 (#8000): the on-demand kinds on the queue.
+    # JOB-1.6 (#7904), JOB-1.13 (#7996), JOB-1.14 (#7997), JOB-1.15 (#7998), JOB-1.17 (#8000): the
+    # on-demand kinds on the queue.
     assert {handler.name for handler in registry} == scheduled | {
         "import.spec",
         "import.catalog",
         "sdk.publish",
         "export.run",
+        "lint.revision",
     }
     assert all(handler.lane for handler in registry if handler.name in scheduled)
+
+
+@pytest.mark.parametrize(
+    "result, expected",
+    [
+        (None, (None, None)),
+        ({"count": 1}, ({"count": 1}, None)),
+        ({"count": 1, "result_ref": "document:t/abc"}, ({"count": 1}, "document:t/abc")),
+        ({"result_ref": "document:t/abc"}, ({}, "document:t/abc")),
+        ({"count": 1, "result_ref": ""}, ({"count": 1, "result_ref": ""}, None)),
+        ({"count": 1, "result_ref": 7}, ({"count": 1, "result_ref": 7}, None)),
+    ],
+)
+def test_split_result_ref_takes_the_reference_out_of_the_result(result, expected):
+    """JOB-1.15: a handler's own ``result_ref`` is taken out of the small result."""
+    assert split_result_ref(result) == expected
 
 
 # ── Results over the row's limit (JOB-1.17, #8000) ──────────────────────────────────────────
