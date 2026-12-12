@@ -3036,15 +3036,17 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_PACT_MIGRATION_SYNC_BATCH_SIZE", "pact_migration_sync_batch_size"),
     )
 
-    # Auto-regen on publish (SDK-4.3, #4497). A background async loop (app.sdk_regen_worker) runs the
-    # jobs a publish queues for each active SDK regen subscription: an SDK-4.1 registry publish
+    # Auto-regen on publish (SDK-4.3, #4497). The scheduled job kind sweep.sdk_regen
+    # (app.sdk_regen_worker, run by the worker since JOB-1.17, #8000) runs the jobs a publish queues
+    # for each active SDK regen subscription: an SDK-4.1 registry publish
     # and/or an SDK-4.2 pull request per job, with transient failures retried and permanent ones
     # dead-lettered. Opt-in per subscription (a tenant with none costs one empty claim per tick).
     #
     # sdk_regen_enabled            Global kill switch. When False the sweep halts entirely for a tick
     #                              (no claim, no publish, no pull request), for incident response.
     #                              Queued jobs wait; nothing is lost.
-    # sdk_regen_interval_seconds   The sweep's tick floor: how often the loop wakes to claim due jobs.
+    # sdk_regen_interval_seconds   The sweep.sdk_regen schedule's default interval: how often a sweep
+    #                              claims due jobs (an operator can change the schedule row).
     # sdk_regen_batch_size         Max jobs run per tick. Each job builds a package and writes to a
     #                              registry or GitHub, so the batch is bounded; the rest stay queued.
     # sdk_regen_lease_seconds      How long a claimed job may run before the sweep presumes its

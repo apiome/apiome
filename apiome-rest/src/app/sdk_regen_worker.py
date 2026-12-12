@@ -1,13 +1,17 @@
 """The auto-regen worker — SDK-4.3 (#4497).
 
 A publish queues one job per active subscription (:func:`app.sdk_regen_subscriptions
-.enqueue_regen_on_publish`); this module is the periodic worker (wired in :mod:`app.main`, like the
-push-webhook delivery sweep) that runs them. **It adds no regeneration or delivery machinery of its
-own.** Each job calls the shipped pipelines unchanged — SDK-4.1's :func:`app.sdk_publish_pipeline
-.publish` and SDK-4.2's :func:`app.sdk_git_delivery_pipeline.deliver` — so an automatic release and
-a manual one build the same package, claim versions by the same rule, write the same ledgers and
-redact the same secrets. What lives here is the order the steps run in, what each outcome means for
-the job, and the dead letter.
+.enqueue_regen_on_publish`); this module is the sweep that runs them. It runs in the worker as
+the scheduled job kind ``sweep.sdk_regen`` (:mod:`app.scheduled_jobs`, JOB-1.17, #8000) every
+``APIOME_SDK_REGEN_INTERVAL``, on the shared job queue: the scheduler enqueues one job per slot
+and the job runner runs it, so no API process and no loop of its own runs a regeneration.
+
+**It adds no regeneration or delivery machinery of its own.** Each job calls the shipped
+pipelines unchanged — SDK-4.1's :func:`app.sdk_publish_pipeline.publish` and SDK-4.2's
+:func:`app.sdk_git_delivery_pipeline.deliver` — so an automatic release and a manual one build
+the same package, claim versions by the same rule, write the same ledgers and redact the same
+secrets. What lives here is the order the steps run in, what each outcome means for the job, and
+the dead letter.
 
 **Why not SDK-1.1 generation jobs.** The ticket's worker "enqueues generation jobs (SDK-1.1)"; the
 job service was closed not-planned, and SDK-4.1/4.2 both regenerate from the persisted canonical
@@ -96,7 +100,28 @@ __all__ = [
     "process_sdk_regen_sweep",
     "reap_lost_jobs",
     "run_claimed_job",
+    "set_worker_apiome_version",
+    "worker_apiome_version",
 ]
+
+#: The running API version, stamped on what a regen publishes. Set once at worker start-up
+#: (:func:`app.background_tasks.background_task_factories`); empty until then.
+_worker_apiome_version = ""
+
+
+def set_worker_apiome_version(version: Optional[str]) -> None:
+    """Record the running API version for the ``sweep.sdk_regen`` sweep.
+
+    Args:
+        version: The REST application's version.
+    """
+    global _worker_apiome_version
+    _worker_apiome_version = str(version or "")
+
+
+def worker_apiome_version() -> Optional[str]:
+    """The version :func:`set_worker_apiome_version` recorded, or ``None`` before it was set."""
+    return _worker_apiome_version or None
 
 #: SDK-4.1 refusals worth repeating unchanged. Only the claim race is: every other refusal (no
 #: credential, no package name, an unmappable version line, no encryption key) fails identically
@@ -763,8 +788,8 @@ def process_sdk_regen_sweep(
     operator can stop every automatic release during an incident without touching a subscription.
 
     Args:
-        db: Database handle for this tick. :mod:`app.main` passes a dedicated connection per tick,
-            like the other sweeps; defaults to the shared handle.
+        db: Database handle for this tick. The ``sweep.sdk_regen`` job passes the runner's handle for the
+            run; defaults to the shared handle.
         publish_transport: Upload transport override (tests).
         git_client_factory: GitHub client override (tests).
         apiome_version: The running API version, recorded as provenance.

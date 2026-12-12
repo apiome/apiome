@@ -119,7 +119,12 @@ out.
 The row holds **small JSON only**: at most **64 KiB** of payload and 64 KiB of result. Anything
 larger — a document, an export archive, a report — goes to object storage, and the job keeps the
 reference in `result_ref`. The queue refuses an oversized payload or result with
-`PayloadTooLargeError` rather than storing it.
+`PayloadTooLargeError` rather than storing it. The runner never gets that far: when a handler
+returns a result over 64 KiB, the runner writes it to the install's
+[document store](./document-store.mdx) as JSON and finishes the job with `result_ref`
+(`<tenant id>/<sha256>`) and no `result`; a reader gets it back with `app.job_submit.load_job_result`.
+A job with no tenant has no owner to store under, so its oversized result is dropped, as is one the
+store refuses — a result is never worth failing a finished job over.
 
 ### Idempotency
 
@@ -308,6 +313,7 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_repository_webhook_secret_sweep` | `repository_webhook_secret` | `sweep.repository_webhook_secret` | 5 min | — |
 | `_repository_webhook_ip_range_sweep` | `repository_webhook_ip_range` | `sweep.repository_webhook_ip_range` | 1 h; first run 20 s after the row is created | — |
 | `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
+| `_sdk_regen_sweep` (a worker loop until JOB-1.17) | `sdk_regen` | `sweep.sdk_regen` | 30 s (at least 1 s) | `APIOME_SDK_REGEN_INTERVAL` |
 
 New in RC10, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
 the nine daily purges `retention_<name>` (`retention.<name>`), listed under
@@ -323,10 +329,15 @@ worker dies, ends as `failed`, and the schedule's next slot is the retry.
 | `_webhook_delivery_sweep` | `webhook_delivery` | `push_webhook_delivery_events`, `export_webhook_delivery_runs` | 15 s |
 | `_repository_file_scan_sweep` | `repository_file_scan` | `tenant_repository_file_scan_jobs` | 5 s |
 | `_mcp_discovery_sweep` | `mcp_discovery` | `mcp_discovery_jobs` and the endpoints due for a discovery | `APIOME_MCP_DISCOVERY_MIN_INTERVAL` (60 s) |
-| `_sdk_regen_sweep` | `sdk_regen` | `sdk_regen_jobs` | `APIOME_SDK_REGEN_INTERVAL` (30 s) |
 | `_export_auto_sweep` | `export_auto` | `export_auto_runs` | `APIOME_EXPORT_AUTO_INTERVAL` (30 s) |
 
 Any number of workers share these queues: every claim is `FOR UPDATE SKIP LOCKED`.
+
+SDK regeneration was a fifth loop until JOB-1.17 (#8000). Its drain of `sdk_regen_jobs` is now the
+scheduled job `sweep.sdk_regen` above, so the job runner runs it, its pool and tenant shares apply,
+and its runs show in the job table. The pass itself is unchanged: it dead-letters regen jobs that
+outlived `APIOME_SDK_REGEN_LEASE_SECONDS`, then claims and runs at most `APIOME_SDK_REGEN_BATCH_SIZE`
+due ones, and `APIOME_SDK_REGEN_ENABLED=false` still halts it.
 
 ### With the API process
 
@@ -444,10 +455,11 @@ The engines move one family at a time. This is what has moved:
 | Kind | Work | Runs as | Caps | Attempts |
 | --- | --- | --- | --- | --- |
 | `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
+| `sdk.publish` | One SDK package publish or dry run: `POST /v1/projects/{tenant}/{project}/sdk-publish` | A worker thread (a started publish is never cut off mid-upload) | The pool's slots and tenant share | 2 (the second only finishes what the first left; see [How an SDK publish runs](#how-an-sdk-publish-runs)) |
 
 Still run where they are started, and moving next, in this order: the synchronous catalog imports
-(upload, refresh, connector sync, migration, schema registry), export, lint, conversion, SDK
-regeneration, contract and verification runs, MCP discovery and probes, and the sends that use
+(upload, refresh, connector sync, migration, schema registry), export, lint, conversion, SDK git
+delivery, contract and verification runs, MCP discovery and probes, and the sends that use
 `BackgroundTasks`.
 
 ### How an import runs
@@ -484,6 +496,29 @@ An import writes projects and versions as it goes, so it is never repeated:
 
 That is why the kind has one attempt. During a deploy a worker lets a running import finish for
 `APIOME_SHUTDOWN_GRACE_SECONDS`; one that needs longer fails this way.
+
+### How an SDK publish runs
+
+1. **Check, then submit.** The API answers what it can at once — `versions:publish`, the project,
+   an unknown (`404`) or unpublished (`400`) revision, the ecosystem, the package name, the version
+   line and the credential (`422`, or `503` with no encryption key) — and then enqueues one
+   `sdk.publish` job. Its payload is ids and options; nothing is built in the API.
+2. **Wait briefly.** By [the job API](#the-job-api): `200` with the run when the job finished in
+   the wait, else `202` with `jobId`, `runId`, `jobUrl` and `runUrl`, `Location: /v1/jobs/{id}` and
+   `Retry-After`. A refusal the worker finds (no free version number, nothing to package) answers
+   with its own status when the job finished in the wait; read after that, it is the job's
+   `result.refusal`.
+3. **Run.** A worker loads the revision's canonical model, builds the archive and, unless it is a
+   dry run, uploads it, writing the run to `sdk_publish_runs` (the publish history) and the
+   `sdk.package_publish` audit row. The job's result is the run; one whose log or file list is
+   over the row's limit is kept in object storage (`result_ref`).
+
+**A publish never claims or uploads twice.** The run's id is derived from the job's id. A second run
+of the same job — a worker that died, a lease that ran out — finds that run: one that ended is
+returned as it is; one still `in_progress` (the worker stopped after it claimed a version, perhaps
+mid-upload) is marked `failed` with `sdk-publish-interrupted` and a message to check the registry,
+and is **not** uploaded again. Cancel (`POST /v1/jobs/{id}/cancel`, which needs `versions:publish`)
+stops a publish that has not started; a started one runs to an outcome the run records.
 
 ### What may still run in a request
 
@@ -570,7 +605,7 @@ Each queue table that exists today moves onto the contract in one of three ways:
 | `mcp_discovery_jobs` | `queued`, `running`, `completed`, `failed` | None — a stuck row blocks its endpoint (#7539) | **Wrap.** The rows stay as the endpoint's discovery history; each discovery runs as kind `mcp.discovery`, keyed by the row id. |
 | `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |
 | `tenant_repository_file_scan_jobs` | `queued`, `running`, `succeeded`, `failed` | None — a crashed scan blocks its branch (#7538) | **Migrate** to kind `repository.file_scan`, keyed by repository, branch and commit. |
-| `sdk_regen_jobs` | `pending`, `running`, `retrying`, `succeeded`, `dead_letter`, `cancelled`; attempts, `next_attempt_at`, claim token | Claim token and retries | **Adopt** as kind `sdk.regen`: `pending` and `retrying` → `queued`, `next_attempt_at` → `retry_at`, `dead_letter` → `failed`, the claim token → lease and attempt fencing. |
+| `sdk_regen_jobs` | `pending`, `running`, `retrying`, `succeeded`, `dead_letter`, `cancelled`; attempts, `next_attempt_at`, claim token | Claim token and retries | **Wrap** (JOB-1.17, #8000). The table keeps its states, retries and dead letter, which the regen history shows; its drain runs as the scheduled job `sweep.sdk_regen` instead of a worker loop. Mapping each row onto its own job (`pending` and `retrying` → `queued`, `dead_letter` → `failed`) is left for when the regen history reads the job table. |
 | Delivery runs: `export_webhook_delivery_runs`, `export_git_delivery_runs`, `export_object_storage_delivery_runs`, `sdk_git_delivery_runs` | Per table (`pending` … `delivered` / `failed`, or `in_progress` … `failed`), with an attempts log | Retries on the webhook table, and a `delivering` run older than `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` is taken again; none on the others | **Wrap.** The run keeps its status and attempts log, which customers see. Each delivery runs as a job (`export.webhook_delivery`, `export.git_delivery`, `export.object_storage_delivery`, `sdk.git_delivery`) keyed by the run id. |
 | `push_webhook_delivery_events` | `pending`, `retrying`, `processing`, `delivered`, `dead_letter` | The stuck-job rule, applied to the table (JOB-1.8, #7537): a `processing` row older than `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` counts the lost attempt and goes back to `retrying`, or to `dead_letter` after its last | **Wrap.** The event keeps its attempts; delivery runs as kind `webhook.push_delivery` keyed by the event id. |
 | `pact_migration_run` | `running`, `completed`, `stopped`, `failed`, with `heartbeat_at` | Resumable when the heartbeat is old | **Wrap.** The run keeps its progress; the migration runs as kind `pact.migration`, whose lease and heartbeat replace `heartbeat_at`, and whose retry is the resume. |

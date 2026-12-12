@@ -1,0 +1,36 @@
+---
+slug: sdk-publish-in-the-worker
+title: "SDK publishing and regeneration run in the worker"
+description: "An SDK package publish is a job the worker runs, and a retried one never uploads twice."
+authors: [apiome]
+---
+
+Publishing an SDK package to npm or PyPI — and its dry run — no longer builds or uploads inside the
+API request. `POST /v1/projects/{tenant}/{project}/sdk-publish` checks what it can at once, queues an
+**`sdk.publish`** job and waits briefly for it: a quick publish answers `200` with its run as
+before; a longer one answers `202` with its job and its run. Automatic SDK regeneration after a
+version publish runs as the scheduled job **`sweep.sdk_regen`**. See
+[How an SDK publish runs](/admin/background-jobs#how-an-sdk-publish-runs) and the
+[SDK publishing REST reference](/reference/rest/sdk-publishing).
+
+{/* truncate */}
+
+- **Refusals still answer at once.** An unknown or unpublished revision, an unsupported ecosystem,
+  no package name, an unmappable version line or no usable credential is refused by the request
+  with the same status and code as before. A refusal only the worker can find (no free version
+  number, nothing to package) answers with its status when the job finished in the wait.
+- **Submit and wait.** The request waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 s); send
+  `Prefer: wait=N` to wait longer or `Prefer: respond-async` to get `202` at once. A `202` carries
+  `jobId`, `runId`, `jobUrl` and `runUrl`, plus `Location: /v1/jobs/{id}` and `Retry-After`. The
+  run appears in the publish history (`GET …/sdk-publish-runs/{runId}`) once the worker starts it.
+- **Never published twice.** The run's id comes from the job's. A job that runs again after its
+  worker stopped returns the run it already wrote; a run cut off after it claimed a version ends
+  `failed` with `sdk-publish-interrupted` and asks you to check the registry instead of uploading
+  again.
+- **Cancel.** `POST /v1/jobs/{id}/cancel` (needs `versions:publish`) stops a publish that has not
+  started. A started publish runs to an outcome, which its run records.
+- **Large results.** A job result over the 64 KiB row limit — a publish run with a long log — is
+  kept in object storage, and the job carries `result_ref`.
+- **Operators.** Publishing needs a running `apiome-worker`. The `sdk_regen` worker loop is gone:
+  its sweep is the schedule row `sdk_regen`, every `APIOME_SDK_REGEN_INTERVAL` (30 s), and
+  `APIOME_SDK_REGEN_ENABLED=false` still halts it.

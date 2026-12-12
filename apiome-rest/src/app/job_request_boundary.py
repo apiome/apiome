@@ -63,10 +63,26 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
             "_run_inprocess_adapter_job",
         }
     ),
+    # SDK publish (JOB-1.17, #8000): build a package archive from a revision's model...
+    "sdk_distribution": frozenset({"build_distribution"}),
+    "sdk_publish_pipeline": frozenset({"build_release_distribution"}),
+    # ...and upload it to a registry.
+    "sdk_registry_client": frozenset({"publish_distribution"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
-WORKER_MODULES: FrozenSet[str] = frozenset({"import_source_pipeline", "spec_import_engine", "spec_import_jobs"})
+WORKER_MODULES: FrozenSet[str] = frozenset(
+    {
+        "import_source_pipeline",
+        "spec_import_engine",
+        "spec_import_jobs",
+        "sdk_distribution",
+        "sdk_publish_pipeline",
+        "sdk_registry_client",
+        "sdk_publish_jobs",
+        "sdk_regen_worker",
+    }
+)
 
 #: ``(module, entry point)`` pairs a request may run, each with its bound.
 REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
@@ -88,9 +104,11 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
     ),
 }
 
-#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. They are
+#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. Most are
 #: the rest of the import family: synchronous catalog imports whose callers read the result from
-#: the same call. Each becomes an ``import.*`` job kind in a later pull request of #7904.
+#: the same call; each becomes an ``import.*`` job kind in a later pull request of #7904. SDK git
+#: delivery builds the same package a publish does and moves as ``sdk.git_delivery`` with the
+#: delivery runs.
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
     ("catalog_upload_reconcile", "run_adapter_import_job"): "catalog upload: re-import onto an existing item",
     ("catalog_refresh", "run_adapter_import_job"): "catalog refresh: dry run of the refreshed document",
@@ -99,6 +117,7 @@ PENDING_MOVES: Dict[Tuple[str, str], str] = {
     ("catalog_migration_store", "run_adapter_import_job"): "catalog migration: import one migrated item",
     ("openapi_version_import", "run_adapter_import_job"): "OpenAPI upgrade: import the upgraded document",
     ("schema_registry_service", "run_adapter_import_job"): "schema registry: register a schema as a revision",
+    ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
 }
 
 #: ``BackgroundTasks.add_task`` calls per module that still run after the response in the API

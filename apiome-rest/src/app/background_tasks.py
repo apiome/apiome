@@ -4,7 +4,7 @@
 :func:`start_background_tasks`, which starts what the process's role owns
 (:mod:`app.process_role`):
 
-* ``worker`` — the five queue drains (:mod:`app.worker_loops`) and the job runner
+* ``worker`` — the four queue drains (:mod:`app.worker_loops`) and the job runner
   (:mod:`app.job_runner`);
 * ``scheduler`` — the scheduler loop (:mod:`app.job_scheduler`), which only enqueues;
 * ``api`` — nothing but the mock request-count flush, when the mock server is on;
@@ -34,7 +34,8 @@ def background_task_factories(apiome_version: str = "") -> Dict[str, Callable[[]
     """Every background task by name, as a coroutine factory, in start order.
 
     Args:
-        apiome_version: The REST application's version, for the SDK regeneration loop.
+        apiome_version: The REST application's version, stamped on what the ``sweep.sdk_regen`` job
+            publishes (recorded here, where the worker starts).
 
     Returns:
         ``{name: factory}``; the names are the ones :mod:`app.process_role` assigns to roles.
@@ -42,9 +43,11 @@ def background_task_factories(apiome_version: str = "") -> Dict[str, Callable[[]
     from .job_runner import runner_loop
     from .job_scheduler import scheduler_loop
     from .mock_data_plane import activity_flush_loop
+    from .sdk_regen_worker import set_worker_apiome_version
     from .worker_loops import worker_loop_factories
 
-    factories: Dict[str, Callable[[], Coroutine[Any, Any, None]]] = dict(worker_loop_factories(apiome_version))
+    set_worker_apiome_version(apiome_version)
+    factories: Dict[str, Callable[[], Coroutine[Any, Any, None]]] = dict(worker_loop_factories())
     factories["job_runner"] = runner_loop
     factories["job_scheduler"] = scheduler_loop
     if settings.mock_server_enabled:

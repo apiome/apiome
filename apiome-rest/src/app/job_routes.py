@@ -53,6 +53,8 @@ _NOT_FOUND = "Job not found"
 #: missing here needs ``projects:edit``. Add a family when its first kind moves onto the queue.
 CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "import": (Resource.IMPORTS, Action.DELETE),
+    # ``sdk.publish`` (JOB-1.17, #8000): whoever may publish may call a publish off.
+    "sdk": (Resource.VERSIONS, Action.PUBLISH),
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)

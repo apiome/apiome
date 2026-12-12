@@ -61,6 +61,7 @@ from .job_handlers import (
     JobHandler,
     NonRetryableJobError,
     default_registry,
+    job_outcome,
     job_result,
 )
 from .job_pools import JobPool, PoolState, active_pool_names, configured_pools
@@ -559,7 +560,11 @@ class JobRunner:
                 return
             _count("succeeded_total")
             log.info("job succeeded in %.3f s", seconds)
-            await self._finish(claimed, self._queue.complete, job_result(work.result()))
+            # A result over the row's limit goes to object storage (``result_ref``), off the loop.
+            result, result_ref = await self._in_thread(
+                self._queue_threads, job_outcome, work.result(), claimed.job.tenant_id
+            )
+            await self._finish(claimed, self._queue.complete, result, result_ref)
             return
         _count("failed_total")
         retryable = not isinstance(error, NonRetryableJobError)

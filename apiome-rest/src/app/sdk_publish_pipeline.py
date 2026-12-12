@@ -7,13 +7,13 @@ module — the branding (SDK-3.4), the archive (:mod:`app.sdk_distribution`), th
 upload (:mod:`app.sdk_registry_client`) — so what lives here is the *order* those happen in, what
 each failure means, and the ledger row that records it.
 
-**Why this is not a job.** SDK-4.1 was specified as "an additional step on the SDK-1.1 job
-pipeline". SDK-1.1 (the generator job service and artifact store) was closed **not-planned**, along
-with the generator SPI, both MVP language generators and the dashboard/CLI surfaces — so there is
-no job pipeline to be a step on. Following the SDK-2.3/2.4/2.5/3.3/3.4 precedent, the work runs
-inline against the persisted canonical model and records its own run row. The shape is still a
-job's: a run has a status, an event log, a claimed version and an outcome, so a queue can be put
-underneath it later without changing what a caller sees.
+**Where it runs.** Never in a request. ``POST …/sdk-publish`` runs :func:`preflight` (the cheap
+refusals) and submits an ``sdk.publish`` job (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000); a
+worker loads the revision and calls :func:`publish`. The auto-regen sweep
+(:mod:`app.sdk_regen_worker`, job kind ``sweep.sdk_regen``) calls it from the worker too. A run has
+a status, an event log, a claimed version and an outcome, and the job pins the run's id
+(``run_id``) so a retried job finds the run its earlier attempt wrote instead of claiming a second
+version.
 
 **Dry run is the same code path, stopped one step early.** It resolves the credential (proving it
 is present *and* decryptable), computes the version the next real publish would claim, and builds
@@ -84,6 +84,7 @@ __all__ = [
     "PublishOutcome",
     "PublishTransport",
     "build_release_distribution",
+    "preflight",
     "publish",
     "resolve_release_branding",
     "resolve_release_series",
@@ -354,6 +355,32 @@ def _resolve_credential(context: PublishContext, ecosystem: str) -> ResolvedCred
     return credential
 
 
+def preflight(context: PublishContext, ecosystem: str) -> str:
+    """Run the refusals a publish can answer before any build: the request-side check.
+
+    Everything here is a few database reads and one decryption, so ``POST …/sdk-publish`` runs it
+    before it submits the ``sdk.publish`` job and a refusal keeps its status (400, 422, 503)
+    instead of arriving later as a failed job. The worker runs the same checks again in
+    :func:`publish`, because settings or credentials may change while the job waits.
+
+    Args:
+        context: The revision being published.
+        ecosystem: The requested ecosystem.
+
+    Returns:
+        The normalised ecosystem key.
+
+    Raises:
+        PublishError: An unsupported ecosystem, no configured package name, an unmappable version
+            line, or no usable credential.
+    """
+    key = _require_ecosystem(ecosystem)
+    resolve_release_branding(context, key)
+    resolve_release_series(context)
+    _resolve_credential(context, key)
+    return key
+
+
 def build_release_distribution(
     api: CanonicalApi,
     *,
@@ -445,6 +472,7 @@ def _claim(
     package_name: str,
     credential: ResolvedCredential,
     log: RunLog,
+    run_id: Optional[str] = None,
 ) -> tuple[Optional[Dict[str, Any]], int, str]:
     """Take the next free version number for this series, exclusively.
 
@@ -458,6 +486,7 @@ def _claim(
         package_name: The resolved package name.
         credential: The credential in force, recorded on the run.
         log: The event log.
+        run_id: The run's id, pinned by the ``sdk.publish`` job; ``None`` lets the database pick.
 
     Returns:
         ``(run_row, counter, version)``. ``run_row`` is ``None`` when the ids are not UUIDs — a
@@ -465,6 +494,8 @@ def _claim(
 
     Raises:
         PublishError: When :data:`MAX_CLAIM_ATTEMPTS` consecutive numbers were all taken.
+        psycopg2.errors.UniqueViolation: When ``run_id`` is already a run (an earlier attempt of
+            the same job wrote it; the job handler checks for that first).
     """
     counter = db.next_sdk_publish_counter(
         context.tenant_id, context.project_id, ecosystem, series.key
@@ -488,8 +519,11 @@ def _claim(
                 credential_scope=credential.scope,
                 log=log.entries,
                 actor_id=context.actor_id,
+                run_id=run_id,
             )
-        except psycopg2.errors.UniqueViolation:
+        except psycopg2.errors.UniqueViolation as exc:
+            if _is_run_id_conflict(exc):
+                raise
             log.add(
                 "claim",
                 f"{package_name}@{version} was claimed by another publish; taking the next "
@@ -510,6 +544,19 @@ def _claim(
     )
 
 
+def _is_run_id_conflict(exc: Exception) -> bool:
+    """Whether a unique violation is on the run's primary key rather than on the version claim.
+
+    Args:
+        exc: The ``UniqueViolation``.
+
+    Returns:
+        ``True`` when the constraint that refused the insert is ``sdk_publish_runs_pkey``.
+    """
+    diag = getattr(exc, "diag", None)
+    return str(getattr(diag, "constraint_name", "") or "").endswith("_pkey")
+
+
 # -------------------------------------------------------------------------------------------
 # Entry point
 # -------------------------------------------------------------------------------------------
@@ -525,6 +572,7 @@ def publish(
     source_format: Optional[str] = None,
     apiome_version: Optional[str] = None,
     transport: Optional[PublishTransport] = None,
+    run_id: Optional[str] = None,
 ) -> PublishOutcome:
     """Validate or perform one package release.
 
@@ -539,6 +587,9 @@ def publish(
         apiome_version: The running API version, recorded as provenance.
         transport: How to upload. Defaults to
             :func:`app.sdk_registry_client.publish_distribution`.
+        run_id: The id to give the run row. The ``sdk.publish`` job derives it from its own id so
+            a retry finds the run instead of writing (and claiming) a second one; ``None`` lets
+            the database pick.
 
     Returns:
         The :class:`PublishOutcome`.
@@ -576,6 +627,7 @@ def publish(
             source_format=source_format,
             apiome_version=apiome_version,
             log=log,
+            run_id=run_id,
         )
 
     run_row, counter, version = _claim(
@@ -585,6 +637,7 @@ def publish(
         package_name=package_name,
         credential=credential,
         log=log,
+        run_id=run_id,
     )
     run_id = str(run_row["id"]) if run_row else None
 
@@ -688,6 +741,7 @@ def _dry_run(
     source_format: Optional[str],
     apiome_version: Optional[str],
     log: RunLog,
+    run_id: Optional[str] = None,
 ) -> PublishOutcome:
     """Validate a release without claiming a version or contacting the registry.
 
@@ -704,6 +758,7 @@ def _dry_run(
         source_format: Its format key.
         apiome_version: The running API version.
         log: The event log.
+        run_id: The id to give the dry run's row (see :func:`publish`).
 
     Returns:
         The outcome, with the version the next real publish would claim and the digest it would
@@ -766,6 +821,7 @@ def _dry_run(
             log=log.entries,
             finished=True,
             actor_id=context.actor_id,
+            run_id=run_id,
         )
     except Exception:  # noqa: BLE001 - a dry run that could not be recorded is still a valid answer
         logger.warning(
