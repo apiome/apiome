@@ -460,10 +460,12 @@ The engines move one family at a time. This is what has moved:
 | `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
 | `import.catalog` | One catalog import whose caller reads the outcome in the same call: a catalog re-upload, a catalog refresh (the dry run of the discovered document, and the import of a changed one), a catalog connector sync, a Backstage migration, an OpenAPI upgrade, overlay or lint-fix version, and a schema registry registration | A child process of the worker | `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CATALOG_IMPORT_TIME_LIMIT_SECONDS` (15 minutes) | 1 |
 | `sdk.publish` | One SDK package publish or dry run: `POST /v1/projects/{tenant}/{project}/sdk-publish` | A worker thread (a started publish is never cut off mid-upload) | The pool's slots and tenant share | 2 (the second only finishes what the first left; see [How an SDK publish runs](#how-an-sdk-publish-runs)) |
+| `export.run` | One export job — a single target, several targets, or a batch of versions or items: `POST /v1/export/{tenant}/jobs`, the MCP export tool, and each automatic export on publish | A child process of the worker | `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; `APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT` (5) queued or running per workspace; stopped and failed at `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` (30 minutes) plus 10 minutes for its deliveries | 2 |
 
-Still run where they are started, and moving next, in this order: export, lint, conversion, SDK git
+Still run where they are started, and moving next, in this order: lint, conversion, SDK git
 delivery, contract and verification runs, MCP discovery and probes, and the sends that use
-`BackgroundTasks`.
+`BackgroundTasks`. The synchronous export (`POST /v1/export/{tenant}/document`) and the preview
+still answer in the request.
 
 ### How an import runs
 
@@ -556,6 +558,40 @@ outcome recorded stands. If the first attempt finishes first, the second returns
 second finishes first, the first attempt's late outcome is not written over it. Cancel (`POST /v1/jobs/{id}/cancel`, which needs `versions:publish`)
 stops a publish that has not started; a started one runs to an outcome the run records.
 
+### How an export runs
+
+1. **Submit.** The API checks the target and its options (an unknown target is a `400`, bad
+   options a `422`) and the workspace's cap (`429`), enqueues an `export.run` job and writes the
+   `queued` poll payload. The export job id is the job's id. The payload holds the request and who
+   submitted it — never a token or key; a request too large for a job payload (inline overlays) goes
+   to the [document store](./document-store.mdx) and the payload holds the reference. If the
+   request or the `queued` poll payload cannot be stored, the API cancels the job it enqueued and
+   answers `503`, so no caller holds a job id it cannot poll or cancel.
+2. **Run.** A worker claims the job and runs it in a child process: load the source, fidelity,
+   emit, validate, package. Each snapshot goes to the poll payload (`apiome.async_job`), which
+   `GET /v1/export/{tenant}/jobs/{job_id}` reads on any API instance.
+3. **Store.** The artifact goes to the export artifact store — the database up to
+   `APIOME_EXPORT_ARTIFACT_DB_MAX_BYTES`, object storage above it — with its retention
+   (`APIOME_EXPORT_ARTIFACT_RETENTION_HOURS`). The job's `result_ref` names it. No process keeps the
+   artifact or the job in memory: downloads and deliveries read the store.
+4. **Deliver.** The delivery profiles the job was submitted with run once the export completed.
+
+A poll that finds the job over in the queue but no final payload settles it from the queue:
+`canceled`, or `failed` with `EXPORT_WORKER_FAILED` and the queue's error in `error.context.detail`.
+`DELETE /v1/export/{tenant}/jobs/{job_id}` (or `POST /v1/jobs/{job_id}/cancel`) cancels a queued
+export at once; a running one stops at its next stage, or when its worker stops the child.
+
+### An export runs again safely
+
+An export writes nothing that a second run duplicates, so the kind has a second attempt:
+
+- A second run of an export that already **completed** emits nothing. It makes only the deliveries
+  that have no event and no attempt for the job yet, so a delivery is never repeated.
+- A second run of an export that already **failed** or was **canceled** does nothing.
+- A second run of an export that had **started** — its worker was stopped in the middle — runs it
+  again from the start. The artifact is stored under the job id, so it replaces the first; the
+  export history row is written once per job; deliveries only start after the export completed.
+
 ### What may still run in a request
 
 A request runs engine work itself only when it is on an allowlist with a stated size and time
@@ -636,7 +672,7 @@ Each queue table that exists today moves onto the contract in one of three ways:
 
 | Queue table | States today | Recovery today | Under the contract |
 | --- | --- | --- | --- |
-| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | Spec import: the job's lease. Export: none — the API instance that started it runs it | **Wrap.** Spec import is done: each import runs as kind `import.spec`, whose job id is the row's id; the row stays as the poll payload callers read (events, progress, result), with its own retention sweep. Export follows the same way (#7904). Both are read as [one job resource](#the-job-api), `GET /v1/jobs/{id}`. |
+| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | The job's lease | **Wrap.** Done for both: each import runs as kind `import.spec` and each export as `export.run`, whose job id is the row's id; the row stays as the poll payload callers read (events, progress, result), with its own retention sweep. Both are read as [one job resource](#the-job-api), `GET /v1/jobs/{id}`. |
 | `contract_run_queue` | `queued`, `running`, `done`, `skipped`, `error` | None | **Migrate** to kind `contract.run`; the run id goes in the payload. `skipped` is `succeeded` with a result that says so; `error` is `failed`. |
 | `mcp_discovery_jobs` | `queued`, `running`, `completed`, `failed` | None — a stuck row blocks its endpoint (#7539) | **Wrap.** The rows stay as the endpoint's discovery history; each discovery runs as kind `mcp.discovery`, keyed by the row id. |
 | `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |

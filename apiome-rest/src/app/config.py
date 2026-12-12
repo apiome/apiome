@@ -2019,6 +2019,17 @@ class Settings(BaseSettings):
             "export_max_concurrent_jobs_per_tenant",
         ),
     )
+    # Export jobs in the worker (JOB-1.14, #7997). ``export_max_concurrent_workers`` is the most
+    # ``export.run`` jobs one worker runs at once, across all tenants; each is a child process.
+    export_max_concurrent_workers: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices(
+            "APIOME_EXPORT_MAX_CONCURRENT_WORKERS",
+            "export_max_concurrent_workers",
+        ),
+    )
 
     # Export failure-rate alert (X8, #6229; ``app.export_job_health``). Fires when the last
     # ``export_failure_alert_window_seconds`` hold at least ``export_failure_alert_min_jobs``

@@ -33548,6 +33548,7 @@ class Database:
         tenant_slug: str,
         state: str,
         status: Dict[str, Any],
+        extra: Optional[Dict[str, Any]] = None,
     ) -> bool:
         """Write a job's first poll payload unless the job already has one (JOB-1.6, #7904).
 
@@ -33556,22 +33557,28 @@ class Database:
 
         Args:
             job_id: The job id callers poll.
-            kind: Job kind (``spec_import``).
+            kind: Job kind (``spec_import``, ``export``).
             tenant_slug: Owning tenant.
             state: The first state (``queued``).
             status: The first poll payload.
+            extra: List-row metadata outside the poll payload (an export's artifact and target).
 
         Returns:
             ``True`` when this call wrote the row.
         """
         query = """
             INSERT INTO apiome.async_job
-                (job_id, kind, tenant_slug, state, status, updated_at)
-            VALUES (%s, %s, %s, %s, %s, now())
+                (job_id, kind, tenant_slug, state, status, extra, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, now())
             ON CONFLICT (job_id) DO NOTHING
             RETURNING job_id
         """
-        return bool(self.execute_query(query, (job_id, kind, tenant_slug, state, Json(status))))
+        return bool(
+            self.execute_query(
+                query,
+                (job_id, kind, tenant_slug, state, Json(status), Json(extra) if extra is not None else None),
+            )
+        )
 
     def get_async_job(
         self, job_id: str, tenant_slug: str, kind: str

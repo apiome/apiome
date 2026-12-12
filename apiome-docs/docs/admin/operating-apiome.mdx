@@ -1085,6 +1085,36 @@ What that means for an install:
 All three also read with the `APIOME_` prefix. `import.*` in a [pool](#worker-pools) covers
 `import.catalog` too.
 
+#### Exports
+
+The API does not run an export either. `POST /v1/export/{tenant}/jobs` — and the MCP export tool
+and each automatic export on publish — checks the target and the workspace's cap, queues one
+`export.run` job and answers: `200` with the finished job's status when it ended within the
+[submit wait](#job-api-waits-and-polling), else `202` with `Location: /v1/jobs/{id}`. A worker runs
+the job in a child process, writes its progress where `GET /v1/export/{tenant}/jobs/{job_id}` reads
+it, and stores the artifact in the export artifact store, where every download and delivery reads
+it. No API process keeps an export or its artifact in memory, so a restart loses neither.
+
+What that means for an install:
+
+- **Run a worker.** With `APIOME_ROLE=api` and no worker, exports stay `queued`.
+- **The worker needs what the API needed**: the export toolchains (the same image has them), the
+  same [document store](#document-store) settings and the export artifact settings
+  (`APIOME_EXPORT_ARTIFACT_*`). An artifact above `APIOME_EXPORT_ARTIFACT_DB_MAX_BYTES` goes to the
+  document store, so with `APIOME_DOCUMENT_STORE=filesystem` mount the same volume in the API and
+  the worker.
+- **Exports queue.** One worker runs at most `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` exports at once;
+  a workspace has at most `APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT` queued or running (a
+  submit past it is `429`). To give exports their own worker, name `export.*` in a
+  [pool](#worker-pools).
+- **A stopped export runs again.** If its worker is stopped in the middle, the job's second attempt
+  exports again from the start; a delivery is never made twice.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` | `2` | Exports one worker runs at once, across all tenants. Each is a child process |
+| `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` | `1800` | Longest one export may run; it then fails with `EXPORT_JOB_TIMED_OUT`. The worker stops a child still running 10 minutes after that (its deliveries run after the export). `0` is no limit |
+
 #### Job API: waits and polling
 
 A request that starts a job waits a moment for it before it answers, so quick work comes back
@@ -2053,6 +2083,12 @@ every 5 seconds and shows:
 `GET /v1/ops/import-export` returns the same numbers under `export_health`, with every target, its
 failure codes and the duration histogram. The numbers are kept per server process and start again
 from zero when it restarts, so with several replicas, check each one.
+
+Since exports run in a worker's child process ([Exports](#exports)), each export records these
+numbers in that child, which ends with the job: the API's card shows only what that API process
+ran itself. Until the queue's own metrics replace them (JOB-1.9), follow export outcomes in the
+worker's log (`job succeeded` / `job attempt failed` with `"kind": "export.run"`) or with
+`GET /v1/tenants/{tenant}/jobs?kind=export.run`.
 
 ### The failure-rate alert
 

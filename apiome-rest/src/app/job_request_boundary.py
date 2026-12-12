@@ -13,8 +13,9 @@ stated size and time bound.
   request of #7904. That list only shrinks: the test fails when an entry is no longer needed, and
   when a module that is on none of the three starts calling an engine.
 
-The engines move one family at a time (import first), so :data:`ENGINE_ENTRY_POINTS` grows with
-each family and :data:`PENDING_MOVES` and :data:`BACKGROUND_TASK_CALLS` shrink to nothing.
+The engines move one family at a time (import first, then export with JOB-1.14), so
+:data:`ENGINE_ENTRY_POINTS` grows with each family and :data:`PENDING_MOVES` and
+:data:`BACKGROUND_TASK_CALLS` shrink to nothing.
 """
 
 from __future__ import annotations
@@ -63,6 +64,16 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
             "_run_inprocess_adapter_job",
         }
     ),
+    # Export (JOB-1.14, #7997): drive one export job — single target, multi-target or batch.
+    "export_job_engine": frozenset(
+        {
+            "run_export_job",
+            "_drive_export_job",
+            "_drive_export_job_inner",
+            "_drive_multi_target_job_inner",
+        }
+    ),
+    "export_batch": frozenset({"drive_batch_job_inner"}),
     # SDK publish (JOB-1.17, #8000): build a package archive from a revision's model...
     "sdk_distribution": frozenset({"build_distribution"}),
     "sdk_publish_pipeline": frozenset({"build_release_distribution"}),
@@ -82,6 +93,9 @@ WORKER_MODULES: FrozenSet[str] = frozenset(
         "sdk_registry_client",
         "sdk_publish_jobs",
         "sdk_regen_worker",
+        "export_job_engine",
+        "export_batch",
+        "export_jobs",
     }
 )
 

@@ -37,6 +37,7 @@ from app.canonical_model import (
 )
 from app.export_delivery_profile_routes import ExportDeliveryAttemptModel
 from app.export_job_engine import (
+    ExportJobAccepted,
     ExportJobStartRequest,
     _jobs,
     get_export_job_status,
@@ -196,9 +197,17 @@ async def test_a_job_without_profiles_or_context_delivers_nothing() -> None:
 async def test_the_submitter_s_context_is_never_mirrored() -> None:
     request = ExportJobStartRequest(artifact="artifact-1", target="openapi", delivery_profiles=[PROFILE_A])
     mirrored: List[Any] = []
+    from app.database import db
+
+    store_upsert = db.upsert_async_job  # the in-memory shared store (conftest)
+
+    def record(*args: Any, **kwargs: Any) -> None:
+        mirrored.append((args, kwargs))
+        store_upsert(*args, **kwargs)
+
     with patch("app.export_job_engine.load_export_source", return_value=_source()), \
             patch(DELIVER, new=AsyncMock(return_value=_attempt(PROFILE_A))), \
-            patch("app.database.db.upsert_async_job", side_effect=lambda *a, **k: mirrored.append((a, k))):
+            patch("app.database.db.upsert_async_job", side_effect=record):
         accepted = await schedule_export_job(TENANT_SLUG, TENANT_ID, request, auth_data=AUTH)
         await _events_until(accepted.job_id, ["EXPORT_DELIVERED"])
     assert mirrored, "the job should have been mirrored"
@@ -229,14 +238,14 @@ def test_submitting_profiles_needs_versions_publish_and_existing_profiles() -> N
         with patch("app.export_job_routes.enforce_permission"), \
                 patch("app.export_job_routes.db.get_export_delivery_profile", return_value={"id": PROFILE_A}), \
                 patch("app.export_job_routes.schedule_export_job",
-                      new=AsyncMock(return_value={"job_id": "j", "status_path": "/p"})) as schedule:
+                      new=AsyncMock(return_value=ExportJobAccepted(job_id="j", status_path="/p"))) as schedule:
             response = client.post(f"/v1/export/{TENANT_SLUG}/jobs", json=_body(delivery_profiles=[PROFILE_A]))
         assert response.status_code == 202, response.text
         assert schedule.call_args.kwargs == {"auth_data": AUTH}
 
         with patch("app.export_job_routes.enforce_permission") as guard, \
                 patch("app.export_job_routes.schedule_export_job",
-                      new=AsyncMock(return_value={"job_id": "j", "status_path": "/p"})):
+                      new=AsyncMock(return_value=ExportJobAccepted(job_id="j", status_path="/p"))):
             assert client.post(f"/v1/export/{TENANT_SLUG}/jobs", json=_body()).status_code == 202
         guard.assert_not_called()
     finally:

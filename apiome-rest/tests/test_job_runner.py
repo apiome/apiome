@@ -150,6 +150,28 @@ def test_an_async_handler_runs_on_the_event_loop():
     assert seen["thread"] == threading.main_thread().name
 
 
+def test_a_result_ref_from_the_handler_is_recorded_on_the_job():
+    """JOB-1.14: a large outcome lives in object storage; the job keeps its reference, not its bytes."""
+
+    def handler(context: Any) -> dict:
+        return {"state": "completed", "result_ref": "export-artifact:acme/job-1"}
+
+    spec = _spec("export.test", handler)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec)
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"state": "completed"}
+    assert done.result_ref == "export-artifact:acme/job-1"
+
+
 def test_a_failing_handler_fails_the_job_with_its_error():
     def handler(db: Any) -> None:
         raise RuntimeError("upstream said no")

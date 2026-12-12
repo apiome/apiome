@@ -435,11 +435,12 @@ def default_registry() -> HandlerRegistry:
     The scheduled jobs (:mod:`app.scheduled_jobs`) and the on-demand kinds that have moved onto
     the queue (JOB-1.6, #7904): specification import (:mod:`app.spec_import_jobs`), the
     synchronous catalog imports (:mod:`app.catalog_import_jobs`, JOB-1.13, #7996) and SDK package
-    publish (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000); SDK regeneration is the scheduled
-    ``sweep.sdk_regen``. Export, lint,
-    conversion and the rest register here as each engine moves.
+    publish (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000) and export (:mod:`app.export_jobs`,
+    JOB-1.14, #7997); SDK regeneration is the scheduled ``sweep.sdk_regen``. Lint, conversion and
+    the rest register here as each engine moves.
     """
     from .catalog_import_jobs import catalog_import_handlers
+    from .export_jobs import export_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .sdk_publish_jobs import publish_handlers
     from .spec_import_jobs import import_handlers
@@ -450,5 +451,6 @@ def default_registry() -> HandlerRegistry:
             *import_handlers(),
             *catalog_import_handlers(),
             *publish_handlers(),
+            *export_handlers(),
         ]
     )

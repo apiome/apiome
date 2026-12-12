@@ -913,12 +913,6 @@ async def _package_and_complete(
         fidelity_rollup=rollup,
         batch=summary,
     )
-    with engine._jobs_lock:
-        rec = engine._jobs.get(job_id)
-        if rec is not None:
-            rec.retained_download = download
-            rec.artifact_expires_at_ms = expires_at
-
     if summary.failed_count:
         await _step(
             job_id,
