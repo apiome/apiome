@@ -341,3 +341,11 @@ def test_the_tenant_list_pages_and_filters():
 def test_the_list_refuses_an_unknown_state_and_a_bad_cursor():
     assert client.get("/v1/tenants/acme/jobs", params={"state": "done"}).status_code == 422
     assert client.get("/v1/tenants/acme/jobs", params={"cursor": "nope"}).status_code == 400
+
+
+def test_an_sdk_publish_is_cancelled_by_whoever_may_publish():
+    """JOB-1.17 (#8000): the ``sdk`` family's cancel needs ``versions:publish``."""
+    from app.job_routes import CANCEL_PERMISSIONS
+    from app.permissions import Action, Resource
+
+    assert CANCEL_PERMISSIONS["sdk"] == (Resource.VERSIONS, Action.PUBLISH)

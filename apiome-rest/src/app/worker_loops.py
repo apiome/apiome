@@ -1,6 +1,6 @@
 """The worker's queue drains (JOB-1.4, #7902).
 
-Five of the old startup sweeps never decided what was due — they claimed rows from a queue table
+Four of the old startup sweeps never decided what was due — they claimed rows from a queue table
 that already existed and did the work. Those are not scheduled jobs: each is a **worker loop** that
 wakes on a short pause and drains its own queue. They moved here from ``app.main`` unchanged; the
 ``worker`` role (and ``all``) starts them (:mod:`app.background_tasks`).
@@ -10,11 +10,12 @@ wakes on a short pause and drains its own queue. They moved here from ``app.main
 * ``repository_file_scan`` — ``tenant_repository_file_scan_jobs``, every 5 s;
 * ``mcp_discovery`` — ``mcp_discovery_jobs`` and the endpoints due for a discovery, every
   ``APIOME_MCP_DISCOVERY_MIN_INTERVAL``;
-* ``sdk_regen`` — ``sdk_regen_jobs``, every ``APIOME_SDK_REGEN_INTERVAL``;
 * ``export_auto`` — ``export_auto_runs``, every ``APIOME_EXPORT_AUTO_INTERVAL``.
 
 Every queue is claimed with ``FOR UPDATE SKIP LOCKED``, so any number of workers share it. Each
-queue's rows become jobs of the shared job table when its engine moves (JOB-1.6, #7904).
+queue's rows become jobs of the shared job table when its engine moves (JOB-1.6, #7904). SDK
+regeneration was the first to go: its drain of ``sdk_regen_jobs`` is the scheduled job kind
+``sweep.sdk_regen`` (:mod:`app.scheduled_jobs`, JOB-1.17, #8000).
 """
 
 from __future__ import annotations
@@ -31,7 +32,6 @@ __all__ = [
     "export_auto_loop",
     "mcp_discovery_loop",
     "repository_file_scan_loop",
-    "sdk_regen_loop",
     "webhook_delivery_loop",
     "worker_loop_factories",
 ]
@@ -125,36 +125,6 @@ async def mcp_discovery_loop() -> None:
             log.exception("mcp discovery sweep")
 
 
-async def sdk_regen_loop(apiome_version: str = "") -> None:
-    """Regenerate and deliver subscribed SDKs after each publish (SDK-4.3, #4497).
-
-    Wakes on ``APIOME_SDK_REGEN_INTERVAL`` (default 30 s). Each pass dead-letters jobs whose worker
-    outlived ``APIOME_SDK_REGEN_LEASE_SECONDS``, then claims and runs at most
-    ``APIOME_SDK_REGEN_BATCH_SIZE`` due jobs — each a registry publish and/or a pull request.
-    ``APIOME_SDK_REGEN_ENABLED=false`` halts it.
-
-    Args:
-        apiome_version: The REST application's version, stamped on what the SDKs record.
-    """
-    tick_seconds = max(1, int(settings.sdk_regen_interval_seconds))
-    sweep_db = sweep_database()
-    while True:
-        await asyncio.sleep(tick_seconds)
-        try:
-
-            def _run() -> int:
-                from .sdk_regen_worker import process_sdk_regen_sweep
-
-                with sweep_tick(sweep_db) as thread_db:
-                    return process_sdk_regen_sweep(thread_db, apiome_version=apiome_version)
-
-            await asyncio.to_thread(_run)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            log.exception("sdk regen sweep")
-
-
 async def export_auto_loop() -> None:
     """Run the auto-exports that version publishes queue (MFX-39.4, #4336).
 
@@ -177,20 +147,16 @@ async def export_auto_loop() -> None:
             log.exception("export auto sweep")
 
 
-def worker_loop_factories(apiome_version: str = "") -> Dict[str, Callable[[], Coroutine[Any, Any, None]]]:
+def worker_loop_factories() -> Dict[str, Callable[[], Coroutine[Any, Any, None]]]:
     """The worker loops by task name, as coroutine factories.
 
-    Args:
-        apiome_version: Passed to :func:`sdk_regen_loop`.
-
     Returns:
-        ``{name: factory}`` for the five loops, in start order.
+        ``{name: factory}`` for the four loops, in start order.
     """
     return {
         "webhook_delivery": webhook_delivery_loop,
         "repository_file_scan": repository_file_scan_loop,
         "mcp_discovery": mcp_discovery_loop,
-        "sdk_regen": lambda: sdk_regen_loop(apiome_version),
         "export_auto": export_auto_loop,
     }
 

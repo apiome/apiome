@@ -14,7 +14,8 @@ stated size and time bound.
   when a module that is on none of the three starts calling an engine.
 
 The engines move one family at a time (import first, then export with JOB-1.14), so
-:data:`ENGINE_ENTRY_POINTS` grows with each family and :data:`PENDING_MOVES` and :data:`BACKGROUND_TASK_CALLS` shrink to nothing.
+:data:`ENGINE_ENTRY_POINTS` grows with each family and :data:`PENDING_MOVES` and
+:data:`BACKGROUND_TASK_CALLS` shrink to nothing.
 """
 
 from __future__ import annotations
@@ -73,14 +74,25 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
         }
     ),
     "export_batch": frozenset({"drive_batch_job_inner"}),
+    # SDK publish (JOB-1.17, #8000): build a package archive from a revision's model...
+    "sdk_distribution": frozenset({"build_distribution"}),
+    "sdk_publish_pipeline": frozenset({"build_release_distribution"}),
+    # ...and upload it to a registry.
+    "sdk_registry_client": frozenset({"publish_distribution"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
 WORKER_MODULES: FrozenSet[str] = frozenset(
     {
+        "catalog_import_jobs",
         "import_source_pipeline",
         "spec_import_engine",
         "spec_import_jobs",
+        "sdk_distribution",
+        "sdk_publish_pipeline",
+        "sdk_registry_client",
+        "sdk_publish_jobs",
+        "sdk_regen_worker",
         "export_job_engine",
         "export_batch",
         "export_jobs",
@@ -107,17 +119,13 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
     ),
 }
 
-#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. They are
-#: the rest of the import family: synchronous catalog imports whose callers read the result from
-#: the same call. Each becomes an ``import.*`` job kind in a later pull request of #7904.
+#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. The
+#: synchronous catalog imports (re-upload, refresh, connector sync, migration, OpenAPI upgrade,
+#: schema registry) left this list in JOB-1.13 (#7996): they submit an ``import.catalog`` job
+#: (:mod:`app.catalog_import_jobs`). SDK git delivery builds the same package a publish does and
+#: moves as ``sdk.git_delivery`` with the delivery runs.
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
-    ("catalog_upload_reconcile", "run_adapter_import_job"): "catalog upload: re-import onto an existing item",
-    ("catalog_refresh", "run_adapter_import_job"): "catalog refresh: dry run of the refreshed document",
-    ("catalog_refresh_apply", "run_adapter_import_job"): "catalog refresh: apply the refreshed document",
-    ("catalog_connector_sync", "run_adapter_import_job"): "catalog connector sync: import one synced document",
-    ("catalog_migration_store", "run_adapter_import_job"): "catalog migration: import one migrated item",
-    ("openapi_version_import", "run_adapter_import_job"): "OpenAPI upgrade: import the upgraded document",
-    ("schema_registry_service", "run_adapter_import_job"): "schema registry: register a schema as a revision",
+    ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
 }
 
 #: ``BackgroundTasks.add_task`` calls per module that still run after the response in the API

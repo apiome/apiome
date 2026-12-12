@@ -6,10 +6,11 @@ Two ways a subject gains a version, both ending in :func:`app.schema_registry_st
   import source (:func:`app.schema_registry.fingerprint_schema`). If the subject already holds that
   fingerprint, its version is returned unchanged. If the tenant already holds it under another
   subject, the new version shares that schema id *and* that revision — nothing is imported. Only a
-  schema the tenant has never seen is imported, through the same in-process pipeline every catalog
-  upload uses (:func:`app.import_source_pipeline.run_adapter_import_job`), as a new revision of the
-  subject's catalog item (created on the subject's first registration). So a subject version **is** a
-  catalog item revision, and registering the same schema twice makes one revision.
+  schema the tenant has never seen is imported, through the same pipeline every catalog upload uses,
+  in the worker (an ``import.catalog`` job, :func:`app.catalog_import_jobs.run_catalog_import`), as
+  a new revision of the subject's catalog item (created on the subject's first registration). So a
+  subject version **is** a catalog item revision, and registering the same schema twice makes one
+  revision.
 * **Compatibility** (CDG-4.3) — a new version under a level other than ``NONE`` needs a verdict.
   Avro has one (MFI-12.4, :func:`compatibility_verdict` over :mod:`app.avro_compatibility`): an
   incompatible schema is refused with ``schema-incompatible`` (409), as a Confluent registry does,
@@ -21,13 +22,12 @@ Two ways a subject gains a version, both ending in :func:`app.schema_registry_st
   backs an empty subject: its latest revision becomes version 1, and its earlier revisions are left
   exactly as they are.
 
-Blocking: the import runs the async pipeline on a private event loop and every call is a
+Blocking: the import waits for the worker to run its ``import.catalog`` job and every call is a
 synchronous DB round trip, so routes call these functions through ``asyncio.to_thread``.
 """
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import uuid
 from typing import Any, Dict, List, Optional
@@ -89,7 +89,7 @@ def _import_revision(
     version_number: int,
     connector_source: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, str]:
-    """Import ``schema`` as a new catalog item revision through the in-process import pipeline.
+    """Import ``schema`` as a new catalog item revision through the import pipeline, in the worker.
 
     A subject's first import creates a catalog item under a freshly allocated slug (never reusing
     an unrelated item that happens to share the name); later imports add a revision to
@@ -106,8 +106,9 @@ def _import_revision(
     Raises:
         SchemaRegistryError: ``schema-import-failed`` (422) when the pipeline does not complete.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .import_source import get_import_source
-    from .import_source_pipeline import _normalize_import_project_slug, run_adapter_import_job
+    from .import_source_pipeline import _normalize_import_project_slug
 
     adapter = get_import_source(adapter_key)
     if adapter is None:  # fingerprint_schema already resolved it; kept for a clean error
@@ -137,7 +138,7 @@ def _import_revision(
     }
     if connector_source:
         payload["connector_source"] = connector_source
-    final = asyncio.run(run_adapter_import_job(adapter, payload))
+    final = run_catalog_import(adapter.key, payload)
     result = final.result
     if final.state != "completed" or result is None or not result.version_record_id:
         reason = final.error.message if final.error is not None else f"import ended {final.state}"

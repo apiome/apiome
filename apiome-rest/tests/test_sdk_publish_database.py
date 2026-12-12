@@ -175,6 +175,15 @@ def test_finishing_a_run_stamps_it_and_keeps_the_digest_when_none_is_given() -> 
     assert "provenance = COALESCE(%s, provenance)" in sql
 
 
+def test_only_a_run_still_in_progress_is_closed() -> None:
+    """The first outcome wins: a late worker thread and a job retry never overwrite each other."""
+    with patch.object(db, "connect") as connect:
+        cursor = connect.return_value.cursor.return_value.__enter__.return_value
+        cursor.fetchone.return_value = None
+        assert db.finish_sdk_publish_run(_RUN, _TENANT, status="published") is None
+    assert "AND status = 'in_progress'" in cursor.execute.call_args.args[0]
+
+
 def test_an_unfinished_insert_leaves_finished_at_null() -> None:
     """An ``in_progress`` claim is open by definition; only its close-out stamps a finish."""
     for finished, expected in ((False, "NULL, %s::uuid"), (True, "CURRENT_TIMESTAMP, %s::uuid")):

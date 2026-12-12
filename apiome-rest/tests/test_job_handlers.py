@@ -118,6 +118,62 @@ def test_scheduled_jobs_become_handlers_that_pass_the_database_handle():
 def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
     registry = default_registry()
     scheduled = {job.kind_name for job in SCHEDULED_JOBS}
-    # JOB-1.6 (#7904), JOB-1.14 (#7997): the on-demand kinds that have moved onto the queue so far.
-    assert {handler.name for handler in registry} == scheduled | {"import.spec", "export.run"}
+    # JOB-1.6 (#7904), JOB-1.13 (#7996), JOB-1.14 (#7997), JOB-1.17 (#8000): the on-demand kinds on the queue.
+    assert {handler.name for handler in registry} == scheduled | {
+        "import.spec",
+        "import.catalog",
+        "sdk.publish",
+        "export.run",
+    }
     assert all(handler.lane for handler in registry if handler.name in scheduled)
+
+
+# ── Results over the row's limit (JOB-1.17, #8000) ──────────────────────────────────────────
+
+
+def test_a_result_that_fits_stays_in_the_row():
+    from app.job_handlers import job_outcome
+
+    assert job_outcome({"n": 1}, "t-1", stash=lambda *_a: "never") == ({"n": 1}, None)
+    assert job_outcome(5, None) == ({"count": 5}, None)
+    assert job_outcome(None, "t-1") == (None, None)
+    assert job_outcome("not a result", "t-1") == (None, None)
+
+
+def test_a_result_over_the_limit_goes_to_object_storage():
+    from app.job_contract import MAX_RESULT_BYTES
+    from app.job_handlers import job_outcome
+
+    stored = []
+
+    def stash(tenant_id, result):
+        stored.append((tenant_id, result))
+        return f"{tenant_id}/abc"
+
+    big = {"log": "x" * (MAX_RESULT_BYTES + 1)}
+    assert job_outcome(big, "t-1", stash=stash) == (None, "t-1/abc")
+    assert stored == [("t-1", big)]
+
+
+def test_an_oversized_result_with_no_owner_or_no_store_is_dropped_not_fatal():
+    from app.job_contract import MAX_RESULT_BYTES
+    from app.job_handlers import job_outcome
+
+    big = {"log": "x" * (MAX_RESULT_BYTES + 1)}
+    assert job_outcome(big, None, stash=lambda *_a: "never") == (None, None)
+
+    def broken(*_a):
+        raise OSError("store down")
+
+    assert job_outcome(big, "t-1", stash=broken) == (None, None)
+
+
+def test_a_result_ref_the_handler_stored_is_kept_as_it_is():
+    """JOB-1.13 (#7996): a handler that stored its own result hands the runner the reference."""
+    from app.job_handlers import job_outcome
+
+    ref = "platform/" + "a" * 64
+    assert job_outcome({"state": "completed", "result_ref": ref}, None, stash=lambda *_a: "never") == (
+        {"state": "completed"},
+        ref,
+    )

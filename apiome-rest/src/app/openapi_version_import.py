@@ -6,8 +6,8 @@ item: the spec upgrade assistant (COA-2.6, #7049) and the overlay manager's **Ap
 
 1. pick the new version's label (the caller's, or a minted date/time label) and refuse a taken one;
 2. run the tenant's import quality gate over the bytes, as an upload would (IXH-2.3);
-3. import the bytes through the OpenAPI import pipeline
-   (:func:`app.import_source_pipeline.run_adapter_import_job`), replaying the import options the
+3. import the bytes through the OpenAPI import pipeline, in the worker
+   (an ``import.catalog`` job, :func:`app.catalog_import_jobs.run_catalog_import`), replaying the import options the
    source version's upload recorded, so a catalog item's next re-upload uses the same importer.
 
 The pipeline and the gate are imported inside the functions so tests can patch them on their own
@@ -16,7 +16,6 @@ modules.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import json
 from datetime import datetime, timezone
@@ -158,9 +157,9 @@ def import_openapi_as_version(
     Raises:
         HTTPException: 422 ``failure_code`` when the pipeline does not complete.
     """
+    from .catalog_import_jobs import run_catalog_import
     from .catalog_upload_reconcile import stored_upload_spec
     from .import_source import get_import_source
-    from .import_source_pipeline import run_adapter_import_job
 
     project = db.get_project_core(project_id, tenant_id) or {}
     spec = stored_upload_spec(dict(format_metadata) if isinstance(format_metadata, Mapping) else None)
@@ -181,7 +180,7 @@ def import_openapi_as_version(
         },
     }
     adapter = get_import_source("openapi")
-    final = asyncio.run(run_adapter_import_job(adapter, payload))
+    final = run_catalog_import(adapter.key, payload)
     if final.state != "completed" or final.result is None or not final.result.version_record_id:
         reason = final.error.message if final.error is not None else f"the import ended {final.state}"
         raise _refuse(422, failure_code, f"{failure_message}: {reason}")

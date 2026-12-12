@@ -347,11 +347,13 @@ def test_an_export_timeout_of_zero_means_no_worker_limit(monkeypatch):
 
 
 def test_job_outcome_moves_the_result_ref_out_of_the_result():
-    assert job_outcome({"state": "completed", "result_ref": "export-artifact:acme/j"}) == (
-        {"state": "completed"}, "export-artifact:acme/j")
-    assert job_outcome({"state": "failed"}) == ({"state": "failed"}, None)
-    assert job_outcome({"result_ref": ""}) == ({}, None)
-    assert job_outcome(3) == ({"count": 3}, None)
+    assert job_outcome({"state": "completed", "result_ref": "export-artifact:acme/j"}, "acme") == (
+        {"state": "completed"},
+        "export-artifact:acme/j",
+    )
+    assert job_outcome({"state": "failed"}, "acme") == ({"state": "failed"}, None)
+    assert job_outcome({"result_ref": ""}, "acme") == ({"result_ref": ""}, None)
+    assert job_outcome(3, "acme") == ({"count": 3}, None)
 
 
 # -- the route (JOB-1.7 contract) --------------------------------------------------------------

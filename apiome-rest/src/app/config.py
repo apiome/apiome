@@ -229,6 +229,42 @@ class Settings(BaseSettings):
             "spec_import_time_limit_seconds",
         ),
     )
+    # catalog_import_max_concurrent_workers  Most catalog imports (``import.catalog``: re-upload,
+    #                                        refresh, connector sync, migration, OpenAPI upgrade,
+    #                                        schema registry) one worker runs at once (JOB-1.13).
+    # catalog_import_time_limit_seconds      Longest one catalog import may run before the worker
+    #                                        stops it and it fails. 0: no limit.
+    # catalog_import_wait_seconds            Longest a caller waits for its catalog import, queue
+    #                                        time included. At the end the job is cancelled and
+    #                                        the caller sees a failed import.
+    catalog_import_max_concurrent_workers: int = Field(
+        default=2,
+        ge=1,
+        le=64,
+        validation_alias=AliasChoices(
+            "CATALOG_IMPORT_MAX_CONCURRENT_WORKERS",
+            "APIOME_CATALOG_IMPORT_MAX_CONCURRENT_WORKERS",
+            "catalog_import_max_concurrent_workers",
+        ),
+    )
+    catalog_import_time_limit_seconds: float = Field(
+        default=900.0,
+        ge=0,
+        validation_alias=AliasChoices(
+            "CATALOG_IMPORT_TIME_LIMIT_SECONDS",
+            "APIOME_CATALOG_IMPORT_TIME_LIMIT_SECONDS",
+            "catalog_import_time_limit_seconds",
+        ),
+    )
+    catalog_import_wait_seconds: float = Field(
+        default=1200.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "CATALOG_IMPORT_WAIT_SECONDS",
+            "APIOME_CATALOG_IMPORT_WAIT_SECONDS",
+            "catalog_import_wait_seconds",
+        ),
+    )
     # The job API contract (JOB-1.7, #7905): submit, wait briefly, then poll.
     #
     # job_submit_wait_seconds      How long a job-creating request waits for its job to finish
@@ -3047,15 +3083,17 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APIOME_PACT_MIGRATION_SYNC_BATCH_SIZE", "pact_migration_sync_batch_size"),
     )
 
-    # Auto-regen on publish (SDK-4.3, #4497). A background async loop (app.sdk_regen_worker) runs the
-    # jobs a publish queues for each active SDK regen subscription: an SDK-4.1 registry publish
+    # Auto-regen on publish (SDK-4.3, #4497). The scheduled job kind sweep.sdk_regen
+    # (app.sdk_regen_worker, run by the worker since JOB-1.17, #8000) runs the jobs a publish queues
+    # for each active SDK regen subscription: an SDK-4.1 registry publish
     # and/or an SDK-4.2 pull request per job, with transient failures retried and permanent ones
     # dead-lettered. Opt-in per subscription (a tenant with none costs one empty claim per tick).
     #
     # sdk_regen_enabled            Global kill switch. When False the sweep halts entirely for a tick
     #                              (no claim, no publish, no pull request), for incident response.
     #                              Queued jobs wait; nothing is lost.
-    # sdk_regen_interval_seconds   The sweep's tick floor: how often the loop wakes to claim due jobs.
+    # sdk_regen_interval_seconds   The sweep.sdk_regen schedule's default interval: how often a sweep
+    #                              claims due jobs (an operator can change the schedule row).
     # sdk_regen_batch_size         Max jobs run per tick. Each job builds a package and writes to a
     #                              registry or GitHub, so the batch is bounded; the rest stay queued.
     # sdk_regen_lease_seconds      How long a claimed job may run before the sweep presumes its

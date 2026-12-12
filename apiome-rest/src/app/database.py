@@ -40442,12 +40442,17 @@ class Database:
         error_message: Optional[str] = None,
         finished: bool = False,
         actor_id: Optional[str] = None,
+        run_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Insert one publish run (SDK-4.1).
 
         An ``in_progress`` insert is how a version number is *claimed*: the partial unique index
         means two concurrent publishes cannot both take the same one, and the loser retries with
         the next counter rather than racing to the registry.
+
+        A run started by an ``sdk.publish`` job (JOB-1.17, #8000) passes ``run_id``, derived from
+        the job id, so a retried job finds the run its earlier attempt wrote instead of claiming a
+        second version.
 
         Args:
             tenant_id: Owning tenant.
@@ -40471,34 +40476,37 @@ class Database:
             error_message: Redacted failure message, when it failed.
             finished: Whether to stamp ``finished_at`` now.
             actor_id: The user who asked for the publish.
+            run_id: The run's id; ``None`` (or a non-UUID) lets the database generate one.
 
         Returns:
             The stored row, or ``None`` when the ids are not UUIDs.
 
         Raises:
-            psycopg2.errors.UniqueViolation: When this package version is already claimed. The
-                caller retries with the next counter.
+            psycopg2.errors.UniqueViolation: When this package version is already claimed (the
+                caller retries with the next counter), or ``run_id`` is already taken.
         """
         if not (is_uuid_string(str(tenant_id or "")) and is_uuid_string(str(project_id or ""))):
             return None
         version = version_id if is_uuid_string(str(version_id or "")) else None
         actor = actor_id if is_uuid_string(str(actor_id or "")) else None
+        pinned = run_id if is_uuid_string(str(run_id or "")) else None
         finished_at = "CURRENT_TIMESTAMP" if finished else "NULL"
+        id_column, id_value = ("id, ", "%s::uuid, ") if pinned else ("", "")
         query = f"""
             INSERT INTO apiome.sdk_publish_runs (
-                tenant_id, project_id, version_id, ecosystem, dry_run, status,
+                {id_column}tenant_id, project_id, version_id, ecosystem, dry_run, status,
                 version_line, release_series, regen_counter, package_name, package_version,
                 artifact_sha256, artifact_bytes, registry_url, credential_scope,
                 provenance, log, error_code, error_message, finished_at, created_by
             ) VALUES (
-                %s::uuid, %s::uuid, %s::uuid, %s, %s, %s,
+                {id_value}%s::uuid, %s::uuid, %s::uuid, %s, %s, %s,
                 %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, %s, %s, {finished_at}, %s::uuid
             )
             RETURNING {self._SDK_PUBLISH_RUN_COLUMNS}
         """
-        params = (
+        params: tuple = (
             tenant_id,
             project_id,
             version,
@@ -40520,6 +40528,8 @@ class Database:
             error_message,
             actor,
         )
+        if pinned:
+            params = (pinned, *params)
         conn = self.connect()
         try:
             with conn.cursor() as cursor:
@@ -40550,6 +40560,11 @@ class Database:
         number for the next attempt; ``published`` and ``already_published`` keep it claimed
         forever.
 
+        Only a run still ``in_progress`` is closed: the first outcome written wins. A worker thread
+        that runs on after its ``sdk.publish`` job was retried (JOB-1.17, #8000) can therefore
+        neither overwrite the ``sdk-publish-interrupted`` outcome the retry wrote, nor be
+        overwritten by it.
+
         Args:
             run_id: The run to close.
             tenant_id: The caller's tenant, which also scopes the update.
@@ -40564,7 +40579,8 @@ class Database:
             error_message: Redacted failure message.
 
         Returns:
-            The updated row, or ``None`` when the ids are not UUIDs or nothing matched.
+            The updated row, or ``None`` when the ids are not UUIDs, nothing matched, or the run
+            had already been closed.
         """
         if not (is_uuid_string(str(run_id or "")) and is_uuid_string(str(tenant_id or ""))):
             return None
@@ -40578,7 +40594,7 @@ class Database:
                 error_code = %s,
                 error_message = %s,
                 finished_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid AND tenant_id = %s::uuid
+            WHERE id = %s::uuid AND tenant_id = %s::uuid AND status = 'in_progress'
             RETURNING {self._SDK_PUBLISH_RUN_COLUMNS}
         """
         params = (

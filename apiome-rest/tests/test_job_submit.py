@@ -93,6 +93,15 @@ def test_a_missing_document_says_so(tmp_path, monkeypatch):
         job_submit.load_job_document({})
 
 
+def test_a_stored_result_that_is_not_json_says_so(tmp_path, monkeypatch):
+    """JOB-1.13 (#7996): a reference to bytes that are not JSON is not a result."""
+    store = FilesystemDocumentStore(path=str(tmp_path))
+    monkeypatch.setattr(job_submit, "_document_store", lambda: store)
+    not_json = job_submit.stash_job_document(_TENANT, b"\xff\xfe")
+    with pytest.raises(job_submit.JobDocumentMissingError):
+        job_submit.load_job_result(f"{_TENANT}/{not_json['sha256']}")
+
+
 def test_blocking_tool_runs_share_one_cap(monkeypatch):
     """#7548: ``run_tool_blocking`` builds a runner per call, so the cap must live outside it."""
     monkeypatch.setattr(toolchain_runner, "_blocking_slots", threading.BoundedSemaphore(2))
@@ -122,3 +131,25 @@ def test_blocking_tool_runs_share_one_cap(monkeypatch):
 
     assert results == ["any-tool"] * 6
     assert state["peak"] == 2
+
+
+# ── Results in object storage (JOB-1.17, #8000) ─────────────────────────────────────────────
+
+
+def test_a_stashed_result_reads_back():
+    ref = job_submit.stash_job_result("t-1", {"run": {"log": ["a", "b"]}})
+    tenant_id, _, sha256 = ref.partition("/")
+    assert tenant_id == "t-1" and len(sha256) == 64
+    assert job_submit.load_job_result(ref) == {"run": {"log": ["a", "b"]}}
+
+
+@pytest.mark.parametrize("ref", ["", "no-slash", "t-1/" + "0" * 64])
+def test_a_result_reference_that_is_malformed_or_gone_is_missing(ref):
+    with pytest.raises(job_submit.JobDocumentMissingError):
+        job_submit.load_job_result(ref)
+
+
+def test_a_stored_object_that_is_not_a_result_is_missing():
+    reference = job_submit.stash_job_document("t-1", b"[1, 2]")
+    with pytest.raises(job_submit.JobDocumentMissingError):
+        job_submit.load_job_result(f"{reference['tenant_id']}/{reference['sha256']}")

@@ -17188,7 +17188,7 @@
           "sdk-publishing"
         ],
         "summary": "Publish a version's SDK package to npm or PyPI (dry run by default)",
-        "description": "Builds the package a consumer would `npm install` / `pip install` from one **published** revision and, unless `dryRun` is false, uploads it with the tenant's stored registry credential.\n\n**The version number is derived, not chosen.** It is `major.minor.<regen counter>`, where `major.minor` come from the revision's version line and the counter is how many releases that line's release series has already had. Re-publishing the same line bumps the patch; a new line starts a new series. A prerelease line stays a prerelease (`1.5.0-beta.2` on npm, `1.5.0b2` on PyPI). A line with no leading number cannot be mapped and is refused.\n\n**A dry run is the same work minus the upload.** It resolves the credential (proving it is present and still decryptable), computes the version the next real publish would claim, builds the archive and reports its SHA-256 and contents. The build is byte-deterministic, so the digest a dry run reports is the digest a publish uploads.\n\n**Provenance is embedded in the package's own metadata** \u2014 `package.json`'s `apiome` object, PyPI's `Project-URL` entries \u2014 naming the revision id, the version line, the release series and the generator, so an installed package traces back to its spec.\n\nRequires `versions:publish`, for a dry run too. Audited as `sdk.package_publish`.",
+        "description": "Builds the package a consumer would `npm install` / `pip install` from one **published** revision and, unless `dryRun` is false, uploads it with the tenant's stored registry credential.\n\n**It runs in the worker** as an `sdk.publish` job. The request checks what it can at once (permission, project, revision published, ecosystem, package name, version line, credential) and answers those refusals itself; then it waits briefly for the job: `200` with the run when the job finished in the wait, else `202` with the job id, the run id, a `Location` header naming `/v1/jobs/{id}` and `Retry-After`. Send `Prefer: wait=N` to wait longer (up to the server's maximum) or `Prefer: respond-async` for an immediate `202`. A refusal found by the worker (no free version number, nothing to package) answers with its status when the job finished in the wait. Cancel a job that has not started with `POST /v1/jobs/{id}/cancel`; a started publish runs to an outcome.\n\n**A retried job never publishes twice.** The run's id is derived from the job's, so a job the worker lost and ran again returns the run it already wrote; a run cut off after it claimed a version ends `failed` with `sdk-publish-interrupted` rather than uploading again.\n\n**The version number is derived, not chosen.** It is `major.minor.<regen counter>`, where `major.minor` come from the revision's version line and the counter is how many releases that line's release series has already had. Re-publishing the same line bumps the patch; a new line starts a new series. A prerelease line stays a prerelease (`1.5.0-beta.2` on npm, `1.5.0b2` on PyPI). A line with no leading number cannot be mapped and is refused.\n\n**A dry run is the same work minus the upload.** It resolves the credential (proving it is present and still decryptable), computes the version the next real publish would claim, builds the archive and reports its SHA-256 and contents. The build is byte-deterministic, so the digest a dry run reports is the digest a publish uploads.\n\n**Provenance is embedded in the package's own metadata** \u2014 `package.json`'s `apiome` object, PyPI's `Project-URL` entries \u2014 naming the revision id, the version line, the release series and the generator, so an installed package traces back to its spec.\n\nRequires `versions:publish`, for a dry run too. Audited as `sdk.package_publish` when the run ends.",
         "operationId": "publish_project_sdk_v1_projects__tenant_slug___project_ref__sdk_publish_post",
         "parameters": [
           {
@@ -17212,6 +17212,26 @@
               "description": "Project Ref schema."
             },
             "description": "Path parameter identifying the project ref segment."
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Publishaversions Sdkpackagetonpmor Py Pidry Prefer schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Publishaversions Sdkpackagetonpmor Py Pidry Prefer schema."
+                }
+              ],
+              "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).",
+              "title": "Prefer"
+            },
+            "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default)."
           },
           {
             "name": "authorization",
@@ -17268,12 +17288,51 @@
         },
         "responses": {
           "200": {
-            "description": "Successful response for publish a version's sdk package to npm or pypi (dry run by default).",
+            "description": "The job finished within the wait (`Prefer: wait=N`, or the server's default): the operation's normal result.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SdkPublishRunModel",
                   "description": "Response payload for publishaversions sdkpackagetonpmor py pidryresponse200."
+                }
+              }
+            },
+            "headers": {
+              "Preference-Applied": {
+                "description": "`wait=N`: the wait the server applied, when the request sent `Prefer: wait`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads.",
+            "headers": {
+              "Location": {
+                "description": "The job resource, `/v1/jobs/{id}`, to poll.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before polling again.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Preference-Applied": {
+                "description": "`wait=N`: the wait the server applied, when the request sent `Prefer: wait`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SdkPublishAccepted",
+                  "description": "Response payload for publishaversions sdkpackagetonpmor py pidryresponse202."
                 }
               }
             }
@@ -284931,6 +284990,65 @@
         ],
         "title": "SdkPackageModel",
         "description": "One resolved package name, as the tenant's SDK-3.4 patterns produce it."
+      },
+      "SdkPublishAccepted": {
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "title": "Jobid",
+            "description": "The `sdk.publish` job.",
+            "example": "example"
+          },
+          "runId": {
+            "type": "string",
+            "title": "Runid",
+            "description": "The run the job writes; its path answers 404 until the worker starts it.",
+            "example": "example"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "The job's state: `queued` or `running`.",
+            "example": "example"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "title": "Dryrun",
+            "description": "Dry Run.",
+            "example": false
+          },
+          "ecosystem": {
+            "type": "string",
+            "title": "Ecosystem",
+            "description": "Ecosystem.",
+            "example": "example"
+          },
+          "jobUrl": {
+            "type": "string",
+            "title": "Joburl",
+            "description": "`GET` it for the job's state.",
+            "example": "example"
+          },
+          "runUrl": {
+            "type": "string",
+            "title": "Runurl",
+            "description": "`GET` it for the run.",
+            "example": "example"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "jobId",
+          "runId",
+          "state",
+          "dryRun",
+          "ecosystem",
+          "jobUrl",
+          "runUrl"
+        ],
+        "title": "SdkPublishAccepted",
+        "description": "A publish the worker has not finished yet (``202``).\n\nAttributes:\n    job_id: The ``sdk.publish`` job.\n    run_id: The run the job writes. ``GET \u2026/sdk-publish-runs/{runId}`` answers ``404`` until\n        the worker starts it.\n    state: The job's state: ``queued`` or ``running``.\n    dry_run: Whether the publish stops before the upload.\n    ecosystem: ``npm`` or ``pypi``.\n    job_url: The job resource to poll.\n    run_url: The run's own path."
       },
       "SdkPublishRequest": {
         "properties": {

@@ -560,7 +560,10 @@ class JobRunner:
                 return
             _count("succeeded_total")
             log.info("job succeeded in %.3f s", seconds)
-            result, result_ref = job_outcome(work.result())
+            # A result over the row's limit goes to object storage (``result_ref``), off the loop.
+            result, result_ref = await self._in_thread(
+                self._queue_threads, job_outcome, work.result(), claimed.job.tenant_id
+            )
             await self._finish(claimed, self._queue.complete, result, result_ref)
             return
         _count("failed_total")
