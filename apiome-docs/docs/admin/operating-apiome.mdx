@@ -775,8 +775,8 @@ an address that clients can connect from directly, or they can choose their own 
 Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
-the work. [Specification imports](#specification-imports) run in the worker too: the API only
-queues them. Exports, lints and conversions that a request starts still run in the API process for
+the work. [Specification imports](#specification-imports) and [catalog
+imports](#catalog-imports) run in the worker too: the API only queues them. Exports, lints and conversions that a request starts still run in the API process for
 now. RC10 moves all of it under one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker
@@ -1052,6 +1052,38 @@ Follow one import in the worker's log by its job id — the id the API returned:
 
 `job succeeded` means the import ran to its end; whether it imported anything is the state in its
 poll payload (`completed`, `failed`, `canceled`).
+
+#### Catalog imports
+
+The imports that are one step of a larger catalog operation run in the worker as well, as kind
+`import.catalog`: a catalog re-upload, a catalog refresh (the dry run of the discovered document
+and the import of a changed one), a catalog connector sync, a Backstage migration, an OpenAPI
+upgrade, overlay or lint-fix version, and a schema registry registration. The operation stores the
+document, queues the job and waits for it, then goes on as before; its route answers as it always
+did. See [How a catalog import runs](./background-jobs.mdx#how-a-catalog-import-runs).
+
+What that means for an install:
+
+- **Run a worker**, as for specification imports. With no worker an operation waits
+  `CATALOG_IMPORT_WAIT_SECONDS`, then cancels its job and fails with "The import did not finish
+  within … s. Check that a worker is running, then try again." When a worker has the job, the
+  operation waits for it to stop. It then answers with the import's real result if the import
+  finished in the meantime, and otherwise warns that the import may have written part of its work.
+- **Catalog imports queue.** One worker runs at most `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` at
+  once, and one tenant holds at most its [pool](#worker-pools) share.
+- **A catalog import runs once.** A worker stopped in the middle fails the job, and the operation
+  reports it; nothing is imported twice.
+- **A large result goes to object storage.** An import status over the 64 KiB row limit is stored in
+  the [document store](#document-store) and the job keeps its `result_ref`.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` | `2` | Catalog imports one worker runs at once, across all tenants. Each is a child process |
+| `CATALOG_IMPORT_TIME_LIMIT_SECONDS` | `900` | Longest one catalog import may run before the worker stops it and it fails. `0` is no limit |
+| `CATALOG_IMPORT_WAIT_SECONDS` | `1200` | Longest an operation waits for its catalog import, time in the queue included. When it runs out the job is cancelled and the operation fails |
+
+All three also read with the `APIOME_` prefix. `import.*` in a [pool](#worker-pools) covers
+`import.catalog` too.
 
 #### Job API: waits and polling
 

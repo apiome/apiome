@@ -125,6 +125,9 @@ returns a result over 64 KiB, the runner writes it to the install's
 (`<tenant id>/<sha256>`) and no `result`; a reader gets it back with `app.job_submit.load_job_result`.
 A job with no tenant has no owner to store under, so its oversized result is dropped, as is one the
 store refuses — a result is never worth failing a finished job over.
+A handler may also store a large result itself (`app.job_submit.stash_job_result`) and return
+`{"result_ref": …}`; the runner keeps that reference as it is. The catalog import does, so a refresh
+dry run with no tenant keeps its result under `platform`.
 
 ### Idempotency
 
@@ -455,10 +458,10 @@ The engines move one family at a time. This is what has moved:
 | Kind | Work | Runs as | Caps | Attempts |
 | --- | --- | --- | --- | --- |
 | `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
+| `import.catalog` | One catalog import whose caller reads the outcome in the same call: a catalog re-upload, a catalog refresh (the dry run of the discovered document, and the import of a changed one), a catalog connector sync, a Backstage migration, an OpenAPI upgrade, overlay or lint-fix version, and a schema registry registration | A child process of the worker | `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CATALOG_IMPORT_TIME_LIMIT_SECONDS` (15 minutes) | 1 |
 | `sdk.publish` | One SDK package publish or dry run: `POST /v1/projects/{tenant}/{project}/sdk-publish` | A worker thread (a started publish is never cut off mid-upload) | The pool's slots and tenant share | 2 (the second only finishes what the first left; see [How an SDK publish runs](#how-an-sdk-publish-runs)) |
 
-Still run where they are started, and moving next, in this order: the synchronous catalog imports
-(upload, refresh, connector sync, migration, schema registry), export, lint, conversion, SDK git
+Still run where they are started, and moving next, in this order: export, lint, conversion, SDK git
 delivery, contract and verification runs, MCP discovery and probes, and the sends that use
 `BackgroundTasks`.
 
@@ -496,6 +499,36 @@ An import writes projects and versions as it goes, so it is never repeated:
 
 That is why the kind has one attempt. During a deploy a worker lets a running import finish for
 `APIOME_SHUTDOWN_GRACE_SECONDS`; one that needs longer fails this way.
+
+### How a catalog import runs
+
+A catalog import (`import.catalog`) is part of a larger operation — a re-upload, a refresh, a
+connector sync, a schema registration — that reads the import's outcome before it goes on (to write
+a change report, link an inventory row, return a schema id). So the operation **submits and waits**:
+
+1. **Submit.** It stores the document in the [document store](./document-store.mdx) and enqueues
+   an `import.catalog` job for its tenant; the payload holds the importer's key, the import's
+   options and the document's reference, never the document.
+2. **Run.** A worker claims the job and runs the import pipeline in a child process. The job's
+   result is the import's final status; when it is over the 64 KiB row limit it goes to object
+   storage and the job keeps its `result_ref`.
+3. **Wait.** The operation reads the job until it ends, at most `CATALOG_IMPORT_WAIT_SECONDS`
+   (20 minutes) with the time in the queue. When that runs out the job is cancelled, so it never
+   runs later unseen, and the operation fails with "The import did not finish within … s". A
+   queued job is cancelled at once. A running one is asked to stop, and the worker kills its
+   child at the next heartbeat, so the operation waits a little longer (a third of the lease
+   plus `APIOME_JOB_CHILD_KILL_GRACE_SECONDS`, plus 5 s) for the outcome. If the job finished
+   before the cancel took hold, the operation answers with the real result. If it was stopped
+   mid-import, the message warns that part of the import may already be written. If it is still
+   running, the message names the job to check before trying again.
+
+The job is a job like any other: `GET /v1/tenants/{tenant}/jobs?kind=import.catalog` lists a
+tenant's catalog imports, `GET /v1/jobs/{id}` reads one and `POST /v1/jobs/{id}/cancel` stops it; the operation that
+waits on it then fails with "The import was cancelled before it finished". The routes keep their
+answers: a re-upload still answers with its new version, a schema registration with its id.
+
+A catalog import runs once, like a specification import. A worker stopped in the middle fails the
+job instead of running it again, and the operation reports the failure.
 
 ### How an SDK publish runs
 

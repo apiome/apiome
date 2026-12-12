@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime, timezone
-from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
+from app.models import SpecImportJobResult, SpecImportJobStatus
 from app.schema_registry import FINGERPRINT_KIND, SchemaRegistryError
 
 NOW = datetime(2026, 10, 19, 12, 0, tzinfo=timezone.utc)
@@ -82,8 +82,13 @@ class FakeCatalog:
             source_format=adapter.key if adapter.key != "grpc" else "protobuf",
             format_metadata={"sourceContent": base64.standard_b64decode(content).decode("utf-8")},
         )
-        return SimpleNamespace(
-            state="completed", error=None, result=SimpleNamespace(project_id=pid, version_record_id=rid)
+        # A real status: since JOB-1.13 the import runs as an ``import.catalog`` job, whose result
+        # is the status as JSON.
+        return SpecImportJobStatus(
+            job_id=str(payload.get("rest_job_id") or "schema-registry"),
+            state="completed",
+            percent=100,
+            result=SpecImportJobResult(project_id=pid, version_record_id=rid),
         )
 
 

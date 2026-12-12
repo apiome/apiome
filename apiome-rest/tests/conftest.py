@@ -409,11 +409,14 @@ def _inline_import_jobs(monkeypatch):
     * the queue is a fresh :class:`~app.job_queue_memory.InMemoryJobQueue` (same contract);
     * stashed documents go to a per-test in-memory store instead of the install's document store;
     * ``spec_import_engine._run_inline`` is on, so an accepted job is driven as a task on the
-      request's loop — the same handler body the worker runs, minus the child process.
+      request's loop — the same handler body the worker runs, minus the child process;
+    * ``catalog_import_jobs._run_inline`` is on, so a catalog import (JOB-1.13) is claimed and run
+      in the calling thread before it is waited on.
 
     A test of the real submit path turns ``_run_inline`` off and claims from ``job_submit.job_queue()``.
     """
     try:
+        from app import catalog_import_jobs
         from app import job_submit
         from app import spec_import_engine as engine
         from app.document_store import DocumentNotFound
@@ -449,6 +452,7 @@ def _inline_import_jobs(monkeypatch):
     job_submit.set_job_queue(InMemoryJobQueue())
     monkeypatch.setattr(job_submit, "_document_store", lambda: documents)
     monkeypatch.setattr(engine, "_run_inline", True)
+    monkeypatch.setattr(catalog_import_jobs, "_run_inline", True)
     yield
     job_submit.set_job_queue(None)
 

@@ -118,8 +118,8 @@ def test_scheduled_jobs_become_handlers_that_pass_the_database_handle():
 def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
     registry = default_registry()
     scheduled = {job.kind_name for job in SCHEDULED_JOBS}
-    # JOB-1.6 (#7904): the on-demand kinds that have moved onto the queue so far.
-    assert {handler.name for handler in registry} == scheduled | {"import.spec", "sdk.publish"}
+    # JOB-1.6 (#7904), JOB-1.13 (#7996), JOB-1.17 (#8000): the on-demand kinds on the queue so far.
+    assert {handler.name for handler in registry} == scheduled | {"import.spec", "import.catalog", "sdk.publish"}
     assert all(handler.lane for handler in registry if handler.name in scheduled)
 
 
@@ -161,3 +161,14 @@ def test_an_oversized_result_with_no_owner_or_no_store_is_dropped_not_fatal():
         raise OSError("store down")
 
     assert job_outcome(big, "t-1", stash=broken) == (None, None)
+
+
+def test_a_result_ref_the_handler_stored_is_kept_as_it_is():
+    """JOB-1.13 (#7996): a handler that stored its own result hands the runner the reference."""
+    from app.job_handlers import job_outcome
+
+    ref = "platform/" + "a" * 64
+    assert job_outcome({"state": "completed", "result_ref": ref}, None, stash=lambda *_a: "never") == (
+        {"state": "completed"},
+        ref,
+    )

@@ -972,6 +972,28 @@ def test_heartbeats_do_not_wait_behind_running_jobs():
     assert len([n for n in names if not n.startswith("apiome-job-queue")]) == 6
 
 
+def test_a_result_ref_the_handler_returns_is_kept_as_the_jobs_result_ref():
+    """JOB-1.13 (#7996): a result the handler stored itself; the job keeps the reference."""
+
+    def handler(context: JobContext) -> dict:
+        return {"state": "completed", "result_ref": "platform/" + "a" * 64}
+
+    spec = _spec("demo.large_result", handler)
+    queue = InMemoryJobQueue()
+    job_id = _add(queue, spec)
+    runner = _kind_runner(queue, [spec])
+
+    async def run() -> None:
+        await runner.run_once()
+        await _settle(runner)
+
+    asyncio.run(run())
+    done = queue.get(job_id)
+    assert done.state is JobState.SUCCEEDED
+    assert done.result == {"state": "completed"}
+    assert done.result_ref == "platform/" + "a" * 64
+
+
 def test_a_result_over_the_row_limit_is_kept_in_object_storage():
     """JOB-1.17 (#8000): the runner stores a large result and keeps ``result_ref``."""
     from app.job_contract import MAX_RESULT_BYTES

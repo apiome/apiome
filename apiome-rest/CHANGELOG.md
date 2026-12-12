@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.963.0] - 2026-12-12
+
+### Changed
+- **The synchronous catalog imports run in the worker (JOB-1.13, #7996).** OpenAPI 1.776.3 (no route changed).
+  Catalog re-upload, catalog refresh (dry run and apply), connector sync, Backstage migration, OpenAPI
+  upgrade / overlay / lint-fix versions and schema registry registrations no longer run the import pipeline in
+  the calling process. `app.catalog_import_jobs.run_catalog_import` stashes the document, submits one
+  `import.catalog` job (one attempt, a child process, `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` = 2,
+  `CATALOG_IMPORT_TIME_LIMIT_SECONDS` = 900) and waits for it (`CATALOG_IMPORT_WAIT_SECONDS` = 1200; on
+  timeout the job is cancelled and the import reported failed). `job_request_boundary.PENDING_MOVES` is empty.
+  - On timeout, the job is read again after the cancel. A running job is given one heartbeat plus the child's
+    kill grace to stop. A job that ended other than `cancelled` hands back its real status. A stopped
+    running import warns that part of it may be written, and one still running names its job.
+  - A handler may also store a result over the row limit itself and return `{"result_ref": …}`: `job_outcome`
+    keeps that reference as it is (`job_handlers.split_result_ref`). `import.catalog` does, so a refresh dry run
+    of no tenant files its status and model under `platform` instead of dropping them.
+
 ## [1.962.0] - 2026-12-12
 
 ### Changed

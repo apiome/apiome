@@ -73,6 +73,7 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
 WORKER_MODULES: FrozenSet[str] = frozenset(
     {
+        "catalog_import_jobs",
         "import_source_pipeline",
         "spec_import_engine",
         "spec_import_jobs",
@@ -104,19 +105,12 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
     ),
 }
 
-#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. Most are
-#: the rest of the import family: synchronous catalog imports whose callers read the result from
-#: the same call; each becomes an ``import.*`` job kind in a later pull request of #7904. SDK git
-#: delivery builds the same package a publish does and moves as ``sdk.git_delivery`` with the
-#: delivery runs.
+#: ``(module, entry point)`` pairs that still run outside the queue, and what each is. The
+#: synchronous catalog imports (re-upload, refresh, connector sync, migration, OpenAPI upgrade,
+#: schema registry) left this list in JOB-1.13 (#7996): they submit an ``import.catalog`` job
+#: (:mod:`app.catalog_import_jobs`). SDK git delivery builds the same package a publish does and
+#: moves as ``sdk.git_delivery`` with the delivery runs.
 PENDING_MOVES: Dict[Tuple[str, str], str] = {
-    ("catalog_upload_reconcile", "run_adapter_import_job"): "catalog upload: re-import onto an existing item",
-    ("catalog_refresh", "run_adapter_import_job"): "catalog refresh: dry run of the refreshed document",
-    ("catalog_refresh_apply", "run_adapter_import_job"): "catalog refresh: apply the refreshed document",
-    ("catalog_connector_sync", "run_adapter_import_job"): "catalog connector sync: import one synced document",
-    ("catalog_migration_store", "run_adapter_import_job"): "catalog migration: import one migrated item",
-    ("openapi_version_import", "run_adapter_import_job"): "OpenAPI upgrade: import the upgraded document",
-    ("schema_registry_service", "run_adapter_import_job"): "schema registry: register a schema as a revision",
     ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
 }
 

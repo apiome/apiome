@@ -93,6 +93,15 @@ def test_a_missing_document_says_so(tmp_path, monkeypatch):
         job_submit.load_job_document({})
 
 
+def test_a_stored_result_that_is_not_json_says_so(tmp_path, monkeypatch):
+    """JOB-1.13 (#7996): a reference to bytes that are not JSON is not a result."""
+    store = FilesystemDocumentStore(path=str(tmp_path))
+    monkeypatch.setattr(job_submit, "_document_store", lambda: store)
+    not_json = job_submit.stash_job_document(_TENANT, b"\xff\xfe")
+    with pytest.raises(job_submit.JobDocumentMissingError):
+        job_submit.load_job_result(f"{_TENANT}/{not_json['sha256']}")
+
+
 def test_blocking_tool_runs_share_one_cap(monkeypatch):
     """#7548: ``run_tool_blocking`` builds a runner per call, so the cap must live outside it."""
     monkeypatch.setattr(toolchain_runner, "_blocking_slots", threading.BoundedSemaphore(2))
