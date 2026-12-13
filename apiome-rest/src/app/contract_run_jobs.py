@@ -389,6 +389,10 @@ def contract_run_handlers() -> List[JobHandler]:
 
     Returns:
         ``contract.run`` on a worker thread, at most :data:`MAX_RUNNING` per worker. A thread is
-        not stopped part-way: a cancel or a lost lease is honoured between chunks of cases.
+        not stopped part-way: a cancel is honoured between chunks of cases. The runner heartbeats
+        the 60 s lease from its own threads, so a long run keeps it; the lease is lost only when
+        those heartbeats fail for a whole lease (the database away). A thread handler is not told
+        of a lost lease, so the old holder runs on while the new attempt resumes from the recorded
+        cases; the runner discards the old holder's outcome.
     """
     return [JobHandler(CONTRACT_RUN, run_contract_run_job, max_running=MAX_RUNNING)]
