@@ -37,7 +37,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import threading
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -86,6 +85,7 @@ __all__ = [
     "CODE_RUN_PROJECT_DELETED",
     "RunCase",
     "RunPlan",
+    "RunCancelledError",
     "RunRefusedError",
     "build_policy",
     "check_cases",
@@ -94,7 +94,6 @@ __all__ = [
     "has_schema_cases",
     "overall_verdict",
     "resolve_target",
-    "run_jobs",
     "run_report",
     "select_cases",
     "spec_stamp",
@@ -112,6 +111,10 @@ CODE_RUN_INVALID = "contracts-run-invalid"
 CODE_RUN_PROJECT_DELETED = "contracts-run-project-deleted"
 
 Json = Dict[str, Any]
+
+
+class RunCancelledError(Exception):
+    """Someone cancelled a run's job while it was checking; it is closed as ``error``."""
 
 
 class RunRefusedError(Exception):
@@ -732,12 +735,17 @@ def execute_run(
     *,
     chunk_size: int = CHUNK_SIZE,
     clock: Callable[[], float] = time.monotonic,
+    recorded: Sequence[Mapping[str, Any]] = (),
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> None:
     """Check a run's cases chunk by chunk, record them, and close the run.
 
     Never raises: a failure closes the run as ``error`` with the reason. A live run whose target
     does not answer the first request ends the same way, with ``live.outcome: could-not-connect`` —
     it could not be run, which is not a failed verdict.
+
+    The worker runs it (:mod:`app.contract_run_jobs`); a small stored run may still run in the
+    request (:data:`app.job_request_boundary.REQUEST_ALLOWLIST`).
 
     Args:
         db: The database.
@@ -746,13 +754,21 @@ def execute_run(
         plan: What to check.
         chunk_size: Cases per chunk (progress is written after each).
         clock: A monotonic clock, for the duration.
+        recorded: Cases an earlier attempt already checked and recorded (``list_run_cases`` rows,
+            with ``position`` and ``entry``): they are not checked or recorded again, and their
+            entries count towards the verdict. This is how a retried job resumes.
+        should_stop: Asked between chunks; when it answers true the run is closed as ``error``
+            ("cancelled").
     """
     started = clock()
-    entries: List[Json] = []
+    done = {int(row["position"]) for row in recorded}
+    entries: List[Json] = [row["entry"] for row in sorted(recorded, key=lambda row: int(row["position"]))]
     workflows = plan.workflows or database_workflow_loader(db, tenant_id)
     try:
-        cases = list(plan.cases)
+        cases = [case for case in plan.cases if case.position not in done]
         for start in range(0, len(cases), max(1, chunk_size)):
+            if should_stop is not None and should_stop():
+                raise RunCancelledError("The run was cancelled before it finished.")
             rows = check_cases(plan, cases[start : start + chunk_size], workflows=workflows)
             record_run_cases(db, tenant_id, run_id, rows)
             entries.extend(row["entry"] for row in rows)
@@ -804,7 +820,11 @@ def execute_run(
 def _close_failed(db: Any, tenant_id: str, run_id: str, exc: Exception, duration_ms: int) -> None:
     """Close a run that could not finish as ``error``, saying why when the reason is the user's."""
     log.error("contract run %s failed", run_id, exc_info=exc)
-    message = str(exc) if isinstance(exc, (CheckError, ContractInvalidError)) else "The run failed unexpectedly."
+    message = (
+        str(exc)
+        if isinstance(exc, (CheckError, ContractInvalidError, RunCancelledError))
+        else "The run failed unexpectedly."
+    )
     try:
         fail_run(db, tenant_id, run_id, message, duration_ms=duration_ms)
     except Exception:  # noqa: BLE001 - the stale-run sweep closes it later
@@ -858,51 +878,3 @@ def run_report(contract: Mapping[str, Any], run: Mapping[str, Any], cases: Seque
     if run.get("live"):
         report["live"] = run["live"]
     return report
-
-
-# ---------------------------------------------------------------------------------------- jobs
-
-
-class RunJobs:
-    """The runs this process checks in the background (a large contract runs as a job).
-
-    Attributes:
-        limit: Runs at once in this process; the route refuses a job with ``503`` beyond it.
-    """
-
-    def __init__(self, limit: int = 4) -> None:
-        self.limit = limit
-        self._lock = threading.Lock()
-        self._active = 0
-
-    def try_reserve(self) -> bool:
-        """Take a slot for a job; ``False`` when every slot is taken."""
-        with self._lock:
-            if self._active >= self.limit:
-                return False
-            self._active += 1
-            return True
-
-    def release(self) -> None:
-        """Give a reserved slot back without starting a job."""
-        with self._lock:
-            self._active = max(0, self._active - 1)
-
-    def start(self, work: Callable[[], Any]) -> None:
-        """Run ``work`` on a daemon thread in a slot taken with :meth:`try_reserve`.
-
-        Args:
-            work: The run (:func:`execute_run` never raises).
-        """
-
-        def target() -> None:
-            try:
-                work()
-            finally:
-                self.release()
-
-        threading.Thread(target=target, name="contract-run", daemon=True).start()
-
-
-#: The process-wide registry the routes use.
-run_jobs = RunJobs()

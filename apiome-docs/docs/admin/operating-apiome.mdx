@@ -776,8 +776,11 @@ Apiome's background work — its scheduled jobs and the queues for deliveries, s
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
 the work. [Specification imports](#specification-imports), [catalog imports](#catalog-imports),
-[exports](#exports), [lint runs](#lint-runs) and [conversions and
-round-trips](#conversions-and-round-trips) run in the worker too: the API only queues them. RC10
+[exports](#exports), [lint runs](#lint-runs), [conversions and
+round-trips](#conversions-and-round-trips), large and live [contract
+runs](./background-jobs.mdx#how-a-contract-run-runs) and [pact commit
+statuses](./background-jobs.mdx#how-a-commit-status-is-sent) run in the worker too: the API only
+queues them. RC10
 moves all of it under one [job contract](./background-jobs.mdx) — one set of
 states, one claim, a lease that returns the work of a stopped process to the queue, and retries
 with back-off. The contract page lists [every scheduled job and worker

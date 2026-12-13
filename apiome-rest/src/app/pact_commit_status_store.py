@@ -8,15 +8,18 @@ V443), and sends them through :mod:`app.provider_status_adapter`.
 go: the pacticipant's ``repository_url`` is matched to a repository registered in the workspace,
 and the version number must be a commit SHA. A verdict that has nowhere to go is recorded as
 ``suppressed`` with the reason and never leaves the process. One that has is recorded as
-``queued``, then sent with the stored credential of that registration (the same vault lookup the
-GNC-2.2 provider checks use — :func:`app.provider_check_store._repository_token`), and its row
-moves to ``dispatched`` or ``failed``.
+``queued`` and handed to the worker as one ``pact.commit_status`` job
+(:mod:`app.pact_commit_status_jobs`, JOB-1.18, #8001): the request that caused it never waits on
+GitHub or GitLab (#7573). The worker sends it with the stored credential of that registration (the
+same vault lookup the GNC-2.2 provider checks use —
+:func:`app.provider_check_store._repository_token`) and its row moves to ``dispatched`` or
+``failed``; a provider that is down or rate-limiting is tried again with back-off first.
 
 **It never fails the write that caused it.** :func:`post_publish_statuses` and
 :func:`post_verification_statuses` run after the publish or the verification result has committed,
 catch everything, and log what they could not do: a provider having a bad minute must not turn a
 published pact into an error for the CI job that published it. The failure is on the status row,
-and :func:`retry_commit_status` sends it again.
+and :func:`retry_commit_status` queues it again.
 
 **Everything starts from the caller's tenant.** Pacticipants, repositories and statuses are read by
 ``tenant_id``; a status id from another tenant reads as not found.
@@ -79,10 +82,12 @@ __all__ = [
     "list_commit_statuses",
     "post_publish_statuses",
     "post_verification_statuses",
+    "read_status_row",
     "switched_off",
     "resolve_target",
     "retry_commit_status",
     "send_status",
+    "StatusSendDeferredError",
 ]
 
 #: How the adapter obtains an HTTP client. ``None`` uses the adapter's default; tests replace it.
@@ -127,6 +132,21 @@ class Resolution:
     repository_id: Optional[str] = None
     provider: Optional[str] = None
     repo_full_name: Optional[str] = None
+
+
+class StatusSendDeferredError(Exception):
+    """A send the provider turned away for now (unavailable, rate-limited): try again later.
+
+    Raised by :func:`send_status` only when the caller asked for it (``defer_retryable``); the row
+    is left ``queued`` so the ``pact.commit_status`` job can retry it with back-off.
+
+    Attributes:
+        error: The provider's refusal.
+    """
+
+    def __init__(self, error: StatusPublishError) -> None:
+        super().__init__(error.message)
+        self.error = error
 
 
 # ---------------------------------------------------------------------------------------------
@@ -546,17 +566,28 @@ def _finish(db: Any, row: Mapping[str, Any], **changes: Any) -> Dict[str, Any]:
     return dict(db._guarded_tx(work) or row)
 
 
-def send_status(db: Any, row: Mapping[str, Any], *, actor_id: Optional[str] = None) -> Dict[str, Any]:
-    """Send one ``queued`` status to its provider and record what happened. Never raises.
+def send_status(
+    db: Any, row: Mapping[str, Any], *, actor_id: Optional[str] = None, defer_retryable: bool = False
+) -> Dict[str, Any]:
+    """Send one ``queued`` status to its provider and record what happened.
+
+    Runs in the worker (:mod:`app.pact_commit_status_jobs`), never in a request.
 
     Args:
         db: The database.
         row: The recorded status row (from this module's reads).
         actor_id: The acting user, when a person triggered the send (a retry).
+        defer_retryable: When the provider refuses with a reason an unchanged retry could fix
+            (unavailable, rate-limited), leave the row ``queued`` and raise
+            :class:`StatusSendDeferredError` instead of recording ``failed``.
 
     Returns:
         The row after the send: ``dispatched``, ``failed``, or ``suppressed`` when no stored
-        credential covers the repository. A row that is not ``queued`` is returned unchanged.
+        credential covers the repository. A row that is not ``queued`` is returned unchanged, and so
+        is the row when something unexpected went wrong (logged; it stays ``queued``).
+
+    Raises:
+        StatusSendDeferredError: Only with ``defer_retryable``, for a refusal worth retrying.
     """
     from .provider_check_store import _repository_token
 
@@ -587,6 +618,8 @@ def send_status(db: Any, row: Mapping[str, Any], *, actor_id: Optional[str] = No
         try:
             published = adapter.publish(request)
         except StatusPublishError as exc:
+            if defer_retryable and exc.retryable:
+                raise StatusSendDeferredError(exc) from exc
             return _finish(
                 db,
                 row,
@@ -597,21 +630,47 @@ def send_status(db: Any, row: Mapping[str, Any], *, actor_id: Optional[str] = No
                 attempted=True,
             )
         return _finish(db, row, outcome=OUTCOME_DISPATCHED, http_status=published.status_code, attempted=True)
+    except StatusSendDeferredError:
+        raise
     except Exception:  # noqa: BLE001 - a status problem never fails the caller
         logger.exception("pact commit status: send failed for status %s", row.get("id"))
         return dict(row)
 
 
+def _queue_send(db: Any, row: Mapping[str, Any], *, actor_id: Optional[str] = None) -> None:
+    """Hand a ``queued`` row to the worker as a ``pact.commit_status`` job. Never raises.
+
+    Args:
+        db: The database the row was recorded on.
+        row: The recorded status row; anything but ``queued`` is left alone.
+        actor_id: The acting user, when a person asked for the send (a retry).
+    """
+    if row.get("outcome") != OUTCOME_QUEUED:
+        return
+    from .pact_commit_status_jobs import submit_status_send
+
+    try:
+        submit_status_send(row, actor_id=actor_id, db=db)
+    except Exception:  # noqa: BLE001 - a status problem never fails the caller
+        logger.exception("pact commit status: could not queue the send of status %s", row.get("id"))
+
+
 def _post(
     db: Any, tenant_id: str, intents_of: Callable[[Any], List[StatusIntent]], *, bidirectional: bool = False
 ) -> List[CommitStatusRecord]:
-    """Record, then send, the statuses ``intents_of`` plans. Never raises."""
+    """Record the statuses ``intents_of`` plans and queue the sendable ones. Never raises.
+
+    Nothing is sent here: each ``queued`` row becomes one ``pact.commit_status`` job, so the
+    publish or verification request answers without waiting on the git provider (#7573).
+    """
     try:
         rows = _record_all(db, intents_of, bidirectional=bidirectional)
     except Exception:  # noqa: BLE001 - a status problem never fails the publish
         logger.exception("pact commit status: failed to record statuses for tenant %s", tenant_id)
         return []
-    return [_record(send_status(db, row)) for row in rows]
+    for row in rows:
+        _queue_send(db, row)
+    return [_record(row) for row in rows]
 
 
 def post_publish_statuses(db: Any, tenant_id: str, base: str, outcome: PublishOutcome) -> List[CommitStatusRecord]:
@@ -624,7 +683,8 @@ def post_publish_statuses(db: Any, tenant_id: str, base: str, outcome: PublishOu
         outcome: What the publish stored.
 
     Returns:
-        The recorded statuses after sending; empty when nothing changed or recording failed (logged).
+        The recorded statuses (sendable ones ``queued`` for the worker); empty when nothing changed
+        or recording failed (logged).
     """
     if not any(published.created or published.replaced for published in outcome.pacts):
         return []
@@ -643,7 +703,8 @@ def post_verification_statuses(
         result: The stored result.
 
     Returns:
-        The recorded statuses after sending; empty when recording failed (logged).
+        The recorded statuses (sendable ones ``queued`` for the worker); empty when recording
+        failed (logged).
     """
     return _post(
         db,
@@ -745,14 +806,30 @@ def list_commit_statuses(
     return [_record(row) for row in items], next_cursor
 
 
+def read_status_row(db: Any, tenant_id: str, status_id: str) -> Optional[Dict[str, Any]]:
+    """One status row of the tenant, as :func:`send_status` reads it.
+
+    Args:
+        db: The database.
+        tenant_id: The status's tenant.
+        status_id: The status.
+
+    Returns:
+        The row, or ``None`` when the tenant has no such status.
+    """
+    query = _SELECT + " WHERE s.id = %s::uuid AND s.tenant_id = %s::uuid"
+    found = db._guarded_tx(lambda cursor: _one(cursor, query, (status_id, tenant_id)))
+    return dict(found) if found else None
+
+
 def retry_commit_status(
     db: Any, tenant_id: str, status_id: str, *, actor_id: Optional[str] = None
 ) -> CommitStatusRecord:
-    """Send a ``suppressed`` or ``failed`` status again.
+    """Queue a ``suppressed`` or ``failed`` status to be sent again.
 
     Where it can go is decided afresh, so a retry after registering the repository, linking the
-    account or fixing the repository URL sends the status; one whose cause is still there is
-    recorded with the same reason again.
+    account or fixing the repository URL queues the status for the worker; one whose cause is still
+    there is recorded with the same reason again. Nothing is sent in the caller's request.
 
     Args:
         db: The database.
@@ -761,7 +838,7 @@ def retry_commit_status(
         actor_id: The acting user; their linked account may authorize the send.
 
     Returns:
-        The status after the retry.
+        The status after the retry: ``queued`` (the worker sends it) or ``suppressed``.
 
     Raises:
         PactCommitStatusError: ``pact-status-not-found`` for an id of no status of this tenant
@@ -807,4 +884,5 @@ def retry_commit_status(
             CODE_STATUS_NOT_RETRYABLE,
             f"Only a suppressed or failed status can be retried; this one is {found.get('outcome')}.",
         )
-    return _record(send_status(db, found["row"], actor_id=actor_id))
+    _queue_send(db, found["row"], actor_id=actor_id)
+    return _record(found["row"])

@@ -107,7 +107,8 @@ dialog shows the same run as an `apiome contract test` command. It needs **Contr
 
 ### While a run is checking
 
-A large contract runs as a job. Its page shows **Checking 6 of 140 cases…** with a progress bar and
+A large contract, and every [live run](#run-live), is checked by a background worker. Its page shows
+**Checking 6 of 140 cases…** with a progress bar and
 reads the run again every two seconds; the cases and their findings appear when it ends. **Run
 again**, **Compare with the previous run** and **Download** wait for it.
 
@@ -324,10 +325,23 @@ Every field is optional; an empty body runs the contract as its policy says.
 | `message` | A note kept with the run, at most 1,000 characters. |
 | `live` | `{ "target": "staging", "allow_mutating": false }`: [run live](#run-live) against that verification target (its slug or id). |
 
-A contract of up to 100 enabled cases answers **201** with the finished run. A larger one starts as
-a **job**: it answers **202** with `state: running`, and `cases_done` counts the cases checked so far.
-Read the run again until `state` is `complete` (or `error`, with the reason). The `Location` header
-names the run either way.
+A contract of up to 100 enabled cases answers **201** with the finished run. A larger one, and every
+live run, is handed to a background worker (a `contract.run` job). The request waits briefly — send
+`Prefer: wait=10` to wait up to 10 seconds — and answers **201** if the run ended, else **202** with
+`state: running`, the run's `job_id` and a `Link` header to the job. `cases_done` counts the cases
+checked so far: read the run again until `state` is `complete` (or `error`, with the reason). The
+`Location` header names the run either way.
+
+To stop a run that is still checking, cancel its job:
+
+```bash
+curl -X POST "$APIOME_URL/v1/jobs/$JOB_ID/cancel" -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+A run that had not started yet ends in `error` at once; one that is checking stops before its next
+25 cases. Either way it says it was cancelled. A run checks the version it recorded when it started:
+if that draft changes before a queued run starts, the run ends in `error` and asks you to start it
+again.
 
 Starting a run needs the **Contracts: create** permission; API keys need `contracts:write`. A live
 run also needs **Verification evidence: create**.
@@ -425,4 +439,3 @@ rule (keep 200 runs, 180 days).*
 | 422 | `contracts-run-live-mutating-production` | `live.allow_mutating` against a `production` target. |
 | 422 | `contracts-run-live-auth` | The live target's credential cannot be opened. |
 | 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, and is not protobuf — and the run checks no [schema case](#schema-cases-in-a-run). |
-| 503 | `contracts-run-busy` | Too many large runs are checking on this server; retry after `Retry-After` seconds. |

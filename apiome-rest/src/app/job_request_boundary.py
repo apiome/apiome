@@ -94,6 +94,11 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
     "conversion_job": frozenset({"preview_conversion", "run_conversion"}),
     # Round-trip (JOB-1.16): emit, re-import, diff and reconcile one export.
     "export_roundtrip": frozenset({"run_export_roundtrip"}),
+    # Contract runs (JOB-1.18, #8001): check (or, live, send and check) every case of a saved
+    # contract's run and record it.
+    "contract_run_service": frozenset({"execute_run"}),
+    # Pact commit statuses (JOB-1.18): send one recorded status to GitHub / GitLab.
+    "pact_commit_status_store": frozenset({"send_status"}),
 }
 
 #: Modules that may name an entry point freely: each engine's own module and the job handlers.
@@ -119,6 +124,12 @@ WORKER_MODULES: FrozenSet[str] = frozenset(
         "conversion_job",
         "conversion_jobs",
         "export_roundtrip",
+        "contract_run_service",
+        "contract_run_jobs",
+        # The contract automation sweep (a scheduled job, so it already runs in the worker).
+        "contract_automation",
+        "pact_commit_status_store",
+        "pact_commit_status_jobs",
     }
 )
 
@@ -156,6 +167,22 @@ REQUEST_ALLOWLIST: Dict[Tuple[str, str], RequestBound] = {
             "very large revision is the case to move to lint.revision if it ever runs long."
         ),
     ),
+    ("contract_run_routes", "execute_run"): RequestBound(
+        what=(
+            "A small stored run of a saved contract (POST /v1/tenants/{tenant}/contracts/{slug}/runs): its "
+            "stored exchanges, traces and payloads checked against one version, in memory. The caller "
+            "waits on the verdict (CI gates on it). A live run, which sends requests, always goes to "
+            "contract.run."
+        ),
+        size=(
+            "At most contracts_run_inline_max_cases enabled cases (100 by default, 500 at most, checked "
+            "before the run is opened); a larger run is submitted as a contract.run job."
+        ),
+        time=(
+            "No network call: every case is checked against the stored version by the deterministic check "
+            "engine. Not separately time-limited; the case cap bounds it."
+        ),
+    ),
 }
 
 #: ``(module, entry point)`` pairs that still run outside the queue, and what each is. The
@@ -172,7 +199,8 @@ PENDING_MOVES: Dict[Tuple[str, str], str] = {
     ),
     ("sdk_git_delivery_pipeline", "build_release_distribution"): "SDK git delivery: build the package to commit",
     ("api_check_suite_evidence", "build_lint_report"): (
-        "API check suite: the lint component of a suite run; moves with the check-suite runs (JOB-1.18)"
+        "API check suite: the lint component of a suite run; moves when the check-suite runs move "
+        "(not part of JOB-1.18's first PR: contract runs and commit statuses)"
     ),
     ("lint_fix_routes", "guided_lint_openapi_spec"): (
         "lint fix: score the revision a fix plan just wrote, in the same call that wrote it"

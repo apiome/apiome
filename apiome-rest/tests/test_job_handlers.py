@@ -130,6 +130,8 @@ def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
         "convert.preview",
         "convert.commit",
         "convert.roundtrip",
+        "pact.commit_status",
+        "contract.run",
     }
     assert all(handler.lane for handler in registry if handler.name in scheduled)
 

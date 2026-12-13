@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.779.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.780.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -831,7 +831,7 @@ Check every enabled case of the contract's current revision against the version 
 
 **Live** — with `live: {target}` each HTTP and GraphQL case's stored request is sent to that verification target through its guarded client (SSRF policy, timeouts, the target's own credential) and the answer is checked against the version *and* compared with the stored response: the same status and every field the stored response has, with the same JSON type (`live.status.changed`, `live.field.missing`, `live.field.type`). Each case's entry has a `live` block with both responses. A request that changes data is refused unless `live.allow_mutating` is set and the target's policy allows it; gRPC calls, event messages and workflow traces are not sent. A case that is refused, not sent or not answered is `unchecked`. When the target does not answer the first request the run ends in state `error` with `live.outcome: could-not-connect`. A live run never counts as the contract's verdict for a version. It also requires `verification_evidence:create`.
 
-A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never change once finished. Requires `contracts:create`; API keys need `contracts:write`.
+A stored run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. A larger one, and every live run, is checked by a worker (job kind `contract.run`): the request waits briefly for it (`Prefer: wait=N`, else `APIOME_JOB_SUBMIT_WAIT_SECONDS`) and answers **201** if it ended, else **202** in state `running` with the run's `job_id` and a `Link` to the job. Read the run again for `cases_done` until it ends, or cancel it with `POST /v1/jobs/{job_id}/cancel` (the run then ends in `error`). Runs never change once finished. Requires `contracts:create`; API keys need `contracts:write`.
 
 Operation id: `start_contract_run_v1_tenants__tenant_slug__contracts__contract_slug__runs_post`
 
@@ -841,6 +841,7 @@ Operation id: `start_contract_run_v1_tenants__tenant_slug__contracts__contract_s
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `contract_slug` | path | string | yes | The contract's handle. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -855,12 +856,11 @@ Request body for run a contract.
 | Status | Description | Body |
 | --- | --- | --- |
 | 201 | Successful response for run a contract. | `application/json` [`ContractRunOut`](#schema-contractrunout) |
-| 202 | The run started as a job (state `running`). | `application/json` [`ContractRunOut`](#schema-contractrunout) |
+| 202 | The run was handed to a worker (state `running`, with its `job_id`). | `application/json` [`ContractRunOut`](#schema-contractrunout) |
 | 400 | The live target cannot be used: it is turned off, or its URL fails its network policy. | — |
 | 404 | No such contract, the version does not exist, or `target-not-found` for `live.target`. | — |
 | 409 | `contracts-run-project-deleted`: the contract's project is deleted. | — |
 | 422 | `contracts-run-invalid`, or the version declares no operations. For a live run: `contracts-run-live-protocol` (the target speaks gRPC or Connect), `contracts-run-live-mutating-production` (`allow_mutating` against a production target) or `contracts-run-live-auth` (the target's credential cannot be opened). | — |
-| 503 | `contracts-run-busy`: too many large runs on this server; retry shortly. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run_number}` {#read-contract-run-v1-tenants-tenant-slug-contracts-contract-slug-runs-run-number-get}
 
@@ -1275,6 +1275,7 @@ One run of a contract.
 | `gate_referenced_at` | string (date-time) or null | no | Gate Referenced At timestamp (ISO 8601). |
 | `policy_target` | string or null | no | The policy target the run answers for: `latest-published`, `pinned:<version>`, or `version:<id>` (an `every-version` contract, a draft, or a `version` override). A verdict that differs from the previous run's for the same target raises `contract.verdict.changed`. |
 | `live` | `ContractRunLiveOut` or null | no | Set for a live run: where its requests were sent. A live run is in the history and never the contract's verdict for a version (status, badge, gates, `contract.verdict.changed`); its `policy_target` is `null`. |
+| `job_id` | string or null | no | Only when a worker checked (or is checking) this run: its `contract.run` job. Read the run for its progress; `POST /v1/jobs/{job_id}/cancel` stops it (it then ends in `error`). |
 
 ### `ContractRunPage` {#schema-contractrunpage}
 

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.779.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.780.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -277,9 +277,9 @@ Operation id: `get_pact_commit_statuses_v1_tenants__tenant_slug__pact_commit_sta
 
 ## `POST /v1/tenants/{tenant_slug}/pact-commit-statuses/{status_id}/retry` {#retry-pact-commit-status-v1-tenants-tenant-slug-pact-commit-statuses-status-id-retry-post}
 
-**Send a pact commit status again**
+**Queue a pact commit status to be sent again**
 
-Send a `suppressed` or `failed` commit status again. Where it can go is decided afresh, so a retry after registering the repository, linking the account or fixing the pacticipant's repository URL sends it; one whose cause remains comes back with the same `reason_code`.
+Send a `suppressed` or `failed` commit status again. Where it can go is decided afresh, so a retry after registering the repository, linking the account or fixing the pacticipant's repository URL answers with the status `queued`: a worker sends it (job kind `pact.commit_status`), retrying with back-off while the git provider is unavailable, and the status then reads `dispatched` or `failed`. One whose cause remains comes back with the same `reason_code`.
 
 Requires `pacts:edit`.
 
@@ -298,7 +298,7 @@ Operation id: `retry_pact_commit_status_v1_tenants__tenant_slug__pact_commit_sta
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for send a pact commit status again. | `application/json` [`CommitStatusRecord`](#schema-commitstatusrecord) |
+| 200 | Successful response for queue a pact commit status to be sent again. | `application/json` [`CommitStatusRecord`](#schema-commitstatusrecord) |
 | 404 | `pact-status-not-found`: no such status in this workspace. | — |
 | 409 | `pact-status-not-retryable`: the status was accepted or is being sent. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |

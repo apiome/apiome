@@ -31,7 +31,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import contract_run_routes
+from app import contract_run_jobs, contract_run_routes
 from app.config import settings
 from app.contract_run_live import LivePlan
 from app.main import app
@@ -69,19 +69,6 @@ WALLET = {
     "request": {"method": "POST", "path": "/wallet/top-ups"},
     "response": {"status": 201},
 }
-
-
-class _HeldJobs:
-    """Starts nothing, so a run started as a job stays ``running`` while the answers are recorded."""
-
-    def try_reserve(self) -> bool:
-        return True
-
-    def release(self) -> None:
-        pass
-
-    def start(self, work: Any) -> None:
-        del work
 
 
 def _answer(response: Any) -> Dict[str, Any]:
@@ -177,7 +164,8 @@ def test_record_or_compare_runs_ui_answers(renv: Dict[str, Any], monkeypatch: py
     answers["run-start"] = _ran(renv, "mobile-checkout", version="2.0.0")
     with monkeypatch.context() as held:
         held.setattr(settings, "contracts_run_inline_max_cases", 1)
-        held.setattr(contract_run_routes, "run_jobs", _HeldJobs())
+        # No worker claims the ``contract.run`` job, so the run stays ``running`` (JOB-1.18).
+        held.setattr(contract_run_jobs, "_run_inline", False)
         answers["run-job"] = _ran(renv, "big-checkout")
 
     # The Runs page: every run, filtered, and two pages.
@@ -208,6 +196,15 @@ def test_record_or_compare_runs_ui_answers(renv: Dict[str, Any], monkeypatch: py
     # Live runs (SCT-8.4), recorded last so the answers above stay as they were: a live run of a
     # contract, one whose target never answers, and the contract's runs with the live ones among them.
     monkeypatch.setattr(contract_run_routes, "_live_plan", _live_plan)
+    monkeypatch.setattr(
+        contract_run_jobs,
+        "build_live_plan",
+        lambda tenant_id, target, *, allow_mutating, spec: LivePlan(
+            target=target,
+            allow_mutating=allow_mutating,
+            client=httpx.Client(transport=httpx.MockTransport(_live_target)),
+        ),
+    )
     answers["run-live-start"] = _ran(renv, "mobile-checkout", version="1.0.0", live={"target": "staging"})
     live_number = answers["run-live-start"]["body"]["number"]
     answers["run-live"] = _answer(client.get(f"{base}/mobile-checkout/runs/{live_number}"))

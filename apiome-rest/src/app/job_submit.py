@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import uuid
 from typing import Any, BinaryIO, Dict, Mapping, Optional, Union
 
@@ -41,6 +42,7 @@ __all__ = [
     "stash_job_document",
     "stash_job_result",
     "submit_job",
+    "wait_for_job_blocking",
 ]
 
 #: Media type of a result stored in object storage.
@@ -131,6 +133,35 @@ def get_job(job_id: str) -> Optional[Job]:
         The job, or ``None`` when there is none (never queued, or pruned after it finished).
     """
     return job_queue().get(job_id)
+
+
+#: Pauses between reads of the job row while a blocking caller waits: quick at first, then 0.5 s.
+_WAIT_STEPS = (0.05, 0.1, 0.2, 0.3, 0.5)
+
+
+def wait_for_job_blocking(job_id: str, seconds: float) -> Optional[Job]:
+    """Read the job until it is finished or ``seconds`` have passed (for a synchronous route).
+
+    Args:
+        job_id: The job.
+        seconds: Longest wait; ``0`` reads the job once.
+
+    Returns:
+        The job as last read, or ``None`` when there is no such job.
+    """
+    from .job_contract import TERMINAL_STATES
+
+    deadline = time.monotonic() + max(0.0, float(seconds))
+    step = 0
+    while True:
+        job = get_job(job_id)
+        if job is None or job.state in TERMINAL_STATES:
+            return job
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return job
+        time.sleep(min(_WAIT_STEPS[min(step, len(_WAIT_STEPS) - 1)], remaining))
+        step += 1
 
 
 def cancel_job(job_id: str) -> Optional[Job]:

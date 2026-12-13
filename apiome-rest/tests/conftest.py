@@ -419,13 +419,25 @@ def _inline_import_jobs(monkeypatch):
     * ``lint_jobs._run_inline`` is on, so a submitted ``lint.revision`` job is claimed and run
       before the lint route answers (JOB-1.15);
     * ``conversion_jobs._run_inline`` is on, so a ``convert.*`` job (JOB-1.16) is claimed and run
-      by its handler as it is submitted, and the route answers with its result.
+      by its handler as it is submitted, and the route answers with its result;
+    * ``pact_commit_status_jobs._run_inline`` is on, so a ``pact.commit_status`` send (JOB-1.18)
+      is claimed and run as its last attempt when it is submitted, on the caller's database handle;
+    * ``contract_run_jobs._run_inline`` is on, so a ``contract.run`` job (JOB-1.18) is claimed and
+      checked as it is submitted, and the run route answers ``202`` with the run already finished.
 
     A test of the real submit path turns ``_run_inline`` off (or restores ``_after_submit`` to
     ``_leave_to_worker``) and claims from ``job_submit.job_queue()``.
     """
     try:
-        from app import catalog_import_jobs, conversion_jobs, export_job_engine, job_submit, lint_jobs
+        from app import (
+            catalog_import_jobs,
+            contract_run_jobs,
+            conversion_jobs,
+            export_job_engine,
+            job_submit,
+            lint_jobs,
+            pact_commit_status_jobs,
+        )
         from app import spec_import_engine as engine
         from app.document_store import DocumentNotFound
         from app.job_queue_memory import InMemoryJobQueue
@@ -472,6 +484,8 @@ def _inline_import_jobs(monkeypatch):
 
     monkeypatch.setattr(export_job_engine, "_after_submit", _run_export_inline)
     monkeypatch.setattr(conversion_jobs, "_run_inline", True)
+    monkeypatch.setattr(pact_commit_status_jobs, "_run_inline", True)
+    monkeypatch.setattr(contract_run_jobs, "_run_inline", True)
     yield
     job_submit.set_job_queue(None)
 
