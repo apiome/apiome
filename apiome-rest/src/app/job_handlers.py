@@ -440,13 +440,17 @@ def default_registry() -> HandlerRegistry:
     synchronous catalog imports (:mod:`app.catalog_import_jobs`, JOB-1.13, #7996) and SDK package
     publish (:mod:`app.sdk_publish_jobs`, JOB-1.17, #8000), export (:mod:`app.export_jobs`,
     JOB-1.14, #7997), whole-document lint (:mod:`app.lint_jobs`, JOB-1.15, #7998) and conversion
-    and round-trip (:mod:`app.conversion_jobs`, JOB-1.16, #7999); SDK regeneration is the scheduled
+    and round-trip (:mod:`app.conversion_jobs`, JOB-1.16, #7999), and contract runs and pact
+    commit-status sends (:mod:`app.contract_run_jobs`, :mod:`app.pact_commit_status_jobs`, JOB-1.18,
+    #8001); SDK regeneration is the scheduled
     ``sweep.sdk_regen``. The rest register here as each engine moves.
     """
     from .catalog_import_jobs import catalog_import_handlers
+    from .contract_run_jobs import contract_run_handlers
     from .conversion_jobs import conversion_handlers
     from .export_jobs import export_handlers
     from .lint_jobs import lint_handlers
+    from .pact_commit_status_jobs import commit_status_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .sdk_publish_jobs import publish_handlers
     from .spec_import_jobs import import_handlers
@@ -460,5 +464,7 @@ def default_registry() -> HandlerRegistry:
             *export_handlers(),
             *lint_handlers(),
             *conversion_handlers(),
+            *commit_status_handlers(),
+            *contract_run_handlers(),
         ]
     )

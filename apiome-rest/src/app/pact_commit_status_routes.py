@@ -123,11 +123,13 @@ def get_pact_commit_statuses(
 @router.post(
     "/{tenant_slug}/pact-commit-statuses/{status_id}/retry",
     response_model=CommitStatusRecord,
-    summary="Send a pact commit status again",
+    summary="Queue a pact commit status to be sent again",
     description=(
         "Send a `suppressed` or `failed` commit status again. Where it can go is decided afresh, so "
         "a retry after registering the repository, linking the account or fixing the pacticipant's "
-        "repository URL sends it; one whose cause remains comes back with the same `reason_code`.\n\n"
+        "repository URL answers with the status `queued`: a worker sends it (job kind `pact.commit_status`), "
+        "retrying with back-off while the git provider is unavailable, and the status then reads "
+        "`dispatched` or `failed`. One whose cause remains comes back with the same `reason_code`.\n\n"
         "Requires `pacts:edit`."
     ),
     responses={
@@ -149,7 +151,7 @@ def retry_pact_commit_status(
         auth_data: The authenticated principal.
 
     Returns:
-        The status after the retry.
+        The status after the retry (``queued`` for the worker, or ``suppressed``).
 
     Raises:
         HTTPException: 404 for an unknown status; 409 for one that cannot be retried; 403 without

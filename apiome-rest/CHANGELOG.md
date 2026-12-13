@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.967.0] - 2026-12-13
+
+### Changed
+- **Contract runs and pact commit statuses run in the worker (JOB-1.18, #8001).** OpenAPI 1.780.0.
+  - `POST /v1/tenants/{tenant}/contracts/{slug}/runs`: a live run, or one over `contracts_run_inline_max_cases`
+    cases, submits a `contract.run` job (`app.contract_run_jobs`) instead of running on an API thread (`RunJobs`,
+    removed with its `503 contracts-run-busy`). It waits by `Prefer: wait=N` and answers `201` when the run ended,
+    else `202` with the new `job_id` field and a `Link` to the job. The worker pins the recorded version, resumes a
+    part-way run without re-checking a recorded case, and stops between chunks on cancel; a queued run cancelled
+    through `/v1/jobs` ends `error`. A small stored run is still checked in the request (allowlisted).
+  - Pact commit statuses are recorded `queued` and sent by a `pact.commit_status` job
+    (`app.pact_commit_status_jobs`), five attempts with back-off from 30 s on a retryable provider refusal; the retry
+    route queues instead of sending. Closes #7573.
+
 ## [1.966.0] - 2026-12-12
 
 ### Changed

@@ -98,6 +98,16 @@ A status that was never attempted has the outcome `suppressed`. One that the pro
 could not take has the outcome `failed`. A problem with a status never fails the publish or the
 verification that caused it.
 
+## When a status is sent
+
+The publish or the verification records each status and answers straight away; it never waits on
+GitHub or GitLab. A status that can be sent has the outcome `queued` until a background worker
+sends it, usually within seconds, and it then reads `dispatched` or `failed`. When the provider is
+down or rate-limiting (`check-provider-unavailable`), the worker tries again with a growing pause
+— 30 seconds, then doubling, five attempts in all — before it records `failed`. Operators find
+these sends as jobs of kind `pact.commit_status` (see
+[Background jobs](../../admin/background-jobs.mdx#how-a-commit-status-is-sent)).
+
 ## List and retry statuses
 
 List what was posted, newest first. Filter by `pacticipant`, `version` or `outcome`. You need
@@ -139,8 +149,10 @@ curl -X POST https://api.apiome.dev/v1/tenants/acme/pact-commit-statuses/6f1c…
   -H "X-API-Key: sk_live_…"
 ```
 
-A retry checks again where the status can go, so it is sent once the repository is registered or
-the account is linked. A status that was already accepted returns `409 pact-status-not-retryable`.
+A retry checks again where the status can go. Once the repository is registered or the account is
+linked, it answers with the status `queued` and the worker sends it; list the statuses again to see
+it `dispatched`. A status that was already accepted, or is still `queued`, returns
+`409 pact-status-not-retryable`.
 Both endpoints read only your workspace's statuses. These endpoints take a **Full access** key; the
 Pact key presets cover the broker routes only. Every field is in the
 [REST reference](../../reference/rest/pacticipants.md).

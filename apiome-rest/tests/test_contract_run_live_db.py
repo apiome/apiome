@@ -23,7 +23,7 @@ import httpx
 import psycopg2
 import pytest
 
-from app import contract_run_routes
+from app import contract_run_jobs, contract_run_routes
 from app.contract_run_live import LivePlan
 from app.contract_run_store import pair_already_run, prune_contract_runs
 from app.verification_target import ResolvedTarget, TargetAuthReference, TargetValidationError, VerificationPolicy
@@ -81,6 +81,14 @@ def live(env: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]
             raise contract_run_routes.HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
 
     monkeypatch.setattr(contract_run_routes, "_live_plan", guarded)
+
+    def rebuilt(tenant_id: str, target: Any, *, allow_mutating: bool, spec: Any) -> LivePlan:
+        # The worker opens the plan again from the resolved target (JOB-1.18): same mock transport.
+        return LivePlan(
+            target=target, allow_mutating=allow_mutating, client=httpx.Client(transport=httpx.MockTransport(handle))
+        )
+
+    monkeypatch.setattr(contract_run_jobs, "build_live_plan", rebuilt)
     return state
 
 

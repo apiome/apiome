@@ -46,7 +46,7 @@ from .contract_automation import policy_target_key
 from .contract_check_report import negotiate_format, render_report
 from .contract_check_service import CheckError
 from .contract_model import ContractInvalidError, pinned_version
-from .contract_redaction import build_redactor
+from .contract_run_jobs import build_live_plan, contract_run_payload, submit_contract_run
 from .contract_run_live import LivePlan, LiveRefusedError, live_out, refuse_live
 from .contract_run_service import (
     RunPlan,
@@ -55,12 +55,12 @@ from .contract_run_service import (
     execute_run,
     has_schema_cases,
     resolve_target,
-    run_jobs,
     run_report,
     select_cases,
 )
 from .contract_run_store import (
     RunNotFoundError,
+    fail_run,
     latest_runs_by_version,
     list_run_cases,
     list_runs,
@@ -73,16 +73,16 @@ from .contract_run_store import (
 )
 from .contract_runner import AuthResolutionError
 from .contract_schedule import ContractScheduleError, delete_schedule, put_schedule, read_schedule, schedule_out
-from .contract_service import resolve_project_id, version_mock_settings
+from .contract_service import resolve_project_id
 from .contract_settings_service import workspace_ignore_rules
 from .contract_store import ContractNotFoundError, list_cases, read_contract, read_revision
 from .contracts_audit import record_contract_audit
 from .database import db
 from .gate_report_emit import GATE_FORMAT_JSON
-from .intake_scrub_policy import load_tenant_scrub_policy
+from .job_api import job_location, prefer_header, submit_wait_seconds
+from .job_submit import wait_for_job_blocking
 from .permissions import Action, Resource, enforce_permission
 from .revision_deprecation import is_uuid_string
-from .target_credentials import target_auth_headers
 from .verification_target import CODE_NOT_FOUND as CODE_TARGET_NOT_FOUND
 from .verification_target import TargetValidationError
 from .verification_target_store import actor_from_auth as target_actor_from_auth
@@ -98,8 +98,6 @@ workspace_router = APIRouter(prefix="/v1/tenants", tags=["contracts"])
 MAX_RUNS_PAGE = 100
 DEFAULT_RUNS_PAGE = 50
 
-#: ``contracts-run-busy``: this server is already running as many large runs as it may.
-CODE_RUN_BUSY = "contracts-run-busy"
 #: ``contracts-schedule-not-found``: the contract has no schedule (SCT-3.4).
 CODE_SCHEDULE_NOT_FOUND = "contracts-schedule-not-found"
 #: ``contracts-run-live-auth``: the live target's credential could not be opened (SCT-8.4).
@@ -243,6 +241,13 @@ class ContractRunOut(BaseModel):
             "Set for a live run: where its requests were sent. A live run is in the history and never the "
             "contract's verdict for a version (status, badge, gates, `contract.verdict.changed`); its "
             "`policy_target` is `null`."
+        ),
+    )
+    job_id: Optional[str] = Field(
+        default=None,
+        description=(
+            "Only when a worker checked (or is checking) this run: its `contract.run` job. Read the run for its "
+            "progress; `POST /v1/jobs/{job_id}/cancel` stops it (it then ends in `error`)."
         ),
     )
 
@@ -610,7 +615,7 @@ def _live_plan(
     try:
         target = resolve_live_target(tenant_id, live.target, actor=target_actor_from_auth(auth_data, user_id))
         refuse_live(target, allow_mutating=live.allow_mutating)
-        auth_headers = target_auth_headers(tenant_id, target.auth)
+        return build_live_plan(tenant_id, target, allow_mutating=live.allow_mutating, spec=spec)
     except TargetValidationError as exc:
         raise HTTPException(
             status_code=404 if exc.code == CODE_TARGET_NOT_FOUND else 400,
@@ -622,13 +627,6 @@ def _live_plan(
         raise HTTPException(
             status_code=422, detail={"code": CODE_LIVE_AUTH, "message": str(exc), "location": "live.target"}
         ) from exc
-    revision_id = str(spec.coordinates.get("revisionId") or "")
-    redact = build_redactor(
-        document=spec.document,
-        mock_settings=version_mock_settings(db.execute_query, tenant_id, revision_id) if revision_id else None,
-        entropy_detection=bool(load_tenant_scrub_policy(tenant_id).entropy_detection),
-    )
-    return LivePlan(target=target, auth_headers=auth_headers, allow_mutating=live.allow_mutating, redact=redact)
 
 
 @router.post(
@@ -650,13 +648,20 @@ def _live_plan(
         "`unchecked`. When the target does not answer the first request the run ends in state `error` with "
         "`live.outcome: could-not-connect`. A live run never counts as the contract's verdict for a version. It "
         "also requires `verification_evidence:create`.\n\n"
-        "A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. "
-        "A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never "
-        "change once finished. Requires `contracts:create`; API keys need `contracts:write`."
+        "A stored run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** "
+        "finished. A larger one, and every live run, is checked by a worker (job kind `contract.run`): the "
+        "request waits briefly for it (`Prefer: wait=N`, else `APIOME_JOB_SUBMIT_WAIT_SECONDS`) and answers **201** "
+        "if it ended, else **202** in state `running` with the run's `job_id` and a `Link` to the job. Read the "
+        "run again for `cases_done` until it ends, or cancel it with `POST /v1/jobs/{job_id}/cancel` (the run then "
+        "ends in `error`). Runs never change once finished. Requires `contracts:create`; API keys need "
+        "`contracts:write`."
     ),
     response_model=ContractRunOut,
     responses={
-        202: {"description": "The run started as a job (state `running`).", "model": ContractRunOut},
+        202: {
+            "description": "The run was handed to a worker (state `running`, with its `job_id`).",
+            "model": ContractRunOut,
+        },
         400: {"description": "The live target cannot be used: it is turned off, or its URL fails its network policy."},
         404: {"description": "No such contract, the version does not exist, or `target-not-found` for `live.target`."},
         409: {"description": "`contracts-run-project-deleted`: the contract's project is deleted."},
@@ -668,7 +673,6 @@ def _live_plan(
                 "`contracts-run-live-auth` (the target's credential cannot be opened)."
             )
         },
-        503: {"description": "`contracts-run-busy`: too many large runs on this server; retry shortly."},
     },
 )
 def start_contract_run(
@@ -676,22 +680,24 @@ def start_contract_run(
     response: Response,
     contract_slug: str = _SLUG_PATH,
     body: ContractRunBody = Body(default_factory=ContractRunBody),
+    prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
     """Start a run of a contract.
 
     Args:
         tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
-        response: The response (status ``202`` for a job, ``Location`` of the run).
+        response: The response (status ``202`` for a run still checking, ``Location`` of the run).
         contract_slug: The handle.
         body: The run's overrides.
+        prefer: The ``Prefer`` header: how long to wait for a worker-checked run (job API, #7905).
         auth_data: The authenticated principal.
 
     Returns:
         The run.
 
     Raises:
-        HTTPException: 400, 404, 409, 422 or 503.
+        HTTPException: 400, 404, 409 or 422.
     """
     user_id = enforce_permission(db, auth_data, Resource.CONTRACTS, Action.CREATE)
     if body.live is not None:
@@ -718,41 +724,28 @@ def start_contract_run(
     plan = RunPlan(
         spec=spec, target=target, policy=policy, policy_out=policy_out, cases=tuple(cases), disabled=disabled, live=live
     )
-    as_job = len(cases) > settings.contracts_run_inline_max_cases
-    if as_job and not run_jobs.try_reserve():
-        raise HTTPException(
-            status_code=503,
-            detail={
-                "code": CODE_RUN_BUSY,
-                "message": "Too many large runs are checking on this server; retry shortly.",
-            },
-            headers={"Retry-After": "30"},
-        )
-    try:
-        run = start_run(
-            db,
-            tenant_id,
-            contract["id"],
-            revision={"id": revision["id"], "number": revision["number"]},
-            target=target,
-            policy=policy_out,
-            case_count=len(cases),
-            disabled=disabled,
-            trigger=body.trigger,
-            actor=actor_from_auth(auth_data, user_id),
-            message=body.message,
-            # A live run answers for a deployment, not for a policy target: it raises no verdict change.
-            policy_target=None
-            if live is not None
-            else policy_target_key(
-                contract["version_policy"], target.get("version_id"), follows_policy=body.version is None
-            ),
-            live=live_out(live.target, allow_mutating=live.allow_mutating) if live is not None else None,
-        )
-    except Exception:
-        if as_job:
-            run_jobs.release()
-        raise
+    # A live run sends requests to a target and a large run checks many cases: the worker does both.
+    as_job = live is not None or len(cases) > settings.contracts_run_inline_max_cases
+    run = start_run(
+        db,
+        tenant_id,
+        contract["id"],
+        revision={"id": revision["id"], "number": revision["number"]},
+        target=target,
+        policy=policy_out,
+        case_count=len(cases),
+        disabled=disabled,
+        trigger=body.trigger,
+        actor=actor_from_auth(auth_data, user_id),
+        message=body.message,
+        # A live run answers for a deployment, not for a policy target: it raises no verdict change.
+        policy_target=None
+        if live is not None
+        else policy_target_key(
+            contract["version_policy"], target.get("version_id"), follows_policy=body.version is None
+        ),
+        live=live_out(live.target, allow_mutating=live.allow_mutating) if live is not None else None,
+    )
     record_contract_audit(
         db,
         auth_data,
@@ -775,9 +768,28 @@ def start_contract_run(
     )
     response.headers["Location"] = f"/v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run['number']}"
     if as_job:
-        run_jobs.start(lambda: execute_run(db, tenant_id, run["id"], plan))
-        response.status_code = 202
-        return run
+        try:
+            job = submit_contract_run(
+                contract_run_payload(
+                    tenant_id=tenant_id,
+                    contract_id=contract["id"],
+                    run=run,
+                    cases=body.cases,
+                    today=plan.today,
+                    live=live,
+                ),
+                db=db,
+            )
+        except Exception:
+            # Never leave an opened run ``running`` with no job to finish it.
+            fail_run(db, tenant_id, run["id"], "The run could not be queued; start it again.")
+            raise
+        response.headers["Link"] = f'<{job_location(job.id)}>; rel="job"'
+        wait_for_job_blocking(job.id, submit_wait_seconds(prefer))
+        current = read_run(db.execute_query, tenant_id, contract["id"], run["number"])
+        if current.get("state") == "running":
+            response.status_code = 202
+        return {**current, "job_id": job.id}
     execute_run(db, tenant_id, run["id"], plan)
     return read_run(db.execute_query, tenant_id, contract["id"], run["number"])
 

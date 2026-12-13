@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.779.0",
+    "version": "1.780.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -1885,8 +1885,8 @@
         "tags": [
           "pacticipants"
         ],
-        "summary": "Send a pact commit status again",
-        "description": "Send a `suppressed` or `failed` commit status again. Where it can go is decided afresh, so a retry after registering the repository, linking the account or fixing the pacticipant's repository URL sends it; one whose cause remains comes back with the same `reason_code`.\n\nRequires `pacts:edit`.",
+        "summary": "Queue a pact commit status to be sent again",
+        "description": "Send a `suppressed` or `failed` commit status again. Where it can go is decided afresh, so a retry after registering the repository, linking the account or fixing the pacticipant's repository URL answers with the status `queued`: a worker sends it (job kind `pact.commit_status`), retrying with back-off while the git provider is unavailable, and the status then reads `dispatched` or `failed`. One whose cause remains comes back with the same `reason_code`.\n\nRequires `pacts:edit`.",
         "operationId": "retry_pact_commit_status_v1_tenants__tenant_slug__pact_commit_statuses__status_id__retry_post",
         "parameters": [
           {
@@ -1919,11 +1919,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Sendapactcommitstatusagainauthorization schema."
+                  "description": "Queueapactcommitstatustobesentagainauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Sendapactcommitstatusagainauthorization schema."
+                  "description": "Queueapactcommitstatustobesentagainauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -1939,11 +1939,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Sendapactcommitstatusagain Xapikey schema."
+                  "description": "Queueapactcommitstatustobesentagain Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Sendapactcommitstatusagain Xapikey schema."
+                  "description": "Queueapactcommitstatustobesentagain Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -1954,12 +1954,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response for send a pact commit status again.",
+            "description": "Successful response for queue a pact commit status to be sent again.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CommitStatusRecord",
-                  "description": "Response payload for sendapactcommitstatusagainresponse200."
+                  "description": "Response payload for queueapactcommitstatustobesentagainresponse200."
                 }
               }
             }
@@ -1976,7 +1976,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for sendapactcommitstatusagainresponse422."
+                  "description": "Response payload for queueapactcommitstatustobesentagainresponse422."
                 }
               }
             }
@@ -43389,7 +43389,7 @@
           "contracts"
         ],
         "summary": "Run a contract",
-        "description": "Check every enabled case of the contract's current revision against the version its policy names \u2014 or `version` \u2014 and store the run: the revision, the version and the spec's content stamp, the verdict, the counts and each case's findings. `profile` overrides the contract's for this run; `cases` checks only the cases named (ids or names); disabled cases are counted, not checked.\n\n**Live** \u2014 with `live: {target}` each HTTP and GraphQL case's stored request is sent to that verification target through its guarded client (SSRF policy, timeouts, the target's own credential) and the answer is checked against the version *and* compared with the stored response: the same status and every field the stored response has, with the same JSON type (`live.status.changed`, `live.field.missing`, `live.field.type`). Each case's entry has a `live` block with both responses. A request that changes data is refused unless `live.allow_mutating` is set and the target's policy allows it; gRPC calls, event messages and workflow traces are not sent. A case that is refused, not sent or not answered is `unchecked`. When the target does not answer the first request the run ends in state `error` with `live.outcome: could-not-connect`. A live run never counts as the contract's verdict for a version. It also requires `verification_evidence:create`.\n\nA run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never change once finished. Requires `contracts:create`; API keys need `contracts:write`.",
+        "description": "Check every enabled case of the contract's current revision against the version its policy names \u2014 or `version` \u2014 and store the run: the revision, the version and the spec's content stamp, the verdict, the counts and each case's findings. `profile` overrides the contract's for this run; `cases` checks only the cases named (ids or names); disabled cases are counted, not checked.\n\n**Live** \u2014 with `live: {target}` each HTTP and GraphQL case's stored request is sent to that verification target through its guarded client (SSRF policy, timeouts, the target's own credential) and the answer is checked against the version *and* compared with the stored response: the same status and every field the stored response has, with the same JSON type (`live.status.changed`, `live.field.missing`, `live.field.type`). Each case's entry has a `live` block with both responses. A request that changes data is refused unless `live.allow_mutating` is set and the target's policy allows it; gRPC calls, event messages and workflow traces are not sent. A case that is refused, not sent or not answered is `unchecked`. When the target does not answer the first request the run ends in state `error` with `live.outcome: could-not-connect`. A live run never counts as the contract's verdict for a version. It also requires `verification_evidence:create`.\n\nA stored run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. A larger one, and every live run, is checked by a worker (job kind `contract.run`): the request waits briefly for it (`Prefer: wait=N`, else `APIOME_JOB_SUBMIT_WAIT_SECONDS`) and answers **201** if it ended, else **202** in state `running` with the run's `job_id` and a `Link` to the job. Read the run again for `cases_done` until it ends, or cancel it with `POST /v1/jobs/{job_id}/cancel` (the run then ends in `error`). Runs never change once finished. Requires `contracts:create`; API keys need `contracts:write`.",
         "operationId": "start_contract_run_v1_tenants__tenant_slug__contracts__contract_slug__runs_post",
         "parameters": [
           {
@@ -43416,6 +43416,26 @@
               "title": "Contract Slug"
             },
             "description": "The contract's handle."
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Runacontract Prefer schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Runacontract Prefer schema."
+                }
+              ],
+              "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).",
+              "title": "Prefer"
+            },
+            "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default)."
           },
           {
             "name": "authorization",
@@ -43482,7 +43502,7 @@
             }
           },
           "202": {
-            "description": "The run started as a job (state `running`).",
+            "description": "The run was handed to a worker (state `running`, with its `job_id`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -43503,9 +43523,6 @@
           },
           "422": {
             "description": "`contracts-run-invalid`, or the version declares no operations. For a live run: `contracts-run-live-protocol` (the target speaks gRPC or Connect), `contracts-run-live-mutating-production` (`allow_mutating` against a production target) or `contracts-run-live-auth` (the target's credential cannot be opened)."
-          },
-          "503": {
-            "description": "`contracts-run-busy`: too many large runs on this server; retry shortly."
           }
         }
       },
@@ -333769,6 +333786,20 @@
               }
             ],
             "description": "Set for a live run: where its requests were sent. A live run is in the history and never the contract's verdict for a version (status, badge, gates, `contract.verdict.changed`); its `policy_target` is `null`."
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for contract run."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for contract run."
+              }
+            ],
+            "title": "Job Id",
+            "description": "Only when a worker checked (or is checking) this run: its `contract.run` job. Read the run for its progress; `POST /v1/jobs/{job_id}/cancel` stops it (it then ends in `error`)."
           }
         },
         "type": "object",

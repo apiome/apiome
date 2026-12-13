@@ -24,7 +24,7 @@ import psycopg2
 import pytest
 from fastapi.testclient import TestClient
 
-from app import contract_routes, contract_run_routes
+from app import contract_routes, contract_run_jobs, contract_run_routes
 from app.auth import validate_authentication
 from app.config import settings
 from app.contract_check_service import CheckError, CheckSpec
@@ -100,6 +100,8 @@ def env(tx: Tuple[Any, Any], monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[s
     def load_spec(ref: str, **_: Any) -> CheckSpec:
         token = ref.rsplit("/", 1)[-1]
         label = {"latest-published": "1.0.0", "latest": "2.0.0"}.get(token, token)
+        # A worker pins the version by its revision id (JOB-1.18).
+        label = {revision: name for name, revision in versions.items()}.get(label, label)
         if label not in versions:
             raise CheckError(404, "contracts-check-reference-not-found", f"Version {token!r} was not found.")
         document = json.loads(json.dumps(DOCUMENT))
@@ -212,42 +214,28 @@ def test_overrides_filters_and_disabled_cases(env: Dict[str, Any]) -> None:
 def test_a_large_run_starts_as_a_job(env: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     _contract(env, [_case(f"Pet {i}", pet_id=i) for i in range(1, 6)])
     monkeypatch.setattr(settings, "contracts_run_inline_max_cases", 2)
-    started: List[Any] = []
-
-    class SyncJobs:
-        """Runs the job before the test reads it (the thread itself is exercised in production)."""
-
-        def try_reserve(self) -> bool:
-            return True
-
-        def release(self) -> None:
-            pass
-
-        def start(self, work: Any) -> None:
-            started.append(work)
-
-    monkeypatch.setattr(contract_run_routes, "run_jobs", SyncJobs())
+    # The worker is played by the test: the job waits in the queue until it is claimed (JOB-1.18).
+    monkeypatch.setattr(contract_run_jobs, "_run_inline", False)
     response = _run(env)
     assert response.status_code == 202
     assert response.json()["state"] == "running" and response.json()["cases_done"] == 0
+    assert response.json()["job_id"] and "/v1/jobs/" in response.headers["Link"]
     assert client.get(f"{env['base']}/pets/runs/1", headers={"Accept": "text/markdown"}).status_code == 409
-    started[0]()
+    contract_run_jobs._play_worker(env["db"])
     run = client.get(f"{env['base']}/pets/runs/1").json()["run"]
     assert run["state"] == "complete" and run["cases_done"] == 5 and run["verdict"] == "passed"
 
 
-def test_a_busy_server_refuses_a_job(env: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_queued_run_cancelled_through_the_job_ends_in_error(
+    env: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     _contract(env, [_case("A"), _case("B")])
     monkeypatch.setattr(settings, "contracts_run_inline_max_cases", 1)
-
-    class Full:
-        def try_reserve(self) -> bool:
-            return False
-
-    monkeypatch.setattr(contract_run_routes, "run_jobs", Full())
+    monkeypatch.setattr(contract_run_jobs, "_run_inline", False)
     response = _run(env)
-    assert response.status_code == 503 and response.headers["Retry-After"] == "30"
-    assert client.get(f"{env['base']}/pets/runs").json()["items"] == []
+    contract_run_jobs.cancel_contract_run(response.json()["job_id"], db=env["db"])
+    run = client.get(f"{env['base']}/pets/runs/1").json()["run"]
+    assert run["state"] == "error" and "cancelled" in run["error"]
 
 
 def test_a_deleted_project_refuses_a_run(env: Dict[str, Any]) -> None:

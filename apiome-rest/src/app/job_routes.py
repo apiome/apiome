@@ -69,6 +69,10 @@ CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "convert": (Resource.PROJECTS, Action.CREATE),
     # ``sdk.publish`` (JOB-1.17, #8000): whoever may publish may call a publish off.
     "sdk": (Resource.VERSIONS, Action.PUBLISH),
+    # ``contract.run`` (JOB-1.18, #8001): whoever may start a run may call it off.
+    "contract": (Resource.CONTRACTS, Action.CREATE),
+    # ``pact.commit_status`` (JOB-1.18): whoever may retry a status may call its send off.
+    "pact": (Resource.PACTS, Action.EDIT),
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
@@ -112,6 +116,16 @@ async def _cancel_export(tenant_slug: str, job_id: str) -> None:
 
 FEATURE_CANCEL["import.spec"] = _cancel_spec_import
 FEATURE_CANCEL["export.run"] = _cancel_export
+
+
+async def _cancel_contract_run(tenant_slug: str, job_id: str) -> None:
+    """``contract.run``: cancel the job and close its run when it had not started (JOB-1.18)."""
+    from .contract_run_jobs import cancel_contract_run_feature
+
+    await cancel_contract_run_feature(tenant_slug, job_id)
+
+
+FEATURE_CANCEL["contract.run"] = _cancel_contract_run
 
 
 def _queue_get(job_id: str) -> Optional[Job]:
