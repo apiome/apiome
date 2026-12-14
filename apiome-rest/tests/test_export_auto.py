@@ -524,10 +524,14 @@ def test_releasing_needs_publish(auth) -> None:
 
 
 def test_publishing_queues_auto_exports_after_its_response() -> None:
-    from app import versions_routes
+    """JOB-1.20 (#8003): the auto-exports are a ``notify.follow_up`` step the publish submits."""
+    from app import notification_jobs, versions_routes
 
-    source = inspect.getsource(versions_routes.publish_version)
-    assert "background_tasks.add_task(\n        enqueue_auto_export_on_publish," in source
+    assert notification_jobs.STEPS["publish.auto_export"].function == (
+        "app.export_auto_worker:enqueue_auto_export_on_publish"
+    )
+    assert "publish.auto_export" in inspect.getsource(notification_jobs.submit_publish_follow_ups)
+    assert "submit_publish_follow_ups(" in inspect.getsource(versions_routes.publish_version)
 
 
 def test_the_inbox_knows_the_new_type() -> None:

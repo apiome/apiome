@@ -1,6 +1,7 @@
 """Generate and persist classified version changelogs after successful publish (CTG-3.1, #4475).
 
-Runs as a FastAPI BackgroundTasks hook parallel to the Mustache change-report pipeline.
+Runs as the ``publish.changelog`` step of a ``notify.follow_up`` job (JOB-1.20, #8003), beside the
+Mustache change-report pipeline.
 Failures never raise out of the public entrypoint: they upsert ``status='failed'`` and
 record ``workflow_audit`` so publish itself always succeeds.
 """

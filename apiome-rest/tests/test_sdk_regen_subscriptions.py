@@ -278,10 +278,10 @@ def test_the_publish_route_schedules_the_regen_after_publishing(_authenticated):
     ), patch(
         "app.version_publish_prechecks.resolve_baseline_revision_id_for_change_report",
         return_value=None,
-    ), patch("app.versions_routes.generate_change_report_on_publish", MagicMock()), patch(
-        "app.versions_routes.generate_version_changelog_on_publish", MagicMock()
-    ), patch("app.versions_routes.notify_version_published_on_publish", MagicMock()), patch(
-        "app.versions_routes.enqueue_regen_on_publish", regen
+    ), patch("app.publication_change_report.generate_change_report_on_publish", MagicMock()), patch(
+        "app.publication_changelog.generate_version_changelog_on_publish", MagicMock()
+    ), patch("app.publish_notifications.notify_version_published_on_publish", MagicMock()), patch(
+        "app.sdk_regen_subscriptions.enqueue_regen_on_publish", regen
     ):
         response = TestClient(app).post(
             "/v1/versions/acme/pid-1/vid-1/publish", json={"shortMessage": "Test revision note"}
@@ -302,7 +302,7 @@ def test_a_refused_publish_queues_nothing(_authenticated):
     shared.get_version_by_id.return_value = {**_UNPUBLISHED, "published": True}
     regen = MagicMock()
     with patch("app.versions_routes.db", shared), patch(
-        "app.versions_routes.enqueue_regen_on_publish", regen
+        "app.sdk_regen_subscriptions.enqueue_regen_on_publish", regen
     ):
         response = TestClient(app).post("/v1/versions/acme/pid-1/vid-1/publish", json={})
     assert response.status_code == 400

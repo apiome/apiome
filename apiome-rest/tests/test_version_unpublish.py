@@ -187,7 +187,7 @@ def _post(
             patch("app.versions_routes.enforce_permission"),
             patch("app.versions_routes.get_authenticated_user_id", return_value="user-1"),
             patch("app.versions_routes.count_active_subscriptions", return_value=3),
-            patch("app.versions_routes.notify_version_unpublished") as notify,
+            patch("app.version_unpublish.notify_version_unpublished") as notify,
         ):
             mock_db.get_version_by_id.return_value = _existing()
             mock_db.is_user_tenant_admin.return_value = is_admin

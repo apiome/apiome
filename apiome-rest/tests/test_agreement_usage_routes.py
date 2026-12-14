@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import agreement_usage_routes as routes
+from app import agreement_usage_email
 from app.agreement_lifecycle_store import CODE_NOT_IN_EFFECT
 from app.agreement_store import AgreementConflictError, AgreementNotFoundError
 from app.agreement_usage_store import CODE_UNKNOWN_SHARED_CLASS, AgreementUsageError
@@ -125,7 +126,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Dict[str, List[Any]]:
 
     monkeypatch.setattr(routes, "enforce_permission", grant)
     monkeypatch.setattr(routes, "record_agreement_audit", audit)
-    monkeypatch.setattr(routes, "email_usage_alert", lambda _db, alert: record["emails"].append(alert) or 1)
+    monkeypatch.setattr(agreement_usage_email, "email_usage_alert", lambda _db, alert: record["emails"].append(alert) or 1)
     monkeypatch.setattr(routes, "db", SimpleNamespace(execute_query=no_sql))
     monkeypatch.setattr(routes, "utc_today", lambda: DAY)
     app.dependency_overrides[validate_authentication] = lambda: dict(AUTH)

@@ -171,9 +171,10 @@ submits engine work with `app/job_submit.py` instead of running it; specificatio
 (`app/spec_import_jobs.py`), whole-document lint runs (`app/lint_jobs.py`), and catalog conversion and the
 export round-trip (`app/conversion_jobs.py`, whose answers `app/job_results.py` keeps in the job row or in
 object storage and `GET /v1/jobs/{id}/result` serves), large and live contract runs (`app/contract_run_jobs.py`)
-pact commit-status sends (`app/pact_commit_status_jobs.py`), and MCP discovery, uptime checks and active probes
-(`app/mcp_discovery_jobs.py`, `app/mcp_health_sweep.py`, `app/mcp_probe_jobs.py`) run this way, so they need a
-worker — or role `all`.
+pact commit-status sends (`app/pact_commit_status_jobs.py`), MCP discovery, uptime checks and active probes
+(`app/mcp_discovery_jobs.py`, `app/mcp_health_sweep.py`, `app/mcp_probe_jobs.py`), and the notification, e-mail
+and publish follow-ups (`app/notification_jobs.py`) run this way, so they need a worker — or role `all`. No route
+uses FastAPI `BackgroundTasks`.
 See **Operating Apiome → Process roles**, **The job runner**, **Specification imports**, **Lint runs** and
 **Conversions and round-trips** in the docs.
 

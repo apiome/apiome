@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.969.0] - 2026-12-13
+
+### Changed
+- **Notification, e-mail and publish follow-ups run in the worker (JOB-1.20, #8003).** OpenAPI 1.782.0.
+  - No route uses FastAPI `BackgroundTasks` any more. A publish, an unpublish, an agreement event (comment,
+    proposal, submit, renewal opt-out, usage alert, consent recall) and a repository push webhook submit one
+    `notify.follow_up` job per follow-up (`app.notification_jobs`), keyed by step and event, which a worker runs; a
+    restart of the API no longer loses them.
+  - The publish's webhooks are submitted by its changelog step once the changelog is written, so they still read it.
+  - A send or enqueue step runs on its first attempt only (a later attempt, after a lost worker, skips it); the
+    recompute steps (warm documents, overlay render, change report, changelog) run again. Response bodies are
+    unchanged.
+
 ## [1.968.0] - 2026-12-13
 
 ### Changed

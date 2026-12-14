@@ -23,13 +23,13 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .agreement_data_sharing_model import AccessLevel, DataSharingUsageLimits
 from .agreement_lifecycle_model import utc_today
 from .agreement_routes import _CURSOR, _ERRORS, _ID, _LIMIT, AgreementOut, Status, _http_error, _page, _tenant_id
-from .agreement_usage_email import email_usage_alert
+from .notification_jobs import submit_follow_up
 from .agreement_usage_model import (
     DEFAULT_RANGE_DAYS,
     MAX_EVENTS_PER_REPORT,
@@ -426,7 +426,6 @@ def read_agreement_usage_compliance(
 )
 def report_agreement_usage(
     tenant_slug: str,
-    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     body: AgreementUsageEventsBody = Body(...),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
@@ -454,7 +453,7 @@ def report_agreement_usage(
         breach_ids=result["breaches"],
     )
     for alert in result["alerts"]:
-        background_tasks.add_task(email_usage_alert, db, alert)
+        submit_follow_up("agreement.usage_alert_email", tenant_id=_tenant_id(auth_data), db=db, args={"alert": alert})
     return result
 
 

@@ -475,10 +475,11 @@ The engines move one family at a time. This is what has moved:
 | `mcp.discovery` | One discovery of an MCP server (connect, handshake, list its tools, prompts and resources, record a version when they changed): `POST /v1/mcp/{tenant}/endpoints/{endpoint}/discover`, the registry connector, and each server `sweep.mcp_discovery` finds due | The worker's event loop | `APIOME_MCP_DISCOVERY_MAX_CONCURRENCY` (4) per worker; the pool's tenant share; stopped and failed at `APIOME_MCP_DISCOVERY_ENDPOINT_TIMEOUT` (150 s) plus 60 s | 3 (a retry finishes from the version the first attempt recorded; see [How MCP discovery, probes and health checks run](#how-mcp-discovery-probes-and-health-checks-run)) |
 | `mcp.health_check` | One uptime check (the `initialize` handshake only) of an MCP server whose check is due, queued by `sweep.mcp_health` | The worker's event loop | `APIOME_MCP_HEALTH_MAX_CONCURRENCY` (4) per worker; stopped and failed at `APIOME_MCP_HEALTH_TIMEOUT` (10 s) plus 30 s | 2 |
 | `mcp.probe` | One active probe run (`safe-active` or `payload-fuzzing`) that passed its gates: `POST /v1/mcp/{tenant}/endpoints/{endpoint}/versions/{version}/probe` | The worker's event loop | 4 per worker; the tenant's probe budget; stopped and failed at 5 minutes | 1 (a probe sends calls to a live server, so a run cut off part-way is closed, never repeated) |
+| `notify.follow_up` | One follow-up of an event: a publish's documents to warm, overlay render, change report, changelog, webhooks, SDK regen, auto-exports, provider contract auto-publish and contract runs; an unpublish's webhooks; an agreement's e-mails (comment, proposal, approval request, renewal opt-out, usage alert, data recall); a repository push's contract auto-publish and instant refresh | A worker thread | 4 per worker; 15 minutes per attempt | 3, but a send or an enqueue runs only on its first (see [How follow-ups and e-mails run](#how-follow-ups-and-e-mails-run)) |
 
 Still run where they are started, and moving next, in this order: SDK git delivery, schema-suite
-runs and hosted pact verification runs (the rest of JOB-1.18), and the
-sends that use `BackgroundTasks`. The
+runs and hosted pact verification runs (the rest of JOB-1.18). No route uses `BackgroundTasks` any
+more (JOB-1.20, #8003). The
 synchronous export (`POST /v1/export/{tenant}/document`) and the preview still answer in the
 request, and the conversion projection page (`POST …/{item}/projection`) still rebuilds its dry-run
 in the request until the manifest a `convert.preview` job builds is kept for paging. Three lint
@@ -754,6 +755,37 @@ decide what is still alive:
   request closes the run as `failed` at once. A passive probe sends nothing and
   still answers in the request.
 
+### How follow-ups and e-mails run
+
+Until JOB-1.20 (#8003) a publish, an unpublish, an agreement event and a repository push webhook ran
+their follow-ups as FastAPI `BackgroundTasks`: after the response, inside the API process, so a
+restart lost them. Now the route submits one `notify.follow_up` job per follow-up
+(`app/notification_jobs.py`) and a worker runs it. Responses are unchanged.
+
+- **Steps.** The payload names a step and its arguments: `{"step", "event_id", "args"}`. The steps
+  are `publish.warm_documents`, `publish.overlay_render`, `publish.change_report`,
+  `publish.changelog`, `publish.webhooks`, `publish.sdk_regen`, `publish.auto_export`,
+  `publish.contract_auto_publish`, `publish.contract_runs`, `unpublish.webhooks`,
+  `agreement.negotiation_email`, `agreement.renewal_email`, `agreement.usage_alert_email`,
+  `agreement.recall_email`, `repository.contract_auto_publish` and `repository.instant_refresh`.
+- **Order.** A publish submits its steps together, except the webhooks: `publish.changelog` submits
+  `publish.webhooks` once the changelog is written, so the `version.published` payload still
+  carries it.
+- **Once per event.** The job key is the step and the event, so an event queues each step once, and
+  a retried changelog step finds its webhook job already queued.
+- **Never sent twice.** Each step is best-effort and never fails, so a second attempt means the
+  worker was lost or ran past the time limit mid-step. A send or an enqueue — webhooks, e-mails,
+  SDK regen, auto-exports, contract runs, the instant refresh — cannot tell whether the first
+  attempt delivered, so a later attempt skips it and says so (`"skipped": true`). The steps that
+  recompute and upsert (`publish.warm_documents`, `publish.overlay_render`,
+  `publish.change_report`, `publish.changelog`) run again.
+- **Result.** `{"step", "value"}`: what the step returned, such as the webhook deliveries queued
+  or the e-mails accepted. A long one goes to object storage as the job's `result_ref`.
+- **When the queue is down.** The event has already happened, so a follow-up that cannot be queued
+  is logged and the request still succeeds, as before.
+- **Cancel.** `POST /v1/jobs/{id}/cancel` stops a follow-up that has not started; it needs
+  `projects:edit`.
+
 ### What may still run in a request
 
 A request runs engine work itself only when it is on an allowlist with a stated size and time
@@ -768,7 +800,8 @@ bound (`app/job_request_boundary.py`). Today that is three entries:
 - a small stored contract run (at most `APIOME_CONTRACTS_RUN_INLINE_MAX_CASES` cases, checked in
   memory against one version, with no network call). A live run never runs in the request.
  A test reads the source of every module and
-fails when another module starts calling an engine, and when a `BackgroundTasks` call is added.
+fails when another module starts calling an engine, and when any `BackgroundTasks` call is added:
+since JOB-1.20 (#8003) there are none.
 
 ## The job API
 

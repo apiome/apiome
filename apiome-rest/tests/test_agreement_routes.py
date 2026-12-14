@@ -13,7 +13,7 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from app import agreement_routes
+from app import agreement_negotiation_email, agreement_routes
 from app.agreement_store import (
     CODE_INVALID_TRANSITION,
     CODE_NOT_A_DRAFT,
@@ -252,7 +252,7 @@ def test_activating_before_every_party_approved_is_409_with_the_missing_parties(
 def test_submitting_emails_an_approval_request_after_the_response(calls: Dict[str, List[Any]], monkeypatch) -> None:
     """CAG-1.4 (#6978): only ``submit`` asks for approvals; the other moves send nothing."""
     sent: List[Any] = []
-    monkeypatch.setattr(agreement_routes, "email_negotiation", lambda _db, kind, **kw: sent.append((kind, kw)))
+    monkeypatch.setattr(agreement_negotiation_email, "email_negotiation", lambda _db, kind, **kw: sent.append((kind, kw)))
     monkeypatch.setattr(agreement_routes, "transition_agreement", lambda *a, **k: _agreement(status="in_review"))
     assert client.post(f"{BASE}/{ID}/submit", json={"reason": "ready"}).status_code == 200
     assert sent == [

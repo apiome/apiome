@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 
@@ -149,16 +149,11 @@ from .models import (
     VersionUnpublishResponse,
     VersionUpdateRequest,
 )
-from .publication_change_report import (
-    generate_change_report_on_publish,
-    validate_manual_baseline_revision,
-)
+from .publication_change_report import validate_manual_baseline_revision
 from .rate_limit import FixedWindowRateLimiter
-from .publication_changelog import generate_version_changelog_on_publish
 from .project_timeline import publish_audit_detail
-from .publish_notifications import notify_version_published_on_publish
 from .original_documents import legacy_source_columns_kept
-from .rendered_documents import revision_openapi, store_frozen_schema, warm_rendered_documents
+from .rendered_documents import revision_openapi, store_frozen_schema
 from .spec_snapshot import (
     CODE_ALREADY_FROZEN,
     CODE_NOT_FROZEN,
@@ -174,12 +169,10 @@ from .spec_snapshot import (
 from .version_unpublish import (
     build_unpublish_notification,
     count_active_subscriptions,
-    notify_version_unpublished,
     plan_tag_moves,
     previous_published,
 )
-from .sdk_regen_subscriptions import enqueue_regen_on_publish
-from .export_auto_worker import enqueue_auto_export_on_publish
+from .notification_jobs import submit_follow_up, submit_publish_follow_ups
 from .permissions import enforce_permission, has_permission, Resource, Action
 from .published_immutability import IMMUTABLE_DETAIL, revision_is_published_immutable
 from .sunset_readiness_store import readiness_for_entries
@@ -202,8 +195,6 @@ from .version_notes import (
     enforce_max_commit_payload,
     validate_version_notes,
 )
-from .contract_automation import run_on_publish as run_contract_runs_on_publish
-from .provider_contract_auto_publish import run_on_project_version as run_contract_auto_publish_on_version
 from .version_publish_prechecks import enforce_publish_prechecks
 from .version_pull_delta import SCHEMA_PULL_DELTA_GUARANTEE, build_schema_pull_delta
 from .version_pull_payload import filter_version_pull_dump, resolve_pull_sections
@@ -211,7 +202,6 @@ from .lint_jobs import submit_revision_lint
 
 from .mock_settings_util import is_private_mock_mode
 from . import notification_store
-from . import version_overlay_store
 
 router = APIRouter(prefix="/v1/versions", tags=["versions"])
 
@@ -2203,7 +2193,6 @@ def publish_version(
     tenant_slug: str,
     project_id: str,
     version_record_id: str,
-    background_tasks: BackgroundTasks,
     request: VersionPublishRequest = Body(default_factory=VersionPublishRequest),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> VersionSchema:
@@ -2455,87 +2444,21 @@ def publish_version(
         pacts_permitted=has_permission(db, auth_data, Resource.PACTS, Action.VIEW),
     )
 
-    # COA-5.5 (#7081): render the published revision's documents into the document store now, so
-    # its readers are served stored bytes. Best-effort; never fails the publish.
-    background_tasks.add_task(
-        warm_rendered_documents,
-        auth_data["tenant_id"],
-        version_record_id,
-    )
-    # GVM-4.3 (#5878): render the revision's stored overlay chain and record the resolved
-    # document's fingerprint beside the source fingerprint. Best-effort; never fails the publish.
-    background_tasks.add_task(
-        version_overlay_store.render_chain_on_publish,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        version_record_id=version_record_id,
-        actor_id=user_id,
-    )
-    background_tasks.add_task(
-        generate_change_report_on_publish,
+    # JOB-1.20 (#8003): the publish's follow-ups — warm the rendered documents (COA-5.5), render the
+    # overlay chain (GVM-4.3), the change report and changelog, the webhooks (after the changelog,
+    # CTG-3.3), SDK regen (SDK-4.3), auto-exports (MFX-39.4), provider contract auto-publish
+    # (PFX-8.7) and contract runs (SCT-3.4) — run in the worker as notify.follow_up jobs. Each is
+    # best-effort and never fails the publish.
+    submit_publish_follow_ups(
         tenant_slug=tenant_slug,
         tenant_id=auth_data["tenant_id"],
         project_id=project_id,
-        published_revision_id=version_record_id,
+        version_record_id=version_record_id,
+        version_line=version.get("version_id") or existing.get("version_id"),
         actor_id=user_id,
         change_report_baseline_mode=request.change_report_baseline_mode,
         change_report_baseline_revision_id=request.change_report_baseline_revision_id,
-    )
-    background_tasks.add_task(
-        generate_version_changelog_on_publish,
-        tenant_slug=tenant_slug,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        published_revision_id=version_record_id,
-        actor_id=user_id,
-    )
-    # Must stay after the changelog task: background tasks run in order, so the
-    # webhook payload (CTG-3.3, #4477) sees the persisted version_changelogs row.
-    background_tasks.add_task(
-        notify_version_published_on_publish,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        published_revision_id=version_record_id,
-        actor_id=user_id,
-    )
-    # SDK-4.3 (#4497): queue one regen job per active SDK subscription; the worker regenerates and
-    # delivers them. Independent of the tasks above, and never fails the publish.
-    background_tasks.add_task(
-        enqueue_regen_on_publish,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        published_revision_id=version_record_id,
-        version_line=version.get("version_id") or existing.get("version_id"),
-        actor_id=user_id,
-    )
-    # MFX-39.4 (#4336): queue one auto-export per active export-preset subscription; the export-auto
-    # sweep exports, checks the loss and delivers (or halts). Never fails the publish.
-    background_tasks.add_task(
-        enqueue_auto_export_on_publish,
         db=db,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        version_record_id=version_record_id,
-        actor_id=user_id,
-    )
-    # PFX-8.7 (#7304): providers that publish each version of this project as their provider
-    # contract get it now. Re-reads the version (drafts never publish) and audits every attempt;
-    # never fails the publish.
-    background_tasks.add_task(
-        run_contract_auto_publish_on_version,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        version_record_id=version_record_id,
-        actor_id=user_id,
-    )
-    # SCT-3.4 (#7388): queue a run of every `latest-published` / `every-version` contract bound to the
-    # project against the new version — one statement, after the publish has committed; the contract
-    # automation sweep checks them. Never fails the publish.
-    background_tasks.add_task(
-        run_contract_runs_on_publish,
-        tenant_id=auth_data["tenant_id"],
-        project_id=project_id,
-        version_record_id=version_record_id,
     )
 
     return VersionSchema(**version)
@@ -4513,7 +4436,6 @@ def unpublish_version(
     tenant_slug: str,
     project_id: str,
     version_record_id: str,
-    background_tasks: BackgroundTasks,
     body: Optional[VersionUnpublishRequest] = Body(default=None),
     auth_data: Dict[str, Any] = Depends(validate_authentication)
 ) -> VersionUnpublishResponse:
@@ -4537,7 +4459,6 @@ def unpublish_version(
         tenant_slug: The tenant slug
         project_id: The project ID
         version_record_id: The version record ID
-        background_tasks: Runs the webhook fan-out after the response
         body: Optional reason / silent / keepTags / dryRun
         auth_data: Authentication data (injected by dependency)
 
@@ -4632,11 +4553,11 @@ def unpublish_version(
     tags_moved = [m for m in plan.moves if m["id"] in moved_ids]
     version = result["version"]
     if notify:
-        background_tasks.add_task(
-            notify_version_unpublished,
-            db,
+        submit_follow_up(
+            "unpublish.webhooks",
             tenant_id=tenant_id,
-            payload=build_unpublish_notification(
+            db=db,
+            args={"tenant_id": tenant_id, "payload": build_unpublish_notification(
                 project_id=project_id,
                 version_record_id=version_record_id,
                 version_label=version.get("version_id"),
@@ -4644,7 +4565,7 @@ def unpublish_version(
                 reason=reason,
                 unpublished_at=version.get("unpublished_at"),
                 tags_moved=tags_moved,
-            ),
+            )},
         )
     return VersionUnpublishResponse(**{**version, **summary, "tags_moved": tags_moved})
 

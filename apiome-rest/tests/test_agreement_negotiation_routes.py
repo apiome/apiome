@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import agreement_negotiation_routes as routes
+from app import agreement_negotiation_email
 from app.agreement_negotiation_store import (
     CODE_ALREADY_APPROVED,
     CODE_COMMENT_NOT_FOUND,
@@ -137,7 +138,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Dict[str, List[Any]]:
 
     monkeypatch.setattr(routes, "enforce_permission", grant)
     monkeypatch.setattr(routes, "record_agreement_audit", audit)
-    monkeypatch.setattr(routes, "email_negotiation", lambda _db, kind, **kw: record["email"].append((kind, kw)))
+    monkeypatch.setattr(agreement_negotiation_email, "email_negotiation", lambda _db, kind, **kw: record["email"].append((kind, kw)))
     monkeypatch.setattr(routes, "db", SimpleNamespace(execute_query=no_sql))
     app.dependency_overrides[validate_authentication] = lambda: AUTH
     yield record

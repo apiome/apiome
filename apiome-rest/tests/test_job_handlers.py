@@ -136,6 +136,8 @@ def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
         "mcp.discovery",
         "mcp.health_check",
         "mcp.probe",
+        # JOB-1.20 (#8003).
+        "notify.follow_up",
     }
     assert all(handler.lane for handler in registry if handler.name in scheduled)
 

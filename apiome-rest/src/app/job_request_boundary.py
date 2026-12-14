@@ -211,14 +211,7 @@ PENDING_MOVES: Dict[Tuple[str, str], str] = {
 }
 
 #: ``BackgroundTasks.add_task`` calls per module that still run after the response in the API
-#: process. No module may add one and no count may grow; they move with the notification family
-#: (the last of #7904), after which this is empty.
-BACKGROUND_TASK_CALLS: Dict[str, int] = {
-    "agreement_consent_routes": 1,
-    "agreement_negotiation_routes": 2,
-    "agreement_renewal_routes": 1,
-    "agreement_routes": 1,
-    "agreement_usage_routes": 1,
-    "repository_webhook_routes": 2,
-    "versions_routes": 10,
-}
+#: process. Empty since the notification family moved (JOB-1.20, #8003): a publish, an unpublish,
+#: an agreement event or a repository webhook submits ``notify.follow_up`` jobs
+#: (:mod:`app.notification_jobs`) instead. No module may add one.
+BACKGROUND_TASK_CALLS: Dict[str, int] = {}

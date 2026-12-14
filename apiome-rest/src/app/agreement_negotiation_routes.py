@@ -23,11 +23,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from .agreement_model import AgreementPatchBody
-from .agreement_negotiation_email import email_negotiation
+from .notification_jobs import submit_follow_up
 from .agreement_negotiation_model import AgreementApproveBody, AgreementCommentBody, AgreementProposeBody
 from .agreement_negotiation_store import (
     AgreementNegotiationError,
@@ -208,7 +208,6 @@ def list_agreement_comments(
 )
 def create_agreement_comment(
     tenant_slug: str,
-    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     body: AgreementCommentBody = Body(...),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
@@ -234,16 +233,19 @@ def create_agreement_comment(
         version=comment["version"],
         comment_id=comment["id"],
     )
-    background_tasks.add_task(
-        email_negotiation,
-        db,
-        "comment",
+    submit_follow_up(
+        "agreement.negotiation_email",
         tenant_id=tenant_id,
-        agreement_id=agreement_id,
-        actor_id=actor.user_id,
-        actor=actor.label,
-        text=comment["body"],
-        term_id=comment["term_id"],
+        db=db,
+        args={
+            "kind": "comment",
+            "tenant_id": tenant_id,
+            "agreement_id": agreement_id,
+            "actor_id": actor.user_id,
+            "actor": actor.label,
+            "text": comment["body"],
+            "term_id": comment["term_id"],
+        },
     )
     return comment
 
@@ -265,7 +267,6 @@ def create_agreement_comment(
 def propose_agreement_revision(
     tenant_slug: str,
     response: Response,
-    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     body: AgreementProposeBody = Body(...),
     if_match: Optional[str] = Header(None, alias="If-Match"),
@@ -300,15 +301,18 @@ def propose_agreement_revision(
     record_agreement_audit(
         db, auth_data, "agreements.agreement.propose", agreement_id=agreement["id"], version=agreement["version"]
     )
-    background_tasks.add_task(
-        email_negotiation,
-        db,
-        "proposal",
+    submit_follow_up(
+        "agreement.negotiation_email",
         tenant_id=tenant_id,
-        agreement_id=agreement["id"],
-        actor_id=actor.user_id,
-        actor=actor.label,
-        text=body.summary,
+        db=db,
+        args={
+            "kind": "proposal",
+            "tenant_id": tenant_id,
+            "agreement_id": agreement["id"],
+            "actor_id": actor.user_id,
+            "actor": actor.label,
+            "text": body.summary,
+        },
     )
     _set_etag(response, agreement)
     return agreement

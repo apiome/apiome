@@ -1,0 +1,26 @@
+---
+slug: follow-ups-in-the-worker
+title: "Notifications, e-mails and publish follow-ups run in the worker"
+description: "Webhooks, agreement e-mails and the work after a publish are jobs the worker runs, so a restart no longer loses them."
+authors: [apiome]
+---
+
+The work that follows an event no longer runs inside the API process after the response. Publishing
+a version, unpublishing one, commenting on or proposing changes to an agreement, submitting it,
+opting out of its renewal, a usage alert, a data recall and a repository push webhook each queue
+**`notify.follow_up`** jobs, which `apiome-worker` runs. A restart of the API no longer drops a
+webhook or an e-mail that had not gone out. Responses are unchanged. See
+[How follow-ups and e-mails run](/admin/background-jobs#how-follow-ups-and-e-mails-run).
+
+{/* truncate */}
+
+- **One job per follow-up.** A publish queues its documents to warm, overlay render, change report,
+  changelog, SDK regeneration, auto-exports, provider contract auto-publish and contract runs; the
+  changelog queues the `version.published` webhooks once it is written, so they still carry it.
+- **Never sent twice.** A webhook fan-out, an e-mail or an enqueue that a stopped worker may have
+  finished is not run again; the job says it was skipped. The steps that recompute (warm documents,
+  overlay render, change report, changelog) run again.
+- **Large results.** A follow-up whose result is over the 64 KiB row limit — a long list of webhook
+  deliveries — is kept in object storage, and the job carries `result_ref`.
+- **Operators.** These follow-ups need a running `apiome-worker` (or role `all`). Follow them with
+  `GET /v1/tenants/{tenant}/jobs?kind=notify.follow_up`.

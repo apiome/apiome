@@ -50,9 +50,12 @@ def test_a_run_without_a_version_has_no_version_target() -> None:
 
 
 def test_the_publish_route_queues_contract_runs_after_commit() -> None:
-    assert versions_routes.run_contract_runs_on_publish is automation.run_on_publish
-    publish = inspect.getsource(versions_routes.publish_version)
-    assert "background_tasks.add_task(\n        run_contract_runs_on_publish," in publish
+    """JOB-1.20 (#8003): the contract runs are a ``notify.follow_up`` step of the publish."""
+    from app import notification_jobs
+
+    assert notification_jobs.STEPS["publish.contract_runs"].function == "app.contract_automation:run_on_publish"
+    assert "publish.contract_runs" in inspect.getsource(notification_jobs.submit_publish_follow_ups)
+    assert "submit_publish_follow_ups(" in inspect.getsource(versions_routes.publish_version)
 
 
 class _Db:

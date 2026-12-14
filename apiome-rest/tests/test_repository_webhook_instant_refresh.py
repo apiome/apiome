@@ -439,21 +439,21 @@ def test_the_route_schedules_the_instant_refresh_after_the_reply() -> None:
         poll_due=True, instant_refresh_paths=("api/openapi.yaml",),
     )
     with patch("app.repository_webhook_routes.ingest_webhook_delivery", return_value=result), patch(
-        "app.repository_webhook_routes.run_instant_refresh", side_effect=lambda **kw: ran.append(kw)
+        "app.repository_webhook_refresh.run_instant_refresh", side_effect=lambda **kw: ran.append(kw)
     ):
         response = _post()
 
     assert response.status_code == 200
     # The receipt stays thin: it does not say which tracked files the push touched.
     assert response.json() == {"accepted": True, "outcome": "enqueued", "reason": None, "jobsEnqueued": 1}
-    assert ran == [{"tenant_id": _TENANT, "repository_id": _REPO_ID, "branch": "main", "paths": ("api/openapi.yaml",)}]
+    assert ran == [{"tenant_id": _TENANT, "repository_id": _REPO_ID, "branch": "main", "paths": ["api/openapi.yaml"]}]
 
 
 def test_the_route_schedules_nothing_without_tracked_changes() -> None:
     ran: List[Dict[str, Any]] = []
     result = WebhookIngestResult(outcome=OUTCOME_ENQUEUED, repository_id=_REPO_ID, tenant_id=_TENANT, branch="main")
     with patch("app.repository_webhook_routes.ingest_webhook_delivery", return_value=result), patch(
-        "app.repository_webhook_routes.run_instant_refresh", side_effect=lambda **kw: ran.append(kw)
+        "app.repository_webhook_refresh.run_instant_refresh", side_effect=lambda **kw: ran.append(kw)
     ):
         assert _post().status_code == 200
     assert ran == []

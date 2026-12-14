@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import agreement_renewal_routes as routes
+from app import agreement_renewal_email
 from app.agreement_renewal_store import (
     CODE_ALREADY_OPTED_OUT,
     CODE_NOT_AUTO_RENEWING,
@@ -143,7 +144,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Dict[str, List[Any]]:
 
     monkeypatch.setattr(routes, "enforce_permission", grant)
     monkeypatch.setattr(routes, "record_agreement_audit", audit)
-    monkeypatch.setattr(routes, "email_auto_renewal", lambda _db, event, info: record["emails"].append((event, info)))
+    monkeypatch.setattr(agreement_renewal_email, "email_auto_renewal", lambda _db, event, info: record["emails"].append((event, info)))
     monkeypatch.setattr(routes, "db", SimpleNamespace(execute_query=no_sql))
     app.dependency_overrides[validate_authentication] = lambda: dict(AUTH)
     yield record
