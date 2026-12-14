@@ -341,7 +341,9 @@ Options → Quality → Import**.
 2. **Detect & route** — Apiome names the format it detected (**Auto-detected: GraphQL**) and where
    it goes. Choose **Import as format** if the detection is ambiguous. OpenAPI and Swagger are
    routed to **Projects**: see [An OpenAPI source in Import to
-   catalog](#an-openapi-source-in-import-to-catalog) below.
+   catalog](#an-openapi-source-in-import-to-catalog) below. A **Beta** badge beside the format
+   means it is a beta format (see [Beta formats](#beta-formats) below); **Import as format** marks
+   beta choices with **· Beta**.
 3. **Options** — for JSON Schema, choose to keep it in the catalog for later conversion or to use it
    as types. **Skip the quality step for clean imports** saves a step. **Click “Dry run”** to see
    what **Import** would do without saving anything — see [Dry run a catalog
@@ -352,6 +354,21 @@ Options → Quality → Import**.
 5. **Import** — the item is stored in its original format. **Click “Open the catalog item”** to
    go to its page, where **Convert to OpenAPI** waits when you are ready, or **click “Done”** to
    close the wizard.
+
+### Beta formats
+
+Every format is **stable** or **beta**. Stable formats are round-trip tested in CI; beta formats
+work, but nothing checks that they keep every detail. See [Supported formats](./supported-formats.md)
+for which is which.
+
+- **Before you import**, a beta format carries a **Beta** badge: beside **Auto-detected** on
+  **Detect & route**, and beside **Detected format** in the Projects importer. Stable formats show
+  no badge.
+- **After the import**, the result of a beta format adds one line: *“Beta format: check the
+  result. Conversion may leave out detail.”* Its **Format maturity** link opens the page that
+  explains the two maturities.
+
+<Screenshot id="catalog-import-detect-beta" alt="Import to catalog's Detect and route step for a RAML file: Auto-detected raml with a Beta badge, and the RAML format pill with its Beta badge" caption="RAML is a beta format, so the detected format carries a Beta badge." />
 
 ### An OpenAPI source in Import to catalog
 

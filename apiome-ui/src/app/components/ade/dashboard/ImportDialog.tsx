@@ -861,7 +861,12 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     }
 
     if (currentStep === 'done') {
-      return jobId ? <ImportCompletePanel jobId={jobId} /> : null;
+      return jobId ? (
+        <ImportCompletePanel
+          jobId={jobId}
+          sourceFormat={fileMetadata?.format === 'unknown' ? null : fileMetadata?.format}
+        />
+      ) : null;
     }
 
     // Everything below is the intake step: the tab bar, then the chosen source's panel.

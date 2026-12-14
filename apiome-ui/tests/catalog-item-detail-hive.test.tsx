@@ -50,6 +50,8 @@ import {
   REGISTRY_SNAPSHOT,
   x12ScannedRecord,
 } from './helpers/payload-analysis-fixture';
+import { resetFormatMaturity, setFormatMaturityRows } from '../src/app/components/ui/formatMaturityStore';
+import { FIXTURE_FORMAT_MATURITY } from './helpers/format-maturity-fixture';
 
 // These suites cover the screen as an Owner; what each role is offered is
 // tests/permission-matrix-ui.test.tsx (RC6-H5, #6212).
@@ -699,11 +701,15 @@ describe('the states', () => {
  */
 describe('the browser fixtures', () => {
   // The docs draw the released page, read from the release gate alone: no preview override.
+  // The shell would also have loaded the format maturities (FMT-2, #8018), so the X12 item's
+  // header carries its Beta badge.
   beforeAll(() => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    setFormatMaturityRows(FIXTURE_FORMAT_MATURITY);
   });
   afterAll(() => {
     process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'dependency-graph,schema-registry';
+    resetFormatMaturity();
   });
 
   const OUT = path.join(__dirname, '..', 'e2e', 'fixtures', 'hive-catalog-item');
@@ -724,6 +730,10 @@ describe('the browser fixtures', () => {
     await renderDetail();
 
     // Overview — the pane a reader lands on, and the widest grid on the screen.
+    // X12 is a beta format: the header's format pill carries the Beta badge (FMT-2, #8018).
+    expect(
+      page().querySelector('.cid-meta [data-testid="format-maturity-badge"]'),
+    ).not.toBeNull();
     write('overview', page().outerHTML);
 
     // Provenance — the four-step rail, whose connector is the thing the browser measures.
