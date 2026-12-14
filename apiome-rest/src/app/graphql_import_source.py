@@ -54,6 +54,7 @@ from . import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -102,6 +103,7 @@ class GraphQlImportSource(ImportSource, register=True):
     """Adapter for GraphQL schemas (SDL file/paste/url, or live introspection)."""
 
     key = "graphql"
+    maturity = FormatMaturity.STABLE
     label = "GraphQL"
     description = "Import a GraphQL schema from SDL or live endpoint introspection."
     icon = "waypoints"

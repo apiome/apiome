@@ -17,6 +17,7 @@ from typing import Any, Optional
 from . import hoppscotch_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .hoppscotch_parser import (
     FORMAT_KEY,
     HoppscotchDocument,
@@ -50,6 +51,7 @@ class HoppscotchImportSource(ImportSource, register=True):
     """Adapter for Hoppscotch collection exports and their environments."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Hoppscotch collection"
     description = (
         "Import a Hoppscotch collection export, optionally with its environment files: folders "

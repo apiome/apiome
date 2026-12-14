@@ -15,6 +15,7 @@ from typing import Any, Optional
 from . import pydantic_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -71,6 +72,7 @@ class PydanticImportSource(ImportSource, register=True):
     """Adapter for modules of Pydantic models, read statically (never executed)."""
 
     key = "pydantic"
+    maturity = FormatMaturity.BETA
     label = "Pydantic models"
     description = (
         "Import the Pydantic models of a Python module or package — fields, `Field` constraints, "

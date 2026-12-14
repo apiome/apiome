@@ -14,6 +14,7 @@ from typing import Any, Optional
 from . import trpc_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -62,6 +63,7 @@ class TrpcImportSource(ImportSource, register=True):
     """Adapter for tRPC routers (procedures as ``rpc`` operations)."""
 
     key = "trpc"
+    maturity = FormatMaturity.BETA
     label = "tRPC router"
     description = (
         "Import a tRPC router — its procedures as query, mutation and subscription operations, "

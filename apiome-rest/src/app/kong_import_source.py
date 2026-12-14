@@ -17,6 +17,7 @@ from typing import Any, Optional
 from . import gateway_config_normalizer  # noqa: F401 — self-registers the normalizers
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .gateway_config_model import GatewayConfigDocument, GatewayConfigParseError
 from .import_source import (
     NO_MATCH,
@@ -40,6 +41,7 @@ class KongImportSource(ImportSource, register=True):
     """Adapter for Kong declarative config (YAML/JSON, single file or fileset)."""
 
     key = "kong"
+    maturity = FormatMaturity.BETA
     label = "Kong Declarative Config"
     description = (
         "Import a Kong declarative (deck) YAML/JSON config and normalize its "

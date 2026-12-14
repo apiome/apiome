@@ -28,6 +28,7 @@ from .dtd_parser import (
     parse_dtd_fileset,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -89,6 +90,7 @@ class DtdImportSource(ImportSource, register=True):
     """Adapter for XML Document Type Definitions."""
 
     key = "dtd"
+    maturity = FormatMaturity.BETA
     label = "DTD"
     description = (
         "Import an XML DTD — a `.dtd` external subset, a modular set, or the internal "

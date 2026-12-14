@@ -20,6 +20,7 @@ from typing import Any, Optional
 from . import zod_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -88,6 +89,7 @@ class ZodImportSource(ImportSource, register=True):
     """Adapter for modules of exported Zod schemas."""
 
     key = "zod"
+    maturity = FormatMaturity.BETA
     label = "Zod schemas"
     description = (
         "Import the exported Zod schemas of a TypeScript module — or a set of modules that "

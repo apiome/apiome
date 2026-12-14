@@ -12,6 +12,7 @@ from . import corbaidl_normalizer  # noqa: F401 — self-registers the normalize
 from .canonical_model import ApiParadigm, CanonicalApi
 from .corbaidl_parser import CorbaIdlDocument, CorbaIdlParseError, is_corbaidl, parse_corbaidl
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -28,6 +29,7 @@ class CorbaIdlImportSource(ImportSource, register=True):
     """Adapter for CORBA / OMG IDL (``.idl`` file / url / paste)."""
 
     key = "corbaidl"
+    maturity = FormatMaturity.BETA
     label = "CORBA IDL"
     description = "Import a CORBA / OMG IDL definition (.idl) with modules, interfaces, and types."
     icon = "network"

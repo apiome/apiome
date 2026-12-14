@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import validate_session_credentials
+from app.format_maturity import FormatMaturity
 from app.import_source import (
     _REGISTRY,
     ApiParadigm,
@@ -87,6 +88,7 @@ def test_new_adapter_appears_without_route_changes():
         description = "A throwaway adapter used only by this test."
         icon = "boxes"
         paradigm = ApiParadigm.REST
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE, InputKind.PASTE)
         supports_live_discovery = False
         formats = ("probe-1.0",)
@@ -153,6 +155,7 @@ def test_new_adapter_widens_the_published_accept_list():
         description = "A throwaway adapter with an extension nothing else claims."
         icon = "boxes"
         paradigm = ApiParadigm.REST
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE,)
         formats = ("probe-exotic-1.0",)
         file_extensions = (".probeexotic",)

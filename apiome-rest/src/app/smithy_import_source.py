@@ -23,6 +23,7 @@ from typing import Any, Mapping, Optional
 from . import smithy_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -83,6 +84,7 @@ class SmithyImportSource(ImportSource, register=True):
     """Adapter for Smithy 2.x IDL model files."""
 
     key = "smithy"
+    maturity = FormatMaturity.BETA
     label = "Smithy"
     description = "Import a Smithy IDL model (structures, enums, services, operations)."
     icon = "hammer"

@@ -19,6 +19,9 @@ This module builds that answer **once**, from the registries that already know i
   catalog item?" is the code's answer and not a restatement of it.
 * ``ImportSource.required_tools`` / ``Emitter.required_tools`` — the toolchain gate, so a format
   that this deployment cannot run says so *and names the tool*.
+* ``ImportSource.maturity`` (FMT-1, #8017) — whether the format is ``stable`` (round-trip tested in
+  CI over its import corpus) or ``beta``. A separate field from runtime availability, so "the
+  toolchain is here" is never read as "this format is fully tested".
 
 Three consumers read this one builder:
 
@@ -60,6 +63,7 @@ from .format_capability_registry import (
     ProjectionCoverage,
     capability_for,
 )
+from .format_maturity import FormatMaturity
 from .format_version_coverage import VersionCoverage
 from .import_routing import PUBLISHABLE_FORMATS
 from .import_source import (
@@ -385,6 +389,14 @@ class FormatMatrixRow(BaseModel):
     paradigm: ApiParadigm = Field(
         description="The canonical paradigm this format belongs to.",
     )
+    maturity: FormatMaturity = Field(
+        description="How far Apiome stands behind this format (FMT-1, #8017). ``stable`` means a "
+        "round-trip test in CI over the format's import corpus (import, export, re-import, "
+        "compare); every other format is ``beta``. Declared by the import adapter; an export-only "
+        "destination has no adapter and is always ``beta``. Independent of runtime availability "
+        "(``import_support.available``, ``toolchain.satisfied``), which only says whether this "
+        "deployment has the toolchain.",
+    )
     direction: FormatDirection = Field(
         description="Whether Apiome reads this format, writes it, or both.",
     )
@@ -443,6 +455,14 @@ class FormatMatrixCounts(BaseModel):
     unavailable_here: int = Field(
         description="Rows whose required toolchain is missing from **this** deployment. Supported "
         "everywhere, runnable only where the tools are installed.",
+    )
+    stable: int = Field(
+        description="Rows whose maturity is ``stable``: round-trip tested in CI over their import "
+        "corpus.",
+    )
+    beta: int = Field(
+        description="Rows whose maturity is ``beta``: shipped, but their round-trip fidelity is "
+        "not gated by CI.",
     )
 
 
@@ -645,6 +665,7 @@ def _import_row(
         description=descriptor.description,
         icon=descriptor.icon,
         paradigm=descriptor.paradigm,
+        maturity=descriptor.maturity,
         direction=_direction(True, emitter is not None),
         version_coverage=list(descriptor.formats),
         file_extensions=list(descriptor.file_extensions),
@@ -667,7 +688,9 @@ def _export_only_row(import_key: str, emitter: type[Emitter]) -> FormatMatrixRow
     """Build the row for an export destination no adapter reads.
 
     An emitter with no import adapter behind it is still a format Apiome supports, and a matrix
-    whose whole point is stating the surface in full must list it.
+    whose whole point is stating the surface in full must list it. Its maturity is always
+    ``beta``: a stable format needs an import adapter to close the round trip, so an export-only
+    destination cannot be one.
 
     Args:
         import_key: The import-source key the emitter's descriptor key resolves to.
@@ -688,6 +711,7 @@ def _export_only_row(import_key: str, emitter: type[Emitter]) -> FormatMatrixRow
         description=descriptor.description,
         icon=descriptor.icon,
         paradigm=paradigm,
+        maturity=FormatMaturity.BETA,
         direction=FormatDirection.EXPORT_ONLY,
         version_coverage=[],
         file_extensions=[],
@@ -751,6 +775,8 @@ def _counts(rows: Sequence[FormatMatrixRow]) -> FormatMatrixCounts:
         publishable=sum(1 for row in rows if row.import_support.publishable),
         toolchain_gated=sum(1 for row in rows if row.toolchain.required_tools),
         unavailable_here=sum(1 for row in rows if not row.toolchain.satisfied),
+        stable=sum(1 for row in rows if row.maturity is FormatMaturity.STABLE),
+        beta=sum(1 for row in rows if row.maturity is FormatMaturity.BETA),
     )
 
 

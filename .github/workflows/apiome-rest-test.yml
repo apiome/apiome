@@ -107,6 +107,13 @@ jobs:
         if: always()
         run: cat tests/golden/parity/corpus_parity.md >> "$GITHUB_STEP_SUMMARY"
 
+      # The FMT-1 stable-format round-trip gate (#8017). A format is `stable` only with a
+      # round-trip test over its import corpus (import, export, re-import, compare); a stable
+      # adapter the test does not cover fails here. The pytest suite runs the same module; this
+      # step names the failure. buf and asyncapi-parser are installed above, so no case skips.
+      - name: Check stable formats round-trip over their corpus
+        run: uv run pytest tests/test_stable_format_roundtrip.py -q
+
       - name: Run tests with coverage
         run: |
           uv run pytest \

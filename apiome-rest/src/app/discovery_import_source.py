@@ -28,6 +28,7 @@ from .discovery_parser import (
     parse_discovery,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_ingestion import IngestionError, parse_document
 from .import_source import (
     NO_MATCH,
@@ -45,6 +46,7 @@ class DiscoveryImportSource(ImportSource, register=True):
     """Adapter for Google API Discovery rest descriptions (``.json`` file / url / paste / live)."""
 
     key = "discovery"
+    maturity = FormatMaturity.BETA
     label = "Google API Discovery"
     description = (
         "Import a Google API Discovery rest description, or pick an API from the public "

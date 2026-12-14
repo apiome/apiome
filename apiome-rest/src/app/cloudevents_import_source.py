@@ -18,6 +18,7 @@ from .cloudevents_parser import (
     parse_cloudevents,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -34,6 +35,7 @@ class CloudEventsImportSource(ImportSource, register=True):
     """Adapter for CloudEvents 1.0 structured-mode JSON documents."""
 
     key = "cloudevents"
+    maturity = FormatMaturity.BETA
     label = "CloudEvents"
     description = "Import a CloudEvents 1.0 structured-mode event envelope with inferred payload schema."
     icon = "cloud"

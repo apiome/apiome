@@ -11,6 +11,7 @@ from typing import Any, Optional
 from . import hl7v2_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .hl7v2_parser import Hl7V2Document, Hl7V2ParseError, is_hl7v2, parse_hl7v2
 from .import_source import (
     NO_MATCH,
@@ -28,6 +29,7 @@ class Hl7V2ImportSource(ImportSource, register=True):
     """Adapter for HL7 v2.x healthcare messages (``.hl7`` file / url / paste)."""
 
     key = "hl7v2"
+    maturity = FormatMaturity.BETA
     label = "HL7 v2"
     description = "Import an HL7 v2.x healthcare message and infer its segment schema."
     icon = "heart-pulse"

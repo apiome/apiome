@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from .format_maturity import FormatMaturity
 from .gateway_config_normalizer import HAPROXY_FORMAT_KEY
 from .haproxy_parser import (
     HAPROXY_DECLARED_CONSTRUCTS,
@@ -35,6 +36,7 @@ class HaproxyImportSource(ProxyRouteImportSource, register=True):
     """Adapter for HAProxy configuration (file / url / paste / fileset)."""
 
     key = HAPROXY_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "HAProxy configuration"
     description = (
         "Import an HAProxy configuration — frontend, backend and listen sections — and infer "

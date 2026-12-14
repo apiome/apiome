@@ -46,6 +46,7 @@ from .arazzo_spec import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_ingestion import IngestionError, parse_document
 from .import_source import (
     NO_MATCH,
@@ -122,6 +123,7 @@ class ArazzoImportSource(ImportSource, register=True):
     """Adapter for Arazzo 1.0.x and 1.1.x workflow descriptions."""
 
     key = "arazzo"
+    maturity = FormatMaturity.STABLE
     label = "Arazzo"
     description = "Import an Arazzo workflow description."
     icon = "workflow"

@@ -17,6 +17,7 @@ from typing import Any, Optional
 from . import thunder_client_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -50,6 +51,7 @@ class ThunderClientImportSource(ImportSource, register=True):
     """Adapter for Thunder Client collection exports and their environments."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Thunder Client collection"
     description = (
         "Import a Thunder Client collection export, optionally with its environment files: folders "

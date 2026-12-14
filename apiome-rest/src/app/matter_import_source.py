@@ -18,6 +18,7 @@ from typing import Any, Optional
 from . import matter_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -50,6 +51,7 @@ class MatterImportSource(ImportSource, register=True):
     """Adapter for Matter cluster and device-type definition XML."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Matter clusters and device types"
     description = (
         "Import Matter cluster and device-type definitions: clusters become types of their "

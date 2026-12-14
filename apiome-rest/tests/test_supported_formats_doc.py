@@ -19,6 +19,7 @@ from typing import Dict, List
 import pytest
 
 from app.emitter import available_emit_formats, describe_emit_targets, get_emitter
+from app.format_maturity import FormatMaturity
 from app.import_routing import PUBLISHABLE_FORMATS
 from app.import_source import (
     describe_import_sources,
@@ -106,6 +107,7 @@ def test_registering_an_adapter_trips_the_drift_gate(page: str) -> None:
         description = "A throwaway adapter used only by this test."
         icon = "boxes"
         paradigm = ApiParadigm.REST
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE,)
         formats = ("fmt12-probe",)
         file_extensions = (".fmt12probe",)
@@ -323,9 +325,10 @@ def test_page_explains_the_conversion_nuance(page: str) -> None:
 def test_every_table_row_has_the_declared_column_count(page: str) -> None:
     """A stray `|` in registry prose would silently shift every column after it."""
     header = (
-        "| Format | Key | Direction | Publishable | Input kinds | Live discovery "
+        "| Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery "
         "| Format keys | File extensions | Analysis | Runtime |"
     )
+    assert header in page
     expected_columns = header.count("|") - 1
     in_table = False
     for line in page.splitlines():
@@ -388,3 +391,36 @@ def test_import_guide_names_the_catalog_importer_and_links_the_page() -> None:
 def test_export_guide_links_the_generated_page() -> None:
     text = EXPORT_GUIDE.read_text(encoding="utf-8")
     assert "supported-formats.md" in text
+
+
+# ===========================================================================
+# Maturity (FMT-1, #8017)
+# ===========================================================================
+
+
+def _table_row(page: str, key: str) -> List[str]:
+    """The cells of the format table row whose Key cell is ``key``."""
+    for line in page.splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) > 2 and cells[1] == f"`{key}`":
+            return cells
+    raise AssertionError(f"no table row for {key!r}")
+
+
+def test_maturity_column_follows_the_registry(page: str, rows: List[FormatRow]) -> None:
+    for row in rows:
+        expected = "Stable" if row.maturity is FormatMaturity.STABLE else "Beta"
+        assert _table_row(page, row.key)[2] == expected, row.key
+
+
+def test_stable_formats_are_named_on_the_page(page: str, rows: List[FormatRow]) -> None:
+    assert "## Stable and beta" in page
+    for row in rows:
+        if row.maturity is FormatMaturity.STABLE:
+            assert f"(`{row.key}`)" in page, row.key
+
+
+def test_page_separates_maturity_from_runtime(page: str) -> None:
+    """`Ready` must not be read as "fully tested": the page says so where the columns are explained."""
+    assert "| **Maturity** |" in page
+    assert "`Ready` says nothing about testing" in page

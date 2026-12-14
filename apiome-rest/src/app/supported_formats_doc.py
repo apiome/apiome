@@ -40,6 +40,7 @@ from .format_matrix import (
     is_shipped_import_source,
     shipped_emitters,
 )
+from .format_maturity import FormatMaturity
 from .format_version_coverage import FormatVersion, VersionCoverage, VersionSupport
 
 __all__ = [
@@ -121,6 +122,9 @@ class FormatRow:
     key: str
     label: str
     paradigm: ApiParadigm
+    #: FMT-1 (#8017): ``stable`` (round-trip tested in CI) or ``beta``. Separate from the runtime
+    #: availability fields below, which only say whether this deployment has the toolchain.
+    maturity: FormatMaturity
     input_kinds: Tuple[str, ...]
     supports_live_discovery: bool
     format_keys: Tuple[str, ...]
@@ -172,6 +176,7 @@ def _row_from_matrix(entry: FormatMatrixRow) -> FormatRow:
         key=entry.key,
         label=entry.label,
         paradigm=entry.paradigm,
+        maturity=entry.maturity,
         input_kinds=tuple(entry.import_support.input_kinds),
         supports_live_discovery=entry.import_support.supports_live_discovery,
         format_keys=tuple(entry.version_coverage),
@@ -227,6 +232,19 @@ def _availability_cell(row: FormatRow) -> str:
     return "Ready"
 
 
+def _maturity_cell(row: FormatRow) -> str:
+    """Render the maturity cell for one row (FMT-1, #8017).
+
+    Args:
+        row: The format's row.
+
+    Returns:
+        ``Stable`` or ``Beta``. Kept apart from the ``Runtime`` cell on purpose: ``Ready`` there
+        means the toolchain is present, never that the format is round-trip tested.
+    """
+    return "Stable" if row.maturity is FormatMaturity.STABLE else "Beta"
+
+
 def _hierarchy_cell(row: FormatRow) -> str:
     """Render the analysis-fidelity cell, linking to the format's boundary entry.
 
@@ -254,9 +272,9 @@ def _format_table(rows: Sequence[FormatRow]) -> List[str]:
         The table's lines, header first.
     """
     lines = [
-        "| Format | Key | Direction | Publishable | Input kinds | Live discovery "
+        "| Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery "
         "| Format keys | File extensions | Analysis | Runtime |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in rows:
         lines.append(
@@ -265,6 +283,7 @@ def _format_table(rows: Sequence[FormatRow]) -> List[str]:
                 (
                     _escape_cell(row.label),
                     f"`{_escape_cell(row.key)}`",
+                    _maturity_cell(row),
                     row.direction,
                     "Project" if row.publishable else "Catalog",
                     _code_list(row.input_kinds),
@@ -287,6 +306,7 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
     both = [r for r in rows if r.can_import and r.can_export]
     catalog = [r for r in importable if not r.publishable]
     discovery = [r for r in importable if r.supports_live_discovery]
+    stable = [r for r in rows if r.maturity is FormatMaturity.STABLE]
 
     return [
         render_front_matter(
@@ -307,6 +327,8 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         f"- **{len(exportable)} formats can be exported.**",
         f"- **{len(both)} round-trip** — import *and* export.",
         f"- **{len(discovery)}** can introspect a live endpoint rather than reading a file.",
+        f"- **{len(stable)} are stable** — round-trip tested in CI; the other "
+        f"{len(rows) - len(stable)} are beta. See [Stable and beta](#stable-and-beta).",
         "",
         "The same answer is machine-readable at `GET /v1/formats/matrix` and printed by "
         "`apiome formats` (`--json`, `--paradigm`, `--direction`). This page is *rendered from "
@@ -332,12 +354,31 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         "The **Direction** column below says whether a format can be imported, exported, or both. "
         "The **Publishable** column says which of the two importers claims it.",
         "",
+        "## Stable and beta",
+        "",
+        "Every format carries a **maturity**:",
+        "",
+        "- **Stable** formats have a round-trip test in CI over their import corpus: each example "
+        "is imported, exported back to the same format, imported again, and the two imports are "
+        "compared. A change that breaks that round trip fails the build. The stable formats are "
+        + ", ".join(f"{_escape_cell(r.label)} (`{_escape_cell(r.key)}`)" for r in stable)
+        + ".",
+        "- **Beta** formats are shipped and usable, but their round-trip fidelity is not gated by "
+        "CI. Check an import or export of a beta format before you rely on it.",
+        "",
+        "Maturity is not the same as the **Runtime** column. `Ready` there means this deployment "
+        "has the toolchain the format needs; it does not mean the format is tested. A stable "
+        "format can be unavailable on a deployment that lacks its toolchain, and a beta format "
+        "can be ready to run.",
+        "",
         "## Reading the table",
         "",
         "| Column | Meaning |",
         "| --- | --- |",
         "| **Key** | The stable registry key. This is the `source_kind` the REST API "
         "and CLI take. |",
+        "| **Maturity** | `Stable` (round-trip tested in CI) or `Beta`. See "
+        "[Stable and beta](#stable-and-beta). |",
         "| **Direction** | Whether the format can be imported, exported, or both. |",
         "| **Publishable** | `Project` mints a publishable project; `Catalog` stores a "
         "catalog item. Routing branches on the format a document *normalizes to*, not the "
@@ -357,7 +398,8 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         "stays an envelope); `Generic` uses the format-blind walk. Reviewed entries link to "
         "their boundary notes. |",
         "| **Runtime** | `Ready`, or the toolchain this deployment is missing. An unavailable "
-        "format is still *supported* — this deployment just cannot run it. |",
+        "format is still *supported* — this deployment just cannot run it. `Ready` says nothing "
+        "about testing: that is the **Maturity** column. |",
         "",
     ]
 

@@ -14,6 +14,7 @@ from typing import Any, Optional
 from . import natural_ddm_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -35,6 +36,7 @@ class NaturalDdmImportSource(ImportSource, register=True):
     """Adapter for Natural / ADABAS DDM listings (``.ddm``)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Natural / ADABAS DDM"
     description = (
         "Import a Natural DDM listing: the ADABAS file's fields, groups, multiple-value fields and "

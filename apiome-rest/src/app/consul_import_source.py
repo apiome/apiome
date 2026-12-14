@@ -20,6 +20,7 @@ from .consul_parser import (
     parse_consul,
     parse_consul_fileset,
 )
+from .format_maturity import FormatMaturity
 from .gateway_config_normalizer import CONSUL_FORMAT_KEY
 from .import_source import NO_MATCH, DetectionInput, DetectionResult
 from .proxy_import_source import ProxyRouteImportSource
@@ -35,6 +36,7 @@ class ConsulImportSource(ProxyRouteImportSource, register=True):
     """Adapter for Consul service definitions and configuration entries."""
 
     key = CONSUL_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Consul service definitions"
     description = (
         "Import Consul's service registry — service definitions, catalog exports and the "

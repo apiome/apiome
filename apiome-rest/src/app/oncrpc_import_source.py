@@ -11,6 +11,7 @@ from typing import Any, Optional
 from . import oncrpc_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -28,6 +29,7 @@ class OncRpcImportSource(ImportSource, register=True):
     """Adapter for ONC/Sun RPC XDR definitions (``.x`` file / url / paste)."""
 
     key = "oncrpc"
+    maturity = FormatMaturity.BETA
     label = "ONC RPC"
     description = "Import an ONC RPC / XDR rpcgen definition (.x) with program procedures and types."
     icon = "network"

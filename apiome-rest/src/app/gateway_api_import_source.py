@@ -19,6 +19,7 @@ from typing import Any, Optional
 from . import gateway_config_normalizer  # noqa: F401 — self-registers the normalizers
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .gateway_api_parser import (
     is_gateway_api_httproute,
     is_gateway_api_httproute_document,
@@ -42,6 +43,7 @@ class GatewayApiImportSource(ImportSource, register=True):
     """Adapter for Gateway API HTTPRoute manifests (file / url / paste / fileset)."""
 
     key = "gateway-api"
+    maturity = FormatMaturity.BETA
     label = "Gateway API HTTPRoute"
     description = (
         "Import Kubernetes Gateway API HTTPRoute manifests (single document or "

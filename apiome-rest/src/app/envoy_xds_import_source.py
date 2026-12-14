@@ -27,6 +27,7 @@ from .envoy_xds_parser import (
     parse_envoy_xds_fileset,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .gateway_config_model import GatewayConfigDocument, GatewayConfigParseError
 from .gateway_config_normalizer import ENVOY_XDS_FORMAT_KEY
 from .import_source import (
@@ -51,6 +52,7 @@ class EnvoyXdsImportSource(ImportSource, register=True):
     """Adapter for Envoy xDS route configuration (file / url / paste / fileset)."""
 
     key = ENVOY_XDS_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Envoy xDS routes"
     description = (
         "Import Envoy route configuration — a static bootstrap, a RouteConfiguration, an xDS "

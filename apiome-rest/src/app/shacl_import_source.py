@@ -14,6 +14,7 @@ from typing import Any, Optional
 from . import shacl_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -43,6 +44,7 @@ class ShaclImportSource(ImportSource, register=True):
     """Adapter for SHACL shapes graphs (Turtle, RDF/XML, JSON-LD) and shapes filesets."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "SHACL shapes"
     description = (
         "Import a SHACL shapes graph (Turtle, RDF/XML or JSON-LD): node shapes become types, property "

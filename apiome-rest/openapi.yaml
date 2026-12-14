@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.782.0
+  version: 1.783.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -168256,6 +168256,18 @@ components:
           description: Rows whose required toolchain is missing from **this** deployment.
             Supported everywhere, runnable only where the tools are installed.
           example: 1
+        stable:
+          type: integer
+          title: Stable
+          description: 'Rows whose maturity is ``stable``: round-trip tested in CI over their
+            import corpus.'
+          example: 1
+        beta:
+          type: integer
+          title: Beta
+          description: 'Rows whose maturity is ``beta``: shipped, but their round-trip fidelity
+            is not gated by CI.'
+          example: 1
       additionalProperties: false
       type: object
       required:
@@ -168269,6 +168281,8 @@ components:
       - publishable
       - toolchain_gated
       - unavailable_here
+      - stable
+      - beta
       title: FormatMatrixCounts
       description: 'Headline counts over the rows in a response.
 
@@ -168365,6 +168379,14 @@ components:
         paradigm:
           $ref: '#/components/schemas/ApiParadigm'
           description: The canonical paradigm this format belongs to.
+        maturity:
+          $ref: '#/components/schemas/FormatMaturity'
+          description: 'How far Apiome stands behind this format (FMT-1, #8017). ``stable``
+            means a round-trip test in CI over the format''s import corpus (import, export,
+            re-import, compare); every other format is ``beta``. Declared by the import adapter;
+            an export-only destination has no adapter and is always ``beta``. Independent
+            of runtime availability (``import_support.available``, ``toolchain.satisfied``),
+            which only says whether this deployment has the toolchain.'
         direction:
           $ref: '#/components/schemas/FormatDirection'
           description: Whether Apiome reads this format, writes it, or both.
@@ -168410,6 +168432,7 @@ components:
       - description
       - icon
       - paradigm
+      - maturity
       - direction
       - import_support
       - export_support
@@ -168417,6 +168440,22 @@ components:
       - capability
       title: FormatMatrixRow
       description: 'One format''s row: everything Apiome knows about supporting it.'
+    FormatMaturity:
+      type: string
+      enum:
+      - stable
+      - beta
+      title: FormatMaturity
+      description: 'How far Apiome stands behind a format''s round-trip fidelity.
+
+
+        The value is part of the public contract: it is served by ``GET /v1/import/sources``
+        and
+
+        ``GET /v1/formats/matrix``, counted in ``docs/format-counts.json`` and shown in
+        the
+
+        **Maturity** column of the generated supported-formats page.'
     FormatToolchainGate:
       properties:
         required_tools:
@@ -172355,6 +172394,12 @@ components:
         paradigm:
           $ref: '#/components/schemas/ApiParadigm'
           description: The canonical paradigm the adapter produces.
+        maturity:
+          $ref: '#/components/schemas/FormatMaturity'
+          description: 'How far Apiome stands behind this format (FMT-1, #8017): ``stable``
+            formats have a round-trip test in CI over their import corpus (import, export,
+            re-import, compare); every other format is ``beta``. Independent of ``available``,
+            which only says whether this deployment has the toolchain.'
         input_kinds:
           items:
             $ref: '#/components/schemas/InputKind'
@@ -172445,6 +172490,7 @@ components:
       - description
       - icon
       - paradigm
+      - maturity
       - input_kinds
       - supports_live_discovery
       title: ImportSourceDescriptor

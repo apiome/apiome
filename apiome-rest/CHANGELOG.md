@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.970.0] - 2026-12-14
+
+### Added
+- **Format maturity: stable and beta (FMT-1, #8017).** OpenAPI 1.783.0.
+  - Every import adapter declares `maturity` (`app.format_maturity.FormatMaturity`): `stable` or `beta`.
+    `register_import_source` refuses an adapter without one. Stable: `openapi`, `asyncapi`, `graphql`, `grpc`,
+    `json-schema`, `avro`, `arazzo`, `postman`; every other format is beta, and so is an export-only destination.
+  - `GET /v1/formats/matrix` adds `maturity` to each row and `stable` / `beta` to `counts`;
+    `GET /v1/import/sources` adds `maturity` to each source. `docs/format-counts.json`, the generated TypeScript
+    counts and the `stable` / `beta` count tokens carry the split. The generated **Supported formats** page adds
+    a **Maturity** column and a **Stable and beta** section. `Runtime: Ready` keeps its meaning (the toolchain
+    is present).
+  - `tests/test_stable_format_roundtrip.py` imports, exports, re-imports and compares every valid corpus entry
+    of each stable format, and fails when a stable adapter has no round-trip test. Entries that do not
+    round-trip yet are strict xfails in `KNOWN_ROUNDTRIP_GAPS` (27 today, 11 of them Avro). The nightly
+    apiome-rest test workflow runs the gate as its own step.
+
 ## [1.969.0] - 2026-12-13
 
 ### Changed

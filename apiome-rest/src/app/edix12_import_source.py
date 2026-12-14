@@ -19,6 +19,7 @@ from .edix12_analysis import (
 )
 from .edix12_parser import EdiX12Document, EdiX12ParseError, is_edix12, parse_edix12
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -36,6 +37,7 @@ class EdiX12ImportSource(ImportSource, register=True):
     """Adapter for ANSI ASC X12 EDI interchanges (``.edi`` / ``.x12`` file / url / paste)."""
 
     key = "edix12"
+    maturity = FormatMaturity.BETA
     label = "EDI X12"
     description = "Import an ANSI X12 EDI interchange and infer its transaction-set schema."
     icon = "file-text"

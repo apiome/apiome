@@ -13,6 +13,7 @@ from typing import Any, List, Optional
 from . import idoc_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .idoc_analysis import (
     IDOC_ANALYZER_KEY,
     IDOC_ANALYZER_VERSION,
@@ -47,6 +48,7 @@ class IdocImportSource(ImportSource, register=True):
     """Adapter for SAP IDocs (flat ``.idoc``/``.txt`` or XML; file / url / paste / fileset)."""
 
     key = "idoc"
+    maturity = FormatMaturity.BETA
     label = "SAP IDoc"
     description = "Import an SAP IDoc (flat file or XML) and infer its basic-type schema."
     icon = "file-text"

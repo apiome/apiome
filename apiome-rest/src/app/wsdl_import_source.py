@@ -21,6 +21,7 @@ from typing import Any, Mapping, Optional
 from . import wsdl_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -42,6 +43,7 @@ class WsdlImportSource(ImportSource, register=True):
     """Adapter for SOAP WSDL documents (``.wsdl`` file / url / paste)."""
 
     key = "wsdl"
+    maturity = FormatMaturity.BETA
     label = "WSDL"
     description = (
         "Import a SOAP web service description (WSDL 1.1 or 2.0) with embedded XSD types."
