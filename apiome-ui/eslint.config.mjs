@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import hive from "./eslint-rules/hive.js";
+import scopeWording from "./eslint-rules/scope-wording.js";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -69,6 +70,16 @@ const eslintConfig = defineConfig([
     files: ["src/**/*.{ts,tsx}"],
     plugins: { hive },
     rules: { "hive/no-native-dialog": "error" },
+  },
+  {
+    /*
+     * The scope wordlist (SCP-5, #8022): app copy is about APIs, never a data product.
+     * Tests and fixtures are outside it.
+     */
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}", "src/**/__tests__/**"],
+    plugins: { "scope-wording": scopeWording },
+    rules: { "scope-wording/no-data-product-wording": "error" },
   },
 ]);
 

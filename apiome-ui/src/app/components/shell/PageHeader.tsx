@@ -18,7 +18,7 @@ import { PageHeaderOverflowMenu, type PageHeaderOverflow } from './PageHeaderOve
  * ┌──────────────────────────────────────────────────────────────────────┐
  * │ Acme Corp › Build › Projects                    [Import] [+ New] N   │  breadcrumb + actions
  * │ Projects                                                             │  24px/600/-0.02em
- * │ 4 projects · avg quality 84 · 3 active · 1 deleted                   │  ≤14-word description
+ * │ 4 projects · avg API quality 84 · 3 active · 1 deleted                   │  ≤14-word description
  * │ ── Overview ── Versions 6 ── Lint 2 ─────────────────────────────────│  optional tab row
  * └──────────────────────────────────────────────────────────────────────┘
  * ```
@@ -34,7 +34,7 @@ import { PageHeaderOverflowMenu, type PageHeaderOverflow } from './PageHeaderOve
  *   <PageHeader
  *     breadcrumb={[{ label: 'Acme Corp', href: '/ade/dashboard' }, { label: 'Projects' }]}
  *     title="Projects"
- *     description="4 projects · avg quality 84 · 3 active · 1 deleted"
+ *     description="4 projects · avg API quality 84 · 3 active · 1 deleted"
  *     actions={
  *       <>
  *         <Button variant="outline"><Upload aria-hidden />Import</Button>

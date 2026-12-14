@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.784.0",
+    "version": "1.785.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -40204,7 +40204,7 @@
           "agreements"
         ],
         "summary": "Export an agreement's data-sharing spec",
-        "description": "The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level, handling requirements, daily `usage_limits` and `suspended` (a consent revocation took the class's last consent, CAG-2.5: stop sharing it). Requires `agreements:view`; API keys need `agreements:read`.",
+        "description": "The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a registry or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level, handling requirements, daily `usage_limits` and `suspended` (a consent revocation took the class's last consent, CAG-2.5: stop sharing it). Requires `agreements:view`; API keys need `agreements:read`.",
         "operationId": "export_agreement_data_sharing_spec_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_spec_get",
         "parameters": [
           {

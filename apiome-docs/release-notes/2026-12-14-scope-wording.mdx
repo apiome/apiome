@@ -1,0 +1,18 @@
+---
+slug: scope-wording
+title: "Scores read API quality, and a wordlist check guards the wording"
+description: "Scores say API quality, and docs:check and the UI lint reject data-product wording."
+authors: [apiome]
+---
+
+Apiome manages APIs, and its wording now says so everywhere.
+
+{/* truncate */}
+
+- **API quality.** The facts line on the Projects and Catalog pages reads *avg API quality*, the
+  Catalog stat card reads **Avg API quality**, and the portfolio trend is **Portfolio API quality
+  trend**.
+- **Audit.** The REST description of the data-sharing spec export, its docs and one release note
+  no longer use the removed wording.
+- **Wordlist check.** `yarn docs:check` and the UI lint fail on data-product phrases that describe Apiome. {/* scope-wording:allow lists the banned phrases */}
+  See [Contribute to the docs](/admin/contribute-to-the-docs#scope-wording).

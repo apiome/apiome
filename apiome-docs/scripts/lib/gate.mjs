@@ -12,6 +12,7 @@ import {checkInternalLinks, checkOrphans} from './links.mjs';
 import {checkNaming} from './naming.mjs';
 import {checkDocs, listPages} from './pages.mjs';
 import {checkRestReference} from './rest-reference.mjs';
+import {checkScopeWords} from './scope-words.mjs';
 import {checkScreenshots, loadManifest} from './screens.mjs';
 import {checkStaleScreenshots, gitLastChange, loadReleases} from './staleness.mjs';
 
@@ -28,7 +29,11 @@ import {checkStaleScreenshots, gitLastChange, loadReleases} from './staleness.mj
  * @returns {string[]} Every problem found; empty when the site passes.
  */
 export function runGate({siteDir, docsDir = path.join(siteDir, 'docs'), repoRoot = path.dirname(siteDir), lastChange}) {
-  const problems = [...checkDocs(docsDir), ...checkNaming(docsDir)];
+  const problems = [
+    ...checkDocs(docsDir),
+    ...checkNaming(docsDir),
+    ...checkScopeWords({docsDir, releaseNotesDir: path.join(siteDir, 'release-notes')}),
+  ];
 
   const sidebarsFile = path.join(siteDir, 'sidebars.ts');
   if (fs.existsSync(sidebarsFile)) {

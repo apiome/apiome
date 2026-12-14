@@ -264,7 +264,7 @@ export default function PageHeaderGalleryPage() {
                 { label: 'Projects' },
               ]}
               title={LONG_TITLE}
-              description="4 projects · avg quality 84 · 3 active · 1 deleted"
+              description="4 projects · avg API quality 84 · 3 active · 1 deleted"
               actions={
                 <>
                   <Button variant="ghost">
