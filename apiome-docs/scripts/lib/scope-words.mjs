@@ -32,9 +32,9 @@ export const BANNED = [
  */
 export const ALLOWED = [
   /\bchange[\s-]+data[\s-]+(?:capture|pipeline)\b/gi, // Debezium / Kafka Connect, a third-party format
-  /\bKafka Connect\b[^.\n]*/gi, // the third-party format's own description
-  /\bDebezium\b[^.\n]*/gi,
-  /\bOpenDataContract\w*\b[^.\n]*/gi, // ODCS, a quoted standard
+  /\bKafka Connect\b/gi, // the third-party format's own description
+  /\bDebezium\b/gi,
+  /\bOpenDataContract\w*\b/gi, // ODCS, a quoted standard
 ];
 
 /** A line carrying this marker opts out of the check; write the reason beside it. */

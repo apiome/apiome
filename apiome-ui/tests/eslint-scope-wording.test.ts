@@ -32,11 +32,12 @@ describe('scope-wording/no-data-product-wording', () => {
       { code: "fetch('/api/mcp/data-quality/shadowing');" },
       // Third-party names and quoted standards are allowed.
       { code: "const a = 'Debezium change data capture events';" },
-      { code: "const a = 'Kafka Connect ETL pipeline schema';" },
+      { code: "const a = 'Kafka Connect change data pipeline schema';" },
       { code: 'const a = <p>A change data pipeline carries it</p>;' },
       { code: "const a = 'a data catalog scope-wording:allow third-party tool';" },
     ],
     invalid: [
+      { code: "const a = 'Debezium users get our data catalog';", errors: [{ messageId: 'banned' }] },
       { code: "const a = 'Your data catalog';", errors: [{ messageId: 'banned' }] },
       { code: 'const a = <h1>Data quality</h1>;', errors: [{ messageId: 'banned' }] },
       { code: 'const a = `A data pipeline for ${x}`;', errors: [{ messageId: 'banned' }] },

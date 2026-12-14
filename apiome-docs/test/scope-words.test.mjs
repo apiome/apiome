@@ -27,7 +27,8 @@ describe('scope wordlist', () => {
 
   it('allows third-party names, quoted standards and a marked line', () => {
     assert.deepEqual(checkScopeText('Debezium change data capture events', 'x'), []);
-    assert.deepEqual(checkScopeText('A Kafka Connect ETL schema', 'x'), []);
+    assert.deepEqual(checkScopeText('A Kafka Connect change data pipeline schema', 'x'), []);
+    assert.equal(checkScopeText('Debezium users get our data catalog', 'x').length, 1);
     assert.deepEqual(checkScopeText('a data catalog scope-wording:allow third-party tool', 'x'), []);
   });
 

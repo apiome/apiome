@@ -24,9 +24,9 @@ export const BANNED = [
 /** Text allowed to contain a banned phrase: third-party names and quoted standards. */
 export const ALLOWED = [
   /\bchange[\s-]+data[\s-]+(?:capture|pipeline)\b/gi, // Debezium / Kafka Connect
-  /\bKafka Connect\b[^.\n]*/gi,
-  /\bDebezium\b[^.\n]*/gi,
-  /\bOpenDataContract\w*\b[^.\n]*/gi, // ODCS, a quoted standard
+  /\bKafka Connect\b/gi,
+  /\bDebezium\b/gi,
+  /\bOpenDataContract\w*\b/gi, // ODCS, a quoted standard
 ];
 
 /**
