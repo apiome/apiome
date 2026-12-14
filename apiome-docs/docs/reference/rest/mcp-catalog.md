@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.780.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.781.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `mcp-catalog` · 98 operations
 
@@ -1247,16 +1247,21 @@ Operation id: `list_mcp_discovery_jobs_v1_mcp__tenant_slug__endpoints__endpoint_
 
 **Discover Mcp Endpoint**
 
-Kick off a discovery run for an endpoint and return its job (submit→poll).
+Queue a discovery run for an endpoint and return its job (submit→poll).
 
-Creates a ``manual`` discovery job and starts the run out of band: the MCP client
-connects, handshakes, paginates the capability listings, normalizes them, and persists a
-new version when the surface changed (version 1 on first run). Poll the returned job's
-``GET .../discover/{job_id}`` for the terminal state and the produced ``version_id``.
+Creates a ``manual`` discovery job and submits an ``mcp.discovery`` job; a worker runs it
+(JOB-1.19, #8002): the MCP client connects, handshakes, paginates the capability listings,
+normalizes them, and persists a new version when the surface changed (version 1 on first
+run). Poll the returned job's ``GET .../discover/{job_id}`` (the ``Location`` header) for the
+terminal state and the produced ``version_id``; ``job_id`` is the shared job
+(``GET /v1/jobs/{job_id}``, ``POST /v1/jobs/{job_id}/cancel``), also named by the ``Link``
+header.
 
 Concurrent discover requests on the same endpoint are de-duplicated: when a run is already
 queued/running, that existing job is returned (with ``deduplicated=True``) and no second
-run starts. Returns ``404`` when the endpoint is not the caller's tenant's.
+run starts. A run whose worker was lost does not block the endpoint: it is closed as
+``worker_lost`` and a fresh one is queued. Returns ``404`` when the endpoint is not the
+caller's tenant's.
 
 Operation id: `discover_mcp_endpoint_v1_mcp__tenant_slug__endpoints__endpoint_id__discover_post`
 
@@ -3624,6 +3629,7 @@ Response envelope for a single discovery job (trigger + poll).
 | `success` | boolean | no | Success. |
 | `deduplicated` | boolean or null | no | Deduplicated. |
 | `job` | `McpDiscoveryJobOut` | yes | Job. |
+| `job_id` | string or null | no | Job ID. |
 
 ### `McpDiscoveryJobStatusListResponse` {#schema-mcpdiscoveryjobstatuslistresponse}
 

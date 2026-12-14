@@ -7,25 +7,34 @@ All DB-free, three layers:
   their inputs.
 * **Probe** — :func:`probe_endpoint` runs the ``initialize`` handshake only, times it, and turns every
   failure (classified error, timeout, credential-read crash) into a ``down`` result, never a raise.
-* **Sweep** — :func:`process_mcp_health_sweep` honours the kill switch, records one row per due
-  endpoint, bounds concurrency, and isolates a failed write or a failed prune.
+* **Sweep** — :func:`process_mcp_health_sweep` honours the kill switch, queues one
+  ``mcp.health_check`` job per due endpoint (once per cadence slot), and isolates a failed prune.
+* **Job** — :func:`run_mcp_health_check_job` probes with the configured timeout and records one row;
+  it records nothing when the kill switch is off, the endpoint is gone, or a check newer than the
+  job already exists (a retried job never writes twice) (JOB-1.19, #8002).
 """
 
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
 
-from app import mcp_health_sweep
+from app import job_submit, mcp_health_sweep
 from app.database import Database
+from app.job_handlers import JobContext, NonRetryableJobError
 from app.mcp_client.transport_http import McpHttpStatusError, McpTransportError
 from app.mcp_health_sweep import (
     HEALTH_CHECK_RETENTION_DAYS,
+    MCP_HEALTH_CHECK,
     ProbeResult,
+    health_check_handlers,
+    health_check_key,
     probe_endpoint,
     process_mcp_health_sweep,
+    run_mcp_health_check_job,
 )
 
 _EP1 = "11111111-1111-1111-1111-111111111111"
@@ -270,11 +279,16 @@ def _settings(**overrides):
     return SimpleNamespace(**base)
 
 
+_TENANT = "99999999-9999-9999-9999-999999999999"
+_NOW = datetime(2026, 12, 13, 12, 0, 0, tzinfo=timezone.utc)
+
+
 class _FakeDb:
-    def __init__(self, due, *, fail_record_for=(), fail_prune=False) -> None:
-        self.due = due
-        self.fail_record_for = set(fail_record_for)
+    def __init__(self, due=(), *, fail_prune=False, endpoint=None, checks=()) -> None:
+        self.due = list(due)
         self.fail_prune = fail_prune
+        self.endpoint = endpoint
+        self.checks = list(checks)
         self.recorded = []
         self.due_kwargs = None
         self.pruned_with = None
@@ -289,11 +303,19 @@ class _FakeDb:
         self.due_kwargs = kwargs
         return self.due
 
+    def get_mcp_endpoint(self, tenant_id, endpoint_id):
+        return self.endpoint
+
+    def list_mcp_health_checks(self, endpoint_id, *, window_hours, limit):
+        return self.checks[:limit]
+
     def record_mcp_health_check(self, endpoint_id, **kwargs):
-        if endpoint_id in self.fail_record_for:
-            raise RuntimeError("write failed")
         self.recorded.append((endpoint_id, kwargs))
         return {"id": "h"}
+
+
+def _ep(endpoint_id):
+    return {**_endpoint(endpoint_id), "tenant_id": _TENANT, "enabled": True}
 
 
 @pytest.fixture
@@ -312,70 +334,143 @@ def _patch_settings(monkeypatch, **overrides):
     monkeypatch.setattr("app.config.settings", _settings(**overrides), raising=False)
 
 
-async def test_sweep_records_one_probe_per_due_endpoint(monkeypatch, probes):
-    _patch_settings(monkeypatch, mcp_health_cadence_seconds=120, mcp_health_max_per_tick=10)
-    probes[_EP2] = ProbeResult("down", 900, "connect_error")
-    db = _FakeDb([_endpoint(_EP1), _endpoint(_EP2)])
+def _queued():
+    """The ``mcp.health_check`` jobs in the test queue."""
+    return list(reversed(job_submit.job_queue().list_jobs(_TENANT, limit=100, kind=MCP_HEALTH_CHECK.name)))
 
-    assert await process_mcp_health_sweep(db) == 2
+
+def test_sweep_queues_one_check_per_due_endpoint(monkeypatch):
+    _patch_settings(monkeypatch, mcp_health_cadence_seconds=120, mcp_health_max_per_tick=10)
+    db = _FakeDb([_ep(_EP1), _ep(_EP2)])
+
+    assert process_mcp_health_sweep(db, now=_NOW) == 2
 
     assert db.due_kwargs == {"cadence_seconds": 120, "limit": 10}
     assert db.pruned_with == HEALTH_CHECK_RETENTION_DAYS
-    assert sorted(db.recorded) == [
-        (_EP1, {"status": "up", "latency_ms": 50, "error_code": None}),
-        (_EP2, {"status": "down", "latency_ms": 900, "error_code": "connect_error"}),
-    ]
+    jobs = _queued()
+    assert sorted(job.payload["endpoint_id"] for job in jobs) == [_EP1, _EP2]
+    assert {job.tenant_id for job in jobs} == {_TENANT}
+    assert {job.payload["queued_at"] for job in jobs} == {_NOW.isoformat()}
+    # The tick probes nothing itself: the worker does.
+    assert db.recorded == []
 
 
-async def test_sweep_halts_on_kill_switch(monkeypatch, probes):
+def test_sweep_queues_a_check_once_per_cadence_slot(monkeypatch):
+    _patch_settings(monkeypatch, mcp_health_cadence_seconds=300)
+    db = _FakeDb([_ep(_EP1)])
+
+    assert process_mcp_health_sweep(db, now=_NOW) == 1
+    # A tick a minute later, in the same slot, finds the check already queued.
+    assert process_mcp_health_sweep(db, now=_NOW + timedelta(seconds=60)) == 0
+    assert len(_queued()) == 1
+    # The next slot queues a new check.
+    assert process_mcp_health_sweep(db, now=_NOW + timedelta(seconds=300)) == 1
+    assert len(_queued()) == 2
+
+
+def test_health_check_key_is_stable_within_a_slot():
+    first = health_check_key(_EP1, cadence_seconds=300, now=_NOW)
+    assert first == health_check_key(_EP1, cadence_seconds=300, now=_NOW + timedelta(seconds=299))
+    assert first != health_check_key(_EP1, cadence_seconds=300, now=_NOW + timedelta(seconds=300))
+    assert health_check_key(_EP1, cadence_seconds=0, now=_NOW).startswith(f"{_EP1}:")
+
+
+def test_sweep_halts_on_kill_switch(monkeypatch):
     _patch_settings(monkeypatch, mcp_health_enabled=False)
-    db = _FakeDb([_endpoint(_EP1)])
-    assert await process_mcp_health_sweep(db) == 0
+    db = _FakeDb([_ep(_EP1)])
+    assert process_mcp_health_sweep(db) == 0
     assert db.due_kwargs is None
+    assert _queued() == []
+
+
+def test_sweep_with_nothing_due_queues_nothing(monkeypatch):
+    _patch_settings(monkeypatch)
+    assert process_mcp_health_sweep(_FakeDb([])) == 0
+    assert _queued() == []
+
+
+def test_sweep_keeps_queuing_when_prune_fails(monkeypatch):
+    _patch_settings(monkeypatch)
+    assert process_mcp_health_sweep(_FakeDb([_ep(_EP1)], fail_prune=True)) == 1
+
+
+def test_sweep_isolates_a_failed_submit(monkeypatch):
+    _patch_settings(monkeypatch)
+    real_submit = job_submit.submit_job
+
+    def _submit(kind, payload, **kwargs):
+        if payload["endpoint_id"] == _EP1:
+            raise RuntimeError("queue unavailable")
+        return real_submit(kind, payload, **kwargs)
+
+    monkeypatch.setattr(job_submit, "submit_job", _submit)
+    db = _FakeDb([_ep(_EP1), _ep(_EP2)])
+    # EP1 failed to queue; EP2 was still queued.
+    assert process_mcp_health_sweep(db, now=_NOW) == 1
+    assert [job.payload["endpoint_id"] for job in _queued()] == [_EP2]
+
+
+# ===========================================================================
+# JOB — mcp.health_check
+# ===========================================================================
+
+
+def _context(db, *, queued_at=_NOW, endpoint_id=_EP1, attempt=1):
+    return JobContext(
+        job_id="job-1",
+        kind=MCP_HEALTH_CHECK.name,
+        tenant_id=_TENANT,
+        attempt=attempt,
+        payload={"tenant_id": _TENANT, "endpoint_id": endpoint_id, "queued_at": queued_at.isoformat()},
+        db=db,
+    )
+
+
+async def test_job_records_one_check(monkeypatch, probes):
+    _patch_settings(monkeypatch)
+    probes[_EP1] = ProbeResult("down", 900, "connect_error")
+    db = _FakeDb(endpoint=_ep(_EP1))
+
+    result = await run_mcp_health_check_job(_context(db))
+
+    assert result == {"endpoint_id": _EP1, "status": "down", "latency_ms": 900, "error_code": "connect_error"}
+    assert db.recorded == [(_EP1, {"status": "down", "latency_ms": 900, "error_code": "connect_error"})]
+
+
+async def test_job_retry_after_a_recorded_check_records_nothing(monkeypatch, probes):
+    # An earlier attempt recorded the check after the job was queued, then lost its lease.
+    _patch_settings(monkeypatch)
+    db = _FakeDb(endpoint=_ep(_EP1), checks=[{"checked_at": _NOW + timedelta(seconds=5)}])
+
+    result = await run_mcp_health_check_job(_context(db, attempt=2))
+
+    assert result == {"endpoint_id": _EP1, "skipped": "already_checked"}
     assert db.recorded == []
 
 
-async def test_sweep_with_nothing_due_records_nothing(monkeypatch, probes):
+async def test_job_with_only_an_older_check_records(monkeypatch, probes):
     _patch_settings(monkeypatch)
-    db = _FakeDb([])
-    assert await process_mcp_health_sweep(db) == 0
+    db = _FakeDb(endpoint=_ep(_EP1), checks=[{"checked_at": _NOW - timedelta(minutes=5)}])
+    await run_mcp_health_check_job(_context(db))
+    assert len(db.recorded) == 1
+
+
+async def test_job_skips_when_the_kill_switch_is_off(monkeypatch, probes):
+    _patch_settings(monkeypatch, mcp_health_enabled=False)
+    db = _FakeDb(endpoint=_ep(_EP1))
+    assert (await run_mcp_health_check_job(_context(db)))["skipped"] == "disabled"
     assert db.recorded == []
 
 
-async def test_sweep_isolates_a_failed_write(monkeypatch, probes):
+async def test_job_skips_a_deleted_or_disabled_endpoint(monkeypatch, probes):
     _patch_settings(monkeypatch)
-    db = _FakeDb([_endpoint(_EP1), _endpoint(_EP2), _endpoint(_EP3)], fail_record_for={_EP2})
-    assert await process_mcp_health_sweep(db) == 2
-    assert sorted(r[0] for r in db.recorded) == [_EP1, _EP3]
+    for endpoint in (None, {**_ep(_EP1), "enabled": False}):
+        db = _FakeDb(endpoint=endpoint)
+        assert (await run_mcp_health_check_job(_context(db)))["skipped"] == "endpoint_gone"
+        assert db.recorded == []
 
 
-async def test_sweep_keeps_probing_when_prune_fails(monkeypatch, probes):
-    _patch_settings(monkeypatch)
-    db = _FakeDb([_endpoint(_EP1)], fail_prune=True)
-    assert await process_mcp_health_sweep(db) == 1
-
-
-async def test_sweep_bounds_concurrency(monkeypatch):
-    _patch_settings(monkeypatch, mcp_health_max_concurrency=2)
-    in_flight = 0
-    peak = 0
-
-    async def _probe(endpoint, timeout_seconds):
-        nonlocal in_flight, peak
-        in_flight += 1
-        peak = max(peak, in_flight)
-        await asyncio.sleep(0.01)
-        in_flight -= 1
-        return ProbeResult("up", 1)
-
-    monkeypatch.setattr(mcp_health_sweep, "probe_endpoint", _probe)
-    db = _FakeDb([_endpoint(f"{i:08d}-0000-0000-0000-000000000000") for i in range(6)])
-
-    assert await process_mcp_health_sweep(db) == 6
-    assert peak == 2
-
-
-async def test_sweep_passes_configured_timeout(monkeypatch):
+async def test_job_passes_the_configured_timeout(monkeypatch):
     _patch_settings(monkeypatch, mcp_health_timeout_seconds=3)
     seen = []
 
@@ -384,5 +479,23 @@ async def test_sweep_passes_configured_timeout(monkeypatch):
         return ProbeResult("up", 1)
 
     monkeypatch.setattr(mcp_health_sweep, "probe_endpoint", _probe)
-    await process_mcp_health_sweep(_FakeDb([_endpoint(_EP1)]))
+    await run_mcp_health_check_job(_context(_FakeDb(endpoint=_ep(_EP1))))
     assert seen == [3.0]
+
+
+async def test_job_without_an_endpoint_fails_for_good(monkeypatch):
+    _patch_settings(monkeypatch)
+    context = _context(_FakeDb())
+    context.payload = {"tenant_id": _TENANT}
+    with pytest.raises(NonRetryableJobError):
+        await run_mcp_health_check_job(context)
+
+
+def test_handler_is_bounded_by_the_settings(monkeypatch):
+    _patch_settings(monkeypatch, mcp_health_max_concurrency=7, mcp_health_timeout_seconds=12)
+    (handler,) = health_check_handlers()
+    assert handler.name == "mcp.health_check"
+    assert handler.mode == "async"
+    assert handler.max_running == 7
+    assert handler.time_limit_seconds == 12 + mcp_health_sweep.TIME_LIMIT_MARGIN_SECONDS
+    assert handler.on_limit == "fail"

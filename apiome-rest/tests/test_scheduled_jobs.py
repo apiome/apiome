@@ -29,6 +29,8 @@ SWEEP_CALLS = {
     "url_import_refresh": [("app.url_import_refresh_sweep", "process_url_import_refresh_sweep")],
     "repository_quality": [("app.repository_quality_sweep", "process_repository_spec_quality_batch")],
     "mcp_health": [("app.mcp_health_sweep", "process_mcp_health_sweep")],
+    # JOB-1.19 (#8002): the former mcp_discovery worker loop; it now only queues discoveries.
+    "mcp_discovery": [("app.mcp_discovery_sweep", "process_mcp_discovery_sweep")],
     "catalog_refresh": [("app.catalog_refresh_sweep", "process_catalog_refresh_sweep")],
     "mcp_catalog_digest": [("app.mcp_catalog_digest_sweep", "process_mcp_catalog_digest_sweep")],
     "catalog_graph": [("app.catalog_graph", "sweep")],
@@ -59,7 +61,8 @@ SWEEP_CALLS = {
     "sdk_regen": [("app.sdk_regen_worker", "process_sdk_regen_sweep")],
 }
 
-ASYNC_SWEEPS = {"url_import_refresh", "mcp_health", "catalog_refresh"}
+# JOB-1.19 (#8002): the MCP health sweep only queues ``mcp.health_check`` jobs now, so it is plain.
+ASYNC_SWEEPS = {"url_import_refresh", "catalog_refresh"}
 
 PURGES = {
     "retention_verification_evidence": ("purge_verification_evidence", "verification_evidence_retention_days"),
@@ -136,9 +139,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 29
+    assert len(set(names)) == len(names) == 30
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 29
+    assert len(scheduled_kinds()) == 30
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -147,12 +150,12 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_nineteen_sweeps_job_retention_and_the_nine_purges():
+def test_the_table_is_the_twenty_sweeps_job_retention_and_the_nine_purges():
     names = {job.name for job in SCHEDULED_JOBS}
-    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 19
+    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 20
     assert "retention_jobs" in names
     assert set(PURGES) | {"retention_mock_capture_exchanges"} <= names
-    assert len(names) == 19 + 1 + 9
+    assert len(names) == 20 + 1 + 9
 
 
 def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):
@@ -192,7 +195,7 @@ def test_only_the_retention_jobs_share_a_lane():
             assert job.lane_name == job.name
 
 
-def test_async_handlers_are_the_three_that_awaited_before():
+def test_async_handlers_are_the_two_that_still_await():
     assert {job.name for job in SCHEDULED_JOBS if job.is_async} == ASYNC_SWEEPS
 
 
@@ -204,6 +207,7 @@ def _settings(**overrides):
         refresh_min_interval_seconds=60,
         repository_quality_interval_seconds=30,
         mcp_health_min_interval_seconds=60,
+        mcp_discovery_min_interval_seconds=60,
         catalog_refresh_tick_seconds=300,
         mcp_digest_min_interval_seconds=300,
         usage_sweep_interval_seconds=3600,
@@ -229,6 +233,8 @@ def _settings(**overrides):
         ("pact_migration_sync", "pact_migration_sync_interval_seconds", 1, 15),
         ("contract_automation", "contracts_automation_interval_seconds", 45, 45),
         ("usage_index", "usage_sweep_interval_seconds", 900, 900),
+        ("mcp_discovery", "mcp_discovery_min_interval_seconds", 120, 120),
+        ("mcp_discovery", "mcp_discovery_min_interval_seconds", 0, 1),
         ("retention_payload_analysis", "retention_purge_interval_seconds", 43200, 43200),
     ],
 )

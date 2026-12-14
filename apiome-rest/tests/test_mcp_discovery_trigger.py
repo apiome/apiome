@@ -3,7 +3,7 @@
 Three layers, all DB-free:
 
 * **Routes** — ``POST/GET .../endpoints/{id}/discover`` behaviour, tenant scoping, dedup
-  signalling, and 404/422/401 edges (``trigger_discovery`` is patched so no task runs).
+  signalling, and 404/422/401 edges (``submit_discovery_async`` is patched so nothing is queued).
 * **Engine** — the diff (``compute_version_change_rows``, which delegates to the canonical
   ``diff_surfaces`` engine), version persistence outcomes (first run / unchanged / changed),
   and the end-to-end job driver via an injected discovery runner (no network).
@@ -12,6 +12,7 @@ Three layers, all DB-free:
 """
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -28,6 +29,7 @@ from app.mcp_client import (
     ServerInfo,
     TransportMetadata,
 )
+from app.mcp_discovery_jobs import DiscoverySubmission
 from app.mcp_protocol_transcript import TranscriptRecorder
 
 client = TestClient(app)
@@ -100,9 +102,16 @@ def _async_return(value):
     return _fake
 
 
+def _submitted(row, deduplicated=False):
+    """What ``submit_discovery_async`` gives: the row, the dedup flag and the shared job."""
+    return _async_return(
+        DiscoverySubmission(row=row, deduplicated=deduplicated, job=SimpleNamespace(id="job-shared-1"))
+    )
+
+
 def test_discover_trigger_returns_202_and_job():
     with patch("app.mcp_catalog_routes.db") as mdb, patch(
-        "app.mcp_catalog_routes.trigger_discovery", _async_return((_JOB_ROW, False))
+        "app.mcp_catalog_routes.submit_discovery_async", _submitted(_JOB_ROW)
     ):
         mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
         r = client.post(f"/v1/mcp/acme/endpoints/{_EP_UUID}/discover")
@@ -113,13 +122,17 @@ def test_discover_trigger_returns_202_and_job():
     assert body["job"]["id"] == _JOB_UUID
     assert body["job"]["state"] == "queued"
     assert body["job"]["trigger"] == "manual"
+    # JOB-1.19: the worker's job is named in the body and the Link header; Location is the row.
+    assert body["job_id"] == "job-shared-1"
+    assert r.headers["Link"] == '</v1/jobs/job-shared-1>; rel="job"'
+    assert r.headers["Location"] == f"/v1/mcp/acme/endpoints/{_EP_UUID}/discover/{_JOB_UUID}"
 
 
 def test_discover_trigger_signals_deduplication():
     """A coalesced (already-active) job is returned with deduplicated=True."""
     running = {**_JOB_ROW, "state": "running"}
     with patch("app.mcp_catalog_routes.db") as mdb, patch(
-        "app.mcp_catalog_routes.trigger_discovery", _async_return((running, True))
+        "app.mcp_catalog_routes.submit_discovery_async", _submitted(running, True)
     ):
         mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
         r = client.post(f"/v1/mcp/acme/endpoints/{_EP_UUID}/discover")
@@ -130,17 +143,17 @@ def test_discover_trigger_signals_deduplication():
 
 def test_discover_trigger_endpoint_not_found_404():
     with patch("app.mcp_catalog_routes.db") as mdb, patch(
-        "app.mcp_catalog_routes.trigger_discovery"
-    ) as mtrig:
+        "app.mcp_catalog_routes.submit_discovery_async"
+    ) as msubmit:
         mdb.get_mcp_endpoint.return_value = None
         r = client.post(f"/v1/mcp/acme/endpoints/{_EP_UUID}/discover")
     assert r.status_code == 404
-    mtrig.assert_not_called()
+    msubmit.assert_not_called()
 
 
 def test_discover_trigger_scoped_to_token_tenant():
     with patch("app.mcp_catalog_routes.db") as mdb, patch(
-        "app.mcp_catalog_routes.trigger_discovery", _async_return((_JOB_ROW, False))
+        "app.mcp_catalog_routes.submit_discovery_async", _submitted(_JOB_ROW)
     ):
         mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
         client.post(f"/v1/mcp/other-slug/endpoints/{_EP_UUID}/discover")
@@ -779,38 +792,25 @@ async def test_drive_job_skips_when_not_queued(monkeypatch):
     mdb.finish_mcp_discovery_job.assert_not_called()
 
 
-async def test_trigger_discovery_dedup_does_not_spawn_task(monkeypatch):
+async def test_drive_job_resume_asks_for_a_running_row_too(monkeypatch):
+    """The mcp.discovery handler resumes a row an earlier attempt left running (JOB-1.19)."""
+    _install_runner(monkeypatch, surface=_surface([_tool("alpha")]))
     mdb = MagicMock()
-    mdb.enqueue_mcp_discovery_job.return_value = {"job": _JOB_ROW, "deduplicated": True}
+    mdb.mark_mcp_discovery_job_running.return_value = {**_JOB_ROW, "state": "running"}
+    mdb.get_latest_mcp_endpoint_version.return_value = None
+    mdb.record_mcp_discovery_version.return_value = {"version_id": "ver-1", "version_seq": 1}
     monkeypatch.setattr(mcp_discovery_engine, "db", mdb)
-    spawned = []
-    monkeypatch.setattr(
-        mcp_discovery_engine.asyncio, "create_task", lambda coro: spawned.append(coro)
-    )
 
-    job, deduplicated = await mcp_discovery_engine.trigger_discovery("t1", _ENDPOINT_ROW)
+    await mcp_discovery_engine.run_discovery_job(_JOB_UUID, _ENDPOINT_ROW, timeout_seconds=30, resume=True)
 
-    assert deduplicated is True
-    assert job["id"] == _JOB_UUID
-    assert spawned == []  # no run started for a coalesced request
+    mdb.mark_mcp_discovery_job_running.assert_called_once_with(_JOB_UUID, resume=True)
+    assert mdb.finish_mcp_discovery_job.call_args.args[1] == "completed"
 
 
-async def test_trigger_discovery_new_spawns_task(monkeypatch):
-    mdb = MagicMock()
-    mdb.enqueue_mcp_discovery_job.return_value = {"job": _JOB_ROW, "deduplicated": False}
-    monkeypatch.setattr(mcp_discovery_engine, "db", mdb)
-    spawned = []
-
-    def _capture(coro):
-        coro.close()  # we are only asserting a task was scheduled; don't run it
-        spawned.append(True)
-
-    monkeypatch.setattr(mcp_discovery_engine.asyncio, "create_task", _capture)
-
-    _job, deduplicated = await mcp_discovery_engine.trigger_discovery("t1", _ENDPOINT_ROW)
-
-    assert deduplicated is False
-    assert spawned == [True]
+def test_the_engine_starts_no_task_of_its_own():
+    """JOB-1.19: the in-process trigger is gone; discovery runs only as an mcp.discovery job."""
+    assert not hasattr(mcp_discovery_engine, "trigger_discovery")
+    assert not hasattr(mcp_discovery_engine, "enqueue_discovery_job")
 
 
 # ===========================================================================
@@ -908,6 +908,32 @@ def test_enqueue_job_creates_new_when_none_active(monkeypatch):
     # The INSERT carries the manual trigger.
     assert any("INSERT INTO apiome.mcp_discovery_jobs" in sql for sql, _ in cur.executed)
     assert conn.committed is True
+
+
+def test_mark_running_starts_only_a_queued_row_by_default(monkeypatch):
+    cur = _FakeCursor(fetchone_results=[{**_JOB_ROW, "state": "running"}])
+    db = Database()
+    monkeypatch.setattr(db, "connect", lambda: _FakeConn(cur))
+
+    db.mark_mcp_discovery_job_running(_JOB_UUID)
+
+    sql, params = cur.executed[0]
+    assert "state = ANY(%s)" in sql
+    assert params == (_JOB_UUID, ["queued"])
+    # A resumed row keeps the time its first attempt started.
+    assert "started_at = COALESCE(started_at, CURRENT_TIMESTAMP)" in sql
+
+
+def test_mark_running_with_resume_takes_up_a_running_row(monkeypatch):
+    # JOB-1.19 (#8002): the mcp.discovery job's next attempt resumes a row a lost worker left.
+    cur = _FakeCursor(fetchone_results=[{**_JOB_ROW, "state": "running"}])
+    db = Database()
+    monkeypatch.setattr(db, "connect", lambda: _FakeConn(cur))
+
+    row = db.mark_mcp_discovery_job_running(_JOB_UUID, resume=True)
+
+    assert row["state"] == "running"
+    assert cur.executed[0][1] == (_JOB_UUID, ["queued", "running"])
 
 
 def test_enqueue_job_dedups_to_active(monkeypatch):

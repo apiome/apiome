@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.780.0",
+    "version": "1.781.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -158650,7 +158650,7 @@
           "mcp-catalog"
         ],
         "summary": "Discover Mcp Endpoint",
-        "description": "Kick off a discovery run for an endpoint and return its job (submit\u2192poll).\n\nCreates a ``manual`` discovery job and starts the run out of band: the MCP client\nconnects, handshakes, paginates the capability listings, normalizes them, and persists a\nnew version when the surface changed (version 1 on first run). Poll the returned job's\n``GET .../discover/{job_id}`` for the terminal state and the produced ``version_id``.\n\nConcurrent discover requests on the same endpoint are de-duplicated: when a run is already\nqueued/running, that existing job is returned (with ``deduplicated=True``) and no second\nrun starts. Returns ``404`` when the endpoint is not the caller's tenant's.",
+        "description": "Queue a discovery run for an endpoint and return its job (submit\u2192poll).\n\nCreates a ``manual`` discovery job and submits an ``mcp.discovery`` job; a worker runs it\n(JOB-1.19, #8002): the MCP client connects, handshakes, paginates the capability listings,\nnormalizes them, and persists a new version when the surface changed (version 1 on first\nrun). Poll the returned job's ``GET .../discover/{job_id}`` (the ``Location`` header) for the\nterminal state and the produced ``version_id``; ``job_id`` is the shared job\n(``GET /v1/jobs/{job_id}``, ``POST /v1/jobs/{job_id}/cancel``), also named by the ``Link``\nheader.\n\nConcurrent discover requests on the same endpoint are de-duplicated: when a run is already\nqueued/running, that existing job is returned (with ``deduplicated=True``) and no second\nrun starts. A run whose worker was lost does not block the endpoint: it is closed as\n``worker_lost`` and a fresh one is queued. Returns ``404`` when the endpoint is not the\ncaller's tenant's.",
         "operationId": "discover_mcp_endpoint_v1_mcp__tenant_slug__endpoints__endpoint_id__discover_post",
         "parameters": [
           {
@@ -164537,7 +164537,7 @@
           "mcp-probe"
         ],
         "summary": "Run Probe",
-        "description": "Run a probe profile against one version snapshot.\n\n``profile`` (body) defaults to ``passive``. The passive profile re-reads the captured transcript,\nsends nothing, needs no consent, and is always available (subject to nothing but the snapshot\nexisting). Active profiles (``safe-active``, ``payload-fuzzing``) pass, in order: the global kill\nswitch and this tenant's concurrency/rate budget, then consent (the target must be allowlisted,\nownership declared, the run acknowledged, a dedicated identity used, and \u2014 for fuzzing \u2014 explicitly\napproved), then isolation (a stdio target needs a least-privilege sandbox). Every refusal and\nevery completed active run is recorded in the audit trail.\n\n404 when the endpoint/version is not the caller's; 400 on an unknown profile; 403 when a gate\nrefuses; 503 when active probing is requested but this deployment has no probe runner configured.",
+        "description": "Run a probe profile against one version snapshot.\n\n``profile`` (body) defaults to ``passive``. The passive profile re-reads the captured transcript,\nsends nothing, needs no consent, and is always available (subject to nothing but the snapshot\nexisting); it answers in the request. Active profiles (``safe-active``, ``payload-fuzzing``)\npass, in order: the global kill switch and this tenant's concurrency/rate budget, then consent\n(the target must be allowlisted, ownership declared, the run acknowledged, a dedicated identity\nused, and \u2014 for fuzzing \u2014 explicitly approved), then isolation (a stdio target needs a\nleast-privilege sandbox). Every refusal and every active run is recorded in the audit trail.\n\nAn active run that passed the gates runs in the worker (``mcp.probe``, JOB-1.19). The request\nwaits briefly for it (``Prefer: wait=N``): ``200`` with the report when it ended in time, else\n``202`` with ``run_id`` and the job; ``POST /v1/jobs/{job_id}/cancel`` stops it.\n\n404 when the endpoint/version is not the caller's; 400 on an unknown profile; 403 when a gate\nrefuses; 503 when active probing is requested but this deployment has no probe runner configured.",
         "operationId": "run_probe_v1_mcp__tenant_slug__endpoints__endpoint_id__versions__version_id__probe_post",
         "parameters": [
           {
@@ -164574,6 +164574,26 @@
               "description": "Version Id schema."
             },
             "description": "Version identifier or semantic version label, depending on the route."
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Run Probe Prefer schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Run Probe Prefer schema."
+                }
+              ],
+              "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).",
+              "title": "Prefer"
+            },
+            "description": "RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default)."
           },
           {
             "name": "authorization",
@@ -164645,6 +164665,17 @@
               "application/json": {
                 "schema": {
                   "description": "Response payload for run proberesponse200."
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "An active run was handed to a worker and is still running: `run_id`, `job_id`, `status_path` and `result_path`; `Location` names the job. `GET result_path` answers with the report once it ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpProbeAccepted",
+                  "description": "Response payload for run proberesponse202."
                 }
               }
             }
@@ -243874,6 +243905,20 @@
           "job": {
             "$ref": "#/components/schemas/McpDiscoveryJobOut",
             "description": "Job."
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for mcp discovery job."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for mcp discovery job."
+              }
+            ],
+            "title": "Job Id",
+            "description": "Job ID."
           }
         },
         "type": "object",
@@ -339640,6 +339685,55 @@
         ],
         "title": "ConvertDryRunResponse",
         "description": "The ``dryRun=true`` response: the fidelity report + the would-be OpenAPI document, no side\neffects (MFI-22.6).\n\nBacks the preview screen (MFI-22.4) and the CLI ``convert --dry-run`` summary. ``report`` is the\nserialized MFI-22.3 :class:`~app.fidelity.FidelityReport`; ``openapi`` is the document a commit\nwould emit, for the collapsible raw preview and the CLI ``--out`` write-out."
+      },
+      "McpProbeAccepted": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id",
+            "description": "The job id.",
+            "example": "job_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "The job kind, such as `convert.preview`.",
+            "example": "example"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "The job's state when the request answered."
+          },
+          "status_path": {
+            "type": "string",
+            "title": "Status Path",
+            "description": "`GET` it for the job's state (the job resource).",
+            "example": "active"
+          },
+          "result_path": {
+            "type": "string",
+            "title": "Result Path",
+            "description": "`GET` it for the operation's answer: `202` while the job is unfinished, then the result the request would have returned (its status included).",
+            "example": "example"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id",
+            "description": "The probe run's audit row (`GET \u2026/probe-runs` lists it).",
+            "example": "run_01h2xcejqtf3fz5y5j0v8k9m2p"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "kind",
+          "state",
+          "status_path",
+          "result_path",
+          "run_id"
+        ],
+        "title": "McpProbeAccepted",
+        "description": "The ``202`` body of an active probe run still running in the worker."
       }
     },
     "securitySchemes": {

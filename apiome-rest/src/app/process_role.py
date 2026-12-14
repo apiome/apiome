@@ -65,7 +65,6 @@ WORKER_SWEEPS: FrozenSet[str] = frozenset(
     {
         "webhook_delivery",
         "repository_file_scan",
-        "mcp_discovery",
         "export_auto",
     }
 )

@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.780.0
+  version: 1.781.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -117180,28 +117180,35 @@ paths:
       tags:
       - mcp-catalog
       summary: Discover Mcp Endpoint
-      description: 'Kick off a discovery run for an endpoint and return its job (submit→poll).
+      description: 'Queue a discovery run for an endpoint and return its job (submit→poll).
 
 
-        Creates a ``manual`` discovery job and starts the run out of band: the MCP
-        client
+        Creates a ``manual`` discovery job and submits an ``mcp.discovery`` job; a worker runs
+        it
 
-        connects, handshakes, paginates the capability listings, normalizes them,
-        and persists a
+        (JOB-1.19, #8002): the MCP client connects, handshakes, paginates the capability listings,
 
-        new version when the surface changed (version 1 on first run). Poll the returned
-        job''s
+        normalizes them, and persists a new version when the surface changed (version 1 on first
 
-        ``GET .../discover/{job_id}`` for the terminal state and the produced ``version_id``.
+        run). Poll the returned job''s ``GET .../discover/{job_id}`` (the ``Location`` header)
+        for the
+
+        terminal state and the produced ``version_id``; ``job_id`` is the shared job
+
+        (``GET /v1/jobs/{job_id}``, ``POST /v1/jobs/{job_id}/cancel``), also named by the ``Link``
+
+        header.
 
 
-        Concurrent discover requests on the same endpoint are de-duplicated: when
-        a run is already
+        Concurrent discover requests on the same endpoint are de-duplicated: when a run is already
 
-        queued/running, that existing job is returned (with ``deduplicated=True``)
-        and no second
+        queued/running, that existing job is returned (with ``deduplicated=True``) and no second
 
-        run starts. Returns ``404`` when the endpoint is not the caller''s tenant''s.'
+        run starts. A run whose worker was lost does not block the endpoint: it is closed as
+
+        ``worker_lost`` and a fresh one is queued. Returns ``404`` when the endpoint is not the
+
+        caller''s tenant''s.'
       operationId: discover_mcp_endpoint_v1_mcp__tenant_slug__endpoints__endpoint_id__discover_post
       parameters:
       - name: tenant_slug
@@ -117232,8 +117239,7 @@ paths:
             description: Discover MCP Endpointauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -117265,12 +117271,11 @@ paths:
       tags:
       - mcp-catalog
       summary: List Mcp Discovery Jobs
-      description: 'List an endpoint''s discovery jobs, newest first; 404 when not
-        the tenant''s endpoint.
+      description: 'List an endpoint''s discovery jobs, newest first; 404 when not the tenant''s
+        endpoint.
 
 
-        At most ``limit`` jobs (200 at most); pass ``next_cursor`` as ``cursor`` until
-        ``has_more``
+        At most ``limit`` jobs (200 at most); pass ``next_cursor`` as ``cursor`` until ``has_more``
 
         is false (#7196). A malformed cursor is a ``400``.'
       operationId: list_mcp_discovery_jobs_v1_mcp__tenant_slug__endpoints__endpoint_id__discover_get
@@ -117313,8 +117318,8 @@ paths:
             description: List MCP Discovery Jobscursor schema.
           - type: 'null'
             description: List MCP Discovery Jobscursor schema.
-          description: Opaque cursor from the previous page (`next_cursor`, or the
-            `X-Next-Cursor` header). Omit for the first page.
+          description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+            header). Omit for the first page.
           title: Cursor
         description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
           header). Omit for the first page.
@@ -117329,8 +117334,7 @@ paths:
             description: List MCP Discovery Jobsauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -121990,32 +121994,39 @@ paths:
       description: 'Run a probe profile against one version snapshot.
 
 
-        ``profile`` (body) defaults to ``passive``. The passive profile re-reads the
-        captured transcript,
+        ``profile`` (body) defaults to ``passive``. The passive profile re-reads the captured
+        transcript,
 
-        sends nothing, needs no consent, and is always available (subject to nothing
-        but the snapshot
+        sends nothing, needs no consent, and is always available (subject to nothing but the snapshot
 
-        existing). Active profiles (``safe-active``, ``payload-fuzzing``) pass, in
-        order: the global kill
+        existing); it answers in the request. Active profiles (``safe-active``, ``payload-fuzzing``)
 
-        switch and this tenant''s concurrency/rate budget, then consent (the target
-        must be allowlisted,
+        pass, in order: the global kill switch and this tenant''s concurrency/rate budget, then
+        consent
 
-        ownership declared, the run acknowledged, a dedicated identity used, and —
-        for fuzzing — explicitly
+        (the target must be allowlisted, ownership declared, the run acknowledged, a dedicated
+        identity
 
-        approved), then isolation (a stdio target needs a least-privilege sandbox).
-        Every refusal and
+        used, and — for fuzzing — explicitly approved), then isolation (a stdio target needs a
 
-        every completed active run is recorded in the audit trail.
+        least-privilege sandbox). Every refusal and every active run is recorded in the audit
+        trail.
 
 
-        404 when the endpoint/version is not the caller''s; 400 on an unknown profile;
-        403 when a gate
+        An active run that passed the gates runs in the worker (``mcp.probe``, JOB-1.19). The
+        request
 
-        refuses; 503 when active probing is requested but this deployment has no probe
-        runner configured.'
+        waits briefly for it (``Prefer: wait=N``): ``200`` with the report when it ended in time,
+        else
+
+        ``202`` with ``run_id`` and the job; ``POST /v1/jobs/{job_id}/cancel`` stops it.
+
+
+        404 when the endpoint/version is not the caller''s; 400 on an unknown profile; 403 when
+        a gate
+
+        refuses; 503 when active probing is requested but this deployment has no probe runner
+        configured.'
       operationId: run_probe_v1_mcp__tenant_slug__endpoints__endpoint_id__versions__version_id__probe_post
       parameters:
       - name: tenant_slug
@@ -122043,8 +122054,23 @@ paths:
           format: uuid
           title: Version Id
           description: Version Id schema.
-        description: Version identifier or semantic version label, depending on the
-          route.
+        description: Version identifier or semantic version label, depending on the route.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Run Probe Prefer schema.
+          - type: 'null'
+            description: Run Probe Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`,
+            10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without
+            it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`,
+          10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without
+          it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
       - name: authorization
         in: header
         required: false
@@ -122056,8 +122082,7 @@ paths:
             description: Run Probeauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -122090,6 +122115,15 @@ paths:
             application/json:
               schema:
                 description: Response payload for run proberesponse200.
+        '202':
+          description: 'An active run was handed to a worker and is still running: `run_id`, `job_id`,
+            `status_path` and `result_path`; `Location` names the job. `GET result_path` answers
+            with the report once it ends.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpProbeAccepted'
+                description: Response payload for run proberesponse202.
         '422':
           description: Validation Error
           content:
@@ -180974,11 +181008,60 @@ components:
         job:
           $ref: '#/components/schemas/McpDiscoveryJobOut'
           description: Job.
+        job_id:
+          anyOf:
+          - type: string
+            description: Response payload for mcp discovery job.
+          - type: 'null'
+            description: Response payload for mcp discovery job.
+          title: Job Id
+          description: Job ID.
       type: object
       required:
       - job
       title: McpDiscoveryJobResponse
       description: Response envelope for a single discovery job (trigger + poll).
+    McpProbeAccepted:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+          description: The job id.
+          example: job_01h2xcejqtf3fz5y5j0v8k9m2p
+        kind:
+          type: string
+          title: Kind
+          description: The job kind, such as `convert.preview`.
+          example: example
+        state:
+          $ref: '#/components/schemas/JobState'
+          description: The job's state when the request answered.
+        status_path:
+          type: string
+          title: Status Path
+          description: '`GET` it for the job''s state (the job resource).'
+          example: active
+        result_path:
+          type: string
+          title: Result Path
+          description: '`GET` it for the operation''s answer: `202` while the job is unfinished,
+            then the result the request would have returned (its status included).'
+          example: example
+        run_id:
+          type: string
+          title: Run Id
+          description: The probe run's audit row (`GET …/probe-runs` lists it).
+          example: run_01h2xcejqtf3fz5y5j0v8k9m2p
+      type: object
+      required:
+      - job_id
+      - kind
+      - state
+      - status_path
+      - result_path
+      - run_id
+      title: McpProbeAccepted
+      description: The ``202`` body of an active probe run still running in the worker.
     McpDiscoveryJobStatus:
       properties:
         job_id:

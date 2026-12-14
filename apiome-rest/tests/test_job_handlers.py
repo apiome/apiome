@@ -132,6 +132,10 @@ def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
         "convert.roundtrip",
         "pact.commit_status",
         "contract.run",
+        # JOB-1.19 (#8002).
+        "mcp.discovery",
+        "mcp.health_check",
+        "mcp.probe",
     }
     assert all(handler.lane for handler in registry if handler.name in scheduled)
 

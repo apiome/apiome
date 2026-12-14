@@ -46,6 +46,7 @@ from .gate_report_emit import (
     normalize_gate_format,
     serialize_gate,
 )
+from .job_api import job_location
 from .keyset_columns import decode_columns_cursor, encode_columns_cursor
 from .keyset_pagination import (
     MAX_PAGE_LIMIT,
@@ -92,8 +93,8 @@ from .mcp_digest_service import generate_server_digest
 from .mcp_discovery_engine import (
     compare_endpoint_versions,
     reconstruct_surface,
-    trigger_discovery,
 )
+from .mcp_discovery_jobs import submit_discovery_async
 from .mcp_duplicate_detection import mcp_duplicate_report_from_rows
 from .mcp_facets import (
     FACETED_SEARCH_SORT_COLUMNS,
@@ -1435,31 +1436,42 @@ def unpublish_mcp_endpoint(
 async def discover_mcp_endpoint(
     tenant_slug: str,
     endpoint_id: uuid.UUID,
+    response: Response,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpDiscoveryJobResponse:
-    """Kick off a discovery run for an endpoint and return its job (submit→poll).
+    """Queue a discovery run for an endpoint and return its job (submit→poll).
 
-    Creates a ``manual`` discovery job and starts the run out of band: the MCP client
-    connects, handshakes, paginates the capability listings, normalizes them, and persists a
-    new version when the surface changed (version 1 on first run). Poll the returned job's
-    ``GET .../discover/{job_id}`` for the terminal state and the produced ``version_id``.
+    Creates a ``manual`` discovery job and submits an ``mcp.discovery`` job; a worker runs it
+    (JOB-1.19, #8002): the MCP client connects, handshakes, paginates the capability listings,
+    normalizes them, and persists a new version when the surface changed (version 1 on first
+    run). Poll the returned job's ``GET .../discover/{job_id}`` (the ``Location`` header) for the
+    terminal state and the produced ``version_id``; ``job_id`` is the shared job
+    (``GET /v1/jobs/{job_id}``, ``POST /v1/jobs/{job_id}/cancel``), also named by the ``Link``
+    header.
 
     Concurrent discover requests on the same endpoint are de-duplicated: when a run is already
     queued/running, that existing job is returned (with ``deduplicated=True``) and no second
-    run starts. Returns ``404`` when the endpoint is not the caller's tenant's.
+    run starts. A run whose worker was lost does not block the endpoint: it is closed as
+    ``worker_lost`` and a fresh one is queued. Returns ``404`` when the endpoint is not the
+    caller's tenant's.
     """
     await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
-    _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     endpoint = await run_in_threadpool(db.get_mcp_endpoint, tenant_id, str(endpoint_id))
     if not endpoint:
         raise HTTPException(status_code=404, detail="MCP endpoint not found")
 
-    job, deduplicated = await trigger_discovery(tenant_id, endpoint)
+    submission = await submit_discovery_async(tenant_id, endpoint)
+    # The discovery row is the status record; the job resource is linked for cancel and progress.
+    response.headers["Location"] = (
+        f"/v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/discover/{submission.row['id']}"
+    )
+    response.headers["Link"] = f'<{job_location(submission.job.id)}>; rel="job"'
     return McpDiscoveryJobResponse(
         success=True,
-        deduplicated=deduplicated,
-        job=mcp_discovery_job_out_from_row(job),
+        deduplicated=submission.deduplicated,
+        job=mcp_discovery_job_out_from_row(submission.row),
+        job_id=submission.job.id,
     )
 
 

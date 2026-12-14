@@ -41,7 +41,7 @@ def test_every_background_task_has_exactly_one_owner(monkeypatch):
     monkeypatch.setattr(background_tasks.settings, "mock_server_enabled", True)
     names = set(background_tasks.background_task_factories())
     assert names == set(SWEEP_ROLES) | HTTP_BUFFER_TASKS
-    assert len(names) == 7  # four queue drains, the job runner, the scheduler, the mock flush
+    assert len(names) == 6  # three queue drains, the job runner, the scheduler, the mock flush
     assert not WORKER_TASKS & SCHEDULER_TASKS
     assert not (WORKER_TASKS | SCHEDULER_TASKS) & HTTP_BUFFER_TASKS
     assert SCHEDULER_TASKS == {"job_scheduler"}
@@ -89,11 +89,11 @@ def test_every_former_scheduler_sweep_is_a_scheduled_job():
 
 def test_queue_drains_belong_to_the_worker():
     # The drains JOB-1.4 named, less SDK regeneration, which JOB-1.17 (#8000) made the scheduled
-    # job sweep.sdk_regen; everything else on a timer is the scheduler's.
+    # job sweep.sdk_regen, and MCP discovery, which JOB-1.19 (#8002) made sweep.mcp_discovery;
+    # everything else on a timer is the scheduler's.
     assert WORKER_SWEEPS == {
         "webhook_delivery",
         "repository_file_scan",
-        "mcp_discovery",
         "export_auto",
     }
 

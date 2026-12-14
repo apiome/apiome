@@ -19,16 +19,16 @@ human-readable, per-endpoint-unique ``version_tag`` (e.g. ``2026-06-26T14:03Z``)
 its discovery time, so version history is navigable by date/time. The tag is carried in the
 job ``result`` payload (``version_tag``) on both the changed and unchanged paths.
 
-This mirrors the submit→poll shape of :mod:`spec_import_engine`: the route returns a job
-reference immediately and the caller polls the job for the terminal state. Unlike the spec
-importer, discovery runs entirely in-process (the MCP client is async Python), so there is no
-subprocess — the network/normalize work runs as an asyncio task and the (synchronous,
-psycopg2) DB writes are pushed to a worker thread.
+This module is the discovery *pipeline*; it does not decide where it runs. Since JOB-1.19 (#8002)
+every discovery — a manual ``Discover``, a sweep tick, a registry sync — is an ``mcp.discovery``
+job of the shared queue, and a worker runs this pipeline from the job's handler
+(:mod:`app.mcp_discovery_jobs`). The network/normalize work runs on the worker's event loop and
+the (synchronous, psycopg2) DB writes are pushed to a worker thread. The API process starts no
+discovery task.
 
 De-duplication: concurrent discover requests for the same endpoint coalesce onto one job.
 :meth:`Database.enqueue_mcp_discovery_job` makes the "is one already active?" check atomic via
-a per-endpoint advisory lock; this module additionally short-circuits the in-process task so a
-de-duplicated request never starts a second run.
+a per-endpoint advisory lock, and the ``mcp.discovery`` job is keyed by the row id.
 """
 
 from __future__ import annotations
@@ -718,16 +718,29 @@ async def _resolve_oauth_metadata(
     }
 
 
-async def _drive_discovery_job(job_id: str, endpoint: Dict[str, Any]) -> None:
+async def _drive_discovery_job(
+    job_id: str, endpoint: Dict[str, Any], *, resume: bool = False
+) -> None:
     """Run one discovery job end-to-end: running → (client+persist) → completed/failed.
 
-    Never raises: any failure is classified into the stable discovery error taxonomy and
-    recorded on the job so a poller always observes a terminal state.
+    Never raises an ``Exception``: any failure is classified into the stable discovery error
+    taxonomy and recorded on the job so a poller always observes a terminal state. A cancellation
+    (the worker stopping, a cancel request) propagates and leaves the row ``running``; the
+    ``mcp.discovery`` job's next attempt takes it up again (``resume``).
+
+    Args:
+        job_id: The ``mcp_discovery_jobs`` row.
+        endpoint: The endpoint row to discover.
+        resume: Also run a row already ``running`` (see
+            :meth:`Database.mark_mcp_discovery_job_running`).
     """
     endpoint_id = str(endpoint["id"])
-    running = await asyncio.to_thread(db.mark_mcp_discovery_job_running, job_id)
+    if resume:
+        running = await asyncio.to_thread(db.mark_mcp_discovery_job_running, job_id, resume=True)
+    else:
+        running = await asyncio.to_thread(db.mark_mcp_discovery_job_running, job_id)
     if running is None:
-        # The job was no longer queued (already started, or vanished) — nothing to do.
+        # The job was no longer queued (already finished, or vanished) — nothing to do.
         logger.debug("discovery job=%s was not queued; skipping run", job_id)
         return
 
@@ -789,57 +802,12 @@ async def _drive_discovery_job(job_id: str, endpoint: Dict[str, Any]) -> None:
             logger.exception("failed to record discovery persistence failure job=%s", job_id)
 
 
-async def enqueue_discovery_job(
-    tenant_id: str,
-    endpoint: Dict[str, Any],
-    *,
-    trigger: str = "manual",
-    sweep_run_id: Optional[str] = None,
-) -> Tuple[Dict[str, Any], bool]:
-    """Create (or coalesce onto) a discovery job for an endpoint *without* starting the run.
-
-    The enqueue half of the pipeline, split out so callers that bound or schedule the run
-    themselves — the periodic sweep drives jobs under a concurrency cap + per-endpoint timeout
-    (MCAT-5.2) — can reuse the same de-duplicating job creation the manual path uses.
-
-    De-duplication lives in :meth:`Database.enqueue_mcp_discovery_job`: a per-endpoint advisory
-    lock makes the "is one already active?" check atomic, so if a job is already queued/running
-    for the endpoint (a prior sweep tick's run still in flight, or a concurrent manual run) the
-    existing row is returned and no second job is created.
-
-    Args:
-        tenant_id: Owning tenant (stamped on the job for scoped reads).
-        endpoint: The already tenant-validated ``mcp_endpoints`` row to discover.
-        trigger: How the run was initiated — ``manual`` (default) or ``sweep``. Recorded on
-            the job row so its provenance is auditable.
-        sweep_run_id: The sweep tick enqueuing the job (#3676), linked on the job so the tick's
-            outcome counts are aggregated from its jobs; ``None`` outside the sweep.
-
-    Returns:
-        ``(job_row, deduplicated)`` — when ``deduplicated`` is ``True`` an already-active job
-        was returned; otherwise a fresh ``queued`` job was created (and is the caller's to run).
-    """
-    endpoint_id = str(endpoint["id"])
-    if sweep_run_id is None:
-        enqueued = await asyncio.to_thread(
-            db.enqueue_mcp_discovery_job, endpoint_id, tenant_id, trigger
-        )
-    else:
-        enqueued = await asyncio.to_thread(
-            db.enqueue_mcp_discovery_job,
-            endpoint_id,
-            tenant_id,
-            trigger,
-            sweep_run_id=sweep_run_id,
-        )
-    return enqueued["job"], bool(enqueued["deduplicated"])
-
-
 async def run_discovery_job(
     job_id: str,
     endpoint: Dict[str, Any],
     *,
     timeout_seconds: Optional[float] = None,
+    resume: bool = False,
 ) -> None:
     """Drive one enqueued job to a terminal state, bounded by an optional wall-clock timeout.
 
@@ -854,19 +822,20 @@ async def run_discovery_job(
     non-network phases, so keep it above that network budget.
 
     Args:
-        job_id: The queued job to run (from :func:`enqueue_discovery_job`).
+        job_id: The queued job to run (from :func:`app.mcp_discovery_jobs.submit_discovery`).
         endpoint: The ``mcp_endpoints`` row being discovered.
         timeout_seconds: Wall-clock ceiling for the whole run; ``None`` or non-positive means
             unbounded (the network budget still applies inside the client).
+        resume: Also run a row already ``running`` (the ``mcp.discovery`` handler passes it).
     """
     if timeout_seconds is None or timeout_seconds <= 0:
-        await _drive_discovery_job(job_id, endpoint)
+        await _drive_discovery_job(job_id, endpoint, resume=resume)
         return
 
     endpoint_id = str(endpoint["id"])
     try:
         await asyncio.wait_for(
-            _drive_discovery_job(job_id, endpoint), timeout=timeout_seconds
+            _drive_discovery_job(job_id, endpoint, resume=resume), timeout=timeout_seconds
         )
     except (asyncio.TimeoutError, TimeoutError):
         # The run overran its per-endpoint budget. Cancellation has already unwound the drive;
@@ -889,32 +858,3 @@ async def run_discovery_job(
             logger.exception(
                 "failed to record discovery timeout failure job=%s", job_id
             )
-
-
-async def trigger_discovery(
-    tenant_id: str, endpoint: Dict[str, Any], *, trigger: str = "manual"
-) -> Tuple[Dict[str, Any], bool]:
-    """Enqueue a discovery job for an endpoint and start it (in the background) unless de-duplicated.
-
-    The submit→poll entry point for the manual ``POST .../discover`` route (``trigger='manual'``):
-    it enqueues the job via :func:`enqueue_discovery_job` and, when a fresh job was created,
-    schedules the run as a detached task so the route can return the job reference immediately.
-    The periodic sweep does *not* use this (it needs bounded concurrency + per-endpoint timeouts,
-    MCAT-5.2); it enqueues with :func:`enqueue_discovery_job` and drives with
-    :func:`run_discovery_job` itself.
-
-    Args:
-        tenant_id: Owning tenant (stamped on the job for scoped reads).
-        endpoint: The already tenant-validated ``mcp_endpoints`` row to discover.
-        trigger: How the run was initiated — ``manual`` (default) or ``sweep``. Recorded
-            on the job row so its provenance is auditable.
-
-    Returns:
-        ``(job_row, deduplicated)`` — when ``deduplicated`` is ``True`` an already-active
-        job was returned and no new run was started; otherwise a fresh job was created and
-        its discovery task scheduled.
-    """
-    job, deduplicated = await enqueue_discovery_job(tenant_id, endpoint, trigger=trigger)
-    if not deduplicated:
-        asyncio.create_task(_drive_discovery_job(str(job["id"]), endpoint))
-    return job, deduplicated

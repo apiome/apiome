@@ -302,6 +302,7 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_url_import_refresh_sweep` | `url_import_refresh` | `sweep.url_import_refresh` | 60 s | `APIOME_REFRESH_MIN_INTERVAL` |
 | `_repository_quality_sweep` | `repository_quality` | `sweep.repository_quality` | 30 s | `APIOME_REPOSITORY_QUALITY_INTERVAL` |
 | `_mcp_health_sweep` | `mcp_health` | `sweep.mcp_health` | 60 s | `APIOME_MCP_HEALTH_MIN_INTERVAL` |
+| `_mcp_discovery_sweep` (a worker loop until JOB-1.19) | `mcp_discovery` | `sweep.mcp_discovery` | 60 s (at least 1 s) | `APIOME_MCP_DISCOVERY_MIN_INTERVAL` |
 | `_catalog_refresh_sweep` | `catalog_refresh` | `sweep.catalog_refresh` | 5 min; `0` creates it off | `APIOME_CATALOG_REFRESH_TICK` |
 | `_mcp_catalog_digest_sweep` | `mcp_catalog_digest` | `sweep.mcp_catalog_digest` | 5 min | `APIOME_MCP_DIGEST_MIN_INTERVAL` |
 | `_catalog_graph_sweep` | `catalog_graph` | `sweep.catalog_graph` | 24 h | — |
@@ -331,7 +332,6 @@ worker dies, ends as `failed`, and the schedule's next slot is the retry.
 | --- | --- | --- | --- |
 | `_webhook_delivery_sweep` | `webhook_delivery` | `push_webhook_delivery_events`, `export_webhook_delivery_runs` | 15 s |
 | `_repository_file_scan_sweep` | `repository_file_scan` | `tenant_repository_file_scan_jobs` | 5 s |
-| `_mcp_discovery_sweep` | `mcp_discovery` | `mcp_discovery_jobs` and the endpoints due for a discovery | `APIOME_MCP_DISCOVERY_MIN_INTERVAL` (60 s) |
 | `_export_auto_sweep` | `export_auto` | `export_auto_runs` | `APIOME_EXPORT_AUTO_INTERVAL` (30 s) |
 
 Any number of workers share these queues: every claim is `FOR UPDATE SKIP LOCKED`.
@@ -341,6 +341,11 @@ scheduled job `sweep.sdk_regen` above, so the job runner runs it, its pool and t
 and its runs show in the job table. The pass itself is unchanged: it dead-letters regen jobs that
 outlived `APIOME_SDK_REGEN_LEASE_SECONDS`, then claims and runs at most `APIOME_SDK_REGEN_BATCH_SIZE`
 due ones, and `APIOME_SDK_REGEN_ENABLED=false` still halts it.
+
+MCP discovery was a loop too until JOB-1.19 (#8002). The scheduled job `sweep.mcp_discovery` now
+only decides which servers are due and queues one `mcp.discovery` job for each; the runs
+themselves are jobs (see [How MCP discovery, probes and health checks run](#how-mcp-discovery-probes-and-health-checks-run)).
+`sweep.mcp_health` likewise queues one `mcp.health_check` job per server whose check is due.
 
 ### With the API process
 
@@ -467,9 +472,12 @@ The engines move one family at a time. This is what has moved:
 | `convert.roundtrip` | An export round-trip (emit, re-import, diff, reconcile): `POST /v1/export/{tenant}/roundtrip` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 2 |
 | `contract.run` | One run of a saved contract that is live, or larger than `APIOME_CONTRACTS_RUN_INLINE_MAX_CASES` (100) cases: `POST /v1/tenants/{tenant}/contracts/{slug}/runs` | A worker thread (a cancel takes effect between chunks of 25 cases) | 4 per worker; the pool's tenant share | 2 (the second resumes what the first recorded; see [How a contract run runs](#how-a-contract-run-runs)) |
 | `pact.commit_status` | Sending one pact commit status to GitHub or GitLab, after a pact publish, a verification result or a retry | A worker thread | 4 per worker; 60 s per attempt | 5, with back-off from 30 s (see [How a commit status is sent](#how-a-commit-status-is-sent)) |
+| `mcp.discovery` | One discovery of an MCP server (connect, handshake, list its tools, prompts and resources, record a version when they changed): `POST /v1/mcp/{tenant}/endpoints/{endpoint}/discover`, the registry connector, and each server `sweep.mcp_discovery` finds due | The worker's event loop | `APIOME_MCP_DISCOVERY_MAX_CONCURRENCY` (4) per worker; the pool's tenant share; stopped and failed at `APIOME_MCP_DISCOVERY_ENDPOINT_TIMEOUT` (150 s) plus 60 s | 3 (a retry finishes from the version the first attempt recorded; see [How MCP discovery, probes and health checks run](#how-mcp-discovery-probes-and-health-checks-run)) |
+| `mcp.health_check` | One uptime check (the `initialize` handshake only) of an MCP server whose check is due, queued by `sweep.mcp_health` | The worker's event loop | `APIOME_MCP_HEALTH_MAX_CONCURRENCY` (4) per worker; stopped and failed at `APIOME_MCP_HEALTH_TIMEOUT` (10 s) plus 30 s | 2 |
+| `mcp.probe` | One active probe run (`safe-active` or `payload-fuzzing`) that passed its gates: `POST /v1/mcp/{tenant}/endpoints/{endpoint}/versions/{version}/probe` | The worker's event loop | 4 per worker; the tenant's probe budget; stopped and failed at 5 minutes | 1 (a probe sends calls to a live server, so a run cut off part-way is closed, never repeated) |
 
 Still run where they are started, and moving next, in this order: SDK git delivery, schema-suite
-runs and hosted pact verification runs (the rest of JOB-1.18), MCP discovery and probes, and the
+runs and hosted pact verification runs (the rest of JOB-1.18), and the
 sends that use `BackgroundTasks`. The
 synchronous export (`POST /v1/export/{tenant}/document`) and the preview still answer in the
 request, and the conversion projection page (`POST …/{item}/projection`) still rebuilds its dry-run
@@ -713,6 +721,38 @@ longer holds up `pact-broker publish` or the verification publish.
   List the statuses to see it become `dispatched` or `failed`.
 - **Cancel.** `POST /v1/jobs/{id}/cancel` needs `pacts:edit`.
 
+### How MCP discovery, probes and health checks run
+
+Until JOB-1.19 (#8002) the API process ran each discovery as a task of its own, and the worker's
+`mcp_discovery` loop ran the sweep's. A process that died left its discovery row `running` and the
+endpoint could not be discovered again, and a probe run left `running` counted against the
+workspace's probe budget for good (#7539). Now each is a job, and the runner's lease and heartbeat
+decide what is still alive:
+
+- **Discovery.** `POST …/endpoints/{endpoint}/discover` still writes a row to
+  `mcp_discovery_jobs` — it stays the endpoint's discovery history — and submits one
+  `mcp.discovery` job keyed by the row's id, so a second submit of the same row is the same job.
+  It answers `202` as before, with `job_id`, a `Location` header naming the discovery row and a
+  `Link` header naming the job; `GET …/discover/{job_id}` and the app read the row as before, and
+  `POST /v1/jobs/{job_id}/cancel` stops the run and closes the row as `failed` (`cancelled`).
+  A request that finds the endpoint's row still `queued` or `running` returns it (`deduplicated`),
+  unless its job has already ended: then the worker was lost, the row is closed as `failed`
+  (`worker_lost`) and a fresh discovery is queued. A retried attempt picks up the row where the
+  first left it: when the first already recorded the version, the retry only closes the row
+  against it, so a retry never writes a second version.
+- **Health checks.** `sweep.mcp_health` prunes old checks and queues one `mcp.health_check` per
+  server that is due, keyed by the server and its cadence slot, so two passes in one slot queue
+  one check. The job skips a server that was deleted or disabled, or that was checked after the
+  job was queued, and `APIOME_MCP_HEALTH_ENABLED=false` stops it as before.
+- **Active probes.** The gates (kill switch, workspace budget, consent and isolation) still run in
+  the request, and a refusal still answers `403` from there. A run that passes them is recorded
+  `running` and submitted as one `mcp.probe` job; the request waits for it like every
+  [submit-and-wait](#submit-and-wait) route: `200` with the report when it ended in time, else `202`
+  with `run_id`, `job_id` and the paths to poll. The worker checks the gates again before it sends
+  anything. A run counts against the workspace's concurrency budget only for 15 minutes after it
+  started, so a run whose process died no longer holds a slot. A passive probe sends nothing and
+  still answers in the request.
+
 ### What may still run in a request
 
 A request runs engine work itself only when it is on an allowlist with a stated size and time
@@ -831,6 +871,10 @@ at a time; done so far:
   most 16 KiB of the answer read, and a tick stops waiting for a stuck attempt after
   `APIOME_WEBHOOK_DELIVERY_JOIN_TIMEOUT_SECONDS`, so one receiver cannot stall the replica (#7544).
   See [Webhook delivery](./operating-apiome.mdx#webhook-delivery).
+- **MCP discovery and probes** (`mcp_discovery_jobs`, `mcp_probe_runs`; JOB-1.19, #8002). A
+  discovery whose worker was lost no longer blocks its endpoint, and a probe run left `running`
+  no longer holds the workspace's probe budget (#7539). See
+  [How MCP discovery, probes and health checks run](#how-mcp-discovery-probes-and-health-checks-run).
 
 ## Rule for new work
 

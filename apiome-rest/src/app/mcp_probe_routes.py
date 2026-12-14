@@ -8,29 +8,37 @@ Four capabilities, mapped to the acceptance criteria:
   enrolling a target, on the record, as one the operator owns/authorizes and names a dedicated test
   credential for.
 * ``POST /v1/mcp/{tenant}/endpoints/{id}/versions/{vid}/probe`` — **run** a profile. The passive
-  default is read-only and always available; active profiles pass every gate the engine enforces
-  (kill switch, allowlist, consent, isolation, rate/concurrency) and are audited.
+  default is read-only, always available and answered in the request; active profiles pass every
+  gate the engine enforces (kill switch, allowlist, consent, isolation, rate/concurrency), are
+  audited, and run in the worker as an ``mcp.probe`` job (JOB-1.19, #8002,
+  :mod:`app.mcp_probe_jobs`).
 * ``GET  /v1/mcp/{tenant}/endpoints/{id}/probe-runs`` — the **audit trail** (AC5).
 
 The bytes-on-the-wire runner is deliberately not shipped in this deployment (the isolation runtime is
 an infrastructure decision the ticket defers; mcp-fence/agent-lint are evaluated only after a
 threat-model). So an active run first passes every safety gate and records its audit row, and only
-then, if no :data:`_PROBE_RUNNER` is registered, returns ``503`` — the gating is real and exercised
-even though the sandboxed transport is pluggable. A deployment (or a test) supplies a runner via
+then, if no probe runner is registered, returns ``503`` — the gating is real and exercised even
+though the sandboxed transport is pluggable. A deployment (or a test) supplies a runner via
 :func:`register_probe_runner`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import uuid
-from typing import Any, Awaitable, Callable, Dict, Optional
+from typing import Any, Dict, Optional, Union
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
+from pydantic import Field
 
+from . import mcp_probe_jobs
 from .auth import get_authenticated_user_id, validate_authentication, validate_session_credentials
 from .config import settings
 from .database import db
+from .job_api import JobAccepted, prefer_header, respond_after_wait
+from .job_contract import Job
+from .job_results import job_outcome_response
 from .mcp_discovery_engine import reconstruct_surface
 from .mcp_probe import (
     CLASSIFICATION_LABELS,
@@ -43,9 +51,7 @@ from .mcp_probe import (
     IsolationError,
     IsolationSpec,
     KillSwitchError,
-    LimitExceededError,
     ProbeLimits,
-    ProbeTransport,
     RateLimitError,
     TenantUsage,
     UnknownProfileError,
@@ -53,10 +59,16 @@ from .mcp_probe import (
     probe_catalog,
     require_isolation,
     resolve_profile,
-    run_active_probes,
     run_passive_probes,
 )
 from .mcp_probe import PROFILES as PROBE_PROFILES
+from .mcp_probe_jobs import (  # noqa: F401 - register_probe_runner is re-exported for callers
+    PROBE_RUN_STALE_SECONDS,
+    probe_payload,
+    probe_runner,
+    register_probe_runner,
+    submit_probe,
+)
 from .mcp_protocol_transcript import ProtocolTranscript
 from .permissions import Action, Resource, enforce_permission
 
@@ -64,28 +76,14 @@ router = APIRouter(prefix="/v1/mcp", tags=["mcp-probe"])
 
 
 # =================================================================================================
-# Runner registry — the injected boundary to the sandboxed transport.
+# The 202 body of an active run.
 # =================================================================================================
 
-#: Builds the :class:`ProbeTransport` for a run, given the endpoint row, the validated consent, and
-#: the isolation spec (for stdio). ``None`` in a deployment with no probe runtime configured — the
-#: default. A test or a runner-enabled deployment registers one with :func:`register_probe_runner`.
-ProbeRunnerFactory = Callable[
-    [Dict[str, Any], ConsentRecord, Optional[IsolationSpec]], Awaitable[ProbeTransport]
-]
 
-_PROBE_RUNNER: Optional[ProbeRunnerFactory] = None
+class McpProbeAccepted(JobAccepted):
+    """The ``202`` body of an active probe run still running in the worker."""
 
-
-def register_probe_runner(factory: Optional[ProbeRunnerFactory]) -> None:
-    """Register (or clear, with ``None``) the factory that builds a run's sandboxed transport.
-
-    Kept out of the request path deliberately: whether a deployment can run active probes at all is a
-    property of its infrastructure, not of any one request. With no runner registered, active runs
-    return 503 after passing every safety gate.
-    """
-    global _PROBE_RUNNER
-    _PROBE_RUNNER = factory
+    run_id: str = Field(description="The probe run's audit row (`GET …/probe-runs` lists it).")
 
 
 # =================================================================================================
@@ -256,23 +254,38 @@ def retire_probe_target(
 @router.post(
     "/{tenant_slug}/endpoints/{endpoint_id}/versions/{version_id}/probe",
     response_model=None,
+    responses={
+        202: {
+            "description": (
+                "An active run was handed to a worker and is still running: `run_id`, `job_id`, "
+                "`status_path` and `result_path`; `Location` names the job. `GET result_path` "
+                "answers with the report once it ends."
+            ),
+            "model": McpProbeAccepted,
+        },
+    },
 )
 async def run_probe(
     tenant_slug: str,
     endpoint_id: uuid.UUID,
     version_id: uuid.UUID,
     body: Optional[Dict[str, Any]] = None,
+    prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> Dict[str, Any]:
+) -> Union[Dict[str, Any], Response]:
     """Run a probe profile against one version snapshot.
 
     ``profile`` (body) defaults to ``passive``. The passive profile re-reads the captured transcript,
     sends nothing, needs no consent, and is always available (subject to nothing but the snapshot
-    existing). Active profiles (``safe-active``, ``payload-fuzzing``) pass, in order: the global kill
-    switch and this tenant's concurrency/rate budget, then consent (the target must be allowlisted,
-    ownership declared, the run acknowledged, a dedicated identity used, and — for fuzzing — explicitly
-    approved), then isolation (a stdio target needs a least-privilege sandbox). Every refusal and
-    every completed active run is recorded in the audit trail.
+    existing); it answers in the request. Active profiles (``safe-active``, ``payload-fuzzing``)
+    pass, in order: the global kill switch and this tenant's concurrency/rate budget, then consent
+    (the target must be allowlisted, ownership declared, the run acknowledged, a dedicated identity
+    used, and — for fuzzing — explicitly approved), then isolation (a stdio target needs a
+    least-privilege sandbox). Every refusal and every active run is recorded in the audit trail.
+
+    An active run that passed the gates runs in the worker (``mcp.probe``, JOB-1.19). The request
+    waits briefly for it (``Prefer: wait=N``): ``200`` with the report when it ended in time, else
+    ``202`` with ``run_id`` and the job; ``POST /v1/jobs/{job_id}/cancel`` stops it.
 
     404 when the endpoint/version is not the caller's; 400 on an unknown profile; 403 when a gate
     refuses; 503 when active probing is requested but this deployment has no probe runner configured.
@@ -290,29 +303,52 @@ async def run_probe(
     except UnknownProfileError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    items = await run_in_threadpool(db.get_mcp_capability_items, str(version_id))
-    surface = reconstruct_surface(version, items)
-
-    # --- Passive: read-only, no consent, no audit row (it sends nothing). ---
+    # --- Passive: read-only, no consent, no audit row (it sends nothing); answered here. ---
     if not profile.sends_requests:
+        items = await run_in_threadpool(db.get_mcp_capability_items, str(version_id))
+        surface = reconstruct_surface(version, items)
         report = run_passive_probes(
             surface, await run_in_threadpool(_load_transcript, str(version_id)), target_endpoint_id=str(endpoint_id)
         )
         return report.as_dict()
 
-    # --- Active: gate, audit, run. ---
-    return await _run_active(auth_data, endpoint, version, profile.profile_id, surface, payload)
+    # --- Active: gate and audit here, run in the worker. ---
+    job, run_id = await run_in_threadpool(_open_active_run, auth_data, endpoint, version, profile.profile_id, payload)
+    if mcp_probe_jobs._run_inline:
+        await mcp_probe_jobs.run_queued_probes()
+    accepted = McpProbeAccepted(run_id=run_id, **JobAccepted.for_job(job).model_dump())
+
+    async def _finished(done: Job) -> Optional[Response]:
+        return await asyncio.to_thread(job_outcome_response, done)
+
+    return await respond_after_wait(job.id, prefer=prefer, accepted=accepted, finished=_finished)
 
 
-async def _run_active(
+def _open_active_run(
     auth_data: Dict[str, Any],
     endpoint: Dict[str, Any],
     version: Dict[str, Any],
     profile_id: str,
-    surface: Any,
     payload: Dict[str, Any],
-) -> Dict[str, Any]:
-    """Gate, audit, and execute an active probe run. Records a refused row on any gate refusal."""
+) -> tuple[Job, str]:
+    """Gate and audit an active probe run, then submit its ``mcp.probe`` job.
+
+    Records a refused row on any gate refusal. Blocking: call it from a worker thread.
+
+    Args:
+        auth_data: The caller.
+        endpoint: The endpoint row.
+        version: The version snapshot row.
+        profile_id: The active profile.
+        payload: The request body (``explicit_approval``).
+
+    Returns:
+        ``(job, run_id)``.
+
+    Raises:
+        HTTPException: ``403`` when a gate refuses; ``503`` when no probe runner is registered;
+            ``500`` when the audit row could not be written.
+    """
     profile = resolve_profile(profile_id)
     tenant_id = str(endpoint["tenant_id"])
     endpoint_id = str(endpoint["id"])
@@ -342,7 +378,7 @@ async def _run_active(
         else None
     )
     policy = _governor_policy()
-    usage_row = db.get_mcp_probe_tenant_usage(tenant_id)
+    usage_row = db.get_mcp_probe_tenant_usage(tenant_id, running_stale_seconds=PROBE_RUN_STALE_SECONDS)
     usage = TenantUsage(
         active_runs=usage_row["active_runs"], runs_last_hour=usage_row["runs_last_hour"]
     )
@@ -353,16 +389,12 @@ async def _run_active(
         authorize_active_run(profile, policy, usage)
         consent.validate(profile)
         require_isolation(consent, isolation)
-    except (KillSwitchError, RateLimitError) as exc:
-        _record_refusal(tenant_id, endpoint_id, version, profile_id, consent, limits, isolation,
-                        auth_data, str(exc))
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except (ConsentError, IsolationError) as exc:
+    except (KillSwitchError, RateLimitError, ConsentError, IsolationError) as exc:
         _record_refusal(tenant_id, endpoint_id, version, profile_id, consent, limits, isolation,
                         auth_data, str(exc))
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
-    if _PROBE_RUNNER is None:
+    if probe_runner() is None:
         raise HTTPException(
             status_code=503,
             detail=(
@@ -384,42 +416,18 @@ async def _run_active(
         isolation=isolation.as_dict() if isolation is not None else None,
         started_by=get_authenticated_user_id(auth_data),
     )
-    try:
-        transport = await _PROBE_RUNNER(endpoint, consent, isolation)
-        report = await run_active_probes(
-            surface,
-            transport,
+    if not run_id:
+        raise HTTPException(status_code=500, detail="failed to open the probe run's audit row")
+    job = submit_probe(
+        probe_payload(
+            tenant_id=tenant_id,
+            run_id=run_id,
+            endpoint_id=endpoint_id,
+            version_id=str(version["id"]),
             profile=profile_id,
-            consent=consent,
-            policy=policy,
-            usage=usage,
-            limits=limits,
-            isolation=isolation,
-            probe_run_id=run_id,
         )
-    except (KillSwitchError, RateLimitError, ConsentError, IsolationError) as exc:
-        # A gate the engine re-checks (belt and braces) refused; record it.
-        if run_id:
-            db.refuse_mcp_probe_run(run_id, reason=str(exc))
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except (LimitExceededError, Exception) as exc:  # noqa: BLE001 - audit any failure, then surface
-        if run_id:
-            db.fail_mcp_probe_run(run_id, reason=str(exc)[:500])
-        raise HTTPException(status_code=502, detail=f"probe run failed: {exc}") from exc
-
-    if run_id:
-        classification_counts = report.classification_counts
-        db.complete_mcp_probe_run(
-            run_id,
-            report=report.as_dict(),
-            requests_sent=report.requests_sent,
-            observed_count=classification_counts.get("observed", 0),
-            exploited_count=report.exploited_count,
-            report_fingerprint=report.report_fingerprint,
-        )
-    result = report.as_dict()
-    result["run_id"] = run_id
-    return result
+    )
+    return job, run_id
 
 
 def _record_refusal(tenant_id, endpoint_id, version, profile_id, consent, limits, isolation,

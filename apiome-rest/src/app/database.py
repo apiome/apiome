@@ -27961,22 +27961,35 @@ class Database:
             (retention_days,),
         )
 
-    def mark_mcp_discovery_job_running(self, job_id: str) -> Optional[Dict[str, Any]]:
+    def mark_mcp_discovery_job_running(
+        self, job_id: str, *, resume: bool = False
+    ) -> Optional[Dict[str, Any]]:
         """Transition a queued job to ``running`` and stamp ``started_at``.
 
         Idempotent in spirit: the WHERE clause only advances a job that is still
         ``queued`` so a double-start is a no-op (returns ``None``).
+
+        Args:
+            job_id: The discovery job row.
+            resume: Also accept a row already ``running`` (its first ``started_at`` is kept). The
+                ``mcp.discovery`` job handler passes it (JOB-1.19, #8002): the shared job's lease
+                makes it the row's only runner, so a row a lost worker left ``running`` is taken up
+                again by the job's next attempt instead of blocking its endpoint (#7539).
+
+        Returns:
+            The row after the change, or ``None`` when it was not in a state to start.
         """
+        states = ["queued", "running"] if resume else ["queued"]
         q = f"""
             UPDATE apiome.mcp_discovery_jobs
-            SET state = 'running', started_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid AND state = 'queued'
+            SET state = 'running', started_at = COALESCE(started_at, CURRENT_TIMESTAMP)
+            WHERE id = %s::uuid AND state = ANY(%s)
             RETURNING {self._MCP_DISCOVERY_JOB_COLUMNS}
         """
         conn = self.connect()
         try:
             with conn.cursor() as cursor:
-                cursor.execute(q, (job_id,))
+                cursor.execute(q, (job_id, states))
                 row = cursor.fetchone()
                 conn.commit()
                 return dict(row) if row else None
@@ -29463,16 +29476,25 @@ class Database:
         )
         return bool(rows)
 
-    def get_mcp_probe_tenant_usage(self, tenant_id: str) -> Dict[str, int]:
+    def get_mcp_probe_tenant_usage(
+        self, tenant_id: str, *, running_stale_seconds: int = 3600
+    ) -> Dict[str, int]:
         """Return a tenant's live probe usage: in-flight runs and runs started in the last hour.
 
         This is the *authoritative* concurrency/rate ledger the governor reads — the counts come from
         the audit table, not an in-memory counter, so a restart cannot lose track of in-flight runs
         and two API replicas cannot each believe a tenant is idle. ``active_runs`` counts
-        ``status='running'`` rows; ``runs_last_hour`` counts rows started in the trailing hour.
+        ``status='running'`` rows started within ``running_stale_seconds``; ``runs_last_hour``
+        counts rows started in the trailing hour.
+
+        The time bound (#7539) keeps a run whose worker died before it could close the row from
+        holding a concurrency slot for good: an ``mcp.probe`` job never runs longer than its time
+        limit, so a ``running`` row older than that bound is one nobody is running.
 
         Args:
             tenant_id: The tenant to measure.
+            running_stale_seconds: Age after which a ``running`` row no longer counts as in flight
+                (values below 1 are treated as 1).
 
         Returns:
             ``{"active_runs": int, "runs_last_hour": int}``.
@@ -29480,13 +29502,16 @@ class Database:
         rows = self.execute_query(
             """
             SELECT
-                COUNT(*) FILTER (WHERE status = 'running') AS active_runs,
+                COUNT(*) FILTER (
+                    WHERE status = 'running'
+                      AND started_at >= CURRENT_TIMESTAMP - make_interval(secs => %s)
+                ) AS active_runs,
                 COUNT(*) FILTER (WHERE started_at >= CURRENT_TIMESTAMP - INTERVAL '1 hour')
                     AS runs_last_hour
             FROM apiome.mcp_probe_runs
             WHERE tenant_id = %s::uuid
             """,
-            (tenant_id,),
+            (max(1, int(running_stale_seconds)), tenant_id),
         )
         row = dict(rows[0]) if rows else {}
         return {
@@ -29554,7 +29579,10 @@ class Database:
         exploited_count: int,
         report_fingerprint: str,
     ) -> None:
-        """Move a run to ``completed`` and record its report and outcome tallies."""
+        """Move a ``running`` run to ``completed`` and record its report and outcome tallies.
+
+        A run already in a final state is left as it is, so a late writer never rewrites it.
+        """
         self.execute_query(
             """
             UPDATE apiome.mcp_probe_runs
@@ -29565,7 +29593,7 @@ class Database:
                 exploited_count = %s,
                 report_fingerprint = %s,
                 completed_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid
+            WHERE id = %s::uuid AND status = 'running'
             """,
             (
                 Json(report),
@@ -29578,26 +29606,45 @@ class Database:
         )
 
     def refuse_mcp_probe_run(self, run_id: str, *, reason: str) -> None:
-        """Move a run to ``refused`` with its reason (a guardrail turned it away)."""
+        """Move a ``running`` run to ``refused`` with its reason (a guardrail turned it away)."""
         self.execute_query(
             """
             UPDATE apiome.mcp_probe_runs
             SET status = 'refused', refusal_reason = %s, completed_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid
+            WHERE id = %s::uuid AND status = 'running'
             """,
             (reason, run_id),
         )
 
     def fail_mcp_probe_run(self, run_id: str, *, reason: str) -> None:
-        """Move a run to ``failed`` (an error during execution), recording the reason."""
+        """Move a ``running`` run to ``failed`` (an error during execution), recording the reason."""
         self.execute_query(
             """
             UPDATE apiome.mcp_probe_runs
             SET status = 'failed', refusal_reason = %s, completed_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid
+            WHERE id = %s::uuid AND status = 'running'
             """,
             (reason, run_id),
         )
+
+    def get_mcp_probe_run(self, run_id: str) -> Optional[Dict[str, Any]]:
+        """Read one probe-run audit row by id (the ``mcp.probe`` job handler's starting point).
+
+        Args:
+            run_id: The run.
+
+        Returns:
+            The row, or ``None`` when there is no such run.
+        """
+        rows = self.execute_query(
+            f"""
+            SELECT {self._MCP_PROBE_RUN_COLUMNS}
+            FROM apiome.mcp_probe_runs
+            WHERE id = %s::uuid
+            """,
+            (run_id,),
+        )
+        return dict(rows[0]) if rows else None
 
     def list_mcp_probe_runs(
         self, endpoint_id: str, *, limit: int = 50
