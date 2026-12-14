@@ -1,7 +1,7 @@
 """Persisted field-identity store for export targets — MFX-12.2 (#3880), MFX-25.2 (#4152),
 MFX-30.2 (#4179), MFX-30.1 (#4178).
 
-Protobuf, Thrift, Cap'n Proto and FlatBuffers (and later Iceberg, FIX Orchestra) require stable
+Protobuf, Thrift, Cap'n Proto and FlatBuffers (and later FIX Orchestra) require stable
 positional field numbers. Cap'n Proto also keeps its file ``@0x`` id here; its rules (ordinals from
 ``@0`` with no holes) live in :mod:`app.capnproto_identity`, and FlatBuffers' (ids from ``0``, a union
 taking two) in :mod:`app.flatbuffers_identity`.
@@ -27,7 +27,6 @@ __all__ = [
     "CAPNP_TARGET",
     "FLATBUFFERS_TARGET",
     "FIX_ORCHESTRA_TARGET",
-    "ICEBERG_TARGET",
     "PROTO3_TARGET",
     "THRIFT_TARGET",
     "field_number_in_reserved",
@@ -45,9 +44,6 @@ THRIFT_TARGET = "thrift"
 CAPNP_TARGET = "capnproto"
 #: The store key for FlatBuffers table field ids (MFX-30.1). Ids start at ``0`` (V338 allows it).
 FLATBUFFERS_TARGET = "flatbuffers"
-#: The store key for Iceberg field IDs (MFX-36.3), keyed by column path (``Order/lines/element/sku``). IDs
-#: are 1..536870911, the default range; a dropped column's ID stays stored, so it is never reused.
-ICEBERG_TARGET = "iceberg"
 #: The store key for FIX Orchestra tags (MFX-37.2), keyed by field (``field/<name>``, ``field/<name>@<scenario>``).
 #: Tags are 1..536870911, the default range; a dropped field's tag stays stored, so it is never reused.
 FIX_ORCHESTRA_TARGET = "fix-orchestra"

@@ -154,11 +154,10 @@ def test_typescript_types_extractor_is_a_hard_dependency():
     assert REQUIRED_NPM_PACKAGES["typescript-types-extractor"] == "typescript"
 
 
-def test_dbml_and_prisma_validators_are_hard_dependencies():
-    """MFX-35.2 (#4312): the SQL DDL export's DBML and Prisma outputs are checked by their own tools."""
-    assert REQUIRED_NPM_PACKAGES["dbml-validator"] == "@dbml/core"
-    assert REQUIRED_NPM_PACKAGES["prisma-validator"] == "prisma"
-    assert {"dbml-validator", "prisma-validator"} <= set(REQUIRED_TOOL_KEYS)
+def test_the_removed_sql_validators_are_not_required():
+    """SCP-4 (#8016): the SQL DDL export is gone, and its DBML and Prisma validators with it."""
+    assert "dbml-validator" not in REQUIRED_NPM_PACKAGES and "prisma-validator" not in REQUIRED_NPM_PACKAGES
+    assert {"dbml-validator", "prisma-validator", "liquibase"}.isdisjoint(REQUIRED_TOOL_KEYS)
 
 
 def test_toolchain_manifest_exists_and_pins_every_required_npm_package():
@@ -208,8 +207,7 @@ def test_dockerfile_installs_the_hard_dependency_from_the_manifest():
 def test_dockerfile_smoke_tests_every_required_node_tool():
     """A hard dependency is proven at build time, not on the first import in production."""
     dockerfile = (_REST_ROOT / "Dockerfile").read_text(encoding="utf-8")
-    for executable in ("asyncapi-parser", "typescript-types-extract", "zod-extract", "dbml-validate",
-                       "prisma-validate"):
+    for executable in ("asyncapi-parser", "typescript-types-extract", "zod-extract"):
         assert f"${{TOOLS_PREFIX}}/bin/{executable} --version" in dockerfile, executable
         assert f"| ${{TOOLS_PREFIX}}/bin/{executable} >" in dockerfile, executable
     # The image ships the toolchain, so it enforces it.

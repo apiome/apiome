@@ -354,22 +354,24 @@ def _sniff_fix(payload: DetectionInput) -> DetectionResult:
 
 
 def _sniff_removed_format(payload: DetectionInput) -> DetectionResult:
-    """Name a format Apiome no longer supports (SCP-3, #8015), so the importer can say so.
+    """Name a format Apiome no longer supports (SCP-3 #8015, SCP-4 #8016), so the importer can say so.
 
-    The mainframe record-layout readers are gone, so this is the only thing that still
-    recognises their files: a COBOL copybook by its text (a level-01 entry and a ``PIC``
-    clause), and every removed format by a file extension only it used. The match is never
-    importable; :mod:`app.removed_formats` words the refusal.
+    The mainframe record-layout and data-platform readers are gone, so this is the only thing
+    that still recognises their files: by text where the content makes the format plain (a COBOL
+    copybook, a SQL DDL script, an ODCS contract, a dbt project file), and every removed format
+    by a file ending only it used. The match is never importable; :mod:`app.removed_formats`
+    words the refusal.
     """
-    from .removed_formats import looks_like_cobol_copybook, removed_format_for_filename
+    from .removed_formats import looks_like_removed_format, removed_format_for_filename
 
-    text = _text_of(payload)
-    if looks_like_cobol_copybook(text):
-        return DetectionResult(
-            confidence=0.9,
-            format="cobolcopybook",
-            reason="level-01 group with `PIC` clauses — COBOL copybooks are no longer supported",
+    named = looks_like_removed_format(_text_of(payload))
+    if named is not None:
+        reason = (
+            "level-01 group with `PIC` clauses — COBOL copybooks are no longer supported"
+            if named.key == "cobolcopybook"
+            else f"reads as {named.label} — this format is no longer supported"
         )
+        return DetectionResult(confidence=0.9, format=named.key, reason=reason)
     removed = removed_format_for_filename(payload.filename)
     if removed is not None:
         return DetectionResult(
@@ -643,6 +645,12 @@ SNIFFED_FORMATS = frozenset(
         "pli",
         "vsam-idcams",
         "cics-bms",
+        "kafka-connect",
+        "dbt",
+        "odcs",
+        "iceberg",
+        "arrow",
+        "sql-ddl",
         "fix",
         "zosconnect",
         "jtd",

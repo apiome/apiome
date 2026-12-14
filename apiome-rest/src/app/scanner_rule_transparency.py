@@ -1469,24 +1469,13 @@ def _pack_transparency() -> Mapping[str, Mapping[str, Any]]:
     own catalogue publishes it through here instead. The blocking catalogue still wins for
     any id it holds, so this can never weaken a gate rule's published contract.
 
-    Imported inside the function: :mod:`app.data_contract_lint` imports the lint engine,
-    which imports the rule registry, which imports this module.
+    No pack publishes any today: the data-contract pack that did was removed with the ODCS and dbt
+    formats (SCP-4, #8016). The seam stays so the next advisory pack has a place to publish.
 
     Returns:
-        The pack-supplied transparency map, keyed by rule id.
+        The pack-supplied transparency map, keyed by rule id (empty today).
     """
-    from .data_contract_lint import DATA_CONTRACT_RULES
-
-    return {
-        rule_id: {
-            "remediation": meta.remediation,
-            "fixture_id": meta.fixture_id,
-            "docs_page": LINT_RULE_DOCS_PAGE,
-            "docs_anchor": docs_anchor_for(rule_id),
-            "reference": _SCHEMA_REF + "#" + docs_anchor_for(rule_id),
-        }
-        for rule_id, meta in DATA_CONTRACT_RULES.items()
-    }
+    return {}
 
 
 def enrich_rule_dict(payload: Mapping[str, Any], rule_id: Optional[str] = None) -> Dict[str, Any]:

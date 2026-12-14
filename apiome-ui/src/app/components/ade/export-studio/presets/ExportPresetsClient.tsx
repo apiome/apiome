@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Bookmark, Plus, Trash2 } from 'lucide-react';
 
 import { Alert } from '@/app/components/ui/Alert';
+import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { EmptyState } from '@/app/components/ui/EmptyState';
 import { Input } from '@/app/components/ui/Input';
@@ -27,6 +28,8 @@ import { EXPORT_STUDIO_PATH } from '../../dashboard/export/exportStudioLink';
 import {
   MAX_PRESET_DELIVERY_PROFILES,
   MAX_PRESET_TARGETS,
+  DISABLED_BADGE_LABEL,
+  disabledReasonOf,
   draftFromPreset,
   presetProfileNames,
   targetsSummary,
@@ -52,6 +55,10 @@ export interface ExportPresetsClientProps {
  * profiles, and deletes it. The REST layer validates every
  * target's options against its emitter's schema and lists every problem; members without
  * `projects:edit` see the presets read-only.
+ *
+ * A preset that targets a format Apiome no longer supports (#8016) carries a **Disabled** badge and
+ * the reason naming the format; **Open in Studio** is disabled for it, while **Edit** (to remove the
+ * target) and **Delete** stay.
  *
  * @param props See {@link ExportPresetsClientProps}.
  * @returns The tab.
@@ -192,15 +199,30 @@ export default function ExportPresetsClient({ tabs }: ExportPresetsClientProps =
               />
             ) : (
               <ul className="xdlv-profiles">
-                {presets.map((preset) => (
+                {presets.map((preset) => {
+                  // #8016: a preset that targets a removed format stays listed, but cannot be applied.
+                  const disabledReason = disabledReasonOf(preset);
+                  const reasonId = `xprs-disabled-${preset.id}`;
+                  return (
                   <li key={preset.id} className="xdlv-profile" data-testid="xprs-preset"
+                    data-disabled={disabledReason ? 'true' : undefined}
                     data-selected={editing?.id === preset.id || autoPreset?.id === preset.id}>
                     <div className="xdlv-profile__head">
                       <span className="xdlv-profile__name">{preset.name}</span>
                       <span className="xdlv-profile__channel">
                         {preset.targets.length === 1 ? '1 target' : `${preset.targets.length} targets`}
                       </span>
+                      {disabledReason ? (
+                        <Badge variant="warn" data-testid="xprs-preset-disabled">
+                          {DISABLED_BADGE_LABEL}
+                        </Badge>
+                      ) : null}
                     </div>
+                    {disabledReason ? (
+                      <p id={reasonId} className="xdlv-disabled-reason" data-testid="xprs-preset-disabled-reason">
+                        {disabledReason}
+                      </p>
+                    ) : null}
                     <p className="xdlv-profile__dest mono">{targetsSummary(preset.targets)}</p>
                     <p className="xdlv-quiet">
                       {presetProfileNames(preset).length
@@ -212,10 +234,17 @@ export default function ExportPresetsClient({ tabs }: ExportPresetsClientProps =
                       CLI: <code className="mono">apiome export --preset {preset.name} ARTIFACT --out PATH</code>
                     </p>
                     <div className="xdlv-profile__actions">
-                      <a className="xdlv-job__manage" data-testid="xprs-open-studio"
-                        href={`${EXPORT_STUDIO_PATH}?preset=${encodeURIComponent(preset.id)}`}>
-                        Open in Studio
-                      </a>
+                      {disabledReason ? (
+                        <Button size="sm" variant="ghost" disabled data-testid="xprs-open-studio"
+                          title={disabledReason} aria-describedby={reasonId}>
+                          Open in Studio
+                        </Button>
+                      ) : (
+                        <a className="xdlv-job__manage" data-testid="xprs-open-studio"
+                          href={`${EXPORT_STUDIO_PATH}?preset=${encodeURIComponent(preset.id)}`}>
+                          Open in Studio
+                        </a>
+                      )}
                       <Button size="sm" variant="ghost" onClick={() => { setEditing(null); setDraft(null); setAutoPreset(preset); }}>
                         Auto-export
                       </Button>
@@ -242,7 +271,8 @@ export default function ExportPresetsClient({ tabs }: ExportPresetsClientProps =
                     ) : null}
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </section>

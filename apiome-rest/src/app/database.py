@@ -33446,59 +33446,6 @@ class Database:
         )
         return rows[0]
 
-    def get_export_schema_baseline(
-        self, tenant_id: str, project_id: str, target: str, variant: str
-    ) -> Optional[Dict[str, Any]]:
-        """Return the last exported SQL changelog baseline of one artifact, or ``None`` (MFX-35.3, #4313).
-
-        Args:
-            tenant_id: The owning tenant.
-            project_id: The exported artifact (project).
-            target: The export target key (``sql-ddl``).
-            variant: The dialect and changelog mode (``postgres:liquibase``).
-
-        Returns:
-            The stored baseline document (the JSON the export wrote), or ``None`` when there is none.
-        """
-        query = """
-            SELECT baseline
-            FROM apiome.export_schema_baselines
-            WHERE tenant_id = %s::uuid
-              AND project_id = %s::uuid
-              AND target = %s
-              AND variant = %s
-        """
-        rows = self.execute_query(query, (tenant_id, project_id, target, variant))
-        if not rows:
-            return None
-        baseline = rows[0].get("baseline")
-        if isinstance(baseline, str):
-            baseline = json.loads(baseline)
-        return baseline if isinstance(baseline, dict) else None
-
-    def upsert_export_schema_baseline(
-        self, tenant_id: str, project_id: str, target: str, variant: str, baseline: Dict[str, Any]
-    ) -> None:
-        """Insert or replace one artifact's SQL changelog baseline (MFX-35.3, #4313).
-
-        Args:
-            tenant_id: The owning tenant.
-            project_id: The exported artifact (project).
-            target: The export target key (``sql-ddl``).
-            variant: The dialect and changelog mode (``postgres:liquibase``).
-            baseline: The baseline document the export wrote (JSON-serializable).
-        """
-        query = """
-            INSERT INTO apiome.export_schema_baselines (tenant_id, project_id, target, variant, baseline)
-            VALUES (%s::uuid, %s::uuid, %s, %s, %s::jsonb)
-            ON CONFLICT ON CONSTRAINT uq_export_schema_baselines_scope
-            DO UPDATE SET
-                baseline = EXCLUDED.baseline,
-                updated_at = CURRENT_TIMESTAMP
-            RETURNING id
-        """
-        self.execute_query(query, (tenant_id, project_id, target, variant, json.dumps(baseline)))
-
     # ───────────────────────── async job store (shared status) ─────────────────────────
     # Round-robin deployments run several REST instances; a job is driven by whichever
     # instance received the POST, but status polls are load-balanced across all of them.
@@ -42698,6 +42645,7 @@ class Database:
         p.name AS project_name,
         s.preset_id::text AS preset_id,
         x.name AS preset_name,
+        x.targets AS preset_targets,
         s.halt_at,
         s.approve_loss,
         s.active,
@@ -42891,11 +42839,15 @@ class Database:
     ) -> int:
         """Queue one auto-export run per active subscription of a published project (MFX-39.4).
 
-        One statement: nothing is written when the project has no active subscription.
+        One statement: nothing is written when the project has no active subscription. A
+        subscription whose preset targets a removed format is **disabled** (SCP-4, #8016): it is
+        skipped here, so it never queues a run that could only fail.
 
         Returns:
             How many runs were queued.
         """
+        from .removed_formats import removed_format_names
+
         if not (is_uuid_string(str(tenant_id or "")) and is_uuid_string(str(project_id or ""))):
             return 0
         conn = self.connect()
@@ -42912,9 +42864,16 @@ class Database:
                     FROM apiome.export_auto_subscriptions s
                     JOIN apiome.export_presets x ON x.id = s.preset_id
                     WHERE s.tenant_id = %s::uuid AND s.project_id = %s::uuid AND s.active
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM jsonb_array_elements(
+                              CASE WHEN jsonb_typeof(x.targets) = 'array' THEN x.targets ELSE '[]'::jsonb END
+                          ) AS t(entry)
+                          WHERE lower(btrim(t.entry ->> 'target')) = ANY(%s)
+                      )
                     """,
                     (str(version_record_id), published_by if is_uuid_string(str(published_by or "")) else None,
-                     tenant_id, project_id),
+                     tenant_id, project_id, removed_format_names()),
                 )
                 queued = cursor.rowcount or 0
             conn.commit()

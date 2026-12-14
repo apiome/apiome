@@ -251,7 +251,7 @@ When it completes:
 The viewer, the file tree, the problem markers and the large-file limits are described on
 [Read an exported file](./read-an-exported-file.mdx).
 
-Which view to use for what — the mapping graph, the fidelity overlay and treemap, the ERD and the other
+Which view to use for what — the mapping graph, the fidelity overlay and treemap and the other
 pictures — is summed up on [Visualize an export](./visualize-an-export.mdx).
 
 ### See where the export loses fidelity
@@ -297,7 +297,6 @@ tree of a bundle, a switch offers **Text** (or **Files**) and every picture the 
 | Protocol Buffers, Connect RPC | **Import graph**: the bundle's `.proto` files and the `import` lines between them. An import the bundle does not hold, such as `google/protobuf/empty.proto`, is dashed and marked **external**. **Service map**: each service, its methods (with **server stream**, **client stream** or **bidirectional stream**), and the messages they take (**request**) and return (**response**). |
 | AsyncAPI | **Channel topology**: each operation (with its action), the channel it uses (with its address), and the messages the channel carries. |
 | xRegistry | **Channel topology**: each message group, the messages it contains, and each message's CloudEvents event type. |
-| SQL DDL, DBML, Prisma, Liquibase, Flyway | **ERD** (see [Read a database export as an ERD](#read-a-database-export-as-an-erd)). |
 
 A target with no picture shows no switch. The picture you pick is kept for that target until you close
 the browser tab, so the next export to the same target opens on it.
@@ -314,30 +313,6 @@ the browser tab, so the next export to the same target opens on it.
 
 The pictures are drawn from the file Apiome wrote, so they show what the export holds, not what the
 source had.
-
-### Read a database export as an ERD
-
-A [SQL DDL export](./export-a-spec.md#sql-ddl-from-any-source), and its DBML, Prisma, Liquibase and
-Flyway outputs, is judged as tables rather than as text. Above the generated file, **click "ERD"** to see
-it as an entity-relationship diagram; **click "DDL text"** (**DBML text**, **Prisma schema text** or
-**Changelog text**) to go back.
-
-<Screenshot id="export-erd" alt="An order, order line and address model exported to PostgreSQL as an ERD: five tables, the junction table order_lines and the child table order_tags marked SYNTH, and dashed foreign keys" />
-
-- **Every table** shows its columns with their type in the export's dialect and **NOT NULL**. **PK**
-  marks the primary key, **FK** a foreign key and **UQ** a unique key.
-- **Every foreign key** is a line from the referencing table to the referenced one. The selected table's
-  keys are labelled, for example `ship_to_id → address.id`.
-- **What the export made up** is marked **✚**: a generated key column, the foreign key a nested object
-  became, and the **junction** table a list of objects became or the **child table** a list of values
-  became (with **✚ SYNTH** and a dashed border). Their lines are dashed too. These are the decisions the
-  fidelity report lists as SYNTH.
-- **The selection is shared.** Click a table or a column to select the type or field it came from: the
-  entity tree follows, and when you go back to DDL or DBML text the viewer scrolls to its `CREATE TABLE` /
-  `Table` or column line. Selecting something in the tree highlights it in the diagram and brings its table into view.
-
-Drag to pan, scroll or use **+** and **−** to zoom, and **⛶** to fit the whole diagram. The ERD is drawn
-from the tables Apiome wrote, so it is the same whichever output you picked.
 
 ### Test drive
 
@@ -566,7 +541,7 @@ the server and written to its log as `export.studio`:
 | Verify finished | Its verdict: clean, lossy, severe, invalid, or that it could not run. |
 | The lossy acknowledgement | That it was asked for, and that it was given (lossy or severe). |
 | Test drive | The tool opened or run, such as GraphiQL or a toolchain check. |
-| A picture shown | Which one: ERD, import graph, service map, channel topology, fidelity overlay or treemap. |
+| A picture shown | Which one: import graph, service map, channel topology, fidelity overlay or treemap. |
 
 Each event also says whether it came from the studio or the Export dialog. Nothing else is sent: no
 item or version name, no source, no generated file, no option value. The server refuses an event that

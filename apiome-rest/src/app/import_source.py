@@ -676,10 +676,8 @@ class ImportSource(ABC):
         unaffected, and the option bag stays the pipeline's concern rather than every
         adapter's.
 
-        The one adapter that uses it today is ``sql-ddl`` (FMT-5.6), whose ``sql_dialect``
-        option forces the SQL dialect a script is read under instead of letting detection
-        choose. That knob belongs to the adapter — the pipeline has no business knowing
-        what a SQL dialect is — which is why this is a hook rather than a pipeline branch.
+        No built-in adapter overrides it today: the one that did, ``sql-ddl`` (its ``sql_dialect``
+        option), was removed with the data-platform formats (SCP-4, #8016).
 
         Args:
             options: The import request's ``options`` mapping, verbatim. An adapter must
@@ -1227,32 +1225,6 @@ def load_builtin_import_sources() -> None:
     # or a fileset composed into one namespace — and, via its own imports, the CDDL
     # normalizer under ``cddl``.
     from . import cddl_import_source as _cddl  # noqa: F401
-
-    # ``odcs_import_source`` (FMT-5.1) self-registers the ``odcs`` adapter — an Open Data
-    # Contract Standard v3.x contract, alone or as a set with its quality packs — and, via
-    # its own imports, the ODCS normalizer under ``odcs``.
-    from . import odcs_import_source as _odcs  # noqa: F401
-
-    # ``kafka_connect_import_source`` (FMT-5.3) self-registers the ``kafka-connect``
-    # adapter — a Connect schema, a ``{schema, payload}`` converter envelope, or a
-    # pipeline file set — and, via its own imports, the Connect normalizer under
-    # ``kafka-connect``.
-    from . import kafka_connect_import_source as _kafka_connect  # noqa: F401
-
-    # ``dbt_import_source`` (FMT-5.4) self-registers the ``dbt`` adapter — a `schema.yml`
-    # properties file, a compiled `manifest.json`, or a whole project directory — and, via
-    # its own imports, the dbt normalizer under ``dbt``.
-    from . import dbt_import_source as _dbt  # noqa: F401
-
-    # ``sql_ddl_import_source`` (FMT-5.6) self-registers the ``sql-ddl`` adapter — one DDL
-    # script or a whole migrations directory, across ANSI plus four vendor dialects — and,
-    # via its own imports, the SQL DDL normalizer under ``sql-ddl``.
-    from . import sql_ddl_import_source as _sql_ddl  # noqa: F401
-
-    # ``arrow_import_source`` (FMT-4.5) self-registers the ``arrow`` adapter — the JSON
-    # integration form, a binary IPC payload, a captured Flight fileset and a live Flight
-    # endpoint — and, via its own imports, the Arrow normalizer under ``arrow``.
-    from . import arrow_import_source as _arrow  # noqa: F401
 
     # ``typescript_types_import_source`` (FMT-8.1) self-registers the ``typescript-types``
     # adapter — a module, a paste or a module set of `interface` / `type` / `enum`

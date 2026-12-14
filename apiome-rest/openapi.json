@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.785.0",
+    "version": "1.786.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -190024,6 +190024,27 @@
             ],
             "title": "Createdby",
             "description": "Created By."
+          },
+          "disabled": {
+            "type": "boolean",
+            "title": "Disabled",
+            "description": "True when the preset targets a format Apiome no longer supports: nothing runs on publish.",
+            "default": false,
+            "example": false
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Auto Export Subscription Model schema."
+              },
+              {
+                "type": "null",
+                "description": "Auto Export Subscription Model schema."
+              }
+            ],
+            "title": "Disabledreason",
+            "description": "Why the rule is disabled, naming each removed format; null when it can run."
           }
         },
         "additionalProperties": false,
@@ -190037,7 +190058,7 @@
           "active"
         ],
         "title": "AutoExportSubscriptionModel",
-        "description": "An export preset subscribed to a project's publishes."
+        "description": "An export preset subscribed to a project's publishes.\n\nAttributes:\n    disabled: True when the preset targets a format Apiome removed (SCP-4, #8016). A disabled\n        rule queues nothing on publish, whatever ``active`` says.\n    disabled_reason: Why, naming each removed format; null when the rule can run."
       },
       "AutoExportSubscriptionUpdate": {
         "properties": {
@@ -223063,6 +223084,27 @@
             ],
             "title": "Updatedby",
             "description": "Updated By."
+          },
+          "disabled": {
+            "type": "boolean",
+            "title": "Disabled",
+            "description": "True when a target is a format Apiome no longer supports: the preset cannot be applied.",
+            "default": false,
+            "example": false
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Export Preset Model schema."
+              },
+              {
+                "type": "null",
+                "description": "Export Preset Model schema."
+              }
+            ],
+            "title": "Disabledreason",
+            "description": "Why the preset is disabled, naming each removed format; null when it is usable."
           }
         },
         "additionalProperties": false,
@@ -223072,7 +223114,7 @@
           "name"
         ],
         "title": "ExportPresetModel",
-        "description": "A stored export preset.\n\nAttributes:\n    id: The preset.\n    name: Its unique name in the workspace.\n    description: What it is for.\n    targets: The targets, in order, each with its emit options.\n    delivery_profile_id: The first delivery profile the export is delivered with, or null.\n    delivery_profile_name: That profile's name (null when none, or the profile was deleted).\n    delivery_profile_ids: Every delivery profile, in the order the export is delivered with them (MFX-46.4).\n    delivery_profile_names: Their names, in the same order."
+        "description": "A stored export preset.\n\nAttributes:\n    id: The preset.\n    name: Its unique name in the workspace.\n    description: What it is for.\n    targets: The targets, in order, each with its emit options.\n    delivery_profile_id: The first delivery profile the export is delivered with, or null.\n    delivery_profile_name: That profile's name (null when none, or the profile was deleted).\n    delivery_profile_ids: Every delivery profile, in the order the export is delivered with them (MFX-46.4).\n    delivery_profile_names: Their names, in the same order.\n    disabled: True when a target is a format Apiome removed (SCP-4, #8016). A disabled preset is\n        still listed, and can be edited or deleted, but cannot be applied or run on publish.\n    disabled_reason: Why, naming each removed format; null when the preset is usable."
       },
       "ExportPresetUpdate": {
         "properties": {

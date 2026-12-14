@@ -9,15 +9,15 @@ Importing turns an existing API description into something Apiome can search, di
 convert. Import is **asynchronous**: you create a job, it runs in the background, and you poll it
 to completion.
 
-**Apiome imports 94<!--format-count:importable--> formats**, spanning all
-6<!--format-count:paradigms--> canonical paradigms, and exports 65<!--format-count:exportable-->
+**Apiome imports 89<!--format-count:importable--> formats**, spanning all
+6<!--format-count:paradigms--> canonical paradigms, and exports 60<!--format-count:exportable-->
 of them again. The full list — with each format's registry key, input kinds, version coverage,
 file extensions and export support — is generated from the running registries at
 [Supported formats](./supported-formats.md). Do not maintain a copy of it anywhere else.
 
 8<!--format-count:stable--> of them are **stable**: each is imported, exported and re-imported
 over its example corpus in CI, and a change that breaks that round trip fails the build. The other
-90<!--format-count:beta--> are **beta**: shipped and usable, but not round-trip tested, so check an
+84<!--format-count:beta--> are **beta**: shipped and usable, but not round-trip tested, so check an
 import of a beta format before you rely on it. The **Maturity** column on
 [Supported formats](./supported-formats.md#stable-and-beta) says which is which, and
 [Format maturity](./format-maturity.md) explains both.

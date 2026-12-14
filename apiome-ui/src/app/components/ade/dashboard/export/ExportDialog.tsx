@@ -48,6 +48,7 @@ import { StaleTargetsNotice } from './StaleTargetsNotice';
 import { trackStudioEvent } from './studioTelemetry';
 import {
   applyPresetToStudio,
+  disabledPresetNotice,
   presetProfileIds,
   presetProfileNames,
   type ExportPreset,
@@ -348,6 +349,12 @@ export function ExportDialog({
    */
   const applyPreset = useCallback(
     (preset: ExportPreset) => {
+      // #8016: a preset that targets a removed format is never applied; the notice says why.
+      const refused = disabledPresetNotice(preset);
+      if (refused) {
+        setPresetNotice(refused);
+        return;
+      }
       const applied = applyPresetToStudio(preset, cards);
       if (applied.single) {
         setMultiMode(false);

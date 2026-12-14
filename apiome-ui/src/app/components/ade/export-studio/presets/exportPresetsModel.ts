@@ -28,6 +28,57 @@ export interface ExportPreset {
   /** Their names, in the same order. */
   deliveryProfileNames?: string[];
   updatedAt?: string | null;
+  /**
+   * `true` when a target of the preset is a format Apiome no longer supports (#8016): the preset
+   * stays listed, editable and deletable, but cannot be applied or run. Absent reads as `false`.
+   */
+  disabled?: boolean;
+  /** Why it is disabled — a sentence naming the removed format. `null` while it is not disabled. */
+  disabledReason?: string | null;
+}
+
+/** Anything carrying the REST `disabled` / `disabledReason` pair — a preset or an auto-export rule. */
+export interface RemovedFormatDisabledFields {
+  disabled?: boolean | null;
+  disabledReason?: string | null;
+}
+
+/** The badge on a preset or rule that targets a removed format. */
+export const DISABLED_BADGE_LABEL = 'Disabled';
+
+/** Shown when the REST layer marks a row disabled and sends no reason of its own. */
+export const DISABLED_REASON_FALLBACK =
+  'Disabled: it exports to a format that is no longer supported. Apiome covers APIs only. Edit it to remove that target, or delete it.';
+
+/**
+ * Why a preset or an auto-export rule cannot be applied or run (#8016).
+ *
+ * Apiome removed the data-platform formats (Kafka Connect, dbt, ODCS, Apache Iceberg, Apache Arrow
+ * and SQL DDL). apiome-rest marks every saved preset that targets one — and every auto-export rule
+ * running such a preset — `disabled`, with a `disabledReason` that names the format. Only an
+ * explicit `disabled: true` counts, so a response from a REST build that predates the flag reads
+ * as enabled.
+ *
+ * @param row The preset or rule; `null` / `undefined` reads as enabled.
+ * @returns The reason to show (the server's, or a generic one when it sent none), or `null` when
+ *   the row is not disabled.
+ */
+export function disabledReasonOf(row: RemovedFormatDisabledFields | null | undefined): string | null {
+  if (row?.disabled !== true) return null;
+  const reason = typeof row.disabledReason === 'string' ? row.disabledReason.trim() : '';
+  return reason || DISABLED_REASON_FALLBACK;
+}
+
+/**
+ * The notice shown in place of "Applied …" when a disabled preset is asked for (#8016) — by the
+ * picker, or by a link naming it (`?preset=`).
+ *
+ * @param preset The preset that was asked for.
+ * @returns `Did not apply NAME. REASON`, or `null` when the preset is not disabled and may be applied.
+ */
+export function disabledPresetNotice(preset: Pick<ExportPreset, 'name' | 'disabled' | 'disabledReason'>): string | null {
+  const reason = disabledReasonOf(preset);
+  return reason ? `Did not apply ${preset.name}. ${reason}` : null;
 }
 
 /** The most delivery profiles one preset (and one export) may hold. */

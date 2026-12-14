@@ -5,7 +5,8 @@
  * Apiome no longer supports the mainframe record-layout formats, so the `cobolcopybook` lint pack
  * is gone from the rule registry. V498 rewrites the builtin seed as V401's list minus the twelve
  * `cobolcopybook.*` rules. These DB-free tests pin that nothing else changed; the authoritative
- * "seed equals live registry" check is `apiome-rest/tests/test_data_contract_lint.py`.
+ * "seed equals live registry" check ran against V498 until V499 (#8016) superseded it: see
+ * `apiome-rest/tests/test_style_guide_builtin_seed.py`.
  */
 
 import fs from "node:fs/promises";

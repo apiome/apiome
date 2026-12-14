@@ -35,6 +35,7 @@ from apiome_cli.client.export_registry import (
     fetch_export_targets,
     fetch_projection_evidence,
     preview_fidelity,
+    removed_export_target_notice,
 )
 from apiome_cli.client.http import RestClient
 from apiome_cli.client.project_version_resolve import resolve_project_uuid
@@ -113,80 +114,6 @@ _FLAVOR_HELP = (
     ".zip path keeps the archive). Same as --option flavor=…; the insomnia and bruno targets write "
     "the same files."
 )
-
-
-#: The SQL DDL export's verbs (MFX-35.5): each runs the ``sql-ddl`` target; one named after an output presets it.
-SQL_VERBS = ("sql", "sql-ddl", "ddl", "dbml", "prisma", "liquibase", "flyway")
-#: The verbs that name an ``output`` of the ``sql-ddl`` target.
-SQL_OUTPUT_VERBS = ("dbml", "prisma", "liquibase", "flyway")
-SQL_DIALECTS = ("postgres", "mysql", "ansi")
-
-_DIALECT_HELP = (
-    "SQL dialect: postgres (default), mysql or ansi (standard SQL). Same as --option dialect=…."
-)
-
-
-def with_sql_preset(option_values: Sequence[str], verb: str, dialect: str | None) -> tuple[str, ...]:
-    """Add what a SQL verb implies to the ``--option`` values (MFX-35.5).
-
-    ``apiome export dbml|prisma|liquibase|flyway`` preset ``output=<verb>``; every SQL verb takes ``--dialect``
-    as a shorthand for ``dialect=…``.
-
-    Args:
-        option_values: The repeatable ``--option key=value`` flags as given.
-        verb: The command name (one of :data:`SQL_VERBS`).
-        dialect: The ``--dialect`` value, or ``None`` when the flag was not given.
-
-    Returns:
-        The option values to send.
-
-    Raises:
-        typer.Exit: ``EXIT_USAGE`` when a preset is also given with ``--option`` (with another value).
-    """
-    given = parse_export_options(option_values)
-    values = list(option_values)
-    if verb in SQL_OUTPUT_VERBS:
-        if "output" in given and given["output"] != verb:
-            typer.echo(f"`apiome export {verb}` writes output={verb}; drop --option output=… or use "
-                       "`apiome export sql`.", err=True)
-            raise typer.Exit(EXIT_USAGE)
-        if "output" not in given:
-            values.append(f"output={verb}")
-    if dialect is not None:
-        if "dialect" in given:
-            typer.echo("Give the dialect once: --dialect or --option dialect=…, not both.", err=True)
-            raise typer.Exit(EXIT_USAGE)
-        values.append(f"dialect={dialect}")
-    return tuple(values)
-
-
-#: The Arrow / Parquet export's verbs (MFX-36.5) and the ``output`` mode each presets.
-DATA_LAKE_VERBS: dict[str, str] = {"parquet": "arrow", "bigquery": "bigquery", "spark": "spark"}
-
-
-def with_data_lake_preset(option_values: Sequence[str], verb: str) -> tuple[str, ...]:
-    """Add the ``output`` mode a data-lake verb implies to the ``--option`` values (MFX-36.5).
-
-    ``apiome export parquet|bigquery|spark`` run the ``arrow`` target with ``output=arrow|bigquery|spark``
-    (``apiome export arrow`` keeps whatever ``--option output=…`` says).
-
-    Args:
-        option_values: The repeatable ``--option key=value`` flags as given.
-        verb: The command name (a key of :data:`DATA_LAKE_VERBS`).
-
-    Returns:
-        The option values to send.
-
-    Raises:
-        typer.Exit: ``EXIT_USAGE`` when ``--option output=…`` names another mode.
-    """
-    mode = DATA_LAKE_VERBS[verb]
-    given = parse_export_options(option_values)
-    if "output" in given and given["output"] != mode:
-        typer.echo(f"`apiome export {verb}` writes output={mode}; drop --option output=… or use "
-                   "`apiome export arrow`.", err=True)
-        raise typer.Exit(EXIT_USAGE)
-    return tuple(option_values) if "output" in given else (*option_values, f"output={mode}")
 
 
 def with_flavor(option_values: Sequence[str], flavor: str | None) -> tuple[str, ...]:
@@ -268,12 +195,20 @@ def _build_generic_export_command(target_format: str) -> click.Command:
     The ``postman`` command also takes ``--flavor`` (:data:`POSTMAN_FLAVORS`), a shorthand for its
     ``flavor`` emit option (MFX-31.5); an OpenAPI target (``openapi-3.1``) takes ``--refs`` and
     ``--ref-cycles`` (COA-2.4).
+
+    A removed target (``sql``, ``parquet``, ``copybook`` …; SCP-3 / SCP-4) still builds a command, so
+    the run can refuse it by name: its help says it was removed, and options it used to take
+    (``--dialect``) are let through so the refusal is the removal, not "No such option".
     """
+    removed_notice = removed_export_target_notice(target_format)
+    context_settings: dict[str, object] ={"help_option_names": ["-h", "--help"]}
+    if removed_notice is not None:
+        context_settings.update(ignore_unknown_options=True, allow_extra_args=True)
 
     @click.command(
         name=target_format,
-        context_settings={"help_option_names": ["-h", "--help"]},
-        help=(
+        context_settings=context_settings,
+        help=removed_notice or (
             f"Export an artifact to {target_format!r} via the async export job pipeline. "
             "Resolves the target from the emitter registry, polls the job, and writes the "
             "artifact to --out (file, directory, or .zip). --targets adds more targets (one "
@@ -372,17 +307,12 @@ def _build_generic_export_command(target_format: str) -> click.Command:
         overlay_paths: tuple[str, ...],
         deliver_refs: tuple[str, ...],
         flavor: str | None = None,
-        dialect: str | None = None,
         refs: str | None = None,
         ref_cycles: str | None = None,
     ) -> None:
         ctx = click.get_current_context()
         option_values = with_flavor(option_values, flavor)
         option_values = with_refs(option_values, refs, ref_cycles)
-        if target_format in SQL_VERBS:
-            option_values = with_sql_preset(option_values, target_format, dialect)
-        if target_format in DATA_LAKE_VERBS:
-            option_values = with_data_lake_preset(option_values, target_format)
         if (artifact is None) == (items_raw is None):
             typer.echo("Name an ARTIFACT or --items (not both).", err=True)
             raise typer.Exit(EXIT_USAGE)
@@ -425,14 +355,6 @@ def _build_generic_export_command(target_format: str) -> click.Command:
             deliver_refs=deliver_refs,
         )
 
-    if target_format in SQL_VERBS:
-        _generic = click.option(
-            "--dialect",
-            "dialect",
-            type=click.Choice(SQL_DIALECTS),
-            default=None,
-            help=_DIALECT_HELP,
-        )(_generic)
     if _is_openapi_target(target_format):
         _generic = click.option(
             "--ref-cycles",

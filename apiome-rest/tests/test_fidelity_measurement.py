@@ -239,7 +239,7 @@ def _measure_real_roundtrip(emit_key: str):
     return report, measure_roundtrip_fidelity(canonical_diff(api, reimported), report)
 
 
-@pytest.mark.parametrize("emit_key", ["sql-ddl", "thrift", "corbaidl"])
+@pytest.mark.parametrize("emit_key", ["thrift", "corbaidl"])
 def test_fixture_roundtrip_corroborates_every_predicted_drop(emit_key: str) -> None:
     """AC: the round-trip diff matches the predicted DROPs, with nothing diverging."""
     report, m = _measure_real_roundtrip(emit_key)

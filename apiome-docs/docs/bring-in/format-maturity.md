@@ -8,7 +8,7 @@ tags: [formats, import, export, reference]
 Every format Apiome reads or writes has a **maturity**: **stable** or **beta**. Maturity tells you
 how far you can trust an import, export or conversion in that format without checking it.
 
-Apiome has 8<!--format-count:stable--> stable formats and 90<!--format-count:beta--> beta ones.
+Apiome has 8<!--format-count:stable--> stable formats and 84<!--format-count:beta--> beta ones.
 [Supported formats](./supported-formats.md) lists them, grouped by maturity.
 
 ## Stable

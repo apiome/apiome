@@ -104,8 +104,9 @@ def _auth():
 # ---------------------------------------------------------------------------
 
 
-def test_the_six_formats_are_the_removed_set() -> None:
-    assert set(REMOVED_FORMATS) == set(_REMOVED_KEYS)
+def test_the_removed_set_is_the_mainframe_and_the_data_platform_formats() -> None:
+    data_platform = {"kafka-connect", "dbt", "odcs", "iceberg", "arrow", "sql-ddl"}  # SCP-4 (#8016)
+    assert set(REMOVED_FORMATS) == set(_REMOVED_KEYS) | data_platform
 
 
 @pytest.mark.parametrize(

@@ -151,7 +151,7 @@ jobs:
       # Installs the pinned toolchain into apiome-rest/.tools, where the editable apiome-rest
       # resolves it, so the drift gate covers the whole corpus.
       - name: Install the corpus toolchain (buf, the required Node tools and the CUE/Pkl/Dhall evaluators)
-        run: ./scripts/install_dev_toolchain.sh buf asyncapi-parser typescript-types-extractor zod-schema-extractor dbml-validator prisma-validator cue pkl dhall
+        run: ./scripts/install_dev_toolchain.sh buf asyncapi-parser typescript-types-extractor zod-schema-extractor cue pkl dhall
         working-directory: apiome-rest
 
       - name: Ruff lint

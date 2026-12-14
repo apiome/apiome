@@ -1,8 +1,9 @@
 /**
- * Whether Apiome still supports a catalog item's source format (#8015).
+ * Whether Apiome still supports a catalog item's source format (#8015, #8016).
  *
  * Apiome narrowed to APIs only and removed the mainframe record-layout formats (COBOL copybook,
- * PL/I structures, IMS DBD/PSB, Natural/ADABAS DDM, VSAM IDCAMS and CICS BMS). An item imported
+ * PL/I structures, IMS DBD/PSB, Natural/ADABAS DDM, VSAM IDCAMS and CICS BMS) and the
+ * data-platform formats (Kafka Connect, dbt, ODCS, Apache Iceberg, Apache Arrow and SQL DDL). An item imported
  * in one of those formats before the removal is still listed and still opens, but read-only:
  * Apiome no longer imports, converts, exports, lints or refreshes it, and only its original
  * source can still be viewed and downloaded.

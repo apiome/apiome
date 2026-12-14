@@ -31,7 +31,6 @@ the file itself, as tables, files, services or channels.
 | Where the export loses fidelity: DROP, APPROX, SYNTH and OK on each entity, filtered by kind | **Fidelity overlay** on the mapping graph | All | [See where the export loses fidelity](./export-studio.mdx#see-where-the-export-loses-fidelity) |
 | The same findings, compact, for a large API | **Treemap** | All | [See where the export loses fidelity](./export-studio.mdx#see-where-the-export-loses-fidelity) |
 | The worst losses first | **What … loses, worst first** | All | [Understand export fidelity](./export-fidelity.md) |
-| Tables, columns, keys and foreign keys | **ERD**, above the file | SQL DDL, DBML, Prisma, Liquibase, Flyway | [Read a database export as an ERD](./export-studio.mdx#read-a-database-export-as-an-erd) |
 | A bundle's files and their imports | **Import graph**, above the files | Protocol Buffers, Connect RPC | [See an export as a picture](./export-studio.mdx#see-an-export-as-a-picture) |
 | Services, their methods and the messages they take and return | **Service map** | Protocol Buffers, Connect RPC | [See an export as a picture](./export-studio.mdx#see-an-export-as-a-picture) |
 | Operations, channels and messages, or message groups and event types | **Channel topology** | AsyncAPI, xRegistry | [See an export as a picture](./export-studio.mdx#see-an-export-as-a-picture) |
@@ -45,14 +44,12 @@ the file itself, as tables, files, services or channels.
   to the text scrolls to its line.
 - **The fidelity counts are the report's.** The overlay's chips print the fidelity report's own counts,
   and the line under them says when a finding sits on something the graph does not draw.
-- **Pictures are drawn from the file.** The ERD, the import graph, the service map and the channel
+- **Pictures are drawn from the file.** The import graph, the service map and the channel
   topology come from the file Apiome wrote, so they show what the export holds, not what the source had.
 - **The format decides the pictures.** Each export format declares which pictures it has; a format with
   none shows no switch. The picture you pick is kept for that format until you close the browser tab.
-- **Made-up parts are marked, not hidden.** What the export invented carries **✚** (and **✚ SYNTH** on a
-  table), the same mark the fidelity report uses.
-
-<Screenshot id="export-erd" alt="An order model exported to PostgreSQL as an ERD, with its made-up junction and child tables marked SYNTH and dashed foreign keys" />
+- **Made-up parts are marked, not hidden.** What the export invented carries **✚ SYNTH**,
+  the same mark the fidelity report uses.
 
 ## With the API
 

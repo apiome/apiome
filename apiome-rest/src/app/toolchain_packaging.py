@@ -17,10 +17,10 @@ What lives here:
   tool's stdout is JSON.
 * :data:`BUNDLED_TOOLS` — the pinned set: ``buf``, ``tsp``, ``smithy``, ``drafter``,
   ``amf``, ``asyncapi``, ``asyncapi-parser``, ``typescript-types-extractor``,
-  ``zod-schema-extractor``, ``dbml-validator``, ``prisma-validator``, ``cue``, ``pkl``, ``dhall``,
+  ``zod-schema-extractor``, ``cue``, ``pkl``, ``dhall``,
   ``asyncapi-diff``, ``rover``,
   ``graphql-inspector-diff``, ``spectral``, ``vacuum``, ``redocly``, ``oasdiff``,
-  ``openapi-changes``, ``capnp``, ``flatc``, ``liquibase``, ``kubeconform``, ``jing``.
+  ``openapi-changes``, ``capnp``, ``flatc``, ``kubeconform``, ``jing``.
 * :func:`register_bundled_tools` — register every bundled tool into the runner registry
   (idempotent; safe to call repeatedly / on re-import).
 * :func:`probe_tool` / :func:`probe_all` — **cheap, lazy** availability resolution (a
@@ -203,20 +203,6 @@ BUNDLED_TOOLS: Tuple[BundledTool, ...] = (
         runtime="jvm",
     ),
     BundledTool(
-        key="liquibase",
-        executable="liquibase",
-        # 4.33.0 is the last Apache-2.0 release; Liquibase 5 moved to another license.
-        version="4.33.0",
-        description="Liquibase CLI (liquibase/liquibase, JVM): `validate` checks an emitted formatted-SQL "
-        "changelog against an offline database (MFX-35.3). Optional: without it the check is reported skipped.",
-        env_override_key="APIOME_LIQUIBASE_BIN",
-        # The changelog seam (MFX-35.3, app.liquibase_validation) reads the exit code and the error text;
-        # Liquibase prints a progress log, never JSON.
-        parses_json=False,
-        default_timeout_seconds=180.0,
-        runtime="jvm",
-    ),
-    BundledTool(
         key="asyncapi",
         executable="asyncapi",
         version="2.16.0",
@@ -250,24 +236,6 @@ BUNDLED_TOOLS: Tuple[BundledTool, ...] = (
         "routers) in a permission-locked, time-bounded sandbox → JSON Schema "
         "(`zod`, FMT-8.2; `@trpc/server`, FMT-8.3).",
         env_override_key="APIOME_ZOD_SCHEMA_EXTRACTOR_BIN",
-        runtime="node",
-    ),
-    BundledTool(
-        key="dbml-validator",
-        executable="dbml-validate",
-        version="10.3.1",
-        description="DBML parse check for the SQL DDL export's DBML output (@dbml/core's dbmlv2 "
-        "parser, MFX-35.2).",
-        env_override_key="APIOME_DBML_VALIDATOR_BIN",
-        runtime="node",
-    ),
-    BundledTool(
-        key="prisma-validator",
-        executable="prisma-validate",
-        version="7.10.1",
-        description="`prisma validate` for the SQL DDL export's Prisma schema output (the Prisma "
-        "CLI's WebAssembly schema engine, MFX-35.2).",
-        env_override_key="APIOME_PRISMA_VALIDATOR_BIN",
         runtime="node",
     ),
     BundledTool(

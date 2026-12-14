@@ -75,8 +75,6 @@ export const CATALOG_FORMAT_DOCUMENTATION_URL: Readonly<Record<string, string>> 
   relaxng: 'https://relaxng.org/spec-20011203.html',
   asn1: 'https://www.itu.int/rec/T-REC-X.680',
   cddl: 'https://www.rfc-editor.org/rfc/rfc8610',
-  arrow: 'https://arrow.apache.org/docs/format/Columnar.html',
-  'sql-ddl': 'https://www.iso.org/standard/76583.html',
   'typescript-types': 'https://www.typescriptlang.org/docs/handbook/declaration-files/introduction.html',
   zod: 'https://v3.zod.dev/',
   trpc: 'https://trpc.io/docs/server/routers',
@@ -87,9 +85,6 @@ export const CATALOG_FORMAT_DOCUMENTATION_URL: Readonly<Record<string, string>> 
   cue: 'https://cuelang.org/docs/reference/spec/',
   pkl: 'https://pkl-lang.org/main/current/language-reference/index.html',
   dhall: 'https://docs.dhall-lang.org/',
-  dbt: 'https://docs.getdbt.com/reference/configs-and-properties',
-  odcs: 'https://bitol-io.github.io/open-data-contract-standard/latest/',
-  'kafka-connect': 'https://kafka.apache.org/documentation/#connect_schemas',
 
   // Healthcare
   dicom: 'https://www.dicomstandard.org/current',

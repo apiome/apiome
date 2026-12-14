@@ -34,6 +34,7 @@ from .export_presets import ExportPresetRequestError, preset_profile_ids
 from .export_service import ExportError
 from .notification_fanout import NotificationDraft
 from .notifications import TYPE_EXPORT_AUTO_HALTED
+from .removed_formats import REMOVED_FORMAT_CODE, disabled_reason_for_targets
 from .revision_deprecation import is_uuid_string
 from .sdk_publish_routes import write_audit
 
@@ -186,6 +187,11 @@ async def run_auto_export(db: Any, run: Dict[str, Any]) -> Dict[str, Any]:
     owner = (subscription or {}).get("created_by")
     if run.get("preset_targets") is None:
         return await fail("export-auto-preset-missing", "The export preset was deleted before the export ran.", owner)
+    # SCP-4 (#8016): publishes queue nothing for a rule whose preset targets a removed format, so
+    # this only meets a run queued before the removal. It closes by name, without starting a job.
+    removed_reason = disabled_reason_for_targets(run.get("preset_targets"))
+    if removed_reason is not None:
+        return await fail(REMOVED_FORMAT_CODE, removed_reason, owner)
     preset = {"id": run.get("preset_id"), "name": run.get("preset_name"), "targets": run.get("preset_targets"),
               "delivery_profile_id": run.get("preset_delivery_profile_id"),
               "delivery_profile_ids": run.get("preset_delivery_profile_ids") or []}

@@ -1,0 +1,38 @@
+---
+slug: data-platform-formats-removed
+title: "Data-platform formats are no longer supported"
+description: "Kafka Connect, dbt, ODCS, Apache Iceberg, Apache Arrow and SQL DDL imports and exports are removed."
+authors: [apiome]
+---
+
+Apiome covers APIs only, so it no longer imports, converts or exports the data-platform formats:
+**Kafka Connect**, **dbt**, **ODCS data contracts**, **Apache Iceberg**, **Apache Arrow** and
+**SQL DDL**. They describe how data is stored, moved, transformed or governed, not APIs.
+[Supported formats](/bring-in/supported-formats) lists what stays.
+
+{/* truncate */}
+
+- **Existing items stay, read-only.** An item already in the catalog in one of these formats stays
+  listed, marked **Format no longer supported**, and **Download source** still returns its
+  original file. Lint, conversion and export are refused. See
+  [Format no longer supported](/bring-in/catalog-format-details#format-no-longer-supported).
+- **Imports fail clearly.** Importing one of these formats, by name or by a file such as a `.sql`
+  or `.odcs.yaml`, fails with the `FORMAT_REMOVED` error (HTTP 422), which names the format.
+- **Exports.** The **SQL DDL** target, with its DBML, Prisma, Liquibase and Flyway outputs, is gone
+  from the **Export** dialog, Export studio, `apiome export` and MCP. So are the **Apache Arrow /
+  Parquet** target (with its BigQuery and Spark outputs), **Apache Iceberg**, **Kafka Connect
+  Schema** and **ODCS Data Contract**. `apiome export sql`, `parquet`, `bigquery`, `iceberg` and the
+  other removed verbs now say the target is no longer supported. An export request for one of them
+  is refused with HTTP 422 and a message that names the format.
+- **Saved presets and auto-export rules are disabled, not left to fail.** An
+  [export preset](/ship/export-presets#presets-that-target-a-removed-format) that targets a removed
+  format is marked **Disabled**, with a message that names the format. It cannot be applied. An
+  [auto-export rule](/ship/auto-export-on-publish#rules-that-target-a-removed-format) that runs such
+  a preset is disabled too, and a publish starts nothing for it. Edit the preset to remove the
+  target, or delete it. Delivery profiles hold no format, so none is affected.
+- **Lint.** The `data-contract` rule pack, which scored ODCS contracts and dbt projects, is removed.
+  The built-in style guide no longer lists its twelve rules.
+- **Avro stays.** Apache Avro, JSON Schema and the other payload schema languages of APIs still
+  import and export.
+- **Counts.** The format counts, `GET /v1/formats/matrix`, `apiome formats` and
+  [Supported formats](/bring-in/supported-formats) no longer list these formats.

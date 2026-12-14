@@ -74,7 +74,6 @@ def test_modes_resolve_with_their_labels_in_declared_order_once() -> None:
     ("connectrpc", ["proto-imports", "service-map"]),
     ("asyncapi-3", ["channel-topology"]),
     ("xregistry", ["channel-topology"]),
-    ("sql-ddl", ["erd"]),
     ("openapi-3.1", []),
     ("graphql", []),
 ])
@@ -303,7 +302,7 @@ def test_the_manifest_returns_the_graphs_on_every_page_with_entity_keys() -> Non
     assert dumped["mode"] == "proto-imports" and dumped["edges"][0]["kind"] == "import"
 
 
-@pytest.mark.parametrize("target", ["openapi-3.1", "sql-ddl"])
+@pytest.mark.parametrize("target", ["openapi-3.1", "graphql"])
 def test_a_target_without_a_graph_mode_has_no_views(target: str) -> None:
     api = _petstore()
     emitter = get_emitter(target)

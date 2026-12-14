@@ -9,6 +9,8 @@ import { Label } from '@/app/components/ui/Label';
 
 import { ExportPresetsError, createExportPreset, fetchExportPresets } from './exportPresetsApi';
 import {
+  DISABLED_BADGE_LABEL,
+  disabledReasonOf,
   presetBody,
   presetProfileNames,
   targetsSummary,
@@ -33,6 +35,9 @@ export interface ExportPresetPickerProps {
  * targets under **Several targets** — and ticks its delivery profiles on Review. Renders nothing while the
  * presets load, and a pointer to **Save as preset** when there are none.
  *
+ * A preset that targets a format Apiome no longer supports (#8016) is listed as `name (disabled)`;
+ * choosing it shows the reason naming the format and leaves **Apply** disabled.
+ *
  * @param props See {@link ExportPresetPickerProps}.
  * @returns The picker.
  */
@@ -52,6 +57,9 @@ export function ExportPresetPicker({ onApply, notice, manageHref }: ExportPreset
 
   if (presets === null || presets.length === 0) return null;
   const preset = presets.find((p) => p.id === chosen) ?? null;
+  // #8016: a preset that targets a removed format can be chosen — so its reason can be read — but not applied.
+  const disabledReason = disabledReasonOf(preset);
+  const reasonId = 'xprs-apply-disabled';
 
   return (
     <section className="xdlv-job" aria-label="Apply a preset" data-testid="export-preset-picker">
@@ -71,14 +79,21 @@ export function ExportPresetPicker({ onApply, notice, manageHref }: ExportPreset
           <option value="">Choose a preset…</option>
           {presets.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {disabledReasonOf(p) ? `${p.name} (${DISABLED_BADGE_LABEL.toLowerCase()})` : p.name}
             </option>
           ))}
         </select>
-        <Button title={!preset ? 'Choose a preset first' : undefined} size="sm" variant="outline" disabled={!preset} onClick={() => preset && onApply(preset)}>
+        <Button title={!preset ? 'Choose a preset first' : (disabledReason ?? undefined)} size="sm" variant="outline"
+          disabled={!preset || disabledReason !== null} aria-describedby={disabledReason ? reasonId : undefined}
+          onClick={() => preset && !disabledReason && onApply(preset)}>
           Apply
         </Button>
       </div>
+      {disabledReason ? (
+        <p id={reasonId} className="xdlv-disabled-reason" data-testid="export-preset-picker-disabled">
+          {disabledReason}
+        </p>
+      ) : null}
       {preset ? (
         <p className="xdlv-quiet">
           <span className="mono">{targetsSummary(preset.targets)}</span>
