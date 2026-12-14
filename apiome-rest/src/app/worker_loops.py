@@ -1,6 +1,6 @@
 """The worker's queue drains (JOB-1.4, #7902).
 
-Four of the old startup sweeps never decided what was due — they claimed rows from a queue table
+Some of the old startup sweeps never decided what was due — they claimed rows from a queue table
 that already existed and did the work. Those are not scheduled jobs: each is a **worker loop** that
 wakes on a short pause and drains its own queue. They moved here from ``app.main`` unchanged; the
 ``worker`` role (and ``all``) starts them (:mod:`app.background_tasks`).
@@ -8,14 +8,14 @@ wakes on a short pause and drains its own queue. They moved here from ``app.main
 * ``webhook_delivery`` — ``push_webhook_delivery_events`` and ``export_webhook_delivery_runs``,
   every 15 s;
 * ``repository_file_scan`` — ``tenant_repository_file_scan_jobs``, every 5 s;
-* ``mcp_discovery`` — ``mcp_discovery_jobs`` and the endpoints due for a discovery, every
-  ``APIOME_MCP_DISCOVERY_MIN_INTERVAL``;
 * ``export_auto`` — ``export_auto_runs``, every ``APIOME_EXPORT_AUTO_INTERVAL``.
 
 Every queue is claimed with ``FOR UPDATE SKIP LOCKED``, so any number of workers share it. Each
 queue's rows become jobs of the shared job table when its engine moves (JOB-1.6, #7904). SDK
 regeneration was the first to go: its drain of ``sdk_regen_jobs`` is the scheduled job kind
-``sweep.sdk_regen`` (:mod:`app.scheduled_jobs`, JOB-1.17, #8000).
+``sweep.sdk_regen`` (:mod:`app.scheduled_jobs`, JOB-1.17, #8000). MCP discovery followed
+(JOB-1.19, #8002): the scheduled ``sweep.mcp_discovery`` queues the due endpoints and each
+discovery runs as an ``mcp.discovery`` job (:mod:`app.mcp_discovery_jobs`).
 """
 
 from __future__ import annotations
@@ -25,12 +25,11 @@ import logging
 from typing import Any, Callable, Coroutine, Dict
 
 from .config import settings
-from .sweep_runtime import async_sweep_tick, sweep_database, sweep_tick
+from .sweep_runtime import sweep_database, sweep_tick
 
 __all__ = [
     "WORKER_LOOPS",
     "export_auto_loop",
-    "mcp_discovery_loop",
     "repository_file_scan_loop",
     "webhook_delivery_loop",
     "worker_loop_factories",
@@ -97,34 +96,6 @@ async def repository_file_scan_loop() -> None:
             log.exception("repository file scan sweep")
 
 
-async def mcp_discovery_loop() -> None:
-    """Re-discover MCP catalog endpoints on their cadence (MCAT-5.1/5.2).
-
-    Wakes on ``APIOME_MCP_DISCOVERY_MIN_INTERVAL`` (default 60 s); due-selection in
-    ``list_due_mcp_endpoints`` decides which endpoints run, so an endpoint is never re-discovered
-    more often than its own cadence allows. The discovery pipeline is natively async, so the pass
-    runs on the event loop and pushes only its blocking database writes to worker threads. A pass
-    runs the due endpoints under a concurrency cap and a per-endpoint timeout and awaits them, so
-    it can outlast the pause; the next pass starts after it drains (enqueue dedup prevents a
-    double run).
-    """
-    tick_seconds = max(1, int(settings.mcp_discovery_min_interval_seconds))
-    sweep_db = sweep_database()
-    while True:
-        await asyncio.sleep(tick_seconds)
-        try:
-            from .mcp_discovery_sweep import process_mcp_discovery_sweep
-
-            # The due-selection read runs on a dedicated connection so it never contends with
-            # anything else; the dispatched discovery runs use the engine's own handle.
-            async with async_sweep_tick(sweep_db) as thread_db:
-                await process_mcp_discovery_sweep(thread_db)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            log.exception("mcp discovery sweep")
-
-
 async def export_auto_loop() -> None:
     """Run the auto-exports that version publishes queue (MFX-39.4, #4336).
 
@@ -151,12 +122,11 @@ def worker_loop_factories() -> Dict[str, Callable[[], Coroutine[Any, Any, None]]
     """The worker loops by task name, as coroutine factories.
 
     Returns:
-        ``{name: factory}`` for the four loops, in start order.
+        ``{name: factory}`` for the three loops, in start order.
     """
     return {
         "webhook_delivery": webhook_delivery_loop,
         "repository_file_scan": repository_file_scan_loop,
-        "mcp_discovery": mcp_discovery_loop,
         "export_auto": export_auto_loop,
     }
 

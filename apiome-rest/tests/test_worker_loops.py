@@ -57,7 +57,7 @@ def _run_for(loop_factory, seconds: float = 0.15) -> None:
     asyncio.run(run())
 
 
-def test_the_loops_are_the_four_drains_the_worker_owns():
+def test_the_loops_are_the_three_drains_the_worker_owns():
     assert set(worker_loops.WORKER_LOOPS) == WORKER_SWEEPS
     assert set(worker_loops.worker_loop_factories()) == WORKER_SWEEPS
 
@@ -66,6 +66,12 @@ def test_sdk_regeneration_is_no_longer_a_loop():
     # JOB-1.17 (#8000): the drain of sdk_regen_jobs is the scheduled job sweep.sdk_regen.
     assert "sdk_regen" not in worker_loops.WORKER_LOOPS
     assert not hasattr(worker_loops, "sdk_regen_loop")
+
+
+def test_mcp_discovery_is_no_longer_a_loop():
+    # JOB-1.19 (#8002): the scheduled sweep.mcp_discovery queues mcp.discovery jobs instead.
+    assert "mcp_discovery" not in worker_loops.WORKER_LOOPS
+    assert not hasattr(worker_loops, "mcp_discovery_loop")
 
 
 def test_webhook_delivery_drains_both_queues_and_survives_a_fault(fast, monkeypatch):
@@ -99,17 +105,6 @@ def test_repository_file_scan_claims_on_every_pass(fast, monkeypatch):
     _run_for(worker_loops.repository_file_scan_loop)
     assert len(calls) >= 2
     assert all(db is fast[0] for db in calls)  # one handle for every pass
-
-
-def test_mcp_discovery_runs_on_the_event_loop(fast, monkeypatch):
-    calls: List[Any] = []
-
-    async def discover(db: Any) -> None:
-        calls.append(db)
-
-    monkeypatch.setattr("app.mcp_discovery_sweep.process_mcp_discovery_sweep", discover)
-    _run_for(worker_loops.mcp_discovery_loop)
-    assert len(calls) >= 2
 
 
 def test_export_auto_uses_the_shared_handle(fast, monkeypatch):

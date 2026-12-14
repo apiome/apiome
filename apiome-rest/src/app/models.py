@@ -14829,6 +14829,10 @@ class McpDiscoveryJobResponse(BaseModel):
     # (concurrent discover on the same endpoint is de-duplicated). Absent on reads.
     deduplicated: Optional[bool] = None
     job: McpDiscoveryJobOut
+    # The ``mcp.discovery`` job that runs this discovery in the worker (JOB-1.19, #8002):
+    # ``GET /v1/jobs/{job_id}`` for its attempts, ``POST /v1/jobs/{job_id}/cancel`` to stop it.
+    # Set on the discover (submit) response; absent on reads.
+    job_id: Optional[str] = None
 
 
 class McpDiscoveryJobListResponse(BaseModel):

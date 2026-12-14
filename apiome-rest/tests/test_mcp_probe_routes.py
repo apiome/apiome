@@ -9,18 +9,21 @@ Covers the four capabilities the probe surface exposes:
 
 The passive run exercises the *real* engine over a transcript reconstructed from mocked rows. The
 active-run tests verify the gate refusals (kill switch, not-allowlisted) are recorded as audit rows,
-and — with a fake probe runner registered — that a full active run completes and writes its outcome.
+and — with a fake probe runner registered — that an active run is handed to the worker as an
+``mcp.probe`` job (JOB-1.19, #8002): ``202`` while it runs, ``200`` with the report when it ended
+within the submit wait.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import mcp_probe as mp
+from app import mcp_probe_jobs
 from app import mcp_probe_routes as routes
 from app.auth import validate_authentication, validate_session_credentials
 from app.main import app
@@ -284,33 +287,116 @@ def test_active_run_503_when_no_runner_configured():
     assert "runner" in r.json()["detail"].lower()
 
 
-def test_active_run_completes_with_registered_runner_and_writes_audit():
+_RUN = "55555555-5555-5555-5555-555555555555"
+
+
+def _active_db(mdb):
+    """Wire a mock database for an active run: the route opens a run the worker then reads back."""
+    opened = {}
+
+    def _start(**kwargs):
+        opened.update(kwargs)
+        return _RUN
+
+    mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
+    mdb.get_mcp_endpoint_version.return_value = _version_row()
+    mdb.get_mcp_capability_items.return_value = _tool_rows()
+    mdb.get_mcp_probe_target.return_value = _target_row()
+    mdb.get_mcp_probe_tenant_usage.return_value = {"active_runs": 0, "runs_last_hour": 0}
+    mdb.start_mcp_probe_run.side_effect = _start
+    mdb.get_mcp_probe_run.side_effect = lambda run_id: {
+        "id": run_id,
+        "status": "running",
+        "consent": opened["consent"],
+        "limits": opened["limits"],
+        "isolation": opened["isolation"],
+    }
+    return opened
+
+
+def _enable_probing(msettings, monkeypatch):
+    msettings.mcp_probe_enabled = True
+    msettings.mcp_probe_max_concurrent_per_tenant = 2
+    msettings.mcp_probe_max_runs_per_hour_per_tenant = 20
+    msettings.mcp_probe_max_requests_per_run = 50
+    # The worker reads the shared settings (it may differ from the API's).
+    from app.config import settings as shared
+
+    monkeypatch.setattr(shared, "mcp_probe_enabled", True)
+    monkeypatch.setattr(shared, "mcp_probe_max_concurrent_per_tenant", 2)
+    monkeypatch.setattr(shared, "mcp_probe_max_runs_per_hour_per_tenant", 20)
+
+
+def test_active_run_completes_in_the_worker_and_answers_200(monkeypatch):
     async def _factory(endpoint, consent, isolation):
         return _FakeTransport()
 
     routes.register_probe_runner(_factory)
-    with patch("app.mcp_probe_routes.db") as mdb, patch(
+    monkeypatch.setattr(mcp_probe_jobs, "_run_inline", True)
+    mdb = MagicMock()
+    with patch("app.mcp_probe_routes.db", mdb), patch("app.database.db", mdb), patch(
         "app.mcp_probe_routes.settings"
     ) as msettings:
-        msettings.mcp_probe_enabled = True
-        msettings.mcp_probe_max_concurrent_per_tenant = 2
-        msettings.mcp_probe_max_runs_per_hour_per_tenant = 20
-        msettings.mcp_probe_max_requests_per_run = 50
-        mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
-        mdb.get_mcp_endpoint_version.return_value = _version_row()
-        mdb.get_mcp_capability_items.return_value = _tool_rows()
-        mdb.get_mcp_probe_target.return_value = _target_row()
-        mdb.get_mcp_probe_tenant_usage.return_value = {"active_runs": 0, "runs_last_hour": 0}
-        mdb.start_mcp_probe_run.return_value = "run-z"
+        _enable_probing(msettings, monkeypatch)
+        opened = _active_db(mdb)
         r = client.post(_PROBE_URL, json={"profile": "safe-active"})
     assert r.status_code == 200
     body = r.json()
     assert body["profile"] == "safe-active"
-    assert body["run_id"] == "run-z"
+    assert body["run_id"] == _RUN
     # the auth-bypass probe demonstrated an exploit against the fake server
     assert body["exploited_count"] == 1
     mdb.start_mcp_probe_run.assert_called_once()
     mdb.complete_mcp_probe_run.assert_called_once()
+    # The audit row carries what the worker rebuilt the run from; never a credential.
+    assert opened["consent"]["allowlisted"] is True
+    # The route counts only fresh running rows against the cap (#7539).
+    assert mdb.get_mcp_probe_tenant_usage.call_args.kwargs["running_stale_seconds"] == (
+        mcp_probe_jobs.PROBE_RUN_STALE_SECONDS
+    )
+
+
+def test_active_run_still_running_answers_202_with_the_job(monkeypatch):
+    async def _factory(endpoint, consent, isolation):  # pragma: no cover - not run here
+        return _FakeTransport()
+
+    routes.register_probe_runner(_factory)
+    mdb = MagicMock()
+    with patch("app.mcp_probe_routes.db", mdb), patch("app.mcp_probe_routes.settings") as msettings:
+        _enable_probing(msettings, monkeypatch)
+        _active_db(mdb)
+        r = client.post(_PROBE_URL, json={"profile": "safe-active"})
+    assert r.status_code == 202
+    body = r.json()
+    assert body["run_id"] == _RUN
+    assert body["kind"] == "mcp.probe"
+    assert body["state"] == "queued"
+    assert r.headers["Location"] == f"/v1/jobs/{body['job_id']}"
+    assert body["result_path"] == f"/v1/jobs/{body['job_id']}/result"
+    # Nothing was sent: the worker has not run it yet.
+    mdb.complete_mcp_probe_run.assert_not_called()
+
+
+def test_active_run_submit_failure_closes_the_audit_row(monkeypatch):
+    async def _factory(endpoint, consent, isolation):  # pragma: no cover - not run here
+        return _FakeTransport()
+
+    def _boom(payload):
+        raise RuntimeError("queue unavailable")
+
+    routes.register_probe_runner(_factory)
+    mdb = MagicMock()
+    with patch("app.mcp_probe_routes.db", mdb), patch(
+        "app.mcp_probe_routes.settings"
+    ) as msettings, patch("app.mcp_probe_routes.submit_probe", _boom):
+        _enable_probing(msettings, monkeypatch)
+        _active_db(mdb)
+        with pytest.raises(RuntimeError):
+            client.post(_PROBE_URL, json={"profile": "safe-active"})
+    # The row is closed, so it does not hold the tenant's probe slot (#7539).
+    mdb.fail_mcp_probe_run.assert_called_once_with(
+        _RUN, reason="the probe job could not be queued"
+    )
 
 
 # --- Audit trail ---------------------------------------------------------------------------------

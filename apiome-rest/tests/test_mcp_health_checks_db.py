@@ -2,8 +2,10 @@
 
 The unit tests pin the SQL. What only a real schema can show is the acceptance criterion —
 **health/latency recorded per endpoint; the badge reflects recent status** — so this module runs real
-sweep ticks (:func:`process_mcp_health_sweep`, with only the network probe replaced) through the real
-:class:`~app.database.Database` on a database migrated by apiome-db, and checks that:
+sweep ticks (:func:`process_mcp_health_sweep`, which queues ``mcp.health_check`` jobs, then
+:func:`run_queued_health_checks`, which plays the worker, with only the network probe replaced)
+through the real :class:`~app.database.Database` on a database migrated by apiome-db, and checks
+that:
 
 * each due endpoint gets one probe row with its status, latency and error code;
 * disabled, deleted and stdio endpoints are never probed, quarantined ones are;
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator
 
 import psycopg2
@@ -89,6 +92,7 @@ class Monitor:
             )
             self.user_id = cursor.fetchone()["id"]
         self.endpoints: Dict[str, Dict[str, Any]] = {}
+        self.clock = datetime.now(timezone.utc)
 
         async def _probe(endpoint: Dict[str, Any], _timeout: float) -> ProbeResult:
             return self.results.get(endpoint["slug"], ProbeResult("up", 40))
@@ -112,7 +116,14 @@ class Monitor:
             cursor.execute(query, params)
 
     def tick(self) -> int:
-        return asyncio.run(mcp_health_sweep.process_mcp_health_sweep(self.db))
+        """Queue the due checks, then run them as a worker would; returns how many were recorded.
+
+        Each tick is one cadence slot later than the last, so the jobs' once-per-slot key never
+        hides a check the due-selection asked for.
+        """
+        self.clock += timedelta(seconds=int(settings.mcp_health_cadence_seconds))
+        mcp_health_sweep.process_mcp_health_sweep(self.db, now=self.clock)
+        return asyncio.run(mcp_health_sweep.run_queued_health_checks(self.db))
 
     def probed_slugs(self) -> list:
         with self.conn.cursor() as cursor:

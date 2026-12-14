@@ -28,7 +28,7 @@ import pytest
 from psycopg2.extensions import TRANSACTION_STATUS_IDLE
 from psycopg2.extras import RealDictCursor
 
-from app import mcp_discovery_engine, mcp_discovery_sweep
+from app import mcp_discovery_engine, mcp_discovery_jobs, mcp_discovery_sweep
 from app.config import settings
 from app.database import Database
 from app.mcp_client import DiscoveryListings, DiscoverySurface, InitializeResult, McpHttpStatusError, ServerInfo
@@ -131,9 +131,15 @@ class Sweep:
         return row
 
     def tick(self, at: datetime) -> int:
-        """Run one sweep tick with the engine's clock at ``at``."""
+        """Run one sweep tick with the engine's clock at ``at``, then its queued discoveries.
+
+        The tick only queues ``mcp.discovery`` jobs (JOB-1.19, #8002); running them here, as a
+        worker would, keeps the tick's outcome counts (read from its discovery rows) final.
+        """
         self.monkeypatch.setattr(mcp_discovery_engine, "_utcnow", lambda: at)
-        return asyncio.run(mcp_discovery_sweep.process_mcp_discovery_sweep(self.db))
+        queued = mcp_discovery_sweep.process_mcp_discovery_sweep(self.db)
+        asyncio.run(mcp_discovery_jobs.run_queued_discoveries(self.db))
+        return queued
 
     def status(self) -> Dict[str, Any]:
         """The status payload, as ``GET /v1/ops/mcp-discovery-sweep`` builds it."""

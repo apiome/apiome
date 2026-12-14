@@ -73,6 +73,9 @@ CANCEL_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     "contract": (Resource.CONTRACTS, Action.CREATE),
     # ``pact.commit_status`` (JOB-1.18): whoever may retry a status may call its send off.
     "pact": (Resource.PACTS, Action.EDIT),
+    # ``mcp.discovery``, ``mcp.health_check``, ``mcp.probe`` (JOB-1.19, #8002): whoever may start a
+    # discovery or a probe may call it off.
+    "mcp": (Resource.MCP_CATALOG, Action.EDIT),
 }
 
 _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
@@ -85,6 +88,8 @@ _DEFAULT_CANCEL_PERMISSION = (Resource.PROJECTS, Action.EDIT)
 RESULT_PERMISSIONS: Dict[str, tuple[Resource, Action]] = {
     # A committed conversion (JOB-1.16): its route needs ``projects:create``.
     "convert.commit": (Resource.PROJECTS, Action.CREATE),
+    # An active MCP probe run (JOB-1.19): its route needs ``mcp_catalog:edit``.
+    "mcp.probe": (Resource.MCP_CATALOG, Action.EDIT),
 }
 
 def cancel_permission(kind: str) -> tuple[Resource, Action]:
@@ -126,6 +131,24 @@ async def _cancel_contract_run(tenant_slug: str, job_id: str) -> None:
 
 
 FEATURE_CANCEL["contract.run"] = _cancel_contract_run
+
+
+async def _cancel_mcp_discovery(tenant_slug: str, job_id: str) -> None:
+    """``mcp.discovery``: cancel the job and close its discovery row when it had not started (JOB-1.19)."""
+    from .mcp_discovery_jobs import cancel_discovery_feature
+
+    await cancel_discovery_feature(tenant_slug, job_id)
+
+
+async def _cancel_mcp_probe(tenant_slug: str, job_id: str) -> None:
+    """``mcp.probe``: cancel the job and close its probe run when it had not started (JOB-1.19)."""
+    from .mcp_probe_jobs import cancel_probe_feature
+
+    await cancel_probe_feature(tenant_slug, job_id)
+
+
+FEATURE_CANCEL["mcp.discovery"] = _cancel_mcp_discovery
+FEATURE_CANCEL["mcp.probe"] = _cancel_mcp_probe
 
 
 def _queue_get(job_id: str) -> Optional[Job]:

@@ -795,7 +795,7 @@ The `apiome-rest` image starts in one of four roles. `APIOME_ROLE` picks it, or 
 | Role | Start it with | Runs | Serves |
 | --- | --- | --- | --- |
 | `api` | `uvicorn app.main:app` with `APIOME_ROLE=api` (the image's default command) | No background work | The REST API on `8000` |
-| `worker` | `python -m app worker` | The four loops that drain a queue (webhook delivery, repository file scans, MCP discovery, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle, SDK regeneration — every [specification import](#specification-imports) and every [SDK publish](./background-jobs.mdx#how-an-sdk-publish-runs) | Health and metrics on `8001` only |
+| `worker` | `python -m app worker` | The three loops that drain a queue (webhook delivery, repository file scans, auto-exports) and the [job runner](#the-job-runner), which runs every [scheduled job](./background-jobs.mdx#scheduled-jobs-and-worker-loops) — refreshes, roll-ups, expiry, retention, lifecycle, SDK regeneration — every MCP discovery, uptime check and active probe, every [specification import](#specification-imports) and every [SDK publish](./background-jobs.mdx#how-an-sdk-publish-runs) | Health and metrics on `8001` only |
 | `scheduler` | `python -m app scheduler` | No work of its own: it finds the schedules that are due and queues one job for each | Health and metrics on `8001` only |
 | `all` | The image's default command with `APIOME_ROLE` unset | Everything | The REST API on `8000` |
 
@@ -840,7 +840,7 @@ The startup log says the same:
 
 ```text
 process role: worker (DB_POOL_MAX_IN_USE=25)
-background tasks started: webhook_delivery, repository_file_scan, mcp_discovery, export_auto, job_runner
+background tasks started: webhook_delivery, repository_file_scan, export_auto, job_runner
 ```
 
 A scheduler logs `job scheduler: active` when it takes the lock, and `job scheduler: standby` while
@@ -2246,11 +2246,13 @@ discovery. The event's fields are on [How versions work](../bring-in/mcp-servers
 The REST API also checks every enabled, network-reachable MCP server for [uptime and
 latency](../bring-in/mcp-servers.mdx#uptime-and-latency). Each check is only the `initialize`
 handshake, so it is much cheaper than a discovery, and it never changes a server's discovery
-failures, backoff or quarantine. Checks older than 30 days are deleted as new ones run. Each tick logs
-one line from `app.mcp_health_sweep`:
+failures, backoff or quarantine. Checks older than 30 days are deleted as new ones run. Each tick
+of the scheduled job `sweep.mcp_health` queues one `mcp.health_check` job per server that is due,
+which the worker runs (see [background jobs](./background-jobs.mdx#how-mcp-discovery-probes-and-health-checks-run)),
+and logs one line from `app.mcp_health_sweep`:
 
 ```text
-mcp health sweep: probed=12 recorded=12
+mcp health sweep: due=12 queued=12
 ```
 
 | Setting | Default | Means |

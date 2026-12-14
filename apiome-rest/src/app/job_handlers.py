@@ -442,14 +442,18 @@ def default_registry() -> HandlerRegistry:
     JOB-1.14, #7997), whole-document lint (:mod:`app.lint_jobs`, JOB-1.15, #7998) and conversion
     and round-trip (:mod:`app.conversion_jobs`, JOB-1.16, #7999), and contract runs and pact
     commit-status sends (:mod:`app.contract_run_jobs`, :mod:`app.pact_commit_status_jobs`, JOB-1.18,
-    #8001); SDK regeneration is the scheduled
-    ``sweep.sdk_regen``. The rest register here as each engine moves.
+    #8001), and MCP discovery, health checks and active probes (:mod:`app.mcp_discovery_jobs`,
+    :mod:`app.mcp_health_sweep`, :mod:`app.mcp_probe_jobs`, JOB-1.19, #8002); SDK regeneration is
+    the scheduled ``sweep.sdk_regen``. The rest register here as each engine moves.
     """
     from .catalog_import_jobs import catalog_import_handlers
     from .contract_run_jobs import contract_run_handlers
     from .conversion_jobs import conversion_handlers
     from .export_jobs import export_handlers
     from .lint_jobs import lint_handlers
+    from .mcp_discovery_jobs import discovery_handlers
+    from .mcp_health_sweep import health_check_handlers
+    from .mcp_probe_jobs import probe_handlers
     from .pact_commit_status_jobs import commit_status_handlers
     from .scheduled_jobs import SCHEDULED_JOBS
     from .sdk_publish_jobs import publish_handlers
@@ -466,5 +470,8 @@ def default_registry() -> HandlerRegistry:
             *conversion_handlers(),
             *commit_status_handlers(),
             *contract_run_handlers(),
+            *discovery_handlers(),
+            *health_check_handlers(),
+            *probe_handlers(),
         ]
     )

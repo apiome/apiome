@@ -193,11 +193,18 @@ def _repository_quality(db: Any) -> Any:
     return process_repository_spec_quality_batch(db)
 
 
-async def _mcp_health(db: Any) -> Any:
-    """Probe the due MCP catalog endpoints' reachability and latency (MCAT-13.3)."""
+def _mcp_health(db: Any) -> Any:
+    """Queue a reachability check for each due MCP catalog endpoint (MCAT-13.3, JOB-1.19)."""
     from .mcp_health_sweep import process_mcp_health_sweep
 
-    return await process_mcp_health_sweep(db)
+    return process_mcp_health_sweep(db)
+
+
+def _mcp_discovery(db: Any) -> Any:
+    """Queue a re-discovery for each MCP catalog endpoint whose cadence elapsed (MCAT-5.1, JOB-1.19)."""
+    from .mcp_discovery_sweep import process_mcp_discovery_sweep
+
+    return process_mcp_discovery_sweep(db)
 
 
 async def _catalog_refresh(db: Any) -> Any:
@@ -498,8 +505,16 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "sweep.mcp_health",
         _mcp_health,
         _floor("mcp_health_min_interval_seconds", 1),
-        "Probe the MCP servers whose uptime check is due",
+        "Queue an uptime check for each MCP server whose check is due",
         setting="APIOME_MCP_HEALTH_MIN_INTERVAL",
+    ),
+    ScheduledJob(
+        "mcp_discovery",
+        "sweep.mcp_discovery",
+        _mcp_discovery,
+        _floor("mcp_discovery_min_interval_seconds", 1),
+        "Queue a re-discovery for each MCP server whose cadence elapsed",
+        setting="APIOME_MCP_DISCOVERY_MIN_INTERVAL",
     ),
     ScheduledJob(
         "catalog_refresh",

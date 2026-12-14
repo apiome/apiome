@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.968.0] - 2026-12-13
+
+### Changed
+- **MCP discovery, probes and health checks run in the worker (JOB-1.19, #8002).** OpenAPI 1.781.0.
+  - `POST /v1/mcp/{tenant}/endpoints/{endpoint}/discover` writes the discovery row and submits an `mcp.discovery`
+    job keyed by its id (`app.mcp_discovery_jobs`) instead of an API-process task; the `202` body adds `job_id`, with
+    `Location` (the row) and `Link` (the job). A row whose job already ended is closed `worker_lost` and replaced, so a
+    lost run no longer blocks the endpoint; a retry finishes from the version the first attempt recorded. The
+    `mcp_discovery` worker loop is now the scheduled job `sweep.mcp_discovery`, which only queues.
+  - `sweep.mcp_health` queues one `mcp.health_check` job per due server (keyed by server and cadence slot) instead of
+    probing in the sweep.
+  - An active probe that passed its gates runs as an `mcp.probe` job (`app.mcp_probe_jobs`, one attempt); the route
+    waits by `Prefer: wait=N` and answers `200` with the report, or `202` (`McpProbeAccepted`) with `run_id` and the
+    job. A `running` probe run counts against the workspace budget for 15 minutes only, and the closing updates only
+    touch a run still `running`. When the job cannot be queued, the route closes the run as `failed` so it does
+    not hold a probe slot. The passive probe still answers in the request. Closes #7539.
+
 ## [1.967.0] - 2026-12-13
 
 ### Changed

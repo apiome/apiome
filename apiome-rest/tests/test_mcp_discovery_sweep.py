@@ -5,13 +5,13 @@ All DB-free, four layers:
 * **DB layer** — ``Database.list_due_mcp_endpoints`` builds the right due-selection SQL (enabled
   filter, ``COALESCE`` cadence with the global default, oldest-first ordering) and clamps a
   non-positive default cadence.
-* **Sweep** — ``process_mcp_discovery_sweep`` enqueues a ``trigger='sweep'`` job per due endpoint
-  and drives the freshly-created ones under a concurrency cap with a per-endpoint timeout; it
-  honours the global kill switch, does not count/drive de-duplicated runs, isolates a single
-  endpoint's enqueue failure, and never lets one run's crash abort the tick (MCAT-5.2).
-* **Engine seam** — ``enqueue_discovery_job`` threads the ``trigger`` label through to the enqueue
-  without scheduling a run; ``trigger_discovery`` still enqueues *and* schedules the manual run;
-  ``run_discovery_job`` records a ``budget_exceeded`` failure when a run overruns its timeout.
+* **Sweep** — ``process_mcp_discovery_sweep`` queues a ``trigger='sweep'`` discovery per due
+  endpoint (JOB-1.19: it no longer runs them; a worker runs each ``mcp.discovery`` job); it honours
+  the global kill switch, does not count de-duplicated runs, and isolates a single endpoint's
+  enqueue failure.
+* **Engine seam** — ``run_discovery_job`` records a ``budget_exceeded`` failure when a run
+  overruns its timeout. The submit path and the job handler are covered in
+  ``test_mcp_discovery_job_kind.py``.
 """
 
 import asyncio
@@ -23,6 +23,7 @@ from app import mcp_discovery_engine, mcp_discovery_sweep
 from app.database import Database
 from app.mcp_client.errors import DiscoveryError, DiscoveryErrorCode, classify_exception
 from app.mcp_client.transport_http import McpRateLimitedError
+from app.mcp_discovery_jobs import DiscoverySubmission
 
 _NOW = datetime(2026, 6, 27, 12, 0, 0, tzinfo=timezone.utc)
 _EP1 = "11111111-1111-1111-1111-111111111111"
@@ -126,256 +127,137 @@ def _patch_settings(monkeypatch, **overrides):
     )
 
 
-async def test_sweep_enqueues_and_runs_discovery_per_due_endpoint(monkeypatch):
+def _submission(endpoint, *, deduplicated=False):
+    """A fake :class:`DiscoverySubmission` for ``endpoint``."""
+    return DiscoverySubmission(
+        row={"id": f"row-{endpoint['id']}", "endpoint_id": endpoint["id"]},
+        deduplicated=deduplicated,
+        job=SimpleNamespace(id=f"job-{endpoint['id']}"),
+    )
+
+
+def test_sweep_queues_a_discovery_per_due_endpoint(monkeypatch):
     _patch_settings(monkeypatch)
     db = MagicMock()
     db.list_due_mcp_endpoints.return_value = [_endpoint(_EP1), _endpoint(_EP2)]
+    db.start_mcp_discovery_sweep_run.return_value = {"id": "run-1"}
 
-    enqueued = []
+    submitted = []
 
-    async def _fake_enqueue(tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
-        enqueued.append((tenant_id, endpoint["id"], trigger))
-        return {"id": f"job-{endpoint['id']}"}, False
+    def _fake_submit(tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
+        submitted.append((tenant_id, endpoint["id"], trigger, sweep_run_id))
+        return _submission(endpoint)
 
-    runs = []
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", _fake_submit)
 
-    async def _fake_run(job_id, endpoint, *, timeout_seconds=None):
-        runs.append((job_id, endpoint["id"], timeout_seconds))
-
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
-    monkeypatch.setattr(mcp_discovery_sweep, "run_discovery_job", _fake_run)
-
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(db)
+    dispatched = mcp_discovery_sweep.process_mcp_discovery_sweep(db)
 
     assert dispatched == 2
     # The global default cadence is forwarded to due-selection.
     db.list_due_mcp_endpoints.assert_called_once_with(default_cadence_seconds=3600, limit=500)
-    # Each due endpoint is enqueued under the sweep trigger...
-    assert enqueued == [("t1", _EP1, "sweep"), ("t1", _EP2, "sweep")]
-    # ...and its freshly-created job is driven with the configured per-endpoint timeout.
-    assert sorted(r[1] for r in runs) == [_EP1, _EP2]
-    assert all(r[2] == 150.0 for r in runs)
+    # Each due endpoint is queued under the sweep trigger, linked to the tick's run row.
+    assert submitted == [("t1", _EP1, "sweep", "run-1"), ("t1", _EP2, "sweep", "run-1")]
+    # The tick records the bounds the jobs run under.
+    start = db.start_mcp_discovery_sweep_run.call_args.kwargs
+    assert start["max_concurrency"] == 4
+    assert start["endpoint_timeout_seconds"] == 150
 
 
-async def test_sweep_halts_on_global_kill_switch(monkeypatch):
+def test_sweep_does_not_await_any_discovery(monkeypatch):
+    # The tick only queues (JOB-1.19): it never drives the discovery pipeline itself.
+    _patch_settings(monkeypatch)
+    db = MagicMock()
+    db.list_due_mcp_endpoints.return_value = [_endpoint(_EP1)]
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", lambda *_a, **_k: _submission(_endpoint(_EP1)))
+
+    def _no_run(*_a, **_k):  # pragma: no cover - must not be called
+        raise AssertionError("the sweep must not run a discovery")
+
+    monkeypatch.setattr(mcp_discovery_engine, "run_discovery_job", _no_run)
+
+    assert mcp_discovery_sweep.process_mcp_discovery_sweep(db) == 1
+
+
+def test_sweep_halts_on_global_kill_switch(monkeypatch):
     _patch_settings(monkeypatch, mcp_discovery_enabled=False)
     db = MagicMock()
 
-    async def _fake_enqueue(*_a, **_k):  # pragma: no cover - must not be called
-        raise AssertionError("enqueue must not run when the kill switch is off")
+    def _fake_submit(*_a, **_k):  # pragma: no cover - must not be called
+        raise AssertionError("submit must not run when the kill switch is off")
 
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", _fake_submit)
 
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(db)
+    dispatched = mcp_discovery_sweep.process_mcp_discovery_sweep(db)
 
     assert dispatched == 0
     # The kill switch short-circuits before any selection or enqueue.
     db.list_due_mcp_endpoints.assert_not_called()
 
 
-async def test_sweep_does_not_drive_deduplicated_runs(monkeypatch):
+def test_sweep_does_not_count_deduplicated_runs(monkeypatch):
     _patch_settings(monkeypatch)
     db = MagicMock()
     db.list_due_mcp_endpoints.return_value = [_endpoint(_EP1), _endpoint(_EP2)]
 
-    # EP1 creates a fresh job; EP2 coalesces onto an already-active job.
-    outcomes = {_EP1: ({"id": "job1"}, False), _EP2: ({"id": "job2"}, True)}
+    # EP1 creates a fresh row; EP2 coalesces onto an already-active one.
+    def _fake_submit(_tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
+        return _submission(endpoint, deduplicated=endpoint["id"] == _EP2)
 
-    async def _fake_enqueue(_tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
-        return outcomes[endpoint["id"]]
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", _fake_submit)
 
-    runs = []
+    dispatched = mcp_discovery_sweep.process_mcp_discovery_sweep(db)
 
-    async def _fake_run(job_id, endpoint, *, timeout_seconds=None):
-        runs.append(job_id)
-
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
-    monkeypatch.setattr(mcp_discovery_sweep, "run_discovery_job", _fake_run)
-
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(db)
-
-    # Only the freshly-created job is counted and driven; the de-duplicated one is left alone.
     assert dispatched == 1
-    assert runs == ["job1"]
+    finish = db.finish_mcp_discovery_sweep_run.call_args.kwargs
+    assert finish["dispatched_count"] == 1
+    assert finish["deduplicated_count"] == 1
 
 
-async def test_sweep_isolates_single_endpoint_enqueue_failure(monkeypatch):
+def test_sweep_isolates_single_endpoint_enqueue_failure(monkeypatch):
     _patch_settings(monkeypatch)
     db = MagicMock()
     db.list_due_mcp_endpoints.return_value = [_endpoint(_EP1), _endpoint(_EP2)]
 
     seen = []
 
-    async def _fake_enqueue(_tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
+    def _fake_submit(_tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
         seen.append(endpoint["id"])
         if endpoint["id"] == _EP1:
             raise RuntimeError("enqueue boom")
-        return {"id": "job2"}, False
+        return _submission(endpoint)
 
-    runs = []
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", _fake_submit)
 
-    async def _fake_run(job_id, endpoint, *, timeout_seconds=None):
-        runs.append(job_id)
+    dispatched = mcp_discovery_sweep.process_mcp_discovery_sweep(db)
 
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
-    monkeypatch.setattr(mcp_discovery_sweep, "run_discovery_job", _fake_run)
-
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(db)
-
-    # EP1 failed to enqueue, but EP2 was still enqueued and driven.
+    # EP1 failed to enqueue, but EP2 was still queued.
     assert seen == [_EP1, _EP2]
     assert dispatched == 1
-    assert runs == ["job2"]
+    assert db.finish_mcp_discovery_sweep_run.call_args.kwargs["enqueue_failed_count"] == 1
 
 
-async def test_sweep_run_crash_does_not_abort_tick(monkeypatch):
-    _patch_settings(monkeypatch)
-    db = MagicMock()
-    db.list_due_mcp_endpoints.return_value = [_endpoint(_EP1), _endpoint(_EP2)]
-
-    async def _fake_enqueue(_tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
-        return {"id": f"job-{endpoint['id']}"}, False
-
-    ran = []
-
-    async def _fake_run(job_id, endpoint, *, timeout_seconds=None):
-        ran.append(job_id)
-        if endpoint["id"] == _EP1:
-            raise RuntimeError("unexpected run crash")
-
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
-    monkeypatch.setattr(mcp_discovery_sweep, "run_discovery_job", _fake_run)
-
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(db)
-
-    # Both runs were attempted (gather return_exceptions); one crashing did not abort the other.
-    assert sorted(ran) == [f"job-{_EP1}", f"job-{_EP2}"]
-    assert dispatched == 2
-
-
-async def test_sweep_bounds_concurrency(monkeypatch):
-    _patch_settings(monkeypatch, mcp_discovery_max_concurrency=2)
-    db = MagicMock()
-    ids = [f"endpoint-{i}" for i in range(6)]
-    db.list_due_mcp_endpoints.return_value = [_endpoint(i) for i in ids]
-
-    async def _fake_enqueue(_tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
-        return {"id": f"job-{endpoint['id']}"}, False
-
-    active = 0
-    peak = 0
-
-    async def _fake_run(job_id, endpoint, *, timeout_seconds=None):
-        nonlocal active, peak
-        active += 1
-        peak = max(peak, active)
-        # Hold the slot briefly so overlap (or its absence) is observable.
-        await asyncio.sleep(0.01)
-        active -= 1
-
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
-    monkeypatch.setattr(mcp_discovery_sweep, "run_discovery_job", _fake_run)
-
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(db)
-
-    assert dispatched == 6
-    # The semaphore never let more than the cap run simultaneously...
-    assert peak <= 2
-    # ...yet it did run them concurrently up to the cap (not serially).
-    assert peak == 2
-
-
-async def test_sweep_no_due_endpoints_is_a_noop(monkeypatch):
+def test_sweep_no_due_endpoints_is_a_noop(monkeypatch):
     _patch_settings(monkeypatch)
     db = MagicMock()
     db.list_due_mcp_endpoints.return_value = []
 
-    async def _fake_enqueue(*_a, **_k):  # pragma: no cover - must not be called
-        raise AssertionError("enqueue should not run with no due endpoints")
+    def _fake_submit(*_a, **_k):  # pragma: no cover - must not be called
+        raise AssertionError("submit should not run with no due endpoints")
 
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", _fake_enqueue)
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", _fake_submit)
 
-    assert await mcp_discovery_sweep.process_mcp_discovery_sweep(db) == 0
+    assert mcp_discovery_sweep.process_mcp_discovery_sweep(db) == 0
 
 
 # ===========================================================================
-# ENGINE SEAM — enqueue / trigger / bounded run
+# ENGINE SEAM — bounded run
 # ===========================================================================
-
-
-async def test_enqueue_discovery_job_threads_label_without_running(monkeypatch):
-    mdb = MagicMock()
-    mdb.enqueue_mcp_discovery_job.return_value = {
-        "job": {"id": "job", "trigger": "sweep"},
-        "deduplicated": False,
-    }
-    monkeypatch.setattr(mcp_discovery_engine, "db", mdb)
-
-    scheduled = []
-
-    def _capture(coro):  # pragma: no cover - asserted empty below
-        scheduled.append(coro)
-        coro.close()
-
-    monkeypatch.setattr(mcp_discovery_engine.asyncio, "create_task", _capture)
-
-    job, deduplicated = await mcp_discovery_engine.enqueue_discovery_job(
-        "t1", _endpoint(_EP1), trigger="sweep"
-    )
-
-    assert deduplicated is False
-    assert job["id"] == "job"
-    # The trigger label reaches the enqueue DAO unchanged.
-    mdb.enqueue_mcp_discovery_job.assert_called_once_with(_EP1, "t1", "sweep")
-    # enqueue must NOT start a run — driving is the caller's responsibility (bounded sweep).
-    assert scheduled == []
-
-
-async def test_trigger_discovery_passes_sweep_label_and_schedules_run(monkeypatch):
-    mdb = MagicMock()
-    mdb.enqueue_mcp_discovery_job.return_value = {
-        "job": {"id": "job", "trigger": "sweep"},
-        "deduplicated": False,
-    }
-    monkeypatch.setattr(mcp_discovery_engine, "db", mdb)
-
-    scheduled = []
-
-    def _capture(coro):
-        scheduled.append(coro)
-        coro.close()  # only assert a task was scheduled; don't run it
-
-    monkeypatch.setattr(mcp_discovery_engine.asyncio, "create_task", _capture)
-
-    job, deduplicated = await mcp_discovery_engine.trigger_discovery(
-        "t1", _endpoint(_EP1), trigger="sweep"
-    )
-
-    assert deduplicated is False
-    assert job["trigger"] == "sweep"
-    # The trigger label reaches the enqueue DAO unchanged...
-    mdb.enqueue_mcp_discovery_job.assert_called_once_with(_EP1, "t1", "sweep")
-    # ...and a fresh job's run is scheduled in the background.
-    assert len(scheduled) == 1
-
-
-async def test_trigger_discovery_defaults_to_manual_label(monkeypatch):
-    mdb = MagicMock()
-    mdb.enqueue_mcp_discovery_job.return_value = {
-        "job": {"id": "job", "trigger": "manual"},
-        "deduplicated": True,
-    }
-    monkeypatch.setattr(mcp_discovery_engine, "db", mdb)
-
-    await mcp_discovery_engine.trigger_discovery("t1", _endpoint(_EP1))
-
-    mdb.enqueue_mcp_discovery_job.assert_called_once_with(_EP1, "t1", "manual")
 
 
 async def test_run_discovery_job_drives_without_timeout(monkeypatch):
     ran = []
 
-    async def _fast_drive(job_id, endpoint):
+    async def _fast_drive(job_id, endpoint, *, resume=False):
         ran.append(job_id)
 
     failures = []
@@ -395,7 +277,7 @@ async def test_run_discovery_job_drives_without_timeout(monkeypatch):
 
 
 async def test_run_discovery_job_records_budget_failure_on_timeout(monkeypatch):
-    async def _slow_drive(job_id, endpoint):
+    async def _slow_drive(job_id, endpoint, *, resume=False):
         await asyncio.sleep(5)  # far longer than the timeout below
 
     captured = {}

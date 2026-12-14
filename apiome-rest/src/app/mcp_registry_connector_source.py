@@ -71,7 +71,6 @@ as ``X-API-Key`` (an Apiome workspace key). Every request goes through
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import logging
@@ -491,43 +490,24 @@ def _slug_for(name: str) -> str:
 
 
 def _default_discover(endpoint: Mapping[str, Any]) -> Optional[str]:
-    """Run one registry-triggered discovery of ``endpoint`` and return its failure code.
+    """Queue one registry-triggered discovery of ``endpoint`` (JOB-1.19, #8002).
 
-    Blocking: the sync engine runs in a worker thread with no event loop, so the async discovery
-    pipeline runs to completion on a private loop, bounded by the per-endpoint timeout the sweep
-    uses. Discovery lints and scores the snapshot it creates.
+    Blocking (the sync engine runs in a worker thread). The discovery itself is an ``mcp.discovery``
+    job a worker runs — the sync never connects to the server — and discovery lints and scores the
+    snapshot it creates.
 
     Returns:
-        The discovery error code when the run failed (``connect_error``, ``auth_required``, …), or
-        ``None`` when it succeeded, joined a run already in progress, or discovery is switched off
-        (``APIOME_MCP_DISCOVERY_ENABLED``).
+        Always ``None``: the discovery has not run yet when the sync goes on, so it has no failure
+        code to report; its outcome is on the endpoint's discovery history. Nothing is queued when
+        discovery is switched off (``APIOME_MCP_DISCOVERY_ENABLED``).
     """
     from .config import settings
-    from .database import db
-    from .mcp_discovery_engine import enqueue_discovery_job, run_discovery_job
+    from .mcp_discovery_jobs import submit_discovery
 
     if not settings.mcp_discovery_enabled:
         return None
-    tenant_id = str(endpoint["tenant_id"])
-
-    async def _run() -> Optional[str]:
-        job, deduplicated = await enqueue_discovery_job(tenant_id, dict(endpoint), trigger="registry")
-        if deduplicated:
-            return None
-        await run_discovery_job(
-            str(job["id"]), dict(endpoint), timeout_seconds=float(settings.mcp_discovery_endpoint_timeout_seconds)
-        )
-        return str(job["id"])
-
-    job_id = asyncio.run(_run())
-    if job_id is None:
-        return None
-    job = db.get_mcp_discovery_job(tenant_id, job_id) or {}
-    if job.get("status") != "failed":
-        return None
-    result = job.get("result") if isinstance(job.get("result"), Mapping) else {}
-    error = result.get("error") if isinstance(result.get("error"), Mapping) else {}
-    return str(error.get("code") or "unknown")
+    submit_discovery(str(endpoint["tenant_id"]), dict(endpoint), trigger="registry")
+    return None
 
 
 # ---------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@
 :func:`start_background_tasks`, which starts what the process's role owns
 (:mod:`app.process_role`):
 
-* ``worker`` — the four queue drains (:mod:`app.worker_loops`) and the job runner
+* ``worker`` — the three queue drains (:mod:`app.worker_loops`) and the job runner
   (:mod:`app.job_runner`);
 * ``scheduler`` — the scheduler loop (:mod:`app.job_scheduler`), which only enqueues;
 * ``api`` — nothing but the mock request-count flush, when the mock server is on;

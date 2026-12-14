@@ -28,6 +28,7 @@ from app import mcp_discovery_sweep
 from app.auth import validate_authentication
 from app.database import Database
 from app.main import app
+from app.mcp_discovery_jobs import DiscoverySubmission
 from app.mcp_sweep_status import MAX_RUN_LIMIT, sweep_run_view, sweep_status_payload
 
 client = TestClient(app)
@@ -230,34 +231,36 @@ def _endpoint(endpoint_id: str) -> Dict[str, Any]:
 
 @pytest.fixture
 def sweep(monkeypatch: pytest.MonkeyPatch):
-    """Patch the sweep's settings, enqueue and run so a tick can be driven without a network."""
+    """Patch the sweep's settings and submit so a tick can be driven without a queue or network."""
     settings = _settings()
     monkeypatch.setattr("app.config.settings", settings)
-    calls: Dict[str, List[Any]] = {"enqueued": [], "ran": []}
+    calls: Dict[str, List[Any]] = {"enqueued": [], "ran": []}  # ran: freshly queued rows
     outcomes: Dict[str, Any] = {}
 
-    async def fake_enqueue(tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
+    def fake_submit(tenant_id, endpoint, *, trigger="manual", sweep_run_id=None):
         calls["enqueued"].append((endpoint["id"], trigger, sweep_run_id))
         outcome = outcomes.get(endpoint["id"], "new")
         if outcome == "raise":
             raise RuntimeError("enqueue blew up")
-        return {"id": f"job-{endpoint['id']}"}, outcome == "dedup"
+        if outcome != "dedup":
+            calls["ran"].append(f"job-{endpoint['id']}")
+        return DiscoverySubmission(
+            row={"id": f"job-{endpoint['id']}"},
+            deduplicated=outcome == "dedup",
+            job=SimpleNamespace(id=f"shared-{endpoint['id']}"),
+        )
 
-    async def fake_run(job_id, endpoint, *, timeout_seconds=None):
-        calls["ran"].append(job_id)
-
-    monkeypatch.setattr(mcp_discovery_sweep, "enqueue_discovery_job", fake_enqueue)
-    monkeypatch.setattr(mcp_discovery_sweep, "run_discovery_job", fake_run)
+    monkeypatch.setattr(mcp_discovery_sweep, "submit_discovery", fake_submit)
     db = MagicMock()
     db.start_mcp_discovery_sweep_run.return_value = {"id": "run-9"}
     return SimpleNamespace(db=db, settings=settings, calls=calls, outcomes=outcomes)
 
 
-async def test_a_tick_records_its_counters_and_links_its_jobs(sweep) -> None:
+def test_a_tick_records_its_counters_and_links_its_jobs(sweep) -> None:
     sweep.db.list_due_mcp_endpoints.return_value = [_endpoint("a"), _endpoint("b"), _endpoint("c"), _endpoint("d")]
     sweep.outcomes.update({"b": "dedup", "c": "raise"})
 
-    dispatched = await mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db)
+    dispatched = mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db)
 
     assert dispatched == 2
     sweep.db.start_mcp_discovery_sweep_run.assert_called_once_with(
@@ -277,10 +280,10 @@ async def test_a_tick_records_its_counters_and_links_its_jobs(sweep) -> None:
     )
 
 
-async def test_a_tick_with_nothing_due_is_still_recorded(sweep) -> None:
+def test_a_tick_with_nothing_due_is_still_recorded(sweep) -> None:
     sweep.db.list_due_mcp_endpoints.return_value = []
 
-    assert await mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 0
+    assert mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 0
 
     sweep.db.finish_mcp_discovery_sweep_run.assert_called_once_with(
         "run-9", status="completed", due_count=0, dispatched_count=0,
@@ -291,7 +294,7 @@ async def test_a_tick_with_nothing_due_is_still_recorded(sweep) -> None:
 async def test_a_halted_tick_is_recorded_as_halted(sweep) -> None:
     sweep.settings.mcp_discovery_enabled = False
 
-    assert await mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 0
+    assert mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 0
 
     sweep.db.list_due_mcp_endpoints.assert_not_called()
     sweep.db.start_mcp_discovery_sweep_run.assert_called_once_with(
@@ -302,31 +305,31 @@ async def test_a_halted_tick_is_recorded_as_halted(sweep) -> None:
     assert sweep.db.finish_mcp_discovery_sweep_run.call_args.kwargs["status"] == "halted"
 
 
-async def test_a_tick_that_raises_is_recorded_as_failed_and_reraises(sweep) -> None:
+def test_a_tick_that_raises_is_recorded_as_failed_and_reraises(sweep) -> None:
     sweep.db.list_due_mcp_endpoints.side_effect = RuntimeError("due-selection failed")
 
     with pytest.raises(RuntimeError, match="due-selection failed"):
-        await mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db)
+        mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db)
 
     assert sweep.db.finish_mcp_discovery_sweep_run.call_args.kwargs["status"] == "failed"
 
 
-async def test_discovery_continues_when_the_run_cannot_be_recorded(sweep) -> None:
+def test_discovery_continues_when_the_run_cannot_be_recorded(sweep) -> None:
     sweep.db.start_mcp_discovery_sweep_run.side_effect = RuntimeError("table missing")
     sweep.db.list_due_mcp_endpoints.return_value = [_endpoint("a")]
 
-    assert await mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 1
+    assert mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 1
 
     assert sweep.calls["enqueued"] == [("a", "sweep", None)]
     assert sweep.calls["ran"] == ["job-a"]
     sweep.db.finish_mcp_discovery_sweep_run.assert_not_called()
 
 
-async def test_a_failure_to_record_the_end_does_not_fail_the_tick(sweep) -> None:
+def test_a_failure_to_record_the_end_does_not_fail_the_tick(sweep) -> None:
     sweep.db.finish_mcp_discovery_sweep_run.side_effect = RuntimeError("write failed")
     sweep.db.list_due_mcp_endpoints.return_value = [_endpoint("a")]
 
-    assert await mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 1
+    assert mcp_discovery_sweep.process_mcp_discovery_sweep(sweep.db) == 1
 
 
 # ===========================================================================
