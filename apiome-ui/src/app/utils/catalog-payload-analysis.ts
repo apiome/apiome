@@ -4,7 +4,7 @@
  * `GET /api/catalog/{id}/analysis` returns the immutable record CPDO-1.1 (#4794) defined and
  * CPDO-1.2 (#4795) fills: the native structure of one imported source revision in the analyzer's
  * own vocabulary (X12 `interchange → functional_group → transaction_set → segment → element`;
- * copybook `record → group → field → condition`; generic `object / array / scalar / opaque`),
+ * generic `object / array / scalar / opaque`),
  * its source locations, its analyzer's warnings and capability declaration, and the redaction
  * metadata stating what was withheld. The catalog detail read embeds only the *summary*.
  *
@@ -289,7 +289,7 @@ const KIND_LABEL: Record<string, string> = {
   // NCPDP (ncpdp_analysis.py) — `message`, `element`, `attribute`, `transmission`, `segment` and `field` are shared
   header: 'Header',
   transaction: 'Transaction',
-  // COBOL copybook (cobolcopybook_analysis.py)
+  // Record layouts — `record` and `field` are shared by the NACHA and NCPDP analyzers above
   record: 'Record',
   group: 'Group',
   field: 'Field',
@@ -356,9 +356,9 @@ export function warningsByNode(
  * The 1-based source line a node points at, or null when it points at no line.
  *
  * Source-location quality differs by analyzer, and this is where that difference stops being
- * hidden: a copybook node knows its line, an X12 node knows only its envelope path and sibling
- * ordinal, and a generic node knows only a path. Only the first can open the line-addressed raw
- * viewer, so only the first is offered a "view source" link.
+ * hidden: a node from a line-addressed analyzer knows its line, an X12 node knows
+ * only its envelope path and sibling ordinal, and a generic node knows only a path. Only the first
+ * can open the line-addressed raw viewer, so only the first is offered a "view source" link.
  *
  * @param location The node's location, if any.
  * @returns The line, or null when there is none (or it is not a positive integer).
@@ -593,7 +593,7 @@ export function analysisNodeMatchesFilter(node: AnalysisNode, filter: string): b
  * The ids expanded on first paint: every root plus their immediate children.
  *
  * Two levels is the honest default for every shipped analyzer — an X12 interchange shows its
- * functional groups, a copybook record shows its 01-level groups — while a 5000-node tree still
+ * functional groups — while a 5000-node tree still
  * paints a handful of rows.
  *
  * @param tree Root nodes.

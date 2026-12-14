@@ -85,6 +85,7 @@ from .spec_import_engine import (
     commit_spec_import_job as engine_commit_spec_import_job,
     get_spec_import_status as engine_get_spec_import_status,
     list_spec_import_jobs as engine_list_spec_import_jobs,
+    refuse_removed_format_import,
     rollback_spec_import_job as engine_rollback_spec_import_job,
     schedule_spec_import,
     schedule_spec_import_from_path,
@@ -143,8 +144,10 @@ async def _enforce_quality_gate(
 
     Raises:
         HTTPException: 409 with the ``QUALITY_POLICY_BLOCKED`` taxonomy code and the full
-            verdict when policy refuses the import.
+            verdict when policy refuses the import; 422 ``FORMAT_REMOVED`` for a removed format,
+            checked first so the refusal names the format rather than a policy verdict.
     """
+    refuse_removed_format_import(metadata, filename)
     options = metadata.options
     if options.dry_run or metadata.source_kind == REPOSITORY_AUTO_IMPORT_SOURCE_KIND:
         return

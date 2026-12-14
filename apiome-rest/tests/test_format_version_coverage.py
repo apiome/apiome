@@ -397,9 +397,9 @@ def test_the_matrix_rows_flat_format_keys_and_the_declared_versions_stay_distinc
     # ``row.version_coverage`` is the adapter's declared *format keys* — aliases included — and
     # ``row.capability.version_coverage`` is the reviewed version statement. Conflating them is how
     # `cobol` and `apib` end up published as versions.
-    row = next(entry for entry in build_format_matrix().formats if entry.key == "cobolcopybook")
-    assert "cobol" in row.version_coverage
-    assert "cobol" not in [
+    row = next(entry for entry in build_format_matrix().formats if entry.key == "apiblueprint")
+    assert "apib" in row.version_coverage
+    assert "apib" not in [
         version.format_key for version in row.capability.version_coverage.reads
     ]
 

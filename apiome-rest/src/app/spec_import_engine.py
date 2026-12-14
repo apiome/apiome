@@ -50,6 +50,7 @@ from .import_source_pipeline import (
     run_adapter_import_job,
 )
 from .intake_streaming import cleanup_intake_tempfile
+from .removed_formats import RemovedFormatError, removed_format_for_import
 from .job_contract import JobState, PayloadTooLargeError
 from .keyset_pagination import encode_time_id_cursor
 from .logging_config import bind_contextvars
@@ -885,6 +886,26 @@ async def _drive_job_inner(job_id: str, payload: Dict[str, Any]) -> None:
     if canceled:
         return
 
+    # SCP-3 (#8015): a job naming a removed format (queued before the removal, or by a caller
+    # that bypassed the submit check) fails by name rather than reaching a parser.
+    removed = removed_format_for_import(
+        (payload.get("metadata") or {}).get("source_kind"), payload.get("filename")
+    )
+    if removed is not None:
+        error = RemovedFormatError(removed)
+        async with _jobs_lock:
+            rec = _jobs.get(job_id)
+            if rec is None:
+                return
+            _set_status(
+                rec,
+                _default_result_status(
+                    job_id, error.message, code=error.code, correlation_id=rec.correlation_id
+                ),
+            )
+        await _mirror_job(job_id)
+        return
+
     # MFI-1.2: a source kind that resolves to a non-worker import-source adapter runs the
     # generalized in-process pipeline; OpenAPI/Swagger (and unknown kinds) stay on the worker.
     adapter = _resolve_inprocess_adapter(payload)
@@ -1240,6 +1261,21 @@ def _stash_and_enqueue(
     return job_submit.submit_job(IMPORT_SPEC, payload, tenant_id=tenant_id).id
 
 
+def refuse_removed_format_import(metadata: SpecImportStartMetadata, filename: Optional[str]) -> None:
+    """Refuse, before anything is stored, an import of a format Apiome removed (SCP-3, #8015).
+
+    Args:
+        metadata: The start request's metadata (its ``source_kind`` is checked).
+        filename: The uploaded file's name, checked when no ``source_kind`` is given.
+
+    Raises:
+        HTTPException: 422 with a ``FORMAT_REMOVED`` detail naming the format.
+    """
+    removed = removed_format_for_import(metadata.source_kind, filename)
+    if removed is not None:
+        raise HTTPException(status_code=422, detail=RemovedFormatError(removed).as_detail())
+
+
 async def _submit_import(
     tenant_slug: str,
     tenant_id: str,
@@ -1272,8 +1308,10 @@ async def _submit_import(
 
     Raises:
         HTTPException: 413 when the request's metadata is too large to queue or the document is
-            larger than the document store accepts; 503 when the document store fails.
+            larger than the document store accepts; 503 when the document store fails; 422 when
+            the request names a removed format (``FORMAT_REMOVED``).
     """
+    refuse_removed_format_import(metadata, filename)
     payload: Dict[str, Any] = {
         "tenant_slug": tenant_slug,
         "tenant_id": tenant_id,

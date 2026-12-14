@@ -353,15 +353,29 @@ def _sniff_fix(payload: DetectionInput) -> DetectionResult:
     return NO_MATCH
 
 
-def _sniff_cobolcopybook(payload: DetectionInput) -> DetectionResult:
-    from .cobolcopybook_parser import is_cobolcopybook
+def _sniff_removed_format(payload: DetectionInput) -> DetectionResult:
+    """Name a format Apiome no longer supports (SCP-3, #8015), so the importer can say so.
+
+    The mainframe record-layout readers are gone, so this is the only thing that still
+    recognises their files: a COBOL copybook by its text (a level-01 entry and a ``PIC``
+    clause), and every removed format by a file extension only it used. The match is never
+    importable; :mod:`app.removed_formats` words the refusal.
+    """
+    from .removed_formats import looks_like_cobol_copybook, removed_format_for_filename
 
     text = _text_of(payload)
-    if is_cobolcopybook(text):
+    if looks_like_cobol_copybook(text):
         return DetectionResult(
-            confidence=0.97,
+            confidence=0.9,
             format="cobolcopybook",
-            reason="level-01 group with `PIC` clauses",
+            reason="level-01 group with `PIC` clauses — COBOL copybooks are no longer supported",
+        )
+    removed = removed_format_for_filename(payload.filename)
+    if removed is not None:
+        return DetectionResult(
+            confidence=0.5,
+            format=removed.key,
+            reason=f"{removed.label} file extension — this format is no longer supported",
         )
     return NO_MATCH
 
@@ -589,7 +603,7 @@ _SNIFFERS: tuple[Callable[[DetectionInput], DetectionResult], ...] = (
     _sniff_hl7v2,
     _sniff_iso20022,
     _sniff_iso8583,
-    _sniff_cobolcopybook,
+    _sniff_removed_format,
     _sniff_fix,
     _sniff_zosconnect,
     _sniff_jtd,
@@ -624,6 +638,11 @@ SNIFFED_FORMATS = frozenset(
         "iso20022",
         "iso8583",
         "cobolcopybook",
+        "ims",
+        "natural-ddm",
+        "pli",
+        "vsam-idcams",
+        "cics-bms",
         "fix",
         "zosconnect",
         "jtd",

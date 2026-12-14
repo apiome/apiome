@@ -2,7 +2,7 @@
  * Unit tests for the registry-derived file-picker accept list (FMT-1.1, #5412).
  *
  * Both importers used to hard-code a ten-entry `accept` array while the engine registered 43
- * adapters, so `.tsp`, `.cpy`, `.edi`, `.hl7` and thirty more working formats could not even be
+ * adapters, so `.tsp`, `.avsc`, `.edi`, `.hl7` and thirty more working formats could not even be
  * browsed to. These tests pin the replacement contract:
  *
  *  - the accept list is derived from `GET /api/import/sources`, so registering an adapter widens it
@@ -44,7 +44,7 @@ function descriptor(
 
 /** The three adapters the ticket named as unreachable, as the registry reports them. */
 const TYPESPEC = descriptor('typespec', ['.tsp', '.cadl']);
-const COPYBOOK = descriptor('cobolcopybook', ['.cpy', '.cbl', '.copybook']);
+const AVRO = descriptor('avro', ['.avsc', '.avdl', '.avpr']);
 const EDI = descriptor('edix12', ['.edi', '.x12']);
 const OPENAPI = descriptor('openapi', ['.yaml', '.yml', '.json', '.zip']);
 
@@ -54,8 +54,8 @@ const OPENAPI = descriptor('openapi', ['.yaml', '.yml', '.json', '.zip']);
 
 describe('mergeImportFileExtensions', () => {
   it('unions every adapter’s declared extensions', () => {
-    const merged = mergeImportFileExtensions([TYPESPEC, COPYBOOK, EDI]);
-    expect(merged).toEqual(['.tsp', '.cadl', '.cpy', '.cbl', '.copybook', '.edi', '.x12']);
+    const merged = mergeImportFileExtensions([TYPESPEC, AVRO, EDI]);
+    expect(merged).toEqual(['.tsp', '.cadl', '.avsc', '.avdl', '.avpr', '.edi', '.x12']);
   });
 
   it('preserves first-seen order so each adapter’s canonical extension leads', () => {
@@ -143,9 +143,9 @@ describe('registering a new adapter', () => {
 // ===========================================================================
 
 describe('isAcceptedImportFile', () => {
-  const registry = mergeImportFileExtensions([TYPESPEC, COPYBOOK, EDI, OPENAPI]);
+  const registry = mergeImportFileExtensions([TYPESPEC, AVRO, EDI, OPENAPI]);
 
-  it.each(['api.tsp', 'CUSTOMER.CPY', 'claims.edi', 'spec.YAML'])(
+  it.each(['api.tsp', 'ORDER.AVSC', 'claims.edi', 'spec.YAML'])(
     'recognizes %s against the registry list',
     (name) => {
       expect(isAcceptedImportFile(name, registry)).toBe(true);
@@ -190,7 +190,7 @@ describe('describeImportExtensions', () => {
   });
 
   it('omits the tail when everything fits', () => {
-    expect(describeImportExtensions(['.tsp', '.cpy'])).toBe('Supports: .tsp, .cpy');
+    expect(describeImportExtensions(['.tsp', '.avsc'])).toBe('Supports: .tsp, .avsc');
   });
 
   it('honours a caller-supplied limit', () => {

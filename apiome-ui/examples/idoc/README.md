@@ -2,8 +2,8 @@
 
 Fixtures for **FMT-6.2** ([#5446](https://github.com/apiome/apiome/issues/5446)). IDoc is how SAP
 systems exchange business documents, and every SAP integration vendor lists it first. Structurally it
-is a control record plus hierarchical data segments with fixed-width fields — very close to the COBOL
-copybook and X12 work already shipped. Every entry is read by the `idoc` adapter (`apiome-rest/src/app/idoc_import_source.py`).
+is a control record plus hierarchical data segments with fixed-width fields — very close to the X12
+work already shipped. Every entry is read by the `idoc` adapter (`apiome-rest/src/app/idoc_import_source.py`).
 
 **Two forms, one canonical model.** Both must import to the same thing:
 
@@ -30,5 +30,5 @@ XML form nests the same relationships. A reader that assumes a flat list is wron
 
 **Contract the adapter must meet.** Control-record metadata (message type, basic type, partner) is
 recorded as **structure**, never as redactable payload value; field offsets are computed under stated
-assumptions, mirroring the copybook analyzer's "what these byte counts assume" contract; and the
+assumptions, stated as "what these byte counts assume"; and the
 segment hierarchy is reconstructed from segment numbers rather than assumed flat.

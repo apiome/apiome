@@ -56,7 +56,6 @@ import {
   Truck,
   Sparkles,
   MessageSquare,
-  Rows3,
   Send,
   ListOrdered,
   ShieldCheck,
@@ -64,7 +63,6 @@ import {
   Factory,
   RadioTower,
   Lightbulb,
-  Monitor,
 } from 'lucide-react';
 
 /**
@@ -149,7 +147,6 @@ export type CatalogFormatDataType =
   | 'events'
   | 'schema'
   | 'messages'
-  | 'records'
   | 'workflow'
   | 'tools'
   | 'requests'
@@ -159,8 +156,8 @@ export type CatalogFormatDataType =
  * Where APIs in a format typically *come from* — the "typical source" half of the trait pills.
  *
  * Not the provenance of one import (that is {@link CatalogSource}: a file, a URL, a paste). This is
- * the ecosystem the format belongs to, so a reader scanning the gallery can see that COBOL
- * copybooks and z/OS Connect are the mainframe corner, that HL7 v2 and FHIR are the healthcare one,
+ * the ecosystem the format belongs to, so a reader scanning the gallery can see that z/OS Connect
+ * is the mainframe corner, that HL7 v2 and FHIR are the healthcare one,
  * and that they are looking at the right list before they open the importer.
  */
 export type CatalogFormatOrigin =
@@ -196,7 +193,6 @@ export const CATALOG_FORMAT_DATA_TYPES: Readonly<
   events: { label: 'Events', icon: Radio, description: 'Event-driven messages over channels or topics' },
   schema: { label: 'Schema', icon: Braces, description: 'Data types and structures, not endpoints' },
   messages: { label: 'Messages', icon: MessageSquare, description: 'Industry message formats exchanged between parties' },
-  records: { label: 'Records', icon: Rows3, description: 'Fixed-layout record definitions' },
   workflow: { label: 'Workflow', icon: ListOrdered, description: 'A sequence of calls across existing APIs' },
   tools: { label: 'Tools', icon: Bot, description: 'Tool and function surfaces an AI agent can call' },
   requests: { label: 'Requests', icon: Send, description: 'Captured example requests — the surface is inferred' },
@@ -279,7 +275,7 @@ export interface CatalogFormat {
  * doc comments, and the sample specs shipped under `examples/` (MFI-23.12): the native REST formats
  * OpenAPI/Swagger flow to Projects, while every *alternative* format (gRPC, GraphQL, AsyncAPI,
  * Avro, Protobuf, FHIR, HL7 v2, EDI X12, ISO 20022/8583, FIX, Cap'n Proto, FlatBuffers, ASN.1,
- * COBOL copybooks, …) is catalogued. New formats append here; unknown formats fall back to a
+ * …) is catalogued. New formats append here; unknown formats fall back to a
  * neutral pill via {@link resolveCatalogFormat}.
  */
 export const CATALOG_FORMATS: readonly CatalogFormat[] = [
@@ -368,12 +364,6 @@ export const CATALOG_FORMATS: readonly CatalogFormat[] = [
   { id: 'dbt', label: 'dbt Project', icon: Database, tone: 'amber', dataType: 'schema', origin: 'data', importable: true, aliases: ['dbt-core', 'dbt-manifest', 'schema.yml'], description: 'dbt project — `schema.yml` model and column definitions, or a compiled `manifest.json`.' },
   { id: 'odcs', label: 'ODCS Data Contract', icon: Database, tone: 'teal', dataType: 'schema', origin: 'data', importable: true, aliases: ['datacontract', 'data-contract', 'bitol'], description: 'Open Data Contract Standard (ODCS v3.x) — the Linux Foundation data-contract YAML.' },
   { id: 'kafka-connect', label: 'Kafka Connect Schema', icon: Database, tone: 'amber', dataType: 'schema', origin: 'data', importable: true, aliases: ['kafkaconnect', 'connect-schema', 'debezium'], description: 'Kafka Connect schema — the struct/logical-type form a Connect pipeline carries.' },
-  { id: 'cobolcopybook', label: 'COBOL Copybook', icon: FileCode, tone: 'slate', dataType: 'records', origin: 'mainframe', importable: true, aliases: ['copybook', 'cobol', 'cobol-copybook'], description: 'COBOL copybook record layout.' },
-  { id: 'pli', label: 'PL/I structures', icon: FileCode, tone: 'slate', dataType: 'records', origin: 'mainframe', importable: true, aliases: ['pl1', 'pl/i', 'pli-include'], description: 'PL/I DECLARE structures and their %INCLUDE members — each structure as a record with a byte-accurate storage map under stated alignment and encoding assumptions.' },
-  { id: 'ims', label: 'IMS DBD and PSB', icon: Database, tone: 'slate', dataType: 'records', origin: 'mainframe', importable: true, aliases: ['ims-dbd', 'ims-psb', 'dbd', 'psb'], description: 'IMS database descriptions (DBD) and program specification blocks (PSB) — the segment hierarchy as nested records with byte-accurate fields, and each program\'s PROCOPT as a declared access profile.' },
-  { id: 'natural-ddm', label: 'Natural / ADABAS DDM', icon: Database, tone: 'slate', dataType: 'records', origin: 'mainframe', importable: true, aliases: ['ddm', 'adabas', 'natural'], description: 'Natural DDM listings — an ADABAS file as a record with byte lengths under stated assumptions, multiple-value fields and periodic groups as arrays, and descriptors and superdescriptors as declared key metadata.' },
-  { id: 'vsam-idcams', label: 'VSAM cluster definitions', icon: Database, tone: 'slate', dataType: 'records', origin: 'mainframe', importable: true, aliases: ['vsam', 'idcams'], description: 'IDCAMS DEFINE CLUSTER / AIX / PATH commands or a LISTCAT listing — each cluster\'s record envelope (organisation, record size, primary and alternate keys) as a record.' },
-  { id: 'cics-bms', label: 'CICS BMS maps', icon: Monitor, tone: 'slate', dataType: 'records', origin: 'mainframe', importable: true, aliases: ['bms', 'cics-map'], description: 'CICS BMS mapsets (DFHMSD / DFHMDI / DFHMDF) and symbolic maps — each 3270 screen as a record whose fields are positioned by row and column.' },
 
   // ---- Healthcare ----
   { id: 'dicom', label: 'DICOM', icon: HeartPulse, tone: 'red', dataType: 'schema', origin: 'healthcare', importable: true, aliases: ['dcm', 'dicom-json'], description: 'DICOM Part 10 files and DICOM JSON metadata — SOP classes, attributes by tag and VR, sequences and Structured Report content trees. Pixel data is never read.' },

@@ -192,7 +192,7 @@ describe('searchGuides', () => {
   });
 
   it('matches a keyword the title never mentions', () => {
-    // The X12 and copybook vocabulary is in the guide, not in its title.
+    // The X12 vocabulary is in the guide, not in its title.
     expect(ids('x12')).toContain('catalog-format-details');
     expect(ids('owasp')).toContain('mcp-trust-posture-rules');
     expect(ids('gitlab')).toContain('ci-gitlab-bitbucket');

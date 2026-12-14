@@ -1276,22 +1276,6 @@ def load_builtin_import_sources() -> None:
     # ``.srv`` / ``.action`` interfaces and interface packages, rpc paradigm.
     from . import ros2_import_source as _ros2  # noqa: F401
 
-    # ``mainframe_misc_import_source`` (FMT-11.3) self-registers the ``vsam-idcams`` and
-    # ``cics-bms`` adapters — VSAM cluster definitions and CICS BMS maps, data_schema paradigm.
-    from . import mainframe_misc_import_source as _mainframe_misc  # noqa: F401
-
-    # ``pli_import_source`` (FMT-11.1) self-registers the ``pli`` adapter — PL/I DECLARE structures
-    # and their %INCLUDE members with a computed storage map, data_schema paradigm.
-    from . import pli_import_source as _pli  # noqa: F401
-
-    # ``natural_ddm_import_source`` (FMT-11.4) self-registers the ``natural-ddm`` adapter — Natural /
-    # ADABAS DDM listings with groups, MU / PE arrays and descriptors, data_schema paradigm.
-    from . import natural_ddm_import_source as _natural_ddm  # noqa: F401
-
-    # ``ims_import_source`` (FMT-11.2) self-registers the ``ims`` adapter — IMS DBD segment
-    # hierarchies and PSB program views with their PROCOPT access profiles, data_schema paradigm.
-    from . import ims_import_source as _ims  # noqa: F401
-
     # ``lwm2m_import_source`` and ``matter_import_source`` (FMT-9.5) self-register the ``lwm2m``
     # adapter (LwM2M / IPSO object definitions, data_schema) and the ``matter`` adapter (Matter
     # cluster and device-type definitions, rpc).
@@ -1367,7 +1351,6 @@ def load_builtin_import_sources() -> None:
     from . import hl7v2_import_source as _hl7v2  # noqa: F401
     from . import iso20022_import_source as _iso20022  # noqa: F401
     from . import iso8583_import_source as _iso8583  # noqa: F401
-    from . import cobolcopybook_import_source as _cobolcopybook  # noqa: F401
     from . import fix_import_source as _fix  # noqa: F401
     from . import zosconnect_import_source as _zosconnect  # noqa: F401
 

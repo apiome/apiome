@@ -74,9 +74,6 @@ check. This module is the thin dispatcher that picks the matching validator per 
   bundle is checked as it will be unpacked — every import packaged, the WS-I Basic Profile,
   ``xmlschema`` 's WSDL 1.1 reader (WSDL schema, every XSD, every message / port type / binding
   reference) and a re-import through the WSDL import source; pure Python;
-* ``cobolcopybook`` — :func:`app.cobolcopybook_cb2xml.check_with_cb2xml` (MFX-23.4): cb2xml parses the
-  copybook when the toolchain has it, and the layout it reads must match the emit plan (the trees the
-  emitter rendered with the export's options); the copybook reader always re-parses it too;
 * ``connectrpc`` — the same ``buf`` compile as ``proto3`` (a Connect export is a proto3 bundle; COA-3.4);
 * ``cloudevents`` — :func:`app.cloudevents_spec_validation.cloudevents_spec_problems` (the CloudEvents 1.0
   core and JSON-format rules) then a re-import (COA-3.4);
@@ -1141,66 +1138,6 @@ async def _validate_iso8583(
         except Exception as exc:
             errors.append(f"{emitted.path}: {exc}")
     return _passed(target) if not errors else _rejected(target, [_finding_from_message(err) for err in errors])
-
-
-async def _validate_cobolcopybook(
-    target: str, emit_result: EmitResult, api: CanonicalApi, options: Mapping[str, Any]
-) -> EmittedArtifactValidation:
-    """Re-validate an emitted COBOL copybook (MFX-23.4, #4142).
-
-    Every file is re-parsed by Apiome's copybook reader. When the toolchain has ``cb2xml``, it parses each
-    file too (:func:`app.cobolcopybook_cb2xml.check_with_cb2xml`): its syntax error is a ``cb2xml.parse``
-    finding with cb2xml's message, and each way the layout it read differs from the emit plan — the trees
-    the emitter rendered with the export's ``options`` — is a ``cb2xml.layout`` finding at the item's
-    path. Without cb2xml (or when it goes missing mid-run), the re-parse alone checks the export.
-
-    A PL/I include member (``mode="pli"``, MFX-23.3) is re-parsed by Apiome's PL/I reader instead, and each
-    way it differs from the emit plan — a structure or item missing, an item taking other bytes than the
-    copybook item, an attribute the reader does not know — is a ``pli.layout`` finding
-    (:func:`app.cobolcopybook_pli.layout_problems`).
-    """
-    from .cobolcopybook_cb2xml import Cb2xmlError, cb2xml_available, check_with_cb2xml
-    from .cobolcopybook_emitter import copybook_emit_options, copybook_emit_plan, validate_cobolcopybook_document
-    from .cobolcopybook_pli import PLI_EXTENSION, layout_problems
-
-    if emit_result.files and all(f.path.endswith(PLI_EXTENSION) for f in emit_result.files):
-        plan = await asyncio.to_thread(copybook_emit_plan, api, copybook_emit_options(options))
-        pli_findings: List[ValidationFinding] = []
-        for emitted in emit_result.files:
-            try:
-                problems = await asyncio.to_thread(layout_problems, str(emitted.content), plan)
-            except Exception as exc:  # noqa: BLE001 — any reader failure means the member does not parse
-                pli_findings.append(_finding_from_message(f"{emitted.path}: {exc}"))
-                continue
-            pli_findings.extend(
-                ValidationFinding(message=problem, file=emitted.path, keyword="pli.layout") for problem in problems
-            )
-        return _passed(target) if not pli_findings else _rejected(target, pli_findings)
-
-    errors: List[str] = []
-    for emitted in emit_result.files:
-        try:
-            validate_cobolcopybook_document(str(emitted.content))
-        except Exception as exc:
-            errors.append(f"{emitted.path}: {exc}")
-    findings = [_finding_from_message(err) for err in errors]
-    if emit_result.files and cb2xml_available():
-        emit_options = copybook_emit_options(options)
-        plan = await asyncio.to_thread(copybook_emit_plan, api, emit_options)
-        try:
-            for emitted in emit_result.files:
-                problems = await asyncio.to_thread(
-                    check_with_cb2xml, emitted.path, str(emitted.content), plan,
-                    fixed_format=emit_options.fixed_format,
-                )
-                findings.extend(
-                    ValidationFinding(message=p.message, file=p.file, path=p.path, line=p.line, column=p.column,
-                                      keyword=p.rule)
-                    for p in problems
-                )
-        except Cb2xmlError:
-            pass  # cb2xml went missing mid-run: the re-parse above is the check.
-    return _passed(target) if not findings else _rejected(target, findings)
 
 
 async def _validate_fix(
@@ -2272,11 +2209,9 @@ _VALIDATORS: Dict[str, _Validator] = {
 
 
 #: Validators that also need the export's per-target options: they check the artifact against what the
-#: emitter planned with those options (MFX-23.4: the COBOL copybook's layout).
-_OPTION_VALIDATORS: Dict[str, _OptionValidator] = {
-    # MFX-23.4 (#4142)
-    "cobolcopybook": _validate_cobolcopybook,
-}
+#: emitter planned with those options. Empty since the COBOL copybook target, its only user, was removed
+#: (SCP-3, #8015); kept so a target that needs its options can register here again.
+_OPTION_VALIDATORS: Dict[str, _OptionValidator] = {}
 
 
 async def validate_emitted_artifact(

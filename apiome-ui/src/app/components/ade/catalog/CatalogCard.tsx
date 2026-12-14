@@ -275,7 +275,7 @@ export default function CatalogCard({
             <CatalogOrb
               label="Lint"
               title="Open lint report"
-              onClick={scores.grade ? () => onOpenLint(item) : undefined}
+              onClick={scores.grade && actions.lint ? () => onOpenLint(item) : undefined}
             >
               <Ring
                 score={scores.quality}

@@ -20,62 +20,61 @@
  *     per-source tier, Bruno marked multi-file, and Postman's `flavor` offered as an option.
  * 10. The JSON Schema card (MFX-21.5): `types-only` for a REST source, `lossless` for a JSON Schema
  *     item, with its `draft`, `packaging` and `mode` options — from the recorded live registry.
- * 11. The COBOL copybook card (MFX-23.5): `types-only` for a REST source, `lossless` for a copybook
- *     item, with its layout options — from the recorded live registry.
- * 12. The X12 implementation-guide card (MFX-24.5): `types-only` for every source, multi-file, with the
+ * 11. The X12 implementation-guide card (MFX-24.5): `types-only` for every source, multi-file, with the
  *     transaction-set and version picker — from the recorded live registry.
- * 13. The WSDL card (MFX-14.4): `lossy` for a REST source, `lossless` for an imported WSDL, multi-file
+ * 12. The WSDL card (MFX-14.4): `lossy` for a REST source, `lossless` for an imported WSDL, multi-file
  *     (the WSDL and its XSD), with its layout picker and WSDL version picker (MFX-14.5) — from the recorded
  *     live registry.
- * 14. The TypeSpec card (MFX-15.4): `lossy` for a REST source, `lossless` for an imported TypeSpec
+ * 13. The TypeSpec card (MFX-15.4): `lossy` for a REST source, `lossless` for an imported TypeSpec
  *     project, one file, with its HTTP-imports and header-comment options — from the recorded live registry.
- * 15. The OData card (MFX-16.4): `lossy` for a REST source, `lossless` for an imported OData service, one
+ * 14. The OData card (MFX-16.4): `lossy` for a REST source, `lossless` for an imported OData service, one
  *     file, with its CSDL output picker (JSON by default) and XML header-comment option — from the recorded
- *     live registry. * 16. The RAML card (MFX-17.4): `lossy` for a REST or GraphQL source, `lossless` for an imported RAML API,
+ *     live registry.
+ * 15. The RAML card (MFX-17.4): `lossy` for a REST or GraphQL source, `lossless` for an imported RAML API,
  *     one file, with its header-comment and media-type options; a GraphQL source's fidelity report leads
  *     with "RAML captures REST only" — from the recorded live registry and preview.
- * 17. The API Blueprint card (MFX-18.4): `lossy` for a REST source, `lossless` for an imported blueprint, one
+ * 16. The API Blueprint card (MFX-18.4): `lossy` for a REST source, `lossless` for an imported blueprint, one
  *     file, with its format, header-comment and media-type options, and described on the Fidelity step as
  *     a human-readable docs export — from the recorded live registry.
- * 18. The Smithy card (MFX-20.4): `lossy` for a REST source, `lossless` for an imported Smithy model, one
+ * 17. The Smithy card (MFX-20.4): `lossy` for a REST source, `lossless` for an imported Smithy model, one
  *     file, with its output picker (IDL by default), protocol picker (none by default), header-comment and
  *     version options — from the recorded live registry.
- * 19. The XSD card (MFX-22.6): `types-only` for a REST source, `lossless` for an imported XSD, one file,
+ * 18. The XSD card (MFX-22.6): `types-only` for a REST source, `lossless` for an imported XSD, one file,
  *     with its XSD version picker (1.0 by default), XML-declaration and header-comment options — from the
  *     recorded live registry.
- * 20. The Apache Thrift card (MFX-25.5): `lossy` for a REST source, `lossless` for an imported Thrift IDL, one
+ * 19. The Apache Thrift card (MFX-25.5): `lossy` for a REST source, `lossless` for an imported Thrift IDL, one
  *     file, with its header-comment option; the namespace and stored-field-id maps stay off the panel —
  *     from the recorded live registry.
- * 21. The ASN.1 card (MFX-27.4): `types-only` for a REST source, `lossless` for an imported ASN.1 module, one
+ * 20. The ASN.1 card (MFX-27.4): `types-only` for a REST source, `lossless` for an imported ASN.1 module, one
  *     file, with its module name, OID, automatic-tags and header-comment options — from the recorded live
  *     registry.
- * 22. The OMG IDL card (MFX-28.4): `lossy` for a REST source, `lossless` for an imported CORBA IDL, one file,
+ * 21. The OMG IDL card (MFX-28.4): `lossy` for a REST source, `lossless` for an imported CORBA IDL, one file,
  *     with its profile picker (CORBA by default, or DDS), module and header-comment options; the DDS key
  *     map stays off the panel — from the recorded live registry.
- * 23. The FlatBuffers and Cap'n Proto cards (MFX-30.4): FlatBuffers `types-only` and Cap'n Proto `lossy` for a
+ * 22. The FlatBuffers and Cap'n Proto cards (MFX-30.4): FlatBuffers `types-only` and Cap'n Proto `lossy` for a
  *     REST source, each `lossless` for its own format, one file, with the header-comment option (and
  *     FlatBuffers' root type); the stored-field-id map stays off the panel — from the recorded live registry.
- * 24. The OpenRPC card (MFX-33.4): `lossy` with its preserved share for a REST source, `lossless` for an
+ * 23. The OpenRPC card (MFX-33.4): `lossy` with its preserved share for a REST source, `lossless` for an
  *     imported OpenRPC document, one file; its one option (the JSON indent, a number) draws no panel — from
  *     the recorded live registry.
- * 25. The Arazzo card (MFX-10.4): `lossy` for a REST source, `lossless` for an imported Arazzo document, one
+ * 24. The Arazzo card (MFX-10.4): `lossy` for a REST source, `lossless` for an imported Arazzo document, one
  *     file, with its pretty-print and Arazzo-version options; unavailable for a set of types (nothing to
  *     sequence) — from the recorded live registry.
- * 26. The MCP Tool Definitions and A2A Agent Card cards (MFX-32.5): `lossy` with their preserved share for a
+ * 25. The MCP Tool Definitions and A2A Agent Card cards (MFX-32.5): `lossy` with their preserved share for a
  *     REST API, an imported A2A agent `lossless` on its own card, one file each, with their options (MCP's
  *     protocol revision and grouping, A2A's skills_from); unavailable for a set of types — from the recorded
  *     live registry.
- * 27. The xRegistry card (MFX-34.4): `lossy` with its preserved share for a REST source and an imported
+ * 26. The xRegistry card (MFX-34.4): `lossy` with its preserved share for a REST source and an imported
  *     xRegistry, one file, with its `registry_id`, `source` and `indent` options; unavailable for a gateway
  *     configuration (neither a type nor an event) — from the recorded live registry.
- * 28. The SQL DDL card (MFX-35.5): `types-only` for a REST source, one file, with every output (`ddl`, `dbml`,
+ * 27. The SQL DDL card (MFX-35.5): `types-only` for a REST source, one file, with every output (`ddl`, `dbml`,
  *     `prisma`, `liquibase`, `flyway`) and dialect (`postgres`, `mysql`, `ansi`) on offer; unavailable for a
  *     gateway configuration (no record type) — from the recorded live registry.
- * 29. The data-lake cards (MFX-36.5): Apache Arrow / Parquet — `types-only` for a REST source, `lossless` for an
+ * 28. The data-lake cards (MFX-36.5): Apache Arrow / Parquet — `types-only` for a REST source, `lossless` for an
  *     imported Arrow schema, multi-file, every mode (`arrow`, `bigquery`, `spark`) with `parquet` and `bundle` on
  *     offer — and Apache Iceberg — `types-only`, multi-file, no field-ID option; both unavailable for a gateway
  *     configuration (no record type) — from the recorded live registry.
- * 30. The FIX Orchestra card (MFX-37.4): `types-only` with its preserved share (high for an imported Orchestra
+ * 29. The FIX Orchestra card (MFX-37.4): `types-only` with its preserved share (high for an imported Orchestra
  *     repository, none for a REST API), one file, with its `version` option and no stored-tag option;
  *     unavailable for a gateway configuration (no record type) — from the recorded live registry.
  */
@@ -110,7 +109,6 @@ import { ExportDialog } from '../src/app/components/ade/dashboard/export/ExportD
 import {
   EXPORT_DIALOG_COLLECTION_TARGETS as COLLECTION_TARGETS,
   EXPORT_DIALOG_TARGETS as TARGETS,
-  copybookTargets,
   jsonSchemaTargets,
   apiblueprintTargets,
   arazzoTargets,
@@ -1046,44 +1044,6 @@ describe('ExportDialog — JSON Schema target card (MFX-21.5)', () => {
     expect(choices('Packaging')).toEqual(['bundle', 'per-type']);
     expect(choices('Mode')).toEqual(['json-schema', 'jtd']);
     expect(within(screen.getByRole('radiogroup', { name: 'Draft' })).getByRole('radio', { name: '2020-12' })).toBeChecked();
-  });
-});
-
-
-describe('ExportDialog — COBOL copybook target card (MFX-23.5)', () => {
-  it('badges a REST source types-only — copybook is one of the lossiest targets', async () => {
-    await renderAtTargetStep(mockFetch(copybookTargets('rest')));
-
-    const card = screen.getByTestId('export-target-cobolcopybook');
-    expect(card).toBeEnabled();
-    expect(within(card).getByText('COBOL Copybook')).toBeInTheDocument();
-    expect(within(card).getByText('types-only')).toBeInTheDocument();
-    fireEvent.click(card);
-    // Most of the model is synthesized or approximated: the headline says how little is kept as is.
-    expect(screen.getByTestId('export-fidelity-headline')).toHaveTextContent(/\d+% preserved/);
-    expect(screen.getByTestId('export-fidelity-headline')).not.toHaveTextContent('100% preserved');
-  });
-
-  it('badges a copybook item lossless', async () => {
-    await renderAtTargetStep(mockFetch(copybookTargets('copybook')));
-
-    const card = screen.getByTestId('export-target-cobolcopybook');
-    expect(within(card).getByText('lossless')).toBeInTheDocument();
-  });
-
-  it('offers the numeric usage, fixed format and header comment as options', async () => {
-    await renderAtTargetStep(mockFetch(copybookTargets('rest')));
-
-    fireEvent.click(screen.getByTestId('export-target-cobolcopybook'));
-    expect(screen.getByText('Target options')).toBeInTheDocument();
-    const usage = screen.getByRole('radiogroup', { name: 'Numeric Usage' });
-    expect(within(usage).getAllByRole('radio').map((option) => option.textContent)).toEqual(['comp', 'display']);
-    expect(within(usage).getByRole('radio', { name: 'comp' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /Fixed Format/ })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /Include Comments/ })).toBeChecked();
-    // The integer layout defaults (string length, occurs, decimal scale) have no generic form
-    // control, so they stay at their server defaults here and are set with the CLI's --option.
-    expect(screen.queryByText('Default Occurs')).toBeNull();
   });
 });
 

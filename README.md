@@ -7,12 +7,12 @@ contract-tests them.  It provides a visual editor for creating and editing Schem
 on OpenAPI 3.2.0 documents, and keeps every other description format in its own shape rather than
 forcing it into OpenAPI's.
 
-**104<!--format-count:total--> formats, any-to-any**, spanning all 6<!--format-count:paradigms-->
+**98<!--format-count:total--> formats, any-to-any**, spanning all 6<!--format-count:paradigms-->
 canonical paradigms — REST, RPC, event-driven, graph, data schema and agent:
 
-- Imports 100<!--format-count:importable--> formats.
-- Exports 66<!--format-count:exportable--> formats.
-- Round-trips 62<!--format-count:round_trip--> of them — import *and* export.
+- Imports 94<!--format-count:importable--> formats.
+- Exports 65<!--format-count:exportable--> formats.
+- Round-trips 61<!--format-count:round_trip--> of them — import *and* export.
 - Introspects a live endpoint, rather than reading a file, for
   12<!--format-count:live_discovery--> of them.
 

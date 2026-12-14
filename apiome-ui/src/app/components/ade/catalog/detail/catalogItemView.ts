@@ -42,6 +42,7 @@ import {
 } from '@/app/utils/catalog-conversion';
 import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
 import { resolveCatalogFormat } from '@/app/utils/catalog-format-registry';
+import { isFormatSupported } from '@/app/utils/catalog-item-format-supported';
 
 // ---------------------------------------------------------------------------------------
 // The item
@@ -96,6 +97,12 @@ export interface CatalogDetailItem {
   qualityGrade?: string | null;
   sourceFormat?: string | null;
   conversion?: CatalogConversion | null;
+  /**
+   * `false` when the item's source format was removed from Apiome (#8015): it stays readable, but
+   * every verb that converts, exports, re-imports, refreshes, lints or edits it is withdrawn. A
+   * missing flag reads as supported — see `isFormatSupported`.
+   */
+  formatSupported?: boolean | null;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -208,6 +215,9 @@ export function isOpenapiSourceFormat(sourceFormat: string | null | undefined): 
  * written 20 lines apart. "View code" survives, because reading what was imported is exactly
  * what a reader wants from a deleted item.
  *
+ * An item whose source format Apiome no longer supports (`formatSupported: false`, #8015) is
+ * treated the same way: it stays readable, and View code is its only verb.
+ *
  * The writes also follow the viewer's role (RC6-H5, #6212): Convert needs `projects:create` and
  * Categorize `projects:edit`, as apiome-rest checks them; Export and View code need only
  * membership.
@@ -217,10 +227,12 @@ export function isOpenapiSourceFormat(sourceFormat: string | null | undefined): 
  * @returns Which CTAs to draw, and the convert verb's label.
  */
 export function catalogDetailActions(
-  item: Pick<CatalogDetailItem, 'deleted_at' | 'sourceFormat' | 'conversion'>,
+  item: Pick<CatalogDetailItem, 'deleted_at' | 'sourceFormat' | 'conversion' | 'formatSupported'>,
   can: PermissionCheck = allowEverything,
 ): CatalogDetailActions {
-  const live = !item.deleted_at;
+  // An item in a removed format (#8015) is read-only, exactly like a deleted one: only View code
+  // (and the original-source download) survive.
+  const live = !item.deleted_at && isFormatSupported(item);
   return {
     convert: {
       shown: live && can('projects:create'),

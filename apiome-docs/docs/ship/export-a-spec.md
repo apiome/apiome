@@ -10,8 +10,8 @@ for a **published** version on demand. You can download it from the CLI or fetch
 REST in JSON or YAML.
 
 Those three have dedicated endpoints, but they are not the whole export surface: Apiome emits
-**66<!--format-count:exportable--> formats** — AsyncAPI, GraphQL, Proto3, Avro, Thrift, Smithy,
-TypeSpec, WSDL, XSD, OData, EDI X12, SAP IDoc, HL7 v2, FHIR, COBOL copybooks and more —
+**65<!--format-count:exportable--> formats** — AsyncAPI, GraphQL, Proto3, Avro, Thrift, Smithy,
+TypeSpec, WSDL, XSD, OData, EDI X12, SAP IDoc, HL7 v2, FHIR and more —
 through the export-target registry. The full list, and which formats round-trip (import *and*
 export) versus export only, is generated at [Supported formats](../bring-in/supported-formats.md).
 
@@ -56,7 +56,7 @@ For catalog items, including several at once, see [Export catalog items](./expor
 
 ## Formats the Export dialog offers
 
-The dialog, `apiome export targets` and `GET …/export/targets` all offer the same **66<!--format-count:exportable--> formats**.
+The dialog, `apiome export targets` and `GET …/export/targets` all offer the same **65<!--format-count:exportable--> formats**.
 Most export from any source. A few write one format's own structure back out, so they export only
 a source imported in that format: an EDI X12 interchange in the catalog exports back to EDI X12,
 but an OpenAPI version does not. For any other source their card is greyed out with that reason,
@@ -94,7 +94,6 @@ way the last column says.
 | FlatBuffers | `flatc` | Read back by Apiome's FlatBuffers reader |
 | CORBA IDL | `omniidl` (`corba` profile) or `idlc` (`dds` profile) | Read back by Apiome's CORBA IDL reader |
 | FHIR | The HL7 FHIR validator | Checked by Apiome's structural FHIR rules |
-| COBOL copybook | cb2xml parses the copybook, and the layout it reads must match the one Apiome planned | Read back by Apiome's copybook reader |
 | X12 implementation guide | pyx12's segment dictionary, for the envelope and segments carried from X12 | Checked by Apiome's guide rules only |
 | ASN.1 | asn1tools parses and compiles the module, and it must define exactly the planned types | Always checked: asn1tools ships with Apiome |
 | AsyncAPI | The AsyncAPI parser | Not parsed; the export says it was not re-validated |
@@ -2290,169 +2289,6 @@ operations). Pick the card to see **Include Comments** (on by default) and **Roo
 `--force`, and `--json` prints the tier. A public item's **Export** dialog on Browse offers FlatBuffers
 too, as the `.fbs` file.
 
-### COBOL copybook from any source
-
-Exporting to **COBOL Copybook** writes the item's data types as copybook record layouts, `<Name>.cpy`,
-for z/OS Connect, CICS and IMS programs. An item imported from a copybook is written back exactly as
-it was imported — its pictures, usages, tables and `REDEFINES` — and the options below do not change it.
-
-#### When to export to a COBOL copybook
-
-- **Hand a record layout to a mainframe program.** Any REST, RPC, JSON Schema or other item becomes
-  fixed-width `01` records for z/OS Connect, CICS, IMS or batch COBOL. Lengths, table sizes and names are
-  synthesized where the source does not say, operations are left out, and the card says **types-only**.
-- **Round-trip a copybook.** An item imported from a copybook exports back **lossless**, with its own
-  pictures, usages, tables and `REDEFINES`.
-- **Serve a PL/I program.** The same record layout as PL/I `DECLARE` structures, with **mode** `pli`.
-
-#### COBOL copybook export at a glance
-
-| Step | Where | Details |
-| --- | --- | --- |
-| **Pick** the COBOL Copybook card and its options (numeric usage, format, mode) | **Export** dialog → **Data schema & graph** → **COBOL Copybook** | Below, *Where to find it* |
-| **See** how records, names, text, numbers, lists and unions are laid out | The fidelity report on the card | The list below |
-| **See** everything the layout had to invent or change, field by field | The fidelity report on the card | The table below |
-| **Write** PL/I include structures instead | **mode** `pli` | [PL/I include structure output](#pli-include-structure-output) |
-| **Trust** the export: read back, and checked with cb2xml when the server has it | Automatic before every download | Below, *Checked with cb2xml* |
-| **Export** from the CLI | `apiome export copybook <item> --out <Name>.cpy` | Below, *Where to find it* |
-| **Download** from a public item | Browse → **Export** | Below, *Where to find it* |
-
-Any other item is laid out like this:
-
-- **Records.** Each object that no other object contains is an `01` record. Objects inside it are
-  written inline as group items, with levels `05`, `10`, `15` … (a smaller step when a record nests too
-  deep to stay within level 49). An object that contains itself is written once; the inner reference is
-  left out and listed in the report. A model with no object is refused.
-- **Names.** COBOL data names: `orderLineItems` and `order_line_items` are written `ORDER-LINE-ITEMS`,
-  a reserved word gets `-X` (`STATUS-X`), and a name is cut to 30 characters. Every name is unique in the
-  copybook — a clash gets `-2`, `-3` … within the 30 — so nothing needs `OF` to be referenced, and the
-  same item always gets the same names.
-- **Text** is `PIC X(n)`, `n` from `maxLength`. Dates are `PIC X(10)` (`YYYY-MM-DD`), times `X(15)`,
-  timestamps `X(32)` and UUIDs `X(36)`. Other text gets the **default_string_length** (255), and the
-  report lists each.
-- **Numbers.** 16-, 32- and 64-bit integers are `PIC S9(4)`, `S9(9)` and `S9(18)` (`9(n)` when the
-  minimum is 0 or more), binary (`COMP`). A decimal is packed, `PIC S9(p)V9(s) COMP-3`, with 18 digits in
-  all and its scale from `multipleOf` (`0.01` is 2 places), else **decimal_scale**. A float is `COMP-1`
-  or `COMP-2`.
-- **Booleans and enumerations.** A boolean is a one-character flag with two condition names,
-  `88 <NAME>-TRUE VALUE 'Y'` and `88 <NAME>-FALSE VALUE 'N'`. An enumeration is `PIC X(n)` (or a number)
-  with one `88` level per value.
-- **Lists.** A list of a fixed size is `OCCURS n TIMES`. Any other list is
-  `OCCURS min TO max TIMES DEPENDING ON <NAME>-COUNT`, with the counter written just before it; `max` is
-  `maxItems`, else **default_occurs** (10). A list inside another list is a fixed table of its maximum,
-  because `DEPENDING ON` is not allowed there.
-- **Unions** are written as items that share storage: each member after the largest one
-  `REDEFINES` it. A union with a member holding a list that varies in size is left out, because COBOL
-  cannot overlay an `OCCURS DEPENDING ON` table.
-- **Rules a picture cannot hold** — a `pattern`, a `format` such as `email` — are written as comment lines
-  just above the item (`* pattern: ^[A-Z]{3}$`).
-- **Left out:** maps, operations and channels — a copybook describes record layouts only.
-
-Options:
-
-- **numeric_usage** — `comp` (default): binary integers, packed decimals and floats; `display`: every
-  number zoned (`PIC S9(9)`, floats as decimals).
-- **default_string_length**, **default_occurs**, **decimal_scale** — what is used when the source does
-  not say (255, 10 and 2).
-- **fixed_format** — on by default: code in columns 8–72, a long entry continued on the next line, and
-  `*` comments in column 7. Turn it off for free format: no column limits and `*>` comments.
-- **include_comments** — on by default; turn it off to leave out the header comment.
-
-A copybook is fixed-width and positional, so the fidelity report lists — on each field, by its path in
-the source — everything the layout had to invent or change, computed for the options you pick:
-
-| In the source | In the report |
-|---|---|
-| Operations, services and channels | Dropped (critical). An item that has any also gets a **types-only** warning counting them — export it to OpenAPI or AsyncAPI as well to keep them |
-| Text with no `maxLength` | Synthesized (warning): the default `PIC X(n)` |
-| A list that varies in size | Synthesized (note): the `<NAME>-COUNT` counter. With no `maxItems`, also approximated (warning): the default maximum |
-| A name changed to COBOL's rules (`order_id` → `ORDER-ID`) | Synthesized (note), naming the COBOL name |
-| A union | Approximated (warning): `REDEFINES`. Dropped when a member varies in size |
-| A `pattern`, a `format` | Approximated: a comment line, which nothing checks |
-| An optional field | Approximated (note): a record has no null — the field is always present, and an absent value is written as spaces or zeros, a convention to agree with the record's readers |
-| A list inside a list, a float with `display` usage, a type with no COBOL form | Approximated (warning) |
-| A map, a record that contains itself, a field whose type holds no value | Dropped |
-| A document of another format | Approximated (note): it reads back as a copybook item |
-
-An item imported from a copybook is written back as it was, so its report lists nothing invented.
-
-**Checked with cb2xml.** When the server has cb2xml, it parses every copybook export, the same way a
-mainframe toolchain would read it. The export fails when:
-
-- **cb2xml cannot parse it.** The check shows cb2xml's error message, and for a fixed-format copybook
-  the line and column.
-- **cb2xml reads a different layout.** The records and items, in order, must match the layout Apiome
-  planned with your options: each item's level, name, `PIC`, usage, `OCCURS` (and `DEPENDING ON`),
-  `REDEFINES` and `88` values. Each difference is listed at the item's path, such as
-  `PURCHASE.LINES-X`. Spellings COBOL treats as the same pass: `X(3)` and `XXX`, `COMP` and `BINARY`,
-  `COMP-3` and `PACKED-DECIMAL`.
-
-cb2xml reads fixed format only, so a free-format export is laid out in columns 8–72 for the check;
-an error in it then has no line number. Without cb2xml, the export is read back by Apiome's copybook
-reader.
-
-#### PL/I include structure output {#pli-include-structure-output}
-
-PL/I programs read record layouts as `DECLARE` structures rather than copybooks. Set **mode** to `pli` to
-write the same record layout as a PL/I include member, `<Name>.pli`: the same records and items, in the
-same order, each taking the same bytes. Everything above about how an item is laid out (names, lengths,
-tables, unions, the options) applies; only the declaration syntax changes:
-
-| Copybook | PL/I |
-| --- | --- |
-| `01` / `05` / `10` … | Levels `1` / `2` / `3` … by depth |
-| `CUST-ID`, `FILLER` | `CUST_ID`, `*` (an unnamed member) |
-| `PIC X(n)`, `PIC A(n)` | `CHAR(n)` |
-| `PIC N(n)` | `WIDECHAR(n)` |
-| `PIC S9(p)V9(s) COMP-3` | `FIXED DEC(p+s,s)` |
-| `PIC S9(4)`, `S9(9)`, `S9(18)` `COMP` | `FIXED BIN(15)`, `FIXED BIN(31)`, `FIXED BIN(63)` |
-| `PIC S9(5)` (zoned) | `PIC'(4)9T'` — `T` is the sign overpunched on the last digit |
-| `COMP-1`, `COMP-2` | `FLOAT DEC(6)`, `FLOAT DEC(16)` |
-| `OCCURS 10 TIMES` | The dimension `(10)` |
-| `OCCURS 0 TO 50 TIMES DEPENDING ON LINES-COUNT` | `(50 REFER(LINES_COUNT))`, in a `BASED` structure, as `REFER` requires |
-| `B REDEFINES A` | `A` and `B` as members of a `UNION` |
-| `88` condition names | A comment above the item: `/* values: GIFT_TRUE = 'Y', GIFT_FALSE = 'N' */` |
-
-Every structure is declared `UNALIGNED`, so binary and float items are not moved to a word boundary and
-the offsets are the copybook's. With **fixed_format** on (the default), the source stays within PL/I's
-default margins, columns 2–72; off, each declaration is one line.
-
-The fidelity report lists the same entries as for a copybook — on the same fields, with the same grades —
-in PL/I terms (`CHAR(255)` for the default length, `REFER` for a counter, `UNION` for a union). A name that
-only needed an underscore is not listed: PL/I keeps `CUSTOMER_NAME` where COBOL wrote `CUSTOMER-NAME`.
-PL/I also lists what only it changes:
-
-| In the copybook | In the report |
-|---|---|
-| `88` condition names | Approximated (note): a comment, which nothing checks |
-| A data name with a hyphen (an item imported from a copybook) | Approximated (note), once: each hyphen is an underscore |
-| `REDEFINES` beside other items | Synthesized (note): the overlay is wrapped in a `UNION` group, such as `PAYMENT_DETAIL_UNION`, a level the copybook does not have |
-| A `REDEFINES` of an item that is not before it | Approximated (warning): written as an item of its own |
-| An edited or mixed picture (`Z(5)9.99`) | Approximated (warning): `CHAR(n)` of the bytes it takes, with the picture in a comment |
-| A binary number with decimal places (`S9(5)V99 COMP`) | Approximated (warning): `FIXED BIN`, with the decimal places in a comment |
-| A `66` `RENAMES` item | Dropped (warning): it takes no storage of its own |
-
-An item imported from a copybook is exported through its own layout in this mode too.
-
-Each PL/I export is checked before you download it. Apiome's PL/I reader must parse it with no attribute
-it does not know, and every record and item, in order, must take the bytes the copybook item does. Each
-difference is a `pli.layout` finding, such as `PURCHASE.CUSTOMER_NAME takes 39 byte(s); the copybook item
-PURCHASE.CUSTOMER-NAME takes 40.`
-
-**Where to find it.** In the **Export** dialog, the **COBOL Copybook** card is under **Data schema &
-graph** on the **Target** step. Its badge is computed for the item. Copybook is one of the lossiest
-targets: anything that is not a copybook (a REST API, a gRPC service, a JSON Schema) is **types-only**,
-with most of its layout synthesized, while an item imported from a copybook is **lossless**. Pick the
-card to set **Numeric Usage**, **Fixed Format**, **Include Comments** and **Mode** (`copybook` by
-default, or `pli`); the three defaults
-(**default_string_length**, **default_occurs**, **decimal_scale**) are set from the CLI. Run
-`apiome export copybook <item> --out <Name>.cpy` (`cobol` and `cobolcopybook` work too) and add
-`--option numeric_usage=display`, `--option fixed_format=false`, `--option default_occurs=25` or
-`--option mode=pli --out <Name>.pli`.
-A types-only export exits non-zero unless you add `--force`; `--out -` writes the copybook to
-standard output, and `--json` prints the file written and its tier as JSON. A public item's **Export**
-dialog on Browse offers the same target.
-
 ### EDI and e-invoicing guides
 
 Trading partners agree on the documents they exchange before they exchange any: which segments or elements a
@@ -4115,7 +3951,6 @@ tier. A public item's **Export** dialog on Browse offers API Blueprint too, as t
 | Cap'n Proto | RPC | Any source |
 | CDDL | Data schema | Any source |
 | CloudEvents | Events | Any source |
-| COBOL Copybook | Data schema | Any source |
 | Connect RPC | RPC | Any source |
 | CORBA IDL | RPC | Any source |
 | EDI X12 | Data schema | A source imported as EDI X12 |

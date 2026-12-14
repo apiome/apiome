@@ -126,7 +126,8 @@ def test_source_list_publishes_file_extensions():
     by_key = {s["key"]: s for s in r.json()["sources"]}
 
     assert by_key["typespec"]["file_extensions"][0] == ".tsp"
-    assert ".cpy" in by_key["cobolcopybook"]["file_extensions"]
+    # SCP-3 (#8015): the COBOL copybook adapter was removed, so it is not listed at all.
+    assert "cobolcopybook" not in by_key
     assert ".edi" in by_key["edix12"]["file_extensions"]
     assert ".hl7" in by_key["hl7v2"]["file_extensions"]
     # A fileset adapter's archive suffixes ride along, appended by the descriptor.
@@ -140,7 +141,7 @@ def test_source_list_extensions_reach_far_past_the_old_hard_coded_ten():
     r = client.get("/v1/import/sources")
     union = {ext for s in r.json()["sources"] for ext in s["file_extensions"]}
     assert {".tsp", ".fbs", ".capnp", ".idl", ".x", ".wsdl", ".xsd", ".edmx"} <= union
-    assert {".cpy", ".cbl", ".edi", ".hl7", ".asn1", ".wit", ".smithy"} <= union
+    assert {".edi", ".hl7", ".asn1", ".wit", ".smithy", ".x", ".idl"} <= union
     assert {".apib", ".http", ".rest"} <= union
 
 

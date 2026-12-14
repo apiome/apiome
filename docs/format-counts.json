@@ -1,15 +1,15 @@
 {
   "version": "1",
-  "capability_registry_version": "39",
-  "total": 104,
-  "importable": 100,
-  "exportable": 66,
-  "round_trip": 62,
-  "import_only": 38,
+  "capability_registry_version": "40",
+  "total": 98,
+  "importable": 94,
+  "exportable": 65,
+  "round_trip": 61,
+  "import_only": 33,
   "export_only": 4,
   "live_discovery": 12,
   "publishable": 1,
-  "catalog": 99,
+  "catalog": 93,
   "toolchain_gated": 9,
   "paradigms": [
     {
@@ -43,9 +43,9 @@
     {
       "id": "data_schema",
       "label": "Data schema",
-      "total": 49,
-      "importable": 45,
-      "exportable": 24
+      "total": 43,
+      "importable": 39,
+      "exportable": 23
     },
     {
       "id": "agent",

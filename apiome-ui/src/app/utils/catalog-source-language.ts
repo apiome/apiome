@@ -18,7 +18,7 @@ import { resolveCatalogFormat } from './catalog-format-registry';
 
 /**
  * The Monaco language id per canonical registry format id. Formats Monaco has no grammar for (Thrift,
- * ASN.1, COBOL copybooks, …) map to `plaintext` so the raw text still renders with line numbers.
+ * ASN.1, …) map to `plaintext` so the raw text still renders with line numbers.
  */
 const FORMAT_LANGUAGE: Readonly<Record<string, string>> = {
   // Graph
@@ -56,7 +56,6 @@ const FORMAT_LANGUAGE: Readonly<Record<string, string>> = {
   avro: 'json',
   xsd: 'xml',
   asn1: 'plaintext',
-  cobolcopybook: 'plaintext',
   // Healthcare / finance / mainframe
   dicom: 'json',
   ncpdp: 'xml',

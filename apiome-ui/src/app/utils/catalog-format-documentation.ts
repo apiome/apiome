@@ -90,12 +90,6 @@ export const CATALOG_FORMAT_DOCUMENTATION_URL: Readonly<Record<string, string>> 
   dbt: 'https://docs.getdbt.com/reference/configs-and-properties',
   odcs: 'https://bitol-io.github.io/open-data-contract-standard/latest/',
   'kafka-connect': 'https://kafka.apache.org/documentation/#connect_schemas',
-  cobolcopybook: 'https://www.ibm.com/docs/en/cobol-zos/latest?topic=programs-copybook',
-  pli: 'https://www.ibm.com/docs/en/epfz/latest',
-  'natural-ddm': 'https://documentation.softwareag.com/natural/nat_on_mainframes/latest/sysddm/sysddm.htm',
-  ims: 'https://www.ibm.com/docs/en/ims/latest?topic=reference-database-description-dbd-generation',
-  'vsam-idcams': 'https://www.ibm.com/docs/en/zos/latest?topic=commands-define-cluster',
-  'cics-bms': 'https://www.ibm.com/docs/en/cics-ts/latest?topic=programs-basic-mapping-support',
 
   // Healthcare
   dicom: 'https://www.dicomstandard.org/current',

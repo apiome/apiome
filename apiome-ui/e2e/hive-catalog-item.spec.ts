@@ -11,11 +11,11 @@ import AxeBuilder from '@axe-core/playwright';
  * `tests/catalog-item-detail-css.test.ts` pins the declarations. None of the three can answer
  * the questions that are about *computed layout*, because jsdom compiles no CSS:
  *
- *   • **"Both inspectors render their hierarchies without horizontal page scroll"** — the
- *     ticket's first acceptance criterion, and the reason this file exists. The X12 interchange
- *     inspector nests four levels of `role="tree"` rows and the copybook inspector a five-column
- *     positional table; whether either takes the document sideways is a question about computed
- *     widths, held across all nine themes, both densities and all six font scales.
+ *   • **"The inspector renders its hierarchy without horizontal page scroll"** — the ticket's
+ *     first acceptance criterion, and the reason this file exists. The X12 interchange inspector
+ *     nests four levels of `role="tree"` rows beside its tables; whether it takes the document
+ *     sideways is a question about computed widths, held across all nine themes, both densities
+ *     and all six font scales. (The COBOL copybook inspector went with the format, #8015.)
  *   • **"No horizontal document scroll at ≥1280 px"**, on the widest screen in the epic: a
  *     main/aside split above a second main/aside split, four surface tiles, a three-column
  *     field row and an eight-tab strip.
@@ -73,19 +73,18 @@ const WIDTHS = [1440, DESKTOP_WIDTH, 1100, 1024, 900, 768, 640, 420];
 const FIXTURES = path.join(__dirname, 'fixtures', 'hive-catalog-item');
 
 /** The surfaces the jsdom suite dumps. */
-type Fixture = 'overview' | 'provenance' | 'deleted' | 'inspector-x12' | 'inspector-copybook';
+type Fixture = 'overview' | 'provenance' | 'deleted' | 'inspector-x12';
 
-/** All five, for the sweeps that do not care which. */
+/** All four, for the sweeps that do not care which. */
 const ALL_FIXTURES: Fixture[] = [
   'overview',
   'provenance',
   'deleted',
   'inspector-x12',
-  'inspector-copybook',
 ];
 
-/** The two format inspectors, which the ticket's first acceptance criterion is about. */
-const INSPECTORS: Fixture[] = ['inspector-x12', 'inspector-copybook'];
+/** The format inspector, which the ticket's first acceptance criterion is about. */
+const INSPECTORS: Fixture[] = ['inspector-x12'];
 
 /**
  * One rendered surface, as the jsdom suite wrote it.
@@ -297,7 +296,7 @@ test.describe('both inspectors render their hierarchies without horizontal page 
     page,
   }) => {
     await page.setViewportSize({ width: 900, height: 900 });
-    await mount(page, 'inspector-copybook');
+    await mount(page, 'inspector-x12');
     const scrollers = await page.evaluate(() =>
       Array.from(document.querySelectorAll('table')).filter((table) => {
         const box = table.closest('[class*="overflow"]') as HTMLElement | null;

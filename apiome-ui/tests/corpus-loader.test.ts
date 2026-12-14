@@ -77,11 +77,11 @@ describe('corpus manifest loader', () => {
   });
 
   it('filters by feature tag', () => {
-    const entries = loadCorpus({ feature: 'occurs-depending-on' });
+    const entries = loadCorpus({ feature: 'per-skill-modes' });
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) {
-      expect(entry.features).toContain('occurs-depending-on');
-      expect(entry.format).toBe('cobolcopybook');
+      expect(entry.features).toContain('per-skill-modes');
+      expect(entry.format).toBe('a2a');
     }
   });
 

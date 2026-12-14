@@ -38,7 +38,6 @@
     "/v1/graph/{tenant_slug}/entities/{kind}/{entity}/dependencies": "single-resource",
     "/v1/identity/{tenant_slug}/projects/{project_id}/related": "bounded-by-parent",
     "/v1/identity/{tenant_slug}/projects/{project_id}/suggestions": "capped-in-sql",
-    "/v1/identity/{tenant_slug}/projects/{project_id}/zosconnect-binding": "single-resource",
     "/v1/import/format-capabilities": "fixed-catalog",
     "/v1/import/sources": "fixed-catalog",
     "/v1/lint/external-adapters": "fixed-catalog",
