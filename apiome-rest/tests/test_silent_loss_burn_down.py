@@ -5,7 +5,7 @@ Pins, on small hand-built models, every fix that emptied ``tests/export_conforma
 * the shared verdicts of a cross-format export (:mod:`app.conversion_verdicts`) — paradigm change,
   re-key, source-format metadata, document envelope, agents;
 * the rule packs that now name those losses (OpenAPI, AsyncAPI, CloudEvents, GraphQL, JTD, CDDL,
-  XML-RPC, Protobuf / Connect RPC, ONC RPC, WIT, Avro, Kafka Connect);
+  XML-RPC, Protobuf / Connect RPC, ONC RPC, WIT, Avro);
 * the emitter bugs behind the rest: GraphQL left out every type no root field reaches, ONC RPC left
   out every record of another format and numbered every procedure 1, OpenAPI wrote a required
   request body as an optional one, and Azure API Management wrote the policy's backend into the
@@ -533,7 +533,7 @@ def test_oncrpc_files_a_program_less_document_under_the_default_namespace():
 
 
 # ---------------------------------------------------------------------------
-# WIT, Avro, Kafka Connect
+# WIT, Avro
 # ---------------------------------------------------------------------------
 def test_wit_states_the_writers_document_losses_at_the_root():
     report = _report(_api(_record("UserAddress"), title="Users"), "wit")
@@ -547,10 +547,10 @@ def test_wit_reports_nothing_for_a_source_it_refuses():
     assert not _items(_report(_api(paradigm=ApiParadigm.RPC, fmt="wit"), "wit"), "")
 
 
-@pytest.mark.parametrize("target", ["avro", "kafka-connect"])
+@pytest.mark.parametrize("target", ["avro"])
 def test_a_named_schema_target_reports_the_qualified_name_and_the_envelope(target):
     api = _api(
-        _record("orders"), fmt="odcs", version="2.3.0",
+        _record("orders"), fmt="jsonschema", version="2.3.0",
         identity=ApiIdentity(name="orders", id="0f6d", namespace="commerce"),
     )
     report = _report(api, target)
@@ -559,7 +559,7 @@ def test_a_named_schema_target_reports_the_qualified_name_and_the_envelope(targe
     assert "identifier '0f6d'" in root and "version '2.3.0'" in root
 
 
-@pytest.mark.parametrize(("target", "fmt"), [("avro", "avro"), ("kafka-connect", "kafka-connect")])
+@pytest.mark.parametrize(("target", "fmt"), [("avro", "avro")])
 def test_a_named_schema_target_says_nothing_of_its_own_envelope(target, fmt):
     api = _api(
         _record("commerce.orders", namespace="commerce"), fmt=fmt, version="1",

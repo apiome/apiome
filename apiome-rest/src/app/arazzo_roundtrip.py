@@ -31,7 +31,9 @@ Pure Python.
 
 from __future__ import annotations
 
+import datetime
 import json
+from collections.abc import Mapping
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -47,8 +49,29 @@ from .emitter import EmitOptions, EmitResult, Loss
 from .fidelity_engine import compute_lossiness_for_emitter
 from .import_ingestion import IngestionError, parse_document
 from .import_source import CanonicalDiff, CanonicalDiffEntry, ImportSourceError, canonical_diff
-from .odcs_schema import json_projection
 from .roundtrip_matrix import reconcile
+
+
+def _json_projection(value: Any) -> Any:
+    """Return ``value`` as its JSON serialization would spell it.
+
+    YAML's core schema types an unquoted ``2026-01-15`` as a date; the JSON Schema describes the
+    *JSON* document, where it is a string. Only date and time scalars are rewritten.
+
+    Args:
+        value: Any loaded document fragment.
+
+    Returns:
+        The same structure with date/time scalars rendered as ISO-8601 strings and tuples widened
+        to lists. Every other value is returned unchanged.
+    """
+    if isinstance(value, Mapping):
+        return {key: _json_projection(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_projection(item) for item in value]
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return value.isoformat()
+    return value
 
 __all__ = [
     "ARAZZO_SCHEMA_RELEASES",
@@ -192,7 +215,7 @@ def arazzo_schema_violations(document: Any) -> List[Tuple[str, str]]:
     if line not in _SCHEMA_PATHS:
         return [("/arazzo", f"No Arazzo schema is vendored for version {line}.")]
     errors = sorted(
-        _validator(line).iter_errors(json_projection(document)),
+        _validator(line).iter_errors(_json_projection(document)),
         key=lambda e: [str(p) for p in e.absolute_path],
     )
     return [("".join(f"/{part}" for part in error.absolute_path), error.message) for error in errors]

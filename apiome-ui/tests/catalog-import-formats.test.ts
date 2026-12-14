@@ -190,9 +190,27 @@ describe('catalog-import-formats', () => {
     expect(catalogAdapterForFormat('zosconnect')?.sourceKind).toBe('zosconnect');
   });
 
+  test('maps none of the removed data-platform formats (#8016)', () => {
+    for (const format of [
+      'kafka-connect', 'kafkaconnect', 'connect-schema', 'debezium',
+      'dbt', 'dbt-core', 'dbt-manifest', 'schema.yml',
+      'odcs', 'datacontract', 'data-contract', 'bitol',
+      'iceberg',
+      'arrow', 'arrow-ipc', 'flight', 'arrow-flight', 'feather',
+      'sql-ddl', 'sql', 'ddl', 'postgres', 'mysql', 'sqlserver', 'oracle',
+    ]) {
+      expect(catalogAdapterForFormat(format)).toBeNull();
+      expect(paradigmForFormat(format)).toBeNull();
+      expect(isCatalogStorableFormat(format)).toBe(false);
+    }
+    // Avro and Thrift stay: they describe API payloads and services.
+    expect(catalogAdapterForFormat('avro')?.sourceKind).toBe('avro');
+    expect(catalogAdapterForFormat('thrift')?.sourceKind).toBe('thrift');
+  });
+
   test('exposes the distinct storable sources (deduped by source_kind)', () => {
     const kinds = CATALOG_STORABLE_SOURCES.map((s) => s.sourceKind).sort();
-    expect(kinds).toEqual(['a2a', 'acp', 'agents-manifest', 'apiblueprint', 'arazzo', 'arrow', 'asn1', 'asyncapi', 'avro', 'bruno', 'capnproto', 'cddl', 'cloudevents', 'connectrpc', 'corbaidl', 'cue', 'dbt', 'dhall', 'dicom', 'discovery', 'dtd', 'edifact', 'edix12', 'fhir', 'fix', 'fix-orchestra', 'flatbuffers', 'gateway-api', 'graphql', 'grpc', 'har', 'hl7v2', 'hl7v3', 'hoppscotch', 'http-file', 'idoc', 'insomnia', 'iso20022', 'iso8583', 'json-schema', 'jsonld', 'jtd', 'k8s-crd', 'kafka-connect', 'kong', 'llm-tools', 'lwm2m', 'matter', 'mcp', 'nacha', 'ncpdp', 'odata', 'odcs', 'oncrpc', 'opcua-nodeset', 'openrpc', 'owl', 'pkl', 'postman', 'pydantic', 'raml', 'relaxng', 'ros2', 'shacl', 'smithy', 'soapui', 'sparkplug', 'sql-ddl', 'swift-mt', 'thrift', 'thunder-client', 'tradacoms', 'trpc', 'typescript-types', 'typespec', 'wadl', 'wit', 'wsdl', 'xmlrpc', 'xregistry', 'xsd', 'zod', 'zosconnect']);
+    expect(kinds).toEqual(['a2a', 'acp', 'agents-manifest', 'apiblueprint', 'arazzo', 'asn1', 'asyncapi', 'avro', 'bruno', 'capnproto', 'cddl', 'cloudevents', 'connectrpc', 'corbaidl', 'cue', 'dhall', 'dicom', 'discovery', 'dtd', 'edifact', 'edix12', 'fhir', 'fix', 'fix-orchestra', 'flatbuffers', 'gateway-api', 'graphql', 'grpc', 'har', 'hl7v2', 'hl7v3', 'hoppscotch', 'http-file', 'idoc', 'insomnia', 'iso20022', 'iso8583', 'json-schema', 'jsonld', 'jtd', 'k8s-crd', 'kong', 'llm-tools', 'lwm2m', 'matter', 'mcp', 'nacha', 'ncpdp', 'odata', 'oncrpc', 'opcua-nodeset', 'openrpc', 'owl', 'pkl', 'postman', 'pydantic', 'raml', 'relaxng', 'ros2', 'shacl', 'smithy', 'soapui', 'sparkplug', 'swift-mt', 'thrift', 'thunder-client', 'tradacoms', 'trpc', 'typescript-types', 'typespec', 'wadl', 'wit', 'wsdl', 'xmlrpc', 'xregistry', 'xsd', 'zod', 'zosconnect']);
   });
 
   test('routes adapter-backed formats to catalog', () => {

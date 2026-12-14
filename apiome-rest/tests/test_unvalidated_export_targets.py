@@ -3,7 +3,7 @@
 At the RC7 audit 14 export targets had no emitted-artifact validator, and the report called that
 "not applicable", which reads as a pass. Nine gained one in RC7 (wsdl, xsd, raml, smithy,
 apiblueprint, thrift, postman, openrpc, flatbuffers) and wadl in MFX-29.3; this ticket adds the
-rest — ``connectrpc``, ``cloudevents``, ``xmlrpc``, ``kafka-connect`` — plus the two agent targets
+rest — ``connectrpc``, ``cloudevents``, ``xmlrpc`` — plus the two agent targets
 that had none either (``a2a``, ``mcp``). Proven here:
 
 * **the ratchet** — every registered emit target except the internal ``sample-noop`` has a
@@ -100,7 +100,7 @@ def test_every_user_facing_emit_target_has_a_validator() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("target", ["cloudevents", "xmlrpc", "kafka-connect", "a2a", "mcp"])
+@pytest.mark.parametrize("target", ["cloudevents", "xmlrpc", "a2a", "mcp"])
 async def test_a_real_emit_validates(target: str) -> None:
     """A real emit of each pure-Python target is validated and valid."""
     api = _rpc_api()
@@ -345,35 +345,6 @@ async def test_an_agent_skill_name_exports_as_a_valid_xmlrpc_call() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Kafka Connect — the reader is the authority
-# ---------------------------------------------------------------------------
-
-
-async def test_the_gate_rejects_a_connect_schema_the_reader_refuses() -> None:
-    """A Connect schema that does not read back fails the export."""
-    broken = {"type": "struct", "fields": "not-a-list"}
-    validation = await _validate("kafka-connect", _one_file("Widget.json", broken))
-
-    assert validation.failed
-    assert _keywords(validation) == {"kafka-connect.reimport"}
-
-
-async def test_a_connect_schema_with_its_connector_config_validates_together() -> None:
-    """The schemas and ``connector.json`` are imported as one pipeline, as Connect composes them."""
-    schema = {"type": "struct", "name": "Widget", "fields": [{"field": "id", "type": "string"}]}
-    connector = {"name": "widgets", "config": {"connector.class": "io.example.Sink"}}
-    emit_result = EmitResult(
-        files=[
-            EmittedFile(path="connector.json", content=connector),
-            EmittedFile(path="Widget.json", content=schema),
-        ]
-    )
-    validation = await _validate("kafka-connect", emit_result)
-
-    assert validation.valid, validation.errors
-
-
-# ---------------------------------------------------------------------------
 # A2A and MCP — the vendored schemas
 # ---------------------------------------------------------------------------
 
@@ -417,7 +388,7 @@ async def test_a_file_that_is_not_json_is_caught(target: str) -> None:
     assert "json.syntax" in _keywords(validation)
 
 
-@pytest.mark.parametrize("target", ["cloudevents", "xmlrpc", "kafka-connect", "a2a", "mcp"])
+@pytest.mark.parametrize("target", ["cloudevents", "xmlrpc", "a2a", "mcp"])
 async def test_an_empty_bundle_is_rejected(target: str) -> None:
     """A bundle with no file has nothing that could be valid."""
     validation = await _validate(target, EmitResult(files=[]))

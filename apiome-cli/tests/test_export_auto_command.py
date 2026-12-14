@@ -82,6 +82,20 @@ def test_list_and_runs(httpx_mock):
     assert "halted" in runs.output and "severe conversion" in runs.output
 
 
+def test_a_subscription_whose_preset_names_a_removed_format_is_marked_disabled(httpx_mock):
+    """SCP-4 (#8016): the server marks such a subscription ``disabled`` with a ``disabledReason``."""
+    reason = "SQL DDL (`sql-ddl`) is no longer supported."
+    row = {**_ROW, "disabled": True, "disabledReason": reason}
+    httpx_mock.add_response(url=_SUBS, json={"subscriptions": [row]})
+    httpx_mock.add_response(url=f"{_SUBS}/{_SUB}", method="PATCH", json=row)
+    listed = runner.invoke(app, ["export", "auto", "list"])
+    assert listed.exit_code == EXIT_SUCCESS, listed.output
+    assert "Disabled" in listed.output and "yes" in listed.output
+    updated = runner.invoke(app, ["export", "auto", "update", _SUB, "--on"])
+    assert updated.exit_code == EXIT_SUCCESS, updated.output
+    assert f"Disabled: {reason}" in updated.output
+
+
 def test_remove_with_yes(httpx_mock):
     httpx_mock.add_response(url=f"{_SUBS}/{_SUB}", method="DELETE", status_code=204)
     outcome = runner.invoke(app, ["export", "auto", "remove", _SUB, "--yes"])

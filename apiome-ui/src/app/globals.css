@@ -36884,6 +36884,13 @@ tr:focus-within .pub-url__glyph {
   font-size: var(--fs-sm);
 }
 
+/* #8016: why a preset or an auto-export rule that targets a removed format is disabled. */
+.xdlv-disabled-reason {
+  margin: var(--space-1) 0 0;
+  color: var(--warn-fg);
+  font-size: var(--fs-sm);
+}
+
 .xdlv-profile__actions,
 .xdlv-form__actions,
 .xdlv-job__now {

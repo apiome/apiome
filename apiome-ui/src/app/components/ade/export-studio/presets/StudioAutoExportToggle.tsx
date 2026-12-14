@@ -10,7 +10,7 @@ import {
   subscriptionSummary,
   type AutoExportSubscription,
 } from './autoExportApi';
-import type { ExportPreset } from './exportPresetsModel';
+import { disabledReasonOf, type ExportPreset } from './exportPresetsModel';
 
 /** Props for {@link StudioAutoExportToggle}. */
 export interface StudioAutoExportToggleProps {
@@ -32,6 +32,9 @@ export interface StudioAutoExportToggleProps {
  * in play, one checkbox subscribes this project to it (halting delivery at critical loss, loss not
  * pre-approved) or removes the subscription; the halt rule, the runs and the other projects stay on the
  * **Presets** tab. Without a preset in play it says to save the selection as a preset first.
+ *
+ * When the preset or its rule is disabled — it targets a format Apiome no longer supports (#8016) —
+ * the reason is shown and the checkbox cannot be ticked; an existing rule can still be unticked.
  *
  * @param props See {@link StudioAutoExportToggleProps}.
  * @returns The toggle.
@@ -74,6 +77,11 @@ export function StudioAutoExportToggle({ projectId, preset, presetsHref }: Studi
 
   const current = loaded?.key === scopeKey ? loaded : null;
   const sub = current?.sub ?? null;
+  // #8016: a preset (or its rule) that targets a removed format cannot be switched on; an existing
+  // rule can still be switched off.
+  const disabledReason = disabledReasonOf(sub) ?? disabledReasonOf(preset);
+  const cannotTurnOn = disabledReason !== null && sub === null;
+  const reasonId = 'studio-auto-export-disabled';
 
   const toggle = async (on: boolean) => {
     setBusy(true);
@@ -103,7 +111,8 @@ export function StudioAutoExportToggle({ projectId, preset, presetsHref }: Studi
           type="checkbox"
           data-testid="studio-auto-export-toggle"
           checked={sub !== null}
-          disabled={current === null || busy}
+          disabled={current === null || busy || cannotTurnOn}
+          aria-describedby={disabledReason ? reasonId : undefined}
           onChange={(event) => void toggle(event.target.checked)}
         />
         <span className="xdlv-choice__name">
@@ -113,6 +122,11 @@ export function StudioAutoExportToggle({ projectId, preset, presetsHref }: Studi
           {sub ? subscriptionSummary(sub) : 'Halts delivery at critical loss'}
         </span>
       </label>
+      {disabledReason ? (
+        <p id={reasonId} className="xdlv-disabled-reason" data-testid="studio-auto-export-disabled-reason">
+          {disabledReason}
+        </p>
+      ) : null}
       {error ? (
         <p className="xdlv-job__error" role="alert">
           {error}

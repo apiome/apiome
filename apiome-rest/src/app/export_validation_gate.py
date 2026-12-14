@@ -67,7 +67,6 @@ TOOL_BY_TARGET: Dict[str, str] = {
     "connectrpc": "buf build",
     "cloudevents": "CloudEvents 1.0 rules + CloudEvents import",
     "xmlrpc": "xmlrpc.client + XML-RPC import",
-    "kafka-connect": "Kafka Connect import",
     "a2a": "A2A AgentCard schema + A2A import",
     "mcp": "MCP Tool schema + MCP import",
 }

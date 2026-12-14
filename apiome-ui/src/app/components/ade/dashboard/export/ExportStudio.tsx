@@ -112,6 +112,7 @@ import { registryFormatFor, type RegistryPushSource } from '../../export-studio/
 import { ExportPresetPicker, SavePresetForm } from '../../export-studio/presets/ExportPresetControls';
 import {
   applyPresetToStudio,
+  disabledPresetNotice,
   selectionSignature,
   type ExportPreset,
   type PresetInPlay,
@@ -695,6 +696,12 @@ export function ExportStudio({
    */
   const applyPreset = useCallback(
     (preset: ExportPreset) => {
+      // #8016: a preset that targets a removed format is never applied; the notice says why.
+      const refused = disabledPresetNotice(preset);
+      if (refused) {
+        setPresetNotice(refused);
+        return;
+      }
       const applied = applyPresetToStudio(preset, cards);
       clearActiveJob();
       let appliedTargets: PresetTarget[] = [];

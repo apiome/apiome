@@ -69,6 +69,22 @@ notification that names the preset, the version and the reason, and links to the
 An export that fails outright (the source can't be loaded, the preset's options no longer validate, or the
 server restarted mid-export) is **Failed**, and the same people are notified.
 
+## Rules that target a removed format {#rules-that-target-a-removed-format}
+
+An auto-export rule whose preset targets a format Apiome no longer supports (Kafka Connect, ODCS,
+Apache Iceberg, Apache Arrow or SQL DDL) is **disabled**. It is not left to fail on the next publish:
+
+- The panel marks the rule **Disabled** and shows the reason, which names the format.
+- A publish starts no export for it, whether the rule is turned on or off.
+- `apiome export auto list` shows `yes` in its **Disabled** column, and the API returns
+  `"disabled": true` and a `disabledReason` on the subscription.
+- A disabled preset cannot be subscribed to a project: the request is refused with the same reason.
+- A run that was already waiting when the format was removed is **Failed** with the `FORMAT_REMOVED`
+  code, and no export job starts.
+
+[Edit the preset](./export-presets.mdx#presets-that-target-a-removed-format) to remove the target and
+the rule runs again on the next publish. Or **click "Remove"** to delete the rule.
+
 ## Use it from the CLI
 
 ```bash

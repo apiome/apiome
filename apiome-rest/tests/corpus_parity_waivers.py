@@ -33,9 +33,6 @@ KNOWN_PARITY_WAIVERS: Dict[Tuple[str, str], str] = {}
 #: Such a destination can never be covered by the *import* corpus, so it is exempt from parity —
 #: but only once somebody has said so.
 KNOWN_EXPORT_ONLY_DESTINATIONS: Dict[str, str] = {
-    "iceberg": "MFX-36.3 (#4319): an Iceberg schema lives in a table's metadata in a catalog, not in a document "
-    "anyone uploads; Apiome writes it for a lake table and reads it back with nothing. pyiceberg parses every "
-    "export in the gate instead.",
     "x12-guide": "MFX-24.1 (#4145): an X12 implementation guide (JSON guide, segment CSV, Markdown) documents a "
     "transaction set for trading partners; it is not an interchange, and the X12 adapter (`edix12`) reads "
     "interchanges. The emitted guide is checked by `x12_guide_validation` in the gate instead.",

@@ -37,6 +37,7 @@ from .export_auto_worker import release_halted_run
 from .export_git_delivery_routes import _check_tenant
 from .keyset_pagination import MAX_REVISION_PAGE_LIMIT, cursor_query, limit_query
 from .permissions import Action, Resource, enforce_permission
+from .removed_formats import disabled_reason_for_targets
 from .sdk_publish_routes import tenant_id_of, write_audit
 from .tenant_config_list_orders import EXPORT_AUTO_SUBSCRIPTIONS_ORDER
 
@@ -50,7 +51,13 @@ _NOT_FOUND = "Auto-export subscription not found"
 
 
 class AutoExportSubscriptionModel(BaseModel):
-    """An export preset subscribed to a project's publishes."""
+    """An export preset subscribed to a project's publishes.
+
+    Attributes:
+        disabled: True when the preset targets a format Apiome removed (SCP-4, #8016). A disabled
+            rule queues nothing on publish, whatever ``active`` says.
+        disabled_reason: Why, naming each removed format; null when the rule can run.
+    """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -65,6 +72,14 @@ class AutoExportSubscriptionModel(BaseModel):
     created_at: Optional[datetime] = Field(default=None, serialization_alias="createdAt")
     updated_at: Optional[datetime] = Field(default=None, serialization_alias="updatedAt")
     created_by: Optional[str] = Field(default=None, serialization_alias="createdBy")
+    disabled: bool = Field(
+        default=False,
+        description="True when the preset targets a format Apiome no longer supports: nothing runs on publish.",
+    )
+    disabled_reason: Optional[str] = Field(
+        default=None, serialization_alias="disabledReason",
+        description="Why the rule is disabled, naming each removed format; null when it can run.",
+    )
 
 
 class AutoExportSubscriptionListResponse(BaseModel):
@@ -122,8 +137,10 @@ class AutoExportRunListResponse(BaseModel):
 
 
 def subscription_model(row: Dict[str, Any]) -> AutoExportSubscriptionModel:
-    """Project a stored subscription onto the wire model."""
+    """Project a stored subscription onto the wire model (disabled when its preset targets a removed format)."""
+    reason = disabled_reason_for_targets(row.get("preset_targets"))
     return AutoExportSubscriptionModel(
+        disabled=reason is not None, disabled_reason=reason,
         id=str(row["id"]), project_id=str(row["project_id"]), project_name=row.get("project_name"),
         preset_id=str(row["preset_id"]), preset_name=row.get("preset_name"), halt_at=str(row["halt_at"]),
         approve_loss=bool(row.get("approve_loss")), active=bool(row.get("active")), created_at=row.get("created_at"),
@@ -207,6 +224,10 @@ async def create_auto_export(
         errors.append(f"projectId: no project {body.project_id!r} exists in this workspace")
     if not preset:
         errors.append(f"preset: no export preset {body.preset!r} exists in this workspace")
+    else:
+        reason = disabled_reason_for_targets(preset.get("targets"))
+        if reason is not None:
+            errors.append(f"preset: export preset {preset.get('name')!r} cannot run on publish. {reason}")
     if errors:
         raise HTTPException(status_code=400, detail={"code": "export-auto-invalid", "errors": errors})
     try:

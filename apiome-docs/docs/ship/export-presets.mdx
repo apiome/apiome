@@ -92,6 +92,23 @@ profiles and the CLI command that runs it.
 
 Members without `projects:edit` see the presets read-only.
 
+### Presets that target a removed format {#presets-that-target-a-removed-format}
+
+Apiome no longer exports the data-platform formats: Kafka Connect, ODCS, Apache Iceberg, Apache Arrow and
+SQL DDL (see [Data-platform formats are no longer supported](/release-notes/data-platform-formats-removed)).
+A preset saved with one of them as a target is **disabled**:
+
+- The **Presets** tab marks it **Disabled** and shows the reason, which names the format, for example
+  *"Disabled: it exports to SQL DDL (`sql-ddl`), which is no longer supported."*
+- It cannot be applied in Export studio or the Export dialog, and it cannot be set to run on publish.
+- `apiome export presets list` shows `disabled` in its **Status** column, and `apiome export presets show`
+  prints the reason.
+- The API returns `"disabled": true` and a `disabledReason` on the preset. An export job that names the
+  preset is refused with HTTP 422 and the `FORMAT_REMOVED` code before anything runs.
+
+To use the preset again, **click "Edit"**, remove the target of the removed format and **click "Save
+changes"**. Or **click "Delete"**. A new preset cannot name a removed format.
+
 ## Use presets from the CLI
 
 ```bash

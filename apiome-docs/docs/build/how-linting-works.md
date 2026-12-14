@@ -6,7 +6,7 @@ tags: [lint, quality]
 ---
 
 Every API Apiome holds is linted the same way, whatever format it came in: OpenAPI, AsyncAPI,
-GraphQL, Protobuf, Avro, RAML, Smithy, a data contract or an agent card. Apiome reads each one
+GraphQL, Protobuf, Avro, RAML, Smithy or an agent card. Apiome reads each one
 into a common model, runs **rule packs** over it, and rolls the findings up into a **score out of
 100**, an **A–F grade** and a **fingerprint**. Because one engine does this for every format,
 a GraphQL schema and an OpenAPI document are graded on the same scale and shown in the same places.
@@ -30,7 +30,6 @@ Which packs run depends on the item:
 | `examples` | Every item that kept its source document. Each example must satisfy the schema beside it |
 | `provenance` | Every item where Apiome inferred part of the API rather than reading it from a declaration |
 | A **format pack** | Items in that format: `openapi`, `asyncapi`, `graphql`, `protobuf`, `avro`, `raml`, `smithy`, `typespec`, `thrift`, `odata`, `openrpc`, `apiblueprint`, `arazzo`, `fhir`, `k8s-crd`, `wsi` (WSDL), `a2a`, `acp`, `agents-manifest`, `llm-tools` and others |
-| A **family pack** | Every item of a family, whatever its format. `data-contract` runs for ODCS contracts and dbt projects alike |
 
 A style guide can change a rule's severity or turn a pack off; see
 [Style guides govern every lint run](./lint-and-quality.md#style-guides-govern-every-lint-run).

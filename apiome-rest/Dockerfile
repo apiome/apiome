@@ -50,9 +50,6 @@ ARG SMITHY_VERSION=1.53.0
 ARG DRAFTER_VERSION=4.0.0
 ARG AMF_VERSION=5.7.1
 ARG FHIR_VALIDATOR_VERSION=6.10.4
-# Liquibase CLI (MFX-35.3, #4313) — optional: `validate` checks an emitted formatted-SQL changelog.
-# 4.33.0 is the last Apache-2.0 release (Liquibase 5 changed its license).
-ARG LIQUIBASE_VERSION=4.33.0
 # jing (MFX-22.3) — RELAX NG validator jar from Maven Central, with the two libraries it loads.
 ARG JING_VERSION=20220510
 ARG ISORELAX_VERSION=20030108
@@ -227,28 +224,6 @@ RUN mkdir -p ${TOOLS_PREFIX}/share/fhir \
     && rm /tmp/fhir-warmup.json \
     && chmod -R a+rwX ${TOOLS_PREFIX}/share/fhir
 
-# Liquibase (MFX-35.3, #4313) — the official CLI tarball, unpacked under the tools prefix behind a
-# `liquibase` wrapper (it runs on the JRE above). The commercial extensions and the JDBC drivers an offline
-# `validate` never loads (~330 MB of the tarball) are removed. It checks an emitted formatted-SQL changelog with
-# `validate` against an offline database (app.liquibase_validation); the smoke test validates a
-# one-changeset changelog the same way. Analytics and the banner are off for every run.
-RUN mkdir -p ${TOOLS_PREFIX}/lib/liquibase \
-    && curl -fsSL "https://github.com/liquibase/liquibase/releases/download/v${LIQUIBASE_VERSION}/liquibase-${LIQUIBASE_VERSION}.tar.gz" \
-      | tar -xz -C ${TOOLS_PREFIX}/lib/liquibase \
-    && rm -rf ${TOOLS_PREFIX}/lib/liquibase/internal/extensions/* ${TOOLS_PREFIX}/lib/liquibase/examples \
-      ${TOOLS_PREFIX}/lib/liquibase/internal/lib/snowflake-jdbc.jar ${TOOLS_PREFIX}/lib/liquibase/internal/lib/sqlite-jdbc.jar \
-      ${TOOLS_PREFIX}/lib/liquibase/internal/lib/jcc.jar ${TOOLS_PREFIX}/lib/liquibase/internal/lib/ojdbc8.jar \
-      ${TOOLS_PREFIX}/lib/liquibase/internal/lib/mssql-jdbc.jar ${TOOLS_PREFIX}/lib/liquibase/internal/lib/jaybird.jar \
-    && printf '#!/bin/sh\nexport LIQUIBASE_ANALYTICS_ENABLED=false LIQUIBASE_SHOW_BANNER=false\nexec %s/lib/liquibase/liquibase "$@"\n' "${TOOLS_PREFIX}" \
-      > ${TOOLS_PREFIX}/bin/liquibase \
-    && chmod +x ${TOOLS_PREFIX}/bin/liquibase \
-    && mkdir -p /tmp/lb-smoke \
-    && printf -- '--liquibase formatted sql\n\n--changeset smoke:1\nCREATE TABLE smoke (id INTEGER);\n' \
-      > /tmp/lb-smoke/smoke.changelog.sql \
-    && (cd /tmp/lb-smoke && HOME=/tmp/lb-smoke ${TOOLS_PREFIX}/bin/liquibase --changelog-file=smoke.changelog.sql \
-      --url=offline:postgresql --search-path=/tmp/lb-smoke validate) \
-    && rm -rf /tmp/lb-smoke
-
 # jing (MFX-22.3, #4134) — the relaxng/jing-trang validator, from Maven Central, behind a `jing` wrapper
 # (com.thaiopensource.relaxng.util.Driver; `-c` reads the compact syntax). Given a grammar and no
 # instance it checks the grammar itself (app.relaxng_jing). isorelax and Xerces are the libraries jing
@@ -271,7 +246,7 @@ RUN curl -fsSL "https://repo1.maven.org/maven2/org/relaxng/jing/${JING_VERSION}/
 
 # The toolchain manifest (FMT-1.3, #5414): the exact pins of every HARD Node dependency. It is
 # copied in first so the `npm install` below installs its `dependencies` (currently
-# `@asyncapi/parser`, `typescript`, `zod`, `@trpc/server`, `@dbml/core` and `prisma`) alongside the
+# `@asyncapi/parser`, `typescript`, `zod` and `@trpc/server`) alongside the
 # optional CLIs.
 # Vendoring them this way is what makes AsyncAPI, TypeScript types and Zod formats the image
 # cannot ship without: the build smoke-tests all three a few lines down, and
@@ -279,9 +254,8 @@ RUN curl -fsSL "https://repo1.maven.org/maven2/org/relaxng/jing/${JING_VERSION}/
 COPY apiome-rest/toolchain/package.json ${TOOLS_PREFIX}/lib/node/package.json
 
 # Install and smoke-test the toolchain with the node (and npm) the runtime stage ships, copied from
-# uideps: the image runs these tools on that node, and `prisma` (a hard dependency since MFX-35.2)
-# refuses to install on an old Node (its preinstall checks the version). The links mirror the
-# official node image's layout.
+# uideps: the image runs these tools on that node. The links mirror the official node image's
+# layout.
 COPY --from=uideps /usr/local/bin/node /usr/local/bin/node
 COPY --from=uideps /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
@@ -323,24 +297,16 @@ COPY apiome-rest/toolchain/typescript-types-extract.mjs ${TOOLS_PREFIX}/lib/node
 # Zod schema extractor (FMT-8.2, #5463): evaluates user modules, so it re-executes itself under
 # Node's permission model with read access to this directory only (see the script's header).
 COPY apiome-rest/toolchain/zod-extract.mjs ${TOOLS_PREFIX}/lib/node/zod-extract.mjs
-# DBML and Prisma validators (MFX-35.2, #4312): check the SQL DDL export's DBML and Prisma outputs
-# with the manifest's `@dbml/core` and `prisma`, resolved from the node_modules beside them.
-COPY apiome-rest/toolchain/dbml-validate.mjs ${TOOLS_PREFIX}/lib/node/dbml-validate.mjs
-COPY apiome-rest/toolchain/prisma-validate.mjs ${TOOLS_PREFIX}/lib/node/prisma-validate.mjs
 RUN printf '#!/bin/sh\nexec node %s/lib/node/asyncapi-parse.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/asyncapi-parser \
     && printf '#!/bin/sh\nexec node %s/lib/node/typescript-types-extract.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/typescript-types-extract \
     && printf '#!/bin/sh\nexec node %s/lib/node/zod-extract.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/zod-extract \
     && printf '#!/bin/sh\nexec node %s/lib/node/asyncapi-diff.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/asyncapi-diff \
     && printf '#!/bin/sh\nexec node %s/lib/node/graphql-inspector-diff.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/graphql-inspector-diff \
-    && printf '#!/bin/sh\nexec node %s/lib/node/dbml-validate.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/dbml-validate \
-    && printf '#!/bin/sh\nexec node %s/lib/node/prisma-validate.mjs "$@"\n' "${TOOLS_PREFIX}" > ${TOOLS_PREFIX}/bin/prisma-validate \
     && chmod +x ${TOOLS_PREFIX}/bin/asyncapi-parser ${TOOLS_PREFIX}/lib/node/asyncapi-parse.mjs \
        ${TOOLS_PREFIX}/bin/typescript-types-extract ${TOOLS_PREFIX}/lib/node/typescript-types-extract.mjs \
        ${TOOLS_PREFIX}/bin/zod-extract ${TOOLS_PREFIX}/lib/node/zod-extract.mjs \
        ${TOOLS_PREFIX}/bin/asyncapi-diff ${TOOLS_PREFIX}/lib/node/asyncapi-diff.mjs \
-       ${TOOLS_PREFIX}/bin/graphql-inspector-diff ${TOOLS_PREFIX}/lib/node/graphql-inspector-diff.mjs \
-       ${TOOLS_PREFIX}/bin/dbml-validate ${TOOLS_PREFIX}/lib/node/dbml-validate.mjs \
-       ${TOOLS_PREFIX}/bin/prisma-validate ${TOOLS_PREFIX}/lib/node/prisma-validate.mjs
+       ${TOOLS_PREFIX}/bin/graphql-inspector-diff ${TOOLS_PREFIX}/lib/node/graphql-inspector-diff.mjs
 
 # Hard-dependency smoke test (FMT-1.3, #5414). The AsyncAPI, TypeScript-types and Zod adapters
 # have no fallback reader, so a broken or missing `asyncapi-parser`, `typescript-types-extract`
@@ -366,16 +332,7 @@ RUN ${TOOLS_PREFIX}/bin/asyncapi-parser --version \
     && echo '{"files":{"r.ts":"import { initTRPC } from \"@trpc/server\"; import { z } from \"zod\"; const t = initTRPC.create(); export const appRouter = t.router({ ping: t.procedure.input(z.string()).query(() => 1) });"},"root":"r.ts","routers":true}' \
        | ${TOOLS_PREFIX}/bin/zod-extract > /tmp/trpc-smoke.json \
     && grep -q '"path":"ping"' /tmp/trpc-smoke.json \
-    && rm -f /tmp/zod-smoke.json /tmp/trpc-smoke.json \
-    && ${TOOLS_PREFIX}/bin/dbml-validate --version \
-    && printf 'Table smoke {\n  id int [pk]\n}\n' \
-       | ${TOOLS_PREFIX}/bin/dbml-validate > /tmp/dbml-smoke.json \
-    && grep -q '"ok":true' /tmp/dbml-smoke.json \
-    && ${TOOLS_PREFIX}/bin/prisma-validate --version \
-    && printf 'datasource db {\n  provider = "postgresql"\n}\nmodel Smoke {\n  id Int @id\n}\n' \
-       | ${TOOLS_PREFIX}/bin/prisma-validate > /tmp/prisma-smoke.json \
-    && grep -q '"ok":true' /tmp/prisma-smoke.json \
-    && rm -f /tmp/dbml-smoke.json /tmp/prisma-smoke.json
+    && rm -f /tmp/zod-smoke.json /tmp/trpc-smoke.json
 
 # Typed configuration smoke test (FMT-8.5, #5466): each evaluator runs and evaluates a one-line
 # schema, so a broken download fails the build instead of the first CUE, Pkl or Dhall import.

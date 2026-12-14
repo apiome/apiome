@@ -77,12 +77,6 @@ def test_an_http_target_refuses_a_source_without_http_operations(target):
     assert entry.descriptor.available is False and "HTTP operation" in entry.descriptor.unavailable_reason
 
 
-@pytest.mark.parametrize(("target", "phrase"), [("odcs", "record type"), ("kafka-connect", "record type")])
-def test_a_data_contract_target_refuses_a_source_without_record_types(target, phrase):
-    with pytest.raises(ExportError, match=phrase):
-        emit_canonical(NO_RECORDS, target)
-
-
 def test_the_llm_tool_array_needs_an_operation_or_a_record():
     assert source_requirement_reason("callable", NO_RECORDS, "LLM tools") is not None
     assert source_requirement_reason("callable", TYPES_ONLY, "LLM tools") is None
@@ -221,22 +215,3 @@ def test_asn1_renders_aliases_and_scalars():
     )
     text = emit_canonical(api, "asn1").files[0].content
     assert "Id ::= UTF8String" in text and "Ids ::= SEQUENCE OF UTF8String" in text
-
-
-def test_kafka_connect_handles_empty_and_repeated_members():
-    api = _api(
-        _record("Holder", _field("Holder", "inner", "Empty"), _field("Holder", "v"), _field("Holder", "v")),
-        _record("Empty"),
-    )
-    result = emit_canonical(api, "kafka-connect")
-    holder = next(f.content for f in result.files if "Holder" in f.path)
-    names = [f["field"] for f in holder["fields"]]
-    assert names == ["inner", "v", "v_2"] or sorted(names) == ["inner", "v", "v_2"]
-    inner = next(f for f in holder["fields"] if f["field"] == "inner")
-    assert inner["type"] in ("bytes", ["null", "bytes"]) or inner.get("type") == "bytes"
-    assert {"duplicate-field", "empty-struct"} <= set(_losses(result))
-
-
-def test_kafka_connect_refuses_when_every_record_is_empty():
-    with pytest.raises(ExportError, match="at least one field"):
-        emit_canonical(_api(_record("A"), _record("B")), "kafka-connect")

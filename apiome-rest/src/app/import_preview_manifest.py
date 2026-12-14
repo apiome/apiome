@@ -114,13 +114,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import __version__
-from .arrow_normalizer import ARROW_EXTRAS_KEY
 from .breaking_change import classify_models, get_breaking_change_classifier
 from .canonical_model import CanonicalApi
 from .cddl_normalizer import CDDL_EXTRAS_KEY
 from .cue_parser import CUE_FORMAT
 from .cue_parser import PARTIAL_LIMITS as CUE_PARTIAL_LIMITS
-from .dbt_normalizer import DBT_EXTRAS_KEY
 from .dhall_parser import DHALL_FORMAT
 from .dhall_parser import PARTIAL_LIMITS as DHALL_PARTIAL_LIMITS
 from .dtd_normalizer import DTD_EXTRAS_KEY
@@ -165,13 +163,11 @@ from .inference_provenance import (
 )
 from .jsonld_normalizer import JSONLD_EXTRAS_KEY
 from .jsonld_normalizer import PARTIAL_LIMITS as JSONLD_PARTIAL_LIMITS
-from .kafka_connect_normalizer import KAFKA_CONNECT_EXTRAS_KEY
 from .lwm2m_normalizer import LWM2M_EXTRAS_KEY
 from .lwm2m_normalizer import PARTIAL_LIMITS as LWM2M_PARTIAL_LIMITS
 from .matter_normalizer import MATTER_EXTRAS_KEY
 from .matter_normalizer import PARTIAL_LIMITS as MATTER_PARTIAL_LIMITS
 from .models import ImportPreflightCounts, ImportPreflightReport, ImportPreflightRequest
-from .odcs_normalizer import ODCS_EXTRAS_KEY
 from .opcua_nodeset_normalizer import OPCUA_EXTRAS_KEY
 from .opcua_nodeset_normalizer import PARTIAL_LIMITS as OPCUA_PARTIAL_LIMITS
 from .owl_normalizer import OWL_EXTRAS_KEY
@@ -194,7 +190,6 @@ from .soapui_normalizer import PARTIAL_LIMITS as SOAPUI_PARTIAL_LIMITS
 from .soapui_normalizer import SOAPUI_EXTRAS_KEY
 from .sparkplug_normalizer import PARTIAL_LIMITS as SPARKPLUG_PARTIAL_LIMITS
 from .sparkplug_normalizer import SPARKPLUG_EXTRAS_KEY
-from .sql_ddl_normalizer import SQL_DDL_EXTRAS_KEY
 from .thunder_client_normalizer import PARTIAL_LIMITS as THUNDER_CLIENT_PARTIAL_LIMITS
 from .thunder_client_normalizer import THUNDER_CLIENT_EXTRAS_KEY
 from .trpc_normalizer import TRPC_EXTRAS_KEY
@@ -277,10 +272,6 @@ PROVENANCE_EXTRA_KEYS = frozenset(SOURCE_LOCATION_EXTRA_KEYS) | frozenset(NATIVE
         # generics and group rules composition resolved). Our own bookkeeping about the
         # read — the grammar's own constructs are the rules it declares.
         CDDL_EXTRAS_KEY,
-        # FMT-4.5: the Arrow projection record (root type, declared limits, the schema
-        # metadata carried through, the Flight envelope). Our own bookkeeping about the
-        # read — the schema's own constructs are the fields it declares.
-        ARROW_EXTRAS_KEY,
         # FMT-8.1: the TypeScript projection record (root module, the module set, the export
         # list, declared limits). Our own bookkeeping about the read — the module's own
         # constructs are the declarations it exports.
@@ -341,11 +332,6 @@ PROVENANCE_EXTRA_KEYS = frozenset(SOURCE_LOCATION_EXTRA_KEYS) | frozenset(NATIVE
         CUE_FORMAT,
         PKL_FORMAT,
         DHALL_FORMAT,
-        # FMT-5.3: the Kafka Connect projection record (root schemas, whether the intake
-        # was enveloped, the source files, the declared limits). Our own bookkeeping about
-        # the read — the schema's own constructs are the structs and fields it declares,
-        # and the ``connect_*`` keys that carry them are deliberately NOT listed here.
-        KAFKA_CONNECT_EXTRAS_KEY,
         # FMT-3.6: derived version/provenance labels, not source constructs — the
         # source's own `info.schema` is still reported (as `postman_schema_url`).
         "swagger_1_2",
@@ -363,27 +349,6 @@ PROVENANCE_EXTRA_KEYS = frozenset(SOURCE_LOCATION_EXTRA_KEYS) | frozenset(NATIVE
         # declared conditions, fault rules, mapped and verbatim unmapped policies). Rendered by
         # ``_apigee_capability_rows``.
         "apigee",
-        # FMT-5.1: the ODCS projection record (declared api version, contract status and
-        # identity, the schema objects, declared limits, the composed file set). Our own
-        # bookkeeping about the read — the contract's *own* governance blocks live under
-        # their own `odcs_*` keys and are deliberately NOT listed here, because they are
-        # source constructs the canonical model does not hold and must read as partial.
-        ODCS_EXTRAS_KEY,
-        # FMT-5.4: the dbt projection record (which of dbt's two descriptions was read, the
-        # declared properties/manifest versions, the resource list, the recorded lineage and
-        # the references that resolved to nothing, declared limits, the composed file set).
-        # Our own bookkeeping about the read — the project's *own* blocks live under their
-        # own `dbt_*` keys, and its data tests under the shared `odcs_quality` key, and
-        # neither is listed here, because they are source constructs the canonical model does
-        # not hold and must read as partial.
-        DBT_EXTRAS_KEY,
-        # FMT-5.6: the SQL DDL projection record (the resolved dialect and how it was
-        # resolved, the relation list, the statement counts, the recorded foreign-key
-        # relationships, declared limits, the composed migrations set). Our own reading of
-        # the script, not a construct the script names — the script's own blocks live under
-        # their own `sql_*` keys and are deliberately NOT listed here, because they are
-        # source constructs the canonical model does not hold and must read as partial.
-        SQL_DDL_EXTRAS_KEY,
         # FMT-3.7: the resolved Protobuf Editions record (per-file edition, syntax and feature
         # set). It is our own resolution of the document, not a construct the document names.
         # Spelled by its owning module rather than repeated as a literal.
@@ -1289,7 +1254,6 @@ def _document_scope_rows(
     ledger.extend(_relaxng_capability_rows(api))
     ledger.extend(_dtd_capability_rows(api))
     ledger.extend(_cddl_capability_rows(api))
-    ledger.extend(_arrow_capability_rows(api))
     ledger.extend(_typescript_capability_rows(api))
     ledger.extend(_zod_capability_rows(api))
     ledger.extend(_trpc_capability_rows(api))
@@ -1307,11 +1271,7 @@ def _document_scope_rows(
     ledger.extend(_device_model_capability_rows(api))
     ledger.extend(_linked_data_capability_rows(api))
     ledger.extend(_typed_config_capability_rows(api))
-    ledger.extend(_odcs_capability_rows(api))
-    ledger.extend(_kafka_connect_capability_rows(api))
     ledger.extend(_protovalidate_capability_rows(api, capability))
-    ledger.extend(_dbt_capability_rows(api))
-    ledger.extend(_sql_ddl_capability_rows(api))
 
     return nodes, edges, ledger
 
@@ -1965,33 +1925,6 @@ def _cddl_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
     )
 
 
-def _arrow_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-4.5 Arrow declared limits as document-scoped ledger rows.
-
-    Arrow constructs the canonical model cannot fully hold — a dictionary encoding, a
-    decimal's precision and scale, an extension type's name, a union's mode and type codes,
-    an interval, a half-precision float, the large-offset/view/run-end-encoded layout
-    variants, a temporal resolution, and a Flight response's endpoints — are stated as
-    ``partially-mapped``: the construct itself is normalized (the dictionary-encoded field
-    keeps its value type, the decimal keeps the `decimal` scalar, the union keeps its
-    variants) and only the part with no canonical analogue is lost. A **capability limit,
-    never a silent omission**, which is what the ticket's "nested, dictionary-encoded and
-    decimal types are modelled or declared limits" criterion asks the registry to carry.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit, or an empty list for a schema that met none.
-    """
-    return _declared_limit_rows(
-        api,
-        extras_key=ARROW_EXTRAS_KEY,
-        location_label="Field(s)",
-        normalized_noun="field",
-    )
-
-
 #: The FMT-8.1 limits whose construct *is* modelled, with only a detail carried in extras —
 #: a tuple's per-position types, an index signature beside named properties, an
 #: intersection's non-object member. Every other TypeScript limit leaves its declaration or
@@ -2364,86 +2297,6 @@ def _typed_config_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
     return _graded_limit_rows(api, format_key=api.format, extras_key=api.format, partial=partial)
 
 
-def _odcs_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-5.1 ODCS declared limits as document-scoped ledger rows.
-
-    A data contract's *governance* half — quality rules, ``team``/``roles`` ownership,
-    ``slaProperties``, ``servers``, ``support``, ``price``, ``tags``,
-    ``customProperties``, ``authoritativeDefinitions`` — plus the per-field declarations
-    the canonical model has no facet for (``physicalType``, ``primaryKey``/``unique``,
-    ``partitioned``, ``classification``, the transform/lineage block) are stated as
-    ``partially-mapped``: every one of them is carried verbatim under the documented
-    ``odcs_*`` extras namespace, on the node that declared it, and only the ability of a
-    canonical *feature* to read it is lost. A **capability limit, never a silent
-    omission**, which is what the ticket's "the capability registry declares what is
-    modelled and what is carried-but-not-modelled" criterion asks the registry to carry.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit, or an empty list for a contract that met none.
-    """
-    return _declared_limit_rows(
-        api,
-        extras_key=ODCS_EXTRAS_KEY,
-        location_label="Schema object(s)",
-        normalized_noun="declaration",
-    )
-
-
-def _dbt_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-5.4 dbt declared limits as document-scoped ledger rows.
-
-    Everything a dbt project states that the canonical model has no facet for — the data
-    tests with no analogue, `unique` identity, `ref()` lineage, build configuration,
-    warehouse type parameters, freshness windows, `meta`, `tags`, model versions,
-    exposures, metrics, the semantic layer's aggregation vocabulary and a manifest's build
-    graph — is stated as ``partially-mapped``: the resource and its columns *are*
-    normalized, and only the part with no canonical analogue moves to extras. Data tests
-    land in the shared quality namespace FMT-5.1 defined, which is what makes a dbt project
-    and an ODCS contract describing the same table comparable on this ledger.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit, or an empty list for a project that met none.
-    """
-    return _declared_limit_rows(
-        api,
-        extras_key=DBT_EXTRAS_KEY,
-        location_label="Resource(s)",
-        normalized_noun="resource",
-    )
-
-
-def _sql_ddl_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-5.6 SQL DDL declared limits as document-scoped ledger rows.
-
-    Everything a DDL script states that the canonical model has no facet for — `CHECK`
-    predicates, identity declarations, computed columns, indexes, partitioning, storage
-    clauses, inheritance links, sequences, collations, type parameters beyond a character
-    length, and the statements this reader does not model — is stated as
-    ``partially-mapped``: the relation and its columns *are* normalized, and only the part
-    with no canonical analogue moves to extras. A foreign key appears here for the same
-    reason it does for dbt — the canonical model has no edge vocabulary — even though the
-    edge itself is fully resolved and refused when it dangles.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit, or an empty list for a script that met none.
-    """
-    return _declared_limit_rows(
-        api,
-        extras_key=SQL_DDL_EXTRAS_KEY,
-        location_label="Relation(s)",
-        normalized_noun="relation",
-    )
-
-
 def _protovalidate_capability_rows(
     api: CanonicalApi, capability: CapabilityReference
 ) -> List[CoverageEntry]:
@@ -2507,33 +2360,6 @@ def _protovalidate_capability_rows(
             )
         )
     return rows
-
-
-def _kafka_connect_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-5.3 Kafka Connect declared limits as document-scoped ledger rows.
-
-    A Connect schema's undecoded semantics — a logical type this reader does not know, a
-    schema's free-form ``parameters``, the registry ``version``, a ``Decimal``'s digits,
-    an anonymous struct's derived identity, an enveloped sample record and a connector
-    configuration — are stated as ``partially-mapped``: every one of them is carried
-    verbatim under the documented ``connect_*`` extras namespace, on the node that
-    declared it, and only the ability of a canonical *feature* to act on it is lost. A
-    **capability limit, never a silent omission**, which is what the ticket's "logical
-    types map to canonical formats and constraints, not to opaque strings" criterion
-    needs the registry to be honest about at the edges of that mapping.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit, or an empty list for a schema that met none.
-    """
-    return _declared_limit_rows(
-        api,
-        extras_key=KAFKA_CONNECT_EXTRAS_KEY,
-        location_label="Struct(s)",
-        normalized_noun="declaration",
-    )
 
 
 def _sort_graph(

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.783.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.784.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export-auto` · 6 operations
 
@@ -251,6 +251,11 @@ Auto-export subscriptions.
 
 An export preset subscribed to a project's publishes.
 
+Attributes:
+    disabled: True when the preset targets a format Apiome removed (SCP-4, #8016). A disabled
+        rule queues nothing on publish, whatever ``active`` says.
+    disabled_reason: Why, naming each removed format; null when the rule can run.
+
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | string | yes | Stable resource identifier. |
@@ -264,6 +269,8 @@ An export preset subscribed to a project's publishes.
 | `createdAt` | string (date-time) or null | no | Created At. |
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `createdBy` | string or null | no | Created By. |
+| `disabled` | boolean | no | True when the preset targets a format Apiome no longer supports: nothing runs on publish. |
+| `disabledReason` | string or null | no | Why the rule is disabled, naming each removed format; null when it can run. |
 
 ### `AutoExportSubscriptionUpdate` {#schema-autoexportsubscriptionupdate}
 

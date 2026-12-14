@@ -60,9 +60,6 @@ check. This module is the thin dispatcher that picks the matching validator per 
 * ``hoppscotch`` / ``thunder-client`` — :func:`app.hoppscotch_emitter.validate_hoppscotch_export`
   and :func:`app.thunder_client_emitter.validate_thunder_client_export` (the emitted collection
   and environment re-parsed together as one upload through the client's import adapter, FMT-10.4);
-* ``odcs`` — :func:`app.odcs_schema.validate_odcs_document` (a re-parse through the ``odcs``
-  adapter **plus** the published ODCS JSON Schema for the version the contract declares —
-  the standard's own authority, vendored and run offline);
 * ``smithy`` — :func:`app.smithy_roundtrip.validate_emitted_smithy` (MFX-20.3): ``smithy validate``
   (``ERROR`` / ``DANGER`` events fail, as they fail a ``smithy build``) when the toolchain has the CLI,
   else the built-in reader; then the built model must import again;
@@ -79,8 +76,6 @@ check. This module is the thin dispatcher that picks the matching validator per 
   core and JSON-format rules) then a re-import (COA-3.4);
 * ``xmlrpc`` — :func:`app.xmlrpc_spec_validation.xmlrpc_spec_problems` (the XML-RPC structure plus Python's
   own ``xmlrpc.client`` unmarshaller for every value) then a re-import (COA-3.4);
-* ``kafka-connect`` — the emitted schemas and ``connector.json`` re-imported together through the Kafka
-  Connect reader, the only authority for Connect's schema form (COA-3.4);
 * ``a2a`` / ``mcp`` — each Agent Card against the vendored A2A AgentCard schema, each tool of an MCP
   descriptor against the vendored MCP Tool schema of its ``mcpVersion``, then a re-import (COA-3.4);
 * ``sample-noop`` and any unregistered format — *not applicable*: no validator exists, so the artifact is
@@ -764,160 +759,6 @@ async def _validate_hl7v2_guide(
     return _passed(target)
 
 
-#: A Liquibase changelog the SQL DDL export writes (MFX-35.3): ``0001-<name>.changelog.sql``.
-_LIQUIBASE_CHANGELOG = re.compile(r"\d{4,}-.+\.changelog\.sql$")
-#: A Flyway versioned migration: ``V<n>__<description>.sql``.
-_FLYWAY_MIGRATION = re.compile(r"V\d+__[A-Za-z0-9_]+\.sql$")
-#: One Liquibase formatted-SQL changeset line: ``--changeset author:id [attributes]``.
-_CHANGESET_LINE = re.compile(r"^--changeset\s+(\S+):(\S+)(?:\s+.*)?$")
-
-
-def _changelog_kind(path: str) -> Optional[str]:
-    """``liquibase`` / ``flyway`` for a changelog file of the SQL DDL export, else ``None``."""
-    name = path.rsplit("/", 1)[-1]
-    if _LIQUIBASE_CHANGELOG.match(name):
-        return "liquibase"
-    if _FLYWAY_MIGRATION.match(name):
-        return "flyway"
-    return None
-
-
-async def _check_changelog(
-    kind: str, path: str, text: str, api: CanonicalApi
-) -> Tuple[List[Tuple[str, str]], Optional[str]]:
-    """Check one Liquibase changelog or Flyway migration (MFX-35.3, #4313).
-
-    Both: every statement parses in the export's dialect (``changelog.parse``). A Liquibase changelog
-    also has its ``--liquibase formatted sql`` header and unique ``author:id`` changesets
-    (``liquibase.structure``), then must pass ``liquibase validate`` against an offline database
-    (``liquibase.validate``, :mod:`app.liquibase_validation`) — reported skipped when the tool is not
-    installed in this runtime.
-
-    Returns:
-        ``([(keyword, message)], None)``, or ``([], why)`` when the check is skipped.
-    """
-    from .liquibase_validation import LiquibaseUnavailableError, validate_liquibase_changelog
-    from .sql_changelog import changelog_statements
-    from .sql_ddl_emitter import parse_sql_script
-
-    dialect = _changelog_dialect(text)
-    problems: List[Tuple[str, str]] = []
-    for statement in changelog_statements(text):
-        if statement.upper().startswith("ALTER TYPE"):
-            continue  # PostgreSQL ADD VALUE, which sqlglot does not read
-        try:
-            parse_sql_script(statement + ";", dialect)
-        except ValueError as exc:
-            problems.append(("changelog.parse", f"{statement.splitlines()[0][:80]}: {exc}"))
-    if kind == "flyway":
-        return problems, None
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "--liquibase formatted sql":
-        problems.append(("liquibase.structure", "the first line must be `--liquibase formatted sql`"))
-    seen: Dict[str, int] = {}
-    for line in lines:
-        match = _CHANGESET_LINE.match(line.strip())
-        if match:
-            ident = f"{match.group(1)}:{match.group(2)}"
-            seen[ident] = seen.get(ident, 0) + 1
-    problems += [("liquibase.structure", f"changeset {ident} appears {count} times") for ident, count in
-                 seen.items() if count > 1]
-    try:
-        messages = await asyncio.to_thread(validate_liquibase_changelog, text, dialect=dialect,
-                                           name=path.rsplit("/", 1)[-1])
-    except LiquibaseUnavailableError:
-        if problems:
-            return problems, None
-        return [], f"liquibase is not installed in this runtime, so {path} was not checked with `liquibase validate`"
-    problems += [("liquibase.validate", message) for message in messages]
-    return problems, None
-
-
-def _changelog_dialect(text: str) -> str:
-    """The dialect a script's header names (``SQL DDL (mysql)``, ``… (postgres, full schema) …``); PostgreSQL
-    otherwise."""
-    match = re.search(r"\((postgres|mysql|ansi)[,)]", text[:400])
-    return match.group(1) if match else "postgres"
-
-
-async def _validate_sql_ddl(
-    target: str, emit_result: EmitResult, api: CanonicalApi
-) -> EmittedArtifactValidation:
-    """Re-validate an emitted SQL DDL script, DBML document or Prisma schema (MFX-35.1, #4311; MFX-35.2, #4312).
-
-    * A ``.sql`` script is parsed with sqlglot in the dialect its header names (``sql.parse``, MFX-35.5) and
-      read back through Apiome's own SQL DDL reader (FMT-5.6), which must find at least one table
-      (``sql.reimport``). A Liquibase changelog or Flyway migration is checked by :func:`_check_changelog`.
-    * A ``.dbml`` document is parsed by ``@dbml/core`` (``dbml.parse``) and a ``schema.prisma`` is run
-      through ``prisma validate`` (``prisma.validate``), both through the bundled toolchain
-      (:mod:`app.db_schema_validation`); each error the tool reports is one finding, with its line.
-
-    The two tools are hard dependencies, so an enforcing deployment always has them; a runtime without
-    one (a bare development checkout) reports the check as skipped rather than passing it.
-    """
-    from .db_schema_validation import (
-        DBML_VALIDATOR_TOOL_KEY,
-        PRISMA_VALIDATOR_TOOL_KEY,
-        db_schema_validator_available,
-        validate_dbml,
-        validate_prisma,
-    )
-    from .sql_ddl_emitter import parse_sql_script
-    from .sql_ddl_import_source import SqlDdlImportSource
-    from .toolchain_runner import ToolchainError
-
-    def _reimport(content: str) -> None:
-        source = SqlDdlImportSource()
-        model = source.normalize(source.parse(content))
-        if not any(t.kind.value == "record" for t in model.types):
-            raise ValueError("The emitted SQL DDL declares no table that reads back.")
-
-    if not emit_result.files:
-        return _rejected(target, [_finding_from_message("The SQL DDL export wrote no file.")])
-    findings: List[ValidationFinding] = []
-    for emitted in emit_result.files:
-        text = str(emitted.content)
-        changelog = _changelog_kind(emitted.path)
-        if changelog is not None:
-            problems, skipped = await _check_changelog(changelog, emitted.path, text, api)
-            if skipped:
-                return _skipped(target, skipped)
-            findings.extend(ValidationFinding(message=message, file=emitted.path, keyword=keyword)
-                            for keyword, message in problems)
-            continue
-        if emitted.path.endswith(".dbml") or emitted.path.endswith(".prisma"):
-            dbml = emitted.path.endswith(".dbml")
-            tool_key, check, keyword = (
-                (DBML_VALIDATOR_TOOL_KEY, validate_dbml, "dbml.parse") if dbml
-                else (PRISMA_VALIDATOR_TOOL_KEY, validate_prisma, "prisma.validate")
-            )
-            if not db_schema_validator_available(tool_key):
-                return _skipped(target, f"the bundled {tool_key} is not installed in this runtime, so "
-                                f"{emitted.path} was not checked")
-            try:
-                diagnostics = await check(text)
-            except ToolchainError as exc:
-                findings.append(ValidationFinding(message=f"{tool_key} failed: {exc}", file=emitted.path,
-                                                  keyword=keyword))
-                continue
-            findings.extend(
-                ValidationFinding(message=str(d), file=emitted.path, keyword=keyword) for d in diagnostics
-            )
-            continue
-        # MFX-35.5: the script parses in its own dialect (sqlglot — the MFX-5.1 alternate-validator seam) …
-        try:
-            parse_sql_script(text, _changelog_dialect(text))
-        except ValueError as exc:
-            findings.append(ValidationFinding(message=str(exc), file=emitted.path, keyword="sql.parse"))
-            continue
-        # … and reads back through Apiome's SQL DDL reader.
-        try:
-            await asyncio.to_thread(_reimport, text)
-        except Exception as exc:  # noqa: BLE001 — any reader failure means "not valid", never a crash
-            findings.append(ValidationFinding(message=str(exc), file=emitted.path, keyword="sql.reimport"))
-    return _passed(target) if not findings else _rejected(target, findings)
-
-
 async def _validate_oncrpc(
     target: str, emit_result: EmitResult, api: CanonicalApi
 ) -> EmittedArtifactValidation:
@@ -1452,21 +1293,6 @@ async def _validate_cddl(
     return await _run_text_validator(target, emit_result, validate_cddl_document)
 
 
-async def _validate_odcs(
-    target: str, emit_result: EmitResult, api: CanonicalApi
-) -> EmittedArtifactValidation:
-    """Re-validate an emitted data contract (re-import **plus** the published schema).
-
-    The strongest checker in this table, because ODCS's authority ships as a JSON
-    Schema and this service can run it offline (FMT-5.2): the artifact must both
-    re-import through the ``odcs`` adapter and satisfy the vendored schema for the
-    version it declares.
-    """
-    from .odcs_schema import validate_odcs_document
-
-    return await _run_text_validator(target, emit_result, validate_odcs_document)
-
-
 # --- FMT-7.7 (#5461): the gateway family's new emit modes ----------------------
 #
 # Each gate re-imports the artifact through the matching adapter and applies the product's own
@@ -1658,43 +1484,6 @@ async def _validate_xregistry(
         ValidationFinding(message=p["message"], file=p.get("file"), path=p.get("path"), keyword=p["rule"])
         for p in problems
     ]
-    return _passed(target) if not findings else _rejected(target, findings)
-
-
-async def _validate_arrow(
-    target: str, emit_result: EmitResult, api: CanonicalApi
-) -> EmittedArtifactValidation:
-    """Re-validate an emitted Arrow export (MFX-36.1, #4317).
-
-    Every ``<table>.arrow.json`` must parse as the Arrow JSON integration form, pyarrow must construct
-    it, and it must import again through the Arrow import source
-    (:func:`app.arrow_emitter.check_emitted_arrow`). Findings carry the rule as ``keyword``.
-    """
-    from .arrow_emitter import check_emitted_arrow
-
-    if not emit_result.files:
-        return _rejected(target, [_finding_from_message("The Arrow export wrote no file.")])
-    problems = await asyncio.to_thread(check_emitted_arrow, emit_result)
-    findings = [ValidationFinding(message=p["message"], file=p.get("file"), keyword=p["rule"]) for p in problems]
-    return _passed(target) if not findings else _rejected(target, findings)
-
-
-async def _validate_iceberg(
-    target: str, emit_result: EmitResult, api: CanonicalApi
-) -> EmittedArtifactValidation:
-    """Re-validate an emitted Iceberg export (MFX-36.3, #4319).
-
-    pyiceberg must parse every ``<table>.iceberg.json`` as a ``Schema``, and its field IDs (columns, list
-    elements, map keys and values) must be unique and positive
-    (:func:`app.iceberg_emitter.check_emitted_iceberg`). No importer reads Iceberg, so there is no
-    re-import. Findings carry the rule as ``keyword``.
-    """
-    from .iceberg_emitter import check_emitted_iceberg
-
-    if not emit_result.files:
-        return _rejected(target, [_finding_from_message("The Iceberg export wrote no file.")])
-    problems = await asyncio.to_thread(check_emitted_iceberg, emit_result)
-    findings = [ValidationFinding(message=p["message"], file=p.get("file"), keyword=p["rule"]) for p in problems]
     return _passed(target) if not findings else _rejected(target, findings)
 
 
@@ -2081,38 +1870,6 @@ async def _validate_mcp(
     )
 
 
-async def _validate_kafka_connect(
-    target: str, emit_result: EmitResult, api: CanonicalApi
-) -> EmittedArtifactValidation:
-    """Re-validate an emitted Kafka Connect schema set (COA-3.4, #7055).
-
-    Connect publishes no schema for its own schema form; its reader is the authority available, so
-    every emitted file set is imported again *together* (the schemas and the ``connector.json``
-    configuration, as a pipeline is composed) through the Kafka Connect import source. Any file the
-    reader refuses is a finding (``kafka-connect.reimport``).
-    """
-    from .fileset import IntakeFileset
-    from .import_source import get_import_source
-
-    if not emit_result.files:
-        return _rejected(target, [_finding_from_message("The Kafka Connect export wrote no file.")])
-    members = {emitted.path: _file_text(emitted) for emitted in emit_result.files}
-    schema_paths = [path for path in members if path != "connector.json"]
-    root = schema_paths[0] if schema_paths else next(iter(members))
-
-    def _run() -> List[ValidationFinding]:
-        source = get_import_source("kafka-connect")
-        try:
-            native = source.parse_fileset(IntakeFileset.from_members(members, root=root))
-            source.normalize(native, include_raw=False)
-        except Exception as exc:  # noqa: BLE001 — any reader failure means "not valid", never a crash
-            return [ValidationFinding(message=f"The file set does not import: {exc}", keyword="kafka-connect.reimport")]
-        return []
-
-    findings = await asyncio.to_thread(_run)
-    return _passed(target) if not findings else _rejected(target, findings)
-
-
 _VALIDATORS: Dict[str, _Validator] = {
     "openapi-3.1": _validate_openapi,
     "graphql": _validate_graphql,
@@ -2159,8 +1916,6 @@ _VALIDATORS: Dict[str, _Validator] = {
     "apiblueprint": _validate_apiblueprint,
     # FMT-4.4 (#5437)
     "cddl": _validate_cddl,
-    # FMT-5.2 (#5440)
-    "odcs": _validate_odcs,
     # FMT-7.7 (#5461)
     "envoy-xds": _validate_envoy_xds,
     "istio": _validate_istio,
@@ -2187,14 +1942,8 @@ _VALIDATORS: Dict[str, _Validator] = {
     "smithy": _validate_smithy,
     # MFX-22.5 (#4136)
     "xsd": _validate_xsd,
-    # MFX-35.1 (#4311)
-    "sql-ddl": _validate_sql_ddl,
     # MFX-34.1 (#4306)
     "xregistry": _validate_xregistry,
-    # MFX-36.1 (#4317)
-    "arrow": _validate_arrow,
-    # MFX-36.3 (#4319)
-    "iceberg": _validate_iceberg,
     # MFX-37.3 (#4325)
     "fix-orchestra": _validate_fix_orchestra,
     # COA-3.4 (#7055): the targets that reported "not applicable". Connect RPC writes a proto3
@@ -2202,7 +1951,6 @@ _VALIDATORS: Dict[str, _Validator] = {
     "connectrpc": _validate_proto,
     "cloudevents": _validate_cloudevents,
     "xmlrpc": _validate_xmlrpc,
-    "kafka-connect": _validate_kafka_connect,
     "a2a": _validate_a2a,
     "mcp": _validate_mcp,
 }

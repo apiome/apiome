@@ -41,6 +41,7 @@ from .export_presets import (
 )
 from .keyset_pagination import MAX_REVISION_PAGE_LIMIT, cursor_query, limit_query
 from .permissions import Action, Resource, enforce_permission
+from .removed_formats import REMOVED_FORMAT_CODE, disabled_reason_for_targets, removed_formats_in_targets
 from .sdk_publish_routes import tenant_id_of, write_audit
 from .tenant_config_list_orders import EXPORT_PRESETS_ORDER
 
@@ -65,6 +66,9 @@ class ExportPresetModel(BaseModel):
         delivery_profile_name: That profile's name (null when none, or the profile was deleted).
         delivery_profile_ids: Every delivery profile, in the order the export is delivered with them (MFX-46.4).
         delivery_profile_names: Their names, in the same order.
+        disabled: True when a target is a format Apiome removed (SCP-4, #8016). A disabled preset is
+            still listed, and can be edited or deleted, but cannot be applied or run on publish.
+        disabled_reason: Why, naming each removed format; null when the preset is usable.
     """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -81,6 +85,14 @@ class ExportPresetModel(BaseModel):
     updated_at: Optional[datetime] = Field(default=None, serialization_alias="updatedAt")
     created_by: Optional[str] = Field(default=None, serialization_alias="createdBy")
     updated_by: Optional[str] = Field(default=None, serialization_alias="updatedBy")
+    disabled: bool = Field(
+        default=False,
+        description="True when a target is a format Apiome no longer supports: the preset cannot be applied.",
+    )
+    disabled_reason: Optional[str] = Field(
+        default=None, serialization_alias="disabledReason",
+        description="Why the preset is disabled, naming each removed format; null when it is usable.",
+    )
 
 
 class ExportPresetListResponse(BaseModel):
@@ -94,8 +106,10 @@ class ExportPresetListResponse(BaseModel):
 
 
 def preset_model(row: Dict[str, Any]) -> ExportPresetModel:
-    """Project a stored preset onto the wire model."""
+    """Project a stored preset onto the wire model (disabled when it targets a removed format)."""
+    reason = disabled_reason_for_targets(row.get("targets"))
     return ExportPresetModel(
+        disabled=reason is not None, disabled_reason=reason,
         id=str(row["id"]), name=str(row["name"]), description=row.get("description"),
         targets=[PresetTarget(target=str(t.get("target")), options=t.get("options") or None)
                  for t in row.get("targets") or []],
@@ -151,7 +165,8 @@ def expand_job_preset(request: ExportJobStartRequest, tenant_id: str) -> ExportJ
     Raises:
         HTTPException: 400 for an unknown preset (``export-preset-unknown``) or one whose targets no
             longer validate (``export-preset-invalid``); 422 when the expanded request is not a valid job
-            (e.g. ``acknowledged_snapshot`` with a multi-target preset).
+            (e.g. ``acknowledged_snapshot`` with a multi-target preset), or when the preset is disabled
+            because it targets a removed format (``FORMAT_REMOVED``, naming the format; SCP-4, #8016).
     """
     if request.preset is None:
         return request
@@ -160,6 +175,13 @@ def expand_job_preset(request: ExportJobStartRequest, tenant_id: str) -> ExportJ
         raise HTTPException(status_code=400, detail={
             "code": "export-preset-unknown",
             "errors": [f"preset: no export preset {request.preset!r} exists in this workspace"],
+        })
+    reason = disabled_reason_for_targets(preset.get("targets"))
+    if reason is not None:
+        raise HTTPException(status_code=422, detail={
+            "code": REMOVED_FORMAT_CODE,
+            "message": f"Export preset {preset.get('name')!r} cannot be applied. {reason}",
+            "formats": [entry.key for entry in removed_formats_in_targets(preset.get("targets"))],
         })
     try:
         return apply_preset(request, preset)

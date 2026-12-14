@@ -17,7 +17,6 @@ import pytest
 
 from app.api_identity_service import rank_identity_suggestions
 from app.canonical_model import ApiParadigm, CanonicalApi, TypeKind
-from app.data_contract_facts import SCHEMA_ONLY_FORMATS
 from app.fileset import IntakeFileset
 from app.fix_orchestra_import_source import FixOrchestraImportSource
 from app.fix_orchestra_normalizer import fix_primitive
@@ -518,10 +517,6 @@ def test_metadata_date_is_not_part_of_the_contract(adapter: FixOrchestraImportSo
 def test_normalizer_rejects_foreign_ast(adapter: FixOrchestraImportSource):
     with pytest.raises(ImportSourceError):
         adapter.normalize({"not": "a repository"})
-
-
-def test_schema_only_and_classified():
-    assert "fix-orchestra" in SCHEMA_ONLY_FORMATS
 
 
 # ---------------------------------------------------------------------------

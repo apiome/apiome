@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.971.0] - 2026-12-14
+
+### Removed
+- **Data-platform formats (SCP-4, #8016).** OpenAPI 1.784.0.
+  - The `kafka-connect`, `dbt`, `odcs`, `iceberg`, `arrow` and `sql-ddl` adapters, emitters, validators, goldens and
+    corpus examples are gone, with the SQL changelog (Liquibase, Flyway), DBML, Prisma, BigQuery, Spark and Parquet
+    outputs, the SQL and data-lake fidelity packs and the `data-contract` lint pack. Registry version 41.
+  - `pyarrow`, `sqlglot` and `pyiceberg` are no longer dependencies; the Liquibase, DBML and Prisma tools are no
+    longer packaged.
+  - Import or export of one of these formats fails with `FORMAT_REMOVED` (HTTP 422), which names the format.
+  - Migration `V499` re-seeds the builtin style guide without the twelve `data-contract.*` rules.
+
+### Changed
+- Export presets and auto-export rules that target a removed format are disabled: `ExportPresetModel` and
+  `AutoExportSubscriptionModel` gain `disabled` and `disabledReason`. A disabled preset cannot be applied
+  (422 `FORMAT_REMOVED`) or subscribed, and a publish queues nothing for it.
+
 ## [1.970.0] - 2026-12-14
 
 ### Removed

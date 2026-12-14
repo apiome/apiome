@@ -445,9 +445,14 @@ and name (`ddata.bin/Inputs/Temperature`).
 
 ## Format no longer supported
 
-Apiome covers APIs only, so it no longer reads the mainframe record-layout formats: COBOL copybook,
-IMS DBD and PSB, Natural / ADABAS DDM, PL/I structures, VSAM cluster definitions (IDCAMS) and CICS
-BMS maps. An item imported in one of them before the removal stays in the catalog, read-only:
+Apiome covers APIs only, so it no longer reads two groups of formats:
+
+- the mainframe record-layout formats: COBOL copybook, IMS DBD and PSB, Natural / ADABAS DDM, PL/I
+  structures, VSAM cluster definitions (IDCAMS) and CICS BMS maps;
+- the data-platform formats: Kafka Connect, dbt, ODCS data contracts, Apache Iceberg, Apache Arrow
+  and SQL DDL.
+
+An item imported in one of them before the removal stays in the catalog, read-only:
 
 - its page shows **Format no longer supported**, and the item detail reports `formatSupported:
   false`;
@@ -455,6 +460,9 @@ BMS maps. An item imported in one of them before the removal stays in the catalo
 - lint, conversion, projection and export are refused with the `FORMAT_REMOVED` error (HTTP 422),
   which names the format;
 - a new import of the format is refused with the same error.
+- an [export preset](../ship/export-presets.mdx#presets-that-target-a-removed-format) or
+  [auto-export rule](../ship/auto-export-on-publish.mdx#rules-that-target-a-removed-format) that
+  targets a removed format is disabled, with a message that names the format.
 
 <Screenshot id="catalog-format-unsupported" alt="A COBOL copybook catalog item marked Format no longer supported, with its Download source action still available" />
 

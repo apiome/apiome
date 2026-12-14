@@ -23,7 +23,7 @@ import {
   type HaltAt,
 } from './autoExportApi';
 import { fetchExportPresets } from './exportPresetsApi';
-import { presetProfileNames, type ExportPreset } from './exportPresetsModel';
+import { DISABLED_BADGE_LABEL, disabledReasonOf, presetProfileNames, type ExportPreset } from './exportPresetsModel';
 
 /** What the panel is about: one preset's projects, or one project's presets. */
 export type AutoExportScope =
@@ -44,6 +44,8 @@ export interface AutoExportPanelProps {
 interface Choice {
   id: string;
   name: string;
+  /** Project scope only: why this preset cannot be run (#8016), or `null` / absent when it can. */
+  disabledReason?: string | null;
 }
 
 /**
@@ -53,6 +55,10 @@ interface Choice {
  * publish of a project runs — each with its halt rule and recent runs. Adds one (**Halt delivery at**
  * `critical` or `warn`, **Deliver even past it**), switches one on or off or removes it, and **Release**s a
  * halted run — delivers it anyway.
+ *
+ * A rule whose preset targets a format Apiome no longer supports (#8016) carries a **Disabled** badge
+ * and the reason naming the format: a publish queues nothing for it, so it cannot be turned on, and
+ * no new rule can be added for such a preset. **Turn off** and **Remove** stay.
  *
  * @param props See {@link AutoExportPanelProps}.
  * @returns The panel.
@@ -88,7 +94,9 @@ export function AutoExportPanel({ scope, canEdit, embedded = false }: AutoExport
     void load();
     const options: Promise<Choice[]> = byPreset
       ? fetchProjectOptions()
-      : fetchExportPresets().then((presets) => presets.map((p) => ({ id: p.id, name: p.name })));
+      : fetchExportPresets().then((presets) =>
+          presets.map((p) => ({ id: p.id, name: p.name, disabledReason: disabledReasonOf(p) })),
+        );
     void options.then(setChoices).catch(() => setChoices([]));
   }, [load, byPreset]);
 
@@ -109,6 +117,11 @@ export function AutoExportPanel({ scope, canEdit, embedded = false }: AutoExport
   const rowName = (sub: AutoExportSubscription) =>
     byPreset ? (sub.projectName ?? sub.projectId) : (sub.presetName ?? sub.presetId);
   const title = byPreset ? `Auto-export ${scope.preset.name} on publish` : 'Auto-export on publish';
+  // #8016: what stops a new rule — the scope's own preset, or the preset chosen in the add form.
+  const addDisabledReason = byPreset
+    ? disabledReasonOf(scope.preset)
+    : (choices.find((c) => c.id === chosen)?.disabledReason ?? null);
+  const addReasonId = `xauto-add-disabled-${scopeKey}`;
 
   return (
     <section className={embedded ? 'xdlv-embedded' : 'xdlv-job'} aria-label={title} data-testid="auto-export-panel">
@@ -140,15 +153,32 @@ export function AutoExportPanel({ scope, canEdit, embedded = false }: AutoExport
         </p>
       ) : (
         <ul className="xdlv-attempts">
-          {subs.map((sub) => (
-            <li key={sub.id} className="xdlv-attempt" data-testid="auto-export-subscription">
+          {subs.map((sub) => {
+            // #8016: a rule whose preset targets a removed format runs nothing, so it cannot be turned on.
+            const disabledReason = disabledReasonOf(sub);
+            const reasonId = `xauto-disabled-${sub.id}`;
+            const cannotTurnOn = disabledReason !== null && !sub.active;
+            return (
+            <li key={sub.id} className="xdlv-attempt" data-testid="auto-export-subscription"
+              data-disabled={disabledReason ? 'true' : undefined}>
               <div className="xdlv-attempt__head">
                 <span className="xdlv-profile__name">{rowName(sub)}</span>
                 <span className="xdlv-attempt__channel">{subscriptionSummary(sub)}</span>
+                {disabledReason ? (
+                  <Badge variant="warn" data-testid="auto-export-subscription-disabled">
+                    {DISABLED_BADGE_LABEL}
+                  </Badge>
+                ) : null}
               </div>
+              {disabledReason ? (
+                <p id={reasonId} className="xdlv-disabled-reason" data-testid="auto-export-subscription-disabled-reason">
+                  {disabledReason}
+                </p>
+              ) : null}
               {canEdit ? (
                 <div className="xdlv-profile__actions">
-                  <Button title={busy ? 'Wait for the last change to finish' : undefined} size="sm" variant="ghost" disabled={busy}
+                  <Button title={cannotTurnOn ? (disabledReason ?? undefined) : busy ? 'Wait for the last change to finish' : undefined} size="sm" variant="ghost"
+                    disabled={busy || cannotTurnOn} aria-describedby={cannotTurnOn ? reasonId : undefined}
                     onClick={() => void act(() => updateAutoExport(sub.id, { active: !sub.active }))}>
                     {sub.active ? 'Turn off' : 'Turn on'}
                   </Button>
@@ -176,7 +206,8 @@ export function AutoExportPanel({ scope, canEdit, embedded = false }: AutoExport
                 ))}
               </ul>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
@@ -189,7 +220,7 @@ export function AutoExportPanel({ scope, canEdit, embedded = false }: AutoExport
               <option value="">{byPreset ? 'Choose a project…' : 'Choose a preset…'}</option>
               {choices.filter((c) => !taken.has(c.id)).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {c.disabledReason ? `${c.name} (${DISABLED_BADGE_LABEL.toLowerCase()})` : c.name}
                 </option>
               ))}
             </select>
@@ -213,8 +244,15 @@ export function AutoExportPanel({ scope, canEdit, embedded = false }: AutoExport
             <span className="xdlv-choice__name">Deliver even past it</span>
             <span className="xdlv-choice__meta">Pre-approve the loss; recorded on every run.</span>
           </label>
+          {addDisabledReason ? (
+            <p id={addReasonId} className="xdlv-disabled-reason" data-testid="auto-export-add-disabled-reason">
+              {addDisabledReason}
+            </p>
+          ) : null}
           <div className="xdlv-form__actions">
-            <Button title={busy ? 'Wait for the last change to finish' : !chosen ? (byPreset ? 'Choose a project first' : 'Choose a preset first') : undefined} size="sm" disabled={!chosen || busy} data-testid="auto-export-add-button"
+            <Button title={addDisabledReason ?? (busy ? 'Wait for the last change to finish' : !chosen ? (byPreset ? 'Choose a project first' : 'Choose a preset first') : undefined)} size="sm"
+              disabled={!chosen || busy || addDisabledReason !== null} aria-describedby={addDisabledReason ? addReasonId : undefined}
+              data-testid="auto-export-add-button"
               onClick={() => void act(async () => {
                 await createAutoExport({
                   projectId: byPreset ? chosen : scope.projectId,

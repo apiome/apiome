@@ -107,6 +107,23 @@ def test_presets_list_show_and_delete(httpx_mock):
     assert "Delivery: lake" in shown.output
     deleted = runner.invoke(app, ["export", "presets", "delete", "nightly-sync", "--yes"])
     assert deleted.exit_code == EXIT_SUCCESS and "Deleted export preset 'nightly-sync'." in deleted.output
+    assert "Disabled" not in shown.output
+
+
+def test_a_preset_naming_a_removed_format_is_listed_and_shown_as_disabled(httpx_mock):
+    """SCP-4 (#8016): the server marks such a preset ``disabled`` with a ``disabledReason``."""
+    reason = "SQL DDL (`sql-ddl`) is no longer supported."
+    preset = {**_PRESET, "name": "warehouse", "targets": [{"target": "sql-ddl", "options": None}],
+              "disabled": True, "disabledReason": reason}
+    httpx_mock.add_response(url=_PRESETS, json={"presets": [{**_PRESET, "disabled": False, "disabledReason": None},
+                                                            preset]})
+    httpx_mock.add_response(url=f"{_PRESETS}/warehouse", json=preset)
+    listed = runner.invoke(app, ["export", "presets", "list"])
+    assert listed.exit_code == EXIT_SUCCESS, listed.output
+    assert listed.output.count("disabled") == 1
+    shown = runner.invoke(app, ["export", "presets", "show", "warehouse"])
+    assert shown.exit_code == EXIT_SUCCESS, shown.output
+    assert f"Disabled: {reason}" in shown.output
 
 
 def test_presets_update_replaces_targets_and_removes_delivery(httpx_mock):
