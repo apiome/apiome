@@ -5,6 +5,14 @@ sidebar_position: 23
 tags: [import, fix, orchestra, finance, trading]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+FIX Orchestra is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **FIX Orchestra** is the machine-readable specification of a FIX interface — a firm's or a venue's
 "rules of engagement" as XML. Where the **FIX** importer reads `tag=value` messages and *infers* the
 fields they use, the **FIX Orchestra** importer (`fix-orchestra`) reads the repository that

@@ -5,6 +5,14 @@ sidebar_position: 33
 tags: [import, mainframe, pli, pl1, declare, include, storage-map]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+PL/I structures is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 PL/I structures sit beside COBOL copybooks in the same mainframe estates. They describe the same
 records with a different declaration syntax. Apiome imports `DCL` / `DECLARE` structures, and the
 `%INCLUDE` members they pull in, into the [Catalog](./catalog.mdx) as **data schemas**. Each

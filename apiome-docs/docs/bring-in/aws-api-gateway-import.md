@@ -5,6 +5,14 @@ sidebar_position: 8
 tags: [import, aws, gateway]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+AWS API Gateway is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 An API exported from **Amazon API Gateway** is an OpenAPI document plus `x-amazon-apigateway-*`
 extensions. The extensions say what the API actually does: which backend each route calls, who may
 call it, what is validated and which origins may call it from a browser. A hand-written spec usually

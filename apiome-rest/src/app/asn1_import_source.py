@@ -12,6 +12,7 @@ from . import asn1_normalizer  # noqa: F401 — self-registers the normalizer
 from .asn1_parser import Asn1Document, Asn1ParseError, is_asn1, parse_asn1
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -28,6 +29,7 @@ class Asn1ImportSource(ImportSource, register=True):
     """Adapter for ASN.1 module definitions (``.asn1`` file / url / paste)."""
 
     key = "asn1"
+    maturity = FormatMaturity.BETA
     label = "ASN.1"
     description = "Import an ASN.1 module (SEQUENCE / CHOICE / ENUMERATED) as a schemas-only catalog source."
     icon = "binary"

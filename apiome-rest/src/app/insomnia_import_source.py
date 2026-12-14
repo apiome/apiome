@@ -16,6 +16,7 @@ from typing import Any, Optional
 from . import insomnia_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -45,6 +46,7 @@ class InsomniaImportSource(ImportSource, register=True):
     """Adapter for Insomnia v4 (JSON) and v5 (YAML) exports and their environments."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Insomnia collection"
     description = (
         "Import an Insomnia export — v4 JSON or v5 YAML, optionally with its environment files: folders "

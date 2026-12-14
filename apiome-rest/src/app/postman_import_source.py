@@ -22,6 +22,7 @@ from typing import Any, List, Optional
 from . import postman_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -53,6 +54,7 @@ class PostmanImportSource(ImportSource, register=True):
     """Adapter for Postman Collection v2.0 / v2.1 JSON documents."""
 
     key = "postman"
+    maturity = FormatMaturity.STABLE
     label = "Postman"
     description = (
         "Import a Postman Collection v2.0 or v2.1 with HTTP requests and inferred schemas."

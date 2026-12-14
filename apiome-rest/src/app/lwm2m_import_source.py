@@ -17,6 +17,7 @@ from typing import Any, Optional
 from . import lwm2m_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -49,6 +50,7 @@ class Lwm2mImportSource(ImportSource, register=True):
     """Adapter for LwM2M / IPSO object-definition XML."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "LwM2M / IPSO objects"
     description = (
         "Import OMA LwM2M object definitions, IPSO smart objects included: objects become types, "

@@ -13,6 +13,7 @@ from typing import Any, Optional
 from . import http_file_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .http_file_parser import (
     HttpFileDocument,
     HttpFileParseError,
@@ -36,6 +37,7 @@ class HttpFileImportSource(ImportSource, register=True):
     """Adapter for ``.http`` / ``.rest`` request files and cURL paste."""
 
     key = "http-file"
+    maturity = FormatMaturity.BETA
     label = "HTTP Request File"
     description = (
         "Import VS Code / JetBrains .http/.rest request files or cURL snippets and "

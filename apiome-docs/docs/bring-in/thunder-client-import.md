@@ -5,6 +5,14 @@ sidebar_position: 30
 tags: [import, thunder-client, collection, requests, environment]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Thunder Client collection is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **Thunder Client** is the API client built into VS Code. The **Thunder Client collection** importer
 (`thunder-client`) reads a collection export, together with the environment exports its variables
 come from, into the [Catalog](./catalog.mdx) as one **REST** API. You can then search, version, diff

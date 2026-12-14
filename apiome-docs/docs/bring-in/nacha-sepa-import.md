@@ -5,6 +5,14 @@ sidebar_position: 20
 tags: [import, nacha, ach, sepa, iso20022, payments]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+NACHA ACH is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **NACHA ACH** and **SEPA** are the payment-batch formats of the US and the EU. They look nothing
 alike, so Apiome reads them in two different ways:
 

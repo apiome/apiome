@@ -23,6 +23,7 @@ from .canonical_model import ApiParadigm, CanonicalApi
 from .cics_bms_parser import FORMAT_KEY as BMS_FORMAT_KEY
 from .cics_bms_parser import BmsDocument, has_bms_macros, is_symbolic_map, parse_bms_fileset, parse_bms_text
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -103,6 +104,7 @@ class VsamIdcamsImportSource(MainframeMiscImportSource, register=True):
     """Adapter for VSAM cluster definitions: IDCAMS commands and LISTCAT listings."""
 
     key = VSAM_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "VSAM cluster definitions (IDCAMS)"
     description = (
         "Import IDCAMS DEFINE CLUSTER / AIX / PATH commands or a LISTCAT listing: each cluster's "
@@ -142,6 +144,7 @@ class CicsBmsImportSource(MainframeMiscImportSource, register=True):
     """Adapter for CICS BMS maps: DFHMSD / DFHMDI / DFHMDF macros and symbolic-map copybooks."""
 
     key = BMS_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "CICS BMS maps"
     description = (
         "Import a CICS BMS mapset (DFHMSD / DFHMDI / DFHMDF) or its symbolic-map copybook: each 3270 "

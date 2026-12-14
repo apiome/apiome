@@ -19,6 +19,7 @@ from typing import Any, Optional
 from . import ros2_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -55,6 +56,7 @@ class Ros2ImportSource(ImportSource, register=True):
     """Adapter for ROS 2 ``.msg`` / ``.srv`` / ``.action`` files and interface packages."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "ROS 2 interfaces"
     description = (
         "Import ROS 2 interface files (.msg, .srv, .action) or a whole interface package: messages "

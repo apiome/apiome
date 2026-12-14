@@ -14,6 +14,7 @@ from typing import Any, Optional
 from . import ims_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -36,6 +37,7 @@ class ImsImportSource(ImportSource, register=True):
     """Adapter for IMS DBD and PSB macro source (``.dbd`` / ``.psb``)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "IMS DBD and PSB"
     description = (
         "Import IMS database descriptions (DBD) and program specification blocks (PSB): the segment "

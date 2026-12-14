@@ -11,6 +11,7 @@ from typing import Any, Optional
 from . import zosconnect_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -33,6 +34,7 @@ class ZosConnectImportSource(ImportSource, register=True):
     """Adapter for z/OS Connect API requester/provider JSON descriptors."""
 
     key = "zosconnect"
+    maturity = FormatMaturity.BETA
     label = "z/OS Connect"
     description = "Import a z/OS Connect API requester or provider descriptor (.json)."
     icon = "server"

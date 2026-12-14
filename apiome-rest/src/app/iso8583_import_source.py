@@ -12,6 +12,7 @@ from typing import Any, Optional
 from . import iso8583_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -29,6 +30,7 @@ class Iso8583ImportSource(ImportSource, register=True):
     """Adapter for ISO 8583 card transaction field-map JSON documents."""
 
     key = "iso8583"
+    maturity = FormatMaturity.BETA
     label = "ISO 8583"
     description = "Import an ISO 8583 MTI + data-element field map and infer its message schema."
     icon = "credit-card"

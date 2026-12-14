@@ -1,0 +1,29 @@
+---
+slug: format-maturity
+title: "Every format is now labelled stable or beta"
+description: "Eight formats are stable and round-trip tested in CI; every other format is labelled beta."
+authors: [apiome]
+---
+
+Every format Apiome reads or writes now carries a **maturity**: `stable` or `beta`. Until now
+every format showed `Ready`, which read as *fully tested*. `Ready` only ever meant that the
+toolchain was present.
+
+{/* truncate */}
+
+- **Stable.** OpenAPI (Swagger 2.0 and OpenAPI 3.0, 3.1 and 3.2), AsyncAPI, GraphQL, gRPC
+  (Protocol Buffers), JSON Schema, Avro, Arazzo and Postman. Each has a round-trip test in CI over
+  its import corpus: every example is imported, exported back to the same format, imported again,
+  and the two imports are compared. A change that breaks a round trip fails the build.
+- **Beta.** Every other format. It is shipped and usable, but its round-trip fidelity is not gated
+  by CI, so check an import or export before you rely on it.
+- **Where you see it.** A **Maturity** column and a **Stable and beta** section on
+  [Supported formats](/bring-in/supported-formats#stable-and-beta); a `maturity` field on each row
+  of `GET /v1/formats/matrix` and each source of `GET /v1/import/sources`; `stable` and `beta`
+  counts in the matrix's `counts` and in `docs/format-counts.json`.
+- **Runtime is unchanged.** The **Runtime** column still says only whether this deployment has
+  the toolchain a format needs. A stable format can be unavailable on a deployment without its
+  toolchain, and a beta format can be ready to run.
+- **Promoting a format.** A format becomes stable when its round-trip test is added. Declaring a
+  format stable without that test fails CI. Corpus examples that don't round-trip yet are listed
+  as known gaps in the test, and the build fails if one starts passing and is still listed.

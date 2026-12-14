@@ -5,6 +5,14 @@ sidebar_position: 44.5
 tags: [import, wadl, rest, xml, xsd, legacy, lint, migrate, openapi]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+WADL is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **WADL** (Web Application Description Language, a 2009 W3C member submission) is the XML REST
 description that came before OpenAPI. It is still served by Jersey and other JAX-RS back-ends
 (`/application.wadl`) and is still common in government and enterprise services. A WADL document

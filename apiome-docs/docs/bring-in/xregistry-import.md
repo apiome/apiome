@@ -5,6 +5,14 @@ sidebar_position: 14
 tags: [import, xregistry, cloudevents, events]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+CNCF xRegistry is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **xRegistry** is the CNCF CloudEvents project's catalog model. One xRegistry document — or the same
 model served over its REST API — holds three registries side by side: **schemas** (JSON Schema, Avro,
 Protobuf, XSD), **message definitions** (the CloudEvents envelope, its attributes and the payload

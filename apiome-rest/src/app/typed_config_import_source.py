@@ -30,6 +30,7 @@ from .dhall_parser import (
 )
 from .dhall_parser import LIMIT_DETAILS as DHALL_LIMIT_DETAILS
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -204,6 +205,7 @@ class CueImportSource(_TypedConfigImportSource, register=True):
     """Adapter for CUE packages and modules."""
 
     key = CUE_FORMAT
+    maturity = FormatMaturity.BETA
     label = "CUE"
     description = (
         "Import the definitions of a CUE package — or a module of packages — with their "
@@ -226,6 +228,7 @@ class PklImportSource(_TypedConfigImportSource, register=True):
     """Adapter for Pkl modules."""
 
     key = PKL_FORMAT
+    maturity = FormatMaturity.BETA
     label = "Pkl"
     description = (
         "Import the classes and type aliases of a Pkl module — or a set of modules that import "
@@ -248,6 +251,7 @@ class DhallImportSource(_TypedConfigImportSource, register=True):
     """Adapter for Dhall expressions and packages."""
 
     key = DHALL_FORMAT
+    maturity = FormatMaturity.BETA
     label = "Dhall"
     description = (
         "Import the record and union types of a Dhall expression — or a package of files — as a "

@@ -5,6 +5,14 @@ sidebar_position: 28
 tags: [import, lwm2m, ipso, matter, iot, device-model]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+LwM2M / IPSO objects and Matter clusters and device types are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 IoT devices publish their interfaces as **device models**: OMA **LwM2M** object definitions
 (including the **IPSO** smart objects) and **Matter** cluster and device-type definitions. Both are
 XML registries. Apiome reads them into the [Catalog](./catalog.mdx) so you can search, version,

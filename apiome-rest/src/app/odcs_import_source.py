@@ -22,6 +22,7 @@ from typing import Any, Optional
 from . import odcs_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -69,6 +70,7 @@ class OdcsImportSource(ImportSource, register=True):
     """Adapter for Open Data Contract Standard v3.x data contracts."""
 
     key = "odcs"
+    maturity = FormatMaturity.BETA
     label = "ODCS Data Contract"
     description = (
         "Import an Open Data Contract Standard (ODCS v3.x) data contract — the Linux "

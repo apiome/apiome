@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from .canonical_model import CanonicalApi
 from .document_markers import top_level_api_marker
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .gateway_config_model import GatewayConfigDocument, GatewayConfigParseError
 from .gateway_config_normalizer import TYK_FORMAT_KEY
 from .import_source import NO_MATCH, DetectionInput, DetectionResult, ImportSourceError, LintReport
@@ -57,6 +58,7 @@ class TykImportSource(ProxyRouteImportSource, register=True):
     """Adapter for Tyk classic and Tyk OAS API definitions."""
 
     key = TYK_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Tyk API definition"
     description = (
         "Import a Tyk API definition. Classic definitions (api_id + proxy.listen_path) become "

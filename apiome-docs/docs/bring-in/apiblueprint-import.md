@@ -5,6 +5,14 @@ sidebar_position: 46
 tags: [import, apiblueprint, apib, drafter, refract, api-elements]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+API Blueprint is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **API Blueprint** importer (`apiblueprint`) reads an [API Blueprint](https://apiblueprint.org/)
 document (`.apib`, or any file with a `FORMAT: 1A` line) into the [Catalog](./catalog.mdx).
 API Blueprint is no longer actively developed; once the API is cataloged you can version, diff and

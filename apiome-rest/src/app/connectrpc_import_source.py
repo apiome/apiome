@@ -21,6 +21,7 @@ from typing import Any, Mapping, Optional, Sequence, Tuple
 from . import connectrpc_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .grpc_import_source import GrpcImportSource
 from .import_source import (
     NO_MATCH,
@@ -113,6 +114,7 @@ class ConnectRpcImportSource(ImportSource, register=True):
     """Adapter for Connect-RPC (Protobuf ``.proto`` upload or live gRPC reflection)."""
 
     key = "connectrpc"
+    maturity = FormatMaturity.BETA
     label = "Connect RPC"
     description = (
         "Import a Connect-RPC service from a .proto file or a live gRPC-compatible reflection endpoint."

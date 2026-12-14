@@ -5,6 +5,14 @@ sidebar_position: 25
 tags: [import, sparkplug, mqtt, industrial, iot]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+MQTT Sparkplug B is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **Sparkplug B** is the payload and topic standard of industrial MQTT. An edge node publishes
 protobuf payloads of **metrics** (temperatures, counters, setpoints) on topics of the form
 `spBv1.0/<group>/<message type>/<edge node>[/<device>]`. The **MQTT Sparkplug B** importer

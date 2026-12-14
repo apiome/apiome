@@ -5,6 +5,14 @@ sidebar_position: 32
 tags: [import, mainframe, vsam, idcams, listcat, cics, bms, 3270]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+VSAM cluster definitions (IDCAMS) and CICS BMS maps are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 Two mainframe sources describe data without being a program. A **VSAM cluster definition** gives a
 file's key positions, record lengths and organisation. A **CICS BMS map** gives the field layout of
 a 3270 screen, which is in practice the API of a green-screen transaction. Apiome imports both into

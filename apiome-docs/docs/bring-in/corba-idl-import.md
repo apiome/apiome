@@ -5,6 +5,14 @@ sidebar_position: 23.3
 tags: [import, corba, corbaidl, omg-idl, idl, rpc, legacy, lint]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+CORBA IDL is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **CORBA** (Common Object Request Broker Architecture) is the distributed-object RPC standard of
 the OMG. It still runs inside telecom, defense and finance back-ends. Its contracts are written
 in **OMG IDL**: `module`s hold `interface`s (remote objects) with operations and attributes,

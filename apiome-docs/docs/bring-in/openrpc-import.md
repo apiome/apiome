@@ -5,6 +5,14 @@ sidebar_position: 45
 tags: [import, openrpc, json-rpc, rpc, web3, discover, breaking-changes, lint]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+OpenRPC is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **OpenRPC** importer (`openrpc`) reads an [OpenRPC](https://spec.open-rpc.org/) document, the
 standard description of a JSON-RPC 2.0 service, into the [Catalog](./catalog.mdx). OpenRPC is the
 de-facto API description across web3: Ethereum clients, wallets and many blockchain nodes publish

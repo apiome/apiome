@@ -5,6 +5,14 @@ sidebar_position: 47
 tags: [import, mainframe, zos-connect, cobol, copybook, openapi, catalog]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+z/OS Connect is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 IBM z/OS Connect lets a CICS or IMS program call a REST API, or exposes one as a REST API. Its
 **descriptor** binds each REST operation to the COBOL structures the program passes: a request
 structure and a response structure, each an 01-level record in a copybook. Apiome keeps the three

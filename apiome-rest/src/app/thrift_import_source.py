@@ -19,6 +19,7 @@ from typing import Any, Optional
 from . import thrift_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -37,6 +38,7 @@ class ThriftImportSource(ImportSource, register=True):
     """Adapter for Apache Thrift IDL (``.thrift`` file / url / paste)."""
 
     key = "thrift"
+    maturity = FormatMaturity.BETA
     label = "Thrift"
     description = "Import an Apache Thrift IDL document (structs, enums, services)."
     icon = "network"

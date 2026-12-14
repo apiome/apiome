@@ -27,6 +27,7 @@ from .canonical_model import ApiParadigm, CanonicalApi
 from .dbt_parser import DBT_SUFFIXES, is_dbt, parse_dbt, parse_dbt_fileset
 from .dbt_resources import LIMIT_DETAILS, DbtParseError, DbtProject
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -72,6 +73,7 @@ class DbtImportSource(ImportSource, register=True):
     """Adapter for dbt properties files, compiled manifests and project directories."""
 
     key = "dbt"
+    maturity = FormatMaturity.BETA
     label = "dbt Project"
     description = (
         "Import a dbt project — a `schema.yml` properties file, a compiled "

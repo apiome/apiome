@@ -5,6 +5,14 @@ sidebar_position: 48
 tags: [import, fhir, hl7, healthcare]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+FHIR is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **HL7 FHIR** is the REST standard for healthcare APIs. Every FHIR server describes itself at
 `<base>/metadata` with a **CapabilityStatement**: the resources it serves, what you can do with each,
 and the **profiles** (StructureDefinitions) they conform to. Apiome imports both into the

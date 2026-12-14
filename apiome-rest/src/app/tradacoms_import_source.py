@@ -14,6 +14,7 @@ from typing import Any, Optional
 from . import tradacoms_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -44,6 +45,7 @@ class TradacomsImportSource(ImportSource, register=True):
     """Adapter for TRADACOMS transmissions (``.edi`` / ``.tra`` file / url / paste)."""
 
     key = "tradacoms"
+    maturity = FormatMaturity.BETA
     label = "TRADACOMS"
     description = "Import a TRADACOMS transmission and infer its message schema."
     icon = "file-text"

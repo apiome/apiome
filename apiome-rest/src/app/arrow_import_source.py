@@ -38,6 +38,7 @@ from .arrow_parser import (
 from .arrow_schema import ArrowDocument, ArrowParseError
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -107,6 +108,7 @@ class ArrowImportSource(ImportSource, register=True):
     """Adapter for Apache Arrow schemas (JSON form, IPC bytes, or a live Flight endpoint)."""
 
     key = "arrow"
+    maturity = FormatMaturity.BETA
     label = "Apache Arrow"
     description = (
         "Import an Apache Arrow schema — the JSON integration form, a binary IPC stream "

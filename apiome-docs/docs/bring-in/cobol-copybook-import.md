@@ -5,6 +5,14 @@ sidebar_position: 31.5
 tags: [import, mainframe, cobol, copybook, redefines, occurs, ebcdic, lint, breaking-change]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+COBOL Copybook is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 A **COBOL copybook** is the record layout of a mainframe file, message or CICS COMMAREA:
 level numbers give the nesting, `PIC` clauses give each item its type and width, `OCCURS`
 makes a table and `REDEFINES` lays the same bytes out a second way. The **COBOL Copybook**

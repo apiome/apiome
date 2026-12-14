@@ -19,6 +19,7 @@ from typing import Any, Optional
 from . import wit_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -36,6 +37,7 @@ class WitImportSource(ImportSource, register=True):
     """Adapter for WIT packages (``.wit`` file / url / paste / fileset)."""
 
     key = "wit"
+    maturity = FormatMaturity.BETA
     label = "WIT (WebAssembly)"
     description = (
         "Import a WebAssembly Component Model WIT package with worlds, interfaces, "

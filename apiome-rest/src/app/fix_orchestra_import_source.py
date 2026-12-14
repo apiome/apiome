@@ -33,6 +33,7 @@ from .fix_orchestra_parser import (
     parse_orchestra,
     parse_orchestra_fileset,
 )
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -49,6 +50,7 @@ class FixOrchestraImportSource(ImportSource, register=True):
     """Adapter for FIX Orchestra repository XML (file / url / paste / fileset)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "FIX Orchestra"
     description = (
         "Import a FIX Orchestra repository — message definitions, code sets, components, groups "

@@ -5,6 +5,14 @@ sidebar_position: 10.5
 tags: [import, envoy, istio, gateway, service-mesh]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Envoy xDS routes and Istio VirtualService are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 In a service mesh, the routing configuration is often the only machine-readable record of which paths
 exist. Apiome reads it from **Envoy** route configuration or **Istio** `VirtualService` manifests and
 turns each route into an **operation**. Every operation is marked **inferred**: the route table says

@@ -5,6 +5,14 @@ sidebar_position: 23.1
 tags: [import, oncrpc, sunrpc, xdr, rpcgen, rpc, legacy, lint, migrate]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+ONC RPC is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ONC RPC** (Sun RPC, RFC 5531) is the remote-procedure-call layer under NFS, NIS and a
 generation of in-house Unix services, and **XDR** (RFC 4506) is its wire encoding. A service is
 written in the RPC language and processed by `rpcgen`: an `.x` file declares the XDR data types

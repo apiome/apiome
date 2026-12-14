@@ -5,6 +5,14 @@ sidebar_position: 29
 tags: [import, hoppscotch, collection, requests, environment]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Hoppscotch collection is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **Hoppscotch** is the open-source API client many teams move to from Postman. The **Hoppscotch
 collection** importer (`hoppscotch`) reads a collection export, together with the environment
 exports its variables come from, into the [Catalog](./catalog.mdx) as one **REST** API. You can

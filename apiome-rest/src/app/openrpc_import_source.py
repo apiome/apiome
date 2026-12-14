@@ -14,6 +14,7 @@ from typing import Any, Mapping, Optional
 from . import openrpc_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -38,6 +39,7 @@ class OpenRpcImportSource(ImportSource, register=True):
     """Adapter for OpenRPC JSON-RPC service descriptions (file / url / paste / live ``rpc.discover``)."""
 
     key = "openrpc"
+    maturity = FormatMaturity.BETA
     label = "OpenRPC"
     description = "Import an OpenRPC JSON-RPC 2.0 service description with methods and schemas."
     icon = "workflow"
