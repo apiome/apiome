@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import agreement_consent_routes as routes
+from app import agreement_recall_email
 from app.agreement_consent_store import (
     CODE_CONSENT_NOT_ACTIVE,
     CODE_NOT_OPEN_FOR_CONSENT,
@@ -306,7 +307,7 @@ def test_revoking_needs_a_reason_and_edit_runs_the_cascade_and_is_audited(calls,
         }
 
     monkeypatch.setattr(routes, "revoke_with_recall", revoke)
-    monkeypatch.setattr(routes, "email_recall_notice", lambda _db, notice: emailed.append(notice) or 1)
+    monkeypatch.setattr(agreement_recall_email, "email_recall_notice", lambda _db, notice: emailed.append(notice) or 1)
     assert client.post(f"{BASE}/{GRANT}/revoke", json={}).status_code == 422
     assert client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "x", "recall_deadline_days": 0}).status_code == 422
     assert client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "x", "recall_deadline_days": 366}).status_code == 422
@@ -353,7 +354,7 @@ def test_revoking_defaults_to_a_30_day_deadline(calls, monkeypatch) -> None:
         }
 
     monkeypatch.setattr(routes, "revoke_with_recall", revoke)
-    monkeypatch.setattr(routes, "email_recall_notice", lambda *_a: 0)
+    monkeypatch.setattr(agreement_recall_email, "email_recall_notice", lambda *_a, **_k: 0)
     response = client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "No"})
     assert response.status_code == 200, response.text
     assert seen == {"days": 30}

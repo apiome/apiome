@@ -315,12 +315,16 @@ def test_a_push_nobody_follows_reads_nothing(push_store: Any) -> None:
 
 
 def test_the_version_publish_route_schedules_the_auto_publish() -> None:
-    from app import versions_routes
+    """JOB-1.20 (#8003): the publish submits its follow-ups; one of them is the auto-publish."""
+    import inspect
 
-    assert versions_routes.run_contract_auto_publish_on_version is auto.run_on_project_version
-    source = open(versions_routes.__file__, encoding="utf-8").read()
-    publish = source[source.index("def publish_version(") : source.index("def publish_version_mock_captures(")]
-    assert "background_tasks.add_task(\n        run_contract_auto_publish_on_version," in publish
+    from app import notification_jobs, versions_routes
+
+    assert notification_jobs.STEPS["publish.contract_auto_publish"].function == (
+        "app.provider_contract_auto_publish:run_on_project_version"
+    )
+    assert "publish.contract_auto_publish" in inspect.getsource(notification_jobs.submit_publish_follow_ups)
+    assert "submit_publish_follow_ups(" in inspect.getsource(versions_routes.publish_version)
 
 
 def test_the_webhook_route_schedules_the_auto_publish_for_a_pushed_commit() -> None:
@@ -340,7 +344,7 @@ def test_the_webhook_route_schedules_the_auto_publish_for_a_pushed_commit() -> N
     with (
         patch("app.repository_webhook_routes.guard_webhook_delivery", return_value=MagicMock(allowed=True)),
         patch("app.repository_webhook_routes.ingest_webhook_delivery", return_value=result),
-        patch("app.repository_webhook_routes.run_contract_auto_publish_on_push") as run,
+        patch("app.provider_contract_auto_publish.run_on_push") as run,
     ):
         response = TestClient(app).post("/v1/repositories/webhook/github", content=b"{}")
     assert response.status_code == 200, response.text
@@ -359,7 +363,7 @@ def test_the_webhook_route_schedules_nothing_without_a_pushed_commit() -> None:
             "app.repository_webhook_routes.ingest_webhook_delivery",
             return_value=WebhookIngestResult(outcome=OUTCOME_DUPLICATE, repository_id=_REPO),
         ),
-        patch("app.repository_webhook_routes.run_contract_auto_publish_on_push") as run,
+        patch("app.provider_contract_auto_publish.run_on_push") as run,
     ):
         TestClient(app).post("/v1/repositories/webhook/github", content=b"{}")
     run.assert_not_called()

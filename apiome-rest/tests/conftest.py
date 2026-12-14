@@ -423,7 +423,10 @@ def _inline_import_jobs(monkeypatch):
     * ``pact_commit_status_jobs._run_inline`` is on, so a ``pact.commit_status`` send (JOB-1.18)
       is claimed and run as its last attempt when it is submitted, on the caller's database handle;
     * ``contract_run_jobs._run_inline`` is on, so a ``contract.run`` job (JOB-1.18) is claimed and
-      checked as it is submitted, and the run route answers ``202`` with the run already finished.
+      checked as it is submitted, and the run route answers ``202`` with the run already finished;
+    * ``notification_jobs._run_inline`` is on, so a ``notify.follow_up`` job (JOB-1.20) — a publish's
+      follow-ups, an agreement e-mail, a webhook fan-out — is claimed and run as it is submitted, on
+      the caller's database handle, as ``BackgroundTasks`` ran it under the test client.
 
     A test of the real submit path turns ``_run_inline`` off (or restores ``_after_submit`` to
     ``_leave_to_worker``) and claims from ``job_submit.job_queue()``.
@@ -436,6 +439,7 @@ def _inline_import_jobs(monkeypatch):
             export_job_engine,
             job_submit,
             lint_jobs,
+            notification_jobs,
             pact_commit_status_jobs,
         )
         from app import spec_import_engine as engine
@@ -486,6 +490,7 @@ def _inline_import_jobs(monkeypatch):
     monkeypatch.setattr(conversion_jobs, "_run_inline", True)
     monkeypatch.setattr(pact_commit_status_jobs, "_run_inline", True)
     monkeypatch.setattr(contract_run_jobs, "_run_inline", True)
+    monkeypatch.setattr(notification_jobs, "_run_inline", True)
     yield
     job_submit.set_job_queue(None)
 

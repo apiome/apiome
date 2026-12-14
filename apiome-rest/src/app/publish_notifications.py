@@ -308,9 +308,9 @@ def notify_version_published_on_publish(
 ) -> None:
     """Background-task entrypoint: load publish context, then fan out.
 
-    Scheduled by the publish route *after* the CTG-3.1 changelog task, so the
-    ``version_changelogs`` row is already persisted (background tasks run in
-    order). Skips silently when the revision is missing or not published (e.g.
+    Submitted by the CTG-3.1 changelog step once it is done (the
+    ``publish.webhooks`` step of ``notify.follow_up``, JOB-1.20, #8003), so the
+    ``version_changelogs`` row is already persisted. Skips silently when the revision is missing or not published (e.g.
     unpublished between response and task execution). Never raises.
 
     Args:

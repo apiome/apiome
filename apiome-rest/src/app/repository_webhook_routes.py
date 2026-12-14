@@ -27,16 +27,15 @@ about a tenant's repositories for the price of one request.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Request
 from fastapi.concurrency import run_in_threadpool
 
 from .database import db
 from .models import RepositoryWebhookReceiptResponse
-from .provider_contract_auto_publish import run_on_push as run_contract_auto_publish_on_push
+from .notification_jobs import submit_follow_up
 from .repository_webhook_dispatch import WebhookRejectedError, ingest_webhook_delivery
 from .repository_webhook_ingest import SUPPORTED_PROVIDERS, normalize_provider
 from .repository_webhook_ip_allowlist import guard_webhook_delivery
-from .repository_webhook_refresh import run_instant_refresh
 
 router = APIRouter(prefix="/v1/repositories", tags=["repository-webhooks"])
 
@@ -49,7 +48,6 @@ router = APIRouter(prefix="/v1/repositories", tags=["repository-webhooks"])
 )
 async def ingest_repository_webhook(
     request: Request,
-    background_tasks: BackgroundTasks,
     provider: str = Path(
         ...,
         description=(
@@ -128,26 +126,35 @@ async def ingest_repository_webhook(
         ) from exc
 
     # PFX-8.7 (#7304): providers that follow a file of this repository publish it, the pushed commit
-    # being the provider version — after the reply, since it reads the file from the provider.
+    # being the provider version — in the worker (JOB-1.20, #8003), since it reads the file from
+    # the provider.
     if result.pushed_commit and result.repository_id and result.tenant_id and result.branch:
-        background_tasks.add_task(
-            run_contract_auto_publish_on_push,
+        await run_in_threadpool(
+            submit_follow_up,
+            "repository.contract_auto_publish",
             tenant_id=result.tenant_id,
-            repository_id=result.repository_id,
-            branch=result.branch,
-            commit_sha=result.pushed_commit,
+            args={
+                "tenant_id": result.tenant_id,
+                "repository_id": result.repository_id,
+                "branch": result.branch,
+                "commit_sha": result.pushed_commit,
+            },
         )
 
-    # RAR-6.3: refresh the tracked files the push changed right away — after the reply, since a
+    # RAR-6.3: refresh the tracked files the push changed right away — in the worker, since a
     # branch rescan can outlast the provider's delivery timeout. The repository is already due,
     # so if this cannot run the next sweep tick refreshes it instead.
     if result.instant_refresh_paths and result.repository_id and result.tenant_id and result.branch:
-        background_tasks.add_task(
-            run_instant_refresh,
+        await run_in_threadpool(
+            submit_follow_up,
+            "repository.instant_refresh",
             tenant_id=result.tenant_id,
-            repository_id=result.repository_id,
-            branch=result.branch,
-            paths=result.instant_refresh_paths,
+            args={
+                "tenant_id": result.tenant_id,
+                "repository_id": result.repository_id,
+                "branch": result.branch,
+                "paths": list(result.instant_refresh_paths),
+            },
         )
 
     return RepositoryWebhookReceiptResponse(

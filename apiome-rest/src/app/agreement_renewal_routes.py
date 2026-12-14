@@ -25,10 +25,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .agreement_renewal_email import email_auto_renewal
+from .notification_jobs import submit_follow_up
 from .agreement_renewal_model import RenewalConfigBody, RenewalMode, RenewalOptOutBody, RenewalRequestBody
 from .agreement_renewal_store import (
     AgreementRenewalError,
@@ -300,7 +300,6 @@ def renew_agreement(
     response_model=RenewalStateOut,
 )
 def opt_out_agreement_renewal(
-    background_tasks: BackgroundTasks,
     tenant_slug: str,
     agreement_id: str = _ID,
     body: RenewalOptOutBody = Body(...),
@@ -328,17 +327,20 @@ def opt_out_agreement_renewal(
         party=renewal["opted_out_party"],
         renewal_id=renewal["id"],
     )
-    background_tasks.add_task(
-        email_auto_renewal,
-        db,
-        "opted_out",
-        {
-            "id": agreement_id,
-            "tenant_id": tenant_id,
-            "title": state["title"],
-            "effective_end": state["effective_end"],
-            "party": renewal["opted_out_party"],
-            "reason": body.reason,
+    submit_follow_up(
+        "agreement.renewal_email",
+        tenant_id=tenant_id,
+        db=db,
+        args={
+            "event": "opted_out",
+            "info": {
+                "id": agreement_id,
+                "tenant_id": tenant_id,
+                "title": state["title"],
+                "effective_end": state["effective_end"],
+                "party": renewal["opted_out_party"],
+                "reason": body.reason,
+            },
         },
     )
     return state

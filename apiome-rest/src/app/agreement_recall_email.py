@@ -44,7 +44,16 @@ def recall_link(agreement_id: str) -> str:
 
 
 def _day(value: Any) -> str:
-    """A time as its UTC day (``2026-12-31``), or the text as given."""
+    """A time as its UTC day (``2026-12-31``), or the text as given.
+
+    The time may be ISO text: a notice reaches the worker's e-mail job as JSON (JOB-1.20, #8003).
+    """
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return value
+        value = parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
     if isinstance(value, datetime):
         return value.astimezone(timezone.utc).date().isoformat()
     return str(value or "")

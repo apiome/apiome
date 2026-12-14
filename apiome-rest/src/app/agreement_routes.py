@@ -34,7 +34,7 @@ import re
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field, ValidationError
 
@@ -47,7 +47,7 @@ from .agreement_model import (
     Party,
     Term,
 )
-from .agreement_negotiation_email import email_negotiation
+from .notification_jobs import submit_follow_up
 from .agreement_store import (
     AgreementConflictError,
     AgreementNotFoundError,
@@ -634,7 +634,6 @@ def _transition(action: str, agreement_id: str, body: Optional[AgreementTransiti
 )
 def submit_workspace_agreement(
     tenant_slug: str,
-    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     body: Optional[AgreementTransitionBody] = Body(None),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
@@ -643,15 +642,19 @@ def submit_workspace_agreement(
     del tenant_slug
     agreement = _transition("submit", agreement_id, body, auth_data)
     actor = actor_from_auth(auth_data)
-    background_tasks.add_task(
-        email_negotiation,
-        db,
-        "approval",
-        tenant_id=_tenant_id(auth_data),
-        agreement_id=agreement["id"],
-        actor_id=actor.user_id,
-        actor=actor.label,
-        text=body.reason if body else None,
+    tenant_id = _tenant_id(auth_data)
+    submit_follow_up(
+        "agreement.negotiation_email",
+        tenant_id=tenant_id,
+        db=db,
+        args={
+            "kind": "approval",
+            "tenant_id": tenant_id,
+            "agreement_id": agreement["id"],
+            "actor_id": actor.user_id,
+            "actor": actor.label,
+            "text": body.reason if body else None,
+        },
     )
     return agreement
 

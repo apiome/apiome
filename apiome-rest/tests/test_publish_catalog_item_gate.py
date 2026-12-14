@@ -118,7 +118,7 @@ def _publish_publishable(project_row):
     ), patch(
         "app.version_publish_prechecks.resolve_baseline_revision_id_for_change_report",
         return_value=None,
-    ), patch("app.versions_routes.generate_change_report_on_publish", MagicMock()):
+    ), patch("app.publication_change_report.generate_change_report_on_publish", MagicMock()):
         res = client.post(
             "/v1/versions/acme/pid-1/vid-1/publish",
             json={"shortMessage": "Test revision note"},

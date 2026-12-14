@@ -28,7 +28,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 
@@ -50,7 +50,7 @@ from .agreement_consent_store import (
     read_consent_grant,
     record_consent,
 )
-from .agreement_recall_email import email_recall_notice
+from .notification_jobs import submit_follow_up
 from .agreement_recall_routes import RecallNoticeOut
 from .agreement_recall_store import revoke_with_recall
 from .agreement_routes import _CURSOR, _ERRORS, _ID, _LIMIT, Status, _http_error, _page, _tenant_id
@@ -424,7 +424,6 @@ def read_agreement_consent(
 )
 def revoke_agreement_consent(
     tenant_slug: str,
-    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     grant_id: str = _GRANT_ID,
     body: ConsentRevokeBody = Body(...),
@@ -457,9 +456,10 @@ def revoke_agreement_consent(
         from_status=result["from_status"] if moved else None,
         to_status=result["agreement_status"] if moved else None,
     )
-    background_tasks.add_task(
-        email_recall_notice,
-        db,
-        {**notice, "tenant_id": tenant_id, "agreement_id": agreement_id, "title": result["agreement_title"]},
+    submit_follow_up(
+        "agreement.recall_email",
+        tenant_id=tenant_id,
+        db=db,
+        args={"notice": {**notice, "tenant_id": tenant_id, "agreement_id": agreement_id, "title": result["agreement_title"]}},
     )
     return result
