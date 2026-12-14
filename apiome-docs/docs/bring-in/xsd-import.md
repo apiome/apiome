@@ -5,6 +5,14 @@ sidebar_position: 44
 tags: [import, xsd, xml-schema, c14n]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+XSD is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **XSD** importer (`xsd`) reads a W3C XML Schema into the [Catalog](./catalog.mdx) as a
 schemas-only item. Its named complex and simple types become types, and its global elements are
 listed with the type each one uses. You can then search, version, diff and convert it like any other

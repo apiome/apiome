@@ -5,6 +5,14 @@ sidebar_position: 19
 tags: [import, tradacoms, edi, b2b, retail]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+TRADACOMS is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **TRADACOMS** is the EDI standard UK retail still runs on — orders, invoices, delivery notes and
 acknowledgments between suppliers and retailers. It writes the same segments, elements and service
 characters as [UN/EDIFACT](./edifact-import.md), but inside an envelope of its own (`STX` … `END`).

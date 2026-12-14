@@ -5,6 +5,14 @@ sidebar_position: 18
 tags: [import, hl7, hl7v2, healthcare, lint, fhir]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+HL7 v2 is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **HL7 v2** is the pipe-and-hat messaging standard most hospital interfaces still run on: an
 admission (`ADT^A01`), a lab result (`ORU^R01`), an order (`ORM^O01`), an immunization (`VXU^V04`)
 and their acknowledgements (`ACK`). Apiome imports an HL7 v2 message into the

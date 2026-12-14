@@ -59,6 +59,7 @@ from .azure_apim_arm import has_apim_markers
 from .canonical_model import ApiParadigm, CanonicalApi
 from .document_markers import top_level_api_marker
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_ingestion import IngestionError, parse_document
 from .import_source import (
     NO_MATCH,
@@ -99,6 +100,7 @@ class OpenApiImportSource(ImportSource, register=True):
     """Adapter for OpenAPI 3.x / Swagger 2.0 / Swagger 1.2 REST descriptions."""
 
     key = "openapi"
+    maturity = FormatMaturity.STABLE
     label = "OpenAPI / Swagger"
     description = (
         "Import an OpenAPI 3.0/3.1/3.2, Swagger 2.0 or Swagger 1.2 REST API description."

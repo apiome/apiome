@@ -5,6 +5,14 @@ sidebar_position: 16
 tags: [import, export, idoc, sap, edi, b2b]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+SAP IDoc is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 An **IDoc** (intermediate document) is how SAP systems exchange business documents — purchase orders
 (`ORDERS05`), invoices (`INVOIC02`), customer masters and every custom basic type an estate defines.
 Apiome imports an IDoc into the [Catalog](./catalog.mdx) in either of its two transport forms, keeps

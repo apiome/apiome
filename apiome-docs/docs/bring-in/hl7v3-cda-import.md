@@ -5,6 +5,14 @@ sidebar_position: 18
 tags: [import, hl7, cda, healthcare]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+HL7 v3 / CDA is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **HL7 v3 Clinical Document Architecture (CDA)** is the XML standard for clinical documents — the
 Continuity of Care Document (CCD), discharge summaries, referral notes and the other C-CDA document
 types that national health programmes require. Apiome imports CDA documents into the

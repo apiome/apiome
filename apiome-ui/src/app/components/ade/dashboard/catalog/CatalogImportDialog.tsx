@@ -61,6 +61,12 @@ import { odataMetadataUrlForServiceDocument } from '../../../../utils/odata-serv
 import { schemaRegistryRawSchemaUrl } from '../../../../utils/schema-registry-url';
 import { fetchWsdlDescription } from '../../../../utils/wsdl-service-url';
 import { FormatPill } from '../../../ui/catalog/FormatPill';
+import {
+  BetaFormatNotice,
+  FormatMaturityBadge,
+} from '../../../ui/FormatMaturityBadge';
+import { useFormatMaturityIndex } from '../../../ui/formatMaturityStore';
+import { BETA_BADGE_LABEL, isBetaFormat } from '@/app/utils/format-maturity';
 import { CompassImportIntake } from '../../catalogMigrations/CompassImportIntake';
 import { MigrationReport } from '../../catalogMigrations/MigrationReport';
 import { fetchImportReport, useCanImport } from '../../catalogMigrations/catalogMigrationsApi';
@@ -341,6 +347,8 @@ export function CatalogImportDialog({
 
   const detectedFormat = detection?.detected?.format || metadata?.format || null;
   const effectiveFormat = formatOverride ?? detectedFormat;
+  // FMT-2 (#8018): the loaded maturity index, for the override picker's "Beta" suffix.
+  const maturityIndex = useFormatMaturityIndex();
   // The catalog identity the commit will use, hoisted from `storeCatalog` so the quality
   // step's re-import delta (IXH-3.4) resolves the exact item the commit would reuse.
   const importName = useMemo(
@@ -1283,6 +1291,7 @@ export function CatalogImportDialog({
                   {formatOverride && formatOverride !== detectedFormat
                     ? `Import format: ${formatChoiceLabel(effectiveFormat ?? '')}`
                     : `Auto-detected: ${detected?.format || metadata?.formatDisplayName || 'Unknown'}`}
+                  <FormatMaturityBadge format={effectiveFormat} />
                 </div>
                 {formatOverride && formatOverride !== detectedFormat && detectedFormat && (
                   <div className="cat-imp-note">
@@ -1361,6 +1370,8 @@ export function CatalogImportDialog({
                       {formatChoices.map((candidate) => (
                         <option key={candidate.format} value={candidate.format}>
                           {formatChoiceLabel(candidate.format)} ({formatPercent(candidate.confidence)})
+                          {/* An <option> holds text only, so the badge is spelled out (FMT-2). */}
+                          {isBetaFormat(maturityIndex, candidate.format) ? ` · ${BETA_BADGE_LABEL}` : ''}
                         </option>
                       ))}
                     </select>
@@ -1589,6 +1600,7 @@ export function CatalogImportDialog({
                     Stored in the catalog in its original format. Use{' '}
                     <strong>Convert to OpenAPI</strong> when ready.
                   </p>
+                  <BetaFormatNotice formats={[effectiveFormat]} />
                   {storedItemId ? (
                     <Link
                       href={catalogItemHrefForId(storedItemId)}

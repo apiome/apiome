@@ -23,6 +23,7 @@ from typing import Any, Optional
 from . import kafka_connect_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -75,6 +76,7 @@ class KafkaConnectImportSource(ImportSource, register=True):
     """Adapter for Kafka Connect schemas (file / url / paste / pipeline file set)."""
 
     key = "kafka-connect"
+    maturity = FormatMaturity.BETA
     label = "Kafka Connect Schema"
     description = (
         "Import a Kafka Connect schema — the `{type, optional, name, version, fields, "

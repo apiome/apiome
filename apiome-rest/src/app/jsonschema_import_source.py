@@ -49,6 +49,7 @@ from .canonical_model import (
     TypeKind,
     TypeRef,
 )
+from .format_maturity import FormatMaturity
 from .import_ingestion import IngestionError, parse_document
 from .import_source import (
     NO_MATCH,
@@ -287,6 +288,7 @@ class JsonSchemaImportSource(ImportSource, register=True):
     """Adapter for JSON Schema 2020-12 (and variants) → a schemas-only catalog item."""
 
     key = "json-schema"
+    maturity = FormatMaturity.STABLE
     label = "JSON Schema"
     description = (
         "Import a JSON Schema (2020-12 and variants) into the catalog as a schemas-only "

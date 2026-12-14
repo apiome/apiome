@@ -34,6 +34,7 @@ from . import sql_ddl_normalizer  # noqa: F401 — self-registers the normalizer
 from .archive_intake import ARCHIVE_SUFFIXES
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -106,6 +107,7 @@ class SqlDdlImportSource(ImportSource, register=True):
     """Adapter for SQL DDL scripts and migrations directories."""
 
     key = "sql-ddl"
+    maturity = FormatMaturity.BETA
     label = "SQL DDL"
     description = (
         "Import a database schema from its own DDL — a `schema.sql`, a `pg_dump "

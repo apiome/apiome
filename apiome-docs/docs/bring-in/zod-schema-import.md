@@ -5,6 +5,14 @@ sidebar_position: 8.6
 tags: [import, zod, typescript, schema]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Zod schemas is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 Zod is where many TypeScript projects keep their runtime schema. A Zod schema carries the
 validation rules an API description needs — lengths, patterns, formats, numeric bounds — which a
 plain TypeScript type does not. Apiome imports a module's exported Zod schemas, with those rules,

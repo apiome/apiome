@@ -12,6 +12,7 @@ from . import fix_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
 from .fix_parser import FixDocument, FixParseError, is_fix, parse_fix
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -28,6 +29,7 @@ class FixImportSource(ImportSource, register=True):
     """Adapter for FIX tag=value trading messages (``.fix`` file / url / paste)."""
 
     key = "fix"
+    maturity = FormatMaturity.BETA
     label = "FIX"
     description = "Import a FIX tag=value message and infer its field schema."
     icon = "trending-up"

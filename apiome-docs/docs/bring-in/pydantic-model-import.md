@@ -5,6 +5,14 @@ sidebar_position: 8.8
 tags: [import, pydantic, python, schema]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Pydantic models is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 Pydantic models are where many Python services — FastAPI apps especially — describe their data,
 with validation rules attached. Apiome imports a module's Pydantic models as **schema types** in the
 catalog, with those rules as constraints.

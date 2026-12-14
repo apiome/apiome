@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import validate_session_credentials
+from app.format_maturity import FormatMaturity
 from app.import_source import (
     _REGISTRY,
     NO_MATCH,
@@ -65,6 +66,7 @@ def test_a_declared_alternate_intake_reaches_the_wire():
         description = "A throwaway adapter used only by this test."
         icon = "boxes"
         paradigm = ApiParadigm.GRAPH
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE, InputKind.DISCOVERY)
         supports_live_discovery = True
         alternate_intake = ImportSourceAlternateIntake(

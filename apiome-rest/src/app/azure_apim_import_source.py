@@ -79,6 +79,7 @@ from .azure_apim_policies import (
 )
 from .canonical_model import ApiIdentity, ApiParadigm, CanonicalApi, Operation, Server
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -159,6 +160,7 @@ class AzureApimImportSource(ImportSource, register=True):
     """Adapter for Azure API Management definitions and policy documents."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Azure API Management"
     description = (
         "Import an APIM API: its policy XML, an ARM template of APIM resources, or an exported "

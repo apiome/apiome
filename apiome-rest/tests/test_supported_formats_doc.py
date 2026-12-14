@@ -19,6 +19,7 @@ from typing import Dict, List
 import pytest
 
 from app.emitter import available_emit_formats, describe_emit_targets, get_emitter
+from app.format_maturity import FormatMaturity
 from app.import_routing import PUBLISHABLE_FORMATS
 from app.import_source import (
     describe_import_sources,
@@ -106,6 +107,7 @@ def test_registering_an_adapter_trips_the_drift_gate(page: str) -> None:
         description = "A throwaway adapter used only by this test."
         icon = "boxes"
         paradigm = ApiParadigm.REST
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE,)
         formats = ("fmt12-probe",)
         file_extensions = (".fmt12probe",)
@@ -323,9 +325,10 @@ def test_page_explains_the_conversion_nuance(page: str) -> None:
 def test_every_table_row_has_the_declared_column_count(page: str) -> None:
     """A stray `|` in registry prose would silently shift every column after it."""
     header = (
-        "| Format | Key | Direction | Publishable | Input kinds | Live discovery "
+        "| Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery "
         "| Format keys | File extensions | Analysis | Runtime |"
     )
+    assert header in page
     expected_columns = header.count("|") - 1
     in_table = False
     for line in page.splitlines():
@@ -347,9 +350,14 @@ def test_file_extensions_from_fmt_1_1_are_present(page: str) -> None:
         assert f"`{extension}`" in page, extension
 
 
-def test_paradigm_sections_are_present(page: str) -> None:
-    for heading in ("## REST", "## RPC", "## Event", "## Graph", "## Data schema", "## Agent"):
-        assert heading in page, heading
+def test_paradigm_sections_are_present(page: str, rows: List[FormatRow]) -> None:
+    """Every paradigm with a format has a table in the group of each maturity it holds."""
+    anchors = {(row.maturity.value, row.paradigm.value.replace("_", "-")) for row in rows}
+    assert {paradigm for _, paradigm in anchors} == {
+        "rest", "rpc", "event", "graph", "data-schema", "agent"
+    }
+    for maturity, paradigm in anchors:
+        assert f"{{#{maturity}-{paradigm}}}" in page, (maturity, paradigm)
 
 
 def test_reviewed_boundary_notes_have_anchors(page: str, rows: List[FormatRow]) -> None:
@@ -388,3 +396,75 @@ def test_import_guide_names_the_catalog_importer_and_links_the_page() -> None:
 def test_export_guide_links_the_generated_page() -> None:
     text = EXPORT_GUIDE.read_text(encoding="utf-8")
     assert "supported-formats.md" in text
+
+
+# ===========================================================================
+# Maturity (FMT-1, #8017)
+# ===========================================================================
+
+
+def _table_row(page: str, key: str) -> List[str]:
+    """The cells of the format table row whose Key cell is ``key``."""
+    for line in page.splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) > 2 and cells[1] == f"`{key}`":
+            return cells
+    raise AssertionError(f"no table row for {key!r}")
+
+
+def test_maturity_column_follows_the_registry(page: str, rows: List[FormatRow]) -> None:
+    for row in rows:
+        expected = "Stable" if row.maturity is FormatMaturity.STABLE else "Beta"
+        assert _table_row(page, row.key)[2] == expected, row.key
+
+
+def test_stable_formats_are_named_on_the_page(page: str, rows: List[FormatRow]) -> None:
+    assert "## Stable and beta" in page
+    for row in rows:
+        if row.maturity is FormatMaturity.STABLE:
+            assert f"(`{row.key}`)" in page, row.key
+
+
+def test_page_separates_maturity_from_runtime(page: str) -> None:
+    """`Ready` must not be read as "fully tested": the page says so where the columns are explained."""
+    assert "| **Maturity** |" in page
+    assert "`Ready` says nothing about testing" in page
+
+
+# ===========================================================================
+# Grouped by maturity (FMT-4, #8020)
+# ===========================================================================
+
+
+def _group(page: str, heading: str) -> str:
+    """The text of one maturity group: from its heading to the next ``## `` heading."""
+    after = page.split(f"{heading}\n", 1)[1]
+    return after.split("\n## ", 1)[0]
+
+
+def test_stable_group_comes_before_the_beta_group(page: str) -> None:
+    stable = page.index("## Stable formats {#stable-formats}")
+    beta = page.index("## Beta formats {#beta-formats}")
+    assert stable < beta < page.index("## Version coverage")
+
+
+def test_each_format_sits_in_its_maturity_group(page: str, rows: List[FormatRow]) -> None:
+    stable = _group(page, "## Stable formats {#stable-formats}")
+    beta = _group(page, "## Beta formats {#beta-formats}")
+    for row in rows:
+        cell = f"| `{row.key}` |"
+        if row.maturity is FormatMaturity.STABLE:
+            assert cell in stable and cell not in beta, row.key
+        else:
+            assert cell in beta and cell not in stable, row.key
+
+
+def test_paradigm_tables_carry_group_scoped_anchors(page: str) -> None:
+    """The same paradigm appears in both groups, so each heading names its group in its anchor."""
+    assert "### REST {#stable-rest}" in page
+    assert "### REST {#beta-rest}" in page
+    assert "### Data schema {#beta-data-schema}" in page
+
+
+def test_page_links_the_format_maturity_page(page: str) -> None:
+    assert "[Format maturity](./format-maturity.md)" in page

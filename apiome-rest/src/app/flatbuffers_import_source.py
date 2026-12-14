@@ -19,6 +19,7 @@ from .flatbuffers_parser import (
     is_flatbuffers,
     parse_flatbuffers,
 )
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -35,6 +36,7 @@ class FlatBuffersImportSource(ImportSource, register=True):
     """Adapter for FlatBuffers serialization schemas (``.fbs`` file / url / paste)."""
 
     key = "flatbuffers"
+    maturity = FormatMaturity.BETA
     label = "FlatBuffers"
     description = "Import a FlatBuffers schema (.fbs) with tables, structs, enums, and root types."
     icon = "boxes"

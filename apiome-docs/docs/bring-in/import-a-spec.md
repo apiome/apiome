@@ -15,6 +15,13 @@ of them again. The full list — with each format's registry key, input kinds, v
 file extensions and export support — is generated from the running registries at
 [Supported formats](./supported-formats.md). Do not maintain a copy of it anywhere else.
 
+8<!--format-count:stable--> of them are **stable**: each is imported, exported and re-imported
+over its example corpus in CI, and a change that breaks that round trip fails the build. The other
+90<!--format-count:beta--> are **beta**: shipped and usable, but not round-trip tested, so check an
+import of a beta format before you rely on it. The **Maturity** column on
+[Supported formats](./supported-formats.md#stable-and-beta) says which is which, and
+[Format maturity](./format-maturity.md) explains both.
+
 The same answer is machine-readable at `GET /v1/formats/matrix` and printed by `apiome formats`:
 
 ```bash

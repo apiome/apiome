@@ -22,6 +22,7 @@ from typing import Any, Optional
 from . import opcua_nodeset_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -54,6 +55,7 @@ class OpcUaNodeSetImportSource(ImportSource, register=True):
     """Adapter for OPC UA NodeSet2 XML (file / url / paste / fileset)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "OPC UA NodeSet2"
     description = (
         "Import an OPC UA NodeSet2 information model — object, variable and data types, methods "

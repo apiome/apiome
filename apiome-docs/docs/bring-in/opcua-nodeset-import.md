@@ -5,6 +5,14 @@ sidebar_position: 24
 tags: [import, opcua, nodeset2, industrial, iot]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+OPC UA NodeSet2 is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 An **OPC UA NodeSet2** file is the information model of an industrial automation server: the object
 types, variable types, data types and methods its machines expose, joined by a graph of references.
 Companion specifications (for robotics, machine tools and packaging, for example) ship as NodeSet2

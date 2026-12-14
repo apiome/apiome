@@ -5,6 +5,14 @@ sidebar_position: 13
 tags: [import, agents, discovery]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Agentic-web Site Manifest is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 A site that works with AI agents can publish a small **site manifest**, the agentic web's
 `robots.txt`. It names the agent protocols the site speaks (A2A, MCP, ACP …), where their
 descriptors live, and which payment layers (x402, AP2 …) it accepts. Apiome imports these manifests

@@ -5,6 +5,14 @@ sidebar_position: 9
 tags: [import, azure, gateway]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Azure API Management is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 An API in **Azure API Management** (APIM) has two halves: its **definition** (paths, parameters,
 schemas) and a separate XML **policy** document per scope. The policies say what the gateway
 actually enforces: who may call the API (JWT validation, IP filters), how often (rate limits and

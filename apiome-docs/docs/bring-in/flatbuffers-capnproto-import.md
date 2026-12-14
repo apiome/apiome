@@ -5,6 +5,14 @@ sidebar_position: 47
 tags: [import, flatbuffers, fbs, capnproto, capnp, binary, breaking-changes]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+FlatBuffers and Cap'n Proto are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **FlatBuffers** (`flatbuffers`) and **Cap'n Proto** (`capnproto`) importers read zero-copy
 binary schemas into the [Catalog](./catalog.mdx). Tables, structs, unions and enums become types,
 and a Cap'n Proto `interface` becomes a service with one operation per method. You can then search,

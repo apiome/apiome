@@ -19,6 +19,7 @@ machine is missing a bundled binary.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Dict, List
 
@@ -40,6 +41,7 @@ from app.format_counts import (
     render_typescript_module,
 )
 from app.format_matrix import build_format_matrix
+from app.format_maturity import FormatMaturity
 from app.supported_formats_doc import SUPPORTED_FORMATS_DOCS_PAGE
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -136,6 +138,7 @@ def test_registering_an_adapter_moves_every_count() -> None:
         description = "A throwaway adapter used only by this test."
         icon = "boxes"
         paradigm = ApiParadigm.AGENT
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE,)
         formats = ("fmt16-probe",)
         file_extensions = (".fmt16probe",)
@@ -245,6 +248,8 @@ def test_counts_are_the_matrix_counts(counts: FormatCounts) -> None:
     assert counts.live_discovery == matrix.live_discovery
     assert counts.publishable == matrix.publishable
     assert counts.toolchain_gated == matrix.toolchain_gated
+    assert counts.stable == matrix.stable
+    assert counts.beta == matrix.beta
 
 
 def test_the_two_importers_partition_the_importable_formats(counts: FormatCounts) -> None:
@@ -257,6 +262,20 @@ def test_directions_partition_the_surface(counts: FormatCounts) -> None:
     assert counts.round_trip + counts.import_only + counts.export_only == counts.total
     assert counts.importable == counts.round_trip + counts.import_only
     assert counts.exportable == counts.round_trip + counts.export_only
+
+
+def test_maturity_partitions_the_surface(counts: FormatCounts) -> None:
+    """Every format is stable or beta, exactly once (FMT-1, #8017)."""
+    rows = build_format_matrix().formats
+    assert counts.stable + counts.beta == counts.total
+    assert counts.stable == sum(1 for row in rows if row.maturity is FormatMaturity.STABLE)
+
+
+def test_committed_counts_json_carries_stable_and_beta(counts: FormatCounts) -> None:
+    """`docs/format-counts.json` states the maturity split a surface outside the repo can read."""
+    payload = json.loads(_read(COUNTS_JSON_PATH))
+    assert payload["stable"] == counts.stable
+    assert payload["beta"] == counts.beta
 
 
 def test_paradigms_are_the_canonical_vocabulary(counts: FormatCounts) -> None:
@@ -304,6 +323,8 @@ def test_count_tokens_cover_every_headline_number(counts: FormatCounts) -> None:
         "publishable",
         "catalog",
         "toolchain_gated",
+        "stable",
+        "beta",
     ):
         assert resolved[field] == getattr(counts, field)
     for paradigm in counts.paradigms:
@@ -359,6 +380,20 @@ def test_readme_states_the_measured_surface_and_links_the_generated_page(
     assert SUPPORTED_FORMATS_DOCS_PAGE in readme
     assert "/v1/formats/matrix" in readme
     assert f"{tokens['importable']}<!--format-count:importable-->" in readme
+
+
+def test_readme_headline_states_counts_by_maturity(tokens: Dict[str, int]) -> None:
+    """FMT-4 (#8020): the headline leads with what is tested, then what is beta.
+
+    The numbers are count tokens, so the drift gate above keeps them current; this pins the
+    wording around them, so the headline cannot drift back to one undivided count.
+    """
+    readme = " ".join(_read("README.md").split())
+    assert (
+        f"**{tokens['stable']}<!--format-count:stable--> stable formats, tested in CI, and "
+        f"{tokens['beta']}<!--format-count:beta--> more in beta**"
+    ) in readme
+    assert "apiome-docs/docs/bring-in/format-maturity.md" in readme
 
 
 @pytest.mark.parametrize(

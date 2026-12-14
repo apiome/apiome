@@ -16,6 +16,7 @@ from typing import Any, Mapping, Optional
 from . import raml_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -116,6 +117,7 @@ class RamlImportSource(ImportSource, register=True):
     """Adapter for RAML REST API definitions (``.raml`` file / url / paste)."""
 
     key = "raml"
+    maturity = FormatMaturity.BETA
     label = "RAML"
     description = "Import a RAML 1.0 REST API definition with types and resources."
     icon = "book-marked"

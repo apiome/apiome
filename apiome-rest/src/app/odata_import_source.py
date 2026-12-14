@@ -19,6 +19,7 @@ from typing import Any, Mapping, Optional
 from . import odata_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -41,6 +42,7 @@ class ODataImportSource(ImportSource, register=True):
     """Adapter for OData v2 / v3 / v4 CSDL / EDMX documents (``.edmx`` file / url / paste)."""
 
     key = "odata"
+    maturity = FormatMaturity.BETA
     label = "OData"
     description = "Import an OData v2, v3 or v4 CSDL / EDMX service metadata document."
     icon = "database"

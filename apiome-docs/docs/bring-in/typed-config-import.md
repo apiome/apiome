@@ -5,6 +5,14 @@ sidebar_position: 8.9
 tags: [import, cue, pkl, dhall, configuration, schema]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+CUE, Pkl and Dhall are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 CUE, Pkl and Dhall are typed configuration languages: platform teams use them to write the
 contract a configuration must meet — which fields exist, their types, and the constraints on them.
 Apiome imports those contracts as **schema types** in the catalog, with the constraints attached.

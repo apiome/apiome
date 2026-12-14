@@ -15,6 +15,7 @@ from typing import Any, Optional
 from . import owl_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -44,6 +45,7 @@ class OwlImportSource(ImportSource, register=True):
     """Adapter for OWL / RDFS ontologies (Turtle, RDF/XML, JSON-LD) and ontology filesets."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "OWL / RDFS ontologies"
     description = (
         "Import an OWL or RDFS ontology (Turtle, RDF/XML or JSON-LD): classes become types with "
