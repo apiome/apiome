@@ -93,52 +93,6 @@
         }
       }
     },
-    "mainframe-cobol-copybook-large.cpy": {
-      "paradigm": "data_schema",
-      "source_bytes": 350025,
-      "stages": {
-        "analyze-fidelity": {
-          "peak_bytes": 135379580,
-          "wall_ms": 889.1
-        },
-        "emit": {
-          "peak_bytes": 1353079,
-          "wall_ms": 47.1
-        },
-        "fingerprint": {
-          "peak_bytes": 24623071,
-          "wall_ms": 274.3
-        },
-        "lint": {
-          "peak_bytes": 121223,
-          "wall_ms": 5.5
-        },
-        "load-source": {
-          "peak_bytes": 43186277,
-          "wall_ms": 455.2
-        },
-        "normalize": {
-          "peak_bytes": 40365962,
-          "wall_ms": 305.0
-        },
-        "package": {
-          "peak_bytes": 629913,
-          "wall_ms": 1.0
-        },
-        "parse": {
-          "peak_bytes": 3185305,
-          "wall_ms": 141.4
-        },
-        "persist": {
-          "peak_bytes": 2681,
-          "wall_ms": 154.5
-        },
-        "validate": {
-          "peak_bytes": 3166996,
-          "wall_ms": 147.8
-        }
-      }
-    },
     "message-edi-x12-interchange.edi": {
       "paradigm": "message",
       "source_bytes": 576193,

@@ -4,24 +4,21 @@
  * The CPDO-2.x suites run against hand-built trees in `helpers/payload-analysis-fixture.ts`,
  * whose docblock names the risk this file closes: a hand fixture that drifts from what the
  * Python extractors emit would let the UI keep passing against records the backend never
- * produces. Here the *recorded* analysis documents — the apiome-rest golden corpus output for
- * the multi-group X12 interchange and the REDEFINES copybook — drive the same derivation
- * utilities, panels, and axe scans:
+ * produces. Here the *recorded* analysis document — the apiome-rest golden corpus output for
+ * the multi-group X12 interchange — drives the same derivation utilities, panels, and axe scans:
  *
  * - the recorded vocabulary (statuses, severities, visibilities, node kinds) is fully known to
  *   the UI, and the recorded metrics recount from the recorded tree;
- * - the X12 derivations read both functional groups (what CPDO-2.2 exists to show) and the
- *   copybook derivations read the REDEFINES overlays from the recorded documents;
- * - the format-detail panel and both inspectors render the recorded documents with no axe
+ * - the X12 derivations read both functional groups (what CPDO-2.2 exists to show) from the
+ *   recorded document;
+ * - the format-detail panel and the X12 inspector render the recorded document with no axe
  *   violations (the a11y acceptance criterion, on real backend output);
  * - the shared hand fixture's vocabulary stays a subset of what the backend actually emits.
  *
- * Fixtures: `tests/fixtures/payloadAnalysisX12.json` / `payloadAnalysisCopybook.json` —
- * checked-in copies of the apiome-rest analysis goldens
- * `tests/golden/analysis/edi-x12/04-multi-group-po-ack.edi.json` and
- * `tests/golden/analysis/cobol-copybook/03-payment-redefines.cpy.json`. Regenerate together when
- * the contract changes: in apiome-rest run `pytest tests/test_analysis_golden.py
- * --update-golden`, then re-copy both files here.
+ * Fixture: `tests/fixtures/payloadAnalysisX12.json` — a checked-in copy of the apiome-rest
+ * analysis golden `tests/golden/analysis/edi-x12/04-multi-group-po-ack.edi.json`. Regenerate it
+ * when the contract changes: in apiome-rest run `pytest tests/test_analysis_golden.py
+ * --update-golden`, then re-copy the file here.
  */
 
 import * as React from 'react';
@@ -34,7 +31,6 @@ import 'jest-axe/extend-expect';
 
 import { CatalogFormatDetailPanel } from '@/app/components/ade/dashboard/catalog/CatalogFormatDetailPanel';
 import { CatalogX12InspectorPanel } from '@/app/components/ade/dashboard/catalog/CatalogX12InspectorPanel';
-import { CatalogCopybookInspectorPanel } from '@/app/components/ade/dashboard/catalog/CatalogCopybookInspectorPanel';
 import { resetFormatCapabilitiesCache } from '@/app/components/ade/dashboard/catalog/useFormatCapabilities';
 import {
   countAnalysisNodes,
@@ -47,9 +43,7 @@ import {
   type AnalysisSummary,
 } from '@/app/utils/catalog-payload-analysis';
 import { x12Envelope, x12Groups } from '@/app/utils/catalog-x12-analysis';
-import { copybookOverlays, copybookRecordSummary } from '@/app/utils/catalog-copybook-analysis';
 import {
-  COPYBOOK_TREE,
   REGISTRY_SNAPSHOT,
   X12_TREE,
   copybookRecord,
@@ -73,7 +67,6 @@ function loadGolden(name: string): AnalysisGolden {
 }
 
 const X12_GOLDEN = loadGolden('payloadAnalysisX12');
-const COPYBOOK_GOLDEN = loadGolden('payloadAnalysisCopybook');
 
 /** Wrap a recorded document as the record the `/analysis` endpoint serves. */
 function recordedRecord(golden: AnalysisGolden): AnalysisRecord {
@@ -150,7 +143,6 @@ afterEach(() => {
 
 describe.each([
   ['X12', X12_GOLDEN],
-  ['copybook', COPYBOOK_GOLDEN],
 ] as const)('recorded %s document', (_label, golden) => {
   it('uses only vocabulary the UI declares', () => {
     const { document } = golden;
@@ -209,24 +201,6 @@ describe('X12 derivations over the recorded multi-group interchange', () => {
   });
 });
 
-describe('copybook derivations over the recorded REDEFINES record', () => {
-  it('read the storage overlays', () => {
-    const overlays = copybookOverlays(COPYBOOK_GOLDEN.document.tree);
-    expect(overlays).toHaveLength(1);
-    expect(overlays[0].baseName).toBe('PAYMENT-DETAIL');
-    expect(overlays[0].overlays.map((overlay) => overlay.name)).toEqual([
-      'CARD-DETAIL',
-      'BANK-DETAIL',
-    ]);
-  });
-
-  it('summarise the record from recorded attributes', () => {
-    const summary = copybookRecordSummary(COPYBOOK_GOLDEN.document.tree);
-    expect(summary).not.toBeNull();
-    expect(summary?.name).toBe('PAYMENT-RECORD');
-  });
-});
-
 // ── Panels render recorded documents accessibly ──────────────────────────────────────────────────
 
 describe('panels over recorded documents', () => {
@@ -256,18 +230,6 @@ describe('panels over recorded documents', () => {
     expect(screen.getAllByTestId('x12-functional-group')).toHaveLength(2);
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
   });
-
-  it('copybook inspector renders the recorded overlays with no axe violations', async () => {
-    const { container } = render(
-      <CatalogCopybookInspectorPanel
-        document={recordedRecord(COPYBOOK_GOLDEN).analysis}
-        sourceFormat="cobolcopybook"
-      />,
-    );
-    expect(screen.getByTestId('catalog-copybook-inspector')).toBeInTheDocument();
-    expect(screen.getAllByTestId('copybook-redefines').length).toBeGreaterThan(0);
-    expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
-  });
 });
 
 // ── The shared hand fixture stays inside the recorded vocabulary ─────────────────────────────────
@@ -282,16 +244,6 @@ describe('shared fixture drift guard', () => {
       expect(recordedKinds).toContain(node.kind);
     }
     for (const node of walk(x12Record().analysis.tree)) {
-      expect(recordedKinds).toContain(node.kind);
-    }
-  });
-
-  it('hand-built copybook tree uses only node kinds the backend actually emits', () => {
-    const recordedKinds = new Set(Object.keys(COPYBOOK_GOLDEN.document.metrics.kindCounts));
-    for (const node of walk(COPYBOOK_TREE)) {
-      expect(recordedKinds).toContain(node.kind);
-    }
-    for (const node of walk(copybookRecord().analysis.tree)) {
       expect(recordedKinds).toContain(node.kind);
     }
   });

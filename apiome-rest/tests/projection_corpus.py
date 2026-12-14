@@ -138,7 +138,6 @@ CORPUS_COVERAGE: Dict[str, Union[str, Waiver]] = {
     "capnproto": GENERIC,
     "cddl": GENERIC,
     "cloudevents": GENERIC,
-    "cobolcopybook": GENERIC,
     "connectrpc": GENERIC,
     "corbaidl": GENERIC,
     "discovery": GENERIC,

@@ -274,7 +274,7 @@ describe('FormatPill — a format is an identity too', () => {
     ['asyncapi', 'AsyncAPI'],
     ['graphql', 'GraphQL'],
     ['x12', 'EDI X12'],
-    ['copybook', 'COBOL Copybook'],
+    ['zos', 'z/OS Connect'],
   ])('renders %s with its label and a fixed hue', (format, label) => {
     render(<FormatPill format={format} />);
     const pill = screen.getByTestId('format-pill');

@@ -5,7 +5,7 @@
  * APIs in it typically *come from*.
  *
  * The catalog's supported-formats gallery lists forty-five formats, and a reader who does not
- * already know Cap'n Proto from a COBOL copybook cannot tell from the names which of them belong to
+ * already know Cap'n Proto from an ISO 8583 message cannot tell from the names which of them belong to
  * the corner of the estate they are actually holding. These two pills answer that in the width of a
  * chip: the first is the **data type** (a REST contract, an RPC interface, a bare schema, an
  * industry message set, captured requests…), the second the **typical source** (web, cloud,

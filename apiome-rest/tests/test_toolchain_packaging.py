@@ -39,7 +39,6 @@ _EXPECTED_KEYS = {
     "drafter",
     "amf",
     "fhir-validator",
-    "cb2xml",
     "liquibase",
     "asyncapi",
     "asyncapi-parser",

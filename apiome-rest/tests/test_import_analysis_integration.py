@@ -24,7 +24,7 @@ from unittest.mock import patch
 import pytest
 from corpus_loader import unique_corpus_entry
 
-from app.cobolcopybook_import_source import CobolCopybookImportSource
+from app.idoc_import_source import IdocImportSource
 from app.edix12_import_source import EdiX12ImportSource
 from app.import_source_pipeline import ImportRunArtifacts, run_adapter_import_job
 from app.payload_analysis import (
@@ -42,7 +42,7 @@ _PO_850 = unique_corpus_entry(
 _MULTI_GROUP = unique_corpus_entry(
     format="edix12", features=("multi-functional-group",)
 ).read_text()
-_CUSTOMER = unique_corpus_entry(format="cobolcopybook", features=("occurs",)).read_text()
+_IDOC = unique_corpus_entry(format="idoc", features=("flat-form", "multi-idoc")).read_text()
 
 _TENANT = "11111111-1111-4111-8111-111111111111"
 _USER = "44444444-4444-4444-8444-444444444444"
@@ -274,22 +274,20 @@ async def test_nothing_observed_reaches_the_store(caplog) -> None:
     assert all(node["value_present"] is True for node in elements)
 
 
-async def test_a_copybook_import_records_its_layout() -> None:
+async def test_an_idoc_import_records_its_segments() -> None:
     db = _FakeDb()
 
     final = await _run(
-        CobolCopybookImportSource(),
-        _payload(_CUSTOMER, source_kind="cobolcopybook", filename="customer.cpy"),
+        IdocImportSource(),
+        _payload(_IDOC, source_kind="idoc", filename="orders.txt"),
         db,
     )
 
     assert final.state == "completed"
     row = _stored_rows(db)[0]
-    assert row["analyzer_key"] == "cobolcopybook"
-    record = row["tree"][0]
-    assert record["kind"] == "record"
-    assert record["name"] == "CUSTOMER-RECORD"
-    assert any(node["kind"] == "condition" for node in _walk(row["tree"]))
+    assert row["analyzer_key"] == "idoc"
+    assert any(node["kind"] == "idoc" for node in _walk(row["tree"]))
+    assert any(node["kind"] == "segment" for node in _walk(row["tree"]))
 
 
 async def test_a_format_with_no_native_extractor_still_records_an_analysis() -> None:
@@ -504,12 +502,12 @@ async def test_the_detail_summary_is_built_without_reading_the_tree_column() -> 
     assert summary.node_count > 0
 
 
-@pytest.mark.parametrize("source", [_PO_850, _CUSTOMER])
+@pytest.mark.parametrize("source", [_PO_850, _IDOC])
 async def test_an_import_is_reproducible(source: str) -> None:
     """Two imports of the same bytes must fingerprint identically — the property the idempotent
     write depends on."""
-    adapter = EdiX12ImportSource() if source is _PO_850 else CobolCopybookImportSource()
-    kind = "edix12" if source is _PO_850 else "cobolcopybook"
+    adapter = EdiX12ImportSource() if source is _PO_850 else IdocImportSource()
+    kind = "edix12" if source is _PO_850 else "idoc"
 
     first, second = ImportRunArtifacts(), ImportRunArtifacts()
     await _run(adapter, _payload(source, source_kind=kind), _FakeDb(), artifacts=first)

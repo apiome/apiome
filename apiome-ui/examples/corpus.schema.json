@@ -117,7 +117,7 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$"
         },
         "format": {
-          "description": "Format family key the file belongs to (selection key for load_corpus(format=...)), e.g. openapi, graphql, cobolcopybook.",
+          "description": "Format family key the file belongs to (selection key for load_corpus(format=...)), e.g. openapi, graphql, avro.",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9.-]*$"
         },

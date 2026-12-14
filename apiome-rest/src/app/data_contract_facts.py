@@ -75,7 +75,7 @@ CONTRACT_FORMATS: frozenset = frozenset(
 #: Source formats that describe a dataset's **shape** and nothing else.
 #:
 #: Avro, XSD, RELAX NG, ASN.1, CDDL, DTD, FlatBuffers, JSON Schema, JTD, Arrow, a Kafka
-#: Connect schema, a SQL DDL script, a COBOL copybook and the EDI/HL7/ISO wire grammars are
+#: Connect schema, a SQL DDL script and the EDI/HL7/ISO wire grammars are
 #: schema languages: there is no place in any of them to write down an owner, a service
 #: level or a retention window. SQL DDL is the one worth spelling out, because it is the
 #: closest call in the set — a `COMMENT ON` can *describe* a table and a `CHECK` can
@@ -94,10 +94,6 @@ SCHEMA_ONLY_FORMATS: frozenset = frozenset(
         "asn1",
         "avro",
         "cddl",
-        # FMT-11.3: a CICS BMS map states screen fields and their positions, and a VSAM cluster
-        # definition a record envelope; neither has a place for an owner, an SLA or retention.
-        "cics-bms",
-        "cobolcopybook",
         "dicom",
         "dtd",
         "cue",
@@ -126,15 +122,6 @@ SCHEMA_ONLY_FORMATS: frozenset = frozenset(
         "owl",
         "ncpdp",
         "pkl",
-        # FMT-11.2: an IMS DBD / PSB declares a hierarchy and a program's access intent; it has no
-        # place for an owner, an SLA or a retention promise.
-        "ims",
-        # FMT-11.4: a Natural DDM describes an ADABAS file's fields and keys; it has no place for
-        # an owner, an SLA or a retention promise.
-        "natural-ddm",
-        # FMT-11.1: a PL/I structure declares a storage layout; it has no place for an owner, an
-        # SLA or a retention promise.
-        "pli",
         "pydantic",
         "relaxng",
         "sample",
@@ -143,7 +130,6 @@ SCHEMA_ONLY_FORMATS: frozenset = frozenset(
         "swift-mt",
         "tradacoms",
         "typescript-types",
-        "vsam-idcams",
         "xsd",
         "zod",
     }

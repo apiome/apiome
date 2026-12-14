@@ -105,6 +105,7 @@ from .models import (
     SpecImportVersionTarget,
 )
 from .permissions import Action, Resource, enforce_permission
+from .removed_formats import RemovedFormatError, removed_format_for, removed_format_for_filename
 from .spec_import_engine import (
     get_spec_import_status as engine_get_spec_import_status,
 )
@@ -1647,6 +1648,15 @@ async def _start_bulk_item(
         slug=slug,
         state="failed",
     )
+
+    removed = removed_format_for(group.format)
+    if removed is None and not (detected and detected.importable):
+        removed = removed_format_for_filename(group.root_path)
+    if removed is not None:
+        # SCP-3 (#8015): a member in a removed format is refused by name, not as unrecognized.
+        error = RemovedFormatError(removed)
+        row.error = _taxonomy_error(error.code, error.message)
+        return row
 
     if not source_kind or not detected or not detected.importable:
         row.error = _taxonomy_error(

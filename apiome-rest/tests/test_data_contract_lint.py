@@ -76,7 +76,7 @@ RESEED_MIGRATION = (
     Path(__file__).resolve().parents[2]
     / "apiome-db"
     / "scripts"
-    / "V401__style_guide_builtin_reseed_arazzo_fix_rules_5880.sql"
+    / "V498__style_guide_builtin_reseed_without_cobolcopybook_8015.sql"
 )
 
 
@@ -452,7 +452,7 @@ def test_the_seeded_builtin_guide_matches_the_live_rule_registry() -> None:
 
     ``CompiledStyleGuide.apply`` drops a finding whose rule is registered but absent from the
     guide. V159 seeded a static list that every pack shipped since silently fell out of; V246
-    re-seeds from the full registry. This is the check that stops it drifting again — and it
+    re-seeds from the full registry, and the latest re-seed (V498) drops the removed COBOL pack. This is the check that stops it drifting again — and it
     lives here because apiome-rest is the only place that can read the registry.
     """
     assert RESEED_MIGRATION.is_file(), f"missing re-seed migration: {RESEED_MIGRATION}"

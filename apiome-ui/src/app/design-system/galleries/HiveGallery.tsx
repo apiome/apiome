@@ -149,7 +149,7 @@ const VOCABULARIES: readonly { title: string; values: readonly string[] }[] = [
 
 /**
  * The formats DESIGN.md §3.1 names by hand, in its order, as raw `sourceFormat` tokens — so the
- * row also demonstrates that the pill resolves aliases (`x12`, `copybook`) to their entry.
+ * row also demonstrates that the pill resolves aliases (`x12`, `zos`) to their entry.
  *
  * The last token is deliberately not a format: an unknown-but-present value keeps its raw text
  * on the neutral hue rather than disappearing, and that contract is worth seeing.
@@ -162,7 +162,7 @@ const GALLERY_FORMATS: readonly string[] = [
   'jsonschema',
   'wsdl',
   'x12',
-  'copybook',
+  'zos',
   'avro',
   'raml',
   'wit',

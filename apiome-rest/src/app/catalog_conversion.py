@@ -41,6 +41,7 @@ from .import_source import (
     load_builtin_import_sources,
 )
 from .payload_analysis import PayloadAnalysisDocument
+from .removed_formats import REMOVED_FORMAT_CODE, removed_format_for, removed_format_message
 from .revision_source import RevisionSource, canonical_model_cache
 
 __all__ = [
@@ -78,8 +79,16 @@ def resolve_conversion_adapter(source_format: Optional[str], raw: str) -> Import
         A ready import-source adapter instance.
 
     Raises:
-        ConversionError: When no adapter can be resolved (HTTP 400 — an unconvertible source).
+        ConversionError: When no adapter can be resolved (HTTP 400 — an unconvertible source), or
+            the format was removed (HTTP 422, code ``FORMAT_REMOVED``; SCP-3, #8015).
     """
+    removed = removed_format_for(source_format)
+    if removed is not None:
+        raise ConversionError(
+            removed_format_message(removed, action="converted or exported"),
+            status_code=422,
+            code=REMOVED_FORMAT_CODE,
+        )
     load_builtin_import_sources()
 
     fmt = (source_format or "").strip()

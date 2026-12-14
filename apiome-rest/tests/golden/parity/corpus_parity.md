@@ -5,7 +5,7 @@
 
 Every shipped, non-preview import adapter must carry four artifacts: corpus examples (at least one valid and one negative), a golden snapshot directory, a round-trip matrix row, and a `format_capability_registry` entry. This report is what the FMT-1.4 parity gate (`apiome-rest/tests/test_corpus_parity.py`) asserts.
 
-- **Formats gated:** 100
+- **Formats gated:** 94
 - **Formats with an unwaived gap:** 0
 - **Formats with a waived requirement:** 0
 
@@ -28,9 +28,7 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `bruno` | Bruno collection | rest | 10 | 6 | 0 | 0 | 16 | 6/6 | 7 | `bruno` |
 | `capnproto` | Cap'n Proto | rpc | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `capnproto` |
 | `cddl` | CDDL | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | `cddl` |
-| `cics-bms` | CICS BMS maps | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
 | `cloudevents` | CloudEvents | event | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 5 | `cloudevents` |
-| `cobolcopybook` | COBOL Copybook | data_schema | 8 | 5 | 0 | 0 | 13 | 5/6 (+1 waived) | 8 | `cobolcopybook` |
 | `connectrpc` | Connect RPC | rpc | 7 | 5 | 0 | 0 | 12 | 6/6 | 6 | `connectrpc` |
 | `consul` | Consul service definitions | rest | 9 | 6 | 0 | 0 | 15 | 6/6 | 7 | — |
 | `corbaidl` | CORBA IDL | rpc | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `corbaidl` |
@@ -57,7 +55,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `hoppscotch` | Hoppscotch collection | rest | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | `hoppscotch` |
 | `http-file` | HTTP Request File | rest | 10 | 5 | 0 | 0 | 15 | 6/6 | 8 | `http-file` |
 | `idoc` | SAP IDoc | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | `idoc` |
-| `ims` | IMS DBD and PSB | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
 | `insomnia` | Insomnia collection | rest | 8 | 8 | 0 | 0 | 16 | 6/6 | 7 | `insomnia` |
 | `iso20022` | ISO 20022 | data_schema | 16 | 11 | 1 | 0 | 28 | 6/6 | 15 | `iso20022` |
 | `iso8583` | ISO 8583 | data_schema | 6 | 5 | 0 | 0 | 11 | 4/6 (+2 waived) | 6 | `iso8583` |
@@ -73,7 +70,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `matter` | Matter clusters and device types | rpc | 9 | 6 | 0 | 0 | 15 | 6/6 | 7 | — |
 | `mcp` | MCP Server Manifest | agent | 7 | 5 | 0 | 0 | 12 | 6/6 | 6 | `mcp` |
 | `nacha` | NACHA ACH | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
-| `natural-ddm` | Natural / ADABAS DDM | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
 | `ncpdp` | NCPDP SCRIPT / Telecom | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
 | `nginx` | nginx configuration | rest | 9 | 6 | 0 | 0 | 15 | 6/6 | 7 | — |
 | `odata` | OData | rest | 15 | 11 | 1 | 0 | 27 | 6/6 | 14 | `odata` |
@@ -84,7 +80,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `openrpc` | OpenRPC | rpc | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `openrpc` |
 | `owl` | OWL / RDFS ontologies | data_schema | 9 | 6 | 0 | 0 | 15 | 6/6 | 8 | — |
 | `pkl` | Pkl | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
-| `pli` | PL/I structures | data_schema | 9 | 6 | 0 | 0 | 15 | 6/6 | 7 | — |
 | `postman` | Postman | rest | 13 | 11 | 0 | 0 | 24 | 6/6 | 12 | `postman` |
 | `pydantic` | Pydantic models | data_schema | 9 | 6 | 0 | 0 | 15 | 6/6 | 7 | — |
 | `raml` | RAML | rest | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `raml` |
@@ -104,7 +99,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `tyk` | Tyk API definition | rest | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
 | `typescript-types` | TypeScript types | data_schema | 9 | 6 | 0 | 0 | 15 | 6/6 | 7 | — |
 | `typespec` | TypeSpec | rest | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `typespec` |
-| `vsam-idcams` | VSAM cluster definitions (IDCAMS) | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
 | `wadl` | WADL | rest | 6 | 5 | 1 | 0 | 12 | 5/6 (+1 waived) | 6 | `wadl` |
 | `wit` | WIT (WebAssembly) | rpc | 11 | 5 | 0 | 0 | 16 | 6/6 | 9 | `wit` |
 | `wsdl` | WSDL | rest | 13 | 11 | 2 | 0 | 26 | 6/6 | 12 | `wsdl` |
@@ -135,9 +129,7 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `bruno` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `capnproto` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `cddl` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `cics-bms` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `cloudevents` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `cobolcopybook` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `connectrpc` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `consul` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `corbaidl` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -164,7 +156,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `hoppscotch` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `http-file` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `idoc` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `ims` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `insomnia` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `iso20022` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `iso8583` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -180,7 +171,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `matter` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `mcp` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `nacha` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `natural-ddm` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ncpdp` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `nginx` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `odata` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -191,7 +181,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `openrpc` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `owl` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `pkl` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `pli` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `postman` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `pydantic` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `raml` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -211,7 +200,6 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `tyk` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `typescript-types` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `typespec` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `vsam-idcams` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `wadl` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `wit` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `wsdl` | ✅ | ✅ | ✅ | ✅ | ✅ |

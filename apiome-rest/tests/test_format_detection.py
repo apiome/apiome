@@ -192,12 +192,33 @@ def test_iso8583_is_now_importable() -> None:
     assert detection.detected.source_key == "iso8583"
 
 
-def test_cobolcopybook_is_now_importable() -> None:
+def test_cobolcopybook_is_named_but_no_longer_importable() -> None:
+    """SCP-3 (#8015): the copybook reader is gone, but detection still names a copybook."""
     detection = detect_format(DetectionInput(text=_FIXTURES["cobolcopybook"]))
     assert detection.detected is not None
     assert detection.detected.format == "cobolcopybook"
-    assert detection.detected.importable is True
-    assert detection.detected.source_key == "cobolcopybook"
+    assert detection.detected.importable is False
+    assert detection.detected.source_key is None
+    assert "no longer supported" in detection.detected.reason
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("CUSTDB.dbd", "ims"),
+        ("CUSTINQ.psb", "ims"),
+        ("CUSTOMER.ddm", "natural-ddm"),
+        ("payment.pli", "pli"),
+        ("cluster.idcams", "vsam-idcams"),
+        ("ORDRSET.bms", "cics-bms"),
+    ],
+)
+def test_removed_format_is_named_by_its_extension(filename: str, expected: str) -> None:
+    """A removed format's file is named (not importable) even though no reader is left."""
+    detection = detect_format(DetectionInput(text="SOME   UNRECOGNISED  TEXT\n", filename=filename))
+    assert detection.detected is not None
+    assert detection.detected.format == expected
+    assert detection.detected.importable is False
 
 
 def test_fix_is_now_importable() -> None:

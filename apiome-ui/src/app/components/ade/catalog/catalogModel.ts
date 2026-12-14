@@ -36,6 +36,7 @@ import {
 import type { FactsLineFact } from '@/app/components/ui/FactsLine';
 import { computeCatalogStats } from '@/app/utils/catalog-dashboard-stats';
 import { catalogOrbScores } from '@/app/utils/catalog-card-presentation';
+import { isFormatSupported } from '@/app/utils/catalog-item-format-supported';
 import type { CatalogConversion } from '@/app/utils/catalog-conversion';
 import {
   catalogFormatFamilyId,
@@ -94,6 +95,11 @@ export interface CatalogItem {
   identityGroupId?: string | null;
   /** The convert-to-OpenAPI back-link (MFI-23.11): present once the item has been converted. */
   conversion?: CatalogConversion | null;
+  /**
+   * `false` when the item's source format was removed from Apiome (#8015); the row then offers
+   * only Details, View versions and Delete. A missing flag reads as supported (`isFormatSupported`).
+   */
+  formatSupported?: boolean | null;
   /** The newest undismissed drift a live refresh recorded (MFI-31.3); absent or null for none. */
   drift?: CatalogDriftBadgeData | null;
   /** Auto-derived paradigm — the latest revision's protocol (MFI-6.3). */
@@ -1010,17 +1016,20 @@ export interface CatalogRowActions {
  */
 export function catalogRowActions(item: CatalogItem, can: PermissionCheck = allowEverything): CatalogRowActions {
   const deleted = Boolean(item.deleted_at);
+  // A removed format (#8015) keeps the read verbs and the deletes, and loses every verb that
+  // lints, exports, converts or edits the item.
+  const writable = !deleted && isFormatSupported(item);
   return {
     details: !deleted,
     versions: !deleted,
-    lint: !deleted,
-    export: !deleted,
-    exportStudio: !deleted && isFeatureReleased('export-studio'),
-    convert: !deleted && can('projects:create'),
+    lint: writable,
+    export: writable,
+    exportStudio: writable && isFeatureReleased('export-studio'),
+    convert: writable && can('projects:create'),
     delete: !deleted && can('projects:delete'),
     undelete: deleted && can('projects:edit'),
     permanentDelete: can('projects:delete'),
-    categorize: !deleted && can('projects:edit'),
+    categorize: writable && can('projects:edit'),
   };
 }
 

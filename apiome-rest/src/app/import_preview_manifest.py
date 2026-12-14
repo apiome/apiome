@@ -157,7 +157,6 @@ from .import_source import (
     load_builtin_import_sources,
 )
 from .import_source_pipeline import ImportRunArtifacts, _normalize_import_project_slug
-from .ims_normalizer import IMS_EXTRAS_KEY, IMS_PARTIAL_LIMITS
 from .inference_provenance import (
     INFERRED,
     PROVENANCE_EVIDENCE_KEY,
@@ -169,11 +168,9 @@ from .jsonld_normalizer import PARTIAL_LIMITS as JSONLD_PARTIAL_LIMITS
 from .kafka_connect_normalizer import KAFKA_CONNECT_EXTRAS_KEY
 from .lwm2m_normalizer import LWM2M_EXTRAS_KEY
 from .lwm2m_normalizer import PARTIAL_LIMITS as LWM2M_PARTIAL_LIMITS
-from .mainframe_misc_normalizer import BMS_EXTRAS_KEY, BMS_PARTIAL_LIMITS, VSAM_EXTRAS_KEY, VSAM_PARTIAL_LIMITS
 from .matter_normalizer import MATTER_EXTRAS_KEY
 from .matter_normalizer import PARTIAL_LIMITS as MATTER_PARTIAL_LIMITS
 from .models import ImportPreflightCounts, ImportPreflightReport, ImportPreflightRequest
-from .natural_ddm_normalizer import NATURAL_DDM_EXTRAS_KEY, NATURAL_DDM_PARTIAL_LIMITS
 from .odcs_normalizer import ODCS_EXTRAS_KEY
 from .opcua_nodeset_normalizer import OPCUA_EXTRAS_KEY
 from .opcua_nodeset_normalizer import PARTIAL_LIMITS as OPCUA_PARTIAL_LIMITS
@@ -181,7 +178,6 @@ from .owl_normalizer import OWL_EXTRAS_KEY
 from .owl_normalizer import PARTIAL_LIMITS as OWL_PARTIAL_LIMITS
 from .pkl_parser import PARTIAL_LIMITS as PKL_PARTIAL_LIMITS
 from .pkl_parser import PKL_FORMAT
-from .pli_normalizer import PLI_EXTRAS_KEY, PLI_PARTIAL_LIMITS
 from .projection_taxonomy import ProjectionReason, ProjectionStatus
 from .proto_editions import (
     EDITIONS_PROVENANCE_EXTRA_KEY as PROTO_EDITIONS_EXTRA_KEY,
@@ -309,19 +305,6 @@ PROVENANCE_EXTRA_KEYS = frozenset(SOURCE_LOCATION_EXTRA_KEYS) | frozenset(NATIVE
         # FMT-9.3: the ROS 2 projection record (input kind, interfaces, packages, declared limits).
         # Our own bookkeeping — a field's written type rides under `ros2_type`.
         ROS2_EXTRAS_KEY,
-        # FMT-11.3: the VSAM and CICS BMS projection records (clusters, keys, maps, field positions
-        # and attributes, declared limits) sit under each sub-format's own key. Our own bookkeeping.
-        VSAM_EXTRAS_KEY,
-        BMS_EXTRAS_KEY,
-        # FMT-11.1: the PL/I projection record (structures, storage map, includes, layout
-        # assumptions, declared limits). Our own bookkeeping.
-        PLI_EXTRAS_KEY,
-        # FMT-11.2: the IMS projection record (DBD hierarchies, PSB access profiles, layout
-        # assumptions, declared limits). Our own bookkeeping.
-        IMS_EXTRAS_KEY,
-        # FMT-11.4: the Natural DDM projection record (files, views, length assumptions, declared
-        # limits). Our own bookkeeping.
-        NATURAL_DDM_EXTRAS_KEY,
         # FMT-10.1: the Hoppscotch projection record (collection versions, environments, folders,
         # variable names, declared limits). Our own bookkeeping — never a credential.
         HOPPSCOTCH_EXTRAS_KEY,
@@ -1314,10 +1297,6 @@ def _document_scope_rows(
     ledger.extend(_opcua_capability_rows(api))
     ledger.extend(_sparkplug_capability_rows(api))
     ledger.extend(_ros2_capability_rows(api))
-    ledger.extend(_mainframe_misc_capability_rows(api))
-    ledger.extend(_pli_capability_rows(api))
-    ledger.extend(_ims_capability_rows(api))
-    ledger.extend(_natural_ddm_capability_rows(api))
     ledger.extend(_hoppscotch_capability_rows(api))
     ledger.extend(_thunder_client_capability_rows(api))
     ledger.extend(_har_capability_rows(api))
@@ -2341,75 +2320,6 @@ def _device_model_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
     return _graded_limit_rows(
         api, format_key="lwm2m", extras_key=LWM2M_EXTRAS_KEY, partial=LWM2M_PARTIAL_LIMITS
     ) + _graded_limit_rows(api, format_key="matter", extras_key=MATTER_EXTRAS_KEY, partial=MATTER_PARTIAL_LIMITS)
-
-
-def _mainframe_misc_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-11.3 VSAM / CICS BMS declared limits as document-scoped ledger rows.
-
-    A record without its field layout, an edited picture, a repeated field and a symbolic-map
-    mismatch keep their construct (``partially-mapped``); a LINEAR cluster, a GDG, a utility
-    command, a LISTCAT statistics section and a screen literal are not modelled.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit of whichever sub-format ``api`` is.
-    """
-    return _graded_limit_rows(
-        api, format_key="vsam-idcams", extras_key=VSAM_EXTRAS_KEY, partial=VSAM_PARTIAL_LIMITS
-    ) + _graded_limit_rows(api, format_key="cics-bms", extras_key=BMS_EXTRAS_KEY, partial=BMS_PARTIAL_LIMITS)
-
-
-def _pli_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-11.1 PL/I declared limits as document-scoped ledger rows.
-
-    An unresolved include, a UNION, a runtime extent, defaulted attributes, an edited picture, a
-    locator or program-control item and an unread attribute keep their item (``partially-mapped``);
-    a scalar declaration, a non-declaration statement and an unreferenced member are not modelled.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit (see :func:`_graded_limit_rows`).
-    """
-    return _graded_limit_rows(api, format_key="pli", extras_key=PLI_EXTRAS_KEY, partial=PLI_PARTIAL_LIMITS)
-
-
-def _ims_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-11.2 IMS declared limits as document-scoped ledger rows.
-
-    Undescribed segment bytes, overlapping fields, a variable-length segment, a LOGICAL database's
-    segments and a program view whose DBD is not in the upload keep their record
-    (``partially-mapped``); index databases, XDFLD search fields, logical relationships,
-    system-related fields and non-database PCBs are not modelled.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit (see :func:`_graded_limit_rows`).
-    """
-    return _graded_limit_rows(api, format_key="ims", extras_key=IMS_EXTRAS_KEY, partial=IMS_PARTIAL_LIMITS)
-
-
-def _natural_ddm_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
-    """Render the FMT-11.4 Natural DDM declared limits as document-scoped ledger rows.
-
-    Compressed-record offsets, unbounded occurrences, redefinitions and LOB fields keep their field
-    (``partially-mapped``); derived descriptors and views over a DDM not in the upload are not
-    modelled.
-
-    Args:
-        api: The normalized model.
-
-    Returns:
-        One ledger row per declared limit (see :func:`_graded_limit_rows`).
-    """
-    return _graded_limit_rows(
-        api, format_key="natural-ddm", extras_key=NATURAL_DDM_EXTRAS_KEY, partial=NATURAL_DDM_PARTIAL_LIMITS
-    )
 
 
 def _pydantic_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:

@@ -35,9 +35,6 @@ describe('monacoLanguageForExportTarget', () => {
     expect(monacoLanguageForExportTarget('hl7')).toBe('plaintext');
     expect(monacoLanguageForExportTarget('iso20022')).toBe('xml');
     expect(monacoLanguageForExportTarget('iso8583')).toBe('json');
-    expect(monacoLanguageForExportTarget('cobolcopybook')).toBe('plaintext');
-    expect(monacoLanguageForExportTarget('copybook')).toBe('plaintext');
-    expect(monacoLanguageForExportTarget('cobol')).toBe('plaintext');
     expect(monacoLanguageForExportTarget('fix')).toBe('plaintext');
     expect(monacoLanguageForExportTarget('fixprotocol')).toBe('plaintext');
     expect(monacoLanguageForExportTarget('zosconnect')).toBe('json');
@@ -122,8 +119,6 @@ describe('fileExtensionForExportTarget', () => {
     expect(fileExtensionForExportTarget('hl7')).toBe('.hl7');
     expect(fileExtensionForExportTarget('iso20022')).toBe('.xml');
     expect(fileExtensionForExportTarget('iso8583')).toBe('.json');
-    expect(fileExtensionForExportTarget('cobolcopybook')).toBe('.cpy');
-    expect(fileExtensionForExportTarget('copybook')).toBe('.cpy');
     expect(fileExtensionForExportTarget('fix')).toBe('.fix');
     expect(fileExtensionForExportTarget('fixprotocol')).toBe('.fix');
     expect(fileExtensionForExportTarget('zosconnect')).toBe('.json');
@@ -176,8 +171,6 @@ describe('downloadFileNameForExportTarget', () => {
     expect(downloadFileNameForExportTarget('hl7')).toBe('message.hl7');
     expect(downloadFileNameForExportTarget('iso20022')).toBe('message.xml');
     expect(downloadFileNameForExportTarget('iso8583')).toBe('message.json');
-    expect(downloadFileNameForExportTarget('cobolcopybook')).toBe('record.cpy');
-    expect(downloadFileNameForExportTarget('copybook')).toBe('record.cpy');
     expect(downloadFileNameForExportTarget('fix')).toBe('message.fix');
     expect(downloadFileNameForExportTarget('fixprotocol')).toBe('message.fix');
     expect(downloadFileNameForExportTarget('zosconnect')).toBe('zosconnect.json');
@@ -247,8 +240,6 @@ describe('monacoLanguageForArtifact (registry-driven, MFX-43.1)', () => {
   it('renders grammar-less formats as plaintext rather than mis-highlighting', () => {
     expect(monacoLanguageForArtifact({ filename: 'service.thrift' })).toBe('plaintext');
     expect(monacoLanguageForArtifact({ filename: 'types.asn1' })).toBe('plaintext');
-    expect(monacoLanguageForArtifact({ filename: 'record.cpy' })).toBe('plaintext');
-    expect(monacoLanguageForArtifact({ filename: 'record.copybook' })).toBe('plaintext');
   });
 
   it('sniffs the bytes when neither media type nor extension identify the artifact', () => {

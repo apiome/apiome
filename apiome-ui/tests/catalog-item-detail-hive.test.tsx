@@ -46,7 +46,6 @@ import { resetFormatCapabilitiesCache } from '@/app/components/ade/dashboard/cat
 import type { AnalysisRecord } from '@/app/utils/catalog-payload-analysis';
 import {
   AVAILABLE_SUMMARY,
-  copybookLayoutRecord,
   REGISTRY_SNAPSHOT,
   x12ScannedRecord,
 } from './helpers/payload-analysis-fixture';
@@ -1092,6 +1091,22 @@ describe('the browser fixtures', () => {
     write('deleted', page().outerHTML);
   });
 
+  it('writes the read-only surface of an item whose format is no longer supported (#8015)', async () => {
+    await renderDetail({
+      ...ITEM,
+      description: 'A claim record layout, imported from a COBOL copybook before the format was removed.',
+      sourceFormat: 'cobolcopybook',
+      formatSupported: false,
+      formatMetadata: { ...ITEM.formatMetadata, sourceLabel: 'claims-837p.cpy' },
+      conversion: null,
+      tags: ['claims'],
+    });
+    expect(await screen.findByTestId('catalog-format-unsupported')).toHaveTextContent(
+      'Format no longer supported',
+    );
+    write('format-unsupported', page().outerHTML);
+  });
+
   /**
    * The two format inspectors, which the ticket's *first* acceptance criterion is about:
    * "Both inspectors render their hierarchies without horizontal page scroll."
@@ -1149,12 +1164,6 @@ describe('the browser fixtures', () => {
       const container = await renderPane(x12ScannedRecord(), 'edix12');
       expect(screen.getByTestId('catalog-x12-inspector')).toBeInTheDocument();
       write('inspector-x12', (container.firstElementChild as HTMLElement).outerHTML);
-    });
-
-    it('writes the COBOL copybook inspector', async () => {
-      const container = await renderPane(copybookLayoutRecord(), 'copybook');
-      expect(screen.getByTestId('catalog-copybook-inspector')).toBeInTheDocument();
-      write('inspector-copybook', (container.firstElementChild as HTMLElement).outerHTML);
     });
   });
 });

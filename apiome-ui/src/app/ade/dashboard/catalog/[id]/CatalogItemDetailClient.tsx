@@ -28,7 +28,7 @@
  *  1. **Overview** — the normalized surface, its composition, the model's observability and
  *     the parsed entity groups.
  *  2. **Format details** — the imported payload in its *own* vocabulary (CPDO-2.1), hosting
- *     the X12 interchange inspector, the COBOL copybook inspector and the capability panel.
+ *     the X12 interchange inspector and the capability panel.
  *  3. **Source & code** — the raw imported source, read-only, in Monaco (MFI-25.4).
  *  4. **Provenance** — the import as its actual journey: intake → detection → normalization →
  *     catalog record.
@@ -48,6 +48,14 @@
  * which replaces the current history entry with `catalogDetailTabSearch`'s query — shallow, so
  * nothing is refetched and Back still leaves the item rather than stepping through its tabs.
  * Overview is the bare route.
+ *
+ * ### A removed format (#8015)
+ *
+ * An item whose source format Apiome no longer supports (`formatSupported: false` from REST,
+ * read through `isFormatSupported`) still opens, read-only: a "Format no longer supported"
+ * notice sits above the panes, every verb that converts, exports, re-imports, refreshes, lints
+ * or edits it is withdrawn (`catalogDetailActions`), and View code and the original-source
+ * download stay.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -70,6 +78,7 @@ import {
   Tags,
   Workflow,
   ArrowUpCircle,
+  Download,
 } from 'lucide-react';
 import { OpenapiUpgradeDialog } from '@/app/components/ade/openapi-upgrade/OpenapiUpgradeDialog';
 import { DependenciesPanel } from '@/app/components/ade/graph/DependenciesPanel';
@@ -90,6 +99,7 @@ import { isFeatureReleased } from '@lib/feature-release';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { Avatar } from '@/app/components/ui/Avatar';
+import { Alert, AlertDescription, AlertTitle } from '@/app/components/ui/Alert';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { ErrorState } from '@/app/components/ui/ErrorState';
@@ -109,7 +119,6 @@ import { CatalogLintPanel } from '@/app/components/ade/dashboard/catalog/Catalog
 import { CatalogRelatedArtifactsPanel } from '@/app/components/ade/dashboard/catalog/CatalogRelatedArtifactsPanel';
 import { CatalogSourceViewer } from '@/app/components/ade/dashboard/catalog/CatalogSourceViewer';
 import { CatalogVersionsPanel } from '@/app/components/ade/dashboard/catalog/CatalogVersionsPanel';
-import { CatalogZosConnectBindingPanel } from '@/app/components/ade/dashboard/catalog/CatalogZosConnectBindingPanel';
 import { SchemaTestBench } from '@/app/components/ade/dashboard/test-bench/SchemaTestBench';
 import { deriveParsedSummaryNote, type CatalogParsedGroup } from '@/app/components/ade/dashboard/catalog/CatalogParsedModel';
 import {
@@ -147,6 +156,11 @@ import { exportStudioHref } from '@/app/components/ade/dashboard/export/exportSt
 import { CATALOG_EXPORT_VS_CONVERT_COPY, type CatalogConversion } from '@/app/utils/catalog-conversion';
 import { catalogEntityAnchorId } from '@/app/utils/catalog-lint-panel';
 import { resolveCatalogFormat, resolveCatalogSource } from '@/app/utils/catalog-format-registry';
+import {
+  FORMAT_UNSUPPORTED_DESCRIPTION,
+  FORMAT_UNSUPPORTED_TITLE,
+  isFormatSupported,
+} from '@/app/utils/catalog-item-format-supported';
 import type { CatalogProvenanceSummary } from '@/app/utils/catalog-provenance';
 import { getProjectQualityHistory } from '@/app/utils/project-quality-score-history';
 import type { AnalysisSummary } from '@/app/utils/catalog-payload-analysis';
@@ -187,6 +201,11 @@ interface CatalogItemDetail {
   source?: CatalogSourceDescriptor;
   /** The convert-to-OpenAPI back-link (MFI-23.11): present once the item has been converted. */
   conversion?: CatalogConversion | null;
+  /**
+   * `false` when the item's source format was removed from Apiome (#8015): the item opens
+   * read-only. Absent (an older REST build) reads as supported — see `isFormatSupported`.
+   */
+  formatSupported?: boolean | null;
   /** The newest undismissed drift a live refresh recorded (MFI-31.3); null for none. */
   drift?: CatalogDriftBadgeData | null;
   /** Cross-format identity group (MFI-6.4, #4410). */
@@ -646,6 +665,8 @@ export function CatalogItemDetailClient({
   const parsed = item.parsed ?? [];
   const entityNames = parsed.flatMap((group) => group.entities.map((entity) => entity.name));
   const sourceHref = `/api/catalog/${encodeURIComponent(item.id)}/source`;
+  // #8015: a removed format is read-only — no lint report, no quality report that opens one.
+  const formatSupported = isFormatSupported(item);
 
   return (
     <Page>
@@ -744,7 +765,7 @@ export function CatalogItemDetailClient({
                 label="Quality"
                 title="Open quality score history"
                 testId="catalog-detail-quality-orb"
-                onClick={orbs?.quality != null ? openQualityReport : undefined}
+                onClick={formatSupported && orbs?.quality != null ? openQualityReport : undefined}
               >
                 <Ring score={orbs?.quality ?? null} label="Quality score" size="lg" />
               </HeaderOrb>
@@ -752,7 +773,7 @@ export function CatalogItemDetailClient({
                 label="Lint"
                 title="Open lint report"
                 testId="catalog-detail-lint-orb"
-                onClick={orbs?.grade ? () => setLintOpen(true) : undefined}
+                onClick={formatSupported && orbs?.grade ? () => setLintOpen(true) : undefined}
               >
                 <Ring
                   score={orbs?.quality ?? null}
@@ -886,6 +907,31 @@ export function CatalogItemDetailClient({
             "Adds" note puts it: both are facts about the item as a whole, not about one pane. */}
         <div className="cid-top">
           <div className="cid-top__main">
+            {!formatSupported ? (
+              <Alert
+                variant="warn"
+                role="status"
+                className="cid-format-unsupported"
+                data-testid="catalog-format-unsupported"
+                actions={
+                  source?.downloadable ? (
+                    <Button size="sm" variant="outline" asChild>
+                      <a
+                        href={sourceHref}
+                        data-testid="catalog-format-unsupported-download"
+                        {...(source.hasContent ? { download: '' } : { target: '_blank', rel: 'noopener noreferrer' })}
+                      >
+                        <Download aria-hidden />
+                        {source.hasContent ? 'Download original source' : 'View original source'}
+                      </a>
+                    </Button>
+                  ) : null
+                }
+              >
+                <AlertTitle>{FORMAT_UNSUPPORTED_TITLE}</AlertTitle>
+                <AlertDescription>{FORMAT_UNSUPPORTED_DESCRIPTION}</AlertDescription>
+              </Alert>
+            ) : null}
             <CatalogDriftBanner
               itemId={item.id}
               drift={item.drift && item.drift.eventId !== dismissedDriftId ? item.drift : null}
@@ -904,19 +950,12 @@ export function CatalogItemDetailClient({
               conversionCount={tabCounts.conversions ?? 0}
               onOpenHistory={() => selectTab('conversions')}
             />
-            {/* MFI-21.2: a z/OS Connect descriptor's copybook ↔ REST binding, joined to the catalog. */}
-            {item.sourceFormat === 'zosconnect' ? (
-              <CatalogZosConnectBindingPanel
-                projectId={item.id}
-                refreshKey={(item.relatedArtifacts ?? []).map((artifact) => artifact.projectId).join(',')}
-              />
-            ) : null}
           </div>
           <CatalogRelatedArtifactsPanel
             projectId={item.id}
             identityGroupId={item.identityGroupId}
             relatedArtifacts={item.relatedArtifacts ?? []}
-            readonly={isCatalogDetailReadonly(item)}
+            readonly={isCatalogDetailReadonly(item) || !formatSupported}
             onChanged={() => void load()}
           />
         </div>
@@ -951,8 +990,6 @@ export function CatalogItemDetailClient({
             onViewSourceLine={showSourceLine}
             nodeHref={nodeHref}
             focusNodeId={focusNodeId}
-            onRevealEntity={navigateToEntity}
-            entityNames={entityNames}
           />
         </TabPanel>
 
@@ -1011,20 +1048,26 @@ export function CatalogItemDetailClient({
         </TabPanel>
 
         <TabPanel id="lint" active={activeTab}>
-          <CatalogLintPanel
-            itemId={item.id}
-            active={activeTab === 'lint'}
-            onOpenReport={() => setLintOpen(true)}
-            onOpenQualityHistory={openQualityReport}
-            qualityAvailable={orbs?.quality != null}
-            entityNames={entityNames}
-            onNavigateToEntity={navigateToEntity}
-            scoredAt={item.updated_at ?? item.created_at ?? null}
-            sourceFormat={item.sourceFormat ?? null}
-            sourceHref={sourceHref}
-            sourceAvailable={Boolean(source?.downloadable)}
-            onCountChange={setLintCount}
-          />
+          {formatSupported ? (
+            <CatalogLintPanel
+              itemId={item.id}
+              active={activeTab === 'lint'}
+              onOpenReport={() => setLintOpen(true)}
+              onOpenQualityHistory={openQualityReport}
+              qualityAvailable={orbs?.quality != null}
+              entityNames={entityNames}
+              onNavigateToEntity={navigateToEntity}
+              scoredAt={item.updated_at ?? item.created_at ?? null}
+              sourceFormat={item.sourceFormat ?? null}
+              sourceHref={sourceHref}
+              sourceAvailable={Boolean(source?.downloadable)}
+              onCountChange={setLintCount}
+            />
+          ) : (
+            <Alert variant="neutral" data-testid="catalog-detail-lint-unsupported">
+              <AlertDescription>Apiome no longer lints this format.</AlertDescription>
+            </Alert>
+          )}
         </TabPanel>
 
         <TabPanel id="test-bench" active={activeTab}>

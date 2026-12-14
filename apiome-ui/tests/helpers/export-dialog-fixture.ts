@@ -8,8 +8,6 @@ import type { ExportTargetsResponse } from '../../src/app/components/ade/dashboa
 import type { ExportFidelityEnvelope } from '../../src/app/components/ade/dashboard/export/exportFidelityPreview';
 import jsonSchemaTargetsForRest from '../fixtures/export-targets-json-schema-rest.json';
 import jsonSchemaTargetsForJsonSchema from '../fixtures/export-targets-json-schema-json-schema.json';
-import copybookTargetsForRest from '../fixtures/export-targets-copybook-rest.json';
-import copybookTargetsForCopybook from '../fixtures/export-targets-copybook-copybook.json';
 import x12GuideTargetsForRest from '../fixtures/export-targets-x12-guide-rest.json';
 import x12GuideTargetsForX12 from '../fixtures/export-targets-x12-guide-x12.json';
 import edifactGuideTargetsForRest from '../fixtures/export-targets-edifact-guide-rest.json';
@@ -284,18 +282,6 @@ export const EXPORT_DIALOG_COLLECTION_TARGETS: ExportTargetsResponse = {
  */
 export function jsonSchemaTargets(source: 'rest' | 'json-schema'): ExportTargetsResponse {
   return recordedTargets(source === 'rest' ? jsonSchemaTargetsForRest : jsonSchemaTargetsForJsonSchema);
-}
-
-/**
- * The COBOL copybook target as the registry lists it (MFX-23.5, #4143), for a REST source and for a
- * copybook item — recorded from the live REST registry by `apiome-rest/tests/test_copybook_target_card.py`.
- *
- * @param source `rest` (an OpenAPI order API: operations dropped, lengths and names synthesized, so
- *   `types-only`) or `copybook` (a copybook item exported again: `lossless`).
- * @returns The targets response the dialog's targets route serves.
- */
-export function copybookTargets(source: 'rest' | 'copybook'): ExportTargetsResponse {
-  return recordedTargets(source === 'rest' ? copybookTargetsForRest : copybookTargetsForCopybook);
 }
 
 /**

@@ -346,7 +346,7 @@ def test_every_table_row_has_the_declared_column_count(page: str) -> None:
 
 def test_file_extensions_from_fmt_1_1_are_present(page: str) -> None:
     """FMT-1.1's declarations are what make the extensions column non-empty."""
-    for extension in (".tsp", ".cpy", ".edi", ".hl7", ".capnp"):
+    for extension in (".tsp", ".edi", ".hl7", ".capnp"):
         assert f"`{extension}`" in page, extension
 
 

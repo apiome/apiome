@@ -184,10 +184,10 @@ def test_load_corpus_filters_by_validity_class_enum_and_string():
 
 
 def test_load_corpus_filters_by_feature():
-    entries = load_corpus(feature="occurs-depending-on")
-    assert entries, "no occurs-depending-on fixture in the corpus"
-    assert all("occurs-depending-on" in entry.features for entry in entries)
-    assert all(entry.format == "cobolcopybook" for entry in entries)
+    entries = load_corpus(feature="hl-loops")
+    assert entries, "no hl-loops fixture in the corpus"
+    assert all("hl-loops" in entry.features for entry in entries)
+    assert all(entry.format == "edix12" for entry in entries)
 
 
 def test_load_corpus_filters_by_adapter_key():

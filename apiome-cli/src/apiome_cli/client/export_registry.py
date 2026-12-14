@@ -171,8 +171,7 @@ def fetch_projection_evidence(
 
 
 # User-facing target aliases that differ from the emitter registry key. ``jsonschema`` is the
-# hyphen-free spelling of the ``json-schema`` target (MFX-21.5): ``apiome export jsonschema``;
-# ``copybook`` names the ``cobolcopybook`` target (MFX-23.5): ``apiome export copybook``; ``x12`` names
+# hyphen-free spelling of the ``json-schema`` target (MFX-21.5): ``apiome export jsonschema``; ``x12`` names
 # the ``x12-guide`` implementation guide (MFX-24.5): ``apiome export x12``; ``edifact`` names the
 # ``edifact-guide`` message guide (MFX-24.2): ``apiome export edifact``; ``hl7guide`` names the
 # ``hl7v2-guide`` segment guide (MFX-26.3): ``apiome export hl7guide``.
@@ -198,10 +197,6 @@ _EXPORT_TARGET_ALIASES: dict[str, str] = {
     "fix_orchestra": "fix-orchestra",
     "jsonschema": "json-schema",
     "json_schema": "json-schema",
-    # ``apiome export copybook`` (MFX-23.5): the COBOL copybook target is keyed ``cobolcopybook``.
-    "copybook": "cobolcopybook",
-    "cobol": "cobolcopybook",
-    "cobol-copybook": "cobolcopybook",
     # ``apiome export x12`` (MFX-24.5): the X12 implementation guide. The interchange is ``edix12``.
     "x12": "x12-guide",
     "x12guide": "x12-guide",
@@ -220,6 +215,19 @@ _EXPORT_TARGET_ALIASES: dict[str, str] = {
     "capn-proto": "capnproto",
     # ``apiome export fbs`` (MFX-30.4): the FlatBuffers target, by its schema file extension.
     "fbs": "flatbuffers",
+}
+
+
+# Export targets that were removed, by every name a user could type, with the label the error names
+# (SCP-3, #8015): Apiome covers APIs only, so the COBOL copybook target (and its PL/I output mode) is
+# gone. ``apiome export copybook`` says so instead of listing it as an unknown format.
+_REMOVED_EXPORT_TARGETS: dict[str, str] = {
+    "copybook": "COBOL copybook (`cobolcopybook`)",
+    "cobol": "COBOL copybook (`cobolcopybook`)",
+    "cobol-copybook": "COBOL copybook (`cobolcopybook`)",
+    "cobolcopybook": "COBOL copybook (`cobolcopybook`)",
+    "pli": "PL/I structures (`pli`, the COBOL copybook target's PL/I mode)",
+    "pl1": "PL/I structures (`pli`, the COBOL copybook target's PL/I mode)",
 }
 
 
@@ -301,4 +309,10 @@ def unknown_export_target_message(format_ref: str, targets: Sequence[Any]) -> st
         if isinstance(key, str) and key.strip():
             available.append(key.strip())
     joined = ", ".join(sorted(set(available))) if available else "(none)"
+    removed = _REMOVED_EXPORT_TARGETS.get(format_ref.strip().lower())
+    if removed is not None:
+        return (
+            f"{removed} export is no longer supported: Apiome covers APIs only. "
+            f"Available targets: {joined}."
+        )
     return f"Unknown export format {format_ref!r}. Available targets: {joined}."

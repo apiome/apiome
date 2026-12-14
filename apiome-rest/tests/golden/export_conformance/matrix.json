@@ -110,12 +110,6 @@
     },
     {
       "family": "a2a",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "a2a",
       "loss_counts": {
         "approx": 1,
         "drop": 11,
@@ -641,12 +635,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "acp",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "acp",
@@ -1187,12 +1175,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "agents-manifest",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "agents-manifest",
@@ -1781,18 +1763,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "api-blueprint",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 4,
-        "synth": 9
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "api-blueprint",
@@ -2504,12 +2474,6 @@
     },
     {
       "family": "apigee",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "apigee",
       "loss_counts": {
         "approx": 1,
         "drop": 4,
@@ -3116,12 +3080,6 @@
     },
     {
       "family": "arazzo",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "arazzo",
       "loss_counts": {
         "approx": 1,
         "drop": 4,
@@ -3671,18 +3629,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "arrow",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 0,
-        "synth": 8
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "arrow",
@@ -4311,18 +4257,6 @@
     {
       "family": "asn1",
       "loss_counts": {
-        "approx": 6,
-        "drop": 0,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "asn1",
-      "loss_counts": {
         "approx": 15,
         "drop": 1,
         "synth": 0
@@ -4922,12 +4856,6 @@
     },
     {
       "family": "asyncapi",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "asyncapi",
       "loss_counts": {
         "approx": 3,
         "drop": 3,
@@ -5459,18 +5387,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "avro",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 0,
-        "synth": 8
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "avro",
@@ -6113,18 +6029,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "avro-idl",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 4,
-        "synth": 17
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "avro-idl",
@@ -6801,18 +6705,6 @@
     {
       "family": "aws-apigateway",
       "loss_counts": {
-        "approx": 8,
-        "drop": 5,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "aws-apigateway",
-      "loss_counts": {
         "approx": 7,
         "drop": 5,
         "synth": 6
@@ -7514,12 +7406,6 @@
     },
     {
       "family": "azure-apim",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "azure-apim",
       "loss_counts": {
         "approx": 1,
         "drop": 3,
@@ -8183,18 +8069,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "bruno",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 2,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "bruno",
@@ -8901,18 +8775,6 @@
     {
       "family": "capnproto",
       "loss_counts": {
-        "approx": 15,
-        "drop": 3,
-        "synth": 8
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "capnproto",
-      "loss_counts": {
         "approx": 11,
         "drop": 0,
         "synth": 0
@@ -9555,18 +9417,6 @@
     {
       "family": "cddl",
       "loss_counts": {
-        "approx": 9,
-        "drop": 0,
-        "synth": 19
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "cddl",
-      "loss_counts": {
         "approx": 21,
         "drop": 1,
         "synth": 0
@@ -10063,648 +9913,6 @@
       "target": "zosconnect"
     },
     {
-      "family": "cics-bms",
-      "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
-      "status": "refused",
-      "target": "a2a"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "apiblueprint",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Apigee API proxy export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "apigee"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Arazzo export needs at least one operation to sequence into a workflow; this source has none (only types or events).",
-      "status": "refused",
-      "target": "arazzo"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 7,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "arrow",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 0,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asn1",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 7,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asyncapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "avro",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "AWS API Gateway export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "aws-apigateway"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Azure API Management export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "azure-apim"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Bruno export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "bruno"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 19,
-        "drop": 0,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "capnproto",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 3,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cloudevents",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "connectrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 7,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "corbaidl",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 14,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "discovery",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "edifact-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as EDI X12 can be exported to EDI X12.",
-      "status": "refused",
-      "target": "edix12"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Envoy xDS RouteConfiguration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "envoy-xds"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 6,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fhir",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as FIX can be exported to FIX.",
-      "status": "refused",
-      "target": "fix"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 1,
-        "synth": 9
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fix-orchestra",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 12,
-        "drop": 0,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "flatbuffers",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Gateway API HTTPRoute export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "gateway-api"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 8,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "graphql",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as HL7 v2 can be exported to HL7 v2.",
-      "status": "refused",
-      "target": "hl7v2"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "hl7v2-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Hoppscotch export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "hoppscotch"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "HTTP Request File export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "http-file"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 6,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "iceberg",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as SAP IDoc can be exported to SAP IDoc.",
-      "status": "refused",
-      "target": "idoc"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Insomnia export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "insomnia"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as ISO 20022 can be exported to ISO 20022.",
-      "status": "refused",
-      "target": "iso20022"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as ISO 8583 can be exported to ISO 8583.",
-      "status": "refused",
-      "target": "iso8583"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Istio VirtualService export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "istio"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "json-schema",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 2,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "jtd",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "k8s-crd",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "kafka-connect",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Kong Declarative Config export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "kong"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "llm-tools",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "MCP Tool Definitions export needs at least one operation an agent can call (not an event, a stream, an MCP resource or a prompt); this source has none.",
-      "status": "refused",
-      "target": "mcp"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 7,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odata",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 6,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odcs",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "oncrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Postman export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "postman"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "protobuf",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "raml",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 8,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "smithy",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 7,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "sql-ddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "thrift",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Thunder Client export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "thunder-client"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Traefik dynamic configuration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "traefik"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "typespec",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wadl",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wit",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 6,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wsdl",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "x12-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "XML-RPC export needs an RPC operation (one with no HTTP method or path); this source has none.",
-      "status": "refused",
-      "target": "xmlrpc"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 7,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xregistry",
-      "tier": "lossy"
-    },
-    {
-      "family": "cics-bms",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xsd",
-      "tier": "types-only"
-    },
-    {
-      "family": "cics-bms",
-      "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
-      "status": "refused",
-      "target": "zosconnect"
-    },
-    {
       "family": "cloudevents",
       "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
       "status": "refused",
@@ -10833,18 +10041,6 @@
     {
       "family": "cloudevents",
       "loss_counts": {
-        "approx": 2,
-        "drop": 3,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "cloudevents",
-      "loss_counts": {
         "approx": 8,
         "drop": 3,
         "synth": 7
@@ -11336,642 +10532,6 @@
     },
     {
       "family": "cloudevents",
-      "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
-      "status": "refused",
-      "target": "zosconnect"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
-      "status": "refused",
-      "target": "a2a"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 10,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "apiblueprint",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Apigee API proxy export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "apigee"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Arazzo export needs at least one operation to sequence into a workflow; this source has none (only types or events).",
-      "status": "refused",
-      "target": "arazzo"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 13,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "arrow",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 10,
-        "drop": 0,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asn1",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 12,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asyncapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 24,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "avro",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "AWS API Gateway export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "aws-apigateway"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Azure API Management export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "azure-apim"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Bruno export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "bruno"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 36,
-        "drop": 0,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "capnproto",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 10,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 5,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cloudevents",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": null,
-      "status": "ok",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "connectrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 19,
-        "drop": 15,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "corbaidl",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 34,
-        "drop": 22,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "discovery",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "edifact-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Only a source imported as EDI X12 can be exported to EDI X12.",
-      "status": "refused",
-      "target": "edix12"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Envoy xDS RouteConfiguration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "envoy-xds"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 11,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fhir",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Only a source imported as FIX can be exported to FIX.",
-      "status": "refused",
-      "target": "fix"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 29,
-        "drop": 3,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fix-orchestra",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 37,
-        "drop": 0,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "flatbuffers",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Gateway API HTTPRoute export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "gateway-api"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 11,
-        "drop": 15,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "graphql",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Only a source imported as HL7 v2 can be exported to HL7 v2.",
-      "status": "refused",
-      "target": "hl7v2"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "hl7v2-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Hoppscotch export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "hoppscotch"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "HTTP Request File export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "http-file"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 10,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "iceberg",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Only a source imported as SAP IDoc can be exported to SAP IDoc.",
-      "status": "refused",
-      "target": "idoc"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Insomnia export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "insomnia"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Only a source imported as ISO 20022 can be exported to ISO 20022.",
-      "status": "refused",
-      "target": "iso20022"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Only a source imported as ISO 8583 can be exported to ISO 8583.",
-      "status": "refused",
-      "target": "iso8583"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Istio VirtualService export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "istio"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "json-schema",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 10,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "jtd",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "k8s-crd",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 10,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "kafka-connect",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Kong Declarative Config export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "kong"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "llm-tools",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "MCP Tool Definitions export needs at least one operation an agent can call (not an event, a stream, an MCP resource or a prompt); this source has none.",
-      "status": "refused",
-      "target": "mcp"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 12,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odata",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 11,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odcs",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 22,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "oncrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 12,
-        "drop": 4,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Postman export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "postman"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "protobuf",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 3,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "raml",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "smithy",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 14,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "sql-ddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 24,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "thrift",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Thunder Client export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "thunder-client"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "Traefik dynamic configuration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "traefik"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "typespec",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wadl",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 10,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wit",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 11,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wsdl",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "x12-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
-      "reason": "XML-RPC export needs an RPC operation (one with no HTTP method or path); this source has none.",
-      "status": "refused",
-      "target": "xmlrpc"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 14,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xregistry",
-      "tier": "lossy"
-    },
-    {
-      "family": "cobolcopybook",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xsd",
-      "tier": "types-only"
-    },
-    {
-      "family": "cobolcopybook",
       "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
       "status": "refused",
       "target": "zosconnect"
@@ -12119,18 +10679,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "connectrpc",
-      "loss_counts": {
-        "approx": 17,
-        "drop": 5,
-        "synth": 27
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "connectrpc",
@@ -12782,12 +11330,6 @@
     },
     {
       "family": "consul",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "consul",
       "loss_counts": {
         "approx": 1,
         "drop": 2,
@@ -13421,18 +11963,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "corbaidl",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 5,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "corbaidl",
@@ -14073,18 +12603,6 @@
     {
       "family": "cue",
       "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 16
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "cue",
-      "loss_counts": {
         "approx": 14,
         "drop": 1,
         "synth": 13
@@ -14711,18 +13229,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "dbt",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 0,
-        "synth": 15
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "dbt",
@@ -15357,18 +13863,6 @@
     {
       "family": "dhall",
       "loss_counts": {
-        "approx": 6,
-        "drop": 0,
-        "synth": 17
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "dhall",
-      "loss_counts": {
         "approx": 14,
         "drop": 1,
         "synth": 13
@@ -15995,18 +14489,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "dicom",
-      "loss_counts": {
-        "approx": 11,
-        "drop": 0,
-        "synth": 36
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "dicom",
@@ -16677,18 +15159,6 @@
     {
       "family": "discovery",
       "loss_counts": {
-        "approx": 17,
-        "drop": 6,
-        "synth": 19
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "discovery",
-      "loss_counts": {
         "approx": 13,
         "drop": 7,
         "synth": 13
@@ -17385,18 +15855,6 @@
     {
       "family": "dtd",
       "loss_counts": {
-        "approx": 14,
-        "drop": 0,
-        "synth": 23
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "dtd",
-      "loss_counts": {
         "approx": 16,
         "drop": 1,
         "synth": 0
@@ -18027,18 +16485,6 @@
     {
       "family": "edifact",
       "loss_counts": {
-        "approx": 10,
-        "drop": 0,
-        "synth": 50
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "edifact",
-      "loss_counts": {
         "approx": 50,
         "drop": 1,
         "synth": 0
@@ -18665,18 +17111,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "edix12",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 24
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "edix12",
@@ -19319,12 +17753,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "envoy-xds",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "envoy-xds",
@@ -19985,18 +18413,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "fhir",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 4,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "fhir",
@@ -20697,18 +19113,6 @@
     {
       "family": "fix",
       "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "fix",
-      "loss_counts": {
         "approx": 22,
         "drop": 1,
         "synth": 0
@@ -21345,18 +19749,6 @@
     {
       "family": "fix-orchestra",
       "loss_counts": {
-        "approx": 9,
-        "drop": 0,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "fix-orchestra",
-      "loss_counts": {
         "approx": 18,
         "drop": 1,
         "synth": 2
@@ -21983,18 +20375,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "flatbuffers",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 0,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "flatbuffers",
@@ -22631,12 +21011,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "gateway-api",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "gateway-api",
@@ -23283,18 +21657,6 @@
     {
       "family": "graphql",
       "loss_counts": {
-        "approx": 9,
-        "drop": 3,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "graphql",
-      "loss_counts": {
         "approx": 17,
         "drop": 0,
         "synth": 16
@@ -23933,12 +22295,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "haproxy",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "haproxy",
@@ -24599,18 +22955,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "har",
-      "loss_counts": {
-        "approx": 9,
-        "drop": 6,
-        "synth": 33
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "har",
@@ -25311,18 +23655,6 @@
     {
       "family": "hl7v2",
       "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 50
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "hl7v2",
-      "loss_counts": {
         "approx": 50,
         "drop": 1,
         "synth": 0
@@ -25955,18 +24287,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "hl7v3",
-      "loss_counts": {
-        "approx": 76,
-        "drop": 1,
-        "synth": 392
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "hl7v3",
@@ -26633,18 +24953,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "hoppscotch",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 5,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "hoppscotch",
@@ -27377,18 +25685,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "http-file",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 3,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "http-file",
@@ -28089,18 +26385,6 @@
     {
       "family": "idoc",
       "loss_counts": {
-        "approx": 30,
-        "drop": 0,
-        "synth": 39
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "idoc",
-      "loss_counts": {
         "approx": 35,
         "drop": 1,
         "synth": 0
@@ -28603,648 +26887,6 @@
       "target": "zosconnect"
     },
     {
-      "family": "ims",
-      "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
-      "status": "refused",
-      "target": "a2a"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 15,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "apiblueprint",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "reason": "Apigee API proxy export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "apigee"
-    },
-    {
-      "family": "ims",
-      "reason": "Arazzo export needs at least one operation to sequence into a workflow; this source has none (only types or events).",
-      "status": "refused",
-      "target": "arazzo"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 18,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "arrow",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 24,
-        "drop": 0,
-        "synth": 22
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asn1",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 20,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asyncapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 37,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "avro",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "AWS API Gateway export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "aws-apigateway"
-    },
-    {
-      "family": "ims",
-      "reason": "Azure API Management export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "azure-apim"
-    },
-    {
-      "family": "ims",
-      "reason": "Bruno export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "bruno"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 58,
-        "drop": 0,
-        "synth": 20
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "capnproto",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 5,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cloudevents",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 18,
-        "drop": 0,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "connectrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 23,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "corbaidl",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 48,
-        "drop": 38,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "discovery",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 18,
-        "drop": 0,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "edifact-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as EDI X12 can be exported to EDI X12.",
-      "status": "refused",
-      "target": "edix12"
-    },
-    {
-      "family": "ims",
-      "reason": "Envoy xDS RouteConfiguration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "envoy-xds"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 19,
-        "synth": 22
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fhir",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as FIX can be exported to FIX.",
-      "status": "refused",
-      "target": "fix"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 22,
-        "drop": 3,
-        "synth": 22
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fix-orchestra",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 39,
-        "drop": 0,
-        "synth": 19
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "flatbuffers",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "Gateway API HTTPRoute export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "gateway-api"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 23,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "graphql",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as HL7 v2 can be exported to HL7 v2.",
-      "status": "refused",
-      "target": "hl7v2"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 18,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "hl7v2-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "Hoppscotch export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "hoppscotch"
-    },
-    {
-      "family": "ims",
-      "reason": "HTTP Request File export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "http-file"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 15,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "iceberg",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as SAP IDoc can be exported to SAP IDoc.",
-      "status": "refused",
-      "target": "idoc"
-    },
-    {
-      "family": "ims",
-      "reason": "Insomnia export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "insomnia"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as ISO 20022 can be exported to ISO 20022.",
-      "status": "refused",
-      "target": "iso20022"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as ISO 8583 can be exported to ISO 8583.",
-      "status": "refused",
-      "target": "iso8583"
-    },
-    {
-      "family": "ims",
-      "reason": "Istio VirtualService export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "istio"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "json-schema",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 4,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "jtd",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "k8s-crd",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "kafka-connect",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "Kong Declarative Config export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "kong"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "llm-tools",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "reason": "MCP Tool Definitions export needs at least one operation an agent can call (not an event, a stream, an MCP resource or a prompt); this source has none.",
-      "status": "refused",
-      "target": "mcp"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 20,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odata",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 19,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odcs",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 35,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "oncrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 4,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "reason": "Postman export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "postman"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "protobuf",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 3,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "raml",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 21,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "smithy",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 22,
-        "synth": 22
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "sql-ddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 18,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "thrift",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "reason": "Thunder Client export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "thunder-client"
-    },
-    {
-      "family": "ims",
-      "reason": "Traefik dynamic configuration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "traefik"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "typespec",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wadl",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wit",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wsdl",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 18,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "x12-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "XML-RPC export needs an RPC operation (one with no HTTP method or path); this source has none.",
-      "status": "refused",
-      "target": "xmlrpc"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 22,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xregistry",
-      "tier": "lossy"
-    },
-    {
-      "family": "ims",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xsd",
-      "tier": "types-only"
-    },
-    {
-      "family": "ims",
-      "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
-      "status": "refused",
-      "target": "zosconnect"
-    },
-    {
       "family": "insomnia",
       "loss_counts": {
         "approx": 6,
@@ -29411,18 +27053,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "insomnia",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 6,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "insomnia",
@@ -30123,18 +27753,6 @@
     {
       "family": "iso20022",
       "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 46
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "iso20022",
-      "loss_counts": {
         "approx": 37,
         "drop": 1,
         "synth": 0
@@ -30767,18 +28385,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "iso8583",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 44
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "iso8583",
@@ -31430,12 +29036,6 @@
     },
     {
       "family": "istio",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "istio",
       "loss_counts": {
         "approx": 1,
         "drop": 7,
@@ -32067,18 +29667,6 @@
     {
       "family": "json-schema",
       "loss_counts": {
-        "approx": 7,
-        "drop": 0,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "json-schema",
-      "loss_counts": {
         "approx": 8,
         "drop": 1,
         "synth": 7
@@ -32699,18 +30287,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "jsonld",
-      "loss_counts": {
-        "approx": 24,
-        "drop": 1,
-        "synth": 18
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "jsonld",
@@ -33345,18 +30921,6 @@
     {
       "family": "jtd",
       "loss_counts": {
-        "approx": 6,
-        "drop": 0,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "jtd",
-      "loss_counts": {
         "approx": 12,
         "drop": 1,
         "synth": 11
@@ -33987,18 +31551,6 @@
     {
       "family": "k8s-crd",
       "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "k8s-crd",
-      "loss_counts": {
         "approx": 5,
         "drop": 1,
         "synth": 2
@@ -34619,18 +32171,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "kafka-connect",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "kafka-connect",
@@ -35276,12 +32816,6 @@
     },
     {
       "family": "kong",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "kong",
       "loss_counts": {
         "approx": 1,
         "drop": 7,
@@ -35921,18 +33455,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "llm-tools",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 3,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "llm-tools",
@@ -36587,18 +34109,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "lwm2m",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 2,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "lwm2m",
@@ -37257,18 +34767,6 @@
     {
       "family": "matter",
       "loss_counts": {
-        "approx": 8,
-        "drop": 6,
-        "synth": 15
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "matter",
-      "loss_counts": {
         "approx": 10,
         "drop": 0,
         "synth": 0
@@ -37923,18 +35421,6 @@
     {
       "family": "mcp",
       "loss_counts": {
-        "approx": 12,
-        "drop": 7,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "mcp",
-      "loss_counts": {
         "approx": 10,
         "drop": 2,
         "synth": 10
@@ -38577,18 +36063,6 @@
     {
       "family": "nacha",
       "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 116
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "nacha",
-      "loss_counts": {
         "approx": 63,
         "drop": 1,
         "synth": 0
@@ -39085,648 +36559,6 @@
       "target": "zosconnect"
     },
     {
-      "family": "natural-ddm",
-      "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
-      "status": "refused",
-      "target": "a2a"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 8,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "apiblueprint",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Apigee API proxy export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "apigee"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Arazzo export needs at least one operation to sequence into a workflow; this source has none (only types or events).",
-      "status": "refused",
-      "target": "arazzo"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 9,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "arrow",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 15,
-        "drop": 0,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asn1",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 13,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asyncapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 21,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "avro",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "AWS API Gateway export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "aws-apigateway"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Azure API Management export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "azure-apim"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Bruno export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "bruno"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 35,
-        "drop": 0,
-        "synth": 13
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "capnproto",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 3,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cloudevents",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 10,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "connectrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 11,
-        "drop": 14,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "corbaidl",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 32,
-        "drop": 22,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "discovery",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 11,
-        "drop": 0,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "edifact-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as EDI X12 can be exported to EDI X12.",
-      "status": "refused",
-      "target": "edix12"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Envoy xDS RouteConfiguration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "envoy-xds"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 12,
-        "synth": 13
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fhir",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as FIX can be exported to FIX.",
-      "status": "refused",
-      "target": "fix"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 22,
-        "drop": 1,
-        "synth": 16
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fix-orchestra",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 33,
-        "drop": 0,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "flatbuffers",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Gateway API HTTPRoute export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "gateway-api"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 9,
-        "drop": 14,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "graphql",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as HL7 v2 can be exported to HL7 v2.",
-      "status": "refused",
-      "target": "hl7v2"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 11,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "hl7v2-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Hoppscotch export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "hoppscotch"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "HTTP Request File export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "http-file"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 8,
-        "synth": 14
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "iceberg",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as SAP IDoc can be exported to SAP IDoc.",
-      "status": "refused",
-      "target": "idoc"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Insomnia export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "insomnia"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as ISO 20022 can be exported to ISO 20022.",
-      "status": "refused",
-      "target": "iso20022"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as ISO 8583 can be exported to ISO 8583.",
-      "status": "refused",
-      "target": "iso8583"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Istio VirtualService export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "istio"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "json-schema",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "jtd",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "k8s-crd",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "kafka-connect",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Kong Declarative Config export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "kong"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "llm-tools",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "MCP Tool Definitions export needs at least one operation an agent can call (not an event, a stream, an MCP resource or a prompt); this source has none.",
-      "status": "refused",
-      "target": "mcp"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 12,
-        "drop": 13,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odata",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 12,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odcs",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 21,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "oncrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Postman export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "postman"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "protobuf",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "raml",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 12,
-        "drop": 14,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "smithy",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 13,
-        "synth": 13
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "sql-ddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 19,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "thrift",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Thunder Client export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "thunder-client"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Traefik dynamic configuration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "traefik"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "typespec",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wadl",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wit",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 12,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wsdl",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 11,
-        "drop": 0,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "x12-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "XML-RPC export needs an RPC operation (one with no HTTP method or path); this source has none.",
-      "status": "refused",
-      "target": "xmlrpc"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 13,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xregistry",
-      "tier": "lossy"
-    },
-    {
-      "family": "natural-ddm",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xsd",
-      "tier": "types-only"
-    },
-    {
-      "family": "natural-ddm",
-      "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
-      "status": "refused",
-      "target": "zosconnect"
-    },
-    {
       "family": "ncpdp",
       "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
       "status": "refused",
@@ -39857,18 +36689,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "ncpdp",
-      "loss_counts": {
-        "approx": 9,
-        "drop": 0,
-        "synth": 154
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "ncpdp",
@@ -40505,12 +37325,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "nginx",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "nginx",
@@ -41171,18 +37985,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "odata",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 4,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "odata",
@@ -41913,18 +38715,6 @@
     {
       "family": "odata-v2",
       "loss_counts": {
-        "approx": 9,
-        "drop": 11,
-        "synth": 17
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "odata-v2",
-      "loss_counts": {
         "approx": 13,
         "drop": 11,
         "synth": 0
@@ -42621,18 +39411,6 @@
     {
       "family": "odcs",
       "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 10
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "odcs",
-      "loss_counts": {
         "approx": 7,
         "drop": 1,
         "synth": 6
@@ -43271,18 +40049,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "oncrpc",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 5,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "oncrpc",
@@ -43941,18 +40707,6 @@
     {
       "family": "opcua-nodeset",
       "loss_counts": {
-        "approx": 3,
-        "drop": 2,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "opcua-nodeset",
-      "loss_counts": {
         "approx": 5,
         "drop": 0,
         "synth": 4
@@ -44595,18 +41349,6 @@
     {
       "family": "openapi",
       "loss_counts": {
-        "approx": 12,
-        "drop": 0,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "openapi",
-      "loss_counts": {
         "approx": 8,
         "drop": 1,
         "synth": 6
@@ -45239,18 +41981,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "openrpc",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 3,
-        "synth": 10
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "openrpc",
@@ -45892,18 +42622,6 @@
       "family": "owl",
       "loss_counts": {
         "approx": 10,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "owl",
-      "loss_counts": {
-        "approx": 10,
         "drop": 1,
         "synth": 9
       },
@@ -46516,18 +43234,6 @@
       "family": "pkl",
       "loss_counts": {
         "approx": 15,
-        "drop": 0,
-        "synth": 16
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "pkl",
-      "loss_counts": {
-        "approx": 15,
         "drop": 1,
         "synth": 14
       },
@@ -47023,648 +43729,6 @@
       "target": "zosconnect"
     },
     {
-      "family": "pli",
-      "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
-      "status": "refused",
-      "target": "a2a"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 9,
-        "drop": 13,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "apiblueprint",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "reason": "Apigee API proxy export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "apigee"
-    },
-    {
-      "family": "pli",
-      "reason": "Arazzo export needs at least one operation to sequence into a workflow; this source has none (only types or events).",
-      "status": "refused",
-      "target": "arazzo"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 16,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "arrow",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 24,
-        "drop": 0,
-        "synth": 26
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asn1",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 20,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asyncapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 34,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "avro",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "AWS API Gateway export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "aws-apigateway"
-    },
-    {
-      "family": "pli",
-      "reason": "Azure API Management export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "azure-apim"
-    },
-    {
-      "family": "pli",
-      "reason": "Bruno export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "bruno"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 57,
-        "drop": 0,
-        "synth": 22
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "capnproto",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 5,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cloudevents",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 14,
-        "drop": 0,
-        "synth": 23
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "connectrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 22,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "corbaidl",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 53,
-        "drop": 39,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "discovery",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "edifact-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as EDI X12 can be exported to EDI X12.",
-      "status": "refused",
-      "target": "edix12"
-    },
-    {
-      "family": "pli",
-      "reason": "Envoy xDS RouteConfiguration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "envoy-xds"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 19,
-        "synth": 25
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fhir",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as FIX can be exported to FIX.",
-      "status": "refused",
-      "target": "fix"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 22,
-        "drop": 3,
-        "synth": 22
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fix-orchestra",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 39,
-        "drop": 0,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "flatbuffers",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "Gateway API HTTPRoute export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "gateway-api"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 14,
-        "drop": 23,
-        "synth": 5
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "graphql",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as HL7 v2 can be exported to HL7 v2.",
-      "status": "refused",
-      "target": "hl7v2"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "hl7v2-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "Hoppscotch export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "hoppscotch"
-    },
-    {
-      "family": "pli",
-      "reason": "HTTP Request File export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "http-file"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 13,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "iceberg",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as SAP IDoc can be exported to SAP IDoc.",
-      "status": "refused",
-      "target": "idoc"
-    },
-    {
-      "family": "pli",
-      "reason": "Insomnia export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "insomnia"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as ISO 20022 can be exported to ISO 20022.",
-      "status": "refused",
-      "target": "iso20022"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as ISO 8583 can be exported to ISO 8583.",
-      "status": "refused",
-      "target": "iso8583"
-    },
-    {
-      "family": "pli",
-      "reason": "Istio VirtualService export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "istio"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "json-schema",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "jtd",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "k8s-crd",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "kafka-connect",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "Kong Declarative Config export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "kong"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "llm-tools",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "reason": "MCP Tool Definitions export needs at least one operation an agent can call (not an event, a stream, an MCP resource or a prompt); this source has none.",
-      "status": "refused",
-      "target": "mcp"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 20,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odata",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 19,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odcs",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 33,
-        "drop": 4,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "oncrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 4,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "reason": "Postman export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "postman"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "protobuf",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 3,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "raml",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 5,
-        "drop": 21,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "smithy",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 22,
-        "synth": 24
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "sql-ddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 3,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "thrift",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "reason": "Thunder Client export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "thunder-client"
-    },
-    {
-      "family": "pli",
-      "reason": "Traefik dynamic configuration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "traefik"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "typespec",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wadl",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wit",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 19,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wsdl",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 0,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "x12-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "XML-RPC export needs an RPC operation (one with no HTTP method or path); this source has none.",
-      "status": "refused",
-      "target": "xmlrpc"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 22,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xregistry",
-      "tier": "lossy"
-    },
-    {
-      "family": "pli",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xsd",
-      "tier": "types-only"
-    },
-    {
-      "family": "pli",
-      "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
-      "status": "refused",
-      "target": "zosconnect"
-    },
-    {
       "family": "postman",
       "loss_counts": {
         "approx": 4,
@@ -47831,18 +43895,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "postman",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 4,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "postman",
@@ -48569,18 +44621,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "postman-v2",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 6,
-        "synth": 10
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "postman-v2",
@@ -49294,18 +45334,6 @@
       "family": "protobuf",
       "loss_counts": {
         "approx": 15,
-        "drop": 5,
-        "synth": 29
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "protobuf",
-      "loss_counts": {
-        "approx": 15,
         "drop": 0,
         "synth": 0
       },
@@ -49960,18 +45988,6 @@
       "family": "protobuf-editions",
       "loss_counts": {
         "approx": 10,
-        "drop": 3,
-        "synth": 15
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "protobuf-editions",
-      "loss_counts": {
-        "approx": 10,
         "drop": 0,
         "synth": 0
       },
@@ -50609,18 +46625,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "pydantic",
-      "loss_counts": {
-        "approx": 20,
-        "drop": 0,
-        "synth": 24
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "pydantic",
@@ -51287,18 +47291,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "raml",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 4,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "raml",
@@ -51994,18 +47986,6 @@
       "family": "relaxng",
       "loss_counts": {
         "approx": 11,
-        "drop": 0,
-        "synth": 9
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "relaxng",
-      "loss_counts": {
-        "approx": 11,
         "drop": 1,
         "synth": 0
       },
@@ -52631,18 +48611,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "ros2",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "ros2",
@@ -53273,18 +49241,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "sepa",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 141
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "sepa",
@@ -53921,18 +49877,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "shacl",
-      "loss_counts": {
-        "approx": 13,
-        "drop": 0,
-        "synth": 13
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "shacl",
@@ -54575,18 +50519,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "smithy",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 3,
-        "synth": 12
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "smithy",
@@ -55259,18 +51191,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "soapui",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 5,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "soapui",
@@ -55971,18 +51891,6 @@
     {
       "family": "sparkplug",
       "loss_counts": {
-        "approx": 8,
-        "drop": 3,
-        "synth": 11
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "sparkplug",
-      "loss_counts": {
         "approx": 9,
         "drop": 2,
         "synth": 7
@@ -56609,18 +52517,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "sql-ddl",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 30
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "sql-ddl",
@@ -57287,18 +53183,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "swagger",
-      "loss_counts": {
-        "approx": 72,
-        "drop": 7,
-        "synth": 48
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "swagger",
@@ -58037,18 +53921,6 @@
       "loss_counts": {
         "approx": 18,
         "drop": 5,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "swagger-1.2",
-      "loss_counts": {
-        "approx": 18,
-        "drop": 5,
         "synth": 12
       },
       "reason": null,
@@ -58743,18 +54615,6 @@
     {
       "family": "swift-mt",
       "loss_counts": {
-        "approx": 24,
-        "drop": 0,
-        "synth": 58
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "swift-mt",
-      "loss_counts": {
         "approx": 37,
         "drop": 1,
         "synth": 0
@@ -59393,18 +55253,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "thrift",
-      "loss_counts": {
-        "approx": 8,
-        "drop": 4,
-        "synth": 16
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "thrift",
@@ -60081,18 +55929,6 @@
     {
       "family": "thunder-client",
       "loss_counts": {
-        "approx": 2,
-        "drop": 5,
-        "synth": 6
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "thunder-client",
-      "loss_counts": {
         "approx": 3,
         "drop": 6,
         "synth": 3
@@ -60789,18 +56625,6 @@
     {
       "family": "tradacoms",
       "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 19
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "tradacoms",
-      "loss_counts": {
         "approx": 19,
         "drop": 1,
         "synth": 0
@@ -61433,12 +57257,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "traefik",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
     },
     {
       "family": "traefik",
@@ -62075,18 +57893,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "trpc",
-      "loss_counts": {
-        "approx": 35,
-        "drop": 5,
-        "synth": 42
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "trpc",
@@ -62744,12 +58550,6 @@
     },
     {
       "family": "tyk",
-      "reason": "COBOL copybook export lays out record types, and this model has none (only enums, scalars or operations).",
-      "status": "refused",
-      "target": "cobolcopybook"
-    },
-    {
-      "family": "tyk",
       "loss_counts": {
         "approx": 1,
         "drop": 6,
@@ -63377,18 +59177,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "typescript-types",
-      "loss_counts": {
-        "approx": 6,
-        "drop": 0,
-        "synth": 40
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "typescript-types",
@@ -64059,18 +59847,6 @@
     {
       "family": "typespec",
       "loss_counts": {
-        "approx": 3,
-        "drop": 4,
-        "synth": 10
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "typespec",
-      "loss_counts": {
         "approx": 9,
         "drop": 3,
         "synth": 0
@@ -64627,648 +60403,6 @@
       "target": "zosconnect"
     },
     {
-      "family": "vsam-idcams",
-      "reason": "A2A Agent Card export needs an agent or at least one operation that is not an event; this source has neither.",
-      "status": "refused",
-      "target": "a2a"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "apiblueprint",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Apigee API proxy export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "apigee"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Arazzo export needs at least one operation to sequence into a workflow; this source has none (only types or events).",
-      "status": "refused",
-      "target": "arazzo"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 1,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "arrow",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asn1",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "asyncapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 2,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "avro",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "AWS API Gateway export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "aws-apigateway"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Azure API Management export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "azure-apim"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Bruno export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "bruno"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "capnproto",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 3,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cloudevents",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "connectrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 2,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "corbaidl",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 7,
-        "drop": 5,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "discovery",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "edifact-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as EDI X12 can be exported to EDI X12.",
-      "status": "refused",
-      "target": "edix12"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Envoy xDS RouteConfiguration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "envoy-xds"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fhir",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as FIX can be exported to FIX.",
-      "status": "refused",
-      "target": "fix"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "fix-orchestra",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "flatbuffers",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Gateway API HTTPRoute export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "gateway-api"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 3,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "graphql",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as HL7 v2 can be exported to HL7 v2.",
-      "status": "refused",
-      "target": "hl7v2"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "hl7v2-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Hoppscotch export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "hoppscotch"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "HTTP Request File export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "http-file"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "iceberg",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as SAP IDoc can be exported to SAP IDoc.",
-      "status": "refused",
-      "target": "idoc"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Insomnia export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "insomnia"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as ISO 20022 can be exported to ISO 20022.",
-      "status": "refused",
-      "target": "iso20022"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as ISO 8583 can be exported to ISO 8583.",
-      "status": "refused",
-      "target": "iso8583"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Istio VirtualService export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "istio"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "json-schema",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 2,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "jtd",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "k8s-crd",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "kafka-connect",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Kong Declarative Config export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "kong"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "llm-tools",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "MCP Tool Definitions export needs at least one operation an agent can call (not an event, a stream, an MCP resource or a prompt); this source has none.",
-      "status": "refused",
-      "target": "mcp"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 3,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odata",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 0,
-        "drop": 1,
-        "synth": 7
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "odcs",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "oncrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 2,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openapi",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "openrpc",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Postman export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "postman"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "protobuf",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 1,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "raml",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 3,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "smithy",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 2,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "sql-ddl",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "thrift",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Thunder Client export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "thunder-client"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Traefik dynamic configuration export needs at least one HTTP operation (a method and a path); this source has none.",
-      "status": "refused",
-      "target": "traefik"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "typespec",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wadl",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wit",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 1,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "wsdl",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 2,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "x12-guide",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "XML-RPC export needs an RPC operation (one with no HTTP method or path); this source has none.",
-      "status": "refused",
-      "target": "xmlrpc"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 2,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xregistry",
-      "tier": "lossy"
-    },
-    {
-      "family": "vsam-idcams",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 0,
-        "synth": 1
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "xsd",
-      "tier": "types-only"
-    },
-    {
-      "family": "vsam-idcams",
-      "reason": "Only a source imported as z/OS Connect can be exported to z/OS Connect.",
-      "status": "refused",
-      "target": "zosconnect"
-    },
-    {
       "family": "wadl",
       "loss_counts": {
         "approx": 4,
@@ -65435,18 +60569,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "wadl",
-      "loss_counts": {
-        "approx": 1,
-        "drop": 4,
-        "synth": 4
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "wadl",
@@ -66153,18 +61275,6 @@
     {
       "family": "wit",
       "loss_counts": {
-        "approx": 1,
-        "drop": 4,
-        "synth": 0
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "wit",
-      "loss_counts": {
         "approx": 4,
         "drop": 0,
         "synth": 3
@@ -66813,18 +61923,6 @@
     {
       "family": "wsdl",
       "loss_counts": {
-        "approx": 20,
-        "drop": 4,
-        "synth": 42
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "wsdl",
-      "loss_counts": {
         "approx": 19,
         "drop": 0,
         "synth": 0
@@ -67469,18 +62567,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "wsdl2",
-      "loss_counts": {
-        "approx": 16,
-        "drop": 4,
-        "synth": 28
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "wsdl2",
@@ -68139,18 +63225,6 @@
     {
       "family": "xmlrpc",
       "loss_counts": {
-        "approx": 1,
-        "drop": 2,
-        "synth": 3
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "xmlrpc",
-      "loss_counts": {
         "approx": 2,
         "drop": 2,
         "synth": 2
@@ -68787,18 +63861,6 @@
     {
       "family": "xregistry",
       "loss_counts": {
-        "approx": 3,
-        "drop": 5,
-        "synth": 9
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "xregistry",
-      "loss_counts": {
         "approx": 8,
         "drop": 4,
         "synth": 6
@@ -69429,18 +64491,6 @@
     {
       "family": "xsd",
       "loss_counts": {
-        "approx": 4,
-        "drop": 0,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "xsd",
-      "loss_counts": {
         "approx": 16,
         "drop": 1,
         "synth": 0
@@ -70061,18 +65111,6 @@
       "status": "lossy",
       "target": "cloudevents",
       "tier": "lossy"
-    },
-    {
-      "family": "zod",
-      "loss_counts": {
-        "approx": 24,
-        "drop": 0,
-        "synth": 21
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
     },
     {
       "family": "zod",
@@ -70745,18 +65783,6 @@
       "loss_counts": {
         "approx": 3,
         "drop": 3,
-        "synth": 2
-      },
-      "reason": null,
-      "status": "lossy",
-      "target": "cobolcopybook",
-      "tier": "types-only"
-    },
-    {
-      "family": "zosconnect",
-      "loss_counts": {
-        "approx": 3,
-        "drop": 3,
         "synth": 0
       },
       "reason": null,
@@ -71319,9 +66345,9 @@
   ],
   "counts": {
     "crash": 0,
-    "lossy": 4758,
-    "ok": 29,
-    "refused": 2341,
+    "lossy": 4427,
+    "ok": 28,
+    "refused": 2175,
     "silent-loss": 0,
     "skipped": 0
   },
@@ -71342,9 +66368,7 @@
     "bruno",
     "capnproto",
     "cddl",
-    "cics-bms",
     "cloudevents",
-    "cobolcopybook",
     "connectrpc",
     "consul",
     "corbaidl",
@@ -71370,7 +66394,6 @@
     "hoppscotch",
     "http-file",
     "idoc",
-    "ims",
     "insomnia",
     "iso20022",
     "iso8583",
@@ -71386,7 +66409,6 @@
     "matter",
     "mcp",
     "nacha",
-    "natural-ddm",
     "ncpdp",
     "nginx",
     "odata",
@@ -71398,7 +66420,6 @@
     "openrpc",
     "owl",
     "pkl",
-    "pli",
     "postman",
     "postman-v2",
     "protobuf",
@@ -71424,7 +66445,6 @@
     "tyk",
     "typescript-types",
     "typespec",
-    "vsam-idcams",
     "wadl",
     "wit",
     "wsdl",
@@ -71451,7 +66471,6 @@
     "capnproto",
     "cddl",
     "cloudevents",
-    "cobolcopybook",
     "connectrpc",
     "corbaidl",
     "discovery",

@@ -7,7 +7,7 @@ the X12 emitter (:mod:`app.x12_guide_emitter`) spells them in X12's terms (``AN`
 ``DT``/``TM``, refs ``BEG01``).
 
 **From types to segments.** Each record no other record contains is a top-level part of the transaction
-(:func:`app.cobolcopybook_plan.record_types`). A record is a segment of its scalar fields, in field
+(:func:`record_types`). A record is a segment of its scalar fields, in field
 order; its record fields follow it — a single record as a child segment used once, a list of records as
 a child loop that repeats up to ``maxItems`` (unbounded otherwise) — and a record with children is a loop
 headed by its own segment. A list of scalars is a child segment with one element, repeated. A record
@@ -56,7 +56,6 @@ from decimal import Decimal
 from typing import Callable, Dict, Iterator, List, Optional, Set, Tuple, Union
 
 from .canonical_model import CanonicalApi, CanonicalField, Constraints, Type, TypeKind, TypeRef
-from .cobolcopybook_plan import record_types
 from .emitter import LossKind, LossTracker
 
 __all__ = [
@@ -71,6 +70,45 @@ __all__ = [
     "SegmentUse",
     "plan_guide",
 ]
+
+
+def record_types(api: CanonicalApi) -> List[Type]:
+    """The top-level records of ``api``: those no other record or union contains.
+
+    A model whose records all contain one another (a cycle) yields its first record.
+
+    Args:
+        api: The canonical model to lay out.
+
+    Returns:
+        The records no field of another type references, in model order.
+    """
+    records = [t for t in api.types if t.kind is TypeKind.RECORD]
+    by_key = {t.key: t for t in api.types}
+    by_name = {t.name: t for t in api.types if t.name and [x.name for x in api.types].count(t.name) == 1}
+    contained: Set[str] = set()
+
+    def note(ref: Optional[TypeRef], seen: Set[str]) -> None:
+        while ref is not None and ref.is_list():
+            ref = ref.item
+        if ref is None:
+            return
+        target = by_key.get(ref.name or "") or by_name.get(ref.name or "")
+        if target is None or target.key in seen:
+            return
+        if target.kind is TypeKind.ALIAS:
+            note(target.aliased, seen | {target.key})
+        elif target.kind is TypeKind.UNION:
+            for member in target.union_members:
+                note(TypeRef(name=member), seen | {target.key})
+        else:
+            contained.add(target.key)
+
+    for type_ in api.types:
+        for f in type_.fields:
+            note(f.type, {type_.key})
+    roots = [t for t in records if t.key not in contained]
+    return roots or records[:1]
 
 #: An element reference: a segment ID (a letter, then 1-2 letters or digits) and a 2-digit position.
 ELEMENT_REF_RE = re.compile(r"^([A-Z][A-Z0-9]{1,2})(\d{2})$")

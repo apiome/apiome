@@ -3,7 +3,7 @@
  *
  * The acceptance criteria this covers:
  *
- *  1. both pickers set `accept` from `GET /api/import/sources`, so `.tsp`, `.cpy`, `.edi` and
+ *  1. both pickers set `accept` from `GET /api/import/sources`, so `.tsp`, `.avsc`, `.edi` and
  *     `.hl7` files are selectable in the Projects *and* Catalog dialogs;
  *  2. the accept list changes when a new adapter is registered in a fixture — with no UI change;
  *  3. the Projects importer no longer rejects an unknown extension outright, but routes the bytes
@@ -42,7 +42,7 @@ function source(key: string, file_extensions: string[]): ImportSourceDescriptor 
 const SOURCES: ImportSourceDescriptor[] = [
   source('openapi', ['.yaml', '.yml', '.json', '.zip', '.tar.gz', '.tgz', '.tar']),
   source('typespec', ['.tsp', '.cadl']),
-  source('cobolcopybook', ['.cpy', '.cbl', '.copybook']),
+  source('avro', ['.avsc', '.avdl', '.avpr']),
   source('edix12', ['.edi', '.x12']),
   source('hl7v2', ['.hl7']),
   source('graphql', ['.graphql', '.gql', '.graphqls']),
@@ -81,7 +81,7 @@ describe('useImportSources → fileExtensions', () => {
 
     await waitFor(() => expect(result.current.fileExtensions).toContain('.tsp'));
     expect(result.current.fileExtensions).toEqual(
-      expect.arrayContaining(['.tsp', '.cadl', '.cpy', '.cbl', '.edi', '.x12', '.hl7']),
+      expect.arrayContaining(['.tsp', '.cadl', '.avsc', '.avdl', '.edi', '.x12', '.hl7']),
     );
   });
 
@@ -141,11 +141,11 @@ describe('FileIntakePanel accept', () => {
   }
 
   it('sets accept from the registry list it is handed', () => {
-    const input = renderPanel(['.tsp', '.cpy', '.edi', '.hl7']);
-    expect(input.accept).toBe('.tsp,.cpy,.edi,.hl7');
+    const input = renderPanel(['.tsp', '.avsc', '.edi', '.hl7']);
+    expect(input.accept).toBe('.tsp,.avsc,.edi,.hl7');
   });
 
-  it.each(['.tsp', '.cpy', '.edi', '.hl7'])('offers %s once the registry declares it', (ext) => {
+  it.each(['.tsp', '.avsc', '.edi', '.hl7'])('offers %s once the registry declares it', (ext) => {
     const registryList = SOURCES.flatMap((s) => s.file_extensions ?? []);
     const input = renderPanel(registryList);
     expect(input.accept.split(',')).toContain(ext);
@@ -208,7 +208,7 @@ describe('CatalogImportDialog accept', () => {
 
     const accept = input.accept.split(',');
     // The formats the ticket named, none of which the old hard-coded list offered here.
-    expect(accept).toEqual(expect.arrayContaining(['.tsp', '.cpy', '.edi', '.hl7']));
+    expect(accept).toEqual(expect.arrayContaining(['.tsp', '.avsc', '.edi', '.hl7']));
     // The archive suffixes a fileset adapter carries are still offered.
     expect(accept).toEqual(expect.arrayContaining(['.zip', '.tar.gz', '.tgz', '.tar']));
   });

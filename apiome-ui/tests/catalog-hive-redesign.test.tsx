@@ -194,7 +194,7 @@ const ALL_ROWS = [LEDGER, ORDERS, EVENTS, RETIRED];
 const IMPORT_SOURCES = [
   ...[
     'graphql', 'asyncapi', 'thrift', 'avro', 'raml', 'wsdl', 'wit', 'postman', 'mcp', 'edix12',
-    'cobolcopybook', 'smithy', 'odata', 'xsd', 'openrpc', 'cloudevents', 'apiblueprint',
+    'zosconnect', 'smithy', 'odata', 'xsd', 'openrpc', 'cloudevents', 'apiblueprint',
     'typespec', 'hl7v2', 'fhir',
   ].map((key) => ({ key, label: key, available: true, input_kinds: ['file', 'url', 'paste'] })),
   {

@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.972.0] - 2026-12-14
+
+### Removed
+- **Mainframe record-layout formats (SCP-3, #8015).** OpenAPI 1.785.0.
+  - The `cobolcopybook`, `ims`, `natural-ddm`, `pli`, `vsam-idcams` and `cics-bms` adapters, their parsers, normalizers,
+    analyzers, lint pack, emitter (with its PL/I mode and the cb2xml check), goldens and import-corpus examples are gone.
+    The format registry is at version 40.
+  - The z/OS Connect copybook binding is gone: `GET /v1/identity/{tenant}/projects/{id}/zosconnect-binding`, the
+    `ZosConnectBinding*` schemas, the binding metadata and its link suggestions. `zosconnect` import and export stay.
+  - Importing one of these formats (by `source_kind`, alias or file extension, including bulk import and pre-flight)
+    fails with the new `FORMAT_REMOVED` intake error (HTTP 422), which names the format.
+  - Migration `V498` re-seeds the builtin "Apiome Recommended" style guide without the twelve `cobolcopybook.*` rules.
+
+### Changed
+- Catalog items in a removed format stay listed read-only: `CatalogItemSchema` gains `formatSupported` (false for them),
+  `GET …/source` still downloads the original, and lint, convert, projection and export answer 422 `FORMAT_REMOVED`.
+
 ## [1.971.0] - 2026-12-14
 
 ### Added

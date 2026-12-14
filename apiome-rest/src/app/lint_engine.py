@@ -503,9 +503,6 @@ def load_format_rule_packs() -> None:
     # ONC RPC / XDR lint pack (MFI-21.6): registers under ``oncrpc`` (program, version and
     # procedure numbers, XDR declarations).
     from . import oncrpc_lint as _oncrpc_lint  # noqa: F401
-    # COBOL copybook lint pack (MFI-21.1): registers under ``cobolcopybook`` (REDEFINES overlays,
-    # OCCURS DEPENDING ON tables, storage sizing, FILLER and 88-level conditions).
-    from . import cobolcopybook_lint as _cobolcopybook_lint  # noqa: F401
     # WADL lint pack (MFI-21.3): registers under ``wadl`` (references, template params, method
     # ids, representations and what the migrate-to-OpenAPI path cannot carry).
     from . import wadl_lint as _wadl_lint  # noqa: F401

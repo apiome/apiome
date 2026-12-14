@@ -57,8 +57,8 @@ __all__ = [
 #: Canonical paradigms the scale tier must cover, in the vocabulary the corpus
 #: manifest's ``directories[*].paradigm`` uses. The IXH-1.5 acceptance criterion is
 #: at least one scale fixture per entry here (REST, RPC, event, data-schema,
-#: EDI/mainframe — the last being ``message`` plus the mainframe copybook, which the
-#: manifest classifies as ``data_schema``).
+#: EDI — the last being ``message``; the mainframe copybook fixture left with that format,
+#: SCP-3 #8015).
 PARADIGMS: tuple[str, ...] = ("rest", "rpc", "event", "data_schema", "message")
 
 
@@ -312,25 +312,6 @@ def _edi_x12_large(transaction_sets: int = 1500, lines_per_set: int = 10) -> byt
     return ("\n".join(segments) + "\n").encode("utf-8")
 
 
-def _cobol_copybook_large(fields: int = 7500) -> bytes:
-    """A COBOL copybook declaring ~7500 elementary items (~0.4 MiB).
-
-    The mainframe half of the EDI/mainframe paradigm: a single flat record layout
-    of the size a long-lived VSAM copybook reaches.
-
-    Args:
-        fields: Number of elementary ``05`` items under the record.
-
-    Returns:
-        The copybook's UTF-8 bytes, in fixed-format columns.
-    """
-    lines = ["       01  SCALE-RECORD."]
-    for index in range(fields):
-        picture = "X(30)" if index % 3 else "9(9)"
-        lines.append(f"           05  SCALE-FIELD-{index:05d}    PIC {picture}.")
-    return ("\n".join(lines) + "\n").encode("utf-8")
-
-
 # ===========================================================================
 # Spec
 # ===========================================================================
@@ -416,16 +397,6 @@ SCALE_FIXTURES: List[ScaleFixture] = [
         builder=_edi_x12_large,
         approx_bytes=576_000,
         features=["scale", "message", "edi", "transaction-sets"],
-    ),
-    ScaleFixture(
-        name="mainframe-cobol-copybook-large.cpy",
-        paradigm="data_schema",
-        adapter_key="cobolcopybook",
-        export_target="cobolcopybook",
-        description="COBOL copybook declaring 7500 elementary items.",
-        builder=_cobol_copybook_large,
-        approx_bytes=350_000,
-        features=["scale", "mainframe", "copybook", "field-count"],
     ),
 ]
 

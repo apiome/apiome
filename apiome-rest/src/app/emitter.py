@@ -857,7 +857,6 @@ def load_builtin_emitters() -> None:
     from . import capnproto_emitter as _capnproto  # noqa: F401
     from . import cddl_emitter as _cddl_emitter  # noqa: F401
     from . import cloudevents_emitter as _cloudevents  # noqa: F401
-    from . import cobolcopybook_emitter as _cobolcopybook  # noqa: F401
     from . import connectrpc_emitter as _connectrpc  # noqa: F401
     from . import corbaidl_emitter as _corbaidl  # noqa: F401
     from . import discovery_emitter as _discovery  # noqa: F401

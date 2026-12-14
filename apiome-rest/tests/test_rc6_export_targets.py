@@ -63,7 +63,6 @@ RC6_EXPORT_TARGETS: tuple[str, ...] = (
     "capnproto",
     "cddl",
     "cloudevents",
-    "cobolcopybook",
     "connectrpc",
     "corbaidl",
     "discovery",
