@@ -348,6 +348,8 @@ def run_follow_up_job(context: JobContext) -> Optional[Dict[str, Any]]:
     Raises:
         NonRetryableJobError: The payload is missing a field, names an unknown step, or its
             arguments are not an object.
+        RuntimeError: The step's ``then`` step could not be queued (retryable: the runner runs the
+            step again).
     """
     from .database import db as default_db
 
@@ -379,13 +381,17 @@ def run_follow_up_job(context: JobContext) -> Optional[Dict[str, Any]]:
     else:
         value = function(**args)
     if step.then:
-        submit_follow_up(
+        follow_on = submit_follow_up(
             step.then,
             tenant_id=str(context.tenant_id or args.get("tenant_id") or ""),
             args=_then_args(step.then, args),
             event_id=str(payload["event_id"]),
             db=context.db,
         )
+        if follow_on is None:
+            # A step with a ``then`` is rerunnable, so the runner may retry it; the job key keeps
+            # the resubmit from queueing the follow-on twice.
+            raise RuntimeError(f"notify.follow_up: could not queue {step.then} after {name}")
     return {"step": name, "value": jsonable(value)}
 
 

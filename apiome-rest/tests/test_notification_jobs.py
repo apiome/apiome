@@ -196,6 +196,20 @@ def test_the_changelog_submits_the_webhooks_once_it_is_done(worker_off):
     }
 
 
+def test_a_follow_on_that_cannot_be_queued_fails_the_step_for_a_retry(worker_off, monkeypatch):
+    """The webhooks must not be lost: the changelog fails (retryable) so the runner runs it again."""
+
+    def refuse(*_args, **_kwargs):
+        raise RuntimeError("queue down")
+
+    monkeypatch.setattr(job_submit, "submit_job", refuse)
+    args = {"tenant_id": _TENANT, "project_id": "p1", "tenant_slug": "acme", "published_revision_id": "v1",
+            "actor_id": "u1"}
+    with patch("app.publication_changelog.generate_version_changelog_on_publish"):
+        with pytest.raises(RuntimeError, match="could not queue publish.webhooks after publish.changelog"):
+            run_follow_up_job(_context({"step": "publish.changelog", "event_id": "e9", "args": args}))
+
+
 def test_the_inline_hook_runs_the_webhooks_after_the_changelog():
     order: List[str] = []
     with patch(

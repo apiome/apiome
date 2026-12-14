@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     proposal, submit, renewal opt-out, usage alert, consent recall) and a repository push webhook submit one
     `notify.follow_up` job per follow-up (`app.notification_jobs`), keyed by step and event, which a worker runs; a
     restart of the API no longer loses them.
-  - The publish's webhooks are submitted by its changelog step once the changelog is written, so they still read it.
+  - The publish's webhooks are submitted by its changelog step once the changelog is written, so they still read it. If
+    they cannot be queued, the changelog job fails and is retried (the job key keeps the resubmit from doubling).
   - A send or enqueue step runs on its first attempt only (a later attempt, after a lost worker, skips it); the
     recompute steps (warm documents, overlay render, change report, changelog) run again. Response bodies are
     unchanged.

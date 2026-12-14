@@ -770,7 +770,8 @@ restart lost them. Now the route submits one `notify.follow_up` job per follow-u
   `agreement.recall_email`, `repository.contract_auto_publish` and `repository.instant_refresh`.
 - **Order.** A publish submits its steps together, except the webhooks: `publish.changelog` submits
   `publish.webhooks` once the changelog is written, so the `version.published` payload still
-  carries it.
+  carries it. If the webhook job cannot be queued, the changelog job fails and is retried, so the
+  webhooks are not lost.
 - **Once per event.** The job key is the step and the event, so an event queues each step once, and
   a retried changelog step finds its webhook job already queued.
 - **Never sent twice.** Each step is best-effort and never fails, so a second attempt means the
