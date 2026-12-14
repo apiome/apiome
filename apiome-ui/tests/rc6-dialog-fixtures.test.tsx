@@ -54,6 +54,8 @@ import type { ImportSourceDescriptor } from '../src/app/components/ade/dashboard
 
 import { EXPORT_DIALOG_COLLECTION_TARGETS, mockExportDialogFetch } from './helpers/export-dialog-fixture';
 import { liveMarkup } from './helpers/a11y-fixture-dump';
+import { FIXTURE_FORMAT_MATURITY } from './helpers/format-maturity-fixture';
+import { resetFormatMaturity, setFormatMaturityRows } from '../src/app/components/ui/formatMaturityStore';
 
 const OUT = path.join(__dirname, '..', 'e2e', 'fixtures', 'hive-rc6-dialogs');
 const DUMP = process.env.RC6_DIALOGS_FIXTURE_DUMP === '1';
@@ -232,6 +234,10 @@ describe('the keyboard path into Import to catalog', () => {
 });
 
 describe('the version Export dialog', () => {
+  // FMT-2 (#8018): the shell's format maturities, so beta targets carry their Beta badge.
+  beforeEach(() => setFormatMaturityRows(FIXTURE_FORMAT_MATURITY));
+  afterEach(() => resetFormatMaturity());
+
   it('draws the API-client collection cards with the Postman flavor (MFX-31.5)', async () => {
     global.fetch = mockExportDialogFetch(EXPORT_DIALOG_COLLECTION_TARGETS) as unknown as typeof fetch;
     render(<ExportDialog open onClose={() => {}} artifact="proj-petstore" artifactLabel="Pet Store API" version="rev-1" />);
@@ -242,6 +248,13 @@ describe('the version Export dialog', () => {
     await waitFor(() => expect(screen.getByTestId('export-target-postman')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('export-target-postman'));
     await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Flavor' })).toBeInTheDocument());
+    // Postman is stable; Insomnia is beta (FMT-2, #8018).
+    expect(
+      screen.getByTestId('export-target-postman').querySelector('[data-testid="format-maturity-badge"]'),
+    ).toBeNull();
+    expect(
+      screen.getByTestId('export-target-insomnia').querySelector('[data-testid="format-maturity-badge"]'),
+    ).not.toBeNull();
     await judgeAndWrite('export-target-clients', openDialog());
   });
 

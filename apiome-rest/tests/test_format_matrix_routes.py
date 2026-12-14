@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from app.auth import validate_session_credentials
 from app.format_capability_registry import REGISTRY_VERSION
 from app.format_matrix import FORMAT_MATRIX_VERSION, INTERNAL_FORMAT_KEYS, is_shipped_import_source
+from app.format_maturity import FormatMaturity
 from app.import_source import describe_import_sources
 from app.main import app
 
@@ -87,6 +88,7 @@ def test_row_carries_every_documented_block(matrix: Dict[str, Any]) -> None:
         "description",
         "icon",
         "paradigm",
+        "maturity",
         "direction",
         "version_coverage",
         "file_extensions",
@@ -96,6 +98,7 @@ def test_row_carries_every_documented_block(matrix: Dict[str, Any]) -> None:
         "capability",
     }
     assert row["direction"] == "both"
+    assert row["maturity"] == "stable"
     assert row["import_support"]["supported"] is True
     assert row["import_support"]["publishable"] is True
     assert "openapi-3.1" in row["version_coverage"]
@@ -237,6 +240,7 @@ def _probe_adapter(shipped: bool):
         description = "A throwaway adapter used only by this test."
         icon = "boxes"
         paradigm = ApiParadigm.REST
+        maturity = FormatMaturity.BETA
         input_kinds = (InputKind.FILE, InputKind.PASTE)
         supports_live_discovery = False
         formats = ("probe-matrix-format-1.0",)
@@ -287,6 +291,7 @@ def test_new_shipped_adapter_appears_without_route_changes() -> None:
     assert row["import_support"]["input_kinds"] == ["file", "paste"]
     assert row["import_support"]["publishable"] is False
     assert row["capability"]["provenance"] == "derived"
+    assert row["maturity"] == "beta"
 
 
 def test_adapter_registered_outside_the_repository_is_not_published() -> None:
@@ -296,3 +301,11 @@ def test_adapter_registered_outside_the_repository_is_not_published() -> None:
     with _registered(adapter):
         payload = client.get(MATRIX_URL).json()
     assert adapter.key not in {row["key"] for row in payload["formats"]}
+
+
+def test_counts_carry_the_maturity_split(matrix: Dict[str, Any]) -> None:
+    """FMT-1 (#8017): the envelope counts stable and beta rows, and together they are every row."""
+    counts = matrix["counts"]
+    rows = _rows(matrix)
+    assert counts["stable"] == sum(1 for row in rows if row["maturity"] == "stable")
+    assert counts["stable"] + counts["beta"] == counts["total"]

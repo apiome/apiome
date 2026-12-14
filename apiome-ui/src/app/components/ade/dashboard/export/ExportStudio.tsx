@@ -19,6 +19,7 @@ import {
 import { Button } from '../../../ui/Button';
 import { Alert } from '../../../ui/Alert';
 import { Badge } from '../../../ui/Badge';
+import { BetaFormatNotice } from '../../../ui/FormatMaturityBadge';
 import { LoadingState } from '../../../ui/LoadingState';
 import { EmptyState } from '../../../ui/EmptyState';
 import { ErrorState } from '../../../ui/ErrorState';
@@ -1743,6 +1744,7 @@ export function ExportStudio({
                       files or the artifact entities on the left, then download the .zip.
                     </span>
                   </p>
+                  <BetaFormatNotice formats={[selectedKey]} />
                   {/* IXH-4.1: the structural manifest tree beside the code viewer, two-way. */}
                   <div className="grid min-h-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(18rem,22rem)_1fr]">
                     <ExportManifestPanel
@@ -1792,6 +1794,7 @@ export function ExportStudio({
                       the file or a .zip bundle.
                     </span>
                   </p>
+                  <BetaFormatNotice formats={[selectedKey]} />
                   {/* IXH-2.5: a delivered artifact that carries warnings (or an attestation worth
                       naming) says so before the user downloads it. */}
                   {deliveryDecision && (

@@ -5,6 +5,14 @@ sidebar_position: 38
 tags: [import, bruno, collection, requests, git, environment]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Bruno collection is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **Bruno** is an API client that keeps collections as plain files in git. The **Bruno collection**
 importer (`bruno`) reads a collection folder into the [Catalog](./catalog.mdx) as one **REST** API.
 You can then search, version, diff and convert it like any other catalog item.

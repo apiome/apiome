@@ -5,6 +5,14 @@ sidebar_position: 23.2
 tags: [import, xmlrpc, xml-rpc, rpc, legacy, lint, migrate]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+XML-RPC is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **XML-RPC** is the 1998 remote-procedure-call protocol under WordPress, MetaWeblog, Bugzilla and
 a long tail of in-house services: a `<methodCall>` names a method and carries positional, typed
 `<params>`; a `<methodResponse>` carries one value or a `<fault>`. There is no schema language,

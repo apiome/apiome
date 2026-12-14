@@ -5,6 +5,14 @@ sidebar_position: 10
 tags: [import, apigee, gateway]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Apigee proxy bundle is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 An **Apigee proxy bundle** is a zip of `apiproxy/` XML files: the proxy's endpoints, its target
 endpoints, the flows and conditions that route requests, and one file per policy. Apiome reads the
 bundle and records what the proxy serves and enforces.

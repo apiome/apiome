@@ -7,14 +7,20 @@ contract-tests them.  It provides a visual editor for creating and editing Schem
 on OpenAPI 3.2.0 documents, and keeps every other description format in its own shape rather than
 forcing it into OpenAPI's.
 
-**92<!--format-count:total--> formats, any-to-any**, spanning all 6<!--format-count:paradigms-->
-canonical paradigms — REST, RPC, event-driven, graph, data schema and agent:
+**8<!--format-count:stable--> stable formats, tested in CI, and 84<!--format-count:beta--> more in
+beta** — 92<!--format-count:total--> formats in all, converted any-to-any, spanning all
+6<!--format-count:paradigms--> canonical paradigms — REST, RPC, event-driven, graph, data schema and
+agent:
 
 - Imports 89<!--format-count:importable--> formats.
 - Exports 60<!--format-count:exportable--> formats.
 - Round-trips 57<!--format-count:round_trip--> of them — import *and* export.
 - Introspects a live endpoint, rather than reading a file, for
   11<!--format-count:live_discovery--> of them.
+
+A **stable** format is round-trip tested in CI: import, export, re-import, compare. A **beta**
+format works, but makes no fidelity promise yet; feedback is welcome. See
+**[Format maturity](apiome-docs/docs/bring-in/format-maturity.md)**.
 
 Those numbers are measured from the adapter registries rather than maintained by hand, and so is the
 full list:

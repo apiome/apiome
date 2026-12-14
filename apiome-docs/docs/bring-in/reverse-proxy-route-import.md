@@ -5,6 +5,14 @@ sidebar_position: 10.6
 tags: [import, traefik, nginx, haproxy, consul, tyk, gateway]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Traefik dynamic config, nginx configuration, HAProxy configuration, Consul service definitions and Tyk API definition are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 For many APIs the reverse-proxy configuration is the only record of which paths exist. Apiome reads
 **Traefik**, **nginx**, **HAProxy**, **Consul** and **Tyk** configuration and turns each route into an
 **operation**. Every operation is marked **inferred**: a proxy configuration says where requests go,

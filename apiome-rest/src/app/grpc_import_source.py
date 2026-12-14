@@ -64,6 +64,7 @@ from . import proto_normalizer  # noqa: F401
 from .canonical_model import ApiParadigm, CanonicalApi
 from .document_markers import looks_like_structured_document
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -231,6 +232,7 @@ class GrpcImportSource(ImportSource, register=True):
     """Adapter for gRPC / Protocol Buffers (``.proto`` upload or live Server Reflection)."""
 
     key = "grpc"
+    maturity = FormatMaturity.STABLE
     label = "gRPC / Protobuf"
     description = "Import a gRPC / Protocol Buffers API from a .proto file or live server reflection."
     icon = "share-2"

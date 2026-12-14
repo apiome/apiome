@@ -5,6 +5,14 @@ sidebar_position: 8.5
 tags: [import, typescript, schema]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+TypeScript types is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 Many teams describe their data in a `types.ts` and nowhere else. Apiome reads the exported
 `interface`, `type` and `enum` declarations of a TypeScript module and catalogs them as **schema
 types**, the same way it catalogs a JSON Schema or an Avro file. The module is read by the

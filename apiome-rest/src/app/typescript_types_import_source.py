@@ -20,6 +20,7 @@ from typing import Any, Optional
 from . import typescript_types_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -105,6 +106,7 @@ class TypeScriptTypesImportSource(ImportSource, register=True):
     """Adapter for TypeScript ``interface`` / ``type`` / ``enum`` declarations."""
 
     key = "typescript-types"
+    maturity = FormatMaturity.BETA
     label = "TypeScript types"
     description = (
         "Import the exported `interface`, `type` and `enum` declarations of a TypeScript "

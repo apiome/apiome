@@ -26,6 +26,7 @@ from typing import Any, Mapping, Optional
 from . import har_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .har_filters import HarOptions, HarOptionsError
 from .har_parser import FORMAT_KEY, HarDocument, HarParseError, is_har, parse_har_fileset, parse_har_text
 from .import_source import (
@@ -52,6 +53,7 @@ class HarImportSource(ImportSource, register=True):
     """Adapter for HAR captures from browser devtools and debugging proxies."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "HAR (inferred)"
     description = (
         "Import a HAR capture saved from browser devtools or a debugging proxy: repeated calls become "

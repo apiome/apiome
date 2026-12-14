@@ -28,6 +28,7 @@ import { Alert } from '@/app/components/ui/Alert';
 import { Badge, type BadgeTone } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Checkbox } from '@/app/components/ui/Checkbox';
+import { BetaFormatNotice, FormatMaturityBadge } from '@/app/components/ui/FormatMaturityBadge';
 import {
   Dialog,
   DialogContent,
@@ -189,6 +190,10 @@ export function CatalogBulkConvertDialog({
   };
 
   const finished = summary !== null && !busy;
+  /** The source formats of the converted items: a beta one earns the FMT-2 result notice (#8018). */
+  const convertedFormats = rows
+    .filter((row) => row.status === 'converted')
+    .map((row) => items.find((candidate) => candidate.id === row.id)?.sourceFormat ?? null);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -230,6 +235,7 @@ export function CatalogBulkConvertDialog({
                     aria-label={`Include ${row.name}`}
                   />
                   <span className="cbc-row__name">{row.name}</span>
+                  <FormatMaturityBadge format={item?.sourceFormat} />
                   {row.report ? (
                     <span className="cbc-row__fidelity">
                       <span
@@ -311,6 +317,8 @@ export function CatalogBulkConvertDialog({
             </label>
           </Alert>
         ) : null}
+
+        {finished ? <BetaFormatNotice formats={convertedFormats} /> : null}
 
         <DialogFooter>
           <p className="cbc-footer__status" role="status" aria-live="polite">

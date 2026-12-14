@@ -52,6 +52,7 @@ from . import asyncapi_normalizer  # noqa: F401
 from .asyncapi_fileset import bundle_asyncapi_fileset
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_ingestion import IngestionError, parse_document
 from .import_source import (
     NO_MATCH,
@@ -128,6 +129,7 @@ class AsyncApiImportSource(ImportSource, register=True):
     """Adapter for AsyncAPI 2.x / 3.x event-driven API descriptions."""
 
     key = "asyncapi"
+    maturity = FormatMaturity.STABLE
     label = "AsyncAPI"
     description = "Import an AsyncAPI 2.x or 3.x event-driven API description."
     icon = "radio"

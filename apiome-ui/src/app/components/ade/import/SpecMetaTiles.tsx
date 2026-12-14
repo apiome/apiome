@@ -15,6 +15,7 @@
 import * as React from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 
+import { FormatMaturityBadge } from '@/app/components/ui/FormatMaturityBadge';
 import type { FileMetadataPreview } from '@/app/utils/openapi-analyzer';
 
 /** The verdict a tile's glyph carries, or `none` for a tile that is only a value. */
@@ -59,7 +60,13 @@ export function SpecMetaTiles({ metadata }: SpecMetaTilesProps) {
     <div className="imp-tiles">
       <MetaTile
         label="Detected format"
-        value={metadata.formatDisplayName}
+        value={
+          <>
+            {metadata.formatDisplayName}
+            {/* FMT-2 (#8018): a beta format says so before it is imported. */}
+            <FormatMaturityBadge format={metadata.format === 'unknown' ? null : metadata.format} />
+          </>
+        }
         verdict={metadata.formatSupported ? 'ok' : 'warn'}
       />
       <MetaTile label="Version" value={metadata.specVersion || metadata.version || 'N/A'} />

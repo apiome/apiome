@@ -27,6 +27,7 @@ from .edifact_parser import (
     parse_edifact,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -63,6 +64,7 @@ class EdifactImportSource(ImportSource, register=True):
     """Adapter for UN/EDIFACT interchanges (``.edi`` / ``.edifact`` file / url / paste)."""
 
     key = "edifact"
+    maturity = FormatMaturity.BETA
     label = "UN/EDIFACT"
     description = "Import a UN/EDIFACT interchange and infer its message schema."
     icon = "file-text"

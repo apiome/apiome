@@ -16,6 +16,7 @@ from typing import Any, Optional
 from . import soapui_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -45,6 +46,7 @@ class SoapUiImportSource(ImportSource, register=True):
     """Adapter for SoapUI / ReadyAPI project XML, optionally with the WSDLs it names."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "SoapUI / ReadyAPI project"
     description = (
         "Import a SoapUI or ReadyAPI project: WSDL interfaces are read by the WSDL adapter, REST "

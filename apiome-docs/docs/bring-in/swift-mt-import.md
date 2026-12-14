@@ -5,6 +5,14 @@ sidebar_position: 17
 tags: [import, swift, payments, iso20022, finance]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+SWIFT MT is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **SWIFT MT** is the FIN message set banks still run in production beside ISO 20022 (MX) through the
 coexistence period. Apiome imports MT messages into the [Catalog](./catalog.mdx) beside the MX
 messages it already reads, keeps every block and field as a native analysis on the item's

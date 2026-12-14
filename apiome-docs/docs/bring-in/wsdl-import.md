@@ -5,6 +5,14 @@ sidebar_position: 44
 tags: [import, wsdl, soap, xsd, singlewsdl, breaking-changes, c14n]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+WSDL is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **WSDL** importer (`wsdl`) reads a SOAP service description, WSDL 1.1 or 2.0, into the
 [Catalog](./catalog.mdx). Its XSD types become types, and each port-type operation becomes an
 operation. You can then search, version, diff and convert it like any other catalog item.

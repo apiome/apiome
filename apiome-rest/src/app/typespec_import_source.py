@@ -27,6 +27,7 @@ from . import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -76,6 +77,7 @@ class TypeSpecImportSource(ImportSource, register=True):
     """Adapter for Microsoft TypeSpec ``.tsp`` API definitions."""
 
     key = "typespec"
+    maturity = FormatMaturity.BETA
     label = "TypeSpec"
     description = "Import a Microsoft TypeSpec API definition (.tsp)."
     icon = "file-code"

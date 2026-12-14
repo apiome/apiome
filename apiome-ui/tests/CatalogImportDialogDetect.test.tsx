@@ -11,6 +11,9 @@
  * Detection is mocked via `/api/import/detect`; the registry (`/api/import/sources`) is served too.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -18,6 +21,11 @@ import { jest } from '@jest/globals';
 
 import { CatalogImportDialog } from '../src/app/components/ade/dashboard/catalog/CatalogImportDialog';
 import type { ImportSourceDescriptor } from '../src/app/components/ade/dashboard/importSourceCatalog';
+import {
+  resetFormatMaturity,
+  setFormatMaturityRows,
+} from '../src/app/components/ui/formatMaturityStore';
+import { FIXTURE_FORMAT_MATURITY } from './helpers/format-maturity-fixture';
 
 const SOURCES: ImportSourceDescriptor[] = [
   {
@@ -168,5 +176,56 @@ describe('CatalogImportDialog — detect confidence + paradigm + routing (MFI-26
     expect(screen.getByText(/Import format: Protobuf/i)).toBeInTheDocument();
     expect(screen.getByText(/paradigm RPC/i)).toBeInTheDocument();
     expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * FMT-2 (#8018): the detect step labels a beta format before it is imported, and says nothing
+ * for a stable one. The beta render is also the docs fixture `catalog-detect-beta.html`, written
+ * into `e2e/fixtures/hive-import-wizard/` when `IMPORT_WIZARD_FIXTURE_DUMP=1` is set.
+ */
+describe('CatalogImportDialog — format maturity (FMT-2)', () => {
+  beforeEach(() => setFormatMaturityRows(FIXTURE_FORMAT_MATURITY));
+  afterEach(() => {
+    resetFormatMaturity();
+    jest.restoreAllMocks();
+  });
+
+  it('badges a beta format on the detect step (and writes the docs fixture on request)', async () => {
+    global.fetch = mockFetch({
+      matched: true,
+      detected: { format: 'raml', confidence: 0.97, reason: '`#%RAML 1.0` header', importable: true },
+    }) as unknown as typeof fetch;
+
+    render(<CatalogImportDialog open onClose={jest.fn()} />);
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith('/api/import/sources', expect.anything()),
+    );
+    await pasteAndDetect('#%RAML 1.0\ntitle: Payments API\nversion: v2\n/payments:\n  get:\n');
+
+    const badges = screen.getAllByTestId('format-maturity-badge');
+    expect(badges.length).toBeGreaterThan(0);
+    expect(badges[0]).toHaveTextContent('Beta');
+
+    const html = (document.querySelector('.imp-wizard') as HTMLElement).outerHTML;
+    if (process.env.IMPORT_WIZARD_FIXTURE_DUMP !== '1') return;
+    const out = path.join(__dirname, '..', 'e2e', 'fixtures', 'hive-import-wizard');
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, 'catalog-detect-beta.html'), html);
+  });
+
+  it('shows no badge for a stable format', async () => {
+    global.fetch = mockFetch({
+      matched: true,
+      detected: { format: 'graphql', confidence: 0.95, reason: 'SDL type definitions', importable: true },
+    }) as unknown as typeof fetch;
+
+    render(<CatalogImportDialog open onClose={jest.fn()} />);
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith('/api/import/sources', expect.anything()),
+    );
+    await pasteAndDetect();
+
+    expect(screen.queryByTestId('format-maturity-badge')).not.toBeInTheDocument();
   });
 });

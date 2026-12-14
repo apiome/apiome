@@ -13,6 +13,7 @@ from typing import Any, Optional
 from . import swift_mt_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -37,6 +38,7 @@ class SwiftMtImportSource(ImportSource, register=True):
     """Adapter for SWIFT MT messages (``.fin``, ``.mt``, ``.txt``; file / url / paste / fileset)."""
 
     key = "swift-mt"
+    maturity = FormatMaturity.BETA
     label = "SWIFT MT"
     description = "Import SWIFT MT messages (MT103, MT202, MT940, MT942) and infer their field schema."
     icon = "file-text"

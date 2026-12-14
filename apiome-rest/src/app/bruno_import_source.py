@@ -25,6 +25,7 @@ from .bruno_parser import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -46,6 +47,7 @@ class BrunoImportSource(ImportSource, register=True):
     """Adapter for Bruno collection folders (and single ``.bru`` requests)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Bruno collection"
     description = (
         "Import a Bruno collection folder — bruno.json, its .bru requests, folder settings and environments — "

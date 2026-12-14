@@ -8,6 +8,7 @@ import { TwoFactorGraceNotice } from "@/app/components/auth/TwoFactorGraceNotice
 import TwoFactorRequirementGuard from "@/app/components/auth/TwoFactorRequirementGuard";
 import { PushConflictBannerProvider } from '@/app/providers/PushConflictBannerProvider';
 import { ThemeProvider } from '@/app/providers/ThemeProvider';
+import { FormatMaturityLoader } from '@/app/components/ui/formatMaturityStore';
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import * as React from 'react';
 
@@ -56,6 +57,8 @@ export default function RootLayout({
                     administrator reset (TFA-1.2, #5656) and the grace-period reminder of a
                     workspace that requires two-factor (TFA-1.3, #5657). Each renders
                     nothing when it has nothing to say. */}
+                {/* Loads every format's maturity once (FMT-2, #8018), for the Beta badges. */}
+                <FormatMaturityLoader />
                 <div className="tfa-notice-stack">
                   <TwoFactorResetNotice />
                   <TwoFactorGraceNotice />

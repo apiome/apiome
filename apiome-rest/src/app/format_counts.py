@@ -106,6 +106,7 @@ GENERATED_TS_MODULES: Tuple[str, ...] = (
 MARKED_DOCUMENTS: Tuple[str, ...] = (
     "README.md",
     guide_page("bring-in", "import-a-spec"),
+    guide_page("bring-in", "format-maturity"),
     guide_page("ship", "export-a-spec"),
 )
 
@@ -174,6 +175,14 @@ class FormatCounts(BaseModel):
         description="Formats that hard-require at least one external tool. A declaration, not a "
         "runtime observation — the number is the same on every deployment.",
     )
+    stable: int = Field(
+        description="Formats whose maturity is ``stable`` (FMT-1, #8017): round-trip tested in CI "
+        "over their import corpus. A declaration of each adapter, the same on every deployment.",
+    )
+    beta: int = Field(
+        description="Formats whose maturity is ``beta``: shipped, but their round-trip fidelity is "
+        "not gated by CI.",
+    )
     paradigms: List[ParadigmCount] = Field(
         default_factory=list,
         description="Per-paradigm breakdown in canonical paradigm order. Every paradigm appears, "
@@ -239,6 +248,8 @@ def build_format_counts() -> FormatCounts:
             1 for row in rows if row.import_support.supported and not row.import_support.publishable
         ),
         toolchain_gated=counts.toolchain_gated,
+        stable=counts.stable,
+        beta=counts.beta,
         paradigms=_paradigm_counts(rows),
     )
 
@@ -264,6 +275,8 @@ def count_tokens(counts: FormatCounts) -> Dict[str, int]:
         "publishable": counts.publishable,
         "catalog": counts.catalog,
         "toolchain_gated": counts.toolchain_gated,
+        "stable": counts.stable,
+        "beta": counts.beta,
         "paradigms": len(counts.paradigms),
     }
     for paradigm in counts.paradigms:
@@ -390,6 +403,10 @@ def render_typescript_module(counts: FormatCounts) -> str:
             "  readonly catalog: number;",
             "  /** Formats that hard-require at least one external tool. */",
             "  readonly toolchainGated: number;",
+            "  /** Formats round-trip tested in CI over their import corpus (maturity `stable`). */",
+            "  readonly stable: number;",
+            "  /** Formats shipped without a round-trip gate (maturity `beta`). */",
+            "  readonly beta: number;",
             "  /** Per-paradigm breakdown, in canonical paradigm order. */",
             "  readonly paradigms: readonly FormatParadigmCount[];",
             "}",
@@ -410,6 +427,8 @@ def render_typescript_module(counts: FormatCounts) -> str:
             f"  publishable: {counts.publishable},",
             f"  catalog: {counts.catalog},",
             f"  toolchainGated: {counts.toolchain_gated},",
+            f"  stable: {counts.stable},",
+            f"  beta: {counts.beta},",
             "  paradigms: [",
         ]
     )

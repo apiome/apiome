@@ -65,6 +65,7 @@ from .canonical_model import (
     TypeRef,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -132,6 +133,7 @@ class ApigeeImportSource(ImportSource, register=True):
     """Adapter for Apigee proxy bundles and loose Apigee endpoint files."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Apigee proxy bundle"
     description = (
         "Import an Apigee proxy bundle (the apiproxy/ zip) or a loose ProxyEndpoint or TargetEndpoint. "

@@ -40,6 +40,7 @@ from .agents_manifest_parser import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -63,6 +64,7 @@ class AgentsManifestImportSource(ImportSource, register=True):
     """Adapter for agents.json / agent.json / agents.txt / llms.txt (file / url / paste / live)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Agentic-web Site Manifest"
     description = (
         "Import a site's agentic-web manifest — agents.json, agent.json (Agent Web Protocol), "

@@ -27,19 +27,26 @@ import * as React from 'react';
 import { FileCode2, type LucideIcon } from 'lucide-react';
 import { cn } from '../../../../../lib/utils';
 import { resolveCatalogFormat, catalogFormatHueClass } from '../../../utils/catalog-format-registry';
+import { FormatMaturityBadge } from '../FormatMaturityBadge';
 
 export interface FormatPillProps extends React.HTMLAttributes<HTMLSpanElement> {
   /** The raw `sourceFormat` string off the catalog item. */
   format: string | null | undefined;
+  /**
+   * Draw the **Beta** badge beside a beta format (FMT-2, #8018). On by default, so every catalog
+   * row, detail header and picker that shows the pill also shows the format's maturity.
+   */
+  showMaturity?: boolean;
 }
 
 /**
  * Render the format pill, or `null` when no format is present. A recognised format gets its
  * registry icon/hue/label; an unrecognised non-empty format gets a neutral pill showing the
- * raw string verbatim.
+ * raw string verbatim. A beta format is followed by a **Beta** badge (a sibling, so the pill keeps
+ * its identity hue); a stable or unknown format is not.
  */
 export const FormatPill = React.forwardRef<HTMLSpanElement, FormatPillProps>(
-  ({ format, className, ...props }, ref) => {
+  ({ format, className, showMaturity = true, ...props }, ref) => {
     if (!format || !format.trim()) return null;
 
     const entry = resolveCatalogFormat(format);
@@ -47,17 +54,20 @@ export const FormatPill = React.forwardRef<HTMLSpanElement, FormatPillProps>(
     const label = entry?.label ?? format.trim();
 
     return (
-      <span
-        ref={ref}
-        data-format={entry?.id ?? format.trim().toLowerCase()}
-        className={cn('fmt', catalogFormatHueClass(entry?.tone), className)}
-        title={`Format: ${label}`}
-        data-testid="format-pill"
-        {...props}
-      >
-        <Icon className="h-3 w-3" aria-hidden />
-        {label}
-      </span>
+      <>
+        <span
+          ref={ref}
+          data-format={entry?.id ?? format.trim().toLowerCase()}
+          className={cn('fmt', catalogFormatHueClass(entry?.tone), className)}
+          title={`Format: ${label}`}
+          data-testid="format-pill"
+          {...props}
+        >
+          <Icon className="h-3 w-3" aria-hidden />
+          {label}
+        </span>
+        {showMaturity ? <FormatMaturityBadge format={format} /> : null}
+      </>
     );
   },
 );

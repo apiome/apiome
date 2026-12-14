@@ -1,7 +1,13 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Badge } from '../../../ui/Badge';
+import {
+  FormatMaturityBadge,
+  StableFormatsOnlyToggle,
+} from '../../../ui/FormatMaturityBadge';
+import { useFormatMaturityIndex } from '../../../ui/formatMaturityStore';
+import { filterStableFormats } from '@/app/utils/format-maturity';
 import {
   tierTone,
   SCORING_LABEL,
@@ -92,6 +98,10 @@ export interface ExportTargetGridProps {
  * its band, and prints the one-line rationale under the label. A target the tenant's export policy
  * blocks is shown **blocked with its reason**, never hidden, and cannot be selected. The previous
  * registry ordering stays one click away via `onOrderChange`.
+ *
+ * A beta target (FMT-2, #8018) carries a **Beta** badge beside its label and in the headline, and
+ * the **Stable formats only** checkbox above the grid hides beta targets. The selected target is
+ * never hidden by the filter, so turning it on cannot silently drop the current choice.
  */
 export function ExportTargetGrid({
   cards,
@@ -110,9 +120,18 @@ export function ExportTargetGrid({
   const ranking = useMemo(() => readiness ?? {}, [readiness]);
   const hasRanking = Object.keys(ranking).length > 0;
   const activeOrder: ExportTargetOrder = order ?? (hasRanking ? 'readiness' : 'registry');
+  const maturityIndex = useFormatMaturityIndex();
+  const [stableOnly, setStableOnly] = useState(false);
   const ordered = useMemo(
-    () => orderTargetCards(cards, ranking, activeOrder),
-    [cards, ranking, activeOrder],
+    () =>
+      filterStableFormats(
+        orderTargetCards(cards, ranking, activeOrder),
+        // The selected card stays visible: the filter narrows the choice, it never undoes one.
+        (card) => (card.key === selectedKey ? null : card.key),
+        maturityIndex,
+        stableOnly,
+      ),
+    [cards, ranking, activeOrder, selectedKey, maturityIndex, stableOnly],
   );
   // One group per family when asked, otherwise one unnamed group holding every card — so the
   // card markup below is written once rather than forked between the two layouts.
@@ -153,6 +172,10 @@ export function ExportTargetGrid({
           )}
         </div>
       )}
+
+      <div className="vdlg-export__maturity-filter">
+        <StableFormatsOnlyToggle checked={stableOnly} onCheckedChange={setStableOnly} />
+      </div>
 
       <div role="group" aria-label="Export target formats">
         {groups.map((group) => (
@@ -202,6 +225,7 @@ export function ExportTargetGrid({
                       <span className="vdlg-export__target-text">
                         <span className="vdlg-export__target-label">
                           {card.entry.descriptor.label}
+                          <FormatMaturityBadge format={card.key} />
                         </span>
                         <span className="hive-quiet">
                           {card.entry.descriptor.paradigm}
@@ -285,6 +309,7 @@ export function ExportTargetGrid({
         >
           <div>
             Exporting to <strong>{selected.entry.descriptor.label}</strong>
+            <FormatMaturityBadge format={selected.key} />
           </div>
           <div className="vdlg-export__headline-meta">
             {ranking[selected.key] && (

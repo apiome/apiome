@@ -58,6 +58,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Mapping, Optional, 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .canonical_model import ApiParadigm, CanonicalApi
+from .format_maturity import FormatMaturity
 from .normalizer import get_normalizer
 
 if TYPE_CHECKING:  # pragma: no cover - import for type checkers only (avoids a runtime cycle)
@@ -200,6 +201,12 @@ class ImportSourceDescriptor(BaseModel):
     )
     paradigm: ApiParadigm = Field(
         description="The canonical paradigm the adapter produces.",
+    )
+    maturity: FormatMaturity = Field(
+        description="How far Apiome stands behind this format (FMT-1, #8017): ``stable`` formats "
+        "have a round-trip test in CI over their import corpus (import, export, re-import, "
+        "compare); every other format is ``beta``. Independent of ``available``, which only says "
+        "whether this deployment has the toolchain.",
     )
     input_kinds: List[InputKind] = Field(
         description="The intake methods this adapter accepts.",
@@ -584,6 +591,12 @@ class ImportSource(ABC):
     icon: ClassVar[str] = "file"
     #: The canonical paradigm this adapter produces.
     paradigm: ClassVar[ApiParadigm]
+    #: How far Apiome stands behind this format (FMT-1, #8017): :attr:`FormatMaturity.STABLE` only
+    #: when the format has a round-trip test in CI over its import corpus
+    #: (``tests/test_stable_format_roundtrip.py``), :attr:`FormatMaturity.BETA` otherwise. Required:
+    #: :func:`register_import_source` refuses an adapter that leaves it unset, so no format can be
+    #: published without an honest label.
+    maturity: ClassVar[Optional[FormatMaturity]] = None
     #: The intake methods this adapter accepts.
     input_kinds: ClassVar[Tuple[InputKind, ...]] = (
         InputKind.FILE,
@@ -1002,6 +1015,7 @@ class ImportSource(ABC):
             description=cls.description,
             icon=cls.icon,
             paradigm=cls.paradigm,
+            maturity=cls.maturity,
             input_kinds=list(cls.input_kinds),
             supports_live_discovery=cls.supports_live_discovery,
             formats=list(cls.formats),
@@ -1045,13 +1059,19 @@ def register_import_source(cls: type[ImportSource]) -> type[ImportSource]:
         ``cls`` unchanged, so this can also be used as a class decorator.
 
     Raises:
-        ValueError: If ``cls.key`` is empty, or a *different* class is already
-            registered under the same key (re-registering the same class is a
-            no-op so module re-import is safe).
+        ValueError: If ``cls.key`` is empty, ``cls.maturity`` is not a
+            :class:`~app.format_maturity.FormatMaturity` (FMT-1, #8017), or a
+            *different* class is already registered under the same key
+            (re-registering the same class is a no-op so module re-import is safe).
     """
     key = cls.key
     if not key:
         raise ValueError(f"{cls.__name__} must set a non-empty `key` to register")
+    if not isinstance(cls.maturity, FormatMaturity):
+        raise ValueError(
+            f"{cls.__name__} ({key!r}) must declare `maturity` as FormatMaturity.STABLE or "
+            f"FormatMaturity.BETA to register; got {cls.maturity!r}"
+        )
     existing = _REGISTRY.get(key)
     if existing is not None and existing is not cls:
         raise ValueError(

@@ -5,6 +5,14 @@ sidebar_position: 12
 tags: [import, acp, agents]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+ACP Agent Manifest is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ACP (Agent Communication Protocol)** is the REST-native agent protocol from IBM BeeAI under the
 Linux Foundation: agents run over plain HTTP (`POST /runs`) and exchange MIME-typed multipart
 messages. An ACP server lists the agents it hosts at `GET /agents`, and each agent describes itself

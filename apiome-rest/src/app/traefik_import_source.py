@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from .format_maturity import FormatMaturity
 from .gateway_config_normalizer import TRAEFIK_FORMAT_KEY
 from .import_source import NO_MATCH, DetectionInput, DetectionResult
 from .proxy_import_source import ProxyRouteImportSource
@@ -41,6 +42,7 @@ class TraefikImportSource(ProxyRouteImportSource, register=True):
     """Adapter for Traefik dynamic configuration (file / url / paste / fileset)."""
 
     key = TRAEFIK_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Traefik dynamic config"
     description = (
         "Import Traefik routing — the file provider's dynamic configuration (YAML or TOML, "

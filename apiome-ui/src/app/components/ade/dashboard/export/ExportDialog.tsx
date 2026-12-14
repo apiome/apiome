@@ -67,6 +67,7 @@ import {
   type ExportTargetCard,
 } from './exportTargetCatalog';
 import { useReturnFocus } from '@/app/components/dialogs/useReturnFocus';
+import { BetaFormatNotice } from '@/app/components/ui/FormatMaturityBadge';
 
 /** What a successful emit produced — handed to `onExported` (e.g. to record it as a recent export, MFX-6.5). */
 export interface ExportedArtifactSummary {
@@ -698,6 +699,7 @@ export function ExportDialog({
                 the archive is built.
               </p>
             ) : null}
+            <BetaFormatNotice formats={multiKeys} />
             <MultiExportRun
               mode="generate"
               body={multiBody}
@@ -755,6 +757,7 @@ export function ExportDialog({
                   </>
                 )}
               </p>
+              <BetaFormatNotice formats={[selected?.key]} className="shrink-0" />
               <ArtifactPreviewCard
                 className="min-h-0 flex-1"
                 artifact={emitted}

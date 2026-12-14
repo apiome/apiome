@@ -40,6 +40,7 @@ import {
 } from '../../../ui/Dialog';
 import { Alert } from '../../../ui/Alert';
 import { Badge } from '../../../ui/Badge';
+import { BetaFormatNotice, FormatMaturityBadge } from '../../../ui/FormatMaturityBadge';
 import { ErrorBanner, ErrorState } from '../../../ui/ErrorState';
 import { LoadingState } from '../../../ui/LoadingState';
 import { Skeleton } from '../../../ui/Skeleton';
@@ -336,7 +337,10 @@ export function ConversionPreviewDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent onCloseAutoFocus={returnFocus} className="flex h-[90vh] max-h-[90vh] max-w-4xl flex-col">
         <DialogHeader>
-          <DialogTitle>{convertPreviewDialogTitle(itemName, sourceFormat)}</DialogTitle>
+          <DialogTitle>
+            {convertPreviewDialogTitle(itemName, sourceFormat)}
+            <FormatMaturityBadge format={sourceFormat} />
+          </DialogTitle>
           <DialogDescription>
             Review what the {sourceFormatLabel ? `${sourceFormatLabel} ` : ''}source can and cannot carry onto OpenAPI
             before creating a project. Nothing is created until you convert.
@@ -371,6 +375,8 @@ export function ConversionPreviewDialog({
           />
         ) : (
           <>
+            {/* FMT-2 (#8018): a beta source format's conversion result says to check it. */}
+            <BetaFormatNotice formats={[sourceFormat]} />
             {/* Header: grade + score + tier + penalty */}
             <div className="flex flex-wrap items-center gap-3">
               {/* The A–F band comes from the shared vocabulary, so this letter is the same

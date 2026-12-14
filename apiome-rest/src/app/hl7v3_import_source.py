@@ -13,6 +13,7 @@ from typing import Any, Optional
 from . import hl7v3_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .hl7v3_parser import CdaDocument, Hl7V3ParseError, is_hl7v3, parse_hl7v3, parse_hl7v3_fileset
 from .import_source import (
     NO_MATCH,
@@ -30,6 +31,7 @@ class Hl7V3ImportSource(ImportSource, register=True):
     """Adapter for HL7 v3 / CDA documents (``.xml``, ``.cda``; file / url / paste / fileset)."""
 
     key = "hl7v3"
+    maturity = FormatMaturity.BETA
     label = "HL7 v3 / CDA"
     description = "Import an HL7 v3 CDA document (CCD, discharge summary, other C-CDA types) and infer its schema."
     icon = "heart-pulse"

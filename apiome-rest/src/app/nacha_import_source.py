@@ -17,6 +17,7 @@ from typing import Any, Optional
 from . import nacha_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -41,6 +42,7 @@ class NachaImportSource(ImportSource, register=True):
     """Adapter for NACHA ACH files (``.ach``, ``.txt``, ``.nacha``; file / url / paste / fileset)."""
 
     key = "nacha"
+    maturity = FormatMaturity.BETA
     label = "NACHA ACH"
     description = "Import a NACHA ACH payment file and infer its batch and entry record schema."
     icon = "landmark"

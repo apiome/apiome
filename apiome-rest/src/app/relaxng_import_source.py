@@ -21,6 +21,7 @@ from typing import Any, Optional
 from . import relaxng_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -95,6 +96,7 @@ class RelaxNgImportSource(ImportSource, register=True):
     """Adapter for RELAX NG grammars in XML (``.rng``) and compact (``.rnc``) syntax."""
 
     key = "relaxng"
+    maturity = FormatMaturity.BETA
     label = "RELAX NG"
     description = (
         "Import a RELAX NG grammar — XML (.rng) or compact (.rnc) syntax — as a "

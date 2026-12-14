@@ -1,0 +1,22 @@
+---
+slug: format-maturity-docs
+title: "The docs now say which formats are stable and which are beta"
+description: "A Format maturity page, formats grouped by maturity, and a Beta note on beta import pages."
+authors: [apiome]
+---
+
+The documentation and the README now say what is tested and what is beta, instead of presenting
+every format the same way.
+
+{/* truncate */}
+
+- **README headline.** It now reads *"N stable formats, tested in CI, and M more in beta"*. Both
+  numbers come from `docs/format-counts.json`, and the format-count drift check keeps them current.
+- **Format maturity.** A new [Format maturity](/bring-in/format-maturity) page explains what stable
+  means (round-trip tested in CI), what beta means (it works, with no fidelity promise, and
+  feedback is welcome), and how a format becomes stable. Its list of stable formats is generated.
+- **Supported formats, grouped.** [Supported formats](/bring-in/supported-formats) now lists the
+  **Stable formats** first, then the **Beta formats**, each split by paradigm.
+- **Beta note on import pages.** Every beta format's import page starts with a generated
+  **Beta format** note that links to Format maturity. When a format is promoted to stable, its
+  note goes on the next regeneration. CI fails when a note is out of date.

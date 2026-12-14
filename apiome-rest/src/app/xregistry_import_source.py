@@ -25,6 +25,7 @@ from typing import Any, Optional
 from . import xregistry_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -51,6 +52,7 @@ class XRegistryImportSource(ImportSource, register=True):
     """Adapter for CNCF xRegistry documents (file / url / paste / fileset)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "CNCF xRegistry"
     description = (
         "Import a CNCF xRegistry document — CloudEvents schema groups, message definitions and "

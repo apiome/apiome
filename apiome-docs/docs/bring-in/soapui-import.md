@@ -5,6 +5,14 @@ sidebar_position: 31
 tags: [import, soapui, readyapi, soap, wsdl, testing]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+SoapUI / ReadyAPI project is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **SoapUI** and SmartBear **ReadyAPI** keep a SOAP estate's interfaces, saved requests and test
 suites in one project file. The **SoapUI / ReadyAPI project** importer (`soapui`) reads that
 project into the [Catalog](./catalog.mdx) as one API. You can then search, version, diff and

@@ -12,6 +12,7 @@ from typing import Any, Optional
 from . import k8s_crd_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -35,6 +36,7 @@ class K8sCrdImportSource(ImportSource, register=True):
     """Adapter for Kubernetes CustomResourceDefinition YAML (file / url / paste)."""
 
     key = "k8s-crd"
+    maturity = FormatMaturity.BETA
     label = "Kubernetes CRD"
     description = (
         "Import a Kubernetes CustomResourceDefinition (or a multi-document YAML "

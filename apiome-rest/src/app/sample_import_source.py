@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from .canonical_model import ApiIdentity, ApiParadigm, CanonicalApi
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -37,6 +38,7 @@ class SampleImportSource(ImportSource, register=True):
     """A no-op reference adapter demonstrating the ImportSource SPI."""
 
     key = "sample"
+    maturity = FormatMaturity.BETA
     label = "Sample (no-op)"
     description = "A no-op reference adapter that demonstrates the ImportSource SPI."
     icon = "flask-conical"

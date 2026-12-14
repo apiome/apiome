@@ -5,6 +5,14 @@ sidebar_position: 40
 tags: [import, thrift, rpc, include, breaking-changes, lint]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Thrift is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **Thrift** importer (`thrift`) reads Apache Thrift IDL (`.thrift`) into the
 [Catalog](./catalog.mdx). Structs, unions, exceptions and enums become types, and each service
 method becomes an operation. You can then search, version, diff, lint and convert it like any other

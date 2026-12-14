@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.971.0] - 2026-12-14
+## [1.973.0] - 2026-12-14
 
 ### Removed
-- **Data-platform formats (SCP-4, #8016).** OpenAPI 1.784.0.
+- **Data-platform formats (SCP-4, #8016).** OpenAPI 1.786.0.
   - The `kafka-connect`, `dbt`, `odcs`, `iceberg`, `arrow` and `sql-ddl` adapters, emitters, validators, goldens and
     corpus examples are gone, with the SQL changelog (Liquibase, Flyway), DBML, Prisma, BigQuery, Spark and Parquet
     outputs, the SQL and data-lake fidelity packs and the `data-contract` lint pack. Registry version 41.
@@ -23,10 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `AutoExportSubscriptionModel` gain `disabled` and `disabledReason`. A disabled preset cannot be applied
   (422 `FORMAT_REMOVED`) or subscribed, and a publish queues nothing for it.
 
-## [1.970.0] - 2026-12-14
+## [1.972.0] - 2026-12-14
 
 ### Removed
-- **Mainframe record-layout formats (SCP-3, #8015).** OpenAPI 1.783.0.
+- **Mainframe record-layout formats (SCP-3, #8015).** OpenAPI 1.785.0.
   - The `cobolcopybook`, `ims`, `natural-ddm`, `pli`, `vsam-idcams` and `cics-bms` adapters, their parsers, normalizers,
     analyzers, lint pack, emitter (with its PL/I mode and the cb2xml check), goldens and import-corpus examples are gone.
     The format registry is at version 40.
@@ -39,6 +39,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Catalog items in a removed format stay listed read-only: `CatalogItemSchema` gains `formatSupported` (false for them),
   `GET …/source` still downloads the original, and lint, convert, projection and export answer 422 `FORMAT_REMOVED`.
+
+## [1.971.0] - 2026-12-14
+
+### Added
+- **Documentation and counts by maturity (FMT-4, #8020).** OpenAPI 1.784.0 (no API change).
+  - README headline reads "N stable formats, tested in CI, and M more in beta", from the `stable` / `beta` count
+    tokens; a test pins the wording. The new **Format maturity** guide page carries count tokens too.
+  - `app.format_maturity_docs` and `scripts/generate_format_maturity_docs.py` write a generated Beta admonition on
+    every beta format's import page and the stable-format list on the Format maturity page. `--check` runs in the
+    apiome-rest test workflow, and `tests/test_format_maturity_docs.py` fails on a stale or unmapped page.
+  - The generated **Supported formats** page groups its tables by maturity: **Stable formats**, then **Beta
+    formats**, each split by paradigm (anchors `stable-<paradigm>` / `beta-<paradigm>`).
+
+## [1.970.0] - 2026-12-14
+
+### Added
+- **Format maturity: stable and beta (FMT-1, #8017).** OpenAPI 1.783.0.
+  - Every import adapter declares `maturity` (`app.format_maturity.FormatMaturity`): `stable` or `beta`.
+    `register_import_source` refuses an adapter without one. Stable: `openapi`, `asyncapi`, `graphql`, `grpc`,
+    `json-schema`, `avro`, `arazzo`, `postman`; every other format is beta, and so is an export-only destination.
+  - `GET /v1/formats/matrix` adds `maturity` to each row and `stable` / `beta` to `counts`;
+    `GET /v1/import/sources` adds `maturity` to each source. `docs/format-counts.json`, the generated TypeScript
+    counts and the `stable` / `beta` count tokens carry the split. The generated **Supported formats** page adds
+    a **Maturity** column and a **Stable and beta** section. `Runtime: Ready` keeps its meaning (the toolchain
+    is present).
+  - `tests/test_stable_format_roundtrip.py` imports, exports, re-imports and compares every valid corpus entry
+    of each stable format, and fails when a stable adapter has no round-trip test. Entries that do not
+    round-trip yet are strict xfails in `KNOWN_ROUNDTRIP_GAPS` (27 today, 11 of them Avro). The nightly
+    apiome-rest test workflow runs the gate as its own step.
 
 ## [1.969.0] - 2026-12-13
 
