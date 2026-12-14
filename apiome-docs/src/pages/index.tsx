@@ -63,6 +63,10 @@ function Hero(): ReactNode {
         it against your style guide, cut a version and publish it. Then browse it, export it with the CLI
         and query it with MCP.
       </p>
+      <p className={styles.lead}>
+        Scope: Apiome works on API descriptions. It does not store, move, transform or catalog the data
+        those APIs carry.
+      </p>
     </header>
   );
 }

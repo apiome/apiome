@@ -2,9 +2,10 @@
 
 # Apiome
 
-Apiome reads, converts and publishes API descriptions.  It provides a visual editor for creating
-and editing Schema Objects and Properties on OpenAPI 3.2.0 documents, and a catalog that keeps every
-other description format in its own shape rather than forcing it into OpenAPI's.
+Apiome works on API descriptions: it designs, imports, converts, lints, versions, publishes, mocks and
+contract-tests them.  It provides a visual editor for creating and editing Schema Objects and Properties
+on OpenAPI 3.2.0 documents, and keeps every other description format in its own shape rather than
+forcing it into OpenAPI's.
 
 **104<!--format-count:total--> formats, any-to-any**, spanning all 6<!--format-count:paradigms-->
 canonical paradigms — REST, RPC, event-driven, graph, data schema and agent:
@@ -36,13 +37,15 @@ The Apiome application is a work in progress.
 
 The goals of the project are:
 
-- Provide user and group tenancy for schema definitions and sharing
-- Provide visual editing of schemas class and property definitions
-- Provide a database for storing schemas
-- Provide a visual editor to create REST schemas using OpenAPI 3.2.0 Specifications
+- Design APIs with a visual editor for OpenAPI 3.2.0 descriptions, their classes and properties
+- Import API descriptions from, and convert them between, many formats
+- Lint descriptions against style guides, and version them
+- Publish descriptions, and mock and contract-test the APIs they describe
+- Provide user and group tenancy for API descriptions and sharing
 
-Eventually, the project will provide a database for storing data according to the
-defined schemas.
+## Scope
+
+Apiome works on API descriptions. It does not store, move, transform or catalog the data those APIs carry.
 
 ## The Story
 
