@@ -750,7 +750,8 @@ decide what is still alive:
   [submit-and-wait](#submit-and-wait) route: `200` with the report when it ended in time, else `202`
   with `run_id`, `job_id` and the paths to poll. The worker checks the gates again before it sends
   anything. A run counts against the workspace's concurrency budget only for 15 minutes after it
-  started, so a run whose process died no longer holds a slot. A passive probe sends nothing and
+  started, so a run whose process died no longer holds a slot. When the job cannot be queued, the
+  request closes the run as `failed` at once. A passive probe sends nothing and
   still answers in the request.
 
 ### What may still run in a request

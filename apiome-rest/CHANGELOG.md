@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An active probe that passed its gates runs as an `mcp.probe` job (`app.mcp_probe_jobs`, one attempt); the route
     waits by `Prefer: wait=N` and answers `200` with the report, or `202` (`McpProbeAccepted`) with `run_id` and the
     job. A `running` probe run counts against the workspace budget for 15 minutes only, and the closing updates only
-    touch a run still `running`. The passive probe still answers in the request. Closes #7539.
+    touch a run still `running`. When the job cannot be queued, the route closes the run as `failed` so it does
+    not hold a probe slot. The passive probe still answers in the request. Closes #7539.
 
 ## [1.967.0] - 2026-12-13
 

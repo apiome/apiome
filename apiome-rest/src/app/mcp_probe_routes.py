@@ -418,15 +418,20 @@ def _open_active_run(
     )
     if not run_id:
         raise HTTPException(status_code=500, detail="failed to open the probe run's audit row")
-    job = submit_probe(
-        probe_payload(
-            tenant_id=tenant_id,
-            run_id=run_id,
-            endpoint_id=endpoint_id,
-            version_id=str(version["id"]),
-            profile=profile_id,
+    try:
+        job = submit_probe(
+            probe_payload(
+                tenant_id=tenant_id,
+                run_id=run_id,
+                endpoint_id=endpoint_id,
+                version_id=str(version["id"]),
+                profile=profile_id,
+            )
         )
-    )
+    except Exception:
+        # Close the row, so a failed submit does not hold the tenant's probe slot (#7539).
+        db.fail_mcp_probe_run(run_id, reason="the probe job could not be queued")
+        raise
     return job, run_id
 
 

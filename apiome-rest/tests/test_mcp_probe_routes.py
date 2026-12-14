@@ -377,6 +377,28 @@ def test_active_run_still_running_answers_202_with_the_job(monkeypatch):
     mdb.complete_mcp_probe_run.assert_not_called()
 
 
+def test_active_run_submit_failure_closes_the_audit_row(monkeypatch):
+    async def _factory(endpoint, consent, isolation):  # pragma: no cover - not run here
+        return _FakeTransport()
+
+    def _boom(payload):
+        raise RuntimeError("queue unavailable")
+
+    routes.register_probe_runner(_factory)
+    mdb = MagicMock()
+    with patch("app.mcp_probe_routes.db", mdb), patch(
+        "app.mcp_probe_routes.settings"
+    ) as msettings, patch("app.mcp_probe_routes.submit_probe", _boom):
+        _enable_probing(msettings, monkeypatch)
+        _active_db(mdb)
+        with pytest.raises(RuntimeError):
+            client.post(_PROBE_URL, json={"profile": "safe-active"})
+    # The row is closed, so it does not hold the tenant's probe slot (#7539).
+    mdb.fail_mcp_probe_run.assert_called_once_with(
+        _RUN, reason="the probe job could not be queued"
+    )
+
+
 # --- Audit trail ---------------------------------------------------------------------------------
 
 
