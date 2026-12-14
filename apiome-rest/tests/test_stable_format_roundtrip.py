@@ -19,11 +19,14 @@ are compared. This module is that proof, and the gate that keeps the label hones
   :func:`test_every_stable_format_has_a_passing_entry` stops a format from being waived wholesale.
 
 Cases whose import or export toolchain (``buf``, ``asyncapi-parser``) is missing in this runtime are
-skipped; the nightly CI job installs both, so there every case runs.
+skipped locally. Under CI (``CI`` set, as GitHub Actions does) they **fail** instead: the nightly
+job installs both, so a missing tool there is a broken install, and skipping would leave the gate
+green with no coverage.
 """
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Dict, List, Tuple
 
@@ -209,6 +212,29 @@ def _emit_target(emit_key: str) -> EmitterTarget:
     return targets[emit_key]
 
 
+def _running_in_ci() -> bool:
+    """Whether this run is under CI, where the toolchain is installed and must be present.
+
+    Returns:
+        ``True`` when the ``CI`` environment variable is set to a truthy value.
+    """
+    return os.environ.get("CI", "").strip().lower() not in ("", "0", "false", "no")
+
+
+def _skip_or_fail_in_ci(reason: str) -> None:
+    """Skip a round-trip case whose toolchain is missing locally, but fail it under CI.
+
+    Under CI a missing tool means the install step broke; skipping would hollow out the gate while
+    it still reports green.
+
+    Args:
+        reason: Why the case cannot run here.
+    """
+    if _running_in_ci():
+        pytest.fail(f"{reason} (CI must install the round-trip toolchain; not skipping)")
+    pytest.skip(reason)
+
+
 def _import(entry: CorpusEntry) -> CanonicalApi:
     """Import one corpus entry to a canonical model: detect, parse, normalize.
 
@@ -301,6 +327,27 @@ def test_roundtrip_targets_write_the_same_format() -> None:
     assert not mismatched, f"(adapter, emit target, re-import adapter) mismatches: {mismatched}"
 
 
+@pytest.mark.parametrize("value", ["true", "1", "TRUE"])
+def test_missing_toolchain_fails_under_ci(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    """Under CI a missing round-trip tool fails the case, so a broken install cannot hide."""
+    monkeypatch.setenv("CI", value)
+    with pytest.raises(pytest.fail.Exception, match="buf"):
+        _skip_or_fail_in_ci("import toolchain unavailable here: buf")
+
+
+@pytest.mark.parametrize("value", [None, "", "false", "0"])
+def test_missing_toolchain_skips_outside_ci(
+    monkeypatch: pytest.MonkeyPatch, value: object
+) -> None:
+    """Outside CI a missing round-trip tool only skips the case."""
+    if value is None:
+        monkeypatch.delenv("CI", raising=False)
+    else:
+        monkeypatch.setenv("CI", str(value))
+    with pytest.raises(pytest.skip.Exception, match="buf"):
+        _skip_or_fail_in_ci("import toolchain unavailable here: buf")
+
+
 # ===========================================================================
 # The round trips
 # ===========================================================================
@@ -312,9 +359,9 @@ def test_stable_format_roundtrips(adapter_key: str, entry: CorpusEntry) -> None:
     target = _emit_target(STABLE_ROUNDTRIP_TARGETS[adapter_key])
     missing = missing_tools(adapter_key)
     if missing:
-        pytest.skip(f"import toolchain unavailable here: {', '.join(missing)}")
+        _skip_or_fail_in_ci(f"import toolchain unavailable here: {', '.join(missing)}")
     if not target.descriptor.available:
-        pytest.skip(target.descriptor.unavailable_reason or "emitter unavailable here")
+        _skip_or_fail_in_ci(target.descriptor.unavailable_reason or "emitter unavailable here")
 
     result = run_roundtrip(
         _import(entry),
