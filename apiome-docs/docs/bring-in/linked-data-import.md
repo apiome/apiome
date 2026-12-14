@@ -5,6 +5,14 @@ sidebar_position: 27
 tags: [import, shacl, owl, rdfs, json-ld, linked-data, rdf, ontology]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+SHACL shapes, OWL / RDFS ontologies and JSON-LD contexts are **beta** formats: they work, but their round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 Publishing, pharmaceutical and government estates describe their data as **linked data**: SHACL
 shapes say what a record must contain, OWL and RDFS ontologies name the classes and properties, and
 JSON-LD contexts map JSON keys to IRIs. Apiome reads all three into the [Catalog](./catalog.mdx) as

@@ -5,6 +5,14 @@ sidebar_position: 26
 tags: [import, ros2, robotics, msg, srv, action]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+ROS 2 interfaces is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ROS 2** robots talk through typed **interfaces**: messages (`.msg`), services (`.srv`) and
 actions (`.action`), grouped into interface packages. The **ROS 2 interfaces** importer (`ros2`)
 reads those files into the [Catalog](./catalog.mdx) as an **RPC** API you can search, version and

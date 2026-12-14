@@ -19,7 +19,8 @@ file extensions and export support — is generated from the running registries 
 over its example corpus in CI, and a change that breaks that round trip fails the build. The other
 96<!--format-count:beta--> are **beta**: shipped and usable, but not round-trip tested, so check an
 import of a beta format before you rely on it. The **Maturity** column on
-[Supported formats](./supported-formats.md#stable-and-beta) says which is which.
+[Supported formats](./supported-formats.md#stable-and-beta) says which is which, and
+[Format maturity](./format-maturity.md) explains both.
 
 The same answer is machine-readable at `GET /v1/formats/matrix` and printed by `apiome formats`:
 

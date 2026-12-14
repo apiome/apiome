@@ -5,6 +5,14 @@ sidebar_position: 44.6
 tags: [import, asn1, x509, telecom, pki, ber, der, per, lint]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+ASN.1 is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ASN.1** (Abstract Syntax Notation One, ITU-T X.680) is the schema language behind every X.509
 certificate, 4G / 5G signalling, SNMP, LDAP and much of the PKI and telecom stack. A module
 declares types (`SEQUENCE`, `SET`, `CHOICE`, `ENUMERATED`, `SEQUENCE OF`…) and the **tags** and

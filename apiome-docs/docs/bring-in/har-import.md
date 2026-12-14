@@ -5,6 +5,14 @@ sidebar_position: 36
 tags: [import, har, capture, traffic, devtools, inferred]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+HAR (inferred) is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 A **HAR** (HTTP Archive) file is what your browser's devtools or a debugging proxy saves when it
 records traffic. The **HAR** importer (`har`) reads a capture into the [Catalog](./catalog.mdx) as a
 **REST** API, one catalog item per host the page called. You can then search, version, diff and

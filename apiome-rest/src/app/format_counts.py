@@ -106,6 +106,7 @@ GENERATED_TS_MODULES: Tuple[str, ...] = (
 MARKED_DOCUMENTS: Tuple[str, ...] = (
     "README.md",
     guide_page("bring-in", "import-a-spec"),
+    guide_page("bring-in", "format-maturity"),
     guide_page("ship", "export-a-spec"),
 )
 

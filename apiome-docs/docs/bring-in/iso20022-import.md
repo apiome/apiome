@@ -5,6 +5,14 @@ sidebar_position: 51
 tags: [import, iso20022, swift, sepa, xsd, payments, finance]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+ISO 20022 is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ISO 20022** is the financial messaging standard SWIFT, SEPA and most market infrastructures now
 run on: payment initiations (`pain.001`), interbank transfers (`pacs.008`), statements (`camt.053`)
 and hundreds more, each defined by an XML Schema the standard publishes. The **ISO 20022** importer

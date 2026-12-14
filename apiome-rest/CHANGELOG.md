@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.971.0] - 2026-12-14
+
+### Added
+- **Documentation and counts by maturity (FMT-4, #8020).** OpenAPI 1.784.0 (no API change).
+  - README headline reads "N stable formats, tested in CI, and M more in beta", from the `stable` / `beta` count
+    tokens; a test pins the wording. The new **Format maturity** guide page carries count tokens too.
+  - `app.format_maturity_docs` and `scripts/generate_format_maturity_docs.py` write a generated Beta admonition on
+    every beta format's import page and the stable-format list on the Format maturity page. `--check` runs in the
+    apiome-rest test workflow, and `tests/test_format_maturity_docs.py` fails on a stale or unmapped page.
+  - The generated **Supported formats** page groups its tables by maturity: **Stable formats**, then **Beta
+    formats**, each split by paradigm (anchors `stable-<paradigm>` / `beta-<paradigm>`).
+
 ## [1.970.0] - 2026-12-14
 
 ### Added

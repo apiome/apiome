@@ -5,6 +5,14 @@ sidebar_position: 21
 tags: [import, dicom, healthcare, imaging]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+DICOM is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **DICOM** is the imaging half of healthcare, beside **FHIR** and **HL7**. Its information model —
 SOP classes, modules, and attributes with tags and value representations (VRs) — is a real schema.
 Apiome imports that schema into the [Catalog](./catalog.mdx). It reads the **metadata layer only**:

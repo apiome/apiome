@@ -5,6 +5,14 @@ sidebar_position: 22
 tags: [import, ncpdp, script, telecom, pharmacy, healthcare]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+NCPDP SCRIPT / Telecom is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **NCPDP** publishes the two standards US pharmacies run on: **SCRIPT**, the XML messages that carry
 e-prescriptions between prescribers and pharmacies, and **Telecommunication D.0**, the delimited
 format pharmacies bill claims in. Apiome reads both with one importer, `ncpdp`, and turns the

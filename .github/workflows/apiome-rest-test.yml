@@ -95,6 +95,11 @@ jobs:
       - name: Check format counts agree with the registry
         run: uv run python scripts/generate_format_counts.py --check
 
+      # FMT-4 (#8020): the Beta admonition on every beta format's import page and the stable list
+      # on the Format maturity page are written from the registry. This step names a stale page.
+      - name: Check generated format maturity blocks are current
+        run: uv run python scripts/generate_format_maturity_docs.py --check
+
       # The FMT-1.4 corpus parity gate (#5415). Every registered adapter must carry corpus
       # examples, negatives, golden snapshots, a round-trip matrix row and a capability entry.
       # The pytest suite asserts the same thing; this step names the missing artifact and the

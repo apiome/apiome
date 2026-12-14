@@ -5,6 +5,14 @@ sidebar_position: 11
 tags: [import, a2a, agents]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+A2A Agent Card is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 An **A2A Agent Card** is the JSON document every [A2A (Agent2Agent)](https://a2a-protocol.org/latest/specification/)
 agent publishes to describe itself: its name and provider, where to reach it, what its transport
 supports, how to authenticate, and the **skills** it offers. MCP describes the tools an agent calls;

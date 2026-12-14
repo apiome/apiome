@@ -299,6 +299,52 @@ def _format_table(rows: Sequence[FormatRow]) -> List[str]:
     return lines
 
 
+#: The page's maturity groups (FMT-4, #8020): heading, anchor prefix and the sentence under the
+#: heading. The group heading's anchor is ``<prefix>-formats``; each paradigm table's is
+#: ``<prefix>-<paradigm>``, e.g. ``beta-data-schema``.
+_MATURITY_GROUPS = {
+    FormatMaturity.STABLE: (
+        "Stable formats",
+        "stable",
+        "Round-trip tested in CI over their import corpus. A change that breaks the round trip "
+        "fails the build.",
+    ),
+    FormatMaturity.BETA: (
+        "Beta formats",
+        "beta",
+        "Shipped and usable, with no fidelity promise yet: check an import or export before you "
+        "rely on it. Each one's import page carries a **Beta format** note.",
+    ),
+}
+
+
+def _maturity_group(rows: Sequence[FormatRow], maturity: FormatMaturity) -> List[str]:
+    """Render one maturity group: a heading, then one table per paradigm (FMT-4, #8020).
+
+    Args:
+        rows: Every row on the page, already ordered.
+        maturity: The group to render.
+
+    Returns:
+        The group's lines. Each paradigm heading carries an explicit anchor, ``stable-rest`` or
+        ``beta-rest``, because the same paradigm names appear in both groups.
+    """
+    heading, prefix, intro = _MATURITY_GROUPS[maturity]
+    lines = [f"## {heading} {{#{prefix}-formats}}", "", intro, ""]
+    for paradigm, paradigm_heading in _PARADIGM_SECTIONS:
+        section_rows = [
+            row for row in rows if row.paradigm is paradigm and row.maturity is maturity
+        ]
+        if not section_rows:
+            continue
+        paradigm_anchor = f"{prefix}-{paradigm.value.replace('_', '-')}"
+        lines.append(f"### {paradigm_heading} {{#{paradigm_anchor}}}")
+        lines.append("")
+        lines.extend(_format_table(section_rows))
+        lines.append("")
+    return lines
+
+
 def _header(rows: Sequence[FormatRow]) -> List[str]:
     """Render the page header: the generated-file warning and the headline counts."""
     importable = [r for r in rows if r.can_import]
@@ -365,6 +411,10 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         + ".",
         "- **Beta** formats are shipped and usable, but their round-trip fidelity is not gated by "
         "CI. Check an import or export of a beta format before you rely on it.",
+        "",
+        "The tables below are grouped by maturity: [Stable formats](#stable-formats) first, then "
+        "[Beta formats](#beta-formats). [Format maturity](./format-maturity.md) explains what each "
+        "means and how a format becomes stable.",
         "",
         "Maturity is not the same as the **Runtime** column. `Ready` there means this deployment "
         "has the toolchain the format needs; it does not mean the format is tested. A stable "
@@ -571,14 +621,8 @@ def render_supported_formats_page() -> str:
     rows = collect_format_rows()
     lines: List[str] = list(_header(rows))
 
-    for paradigm, heading in _PARADIGM_SECTIONS:
-        section_rows = [row for row in rows if row.paradigm is paradigm]
-        if not section_rows:
-            continue
-        lines.append(f"## {heading}")
-        lines.append("")
-        lines.extend(_format_table(section_rows))
-        lines.append("")
+    for maturity in (FormatMaturity.STABLE, FormatMaturity.BETA):
+        lines.extend(_maturity_group(rows, maturity))
 
     lines.extend(_version_coverage_section(rows))
     lines.extend(_boundaries_section(rows))
@@ -588,6 +632,7 @@ def render_supported_formats_page() -> str:
             "## Related",
             "",
             "- [Import a specification](./import-a-spec.md)",
+            "- [Format maturity](./format-maturity.md) — what stable and beta mean.",
             "- [Export a spec](../ship/export-a-spec.md)",
             "- [Catalog format details](./catalog-format-details.md) — what a catalog item "
             "records per format.",

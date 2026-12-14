@@ -5,6 +5,14 @@ sidebar_position: 14.8
 tags: [import, x12, edi, b2b, lint]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+EDI X12 is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ANSI ASC X12** is the EDI standard North American supply chains, retailers and health plans run
 on: a purchase order (`850`), an invoice (`810`), a ship notice (`856`), a health care claim (`837`),
 a benefit enrollment (`834`) and the functional acknowledgement that answers them (`997`). Apiome

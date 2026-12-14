@@ -382,6 +382,20 @@ def test_readme_states_the_measured_surface_and_links_the_generated_page(
     assert f"{tokens['importable']}<!--format-count:importable-->" in readme
 
 
+def test_readme_headline_states_counts_by_maturity(tokens: Dict[str, int]) -> None:
+    """FMT-4 (#8020): the headline leads with what is tested, then what is beta.
+
+    The numbers are count tokens, so the drift gate above keeps them current; this pins the
+    wording around them, so the headline cannot drift back to one undivided count.
+    """
+    readme = " ".join(_read("README.md").split())
+    assert (
+        f"**{tokens['stable']}<!--format-count:stable--> stable formats, tested in CI, and "
+        f"{tokens['beta']}<!--format-count:beta--> more in beta**"
+    ) in readme
+    assert "apiome-docs/docs/bring-in/format-maturity.md" in readme
+
+
 @pytest.mark.parametrize(
     "document",
     ["apiome-docs/docs/bring-in/import-a-spec.md", "apiome-docs/docs/ship/export-a-spec.md"],

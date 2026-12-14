@@ -5,6 +5,14 @@ sidebar_position: 8.7
 tags: [import, trpc, typescript, rpc, zod]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+tRPC router is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 tRPC has no IDL: the API contract exists only as the router in your TypeScript code. Apiome reads
 that router and catalogs every procedure as an **operation**, with its input and output schemas,
 so a tRPC API can be searched, diffed and converted like any other.

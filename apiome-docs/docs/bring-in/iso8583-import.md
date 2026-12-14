@@ -5,6 +5,14 @@ sidebar_position: 21
 tags: [import, iso8583, cards, payments, atm, pos, finance, lint]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+ISO 8583 is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 **ISO 8583** is the message standard behind card transactions: an ATM withdrawal, a point-of-sale
 authorization, a reversal, a network echo. On the wire a message is a four-digit **Message Type
 Indicator** (MTI), one or two **bitmaps** that flag which of the 128 numbered **data elements**

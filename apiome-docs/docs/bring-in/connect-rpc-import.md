@@ -5,6 +5,14 @@ sidebar_position: 50
 tags: [import, connect, connectrpc, protobuf, buf, grpc, rpc, http, json]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+Connect RPC is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 The **Connect RPC** importer (`connectrpc`) reads the Protobuf contract a
 [Connect](https://connectrpc.com/) service is defined in and catalogs it into the
 [Catalog](./catalog.mdx). Connect reuses the `.proto` grammar gRPC uses, so the contract is compiled

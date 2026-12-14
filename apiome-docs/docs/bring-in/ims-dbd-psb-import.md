@@ -5,6 +5,14 @@ sidebar_position: 34
 tags: [import, mainframe, ims, dbd, psb, procopt, hierarchical-database]
 ---
 
+<!-- format-maturity:beta:start — generated, do not edit. Regenerate with: cd apiome-rest && uv run python scripts/generate_format_maturity_docs.py -->
+:::caution Beta format
+
+IMS DBD and PSB is a **beta** format: it works, but its round-trip fidelity is not tested in CI, so Apiome makes no fidelity promise. Check an import or export before you rely on it. Feedback is welcome. See [Format maturity](./format-maturity.md).
+
+:::
+<!-- format-maturity:beta:end -->
+
 IMS is the hierarchical database many banks, insurers and government agencies still run. Two macro
 sources describe it. A **DBD** (Database Description) declares the segments, their fields and the
 hierarchy. A **PSB** (Program Specification Block) declares what one program may see and what it
