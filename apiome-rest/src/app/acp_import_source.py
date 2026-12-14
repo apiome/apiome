@@ -35,6 +35,7 @@ from .acp_agent_parser import (
 from .agent_descriptor_fetch import AgentDiscoveryError
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -53,6 +54,7 @@ class AcpImportSource(ImportSource, register=True):
     """Adapter for ACP agent manifests and ``GET /agents`` listings (file / url / paste / live)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "ACP Agent Manifest"
     description = (
         "Import ACP (Agent Communication Protocol) agent metadata — an agent manifest or a "

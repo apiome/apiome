@@ -11,6 +11,7 @@ from typing import Any, Mapping, Optional
 from . import xsd_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -29,6 +30,7 @@ class XsdImportSource(ImportSource, register=True):
     """Adapter for W3C XML Schema (``.xsd``) documents."""
 
     key = "xsd"
+    maturity = FormatMaturity.BETA
     label = "XSD"
     description = "Import an XML Schema Definition (XSD) as a schemas-only catalog source."
     icon = "file-code"

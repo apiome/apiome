@@ -19,6 +19,7 @@ from .apiblueprint_parser import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -35,6 +36,7 @@ class ApiblueprintImportSource(ImportSource, register=True):
     """Adapter for API Blueprint 1A markdown documents."""
 
     key = "apiblueprint"
+    maturity = FormatMaturity.BETA
     label = "API Blueprint"
     description = "Import an API Blueprint 1A REST API description with MSON data structures."
     icon = "file-text"

@@ -11,6 +11,8 @@
   "publishable": 1,
   "catalog": 99,
   "toolchain_gated": 9,
+  "stable": 8,
+  "beta": 96,
   "paradigms": [
     {
       "id": "rest",

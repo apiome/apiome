@@ -21,6 +21,7 @@ from typing import Any, Optional
 from . import gateway_config_normalizer  # noqa: F401 — self-registers the normalizers
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .gateway_config_model import GatewayConfigDocument, GatewayConfigParseError
 from .gateway_config_normalizer import ISTIO_FORMAT_KEY
 from .import_source import (
@@ -46,6 +47,7 @@ class IstioImportSource(ImportSource, register=True):
     """Adapter for Istio VirtualService manifests (file / url / paste / fileset)."""
 
     key = ISTIO_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "Istio VirtualService"
     description = (
         "Import Istio traffic resources — VirtualService http rules, with the Gateway and "

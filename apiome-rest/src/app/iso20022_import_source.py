@@ -19,6 +19,7 @@ from typing import Any, Mapping, Optional
 from . import iso20022_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -60,6 +61,7 @@ class Iso20022ImportSource(ImportSource, register=True):
     """Adapter for ISO 20022 financial XML messages."""
 
     key = "iso20022"
+    maturity = FormatMaturity.BETA
     label = "ISO 20022"
     description = (
         "Import an ISO 20022 financial XML message and infer its schema, or the message "

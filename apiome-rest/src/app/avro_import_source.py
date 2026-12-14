@@ -26,6 +26,7 @@ from .avro_idl_parser import AvroIdlParseError, is_avro_idl, parse_avro_idl
 from .avro_parser import AvroDocument, AvroParseError, is_avro, is_avro_document, parse_avro
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -54,6 +55,7 @@ class AvroImportSource(ImportSource, register=True):
     """Adapter for Apache Avro schemas and IDL (``.avsc`` / ``.avdl`` file / url / paste)."""
 
     key = "avro"
+    maturity = FormatMaturity.STABLE
     label = "Avro"
     description = (
         "Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as a catalog source."

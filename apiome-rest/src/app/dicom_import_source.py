@@ -37,6 +37,7 @@ from .dicom_model import DicomDocument, DicomParseError
 from .dicom_parser import parse_dicom_bytes, parse_dicom_fileset, parse_dicom_text
 from .dicom_part10 import PART10_SUFFIXES, sniff_part10
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -58,6 +59,7 @@ class DicomImportSource(ImportSource, register=True):
     """Adapter for DICOM (Part 10 ``.dcm`` files and the DICOM JSON model; file / url / paste / fileset)."""
 
     key = "dicom"
+    maturity = FormatMaturity.BETA
     label = "DICOM"
     description = (
         "Import a DICOM Part 10 file or DICOM JSON metadata and infer its SOP class, attribute "

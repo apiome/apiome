@@ -67,6 +67,7 @@ from .aws_apigateway_extensions import (
 from .canonical_model import ApiParadigm, CanonicalApi, Operation, OperationKind, Service
 from .document_markers import top_level_api_marker
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -136,6 +137,7 @@ class AwsApiGatewayImportSource(ImportSource, register=True):
     """Adapter for exported AWS API Gateway REST and HTTP API definitions."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "AWS API Gateway"
     description = (
         "Import an exported API Gateway REST or HTTP API (OpenAPI with x-amazon-apigateway-* "

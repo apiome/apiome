@@ -20,6 +20,7 @@ from app.canonical_model import (
     Type,
     TypeKind,
 )
+from app.format_maturity import FormatMaturity
 from app.import_source import (
     NO_MATCH,
     CanonicalDiff,
@@ -101,6 +102,7 @@ def test_register_rejects_empty_key() -> None:
 def test_register_is_idempotent_for_same_class_but_rejects_collisions() -> None:
     class _Reusable(ImportSource):
         key = "test-reusable-key"
+        maturity = FormatMaturity.BETA
         paradigm = ApiParadigm.REST
 
         def detect(self, payload):  # pragma: no cover
@@ -118,6 +120,7 @@ def test_register_is_idempotent_for_same_class_but_rejects_collisions() -> None:
 
     class _Collision(ImportSource):
         key = "test-reusable-key"
+        maturity = FormatMaturity.BETA
         paradigm = ApiParadigm.REST
 
         def detect(self, payload):  # pragma: no cover
@@ -136,6 +139,7 @@ def test_register_is_idempotent_for_same_class_but_rejects_collisions() -> None:
 def test_register_true_flag_self_registers() -> None:
     class _AutoReg(ImportSource, register=True):
         key = "test-auto-register"
+        maturity = FormatMaturity.BETA
         paradigm = ApiParadigm.GRAPH
 
         def detect(self, payload):  # pragma: no cover
@@ -148,6 +152,84 @@ def test_register_true_flag_self_registers() -> None:
             raise NotImplementedError
 
     assert "test-auto-register" in available_import_sources()
+
+
+# ===========================================================================
+# Maturity (FMT-1, #8017)
+# ===========================================================================
+
+
+def _adapter_without_maturity(key: str, maturity: object = None) -> type[ImportSource]:
+    """Build an otherwise-valid adapter class whose ``maturity`` is ``maturity``."""
+
+    class _Unlabelled(ImportSource):
+        paradigm = ApiParadigm.REST
+
+        def detect(self, payload):  # pragma: no cover - never reached
+            return NO_MATCH
+
+        def parse(self, raw, *, source_label=None):  # pragma: no cover
+            return {}
+
+        def normalize(self, native_ast, *, include_raw=True):  # pragma: no cover
+            raise NotImplementedError
+
+    _Unlabelled.key = key
+    _Unlabelled.maturity = maturity  # type: ignore[assignment]
+    return _Unlabelled
+
+
+def test_every_registered_adapter_declares_a_maturity() -> None:
+    """The acceptance criterion: no adapter reaches the registry without stable or beta."""
+    load_builtin_import_sources()
+    from app.import_source import _REGISTRY
+
+    unlabelled = sorted(
+        key for key, cls in _REGISTRY.items() if not isinstance(cls.maturity, FormatMaturity)
+    )
+    assert unlabelled == []
+    for descriptor in describe_import_sources():
+        assert descriptor.maturity in (FormatMaturity.STABLE, FormatMaturity.BETA)
+
+
+def test_register_refuses_an_adapter_without_maturity() -> None:
+    from app.import_source import _REGISTRY
+
+    adapter = _adapter_without_maturity("test-no-maturity")
+    with pytest.raises(ValueError, match="must declare `maturity`"):
+        register_import_source(adapter)
+    assert "test-no-maturity" not in _REGISTRY
+
+
+def test_register_refuses_a_maturity_that_is_not_the_enum() -> None:
+    """A bare string is refused too: the label must come from the one vocabulary."""
+    adapter = _adapter_without_maturity("test-string-maturity", maturity="stable")
+    with pytest.raises(ValueError, match="must declare `maturity`"):
+        register_import_source(adapter)
+
+
+def test_register_true_flag_refuses_an_adapter_without_maturity() -> None:
+    with pytest.raises(ValueError, match="must declare `maturity`"):
+
+        class _SelfRegNoMaturity(ImportSource, register=True):  # noqa: F841 - definition is the test
+            key = "test-self-reg-no-maturity"
+            paradigm = ApiParadigm.REST
+
+            def detect(self, payload):  # pragma: no cover
+                return NO_MATCH
+
+            def parse(self, raw, *, source_label=None):  # pragma: no cover
+                return {}
+
+            def normalize(self, native_ast, *, include_raw=True):  # pragma: no cover
+                raise NotImplementedError
+
+
+def test_descriptor_carries_the_declared_maturity() -> None:
+    descriptors = {d.key: d for d in describe_import_sources()}
+    assert descriptors["openapi"].maturity is FormatMaturity.STABLE
+    assert descriptors["sample"].maturity is FormatMaturity.BETA
+    assert descriptors["openapi"].model_dump(mode="json")["maturity"] == "stable"
 
 
 # ===========================================================================

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from .format_maturity import FormatMaturity
 from .gateway_config_normalizer import NGINX_FORMAT_KEY
 from .import_source import NO_MATCH, DetectionInput, DetectionResult
 from .nginx_parser import (
@@ -36,6 +37,7 @@ class NginxImportSource(ProxyRouteImportSource, register=True):
     """Adapter for nginx configuration (file / url / paste / fileset)."""
 
     key = NGINX_FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "nginx configuration"
     description = (
         "Import nginx server and location blocks — one file or a configuration tree with its "

@@ -54,6 +54,10 @@ export interface FormatCounts {
   readonly catalog: number;
   /** Formats that hard-require at least one external tool. */
   readonly toolchainGated: number;
+  /** Formats round-trip tested in CI over their import corpus (maturity `stable`). */
+  readonly stable: number;
+  /** Formats shipped without a round-trip gate (maturity `beta`). */
+  readonly beta: number;
   /** Per-paradigm breakdown, in canonical paradigm order. */
   readonly paradigms: readonly FormatParadigmCount[];
 }
@@ -74,6 +78,8 @@ export const FORMAT_COUNTS: FormatCounts = {
   publishable: 1,
   catalog: 99,
   toolchainGated: 9,
+  stable: 8,
+  beta: 96,
   paradigms: [
     { id: 'rest', label: 'REST', total: 31, importable: 31, exportable: 25 },
     { id: 'rpc', label: 'RPC', total: 14, importable: 14, exportable: 10 },

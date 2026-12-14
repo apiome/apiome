@@ -11,6 +11,7 @@ from typing import Any, Optional
 from . import xmlrpc_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -34,6 +35,7 @@ class XmlRpcImportSource(ImportSource, register=True):
     """Adapter for XML-RPC ``methodCall`` / ``methodResponse`` documents."""
 
     key = "xmlrpc"
+    maturity = FormatMaturity.BETA
     label = "XML-RPC"
     description = "Import an XML-RPC method call or response message."
     icon = "file-code"

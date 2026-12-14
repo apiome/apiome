@@ -38,6 +38,7 @@ from .a2a_agent_card_parser import (
 )
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -56,6 +57,7 @@ class A2aImportSource(ImportSource, register=True):
     """Adapter for A2A Agent Cards (file / url / paste / fileset / live well-known fetch)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "A2A Agent Card"
     description = (
         "Import an A2A (Agent2Agent) Agent Card — the agent's skills, tags, input / output "

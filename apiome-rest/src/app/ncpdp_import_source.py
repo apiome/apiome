@@ -20,6 +20,7 @@ from typing import Any, Optional
 from . import ncpdp_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -52,6 +53,7 @@ class NcpdpImportSource(ImportSource, register=True):
     """Adapter for NCPDP SCRIPT (``.xml``) and Telecom D.0 (``.dat``, ``.ncpdp``) documents."""
 
     key = "ncpdp"
+    maturity = FormatMaturity.BETA
     label = "NCPDP SCRIPT / Telecom"
     description = (
         "Import an NCPDP SCRIPT e-prescribing message or a Telecommunication D.0 pharmacy claim and infer its schema."

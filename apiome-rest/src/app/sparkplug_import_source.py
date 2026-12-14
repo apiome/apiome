@@ -25,6 +25,7 @@ from typing import Any, Optional
 from . import sparkplug_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -70,6 +71,7 @@ class SparkplugImportSource(ImportSource, register=True):
     """Adapter for MQTT Sparkplug B payloads and topic-namespace descriptions (file / url / paste / fileset)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "MQTT Sparkplug B"
     description = (
         "Import Sparkplug B payloads (NBIRTH, DBIRTH, DDATA …) or a topic-namespace description: "

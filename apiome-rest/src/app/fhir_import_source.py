@@ -21,6 +21,7 @@ from . import fhir_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fhir_parser import FhirDocument, FhirParseError, is_fhir, parse_fhir
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -63,6 +64,7 @@ class FhirImportSource(ImportSource, register=True):
     """Adapter for HL7 FHIR R4 / R5 / R6 JSON (profiles, CapabilityStatements, resources)."""
 
     key = "fhir"
+    maturity = FormatMaturity.BETA
     label = "FHIR"
     description = (
         "Import an HL7 FHIR R4, R5 or R6 CapabilityStatement (a server's /metadata), "

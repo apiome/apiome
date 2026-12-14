@@ -22,6 +22,7 @@ from .canonical_model import ApiParadigm, CanonicalApi
 from .cddl_grammar import CddlDocument, CddlParseError
 from .cddl_parser import CDDL_SUFFIXES, is_cddl, parse_cddl, parse_cddl_fileset
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -91,6 +92,7 @@ class CddlImportSource(ImportSource, register=True):
     """Adapter for CDDL (RFC 8610) grammars."""
 
     key = "cddl"
+    maturity = FormatMaturity.BETA
     label = "CDDL"
     description = (
         "Import a CDDL grammar (.cddl, RFC 8610) — the schema language of CBOR, COSE and "

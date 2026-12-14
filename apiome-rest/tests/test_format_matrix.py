@@ -36,6 +36,7 @@ from app.format_matrix import (
     shipped_emitter_classes,
     shipped_emitters,
 )
+from app.format_maturity import FormatMaturity
 from app.import_routing import PUBLISHABLE_FORMATS
 from app.import_source import describe_import_sources, get_import_source
 from app.supported_formats_doc import collect_format_rows
@@ -528,3 +529,70 @@ def test_emitter_from_outside_the_repository_is_not_published() -> None:
     emitter.__module__ = __name__
     with _registered_emitter(emitter):
         assert "probe-destination" not in {row.key for row in build_format_matrix().formats}
+
+
+# ===========================================================================
+# Maturity (FMT-1, #8017)
+# ===========================================================================
+
+#: The stable list confirmed on 2026-12-13. Everything else is beta.
+_CONFIRMED_STABLE = {
+    "arazzo",
+    "asyncapi",
+    "avro",
+    "graphql",
+    "grpc",
+    "json-schema",
+    "openapi",
+    "postman",
+}
+
+
+def test_every_row_carries_a_maturity(rows: List[FormatMatrixRow]) -> None:
+    assert all(row.maturity in (FormatMaturity.STABLE, FormatMaturity.BETA) for row in rows)
+
+
+def test_stable_rows_are_the_confirmed_list(rows: List[FormatMatrixRow]) -> None:
+    stable = {row.key for row in rows if row.maturity is FormatMaturity.STABLE}
+    assert stable == _CONFIRMED_STABLE
+
+
+def test_row_maturity_is_the_adapters_declaration(by_key: dict[str, FormatMatrixRow]) -> None:
+    """The matrix reads maturity from the registry rather than deciding it."""
+    for descriptor in describe_import_sources():
+        if descriptor.key in by_key:
+            assert by_key[descriptor.key].maturity is descriptor.maturity
+
+
+def test_maturity_is_independent_of_runtime_availability(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Missing every toolchain changes availability, never maturity: the two are separate facts."""
+    before = {row.key: row.maturity for row in build_format_matrix().formats}
+    monkeypatch.setattr("app.format_matrix.is_tool_available", lambda tool: False)
+    monkeypatch.setattr("app.toolchain_runner.is_tool_available", lambda tool: False)
+    after = {row.key: row.maturity for row in build_format_matrix().formats}
+    assert after == before
+
+
+def test_counts_split_the_rows_into_stable_and_beta(rows: List[FormatMatrixRow]) -> None:
+    counts = build_format_matrix().counts
+    assert counts.stable == len(_CONFIRMED_STABLE)
+    assert counts.stable + counts.beta == counts.total
+
+
+def test_filtered_counts_recount_maturity() -> None:
+    """A filtered response counts maturity over the rows it returns, like every other count."""
+    matrix = filter_format_matrix(build_format_matrix(), paradigm=ApiParadigm.GRAPH)
+    assert matrix.counts.stable == sum(
+        1 for row in matrix.formats if row.maturity is FormatMaturity.STABLE
+    )
+    assert matrix.counts.stable + matrix.counts.beta == matrix.counts.total
+
+
+def test_export_only_destination_is_beta() -> None:
+    """With no adapter to close the round trip, an export-only destination cannot be stable."""
+    emitter = _probe_emitter()
+    with _registered_emitter(emitter):
+        row = next(row for row in build_format_matrix().formats if row.key == "probe-destination")
+    assert row.maturity is FormatMaturity.BETA

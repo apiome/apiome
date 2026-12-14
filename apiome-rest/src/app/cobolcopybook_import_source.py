@@ -24,6 +24,7 @@ from .cobolcopybook_parser import (
     parse_cobolcopybook,
 )
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -41,6 +42,7 @@ class CobolCopybookImportSource(ImportSource, register=True):
     """Adapter for COBOL copybook record layouts (``.cpy`` / ``.copybook``)."""
 
     key = "cobolcopybook"
+    maturity = FormatMaturity.BETA
     label = "COBOL Copybook"
     description = "Import a COBOL copybook record layout and infer its data schema."
     icon = "file-code"

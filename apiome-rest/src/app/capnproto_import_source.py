@@ -14,6 +14,7 @@ from . import capnproto_normalizer  # noqa: F401 — self-registers the normaliz
 from .canonical_model import ApiParadigm, CanonicalApi
 from .capnproto_parser import CapnpDocument, CapnpParseError, is_capnproto, parse_capnproto
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -30,6 +31,7 @@ class CapnpImportSource(ImportSource, register=True):
     """Adapter for Cap'n Proto schemas (``.capnp`` file / url / paste)."""
 
     key = "capnproto"
+    maturity = FormatMaturity.BETA
     label = "Cap'n Proto"
     description = "Import a Cap'n Proto schema (.capnp) with structs, enums, and RPC interfaces."
     icon = "zap"

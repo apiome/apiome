@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 from . import pli_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -42,6 +43,7 @@ class PliImportSource(ImportSource, register=True):
     """Adapter for PL/I structure declarations (``.pli`` / ``.pl1`` / ``.inc``)."""
 
     key = FORMAT_KEY
+    maturity = FormatMaturity.BETA
     label = "PL/I structures"
     description = (
         "Import PL/I DECLARE structures and their %INCLUDE members: each structure becomes a record "

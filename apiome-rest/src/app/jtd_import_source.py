@@ -20,6 +20,7 @@ from .canonical_model import (
     TypeKind,
     TypeRef,
 )
+from .format_maturity import FormatMaturity
 from .import_ingestion import IngestionError, parse_document
 from .import_source import (
     NO_MATCH,
@@ -394,6 +395,7 @@ class JtdImportSource(ImportSource, register=True):
     """Adapter for JSON Type Definition (RFC 8927) → a schemas-only catalog item."""
 
     key = "jtd"
+    maturity = FormatMaturity.BETA
     label = "JSON Type Definition"
     description = (
         "Import a JSON Type Definition (JTD, RFC 8927) schema into the catalog as a "

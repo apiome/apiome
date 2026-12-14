@@ -11,6 +11,7 @@ from typing import Any, Optional
 from . import wadl_normalizer  # noqa: F401 — self-registers the normalizer
 from .canonical_model import ApiParadigm, CanonicalApi
 from .fileset import IntakeFileset
+from .format_maturity import FormatMaturity
 from .import_source import (
     NO_MATCH,
     DetectionInput,
@@ -29,6 +30,7 @@ class WadlImportSource(ImportSource, register=True):
     """Adapter for WADL REST service descriptions (``.wadl`` file / url / paste)."""
 
     key = "wadl"
+    maturity = FormatMaturity.BETA
     label = "WADL"
     description = "Import a WADL REST service description with embedded XSD grammars."
     icon = "file-code"
