@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
+import { BetaFormatNotice } from '../../../components/ui/FormatMaturityBadge';
 import {
   CheckCircle2,
   AlertTriangle,
@@ -27,6 +28,11 @@ import { SchemaVersionScoringPanel } from './SchemaVersionScoringPanel';
 
 interface ImportCompletePanelProps {
   jobId: string;
+  /**
+   * The format the import read (the wizard's detected format), so a beta format's result carries
+   * the FMT-2 notice (#8018). Omitted or unknown: no notice.
+   */
+  sourceFormat?: string | null;
 }
 
 interface VerificationResult {
@@ -110,7 +116,7 @@ interface ImportSummary {
 /** The reason on the placeholder actions the panel marks as coming soon (DESIGN.md §10, #6263). */
 const NOT_AVAILABLE_YET = 'Not available yet';
 
-export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps) {
+export default function ImportCompletePanel({ jobId, sourceFormat = null }: ImportCompletePanelProps) {
   const router = useRouter();
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [report, setReport] = useState<ImportErrorReport | null>(null);
@@ -279,6 +285,7 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
         <h2 className="text-2xl font-bold text-fg">
           {isDryRun ? 'Dry run complete' : isSuccess ? 'Import Complete!' : isFailed ? 'Import Failed' : isRolledBack ? 'Import Rolled Back' : 'Import Canceled'}
         </h2>
+        {isSuccess && <BetaFormatNotice formats={[sourceFormat]} className="mt-3 max-w-md" />}
         {isDryRun && (
           <p className="text-fg-muted mt-2 text-center max-w-md">
             No project or data was created. To import for real, go back and run again with &quot;Dry run (preview only)&quot; unchecked.

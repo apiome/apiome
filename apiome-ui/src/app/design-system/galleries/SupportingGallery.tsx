@@ -28,6 +28,11 @@ import {
 import { FormatTraitPills } from '@/app/components/ui/catalog/FormatTraitPills';
 import { ProtocolPill } from '@/app/components/ui/catalog/ProtocolPill';
 import { SourceBadge } from '@/app/components/ui/catalog/SourceBadge';
+import {
+  BetaFormatNotice,
+  FormatMaturityBadge,
+  StableFormatsOnlyToggle,
+} from '@/app/components/ui/FormatMaturityBadge';
 import { Markdown } from '@/app/components/ui/Markdown';
 import { ModalFrame, ModalFrameClose, ModalFrameTitle } from '@/app/components/ui/ModalFrame';
 import { toast } from '@/app/components/ui/toast';
@@ -96,6 +101,7 @@ const LIVE_MESSAGES: readonly string[] = ['Saving…', 'Saved', 'Import running:
  */
 export function SupportingGallery() {
   const [modalOpen, setModalOpen] = React.useState(false);
+  const [stableOnlySpecimen, setStableOnlySpecimen] = React.useState(false);
   const [liveIndex, setLiveIndex] = React.useState<number | null>(null);
   const liveMessage = liveIndex === null ? null : LIVE_MESSAGES[liveIndex];
 
@@ -104,7 +110,7 @@ export function SupportingGallery() {
       <Section
         id="catalog-pills"
         title="Catalog pills"
-        description="Protocol, source and format-trait pills from the catalog list and detail."
+        description="Protocol, source, format-trait and maturity pills from the catalog list and detail."
       >
         <SpecimenLabel>Protocol — registry hues, then an unknown protocol</SpecimenLabel>
         <Demo>
@@ -123,6 +129,14 @@ export function SupportingGallery() {
           {GALLERY_TRAIT_FORMATS.map((format) => (
             <FormatTraitPills key={format.id} format={format} />
           ))}
+        </Demo>
+        <SpecimenLabel>Format maturity — a beta format&apos;s badge, the picker filter, the result notice</SpecimenLabel>
+        <Demo className="!flex-col !items-start">
+          <span>
+            RAML <FormatMaturityBadge format="raml" maturity="beta" />
+          </span>
+          <StableFormatsOnlyToggle checked={stableOnlySpecimen} onCheckedChange={setStableOnlySpecimen} />
+          <BetaFormatNotice formats={['raml']} beta />
         </Demo>
       </Section>
 

@@ -23,6 +23,10 @@
  * The options now carry a **count**, which is the ticket's acceptance criterion: the count is
  * how many rows every *other* control has left that carry this family, so a checkbox says
  * what ticking it would show. See `catalogFormatFacetOptions`.
+ *
+ * A beta family carries a **Beta** badge (FMT-2, #8018), and a **Stable formats only** item at
+ * the foot of the menu hides the beta families from the list. A family already ticked stays
+ * listed, so the filter never hides a choice the reader can no longer untick.
  */
 
 import * as React from 'react';
@@ -30,6 +34,9 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronDown, Layers, X } from 'lucide-react';
 
 import { Button } from '@/app/components/ui/Button';
+import { FormatMaturityBadge } from '@/app/components/ui/FormatMaturityBadge';
+import { useFormatMaturityIndex } from '@/app/components/ui/formatMaturityStore';
+import { STABLE_ONLY_FILTER_LABEL, filterStableFormats } from '@/app/utils/format-maturity';
 
 import type { CatalogFormatFacetOption } from './catalogModel';
 
@@ -50,6 +57,18 @@ export interface CatalogFormatFacetProps {
 export function CatalogFormatFacet({ options, selected, onChange }: CatalogFormatFacetProps) {
   const ticked = React.useMemo(() => new Set(selected), [selected]);
   const hasOptions = options.length > 0;
+  const maturityIndex = useFormatMaturityIndex();
+  const [stableOnly, setStableOnly] = React.useState(false);
+  const visible = React.useMemo(
+    () =>
+      filterStableFormats(
+        options,
+        (option) => (ticked.has(option.id) ? null : option.id),
+        maturityIndex,
+        stableOnly,
+      ),
+    [options, ticked, maturityIndex, stableOnly],
+  );
 
   const toggle = React.useCallback(
     (id: string) => {
@@ -111,7 +130,7 @@ export function CatalogFormatFacet({ options, selected, onChange }: CatalogForma
               </button>
             ) : null}
           </DropdownMenu.Label>
-          {options.map((option) => (
+          {visible.map((option) => (
             <DropdownMenu.CheckboxItem
               key={option.id}
               className="tnt-menu__item cat-facet__option"
@@ -129,10 +148,30 @@ export function CatalogFormatFacet({ options, selected, onChange }: CatalogForma
                   <Check />
                 </DropdownMenu.ItemIndicator>
               </span>
-              <span className="cat-facet__label">{option.label}</span>
+              <span className="cat-facet__label">
+                {option.label}
+                <FormatMaturityBadge format={option.id} />
+              </span>
               <span className="cat-facet__n mono">{option.count}</span>
             </DropdownMenu.CheckboxItem>
           ))}
+          <DropdownMenu.Separator className="cat-facet__sep" />
+          <DropdownMenu.CheckboxItem
+            className="tnt-menu__item cat-facet__option"
+            checked={stableOnly}
+            data-testid="catalog-format-stable-only"
+            onSelect={(event) => {
+              event.preventDefault();
+              setStableOnly((value) => !value);
+            }}
+          >
+            <span className="cat-facet__box" aria-hidden>
+              <DropdownMenu.ItemIndicator>
+                <Check />
+              </DropdownMenu.ItemIndicator>
+            </span>
+            <span className="cat-facet__label">{STABLE_ONLY_FILTER_LABEL}</span>
+          </DropdownMenu.CheckboxItem>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
