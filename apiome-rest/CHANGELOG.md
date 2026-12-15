@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.977.0] - 2026-12-15
+
+### Fixed
+- **The contract draft sweep only looks at what changed (RCH-49, #7572).** OpenAPI 1.790.0; needs apiome-db V500.
+  - The draft-change step left the 10-second queue drain (`sweep.contract_automation`) for its own scheduled job,
+    `sweep.contract_draft_changes`, every `APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS` (60 s by default).
+  - `enqueue_draft_changes` no longer joins every automatic contract to every draft: it reads the revisions changed
+    (`apiome.version_content_changes`) and the automatic contracts edited since its watermark
+    (`apiome.contract_draft_sweep`), less the draft debounce and a 15-minute look-back. A pass its limit cut short
+    keeps the watermark. Baselines, the debounce and the runs queued are unchanged.
+
 ## [1.976.0] - 2026-12-14
 
 ### Changed

@@ -274,6 +274,13 @@ def _contract_automation(db: Any) -> Any:
     return {**counts, "events": process_contract_events(db)}
 
 
+def _contract_draft_changes(db: Any) -> Any:
+    """Queue a contract run for each changed draft of an automatic contract (SCT-3.4, #7572)."""
+    from .contract_automation import process_contract_draft_sweep
+
+    return process_contract_draft_sweep(db)
+
+
 def _pact_remediation(db: Any) -> Any:
     """Remediate stale pacts and run the due scheduled Pact verifications (PFX-6.2, #6954)."""
     from .pact_remediation_sweep import process_pact_remediation_sweep
@@ -572,6 +579,14 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         _floor("contracts_automation_interval_seconds", 1),
         "Queue and check contract runs; send their notifications",
         setting="APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS",
+    ),
+    ScheduledJob(
+        "contract_draft_changes",
+        "sweep.contract_draft_changes",
+        _contract_draft_changes,
+        _floor("contracts_draft_sweep_interval_seconds", 1),
+        "Queue contract runs for drafts changed since the last pass",
+        setting="APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS",
     ),
     ScheduledJob(
         "pact_remediation",
