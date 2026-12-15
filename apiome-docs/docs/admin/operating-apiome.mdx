@@ -2348,6 +2348,31 @@ delivery that loses its last attempt this way is dead-lettered. The delivery kee
 (`X-Apiome-Delivery` for contract webhooks), so a receiver that got the lost attempt can tell the
 repeat apart. Export webhooks are taken back after the same lease.
 
+### Repository file scans
+
+The worker indexes a repository branch's files (when a repository is added, and when a push webhook
+arrives for it) by taking one scan from the queue every 5 seconds. A scan pass stops itself when its
+workspace's scan budget runs out and continues from where it stopped on a later tick.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_REPOSITORY_SCAN_BUDGET_DEFAULT` | `300` | Seconds one scan pass may run, for a workspace without its own budget |
+| `APIOME_REPOSITORY_SCAN_BUDGET_MIN` | `5` | Shortest budget a workspace may have; a smaller one counts as this |
+| `APIOME_REPOSITORY_SCAN_BUDGET_MAX` | `3600` | Longest budget a workspace may have; a larger one counts as this |
+| `APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` | `600` | How long past its budget a scan may stay in flight before it is presumed lost (the worker restarted or crashed) and taken back. Below 0 counts as 0. |
+
+**A scan lost in a restart no longer blocks its branch.** A worker that is restarted, killed or
+redeployed in the middle of a scan leaves it in flight, and while it stays there, push webhooks for
+that branch queue no new scan. Once the workspace's scan budget plus
+`APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` have passed, the next tick takes it back:
+
+- If the scan had saved where it was, it goes back on the queue and continues from there. The lost
+  pass counts as one that indexed nothing, so a scan that keeps stopping its worker fails after 20
+  such passes in a row instead of looping.
+- Otherwise the scan fails, with the error `lease expired: …`. A failed scan of the default branch
+  shows the repository as errored, as any failed scan does. The next push, or **Rescan**, starts a
+  new one.
+
 ### API Library graph edges
 
 A change to a consumer's contract, a repository binding, a conversion or an API product updates

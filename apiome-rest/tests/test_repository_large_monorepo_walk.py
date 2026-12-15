@@ -762,6 +762,9 @@ class _FakeJobDB:
         self.failed: List[Any] = []
         self.repo_updates: List[Dict[str, Any]] = []
 
+    def reclaim_stale_repository_file_scan_jobs(self, **kwargs: Any) -> List[Dict[str, Any]]:
+        return []
+
     def claim_next_repository_file_scan_job(self) -> Optional[Dict[str, Any]]:
         if self.claimed:
             return None

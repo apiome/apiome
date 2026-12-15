@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.977.0] - 2026-12-15
+
+### Fixed
+- **A crashed repository file scan no longer blocks its branch (#7538; JOB-1.8 #7906).** OpenAPI 1.789.1 (version
+  line only; no route changed).
+  - A `tenant_repository_file_scan_jobs` row left `running` by a worker that stopped made
+    `enqueue_repository_file_scan_job_if_idle` skip its (repository, branch), so every push webhook queued nothing.
+  - Each scan tick now begins with `reclaim_lost_repository_file_scan_jobs`, which calls the new
+    `Database.reclaim_stale_repository_file_scan_jobs`. A job `running` longer than its tenant's scan budget (resolved
+    as `resolve_scan_budget_seconds` does) plus `APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` (default 600) goes
+    back to `queued` when its branch has a resume cursor, counting the lost pass on the cursor's `attempt_count`, or to
+    `failed` otherwise, with `error_message` `lease expired: …`. A failed default-branch job marks the repository
+    `error`, as any failed scan does. `FOR UPDATE SKIP LOCKED`, so replicas never take one job back twice.
+  - **apiome-db V500** adds the partial index `idx_tenant_repo_file_scan_jobs_running (started_at) WHERE status =
+    'running'`, with a plan-check entry `sweep.repository_file_scan_reclaim_stale`.
+
 ## [1.976.0] - 2026-12-14
 
 ### Changed
