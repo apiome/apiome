@@ -771,7 +771,7 @@ export const CATALOG_FACT_FORMAT_PILLS = 4;
 
 /**
  * The facts line under the page header (HIVE-11.6, #5602):
- * `3 items · 3 formats [pills] · avg quality B · 83 · 1 converted to OpenAPI · 2 active · 1 disabled`.
+ * `3 items · 3 formats [pills] · avg API quality B · 83 · 1 converted to OpenAPI · 2 active · 1 disabled`.
  *
  * It is the four-figure stat strip (`CatalogStatsRow`) folded into one sentence, so **every
  * figure the strip draws is here**, from the same {@link computeCatalogStats} — the live
@@ -820,7 +820,7 @@ export function catalogFacts(
     },
     {
       id: 'quality',
-      label: 'avg quality',
+      label: 'avg API quality',
       value: stats.avgScore != null ? `${stats.avgGrade} · ${stats.avgScore}` : '—',
       labelFirst: true,
     },

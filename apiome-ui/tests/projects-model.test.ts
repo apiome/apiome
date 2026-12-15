@@ -224,13 +224,13 @@ describe('the header sentence', () => {
 
   it("reads the mockup's sentence when deleted rows are showing", () => {
     expect(projectsSummaryLine(rows, quality, true)).toBe(
-      '4 projects · avg quality 82 · 2 active · 1 deleted'
+      '4 projects · avg API quality 82 · 2 active · 1 deleted'
     );
   });
 
   it('omits the deleted count while the switch is off, so it cannot name unseen rows', () => {
     expect(projectsSummaryLine(rows, quality, false)).toBe(
-      '4 projects · avg quality 82 · 2 active'
+      '4 projects · avg API quality 82 · 2 active'
     );
   });
 

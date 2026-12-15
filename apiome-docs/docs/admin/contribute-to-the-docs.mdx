@@ -241,9 +241,29 @@ script exits with an error when any selected entry could not be captured.
   mentions pacts outside a link to the Pacts area. *Provider contract* and *consumer contract* are
   Pact terms and are fine. Only
   [Contracts and Pacts: which one](../ship/contracts/contracts-vs-pacts.mdx) may talk about both.
+- a page describes Apiome with a data-product phrase (see [Scope wording](#scope-wording)).
 
 The build itself fails when a `<Screenshot/>` has no `alt` text. The message names the page, the
 link or the screenshot id, and the command that fixes it.
+
+### Scope wording
+
+Apiome manages **APIs**. Pages and release notes may not describe it as a data product.
+`yarn docs:check` fails on these phrases, and the UI lint (`scope-wording/no-data-product-wording`) fails on them in app copy:
+
+- **data catalog** {/* scope-wording:allow lists the banned phrases */}
+- **data quality** {/* scope-wording:allow lists the banned phrases */}
+- **data integration** {/* scope-wording:allow lists the banned phrases */}
+- **data pipeline** {/* scope-wording:allow lists the banned phrases */}
+- **ETL** and **CDC** {/* scope-wording:allow lists the banned phrases */}
+
+A score is always **API quality**, never "quality" alone, and the Catalog is the **API Library**.
+
+Ordinary words stay (*connect a repository*, *diff two versions*). A third-party name or a quoted
+standard, such as Debezium's change data capture, is allowed: add its pattern to `ALLOWED` in
+`apiome-docs/scripts/lib/scope-words.mjs` and `apiome-ui/eslint-rules/scope-wording.js`, or put
+`scope-wording:allow` and the reason on the line. REST route paths such as `data-quality/shadowing`
+are not prose and pass.
 
 ### The weekly refresh
 

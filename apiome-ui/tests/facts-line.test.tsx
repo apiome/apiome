@@ -17,7 +17,7 @@ import { FactsLine, type FactsLineFact } from '@/app/components/ui/FactsLine';
 const FACTS: FactsLineFact[] = [
   { id: 'items', value: 3, label: 'items' },
   { id: 'formats', value: 2, label: 'formats', formats: ['graphql', 'asyncapi'] },
-  { id: 'quality', label: 'avg quality', value: 'B · 83', labelFirst: true },
+  { id: 'quality', label: 'avg API quality', value: 'B · 83', labelFirst: true },
   { id: 'gone', label: '1 deleted · 1 disabled', muted: true },
 ];
 
@@ -44,7 +44,7 @@ describe('FactsLine — the line', () => {
     expect(items).toHaveLength(4);
     expect(items[0]).toHaveTextContent('3 items');
     expect(items[0].querySelector('b')).toHaveTextContent('3');
-    expect(items[2]).toHaveTextContent('avg quality B · 83');
+    expect(items[2]).toHaveTextContent('avg API quality B · 83');
     expect(items[3]).toHaveClass('facts__item--muted');
     expect(items[3].querySelector('b')).toBeNull();
   });

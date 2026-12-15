@@ -94,7 +94,7 @@ Keep Apiome to its boundary — APIs only: import and export of API descriptions
 | 54 | ⬜ [#8019](https://github.com/apiome/apiome/issues/8019) | — | ? | Maturity in the CLI, MCP tools and API results; Key: FMT-3; Effort: S |
 | 55 | ✅ [#8020](https://github.com/apiome/apiome/issues/8020) | — | ? | Documentation and counts by maturity: "N stable, M beta" in the README, a Format maturity page; Key: FMT-4; Effort: S |
 | 56 | ⬜ [#8021](https://github.com/apiome/apiome/issues/8021) | — | ? | Rename the user-facing "Catalog" to "API Library" (UI, docs, README, CLI help, MCP descriptions); internal identifiers after 1.0; Key: SCP-2; Effort: L; Notes: Name confirmed 2026-12-13. After SCP-3 and SCP-4, so removed pages are not renamed. |
-| 57 | ⬜ [#8022](https://github.com/apiome/apiome/issues/8022) | — | ? | Scope wording audit, "API quality" everywhere, and a wordlist check in CI; Key: SCP-5; Effort: S; Notes: Last: it guards everything above. |
+| 57 | ✅ [#8022](https://github.com/apiome/apiome/issues/8022) | — | ? | Scope wording audit, "API quality" everywhere, and a wordlist check in CI; Key: SCP-5; Effort: S; Notes: Last: it guards everything above. |
 
 ## 3. Job handling
 

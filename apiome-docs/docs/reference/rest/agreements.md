@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.786.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.787.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `agreements` · 54 operations
 
@@ -856,7 +856,7 @@ Request body for define an agreement's data sharing.
 
 **Export an agreement's data-sharing spec**
 
-The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level, handling requirements, daily `usage_limits` and `suspended` (a consent revocation took the class's last consent, CAG-2.5: stop sharing it). Requires `agreements:view`; API keys need `agreements:read`.
+The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a registry or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level, handling requirements, daily `usage_limits` and `suspended` (a consent revocation took the class's last consent, CAG-2.5: stop sharing it). Requires `agreements:view`; API keys need `agreements:read`.
 
 Operation id: `export_agreement_data_sharing_spec_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_spec_get`
 

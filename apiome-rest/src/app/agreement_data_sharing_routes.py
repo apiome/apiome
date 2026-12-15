@@ -363,7 +363,7 @@ def replace_agreement_data_sharing(
     summary="Export an agreement's data-sharing spec",
     description=(
         f"The machine-readable data-sharing spec (`format: {SPEC_FORMAT}`) as a JSON download, for a gateway, a "
-        "data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in "
+        "registry or a review to enforce: `enabled` (the sharing is in force only while the agreement is in "
         "effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, "
         "title, status, version, the version's "
         "`content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included "

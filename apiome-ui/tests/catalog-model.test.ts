@@ -423,7 +423,7 @@ describe('copy', () => {
     expect(factText(ALL, false)).toEqual({
       items: '3 items',
       formats: '3 formats',
-      quality: 'avg quality B · 83',
+      quality: 'avg API quality B · 83',
       converted: '0 converted to OpenAPI',
       status: '2 active · 1 disabled',
     });
@@ -456,7 +456,7 @@ describe('copy', () => {
     expect(text.items).toBe('1 item');
     expect(text.formats).toBe('1 format');
     expect(text.converted).toBe('1 converted to OpenAPI');
-    expect(text.quality).toBe('avg quality —');
+    expect(text.quality).toBe('avg API quality —');
   });
 
   it('draws the status aside in the muted ink', () => {

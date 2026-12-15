@@ -4,7 +4,7 @@
  * The catalog's four-figure stat strip (MFI-24.1; re-skinned HIVE-7.1, #5318).
  *
  * Authority: `docs/mockups/sources/catalog.html` §Stats row — *Cataloged items* with its
- * active/disabled badges, *Avg quality* as a tier-tinted `Grade · score`, *Formats
+ * active/disabled badges, *Avg API quality* as a tier-tinted `Grade · score`, *Formats
  * represented* with up to four family names, and *Converted to OpenAPI* with the
  * `promotion path` badge that names what the catalog is *for*.
  *
@@ -61,7 +61,7 @@ export function CatalogStatsRow({ items }: CatalogStatsRowProps) {
       <Stat
         data-testid="catalog-stat-quality"
         icon={<Gauge aria-hidden />}
-        label="Avg quality"
+        label="Avg API quality"
         value={
           stats.avgScore != null ? (
             <span className={cn('cat-stat__grade', band.textClass)}>

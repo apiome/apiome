@@ -15,7 +15,7 @@ import { Skeleton } from './Skeleton';
  * Authority: `docs/mockups/proposals/catalog-quiet.html` (annotation 2) and
  * `docs/mockups/PROPOSALS.md`. Seven list pages opened with a 4–6 tile `StatGrid` (≈ 125 px)
  * before the first row of data. The facts line says the same numbers in one tabular row —
- * `3 items · 3 formats · avg quality B · 83` — and keeps the grid one click away behind a
+ * `3 items · 3 formats · avg API quality B · 83` — and keeps the grid one click away behind a
  * ghost **Show stats** toggle that reveals it in place.
  *
  * ```tsx
@@ -24,7 +24,7 @@ import { Skeleton } from './Skeleton';
  *   facts={[
  *     { id: 'items', value: 3, label: 'items' },
  *     { id: 'formats', value: 3, label: 'formats', formats: ['graphql', 'protobuf'] },
- *     { id: 'quality', label: 'avg quality', value: 'B · 83', labelFirst: true },
+ *     { id: 'quality', label: 'avg API quality', value: 'B · 83', labelFirst: true },
  *     { id: 'gone', label: '1 deleted · 1 disabled', muted: true },
  *   ]}
  *   stats={<StatGrid columns={4}>…</StatGrid>}
@@ -53,7 +53,7 @@ export interface FactsLineFact {
   value?: React.ReactNode;
   /** The words beside the value, e.g. `items`. */
   label: React.ReactNode;
-  /** Put the label before the value (`avg quality B · 83`). Defaults to value first. */
+  /** Put the label before the value (`avg API quality B · 83`). Defaults to value first. */
   labelFirst?: boolean;
   /** Draw the whole fact in the muted ink — for asides like `1 deleted · 1 disabled`. */
   muted?: boolean;

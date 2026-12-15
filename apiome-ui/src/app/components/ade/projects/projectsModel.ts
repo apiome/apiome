@@ -323,7 +323,7 @@ export function latestQualityByProject(
   return out;
 }
 
-/** The line under the page title: `4 projects · avg quality 84 · 3 active · 1 deleted`. */
+/** The line under the page title: `4 projects · avg API quality 84 · 3 active · 1 deleted`. */
 export function projectsSummaryLine(
   projects: readonly Project[],
   latestQuality: ProjectQualityMap,
@@ -336,7 +336,7 @@ export function projectsSummaryLine(
   const parts: string[] = [`${total} ${total === 1 ? 'project' : 'projects'}`];
   if (scored.length > 0) {
     parts.push(
-      `avg quality ${Math.round(scored.reduce((sum, score) => sum + score, 0) / scored.length)}`
+      `avg API quality ${Math.round(scored.reduce((sum, score) => sum + score, 0) / scored.length)}`
     );
   }
   parts.push(`${projects.filter((p) => matchesProjectFacet(p, 'active')).length} active`);

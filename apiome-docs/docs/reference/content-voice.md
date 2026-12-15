@@ -88,10 +88,10 @@ The **Status strip** section of `/design-system` shows every state.
 List pages put the first row of data above the fold. Two components keep the same
 information on the page without taking a fixed block of space.
 
-**`FactsLine`** shows a stat strip as one line, such as *3 items · 3 formats · avg quality B · 83*.
+**`FactsLine`** shows a stat strip as one line, such as *3 items · 3 formats · avg API quality B · 83*.
 
 - Each fact is a number in full ink plus a few words. Put the label first when it reads better
-  (*avg quality B · 83*). Mark an aside such as *1 deleted · 1 disabled* as `muted`.
+  (*avg API quality B · 83*). Mark an aside such as *1 deleted · 1 disabled* as `muted`.
 - Pass the page's existing `StatGrid` as `stats` and a **Show stats** button appears at the end
   of the line. It opens the grid in place, and the button then reads **Hide stats**.
 - The choice is remembered on this device, per page, under `hive.<page>.stats`.

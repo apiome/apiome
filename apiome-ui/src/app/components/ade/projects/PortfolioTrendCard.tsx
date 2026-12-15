@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Portfolio quality trend (HIVE-6.1, #5312).
+ * Portfolio API quality trend (HIVE-6.1, #5312).
  *
- * Authority: `docs/mockups/build/projects.html` §"Portfolio quality trend" — a `.card` with a
+ * Authority: `docs/mockups/build/projects.html` §"Portfolio API quality trend" — a `.card` with a
  * `.chart-area`, gridlines at **70 / 85 / 100**, an `avg NN` badge in the header and
  * `start · mid · now` under the plot.
  *
@@ -127,9 +127,9 @@ export default function PortfolioTrendCard({ series, className }: PortfolioTrend
       <CardHeader className="prj-portfolio__header">
         <CardTitle className="prj-portfolio__title">
           <TrendingUp aria-hidden />
-          Portfolio quality trend
+          Portfolio API quality trend
           <span className="prj-portfolio__note">
-            Average quality across projects after each import (this browser)
+            Average API quality across projects after each import (this browser)
           </span>
         </CardTitle>
         {latest != null ? (
@@ -153,7 +153,7 @@ export default function PortfolioTrendCard({ series, className }: PortfolioTrend
                 viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                 preserveAspectRatio="none"
                 role="img"
-                aria-label={`Portfolio quality trend — ${series.length} ${
+                aria-label={`Portfolio API quality trend — ${series.length} ${
                   series.length === 1 ? 'point' : 'points'
                 }, latest average ${latest}`}
                 focusable="false"

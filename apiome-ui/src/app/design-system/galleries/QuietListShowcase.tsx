@@ -22,7 +22,7 @@ import { SpecimenLabel } from './GallerySection';
 const CATALOG_FACTS: readonly FactsLineFact[] = [
   { id: 'items', value: 3, label: 'items' },
   { id: 'formats', value: 3, label: 'formats', formats: ['graphql', 'protobuf', 'asyncapi'] },
-  { id: 'quality', label: 'avg quality', value: 'B · 83', labelFirst: true },
+  { id: 'quality', label: 'avg API quality', value: 'B · 83', labelFirst: true },
   { id: 'converted', value: 1, label: 'converted to OpenAPI' },
   { id: 'gone', label: '1 deleted · 1 disabled', muted: true },
 ];
@@ -60,7 +60,7 @@ export function QuietListShowcase() {
         stats={
           <StatGrid columns={3}>
             <Stat label="Cataloged items" icon={<Library />} value={3} footnote="2 active · 1 disabled" />
-            <Stat label="Avg quality" icon={<Gauge />} value="B · 83" footnote="across 3 items" />
+            <Stat label="Avg API quality" icon={<Gauge />} value="B · 83" footnote="across 3 items" />
             <Stat label="Converted" icon={<FolderOpen />} value={1} footnote="to OpenAPI" />
           </StatGrid>
         }

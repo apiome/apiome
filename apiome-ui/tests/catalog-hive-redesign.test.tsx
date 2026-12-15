@@ -279,7 +279,7 @@ describe('the page', () => {
     await waitFor(() => expect(facts).toHaveTextContent('3 items'));
     // Three live items, three formats, the mean of 91 and 74, one conversion, one disabled.
     expect(facts).toHaveTextContent('3 formats');
-    expect(facts).toHaveTextContent('avg quality B · 83');
+    expect(facts).toHaveTextContent('avg API quality B · 83');
     expect(facts).toHaveTextContent('1 converted to OpenAPI');
     expect(facts).toHaveTextContent('2 active · 1 disabled');
     expect(within(facts).getAllByTestId('format-pill').length).toBe(3);

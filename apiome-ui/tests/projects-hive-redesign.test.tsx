@@ -232,11 +232,11 @@ describe('the page header', () => {
     const { user } = await renderProjects();
 
     // Deleted rows are not read until the switch asks for them, so the sentence counts two.
-    expect(screen.getByText('2 projects · avg quality 83 · 2 active')).toBeInTheDocument();
+    expect(screen.getByText('2 projects · avg API quality 83 · 2 active')).toBeInTheDocument();
 
     await user.click(screen.getByRole('switch', { name: /show soft-deleted/i }));
     await screen.findByText('Legacy Gateway');
-    expect(screen.getByText('3 projects · avg quality 83 · 2 active · 1 deleted')).toBeInTheDocument();
+    expect(screen.getByText('3 projects · avg API quality 83 · 2 active · 1 deleted')).toBeInTheDocument();
   });
 
   it('offers Import and New project with their shortcut chips', async () => {
@@ -592,7 +592,7 @@ describe('the scores dialog and the portfolio trend', () => {
     // One project has history; the running average after its last import is 72.
     expect(within(panel).getByTestId('projects-portfolio-avg')).toHaveTextContent('avg 72');
     expect(
-      within(panel).getByRole('img', { name: /Portfolio quality trend/ })
+      within(panel).getByRole('img', { name: /Portfolio API quality trend/ })
     ).toBeInTheDocument();
   });
 
