@@ -1,0 +1,77 @@
+---
+title: Deploy the API, worker and scheduler
+description: "The three roles, how many to run, sizing and the connection budget."
+sidebar_position: 2.65
+tags: [admin, operations]
+---
+
+From RC10 the `apiome-rest` image runs in three roles. This page is for the person who deploys it:
+which roles to start, how many of each, and how many database connections they need. How a job
+runs is on [Background jobs](./background-jobs.mdx); the settings of each role are in
+[Process roles](./operating-apiome.mdx#process-roles).
+
+## The roles
+
+| Role | Compose service | Command | Run |
+| --- | --- | --- | --- |
+| `api` | `rest` | the image's default command, `APIOME_ROLE=api` | One or more, behind the proxy. Serves REST on `8000`; runs no background work |
+| `worker` | `apiome-worker` | `python -m app worker` | One or more. Runs every queued job and the queue loops |
+| `scheduler` | `apiome-scheduler` | `python -m app scheduler` | One, plus optional standbys. Queues a job for each due schedule |
+| `all` | `rest` with `APIOME_REST_ROLE=all` | the image's default command | A single-container install or local development |
+
+Run at least one of each role. An API without a worker accepts imports that stay `queued`; a
+scheduler without a worker queues jobs nobody runs. **Never add background work to the API
+process**: a new kind of work is a [job kind](./add-a-job-kind.mdx) that the worker runs.
+
+The worker and the scheduler publish no port and have no REST API. They talk only to PostgreSQL
+and object storage, and answer `/livez`, `/readyz`, `/health` and `/metrics` on
+`APIOME_ROLE_HEALTH_PORT` (default `8001`) inside the network.
+
+## How many
+
+- **API:** scale by request load, as before.
+- **Worker:** scale by job load. A worker runs up to `APIOME_JOB_RUNNER_CONCURRENCY` scheduled jobs
+  (default `4`) and `APIOME_JOB_POOL_DEFAULT_SIZE` jobs of every other kind (default `4`) at once.
+  When a pool's `running` stays at its `size` in a worker's `/metrics`, add a worker or more slots.
+  Two workers never take the same job.
+- **Scheduler:** **one is active at a time**. A second is a standby that takes over within
+  `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (default `5`) when the active one stops.
+
+## Connection budget
+
+Each role has its own default `DB_POOL_MAX_IN_USE`, so the roles together use what one `all`
+process used before:
+
+| Role | `DB_POOL_MAX_IN_USE` | Request threads |
+| --- | --- | --- |
+| `api` | 50 | 25 |
+| `worker` | 25 | 12 |
+| `scheduler` | 5 | 2 |
+| `all` | 80 | 40 |
+
+Count every replica: `max_connections` of PostgreSQL must cover the sum over all processes, plus
+**one listening connection for each worker** (it sits on top of its pool), plus your own tools.
+With two API processes, two workers and two schedulers that is
+`2×50 + 2×25 + 2×5 + 2 = 162`, so set `max_connections` to at least 170 or put a pooler in front.
+An explicit `DB_POOL_MAX_IN_USE` or `REQUEST_THREAD_POOL_SIZE` on a service wins over the default.
+The startup log states the budget: `process role: worker (DB_POOL_MAX_IN_USE=25)`.
+
+## Sizing
+
+- Start the worker with the same CPU and memory as `rest`; a job that runs a child process (an
+  import, a conversion) is killed past its memory limit, so give the worker headroom for
+  `APIOME_JOB_POOL_DEFAULT_SIZE` such children at once.
+- The scheduler is small: one connection and almost no CPU.
+- Keep the orchestrator's stop timeout above `APIOME_SHUTDOWN_GRACE_SECONDS` (default `25`); the
+  Compose files use `30s`. A worker stopped inside that time hands its running jobs back.
+
+## Check it
+
+```bash
+docker compose ps rest apiome-worker apiome-scheduler
+docker compose exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics').read().decode())"
+```
+
+The worker's `/metrics` shows `runner.listening: true`, and the scheduler's shows
+`scheduler.leader: true` on the active one. The state of one job is
+`GET /v1/tenants/{tenant}/jobs`; see [The job API](./background-jobs.mdx#the-job-api).
