@@ -57,7 +57,7 @@ report it with the problems listed.
 **Lint** answers a different question from validation: not *does it parse?* but *is it good?* Apiome
 reads the exported file back and runs the **same lint rules an import of that format runs**, so a
 GraphQL export is checked by the GraphQL rules and a Protobuf export by the Protobuf rules. You get a
-score and a grade like a catalog item's, the findings grouped by severity, and the rules that fired.
+score and a grade like a library item's, the findings grouped by severity, and the rules that fired.
 
 Lint is **advice**: it never blocks an export or changes the verification verdict. A format Apiome
 cannot read back (a Postman collection, a gateway configuration) is reported as not linted, with the

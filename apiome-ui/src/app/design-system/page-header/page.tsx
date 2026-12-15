@@ -304,7 +304,7 @@ export default function PageHeaderGalleryPage() {
                 breadcrumb={[
                   { label: 'Acme Corp', href: '/design-system/page-header' },
                   { label: 'Bring in' },
-                  { label: 'Catalog', href: '/design-system/page-header' },
+                  { label: 'API Library', href: '/design-system/page-header' },
                   { label: 'Claims 837P' },
                 ]}
                 leading={<Avatar name="Claims 837P" shape="hex" size="lg" />}
@@ -321,7 +321,7 @@ export default function PageHeaderGalleryPage() {
                 }
                 actions={
                   <>
-                    <Button variant="ghost" aria-label="Delete catalog item">
+                    <Button variant="ghost" aria-label="Delete library item">
                       <Trash2 aria-hidden />
                     </Button>
                     <Button variant="outline">

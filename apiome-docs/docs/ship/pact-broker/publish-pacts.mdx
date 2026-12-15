@@ -178,7 +178,7 @@ v4 document. It is checked and published like an uploaded file.
    | Field | What to enter |
    | --- | --- |
    | **Description** | What the call is for: `get invoice 42`. Two interactions with the same description and provider states are refused — a verifier could not tell them apart. |
-   | **Provider state** | **Click “+ Provider state”**, then type or pick what must be true first: `an invoice exists`. Suggestions come from the provider's state catalogue and its mock's scenarios; a catalogue state fills its parameters in. Type parameters as `id = 42, currency = EUR` — numbers, `true` and quoted `"text"` are read as JSON. |
+   | **Provider state** | **Click “+ Provider state”**, then type or pick what must be true first: `an invoice exists`. Suggestions come from the provider's state list and its mock's scenarios; a list state fills its parameters in. Type parameters as `id = 42, currency = EUR` — numbers, `true` and quoted `"text"` are read as JSON. |
    | **Request** | The **Method** and the **Path**, such as `/invoices/42`. Under **Headers, query and body**, **click “+ Header”**, **“+ Query parameter”**, or type a **Request body**. |
    | **Response** | The **Status**, the **Headers** and the **Response body**. |
    | **Fields the consumer relies on** | One row per field with its matcher chip — `$.id` **integer**, `$.currency` **regex** `^[A-Z]{3}$`, `$.lines` **min items** `1`. **Click “+ Field the consumer needs”**, type the **Field path**, an **Example value** and choose the **Matcher**, then **click “Add field”**: the value goes into the body and the rule onto the field. |

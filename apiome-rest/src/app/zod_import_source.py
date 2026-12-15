@@ -93,7 +93,7 @@ class ZodImportSource(ImportSource, register=True):
     label = "Zod schemas"
     description = (
         "Import the exported Zod schemas of a TypeScript module — or a set of modules that "
-        "import one another — with their validation constraints, as a schemas-only catalog "
+        "import one another — with their validation constraints, as a schemas-only API Library "
         "source. The module is evaluated in a sandbox with no network and a time limit."
     )
     icon = "shield-check"

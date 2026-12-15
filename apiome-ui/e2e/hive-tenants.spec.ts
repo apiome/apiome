@@ -244,17 +244,17 @@ const DRAWER_MARKUP = `
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
               <h3 id="tnt-mcp-heading" class="tnt-section-title">MCP settings</h3>
-              <p class="tnt-section-desc">Every MCP request needs a key. tools/list returns the full catalog; ceiling and defaults gate tools/call.</p>
+              <p class="tnt-section-desc">Every MCP request needs a key. tools/list returns the full API Library; ceiling and defaults gate tools/call.</p>
             </div>
             <span class="${BADGE} bg-surface text-fg-muted">Admins can edit</span>
           </div>
 
           <div class="space-y-3" id="tnt-toolsets">
-            <section aria-label="catalog toolset" class="tnt-toolset-card" data-ceiling="all">
+            <section aria-label="API Library toolset" class="tnt-toolset-card" data-ceiling="all">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3">
-                  <button type="button" role="switch" aria-checked="true" aria-label="Enable catalog toolset" class="hive-control inline-flex h-5 w-9 shrink-0 items-center rounded-full"></button>
-                  <div class="min-w-0"><div class="text-sm font-semibold text-fg">Catalog</div><div class="text-xs text-fg-muted">4 of 4 tools in ceiling</div></div>
+                  <button type="button" role="switch" aria-checked="true" aria-label="Enable API Library toolset" class="hive-control inline-flex h-5 w-9 shrink-0 items-center rounded-full"></button>
+                  <div class="min-w-0"><div class="text-sm font-semibold text-fg">API Library</div><div class="text-xs text-fg-muted">4 of 4 tools in ceiling</div></div>
                 </div>
                 <span class="${BADGE} bg-ok-soft text-ok-fg">All in ceiling</span>
               </div>
@@ -330,7 +330,7 @@ const HISTORY_MARKUP = `
           </div>
           <div class="tnt-hist-diff">
             <p class="hive-caps mb-1">Settings changes</p>
-            <div class="tnt-diff-line"><span class="tnt-diff-line__field">Capability profile</span><span class="tnt-diff-line__from" id="tnt-diff-from">Full catalog</span><svg viewBox="0 0 24 24" aria-hidden="true" class="size-[var(--icon-button)] shrink-0"><path d="M5 12h14"/></svg><span class="tnt-diff-line__to" id="tnt-diff-to">CI &amp; contract gates</span></div>
+            <div class="tnt-diff-line"><span class="tnt-diff-line__field">Capability profile</span><span class="tnt-diff-line__from" id="tnt-diff-from">Full API Library</span><svg viewBox="0 0 24 24" aria-hidden="true" class="size-[var(--icon-button)] shrink-0"><path d="M5 12h14"/></svg><span class="tnt-diff-line__to" id="tnt-diff-to">CI &amp; contract gates</span></div>
             <p class="hive-caps mt-2 mb-1">Tool-flag changes</p>
             <div class="tnt-diff-line"><span class="tnt-diff-line__field">${LONG_TOOL_ID} · Ceiling</span><span class="tnt-diff-line__from">on</span><svg viewBox="0 0 24 24" aria-hidden="true" class="size-[var(--icon-button)] shrink-0"><path d="M5 12h14"/></svg><span class="tnt-diff-line__to">off</span></div>
           </div>

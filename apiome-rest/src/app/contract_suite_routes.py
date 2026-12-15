@@ -44,7 +44,7 @@ router = APIRouter(prefix="/v1/tenants", tags=["contract-assurance"])
         "them.\n\n"
         "**Addressing** is the schema-reference grammar without a type segment — "
         "``project/{project_slug}/{version}`` for a Project revision or "
-        "``catalog/{item}/{version}`` for a Catalog revision — so a suite is compiled from the "
+        "``catalog/{item}/{version}`` for an API Library revision — so a suite is compiled from the "
         "same coordinate a payload is validated against.\n\n"
         "**Compilation is deterministic.** The same version and the same options produce a "
         "byte-identical manifest and therefore the same ``digest``, which is what lets a CI "

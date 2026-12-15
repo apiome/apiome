@@ -834,7 +834,7 @@ export function CatalogImportDialog({
         });
       } catch (pollError) {
         if (pollError instanceof JobPollTimeoutError) {
-          throw new Error('The import is taking longer than expected. Check the catalog shortly.');
+          throw new Error('The import is taking longer than expected. Check the API Library shortly.');
         }
         throw pollError;
       }
@@ -1031,18 +1031,18 @@ export function CatalogImportDialog({
           gives the detect step's editor a column it can fill instead of the dialog growing. */}
       <DialogContent onCloseAutoFocus={returnFocus} size="full" className="imp-wizard">
         <ImportWizardHead
-          title="Import to catalog"
+          title="Import to API Library"
           description={
             isFeatureReleased('catalog-entities')
-              ? 'File, URL, clipboard, a Git repository or a Compass export. Catalog imports are stored in their original format and converted only when you ask.'
-              : 'File, URL, clipboard or a Git repository. Catalog imports are stored in their original format and converted only when you ask.'
+              ? 'File, URL, clipboard, a Git repository or a Compass export. API Library imports are stored in their original format and converted only when you ask.'
+              : 'File, URL, clipboard or a Git repository. API Library imports are stored in their original format and converted only when you ask.'
           }
         />
         <ImportWizardSteps
           steps={CATALOG_IMPORT_STEPS}
           current={step}
           complete={state === 'done'}
-          label="Catalog import progress"
+          label="API Library import progress"
         />
 
         <ImportWizardBody>
@@ -1251,12 +1251,12 @@ export function CatalogImportDialog({
                   Destination guide
                 </h2>
                 <dl className="cat-imp-guide__list">
-                  <dt>Catalog only</dt>
+                  <dt>API Library only</dt>
                   <dd>{supportedLabel} stay non-publishable until explicit Convert.</dd>
                   <dt>Projects</dt>
                   <dd>OpenAPI and Swagger continue in the Projects importer and create publishable Project versions.</dd>
                   <dt>JSON Schema asks first</dt>
-                  <dd>Choose Catalog for later conversion or Types/Projects as current schema.</dd>
+                  <dd>Choose API Library for later conversion or Types/Projects as current schema.</dd>
                 </dl>
               </Card>
             </div>
@@ -1473,7 +1473,7 @@ export function CatalogImportDialog({
             <div className="cat-imp-options">
               {routing.destination === 'catalog' && (
                 <Alert variant="info">
-                  <div className="font-medium">Store in catalog</div>
+                  <div className="font-medium">Store in API Library</div>
                   <div className="text-sm">
                     This source will be kept verbatim as {adapter?.label}. It will not create a
                     Project or auto-convert to OpenAPI. Continue to review its quality score before
@@ -1495,9 +1495,9 @@ export function CatalogImportDialog({
                       onChange={() => setJsonSchemaChoice('catalog')}
                     />
                     <span>
-                      <span className="cat-imp-choice__title">Catalog for later conversion</span>
+                      <span className="cat-imp-choice__title">API Library for later conversion</span>
                       <span className="cat-imp-choice__desc">
-                        Stored verbatim as a non-publishable, schemas-only catalog item — converted
+                        Stored verbatim as a non-publishable, schemas-only library item — converted
                         only when you explicitly request it.
                       </span>
                     </span>
@@ -1597,7 +1597,7 @@ export function CatalogImportDialog({
                     <CheckCircle2 />
                   </span>
                   <p>
-                    Stored in the catalog in its original format. Use{' '}
+                    Stored in the API Library in its original format. Use{' '}
                     <strong>Convert to OpenAPI</strong> when ready.
                   </p>
                   <BetaFormatNotice formats={[effectiveFormat]} />
@@ -1608,14 +1608,14 @@ export function CatalogImportDialog({
                       onClick={handleClose}
                       data-testid="catalog-import-open-item"
                     >
-                      Open the catalog item
+                      Open the library item
                     </Link>
                   ) : null}
                 </>
               ) : (
                 <>
                   <Spinner size="lg" aria-hidden />
-                  <p role="status">Storing source in catalog…</p>
+                  <p role="status">Storing source in API Library…</p>
                 </>
               )}
             </div>

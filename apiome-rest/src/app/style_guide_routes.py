@@ -673,11 +673,11 @@ def get_style_guide_rules(
     guide_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> StyleGuideRulesResponse:
-    """The guide's built-in rule catalog view (GOV-2.2, #4434).
+    """The guide's built-in rule list view (GOV-2.2, #4434).
 
     Every GOV-1.2 registry rule with its category, default severity and rationale, merged
     with this guide's ``style_guide_rules`` state (enabled + severity override). Readable by
-    any tenant member — the rule catalog tab renders read-only for non-admins.
+    any tenant member — the rule list tab renders read-only for non-admins.
     """
     tenant_id = _tenant_id(auth_data)
     guide = _load_guide_or_404(guide_id, tenant_id)
@@ -692,7 +692,7 @@ def put_style_guide_rules(
     body: StyleGuideRulesPutRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> StyleGuideRulesResponse:
-    """Replace the guide's built-in rule rows (GOV-2.2, #4434) — the catalog tab's save.
+    """Replace the guide's built-in rule rows (GOV-2.2, #4434) — the API Library tab's save.
 
     The body is the guide's complete desired built-in rule state (at most one entry per
     registered rule id; unknown ids are rejected). Custom-rule rows are untouched. The next

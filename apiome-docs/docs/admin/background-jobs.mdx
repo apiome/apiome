@@ -126,7 +126,7 @@ returns a result over 64 KiB, the runner writes it to the install's
 A job with no tenant has no owner to store under, so its oversized result is dropped, as is one the
 store refuses — a result is never worth failing a finished job over.
 A handler may also store a large result itself (`app.job_submit.stash_job_result`) and return
-`{"result_ref": …}`; the runner keeps that reference as it is. The catalog import does, so a refresh
+`{"result_ref": …}`; the runner keeps that reference as it is. The API Library import does, so a refresh
 dry run with no tenant keeps its result under `platform`.
 
 ### Idempotency
@@ -279,7 +279,7 @@ Handlers and runners use these calls on a `JobQueue`:
 ## Scheduled jobs and worker loops
 
 Until RC10 the API process started 24 background loops at startup: the 19 sweeps and the five
-added after them (catalog refresh, document lifecycle, webhook secret rotation, webhook IP ranges
+added after them (API Library refresh, document lifecycle, webhook secret rotation, webhook IP ranges
 and agreement lifecycle). None of them starts there now. Each has one of three homes:
 
 - **A scheduled job** — a schedule row and a job kind. The scheduler enqueues it; the worker's
@@ -463,11 +463,11 @@ The engines move one family at a time. This is what has moved:
 | Kind | Work | Runs as | Caps | Attempts |
 | --- | --- | --- | --- | --- |
 | `import.spec` | One specification import: `POST /v1/tenants/{tenant}/imports` and its upload form, each item of a bulk import, the import a conversion ends with, and a URL refresh | A child process of the worker | `SPEC_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `SPEC_IMPORT_TIME_LIMIT_SECONDS` (30 minutes) | 1 |
-| `import.catalog` | One catalog import whose caller reads the outcome in the same call: a catalog re-upload, a catalog refresh (the dry run of the discovered document, and the import of a changed one), a catalog connector sync, a Backstage migration, an OpenAPI upgrade, overlay or lint-fix version, and a schema registry registration | A child process of the worker | `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CATALOG_IMPORT_TIME_LIMIT_SECONDS` (15 minutes) | 1 |
+| `import.catalog` | One API Library import whose caller reads the outcome in the same call: an API Library re-upload, an API Library refresh (the dry run of the discovered document, and the import of a changed one), an API Library connector sync, a Backstage migration, an OpenAPI upgrade, overlay or lint-fix version, and a schema registry registration | A child process of the worker | `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CATALOG_IMPORT_TIME_LIMIT_SECONDS` (15 minutes) | 1 |
 | `sdk.publish` | One SDK package publish or dry run: `POST /v1/projects/{tenant}/{project}/sdk-publish` | A worker thread (a started publish is never cut off mid-upload) | The pool's slots and tenant share | 2 (the second only finishes what the first left; see [How an SDK publish runs](#how-an-sdk-publish-runs)) |
 | `export.run` | One export job — a single target, several targets, or a batch of versions or items: `POST /v1/export/{tenant}/jobs`, the MCP export tool, and each automatic export on publish | A child process of the worker | `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; `APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT` (5) queued or running per workspace; stopped and failed at `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` (30 minutes) plus 10 minutes for its deliveries | 2 |
 | `lint.revision` | One whole-document lint of a revision: `GET /v1/versions/{tenant}/{project}/{revision}/lint` and `GET /v1/catalog/{tenant}/{item}/lint` when the stored report is missing or out of date, and the score captured after a push or a fork | A child process of the worker | `LINT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `LINT_TIME_LIMIT_SECONDS` (10 minutes) | 3 |
-| `convert.preview` | A dry-run conversion of a catalog item to OpenAPI: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=true` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (15 minutes) | 2 |
+| `convert.preview` | A dry-run conversion of a library item to OpenAPI: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=true` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (15 minutes) | 2 |
 | `convert.commit` | A committed conversion, which mints a Project or a new version: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=false` | A child process of the worker | One per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 1 |
 | `convert.roundtrip` | An export round-trip (emit, re-import, diff, reconcile): `POST /v1/export/{tenant}/roundtrip` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 2 |
 | `contract.run` | One run of a saved contract that is live, or larger than `APIOME_CONTRACTS_RUN_INLINE_MAX_CASES` (100) cases: `POST /v1/tenants/{tenant}/contracts/{slug}/runs` | A worker thread (a cancel takes effect between chunks of 25 cases) | 4 per worker; the pool's tenant share | 2 (the second resumes what the first recorded; see [How a contract run runs](#how-a-contract-run-runs)) |
@@ -521,9 +521,9 @@ An import writes projects and versions as it goes, so it is never repeated:
 That is why the kind has one attempt. During a deploy a worker lets a running import finish for
 `APIOME_SHUTDOWN_GRACE_SECONDS`; one that needs longer fails this way.
 
-### How a catalog import runs
+### How an API Library import runs
 
-A catalog import (`import.catalog`) is part of a larger operation — a re-upload, a refresh, a
+An API Library import (`import.catalog`) is part of a larger operation — a re-upload, a refresh, a
 connector sync, a schema registration — that reads the import's outcome before it goes on (to write
 a change report, link an inventory row, return a schema id). So the operation **submits and waits**:
 
@@ -544,11 +544,11 @@ a change report, link an inventory row, return a schema id). So the operation **
    running, the message names the job to check before trying again.
 
 The job is a job like any other: `GET /v1/tenants/{tenant}/jobs?kind=import.catalog` lists a
-tenant's catalog imports, `GET /v1/jobs/{id}` reads one and `POST /v1/jobs/{id}/cancel` stops it; the operation that
+tenant's API Library imports, `GET /v1/jobs/{id}` reads one and `POST /v1/jobs/{id}/cancel` stops it; the operation that
 waits on it then fails with "The import was cancelled before it finished". The routes keep their
 answers: a re-upload still answers with its new version, a schema registration with its id.
 
-A catalog import runs once, like a specification import. A worker stopped in the middle fails the
+An API Library import runs once, like a specification import. A worker stopped in the middle fails the
 job instead of running it again, and the operation reports the failure.
 
 ### How an SDK publish runs
@@ -647,7 +647,7 @@ response in the API process.
 ### How a conversion or a round-trip runs
 
 The convert and round-trip routes check what is cheap in the request — the target, that the
-catalog item exists, the caller's permission — then submit a `convert.*` job with ids and options
+library item exists, the caller's permission — then submit a `convert.*` job with ids and options
 only. A worker runs the conversion (parsers, emitters and a conversion pack's external converter,
 or `tsp`) in a child process, which the runner stops at `CONVERSION_TIME_LIMIT_SECONDS`.
 
@@ -825,7 +825,7 @@ An import that *failed* within the wait is also a `200`: the failure is in the s
 when polled. A lint run that failed within the wait answers `500` (`409` when it was cancelled).
 Today the import routes (`POST /v1/tenants/{tenant}/imports` and `…/imports/upload`), the lint
 routes (`GET /v1/versions/{tenant}/{project}/{revision}/lint`, `GET /v1/catalog/{tenant}/{item}/lint`),
-the catalog convert route and the export round-trip route follow this — the last two answer `202`
+the API Library convert route and the export round-trip route follow this — the last two answer `202`
 with a `JobAccepted` body (`job_id`, `kind`, `state`, `status_path`, `result_path`); each family
 follows it as it moves onto the queue (see [Add a job
 kind](./add-a-job-kind.mdx#5-answer-the-request)).
@@ -870,7 +870,7 @@ import's `percent` and events) carries its detail.
   read the job resource.
 - **App.** One poller (`apiome-ui/lib/job-poller.ts`) returns a finished start response at once
   and otherwise polls, waiting `Retry-After`; `/api/jobs/{id}` reads and cancels the job resource.
-  The catalog import wizard uses it; the other screens move to it with #7850. The conversion
+  The API Library import wizard uses it; the other screens move to it with #7850. The conversion
   preview and the Export Studio round-trip keep their screens: their proxy routes follow a `202` to
   `GET /v1/jobs/{id}/result` on the server (`apiome-ui/lib/rest-job-result.ts`), for up to two
   minutes. `apiome convert` does the same from the CLI.

@@ -20,7 +20,7 @@ apiome arazzo list --project checkout-flow --version 1.0.0
 # One workflow: its sources and its ordered steps
 apiome arazzo show checkout --project checkout-flow --version 1.0.0
 
-# A catalog item's latest revision, or one revision by id
+# A library item's latest revision, or one revision by id
 apiome arazzo list --catalog <item-uuid>
 apiome arazzo list --catalog <item-uuid> --revision <version-uuid>
 
@@ -42,8 +42,8 @@ flag is listed in the [`apiome arazzo` reference](./cli/arazzo.md).
 | `GET /v1/workflows/{tenant_slug}/versions/{version_id}/workflows/{workflow_id}` | One workflow, by its `workflowId` |
 | `GET /v1/workflows/{tenant_slug}/versions/{version_id}/workflows/{workflow_id}/steps` | Its steps, in order, counted by resolution state |
 | `GET /v1/workflows/{tenant_slug}/versions/{version_id}/workflows/{workflow_id}/steps/{step_id}` | One step, by its `stepId` |
-| `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` | A catalog item's latest revision |
-| `GET /v1/workflows/{tenant_slug}/catalog/{item_id}/revisions/{version_id}` | One revision of a catalog item |
+| `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` | A library item's latest revision |
+| `GET /v1/workflows/{tenant_slug}/catalog/{item_id}/revisions/{version_id}` | One revision of a library item |
 
 `workflowId` and `stepId` are matched exactly, as Arazzo compares them. A revision outside your
 tenant, or a `workflowId` or `stepId` it does not hold, returns `404`. A malformed revision or item

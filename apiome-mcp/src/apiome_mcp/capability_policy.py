@@ -11,7 +11,7 @@ is no in-process policy cache. Callers may rely on
 a policy row's commit must see the new value without redeploying or restarting
 the MCP process. See ``docs/POLICY_FRESHNESS.md``.
 
-**One statement (DBP-1.21 / #7204):** the catalog key gate reads the key row,
+**One statement (DBP-1.21 / #7204):** the API Library key gate reads the key row,
 the tenant policy row and *the called tool's* policy row in the same statement
 (:data:`apiome_mcp.mcp_auth.KEY_AND_POLICY_COLUMNS`) and hands the result over
 as a :class:`PrefetchedToolPolicy`, so the zero-lag budget costs no extra

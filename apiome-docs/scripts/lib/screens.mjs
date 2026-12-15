@@ -69,7 +69,7 @@ export const SCREENS_DIR = 'img/screens';
 /**
  * @typedef {object} Screen
  * @property {string} id - Stable id; also the image file stem.
- * @property {string} route - The product route the screen shows, e.g. `/ade/dashboard/catalog`.
+ * @property {string} route - The product route the screen shows, e.g. `/ade/dashboard/api-library`.
  * @property {string} waitFor - CSS selector that must be visible before the capture.
  * @property {string} [scrollTo] - CSS selector scrolled into view before the capture, for a
  *   subject that sits below the fold of a long page.

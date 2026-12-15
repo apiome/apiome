@@ -98,7 +98,7 @@ def list_mcp_saved_searches(
     cursor: Optional[str] = cursor_query(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpSavedSearchListResponse:
-    """List the caller's saved catalog searches (pinned first, then newest).
+    """List the caller's saved MCP library searches (pinned first, then newest).
 
     One page of at most ``limit`` searches (1,000 at most); pass ``next_cursor`` as ``cursor``
     until ``has_more`` is false (#7196).
@@ -126,7 +126,7 @@ def create_mcp_saved_search(
     body: McpSavedSearchCreate,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpSavedSearchOut:
-    """Save the current catalog filter bundle under a name."""
+    """Save the current MCP library filter bundle under a name."""
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     user_id = _require_user_id(auth_data)

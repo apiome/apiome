@@ -659,7 +659,7 @@ as it would be stored.
 | `no-status` | A response example under `default` or a status range such as `2XX`, which names no status to record. |
 | `unsupported-media` | An example that cannot be written as a body: a structured value under a media type that is neither JSON nor a form. |
 | `unstorable` | A candidate that could not be stored as a case; `notes` says why. |
-| `registry-type`, `other-artifact` | A Test bench suite on a registry type, a Catalog item or another project. |
+| `registry-type`, `other-artifact` | A Test bench suite on a registry type, a Library item or another project. |
 | `no-schema` | A Test bench suite that names no schema the contract's version has. Send `schema`. |
 | `xml` | An XML payload of a Test bench suite. |
 | `over-limit` | Past the 500 candidates one review returns. |
@@ -771,7 +771,7 @@ curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=s
 - **The suite is only read.** It is not moved, changed or deleted, and it keeps its runs. A later change to
   the suite does not reach the contract.
 - **What cannot be brought is counted** in `summary.skipped`, with the reason. A suite on a registry type, a
-  Catalog item or another project gives no case: a contract checks the schemas of its own project's versions.
+  Library item or another project gives no case: a contract checks the schemas of its own project's versions.
   An XML payload is left out. A payload that is not JSON is brought as text, and a run leaves it **Unchecked**.
 - A payload's notes stay in the suite: a case has none.
 

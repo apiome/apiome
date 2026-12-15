@@ -427,7 +427,7 @@ export function fixSubjectSupport(finding: {
     !finding.projectId ||
     !finding.versionRecordId
   ) {
-    return { supported: false, reason: 'This finding is not on a stored catalog revision.' };
+    return { supported: false, reason: 'This finding is not on a stored API Library revision.' };
   }
   if (!finding.sourceFingerprint) {
     return { supported: false, reason: 'This finding has no stable id to match a fix to.' };

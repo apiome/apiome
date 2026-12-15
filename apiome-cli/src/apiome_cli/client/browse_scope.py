@@ -1,4 +1,4 @@
-"""Resolve browse catalog slugs for published spec export requests."""
+"""Resolve browse API Library slugs for published spec export requests."""
 
 from __future__ import annotations
 

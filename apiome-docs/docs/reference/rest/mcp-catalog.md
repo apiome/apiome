@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `mcp-catalog` · 98 operations
 
@@ -26,7 +26,7 @@ published, public endpoint (or does not exist) renders the neutral ``unknown`` b
 
 Args:
     tenant: The owning tenant's URL slug.
-    slug: The endpoint's tenant-unique catalog slug (the ``.svg`` suffix is part of the route).
+    slug: The endpoint's tenant-unique MCP library slug (the ``.svg`` suffix is part of the route).
     metric: ``grade`` / ``health`` / ``version`` / ``uptime``; unrecognized values normalize
         to ``grade``.
     theme: ``light`` / ``dark`` label variant; unrecognized values normalize to ``light``.
@@ -57,18 +57,18 @@ Operation id: `get_mcp_status_badge_mcp_badge__tenant___slug__svg_get`
 
 ## `GET /mcp/feed/{tenant}` {#get-mcp-catalog-change-feed-mcp-feed-tenant-get}
 
-**Get Mcp Catalog Change Feed**
+**Get Mcp Library Change Feed**
 
-Render a tenant's whole **published catalog** change feed (MCAT-19.4).
+Render a tenant's whole **published MCP library** change feed (MCAT-19.4).
 
-Renders recent changes across every published, public endpoint the tenant owns — a catalog-wide
+Renders recent changes across every published, public endpoint the tenant owns — a library-wide
 activity stream, most recent first — as RSS/Atom/JSON. Private and unpublished endpoints are
-excluded in SQL, so their changes never appear. An unknown or fully-private catalog renders an
+excluded in SQL, so their changes never appear. An unknown or fully-private MCP library renders an
 empty feed with a ``200``. Breaking changes are flagged in every entry.
 
 Args:
     request: The incoming request (used only to build the feed's self/home URLs).
-    tenant: The catalog's tenant slug.
+    tenant: The MCP library's tenant slug.
     format: ``rss`` / ``atom`` / ``json``; anything else is ``400``.
     if_none_match: Standard conditional-request header; a match yields ``304 Not Modified``.
 
@@ -90,7 +90,7 @@ Operation id: `get_mcp_catalog_change_feed_mcp_feed__tenant__get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get mcp catalog change feed. | `application/json` any |
+| 200 | Successful response for get mcp library change feed. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /mcp/feed/{tenant}/{slug}` {#get-mcp-endpoint-change-feed-mcp-feed-tenant-slug-get}
@@ -108,7 +108,7 @@ changes are never disclosed. Breaking changes are flagged in every entry.
 Args:
     request: The incoming request (used only to build the feed's self/home URLs).
     tenant: The owning tenant's URL slug.
-    slug: The endpoint's tenant-unique catalog slug.
+    slug: The endpoint's tenant-unique MCP library slug.
     format: ``rss`` / ``atom`` / ``json``; anything else is ``400``.
     if_none_match: Standard conditional-request header; a match yields ``304 Not Modified``.
 
@@ -138,17 +138,17 @@ Operation id: `get_mcp_endpoint_change_feed_mcp_feed__tenant___slug__get`
 
 **Get Mcp Conformance Rules**
 
-Return the MCP conformance rule catalog and the profiles that select from it.
+Return the MCP conformance rule list and the profiles that select from it.
 
 Every rule cites the MCP specification revision it derives from and a resolvable source
 reference, so any finding can be traced back to a normative statement (CLX-3.1 AC-1).
 
-The catalog is **registry-level** — it describes the engine, not any one endpoint — so it
+The list is **registry-level** — it describes the engine, not any one endpoint — so it
 authenticates with :func:`validate_session_credentials` rather than
 :func:`validate_authentication`. That is not interchangeable: ``validate_authentication``
 takes ``tenant_slug`` as its first parameter, which FastAPI resolves from the *path* on every
 tenant-scoped route. This route has no ``{tenant_slug}`` segment, so it would instead be
-resolved as a **required query parameter** — making the catalog return 422 unless the caller
+resolved as a **required query parameter** — making the list return 422 unless the caller
 invented a slug, and then authenticating against whatever they invented. The same reasoning is
 why ``GET /v1/lint/rules`` uses ``validate_session_credentials``.
 
@@ -158,7 +158,7 @@ Operation id: `get_mcp_conformance_rules_v1_mcp_conformance_rules_get`
 
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
-| `profile` | query | string or null | no | Restrict the catalog to the rules this profile evaluates. |
+| `profile` | query | string or null | no | Restrict the list to the rules this profile evaluates. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -173,7 +173,7 @@ Operation id: `get_mcp_conformance_rules_v1_mcp_conformance_rules_get`
 
 **Get Mcp Surface Lint Rules**
 
-Return the MCP surface-lint rule catalog with CLX-4.3 transparency metadata.
+Return the MCP surface-lint rule list with CLX-4.3 transparency metadata.
 
 Registry-level (describes the engine, not any endpoint). Blocking rules carry
 reference, remediation, false-positive guidance, fixture id, and scan modes.
@@ -198,7 +198,7 @@ Operation id: `get_mcp_surface_lint_rules_v1_mcp_lint_rules_get`
 
 **Get Mcp Trust Posture Rules**
 
-Return the trust-posture rule catalog, the profiles, and the OWASP MCP risk catalog.
+Return the trust-posture rule list, the profiles, and the OWASP MCP risk list.
 
 Every rule declares which evidence lane it reads, which OWASP MCP risk it maps to, and what it
 needs to run at all — so a consumer can see, before running anything, exactly what the scan can
@@ -214,7 +214,7 @@ Operation id: `get_mcp_trust_posture_rules_v1_mcp_trust_posture_rules_get`
 
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
-| `profile` | query | string or null | no | Restrict the catalog to the rules this profile evaluates. |
+| `profile` | query | string or null | no | Restrict the list to the rules this profile evaluates. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -229,14 +229,14 @@ Operation id: `get_mcp_trust_posture_rules_v1_mcp_trust_posture_rules_get`
 
 **Browse Mcp Endpoints**
 
-Private browse: the caller's cataloged endpoints grouped by host (V2-MCP-23.1 / MCAT-9.1).
+Private browse: the caller's imported endpoints grouped by host (V2-MCP-23.1 / MCAT-9.1).
 
-The browse-list half of the private catalog view (the detail half reuses the existing
+The browse-list half of the private MCP library view (the detail half reuses the existing
 endpoint and version-detail reads). Returns every live endpoint the caller's tenant owns,
 bucketed by the host its URL points at, each carrying its current snapshot's capability
 counts (tools/resources/resource templates/prompts), quality score/grade, and
-last-discovered time. Like every catalog route, scoping comes from the token's
-``tenant_id`` — never the URL slug — so a tenant only ever browses its own catalog.
+last-discovered time. Like every MCP library route, scoping comes from the token's
+``tenant_id`` — never the URL slug — so a tenant only ever browses its own MCP library.
 
 Each endpoint carries its manual ``tags``, and the ``category`` / ``tag`` facets (V2-MCP-23.3 /
 MCAT-9.3) narrow the list: the two facets AND together, values within one facet OR, and
@@ -274,11 +274,11 @@ Operation id: `browse_mcp_endpoints_v1_mcp__tenant_slug__browse_get`
 
 Capability directory — paginated index of every live tool/resource/prompt (MCAT-21.4).
 
-A browsable "what can be done" index across the caller's catalog: every capability item from
+A browsable "what can be done" index across the caller's MCP library: every capability item from
 each endpoint's *current* snapshot, with enough owning-server context to link back without a
 second read. ``name`` matches item name or title case-insensitively (substring); ``type``,
 ``endpoint_id``, and the usual host/category/grade/visibility filters compose (ANDed). Like
-every catalog route, scoping comes from the token's ``tenant_id`` — never the URL slug.
+every MCP library route, scoping comes from the token's ``tenant_id`` — never the URL slug.
 
 Pages by ``cursor``: pass the previous page's ``next_cursor`` (with the same ``sort`` and
 ``direction``) until ``has_more`` is false. ``total`` is counted, up to 10,000, only when
@@ -293,11 +293,11 @@ Operation id: `list_mcp_capability_directory_v1_mcp__tenant_slug__capabilities_g
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `name` | query | string or null | no | Case-insensitive substring match on capability name or title. |
 | `type` | query | enum `"tool"`, `"resource"`, `"resource_template"`, `"prompt"` or null | no | Restrict to one capability kind (tool/resource/resource_template/prompt). |
-| `endpoint_id` | query | string or null | no | Restrict to capabilities from one cataloged server. |
+| `endpoint_id` | query | string or null | no | Restrict to capabilities from one imported server. |
 | `host` | query | string or null | no | Filter to endpoints on this host (case-insensitive). |
 | `category` | query | string or null | no | Filter to endpoints in this category (case-insensitive). |
 | `grade` | query | string or null | no | Filter to endpoints whose current snapshot earned this A-F grade. |
-| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own catalog. |
+| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own MCP library. |
 | `sort` | query | enum `"server"`, `"name"`, `"type"` | no | Sort column: server (default), name, or type. |
 | `direction` | query | enum `"asc"`, `"desc"` | no | Sort direction: asc (default) or desc. |
 | `limit` | query | integer | no | Page size. At most 200. |
@@ -320,7 +320,7 @@ Operation id: `list_mcp_capability_directory_v1_mcp__tenant_slug__capabilities_g
 
 Cross-server capability search — keyword + semantic, grouped by owning server (MCAT-21.2).
 
-Answers "which servers offer a capability like X?" across the caller's catalog. **Keyword**
+Answers "which servers offer a capability like X?" across the caller's MCP library. **Keyword**
 matches use the V127 capability-item ``tsvector`` GIN index (``websearch_to_tsquery``). When
 ``APIOME_MCP_SIMILARITY_EMBEDDINGS_ENABLED`` is on and the Ollama embedding service is
 reachable, **semantic** matches also rank stored per-item embeddings (V149) by cosine
@@ -331,7 +331,7 @@ similarity. Each distinct capability appears once with ``match_source`` ``keywor
 cosine_similarity)``; server groups sort by their best item relevance, then letter grade (A
 first, ungraded last), then score, then endpoint name; capabilities within a group sort by
 relevance desc, then ordinal. ``visibility`` and tenant scoping are enforced like the flat
-search route — only the caller's own catalog is searched. An empty or whitespace-only query, or
+search route — only the caller's own MCP library is searched. An empty or whitespace-only query, or
 a query that matches nothing, returns ``groups: []`` (not an error).
 
 Groups are ranked by relevance over at most 200 keyword and 200 semantic matches, so this list
@@ -349,7 +349,7 @@ Operation id: `cross_server_capability_search_v1_mcp__tenant_slug__capabilities_
 | `host` | query | string or null | no | Filter to endpoints on this host (case-insensitive). |
 | `category` | query | string or null | no | Filter to endpoints in this category (case-insensitive). |
 | `grade` | query | string or null | no | Filter to endpoints whose current snapshot earned this A-F grade. |
-| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own catalog. |
+| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own MCP library. |
 | `limit` | query | integer | no | Page size. At most 100. |
 | `offset` | query | integer | no | Rows to skip. Deprecated: page with `cursor` instead. At most 10,000. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
@@ -760,7 +760,7 @@ Operation id: `remove_mcp_collection_member_v1_mcp__tenant_slug__collections__co
 
 **List Mcp Duplicate Report**
 
-Advisory duplicate review list for the caller's catalog (V2-MCP-36.1 / MCAT-22.1).
+Advisory duplicate review list for the caller's MCP library (V2-MCP-36.1 / MCAT-22.1).
 
 Flags endpoints that share a normalized ``endpoint_url``, the same network host (when
 fingerprints do not prove they are distinct), or an identical current ``surface_fingerprint``.
@@ -795,7 +795,7 @@ Operation id: `list_mcp_duplicate_report_v1_mcp__tenant_slug__data_quality_dupli
 
 **List Mcp Freshness Report**
 
-Freshness report for the caller's catalog (V2-MCP-36.2 / MCAT-22.2).
+Freshness report for the caller's MCP library (V2-MCP-36.2 / MCAT-22.2).
 
 Flags endpoints that are overdue for re-discovery, in failure backoff/quarantine, or on a
 failing streak. Each flagged row carries a ``last_known_good_at`` anchor from the current
@@ -829,7 +829,7 @@ Operation id: `list_mcp_freshness_report_v1_mcp__tenant_slug__data_quality_fresh
 
 **Get Mcp Digest Config**
 
-Read the calling tenant's scheduled catalog digest configuration (MCAT-19.5).
+Read the calling tenant's scheduled MCP library digest configuration (MCAT-19.5).
 
 Returns the default disabled configuration when the tenant has never opted in (never a 404).
 
@@ -905,10 +905,10 @@ Request body for put mcp digest config.
 
 Compile and return the tenant's digest for the current window without sending it (MCAT-19.5).
 
-A dry run over real catalog data: the window ends now and spans one effective cadence back (the
+A dry run over real MCP library data: the window ends now and spans one effective cadence back (the
 per-tenant override, or the global default). Nothing is delivered and the anchor is not advanced,
 so an operator can preview exactly what the next scheduled digest would contain. Respects tenant
-scoping — only the caller's own catalog is read.
+scoping — only the caller's own MCP library is read.
 
 Args:
     tenant_slug: The tenant URL slug (validated by the auth dependency; also used as the digest's
@@ -939,7 +939,7 @@ Operation id: `preview_mcp_digest_v1_mcp__tenant_slug__digest_preview_post`
 
 **List Mcp Endpoints**
 
-List the catalog endpoints owned by the caller's tenant, newest first, one page at a time.
+List the MCP library endpoints owned by the caller's tenant, newest first, one page at a time.
 
 At most ``limit`` endpoints (1,000 at most); pass ``next_cursor`` as ``cursor`` until
 ``has_more`` is false (#7196). A malformed cursor is a ``400``.
@@ -967,7 +967,7 @@ Operation id: `list_mcp_endpoints_v1_mcp__tenant_slug__endpoints_get`
 
 **Create Mcp Endpoint**
 
-Register a new MCP endpoint in the tenant's catalog.
+Register a new MCP endpoint in the tenant's MCP library.
 
 The slug is taken from ``body.slug`` when supplied, otherwise derived from the
 name; either way it is uniquified within the tenant by the DB layer. Returns
@@ -1000,7 +1000,7 @@ Request body for create mcp endpoint.
 
 **Get Mcp Endpoint**
 
-Fetch a single catalog endpoint by id; 404 when it is not the tenant's.
+Fetch a single MCP library endpoint by id; 404 when it is not the tenant's.
 
 Operation id: `get_mcp_endpoint_v1_mcp__tenant_slug__endpoints__endpoint_id__get`
 
@@ -1024,7 +1024,7 @@ Operation id: `get_mcp_endpoint_v1_mcp__tenant_slug__endpoints__endpoint_id__get
 
 **Update Mcp Endpoint**
 
-Patch mutable fields on a catalog endpoint; 404 when not the tenant's.
+Patch mutable fields on an MCP library endpoint; 404 when not the tenant's.
 
 Only the fields present in the request body are applied (the slug is not
 patchable). An empty body is a no-op that returns the current record.
@@ -1057,7 +1057,7 @@ Request body for update mcp endpoint.
 
 **Delete Mcp Endpoint**
 
-Retire a catalog endpoint and purge its child data (V2-MCP-17.5 / MCAT-3.5).
+Retire an MCP library endpoint and purge its child data (V2-MCP-17.5 / MCAT-3.5).
 
 The endpoint is soft-deleted (stamped ``deleted_at``, disabled) so it vanishes
 from browse/list/get and is skipped by the discovery sweep, while its slug stays
@@ -1414,7 +1414,7 @@ Operation id: `get_mcp_endpoint_insight_graph_v1_mcp__tenant_slug__endpoints__en
 Return the endpoint's peer percentile & category ranking across four axes (MCAT-18.3).
 
 "Is this a good weather server?" needs a *peer baseline*, not an absolute grade. This ranks the
-endpoint against the other live endpoints in its catalog **category** — the *cohort* — on four
+endpoint against the other live endpoints in its MCP library **category** — the *cohort* — on four
 axes: **grade** (the stored lint score), **safety** (annotation coverage crossed with the
 destructive/auth posture), **documentation** (documentation coverage), and **latency** (p95
 responsiveness). Each axis reuses the same derivation the endpoint's own trust profile shows, so a
@@ -1425,8 +1425,8 @@ A blank/uncategorized endpoint is ranked within the uncategorized cohort. A **si
 category is handled — the sole server is trivially the category leader. Any axis the endpoint has
 not measured (never scored, no tools, never tested) is an explicit *gap*, never a zero, so an
 undiscovered endpoint yields a coherent all-gap profile (a ``200``, never a ``500``). Scoping comes
-from the token's tenant, so the cohort never spans another tenant's catalog; returns ``404`` when
-the endpoint is not the caller's tenant's. A GET stays read-only, recomputed live as the catalog
+from the token's tenant, so the cohort never spans another tenant's MCP library; returns ``404`` when
+the endpoint is not the caller's tenant's. A GET stays read-only, recomputed live as the MCP library
 grows.
 
 Operation id: `get_mcp_endpoint_insight_percentile_v1_mcp__tenant_slug__endpoints__endpoint_id__insight_percentile_get`
@@ -1498,8 +1498,8 @@ and at least one peer carry a backfilled embedding. When embeddings are disabled
 ``semantic`` is empty and the endpoint page falls back to overlap-only (the "gracefully no-ops if
 embeddings are disabled" acceptance criterion). A never-discovered endpoint has no capabilities, so
 both lists are empty (a ``200``, never a ``500``). Scoping comes from the token's tenant, so neighbours
-never span another tenant's catalog; returns ``404`` when the endpoint is not the caller's tenant's. A
-GET stays read-only, recomputed live as the catalog grows.
+never span another tenant's MCP library; returns ``404`` when the endpoint is not the caller's tenant's. A
+GET stays read-only, recomputed live as the MCP library grows.
 
 Operation id: `get_mcp_endpoint_similar_v1_mcp__tenant_slug__endpoints__endpoint_id__insight_similar_get`
 
@@ -1936,7 +1936,7 @@ Request body for start mcp endpoint oauth.
 
 **Publish Mcp Endpoint**
 
-Publish an endpoint to the public catalog after the publish guards pass (MCAT-9.5).
+Publish an endpoint to the public MCP library after the publish guards pass (MCAT-9.5).
 
 Sets ``published=true`` and ``visibility='public'``. Three guards run first, all of them,
 so a refusal lists every reason:
@@ -2277,7 +2277,7 @@ Operation id: `remove_mcp_endpoint_tag_v1_mcp__tenant_slug__endpoints__endpoint_
 
 **Test Mcp Endpoint Capability**
 
-Invoke one cataloged capability against its live MCP server and report the outcome.
+Invoke one imported capability against its live MCP server and report the outcome.
 
 The test-harness surface for the UI/CLI: it names a ``tool``/``resource``/``prompt`` on the
 endpoint's *current* discovered surface, validates the supplied ``arguments`` against the stored
@@ -2340,7 +2340,7 @@ Request body for test mcp endpoint capability.
 
 **Unpublish Mcp Endpoint**
 
-Take an endpoint out of the public catalog (MCAT-9.5).
+Take an endpoint out of the public MCP library (MCAT-9.5).
 
 Reverts to ``published=false`` and ``visibility='private'``, so it leaves the public view at
 once. Idempotent: unpublishing a private endpoint returns it unchanged. No guards run.
@@ -2875,26 +2875,26 @@ Request body for record mcp endpoint view.
 
 ## `GET /v1/mcp/{tenant_slug}/endpoints:export` {#export-mcp-catalog-inventory-v1-mcp-tenant-slug-endpoints-export-get}
 
-**Export Mcp Catalog Inventory**
+**Export Mcp Library Inventory**
 
-Export the tenant's whole MCP catalog as streamed CSV or JSON data (MCAT-19.2).
+Export the tenant's whole MCP library as streamed CSV or JSON data (MCAT-19.2).
 
-Serializes every cataloged endpoint into a flat inventory row — id, name, host, transport,
+Serializes every imported endpoint into a flat inventory row — id, name, host, transport,
 category, visibility, published flag, current grade/score, per-kind capability counts (and their
 total), last discovery status/time, and a derived health label — as **CSV** (RFC-4180 escaped)
-or a **JSON** wrapper whose ``endpoints`` array carries the same fields. The catalog is walked one
-bounded keyset page at a time and the body is streamed, so a large catalog exports without
+or a **JSON** wrapper whose ``endpoints`` array carries the same fields. The MCP library is walked one
+bounded keyset page at a time and the body is streamed, so a large MCP library exports without
 loading every row into memory.
 
-Like every catalog route, scoping comes from the validated token's ``tenant_id`` — never the URL
-slug — so the export only ever contains the caller's own catalog. ``scope=public`` restricts the
+Like every MCP library route, scoping comes from the validated token's ``tenant_id`` — never the URL
+slug — so the export only ever contains the caller's own MCP library. ``scope=public`` restricts the
 export to published endpoints (the published-only variant a public directory would show). Only
 each endpoint's *host* is exported; the stored URL, which may embed a credential, never appears.
 
 Args:
     tenant_slug: Informational; scoping comes from the validated token's tenant.
     format: ``csv`` or ``json`` (``400`` on anything else).
-    scope: ``all`` (full catalog) or ``public`` (published-only); ``400`` on anything else.
+    scope: ``all`` (full MCP library) or ``public`` (published-only); ``400`` on anything else.
     auth_data: The validated caller identity (also what enforces tenant scoping).
 
 Returns:
@@ -2909,7 +2909,7 @@ Operation id: `export_mcp_catalog_inventory_v1_mcp__tenant_slug__endpoints_expor
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `format` | query | string | no | Inventory format: 'csv' or 'json'. |
-| `scope` | query | string | no | 'all' exports the tenant's full catalog; 'public' exports only published endpoints (the public-directory variant). |
+| `scope` | query | string | no | 'all' exports the tenant's full MCP library; 'public' exports only published endpoints (the public-directory variant). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -2917,16 +2917,16 @@ Operation id: `export_mcp_catalog_inventory_v1_mcp__tenant_slug__endpoints_expor
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for export mcp catalog inventory. | `application/json` any |
+| 200 | Successful response for export mcp library inventory. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/mcp/{tenant_slug}/facets` {#faceted-mcp-catalog-search-v1-mcp-tenant-slug-facets-get}
 
-**Faceted Mcp Catalog Search**
+**Faceted Mcp Library Search**
 
-Faceted search over the caller's MCP catalog with live facet counts (V2-MCP-35.1 / MCAT-21.1).
+Faceted search over the caller's MCP library with live facet counts (V2-MCP-35.1 / MCAT-21.1).
 
-The catalog's rich metrics as queryable facets: filter by grade band, transport, category,
+The MCP library's rich metrics as queryable facets: filter by grade band, transport, category,
 safety posture, complexity band, protocol version, discovery health, and manual tag
 (V2-MCP-23.3). Filters **AND across
 facets** and **OR within a facet**; the response carries the matching endpoint page (browse-
@@ -2935,8 +2935,8 @@ same filtered set, so the counts are live. Every bucket label — including the 
 sentinels ``ungraded`` / ``uncategorized`` / ``untagged`` / ``unknown`` — is itself a valid
 filter value.
 
-Like every catalog route, scoping comes from the token's ``tenant_id`` — never the URL slug —
-so the search only ever spans the caller's own catalog, and ``visibility`` narrows the
+Like every MCP library route, scoping comes from the token's ``tenant_id`` — never the URL slug —
+so the search only ever spans the caller's own MCP library, and ``visibility`` narrows the
 caller's *own* private/public endpoints. A filter combination matching nothing returns an
 empty page with zeroed counts, not an error; an invalid facet value is a ``422``.
 
@@ -2959,7 +2959,7 @@ Operation id: `faceted_mcp_catalog_search_v1_mcp__tenant_slug__facets_get`
 | `protocol` | query | array of string or null | no | Protocol-version facet: exact reported versions (e.g. 2025-06-18) and/or 'unknown'. Repeatable. |
 | `health` | query | array of string or null | no | Discovery-health facet: healthy / failing / undiscovered / disabled / quarantined. Repeatable. |
 | `tag` | query | array of string or null | no | Tag facet: manual tags (case-insensitive) and/or 'untagged'. Repeatable. |
-| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own catalog. |
+| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own MCP library. |
 | `limit` | query | integer | no | Page size. At most 200. |
 | `cursor` | query | string or null | no | Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor` header). Omit for the first page. |
 | `offset` | query | integer | no | Rows to skip. Deprecated: page with `cursor` instead. At most 10,000. |
@@ -2970,20 +2970,20 @@ Operation id: `faceted_mcp_catalog_search_v1_mcp__tenant_slug__facets_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for faceted mcp catalog search. | `application/json` [`McpFacetedSearchResponse`](#schema-mcpfacetedsearchresponse) |
+| 200 | Successful response for faceted mcp library search. | `application/json` [`McpFacetedSearchResponse`](#schema-mcpfacetedsearchresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/mcp/{tenant_slug}/insight/catalog` {#get-mcp-catalog-insight-v1-mcp-tenant-slug-insight-catalog-get}
 
-**Get Mcp Catalog Insight**
+**Get Mcp Library Insight**
 
-Return a tenant-wide roll-up of the caller's live MCP catalog (feeds 18.1).
+Return a tenant-wide roll-up of the caller's live MCP library (feeds 18.1).
 
 Aggregates every live endpoint the caller's tenant owns: total / published / discovered counts,
 the per-kind capability ``type_counts`` summed across each endpoint's current surface, the
-average quality score, and the A-F ``grade_distribution``. Like every catalog route, scoping
+average quality score, and the A-F ``grade_distribution``. Like every MCP library route, scoping
 comes from the token's ``tenant_id`` — never the URL slug — so the aggregate only ever spans the
-caller's own catalog (an empty catalog returns zeroes, not a ``404``).
+caller's own MCP library (an empty MCP library returns zeroes, not a ``404``).
 
 The roll-up is kept per tenant for ``MCP_CATALOG_INSIGHT_CACHE_TTL_SECONDS`` (default 30 s)
 on each API instance, so a discovery, publish or delete shows here within that interval
@@ -3003,7 +3003,7 @@ Operation id: `get_mcp_catalog_insight_v1_mcp__tenant_slug__insight_catalog_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get mcp catalog insight. | `application/json` [`McpInsightCatalogResponse`](#schema-mcpinsightcatalogresponse) |
+| 200 | Successful response for get mcp library insight. | `application/json` [`McpInsightCatalogResponse`](#schema-mcpinsightcatalogresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/mcp/{tenant_slug}/oauth/callback` {#complete-mcp-endpoint-oauth-v1-mcp-tenant-slug-oauth-callback-post}
@@ -3047,7 +3047,7 @@ Request body for complete mcp endpoint oauth.
 
 **List Mcp Saved Searches**
 
-List the caller's saved catalog searches (pinned first, then newest).
+List the caller's saved MCP library searches (pinned first, then newest).
 
 One page of at most ``limit`` searches (1,000 at most); pass ``next_cursor`` as ``cursor``
 until ``has_more`` is false (#7196).
@@ -3075,7 +3075,7 @@ Operation id: `list_mcp_saved_searches_v1_mcp__tenant_slug__saved_searches_get`
 
 **Create Mcp Saved Search**
 
-Save the current catalog filter bundle under a name.
+Save the current MCP library filter bundle under a name.
 
 Operation id: `create_mcp_saved_search_v1_mcp__tenant_slug__saved_searches_post`
 
@@ -3210,9 +3210,9 @@ Operation id: `run_mcp_saved_search_v1_mcp__tenant_slug__saved_searches__search_
 
 ## `GET /v1/mcp/{tenant_slug}/search` {#search-mcp-catalog-v1-mcp-tenant-slug-search-get}
 
-**Search Mcp Catalog**
+**Search Mcp Library**
 
-Free-text search over the caller's MCP catalog, relevance-then-score ranked (V2-MCP-23.2 / MCAT-9.2).
+Free-text search over the caller's MCP library, relevance-then-score ranked (V2-MCP-23.2 / MCAT-9.2).
 
 Backed by the V127 capability-item ``tsvector`` GIN index. ``scope`` selects what is searched: a
 single capability kind, every capability kind (the default), or the endpoints themselves
@@ -3221,8 +3221,8 @@ score/grade, visibility) so the result is renderable without a second read. The 
 ``category`` / ``grade`` / ``visibility`` / ``tag`` filters compose (each supplied filter is
 ANDed in).
 
-Like every catalog route, scoping comes from the token's ``tenant_id`` — never the URL slug — so a
-search only ever returns the caller's own catalog (the public-directory variant waits on the
+Like every MCP library route, scoping comes from the token's ``tenant_id`` — never the URL slug — so a
+search only ever returns the caller's own MCP library (the public-directory variant waits on the
 MCAT-1.6 public read view). ``visibility`` therefore narrows the caller's *own* private/public
 endpoints rather than exposing another tenant's. A query that reduces to nothing under full-text
 parsing (e.g. only stop-words) is a valid request that simply returns no hits.
@@ -3246,7 +3246,7 @@ Operation id: `search_mcp_catalog_v1_mcp__tenant_slug__search_get`
 | `host` | query | string or null | no | Filter to endpoints on this host (case-insensitive). |
 | `category` | query | string or null | no | Filter to endpoints in this category (case-insensitive). |
 | `grade` | query | string or null | no | Filter to endpoints whose current snapshot earned this A-F grade. |
-| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own catalog. |
+| `visibility` | query | enum `"public"`, `"private"` or null | no | Filter to 'private' or 'public' endpoints within the caller's own MCP library. |
 | `tag` | query | string or null | no | Filter to endpoints carrying this manual tag (case-insensitive). |
 | `limit` | query | integer | no | Page size. At most 200. |
 | `offset` | query | integer | no | Rows to skip. Deprecated: page with `cursor` instead. At most 10,000. |
@@ -3259,7 +3259,7 @@ Operation id: `search_mcp_catalog_v1_mcp__tenant_slug__search_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for search mcp catalog. | `application/json` [`McpSearchResponse`](#schema-mcpsearchresponse) |
+| 200 | Successful response for search mcp library. | `application/json` [`McpSearchResponse`](#schema-mcpsearchresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/mcp/{tenant_slug}/tags` {#list-mcp-tag-vocabulary-v1-mcp-tenant-slug-tags-get}
@@ -3310,7 +3310,7 @@ Response envelope for GET …/lint/axes (CLX-1.2, #4849).
 
 ### `LintEvidenceResponse` {#schema-lintevidenceresponse}
 
-All lint evidence for one catalog revision or MCP endpoint version (CLX-1.1, #4848).
+All lint evidence for one API Library revision or MCP endpoint version (CLX-1.1, #4848).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -3507,7 +3507,7 @@ Patch body for updating a curated collection.
 
 ### `McpConformanceRulesResponse` {#schema-mcpconformancerulesresponse}
 
-The conformance rule catalog and the profiles that select from it (CLX-3.1, #4855).
+The conformance rule list and the profiles that select from it (CLX-3.1, #4855).
 
 Every rule cites the MCP specification version it derives from and a resolvable source
 reference, so a finding is always traceable to a normative statement rather than an opinion.
@@ -3653,7 +3653,7 @@ Response envelope for a single discovery-job status snapshot.
 
 ### `McpDuplicateReportResponse` {#schema-mcpduplicatereportresponse}
 
-Advisory duplicate review list for the caller's catalog.
+Advisory duplicate review list for the caller's API Library.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -3690,7 +3690,7 @@ patching the endpoint's ``category``.
 
 ### `McpEndpointCreate` {#schema-mcpendpointcreate}
 
-Register an external MCP server in a tenant's catalog (MCAT-3.1).
+Register an external MCP server in a tenant's API Library (MCAT-3.1).
 
 ``name`` and ``endpoint_url`` are required; ``transport`` defaults to
 ``streamable_http`` (the most common HTTP transport). ``slug`` is optional —
@@ -3711,7 +3711,7 @@ this model.
 
 ### `McpEndpointDeleteResponse` {#schema-mcpendpointdeleteresponse}
 
-Outcome of soft-deleting a catalog endpoint (V2-MCP-17.5 / MCAT-3.5).
+Outcome of soft-deleting an API Library endpoint (V2-MCP-17.5 / MCAT-3.5).
 
 The endpoint row is retired with a ``deleted_at`` stamp (so it disappears
 from browse but keeps its slug reserved), while its child data is purged:
@@ -3821,7 +3821,7 @@ Patch body for updating a cataloger note.
 
 ### `McpEndpointPublishResponse` {#schema-mcpendpointpublishresponse}
 
-Result of publishing an endpoint to the public catalog, or unpublishing it (#3695).
+Result of publishing an endpoint to the public API Library, or unpublishing it (#3695).
 
 On publish every guard passed; ``guards`` lists their verdicts. On unpublish ``guards`` is
 empty. ``endpoint`` is the updated, credential-redacted record.
@@ -3863,7 +3863,7 @@ An endpoint's manual tags after a read or write, alphabetical (MCAT-9.3).
 
 ### `McpEndpointTestRequest` {#schema-mcpendpointtestrequest}
 
-Invoke one cataloged capability against its live MCP server and report the result.
+Invoke one imported capability against its live MCP server and report the result.
 
 Names the capability to exercise on the endpoint's *current* discovered surface and the
 arguments to call it with. ``item_type`` selects the invocation method
@@ -3920,7 +3920,7 @@ endpoint's stored credential (``False``); the secret itself is never included ei
 
 ### `McpEndpointUpdate` {#schema-mcpendpointupdate}
 
-Patch mutable fields on a catalog endpoint (MCAT-3.1).
+Patch mutable fields on an API Library endpoint (MCAT-3.1).
 
 Every field is optional; only the keys present in the request body are
 applied. ``slug`` is intentionally not patchable here — it is derived on
@@ -3999,7 +3999,7 @@ Response for a recorded view: the advanced seen-marker (V2-MCP-30.5 / MCAT-16.5)
 
 ### `McpFacetedSearchResponse` {#schema-mcpfacetedsearchresponse}
 
-Response envelope of the faceted catalog search (MCAT-21.1).
+Response envelope of the faceted API Library search (MCAT-21.1).
 
 ``endpoints`` is the requested page of matches (browse-shaped rows, each carrying its facet
 fields), ``count`` its length, and ``total`` the full match count across pages. ``facets``
@@ -4021,7 +4021,7 @@ zero total, empty buckets — never an error.
 
 ### `McpFreshnessReportResponse` {#schema-mcpfreshnessreportresponse}
 
-Freshness report over the caller's catalog — only non-fresh endpoints are listed.
+Freshness report over the caller's API Library — only non-fresh endpoints are listed.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -4033,17 +4033,17 @@ Freshness report over the caller's catalog — only non-fresh endpoints are list
 
 ### `McpInsightCatalogResponse` {#schema-mcpinsightcatalogresponse}
 
-Response envelope for the tenant-wide catalog insight roll-up (feeds 18.1).
+Response envelope for the tenant-wide API Library insight roll-up (feeds 18.1).
 
 Spans every live endpoint the caller's tenant owns: how many there are, how many are published
 / discovered, the per-kind capability ``type_counts`` summed across every endpoint's current
 surface, the ``average_score`` over scored current versions, and the A-F ``grade_distribution``.
 
-The composition breakdowns power the catalog analytics dashboard's tiles: ``category_distribution``
+The composition breakdowns power the API Library analytics dashboard's tiles: ``category_distribution``
 / ``transport_distribution`` / ``protocol_version_distribution`` / ``discovery_health`` (labelled
 buckets, busiest first), ``tool_count_distribution`` (a fixed-bucket histogram of per-endpoint tool
 counts), ``change_leaders`` (the most-churned endpoints), and ``top_capabilities`` (the most widely
-exposed capability names). All default to empty, so an empty catalog yields an all-empty — never a
+exposed capability names). All default to empty, so an empty API Library yields an all-empty — never a
 500 — body.
 
 | Property | Type | Required | Description |
@@ -4098,7 +4098,7 @@ concrete-signal edges) for that surface.
 
 Response envelope for an endpoint's peer percentile & category ranking (MCAT-18.3).
 
-Ranks the endpoint against the other live endpoints in its catalog ``category`` on four axes
+Ranks the endpoint against the other live endpoints in its API Library ``category`` on four axes
 (grade, safety, documentation, latency), so the UI can render "top 10% for documentation"-style
 badges — a *peer baseline*, not an absolute grade. A single-member category yields a coherent
 profile (the sole server is the category leader), and any axis the server has not measured is an
@@ -4170,7 +4170,7 @@ documentation) were read from, or ``None`` when the endpoint has never been disc
 
 Server-computed lint score + itemized findings for one MCP version snapshot (#3686).
 
-The MCP catalog analogue of :class:`LintReportResponse`: the deterministic 0-100 ``score``,
+The MCP library analogue of :class:`LintReportResponse`: the deterministic 0-100 ``score``,
 its A-F ``grade``, the per-rule/per-severity tallies, the stable ``report_fingerprint``, and
 every itemized finding for a discovery snapshot's normalized surface. ``source`` records
 whether the report was served from the persisted ``mcp_version_scores`` row (``stored``) or
@@ -4263,7 +4263,7 @@ describes them (client id, scope, expiry, whether they can be refreshed).
 
 ### `McpPostureRulesResponse` {#schema-mcpposturerulesresponse}
 
-The trust-posture rule catalog, profiles, and OWASP risk catalog (CLX-3.2, #4856).
+The trust-posture rule list, profiles, and OWASP risk list (CLX-3.2, #4856).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -4298,7 +4298,7 @@ Envelope for listing saved searches.
 
 ### `McpSavedSearchOut` {#schema-mcpsavedsearchout}
 
-One saved catalog search owned by the caller.
+One saved API Library search owned by the caller.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -4362,7 +4362,7 @@ The dependency inventory of a source artifact — coordinates only (CLX-3.2, #48
 
 ### `McpSearchResponse` {#schema-mcpsearchresponse}
 
-Response envelope for a catalog search — ranked hits plus the echoed query/scope (MCAT-9.2).
+Response envelope for an API Library search — ranked hits plus the echoed query/scope (MCAT-9.2).
 
 A federated search (``include_registry=true``, V2-MCP-26.4) also carries the MCP registry's
 matches: ``registry_hits`` blends after the local ``hits`` (local first), ``registry_duplicates``
@@ -4465,7 +4465,7 @@ error.
 Response envelope for an endpoint's "similar servers" discovery (MCAT-18.4).
 
 Surfaces "servers like this one" from two independent signals, each ranked against the caller's own
-live catalog: ``overlap`` — always present — ranks peers by capability-name Jaccard overlap;
+live API Library: ``overlap`` — always present — ranks peers by capability-name Jaccard overlap;
 ``semantic`` ranks peers by cosine nearest-neighbour over a capability embedding, and is only
 populated when ``embeddings_enabled`` is true (the flag is on and both this endpoint and at least one
 peer have a backfilled embedding). When embeddings are disabled or unbackfilled, ``embeddings_enabled``
@@ -4516,12 +4516,12 @@ A single linked source association (CLX-3.2, #4856).
 
 ### `McpSurfaceLintRulesResponse` {#schema-mcpsurfacelintrulesresponse}
 
-MCP surface-lint rule catalog (CLX-4.3, #4861).
+MCP surface-lint rule list (CLX-4.3, #4861).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `success` | boolean | no | Success. |
-| `transparencyRevision` | string | yes | Revision of the blocking-rule transparency catalog. |
+| `transparencyRevision` | string | yes | Revision of the blocking-rule transparency API Library. |
 | `docsPage` | string | yes | Repository-relative docs page for MCP surface lint rules. |
 | `rules` | array of `McpSurfaceLintRuleOut` | yes | Rules. |
 | `count` | integer | yes | Number of count. |

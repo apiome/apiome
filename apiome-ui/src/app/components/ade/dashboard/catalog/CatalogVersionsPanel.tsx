@@ -328,7 +328,7 @@ export function CatalogVersionsPanel({
             Versions
           </h2>
           <p className="mt-1 text-xs text-fg-muted">
-            Tick any two revisions to compare them inline. Catalog items share the versions table with
+            Tick any two revisions to compare them inline. Library items share the versions table with
             Projects.
           </p>
         </div>
@@ -365,7 +365,7 @@ export function CatalogVersionsPanel({
           data-testid="catalog-versions-empty"
           className="mt-6 text-sm text-fg-muted"
         >
-          No revisions yet — this catalog item has a single, unversioned import.
+          No revisions yet — this library item has a single, unversioned import.
         </p>
       ) : (
         <>

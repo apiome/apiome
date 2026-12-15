@@ -94,7 +94,7 @@ class DtdImportSource(ImportSource, register=True):
     label = "DTD"
     description = (
         "Import an XML DTD — a `.dtd` external subset, a modular set, or the internal "
-        "subset carried inside an instance document — as a schemas-only catalog source."
+        "subset carried inside an instance document — as a schemas-only API Library source."
     )
     icon = "file-code"
     paradigm = ApiParadigm.DATA_SCHEMA

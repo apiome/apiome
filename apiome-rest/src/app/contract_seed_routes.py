@@ -612,7 +612,7 @@ def _run(
         "`verification_evidence:view`. No body.\n"
         "- **`suite`** — a Test bench suite, named by `suite`: one **schema case** per payload, with its name and "
         "expectation (`valid` for the class `valid`, else `invalid`). `schema` names the schema when the suite names "
-        "none the version has. The suite is not changed. A suite on a registry type, a Catalog item or another project "
+        "none the version has. The suite is not changed. A suite on a registry type, a Library item or another project "
         "gives no candidate and is counted in `summary.skipped`, as are XML payloads. Also needs `types:view`. "
         "No body.\n\n"
         "`capture` with `workflow` (a `workflowId`) proposes one **trace case** too: the session's calls, in the "

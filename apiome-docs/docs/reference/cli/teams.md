@@ -1,6 +1,6 @@
 ---
 title: "apiome teams"
-description: "Teams: who owns catalog entities and is notified about their findings."
+description: "Teams: who owns API Library entities and is notified about their findings."
 sidebar_position: 41
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,7 +12,7 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome teams {#teams}
 
-Teams: who owns catalog entities and is notified about their findings.
+Teams: who owns API Library entities and is notified about their findings.
 
 ```text
 apiome teams [OPTIONS] COMMAND [ARGS]...

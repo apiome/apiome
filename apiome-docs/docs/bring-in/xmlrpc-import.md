@@ -1,6 +1,6 @@
 ---
 title: "Import XML-RPC method descriptions"
-description: "Catalog XML-RPC method calls, responses and faults, with lint and diff rules."
+description: "Import XML-RPC method calls, responses and faults, with lint and diff rules."
 sidebar_position: 23.2
 tags: [import, xmlrpc, xml-rpc, rpc, legacy, lint, migrate]
 ---
@@ -17,8 +17,8 @@ XML-RPC is a **beta** format: it works, but its round-trip fidelity is not teste
 a long tail of in-house services: a `<methodCall>` names a method and carries positional, typed
 `<params>`; a `<methodResponse>` carries one value or a `<fault>`. There is no schema language,
 so the description of a method is a call and its reply. The **XML-RPC** importer (`xmlrpc`) reads
-such a document into the [Catalog](./catalog.mdx) so the method can be searched, versioned,
-diffed and linted like any other catalog item, and records how it would be rewritten as JSON-RPC.
+such a document into the [API Library](./api-library.mdx) so the method can be searched, versioned,
+diffed and linted like any other library item, and records how it would be rewritten as JSON-RPC.
 
 ## What you can import
 
@@ -45,12 +45,12 @@ Every XML-RPC value is read — `int` / `i4` / `i8`, `boolean`, `double`, `strin
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the document — try
    `apiome-ui/examples/xml-rpc/01-method-call.xml` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: XML-RPC** (`xmlrpc`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `xmlrpc`; see

@@ -97,7 +97,7 @@ export default function ConnectorsClient() {
       <PageHeader
         breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'API Sources' }]}
         title="API Sources"
-        description="Gateways and registries whose APIs sync into the catalog."
+        description="Gateways and registries whose APIs sync into the API Library."
         actions={addButton}
       />
       <PageBody>
@@ -126,7 +126,7 @@ export default function ConnectorsClient() {
             variant="compact"
             surface={false}
             title="Connect your first gateway"
-            description="Kong, AWS API Gateway, Azure API Management and Apigee APIs sync into the catalog."
+            description="Kong, AWS API Gateway, Azure API Management and Apigee sync into the API Library."
             action={addButton}
           />
         ) : (

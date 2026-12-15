@@ -5,7 +5,7 @@ sidebar_position: 5
 tags: [lint, quality]
 ---
 
-Apiome rolls catalog and MCP lint evidence into a multi-axis evaluation. The algorithm
+Apiome rolls API Library and MCP lint evidence into a multi-axis evaluation. The algorithm
 identity shown in the UI is:
 
 | Field | Value |
@@ -70,7 +70,7 @@ it cannot drift from what the server does.
 
 #### Published rule weights
 
-| Rule | Weight | OWASP API | In the catalog |
+| Rule | Weight | OWASP API | In the list |
 |---|---|---|---|
 | `a2a.apikey-in-query` | 1.0 | — | yes |
 | `a2a.insecure-endpoint` | 1.0 | — | yes |
@@ -89,7 +89,7 @@ Every other `security` rule weighs 1.0.
 
 Reference: https://owasp.org/API-Security/editions/2023/en/0x11-t10/
 
-| Id | Category | Rules in the catalog |
+| Id | Category | Rules in the list |
 |---|---|---|
 | API1 | [Broken object level authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) | 0 |
 | API2 | [Broken authentication](https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/) | 0 |
@@ -132,7 +132,7 @@ returns `securityScore` / `securityGrade` beside `score` / `grade`, and the vers
 exactly as `qualityScore` is read from the record — a project with 50 revisions issues zero
 lint requests to render them. `GET /v1/lint/rules` publishes `weight` and `owasp` per rule,
 and `GET /v1/lint/workspace/summary` splits every axis's assessed count by subject type, so
-the posture workspace can say how many catalog subjects carry an assessed security axis. The
+the posture workspace can say how many API Library subjects carry an assessed security axis. The
 security axis of an MCP server is unchanged: its surface-lint security rules score it under
 the plain formula, without weights or OWASP API sub-scores.
 

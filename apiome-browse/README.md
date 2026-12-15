@@ -118,7 +118,7 @@ apiome-browse/
 │   ├── db/
 │   │   ├── db.ts           # Database connection pool
 │   │   ├── helper.ts       # Database query functions
-│   │   └── search.ts       # Runs the catalog search statement
+│   │   └── search.ts       # Runs the API Library search statement
 │   └── search/             # Query language, URL state, SQL builder, anchors, highlighting (pure, tested)
 ├── src/
 │   └── app/
@@ -198,7 +198,7 @@ Compare two versions side-by-side or in unified diff mode:
   **Show all versions** loads the rest from `GET /api/search/hit-versions`
 - Scope and caps (DBP-1.27): `org:` / `project:` are resolved inside the statement's scope, which
   starts from `apiome.browse_public_projects`; each kind is capped at 1,000 hits on its own; only
-  the kinds a page lists produce rows, and the MCP catalog is searched on its own tab only
+  the kinds a page lists produce rows, and the MCP library is searched on its own tab only
 
 ### Card facts (BDX-2.2)
 
@@ -239,7 +239,7 @@ The `load*` functions are in `lib/db/routeLoaders.ts`. The numbers are in
 when a route runs the same statement twice. A page and its `generateMetadata` share a loader through
 React's `cache()`.
 
-The catalog-wide reads use `apiome.browse_public_projects` (migration V431): one row per public
+The library-wide reads use `apiome.browse_public_projects` (migration V431): one row per public
 project, kept current by the database when a version is published, unpublished, changed or
 deleted.
 

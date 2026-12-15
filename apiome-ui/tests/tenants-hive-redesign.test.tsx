@@ -1093,8 +1093,8 @@ describe('the docs fixtures', () => {
 
   const DOCS_PRESETS = {
     presets: [
-      { id: 'catalog_only', label: 'Catalog only', toolsets: ['health', 'catalog'] },
-      { id: 'search_catalog', label: 'Search + catalog', toolsets: ['health', 'catalog', 'search'] },
+      { id: 'catalog_only', label: 'API Library only', toolsets: ['health', 'catalog'] },
+      { id: 'search_catalog', label: 'Search + API Library', toolsets: ['health', 'catalog', 'search'] },
       { id: 'full_read', label: 'Full read', toolsets: ['health', 'catalog', 'search', 'document', 'structure'] },
     ],
   };

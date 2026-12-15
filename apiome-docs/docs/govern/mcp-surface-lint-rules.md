@@ -8,7 +8,7 @@ tags: [mcp, governance, reference]
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_lint_rule_docs.py -->
 
-Catalog for :mod:`app.mcp_lint`. Blocking rules include CLX-4.3 transparency fields. Fetch via `GET /v1/mcp/lint/rules`.
+Rule list for :mod:`app.mcp_lint`. Blocking rules include CLX-4.3 transparency fields. Fetch via `GET /v1/mcp/lint/rules`.
 
 ### `annotation.read-only-contradicts-destructive` {#annotation-read-only-contradicts-destructive}
 

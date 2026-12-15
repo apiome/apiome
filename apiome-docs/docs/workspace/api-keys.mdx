@@ -56,7 +56,7 @@ A key carries one of eleven presets, chosen when it is created:
 | --- | --- | --- |
 | **Full access** (the default) | `*` | All REST operations for this tenant |
 | **CI: classified diff** | `diff:read` | `POST /v1/diff/…/classified` only — recommended for contract gates |
-| **CI: lint** | `lint:read` | `GET …/lint` and `…/lint/gate` only (catalog and MCP) |
+| **CI: lint** | `lint:read` | `GET …/lint` and `…/lint/gate` only (API Library and MCP) |
 | **CI: diff + lint** | `diff:read` `lint:read` | Both CI read scopes; still no write access |
 | **Usage source** | `usage:ingest` | `POST /v1/tenants/{tenant}/usage/ingest`, the SDK beacon and the HAR-source lookup only — for a traffic source feeding the [usage index](../govern/runtime-usage.mdx) |
 | **Schema registry: read** | `registry:read` | Reads of the [schema registry](/reference/rest/schema-registry) at `/registry/schema/{tenant}` only — for Kafka consumers and deserializers |
@@ -288,7 +288,7 @@ the tools you tick, with their own expiry, revocation and usage charts — see [
 access](../bring-in/agent-access.mdx).
 
 To give the agents behind those keys a name, an owner and a page — and make each a consumer of the
-APIs its keys can call — register them in the catalog: see [Agents and models](../bring-in/agents-and-models.mdx).
+APIs its keys can call — register them in the API Library: see [Agents and models](../bring-in/agents-and-models.mdx).
 
 ## With the API
 

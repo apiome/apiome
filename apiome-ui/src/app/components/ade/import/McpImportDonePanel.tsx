@@ -51,11 +51,11 @@ export function McpImportDonePanel({
     <EmptyState
       tone={succeeded ? 'honey' : 'danger'}
       icon={succeeded ? <CheckCircle2 /> : <AlertTriangle />}
-      title={succeeded ? `${endpointName} cataloged` : `${endpointName} added`}
+      title={succeeded ? `${endpointName} imported` : `${endpointName} added`}
       description={
         succeeded
-          ? 'Discovery committed catalog version 1. Its tools, resources, and prompts are now available under MCP Servers.'
-          : 'Discovery did not complete, so this server has no cataloged capabilities yet. Fix its connection or credentials, then re-run discovery from its page.'
+          ? 'Discovery committed MCP library version 1. Its tools, resources, and prompts are now available under MCP Servers.'
+          : 'Discovery did not complete, so this server has no listed capabilities yet. Fix its connection or credentials, then re-run discovery from its page.'
       }
       action={
         endpointId ? (

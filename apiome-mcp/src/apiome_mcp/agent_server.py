@@ -2,7 +2,7 @@
 
 ``apiome-mcp serve --transport http`` serves two MCP apps from one process:
 
-* ``/mcp`` — the catalog server (:mod:`apiome_mcp.server`, MTG): discover and read published specs;
+* ``/mcp`` — the API Library server (:mod:`apiome_mcp.server`, MTG): discover and read published specs;
 * ``/agent/mcp`` — this agent runtime (AGX): an agent key's toolset as callable MCP tools.
 
 The two never share a ``tools/list`` (``docs/AGX_COORDINATION.md``). This app carries, in run order,
@@ -99,7 +99,7 @@ async def agent_lifespan(server: Any) -> Any:
 
     The pool is the ``agent`` pool (``agent_database_pool_*`` sizes, DBP-1.21). Invocation and
     credential-use rows go through a batched audit writer that is flushed before the pool closes.
-    The catalog server's lifespan runs the AGX-3.3 usage sweep; this one does not, so a process
+    The API Library server's lifespan runs the AGX-3.3 usage sweep; this one does not, so a process
     serving both runs one sweep.
     """
     settings = get_settings()

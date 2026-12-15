@@ -1,15 +1,15 @@
 ---
 title: API Sources
-description: Register API gateways and registries whose APIs sync into the catalog.
+description: Register API gateways and registries whose APIs sync into the API Library.
 sidebar_position: 1.5
-tags: [connectors, catalog, import, refresh]
+tags: [connectors, api-library, import, refresh]
 ---
 
 <Route path="/ade/dashboard/api-sources" />
 
 An **API source** points Apiome at somewhere your APIs already live — an API gateway, a schema
-registry, a URL — and keeps the [Catalog](./catalog.mdx) in step with it. Each API the API source
-finds becomes a catalog item, and each new revision of that API becomes a new revision of the item.
+registry, a URL — and keeps the [API Library](./api-library.mdx) in step with it. Each API the API source
+finds becomes a library item, and each new revision of that API becomes a new revision of the item.
 
 API Sources used to be called **Connectors**. Old links to the Connectors pages open the matching API
 Sources page, and `apiome connectors` still runs as a deprecated alias of `apiome api-sources`.
@@ -22,7 +22,7 @@ one quota, one audit trail. **Go to Bring in → API Sources** to see them.
 The list shows each API source's **kind**, **Health** (**active**, **failing** or **paused**), **Last
 run** and **Schedule**. Switch between **List** and **Grid**. **Sync now** runs one sync and reports
 what it imported. **Govern → [Shadow APIs](../govern/shadow-apis.mdx)** shows what your API sources
-found that the catalog does not describe.
+found that the API Library does not describe.
 
 :::note
 Each kind needs a source before it can sync. The two [Kong](#kong) kinds, [AWS API Gateway](#aws-api-gateway),
@@ -40,10 +40,10 @@ deployment cannot sync yet is shown as **Not available on this deployment** when
 | `aws-apigateway` | Amazon API Gateway, by region and account |
 | `azure-apim` | Azure API Management, by resource group |
 | `apigee` | Apigee, by organization and environment |
-| `url` | A specification published at a URL, or — with no base URL — every catalog item imported from a URL. See [Specification URL](#specification-url) |
+| `url` | A specification published at a URL, or — with no base URL — every library item imported from a URL. See [Specification URL](#specification-url) |
 | `schema-registry` | A Confluent, Karapace or Apicurio schema registry. Its subjects become [schema subjects](../ship/schema-registry.mdx) with their version history |
-| `mcp-registry` | An MCP registry: the official registry, Azure API Center, a Kong registry or another Apiome workspace. Its servers become MCP servers, not catalog items |
-| `registry` | A registry of artifacts, crawled by protocol: an A2A agent registry, a CNCF xRegistry, or a FHIR server's `/metadata`. Every artifact becomes its own catalog item. See [Registry crawl](#registry-crawl) |
+| `mcp-registry` | An MCP registry: the official registry, Azure API Center, a Kong registry or another Apiome workspace. Its servers become MCP servers, not library items |
+| `registry` | A registry of artifacts, crawled by protocol: an A2A agent registry, a CNCF xRegistry, or a FHIR server's `/metadata`. Every artifact becomes its own library item. See [Registry crawl](#registry-crawl) |
 
 An API source has a **name**, an optional **base URL** (the control-plane or admin address), a
 **scope** (the kind's coordinates: control-plane ids, region and account, resource group, org and
@@ -83,10 +83,10 @@ dry run), **Edit** to change, sync or set credentials, and **Delete** to remove 
 The header shows the API source's health, its last run and whether a credential is stored. **Sync
 now** runs a sync; the tabs below fill in as soon as it finishes, without a reload.
 
-<Screenshot id="api-source-detail" alt="An API source's Items tab: two APIs, one imported with an Open in the catalog link, one discovered and not imported yet" />
+<Screenshot id="api-source-detail" alt="An API source's Items tab: two APIs, one imported with an Open in the API Library link, one discovered and not imported yet" />
 
 - **Items** lists every API the API source has seen, with its environment, revision and
-  [status](#what-a-sync-does). **Open in the catalog** opens the catalog item an imported API became.
+  [status](#what-a-sync-does). **Open in the API Library** opens the library item an imported API became.
 - **Environments** lists one [gateway config](#environments-gateway-configs) per environment the
   API source's syncs found, with how many APIs it serves and its auth and rate limits.
 - **Runs** lists this API source's runs, newest first, with their outcome, for example *Imported 2 of
@@ -96,7 +96,7 @@ now** runs a sync; the tabs below fill in as soon as it finishes, without a relo
 
 - **Settings** changes the name, base URL, scope, refresh and conflict policy, replaces the
   credential, pauses or resumes scheduled syncs, and deletes the API source. Deleting stops its
-  syncs and destroys its credential; the catalog items it imported stay.
+  syncs and destroys its credential; the library items it imported stay.
 
 The same runs table, unfiltered, is at the bottom of **Bring in → Repositories** as **Recent runs**.
 Git refreshes and API source runs are listed together, newest first, each with a **Git** or
@@ -182,7 +182,7 @@ Each sync is a **run**:
    hosts, base path, remote revision and, for gateways, its **`deployment`** details.
 3. It **skips what has not changed.** An API whose remote revision or update time is not newer than
    the last import is not fetched.
-4. It **fetches and imports the rest** into the catalog. The document always becomes a **catalog
+4. It **fetches and imports the rest** into the API Library. The document always becomes a **library
    item**, even when it is OpenAPI. To make it a Project, [convert it](./convert-to-openapi.md).
 5. It **writes a change report** whenever it adds a revision to an item that already had one, so
    you can see which paths and operations changed between the two revisions.
@@ -193,7 +193,7 @@ attached to any service, are listed as **findings** in the run's `summary.findin
 | Item status | Meaning |
 | --- | --- |
 | **discovered** | Seen in the inventory, not imported yet (or, like a non-current Azure API revision, not imported by design). An MCP registry server Apiome cannot reach, or a schema registry subject Apiome cannot mirror, stays here with its `discoveredReason` |
-| **imported** | Imported; `catalogItemId` is its catalog item (`mcpEndpointId`, its MCP server, for an MCP registry) |
+| **imported** | Imported; `catalogItemId` is its library item (`mcpEndpointId`, its MCP server, for an MCP registry) |
 | **ignored** | Never fetched. Ignored from [Shadow APIs](../govern/shadow-apis.mdx), with a reason |
 | **missing** | No longer in the inventory |
 
@@ -203,19 +203,19 @@ attached to any service, are listed as **findings** in the run's `summary.findin
 
 Every sync turns each environment the API source reports — a Kong control plane, an AWS stage, an
 Azure APIM instance, an Apigee environment — into a **gateway config**: an entity of its own in the
-[catalog](./catalog.mdx#kinds) and the [dependency graph](../govern/dependency-graph.mdx). **Open an
+[API Library](./api-library.mdx#kinds) and the [dependency graph](../govern/dependency-graph.mdx). **Open an
 API source**, **click “Environments”** and **click an environment** to see its page.
 
 <Screenshot id="gateway-config-entity" alt="A Kong environment's page: two APIs served with Push back buttons, the auth and rate-limit posture, the declared loss notice and the owner team" />
 
-- **APIs served** — every API the last sync saw in the environment, its route, and the catalog item
+- **APIs served** — every API the last sync saw in the environment, its route, and the library item
   or Project it was imported as (**Not imported** when it was only discovered).
 - **Posture** — the **Auth** schemes and the plugin or policy that enforces each, the **Rate limits**
   and the **Other policies** (CORS, transforms, …), read from the imported configuration. Only names
   and schemes are kept: credentials are redacted at import, and the page says how many were.
 - **Declared loss** — *Gateway configs carry no request/response schemas*: a gateway configuration
   says where a request goes, not what it carries, so its APIs are operations only. Supply schemas and
-  [convert](./convert-to-openapi.md) the catalog item to promote it.
+  [convert](./convert-to-openapi.md) the library item to promote it.
 - **Owner** — the [owner team](../workspace/teams.mdx); **choose a team** and **click “Assign owner”**.
 - **Graph** — the APIs `deployed_on` this environment.
 
@@ -223,9 +223,9 @@ An environment the API source no longer reports disappears on the next sync. A g
 `deployed_on` edges come from its APIs, so the [blast radius](../govern/dependency-graph.mdx) and the
 graph show where each API runs.
 
-### Push a catalog item back to the gateway
+### Push a library item back to the gateway
 
-**Click “Push back”** on an imported API to export the governed catalog item back to the gateway's
+**Click “Push back”** on an imported API to export the governed library item back to the gateway's
 own format. The export opens on that format's **fidelity report** — what is preserved, approximated
 and dropped — before anything is exported; acknowledge a lossy conversion to continue.
 
@@ -249,10 +249,10 @@ with `POST /v1/export/{tenant}/preview`.
 ## What never changes on a refresh
 
 - **Nothing is deleted.** An API that disappears from the inventory becomes **missing**. Its
-  catalog item, and every revision of it, stays in the catalog.
+  library item, and every revision of it, stays in the API Library.
 - **Ignored APIs stay ignored**, even when they leave and come back.
-- **A converted item is not written to.** Once a catalog item has been converted, the next sync
-  creates a new catalog item instead of changing the old one.
+- **A converted item is not written to.** Once a library item has been converted, the next sync
+  creates a new library item instead of changing the old one.
 
 ## Runs and failures
 
@@ -278,7 +278,7 @@ stop with every other refresh when `APIOME_REFRESH_ENABLED` is off.
 ## Kong
 
 The two Kong kinds read your gateway configuration live, so you do not need to keep a `kong.yaml`
-in a repository. Each **Kong service** becomes one catalog item. Its document is the service with
+in a repository. Each **Kong service** becomes one library item. Its document is the service with
 its routes and plugins, written as the [Kong declarative file](./supported-formats.md)
 it is equivalent to, so a synced service imports exactly like that file would.
 
@@ -324,7 +324,7 @@ listens inside your network, an operator has to allow its range (see
   workspace), the service's tags and **enabled** flag, and the protocols, hosts and paths its routes
   declare.
 - **Suggested owners.** A service tag of the form `owner:<team-slug>`, such as `owner:payments`,
-  makes that team a [suggested owner](../workspace/teams.mdx#ownership) of the catalog item (it is
+  makes that team a [suggested owner](../workspace/teams.mdx#ownership) of the library item (it is
   also kept under `deployment.suggestedOwners`). A suggestion never makes the team the owner until
   someone confirms it. A tag naming a team that does not exist is a finding, *unknown team `x` in
   tag*; a malformed owner tag is a finding too.
@@ -332,7 +332,7 @@ listens inside your network, an operator has to allow its range (see
   *inferred*. Every other plugin, such as `rate-limiting` or a custom plugin, is listed in the
   item's coverage ledger as **partially mapped**. Its configuration stays in the item's captured
   source, so nothing is dropped. Plugin settings that hold secrets are redacted before import.
-- **Findings.** A route that is not attached to a service has no catalog item to land in, so it is
+- **Findings.** A route that is not attached to a service has no library item to land in, so it is
   reported as a `route-without-service` finding. Consumers and consumer-scoped plugins configure
   callers, not the API, and are counted as findings but never imported.
 
@@ -344,7 +344,7 @@ the other items alone. If the token is revoked, the run fails with `errorClass: 
 ## AWS API Gateway
 
 The `aws-apigateway` kind reads the REST and HTTP APIs in one AWS account. **Each deployed stage
-becomes one catalog item.** Its definition is the stage's export with its API Gateway extensions,
+becomes one library item.** Its definition is the stage's export with its API Gateway extensions,
 imported exactly as an [exported file](./aws-api-gateway-import.md) would be.
 
 Apiome never stores AWS keys. You create a read-only role in your account, and Apiome assumes it for
@@ -436,7 +436,7 @@ change the scope.
 - **Deployment details.** Each item's **`deployment`** records the region, account, API id and type
   (`rest` or `http`), stage, `deploymentId`, invoke URL and the API's tags.
 - **Suggested owners.** An API tagged `apiome:owner` with a team slug, such as `payments`, gets that
-  team as a [suggested owner](../workspace/teams.mdx#ownership) of its catalog item; a team that
+  team as a [suggested owner](../workspace/teams.mdx#ownership) of its library item; a team that
   does not exist is an *unknown team* finding. A suggestion never makes the team the owner until
   someone confirms it. A malformed value is a finding.
 - **Findings.** A region with no APIs is a successful run with no candidates and a `region-empty`
@@ -449,7 +449,7 @@ change the scope.
 ## Azure API Management
 
 The `azure-apim` kind reads the APIs in one Azure API Management (APIM) instance through Azure
-Resource Manager. **The current revision of each API becomes one catalog item.** Each item holds the
+Resource Manager. **The current revision of each API becomes one library item.** Each item holds the
 API's OpenAPI definition **and its policies**, the API's and each operation's, imported exactly as an
 [archive of the same files](./azure-api-management-import.md) would be. JWT validation, rate limits,
 backends and the other policies are recorded on each operation.
@@ -519,7 +519,7 @@ access to the instance.
 - **Other revisions are recorded, not imported.** A non-current revision appears in the inventory as
   **discovered**, and the run counts it under `summary.discovered`. With
   `includeNonCurrentRevisions`, it is imported as its own item, named "*API* (revision *n*)".
-- **Products become tags.** Each product the API is in becomes a tag on its catalog item, named after
+- **Products become tags.** Each product the API is in becomes a tag on its library item, named after
   the product. When the API leaves a product, the tag is removed. Tags you add yourself are never
   touched.
 - **Every sync reads every API.** A policy change does not change an API's revision number, so each
@@ -537,7 +537,7 @@ access to the instance.
 ## Apigee
 
 The `apigee` kind reads the API proxies of one Apigee X or hybrid organization. **Each proxy becomes
-one catalog item.** Each environment it is deployed to is its own inventory row, with the deployed
+one library item.** Each environment it is deployed to is its own inventory row, with the deployed
 revision, and every revision deployed somewhere is a revision of the item. Each revision's bundle is
 imported exactly as an [uploaded bundle](./apigee-proxy-bundle-import.md) would be.
 
@@ -588,7 +588,7 @@ Apiome asks for an access token with the `https://www.googleapis.com/auth/cloud-
 ### What an Apigee sync records
 
 - **One item per proxy, one row per environment.** A proxy deployed to `test` at revision 5 and to
-  `prod` at revision 3 is one catalog item with two inventory rows, environments `test` and `prod`, and
+  `prod` at revision 3 is one library item with two inventory rows, environments `test` and `prod`, and
   revisions 5 and 3. A revision both environments run is imported once.
 - **Undeployed proxies are recorded, not imported.** A proxy deployed nowhere appears as
   **discovered**, with its latest revision.
@@ -606,7 +606,7 @@ Apiome asks for an access token with the `https://www.googleapis.com/auth/cloud-
 The `schema-registry` kind crawls a registry that speaks the Confluent Schema Registry REST API:
 Confluent Platform or Confluent Cloud, Karapace, or Apicurio Registry's compatibility API. **Each
 subject becomes a [schema subject](../ship/schema-registry.mdx)** of your workspace, with its
-versions, schema ids and compatibility level, and every version becomes a revision of a catalog
+versions, schema ids and compatibility level, and every version becomes a revision of a library
 item. The API source only reads: nothing is ever written to the upstream registry.
 
 ### Add a schema registry
@@ -651,13 +651,13 @@ deleted version or a different compatibility level. For each one:
 2. **It deduplicates by schema id.** A schema id the API source has already seen, under any subject
    and in any sync, is not parsed or imported again. A schema your workspace already holds keeps
    its Apiome schema id and revision. Only new content is imported, as a new revision of the
-   subject's catalog item, labelled with the upstream version number.
+   subject's library item, labelled with the upstream version number.
 3. **It copies the subject's settings.** The upstream compatibility level is copied onto the
    subject. When the subject states no **strategy**, it is read from the name: `<topic>-key` or
    `<topic>-value` is `topic`, the record name alone is `record`, and `<topic>-<record name>` is
    `topic_record`.
 4. **It mirrors deletions.** A version the registry no longer lists is deleted from the subject.
-   The catalog revision behind it stays.
+   The API Library revision behind it stays.
 
 A mirrored subject shows where it came from: `sourceRef` is `registry:<base URL>` and
 `sourceConnectorId` names the API source. Each mirrored version keeps the upstream `upstreamVersion`
@@ -685,11 +685,11 @@ the **Base URL**:
 
 | Base URL | What the API source covers |
 | --- | --- |
-| A specification URL, such as `https://specs.example.com/openapi.json` | That one document. The first sync imports it as a catalog item; later syncs add revisions to it. |
-| Empty | Every catalog item of the workspace imported with **URL Import** (**Import to catalog**). Each item is one inventory row, and a change becomes a new revision of that item. A URL item you import later joins on the next sync. |
+| A specification URL, such as `https://specs.example.com/openapi.json` | That one document. The first sync imports it as a library item; later syncs add revisions to it. |
+| Empty | Every library item of the workspace imported with **URL Import** (**Import to API Library**). Each item is one inventory row, and a change becomes a new revision of that item. A URL item you import later joins on the next sync. |
 
-Every workspace that had catalog items imported from a URL already has an empty-base-URL API source
-named **Catalog URLs**. Only one such API source acts per workspace: another one lists nothing, and
+Every workspace that had library items imported from a URL already has an empty-base-URL API source
+named **API Library URLs**. Only one such API source acts per workspace: another one lists nothing, and
 its run says so (`url-workspace-connector-duplicate`).
 
 ### Add a specification URL
@@ -697,7 +697,7 @@ its run says so (`url-workspace-connector-duplicate`).
 1. **Go to Bring in → API Sources** and click **Add API source**.
 2. **Kind:** choose **Specification URL** and click **Continue**. There are no credentials: a `url`
    API source only reads public documents.
-3. **Scope:** enter the **Base URL**, or leave it empty to cover every URL-sourced catalog item.
+3. **Scope:** enter the **Base URL**, or leave it empty to cover every URL-sourced library item.
 4. **Dry run**, **Schedule** and **Save API source** as for every other kind.
 
 With the API: `{"kind": "url", "name": "Orders spec", "baseUrl": "https://specs.example.com/openapi.json"}`.
@@ -715,7 +715,7 @@ answer carried (`If-None-Match`, `If-Modified-Since`):
 | `200` with the same document | **Unchanged**: no revision |
 | An error, a timeout or more than 25 MB | **Failed**: nothing changes, and the next sync tries again |
 
-The first sync of an item that was already in the catalog records what its URL serves and adds no
+The first sync of an item that was already in the API Library records what its URL serves and adds no
 revision. The importer is chosen from the document itself, or the item's recorded format when the
 document does not say. Every URL, and every redirect, follows the
 [base URL rule](#base-urls-and-private-networks); an item whose URL is refused is reported
@@ -726,7 +726,7 @@ document does not say. Every URL, and every redirect, follows the
 The `mcp-registry` kind reads `GET /v0.1/servers` from any registry that speaks the MCP Registry API:
 the official registry at `https://registry.modelcontextprotocol.io`, Azure API Center, a Kong
 registry, or another Apiome workspace's [MCP registry endpoint](../ship/mcp-registry.mdx). **Each
-server becomes an MCP server** of your workspace's MCP catalog, not a catalog item.
+server becomes an MCP server** of your workspace's MCP library, not a library item.
 
 ### Add an MCP registry
 
@@ -815,10 +815,10 @@ gateway serves.
 ## Registry crawl
 
 The `registry` kind crawls a **registry** rather than one document: it lists every artifact the
-registry holds, fetches each one and **imports each as its own catalog item**, versioned on its own.
+registry holds, fetches each one and **imports each as its own library item**, versioned on its own.
 The API source's scope names the **protocol**, which picks the importer that reads the artifacts:
 
-| Protocol | Base URL | What becomes a catalog item | Imported as |
+| Protocol | Base URL | What becomes a library item | Imported as |
 | --- | --- | --- | --- |
 | `a2a-registry` | The registry's listing URL | Each agent the registry lists | [A2A Agent Card](./a2a-agent-card-import.md) |
 | `xregistry` | The xRegistry root, for example `https://<host>/reg` | Each schema in each schema group, each message group and each endpoint | A schema: JSON Schema, Avro, Protobuf or XSD, from its `format`. A message group or endpoint: [CNCF xRegistry](./xregistry-import.md) |
@@ -861,18 +861,18 @@ Each sync lists the whole registry, following its pages, and records one invento
 keyed by the artifact's id in the registry (an Agent Card URL, `schemagroups/<group>/schemas/<id>`,
 `messagegroups/<group>`, `endpoints/<id>`, a profile's canonical URL). For each artifact:
 
-- **A new artifact** is fetched and imported as a new catalog item.
-- **A changed artifact** is fetched again and imported as a **new revision of the same catalog
+- **A new artifact** is fetched and imported as a new library item.
+- **A changed artifact** is fetched again and imported as a **new revision of the same library
   item**, with a change report against the previous one. An artifact counts as changed when its
   revision in the registry moved (an A2A entry's `version` or `updatedAt`, an xRegistry schema's
   version and `epoch`, a CapabilityStatement's `version` and `date`). An artifact the registry gives
   no revision is fetched every sync and imported again only when its content differs.
 - **An unchanged artifact** is skipped, and nothing is fetched. A revision that moves while the
   content stays the same is also not imported again.
-- **An artifact the registry no longer lists** turns **missing**. Its catalog item stays.
+- **An artifact the registry no longer lists** turns **missing**. Its library item stays.
 
 Every revision records where it came from: the API source, the registry protocol, the artifact's id
-and revision in the registry, and its URL there. It shows on the catalog item's **Provenance** tab.
+and revision in the registry, and its URL there. It shows on the library item's **Provenance** tab.
 
 **Limits.** Every request goes through the API source's [address rule](#base-urls-and-private-networks),
 on every redirect too. A crawl sends at most `requestsPerSecond` requests a second to one host (5 by
@@ -912,12 +912,12 @@ from `GET <base>/schemagroups/<group>/schemas/<id>`, or from its `schemaurl`.
 
 **Message groups.** The crawl reads `GET <base>/messagegroups` and each group's `messages`
 (`GET <base>/messagegroups/<group>/messages`, unless the listing carries them). Each group becomes one
-catalog item, imported as a [CNCF xRegistry](./xregistry-import.md) document: its messages are
+library item, imported as a [CNCF xRegistry](./xregistry-import.md) document: its messages are
 operations on the channels their CloudEvents `type` names. A group with no messages is skipped
 and listed in the run's findings.
 
 **Endpoints.** The crawl reads `GET <base>/endpoints` and each endpoint's own `messages`. Each endpoint
-becomes one catalog item holding the endpoint, its messages and the message groups it references, so
+becomes one library item holding the endpoint, its messages and the message groups it references, so
 its operations, payloads and broker URIs read on their own.
 
 A registry that answers `404` for one of the three collections simply has none of it; a base URL that
@@ -974,7 +974,7 @@ See the [API reference](../reference/api-reference.md) for the request and respo
 
 ## Where next
 
-- [Catalog](./catalog.mdx): where synced APIs land, and the **Provenance** tab that names their
+- [API Library](./api-library.mdx): where synced APIs land, and the **Provenance** tab that names their
   API source.
 - [Repositories](./repositories.mdx): the Git side of the same refresh engine.
-- [Shadow APIs](../govern/shadow-apis.mdx): what your API sources serve that the catalog does not describe.
+- [Shadow APIs](../govern/shadow-apis.mdx): what your API sources serve that the API Library does not describe.

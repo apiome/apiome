@@ -210,12 +210,12 @@ answer saves several statements on every request, so `0` costs the most.
 
 ### The MCP server's database work per call
 
-`apiome-mcp` serves two apps from one process: the catalog at `/mcp` and the agent runtime at
+`apiome-mcp` serves two apps from one process: the API Library at `/mcp` and the agent runtime at
 `/agent/mcp`. Each has its own connection pool, named in `pg_stat_activity` as
 `apiome-mcp-catalog` and `apiome-mcp-agent`. Every connection runs in autocommit mode, so a read
 is one round trip with no `BEGIN` or `COMMIT`.
 
-**What one call costs.** Once a key has been used, a catalog `tools/call` runs one statement
+**What one call costs.** Once a key has been used, an API Library `tools/call` runs one statement
 before the tool's own query. That statement reads the key row, the workspace's MCP policy and the
 called tool's policy row together. A warm agent `tools/call` runs one statement too, the key row,
 and writes nothing while the agent waits. Its invocation row is written a moment later, together
@@ -251,7 +251,7 @@ finished past day is counted from the daily rollup.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `APIOME_MCP_DATABASE_POOL_MIN_SIZE` / `_MAX_SIZE` | `1` / `10` | Connections the catalog (`/mcp`) pool keeps open and may open |
+| `APIOME_MCP_DATABASE_POOL_MIN_SIZE` / `_MAX_SIZE` | `1` / `10` | Connections the API Library (`/mcp`) pool keeps open and may open |
 | `APIOME_MCP_AGENT_DATABASE_POOL_MIN_SIZE` / `_MAX_SIZE` | `1` / `10` | The same for the agent runtime (`/agent/mcp`) pool |
 | `APIOME_MCP_DATABASE_STATEMENT_TIMEOUT_MS` | `30000` | How long one statement may run. The usage sweep lifts it for its own work. `0` turns it off |
 | `APIOME_MCP_DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS` | `60000` | How long a connection may sit in an open transaction before PostgreSQL ends the session. `0` turns it off |
@@ -271,14 +271,14 @@ call, then p50 and p95 latency:
 
 | Call | Before | After |
 | --- | --- | --- |
-| Catalog `tools/call` (`ping`, keys hashed at bcrypt's default cost) | 7 statements, 6 checkouts, 2 writes, 2 bcrypt checks on the event loop; 15.5 s / 16.4 s | 2 statements (one is the tool's own), 2 checkouts, 0 writes, 0 bcrypt; 20 ms / 51 ms |
+| API Library `tools/call` (`ping`, keys hashed at bcrypt's default cost) | 7 statements, 6 checkouts, 2 writes, 2 bcrypt checks on the event loop; 15.5 s / 16.4 s | 2 statements (one is the tool's own), 2 checkouts, 0 writes, 0 bcrypt; 20 ms / 51 ms |
 | Agent `tools/call`, database steps only | 6 statements, 6 checkouts, 2 writes while the agent waits, 1 bcrypt; 840 ms / 1,305 ms | 1 statement, 1 checkout, 0 writes while the agent waits (0.003 batched writes per call), 0 bcrypt; 4 ms / 10 ms |
 
-### What the MCP catalog tools read and cache
+### What the MCP library tools read and cache
 
-The catalog's spec tools build a revision's OpenAPI document, and its listing tools page through
+The API Library's spec tools build a revision's OpenAPI document, and its listing tools page through
 every published spec. Both do a fixed amount of database work, whatever the size of the spec or of
-the catalog.
+the API Library.
 
 **Spec documents.** `spec.get_openapi`, `spec.export_yaml`, `spec.describe_operation` and
 `spec.describe_component` read a revision in at most 12 statements. `spec.list_operations` reads
@@ -292,7 +292,7 @@ serves a stale document.
 page 500 costs the same as page 1. The order is the one they always had: most recently changed
 first, where a change to the revision, its project or one of its tags counts.
 
-**Tag counts.** `spec.list_tags` counts the catalog's tags once and serves every page from memory
+**Tag counts.** `spec.list_tags` counts the API Library's tags once and serves every page from memory
 for `APIOME_MCP_SPEC_TAG_HISTOGRAM_CACHE_SECONDS`. A tag that is added or removed shows in the
 counts within that time.
 
@@ -569,8 +569,8 @@ set on apiome-mcp as `APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN`, turns on
 
 ### Email for notifications
 
-The REST API emails some notifications — today, catalog
-[drift email](../bring-in/catalog-refresh.mdx#drift-email). It sends with SendGrid, like email
+The REST API emails some notifications — today, API Library
+[drift email](../bring-in/library-item-refresh.mdx#drift-email). It sends with SendGrid, like email
 sign-up in the web app. Set both in `apiome-rest/.env` (or the `rest` service's environment) and
 restart apiome-rest:
 
@@ -589,7 +589,7 @@ The **Import** wizard on **Projects** and **Versions** sends the whole parsed sp
 one request, which is capped at **25 MB** by default. A larger spec fails with *Body exceeded … limit*.
 To raise the cap, set `APIOME_SERVER_ACTION_BODY_LIMIT` (for example `50mb`) in `apiome-ui/.env`
 **before building** apiome-ui. The value is baked into the build, so rebuild the image after
-changing it. **Import to catalog** uploads through the REST API instead and is not affected.
+changing it. **Import to API Library** uploads through the REST API instead and is not affected.
 
 ### Imports waiting for review
 
@@ -775,7 +775,7 @@ an address that clients can connect from directly, or they can choose their own 
 Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —
 runs in separate **worker** and **scheduler** processes, started from the `apiome-rest` image (see
 [Process roles](#process-roles)). The scheduler decides what is due and queues it; the worker does
-the work. [Specification imports](#specification-imports), [catalog imports](#catalog-imports),
+the work. [Specification imports](#specification-imports), [API Library imports](#api-library-imports),
 [exports](#exports), [lint runs](#lint-runs), [conversions and
 round-trips](#conversions-and-round-trips), large and live [contract
 runs](./background-jobs.mdx#how-a-contract-run-runs) and [pact commit
@@ -872,7 +872,7 @@ UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'retention_jobs'
 ```
 
 The scheduler picks a change up on its next look, within `APIOME_JOB_SCHEDULER_POLL_SECONDS`. Four
-jobs also stay off while their interval setting is `0`, whatever the row says: catalog refresh
+jobs also stay off while their interval setting is `0`, whatever the row says: API Library refresh
 (`APIOME_CATALOG_REFRESH_TICK`), the usage roll-up (`APIOME_USAGE_SWEEP_INTERVAL_SECONDS`), the
 document lifecycle (`APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS`) and the agreement lifecycle
 (`APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`).
@@ -1057,14 +1057,14 @@ Follow one import in the worker's log by its job id — the id the API returned:
 `job succeeded` means the import ran to its end; whether it imported anything is the state in its
 poll payload (`completed`, `failed`, `canceled`).
 
-#### Catalog imports
+#### API Library imports
 
-The imports that are one step of a larger catalog operation run in the worker as well, as kind
-`import.catalog`: a catalog re-upload, a catalog refresh (the dry run of the discovered document
-and the import of a changed one), a catalog connector sync, a Backstage migration, an OpenAPI
+The imports that are one step of a larger API Library operation run in the worker as well, as kind
+`import.catalog`: an API Library re-upload, an API Library refresh (the dry run of the discovered document
+and the import of a changed one), an API Library connector sync, a Backstage migration, an OpenAPI
 upgrade, overlay or lint-fix version, and a schema registry registration. The operation stores the
 document, queues the job and waits for it, then goes on as before; its route answers as it always
-did. See [How a catalog import runs](./background-jobs.mdx#how-a-catalog-import-runs).
+did. See [How an API Library import runs](./background-jobs.mdx#how-an-api-library-import-runs).
 
 What that means for an install:
 
@@ -1073,18 +1073,18 @@ What that means for an install:
   within … s. Check that a worker is running, then try again." When a worker has the job, the
   operation waits for it to stop. It then answers with the import's real result if the import
   finished in the meantime, and otherwise warns that the import may have written part of its work.
-- **Catalog imports queue.** One worker runs at most `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` at
+- **API Library imports queue.** One worker runs at most `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` at
   once, and one tenant holds at most its [pool](#worker-pools) share.
-- **A catalog import runs once.** A worker stopped in the middle fails the job, and the operation
+- **An API Library import runs once.** A worker stopped in the middle fails the job, and the operation
   reports it; nothing is imported twice.
 - **A large result goes to object storage.** An import status over the 64 KiB row limit is stored in
   the [document store](#document-store) and the job keeps its `result_ref`.
 
 | Setting | Default | Means |
 | --- | --- | --- |
-| `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` | `2` | Catalog imports one worker runs at once, across all tenants. Each is a child process |
-| `CATALOG_IMPORT_TIME_LIMIT_SECONDS` | `900` | Longest one catalog import may run before the worker stops it and it fails. `0` is no limit |
-| `CATALOG_IMPORT_WAIT_SECONDS` | `1200` | Longest an operation waits for its catalog import, time in the queue included. When it runs out the job is cancelled and the operation fails |
+| `CATALOG_IMPORT_MAX_CONCURRENT_WORKERS` | `2` | API Library imports one worker runs at once, across all tenants. Each is a child process |
+| `CATALOG_IMPORT_TIME_LIMIT_SECONDS` | `900` | Longest one API Library import may run before the worker stops it and it fails. `0` is no limit |
+| `CATALOG_IMPORT_WAIT_SECONDS` | `1200` | Longest an operation waits for its API Library import, time in the queue included. When it runs out the job is cancelled and the operation fails |
 
 All three also read with the `APIOME_` prefix. `import.*` in a [pool](#worker-pools) covers
 `import.catalog` too.
@@ -1148,7 +1148,7 @@ pool: see [Worker pools](#worker-pools).
 
 #### Conversions and round-trips
 
-Converting a catalog item to OpenAPI (`POST /v1/catalog/{tenant}/{item}/convert`, a dry-run or a
+Converting a library item to OpenAPI (`POST /v1/catalog/{tenant}/{item}/convert`, a dry-run or a
 commit) and an Export Studio round-trip (`POST /v1/export/{tenant}/roundtrip`) run in the worker as
 `convert.preview`, `convert.commit` and `convert.roundtrip` jobs. The routes answer within the
 [submit wait](#job-api-waits-and-polling) with the same body as before; a longer run answers `202`
@@ -1284,7 +1284,7 @@ When the app slows down:
    `DB_STATEMENT_TIMEOUT_MS`.
 
 Some answers are cached for a short time so they are not read again on every request: sign-in
-and permissions, the public directory, the MCP catalog and the mock runtime's specs. Each cache,
+and permissions, the public directory, the MCP library and the mock runtime's specs. Each cache,
 and how long a change takes to show, is described in its own section above and below. Upgrades
 that build indexes or rewrite a large table are covered in
 [Upgrade a large database without blocking writes](#upgrade-a-large-database-without-blocking-writes).
@@ -1359,7 +1359,7 @@ Two more things keep the browse site's statements short:
 ### What the browse site reads for each page
 
 **The public-catalog summary table.** `apiome.browse_public_projects` (migration `V431`) holds one
-row for each project that is in the public catalog: its organization, how many public versions it
+row for each project that is in the public API Library: its organization, how many public versions it
 has, which one is the latest, the protocols and formats it publishes, and the latest version's
 operation count, schema count and grade. The browse site's home page, the counts in its top bar,
 an organization's project list and the scope of a search read this table. Before, each of them
@@ -1479,18 +1479,18 @@ entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and doe
 client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
 one budget.
 
-### What the MCP catalog stores and caches
+### What the MCP library stores and caches
 
-Every discovery of an MCP server writes a snapshot, and a snapshot never changes. The catalog
+Every discovery of an MCP server writes a snapshot, and a snapshot never changes. The API Library
 therefore stores what it used to work out on each page load, on the snapshot itself: how many
 tools, resources, resource templates and prompts it has, whether a tool is destructive, whether
 every tool is read-only, the largest number of parameters any tool takes, and how many changes the
-snapshot introduced. The **MCP Catalog** grid, its filters, **Analytics** and a server's
+snapshot introduced. The **MCP Library** grid, its filters, **Analytics** and a server's
 **Evolution** chart read those stored facts.
 
 | Setting | Service | Default | What it sets |
 | --- | --- | --- | --- |
-| `MCP_CATALOG_INSIGHT_CACHE_TTL_SECONDS` | REST API | `30` | Seconds an API instance reuses one workspace's **Analytics** numbers (`GET /v1/mcp/{tenant}/insight/catalog`). `0` reads the catalog on every request. Values above `300` are treated as `300`. |
+| `MCP_CATALOG_INSIGHT_CACHE_TTL_SECONDS` | REST API | `30` | Seconds an API instance reuses one workspace's **Analytics** numbers (`GET /v1/mcp/{tenant}/insight/catalog`). `0` reads the API Library on every request. Values above `300` are treated as `300`. |
 | `MCP_CATALOG_INSIGHT_CACHE_MAX_ENTRIES` | REST API | `1000` | Most workspaces whose **Analytics** numbers one instance keeps at once. |
 
 **What a person sees:** after a discovery, a publish or a delete, **Analytics** can take up to 30
@@ -1498,7 +1498,7 @@ seconds to show it. The grid, the filter counts and every server page are read o
 show it at once. The cache is per workspace, so nobody sees another workspace's numbers.
 
 **Snapshots from before the upgrade** have no stored facts until the backfill reaches them. The
-catalog computes their facts from their tools as it did before, so the numbers are right at every
+API Library computes their facts from their tools as it did before, so the numbers are right at every
 moment; those servers are just slower to list until they are done.
 
 - **The backfill runs with the migration.** `apiome-db migrate` applies the migrations and then
@@ -1606,7 +1606,7 @@ On the scale database:
   suggestions then come only from the most recently published versions.
 
 `V425` (DBP-1.17) adds the stored facts to `mcp_endpoint_versions` (see
-[What the MCP catalog stores and caches](#what-the-mcp-catalog-stores-and-caches)) and three
+[What the MCP library stores and caches](#what-the-mcp-library-stores-and-caches)) and three
 indexes. The columns are nullable, so the table is not rewritten, and the migration itself fills
 nothing: the backfill runs afterwards in small transactions. The indexes are small — on the scale
 database, with 15,880 snapshots and 4,000 endpoints, each is under 1 MB and builds in
@@ -1614,7 +1614,7 @@ milliseconds — so there is nothing to build ahead of time.
 
 `V426` (DBP-1.18) adds the columns the background sweeps pick their work by (see
 [Background sweeps, queues and retention](#background-sweeps-queues-and-retention)): when each MCP
-server, repository and catalog digest is next due, and each server's latest uptime check. The
+server, repository and API Library digest is next due, and each server's latest uptime check. The
 columns are nullable, so no table is rewritten. The migration fills them in one pass over
 `mcp_endpoints`, `tenant_repositories` and `mcp_catalog_digest_configs` and reads
 `mcp_endpoint_health_checks` once. On the scale database with 52,000 servers, 1,000,000 checks and
@@ -1667,7 +1667,7 @@ took 7 seconds on the scale database (1,000,000 classes, 500,000 `usage_daily` r
 - `V421` adds an `id` primary key to `usage_hourly` and `usage_daily`. It rewrites both tables, so usage
   ingest and the adoption views wait for it. Apply it outside peak ingest.
 
-`V428` (the MCP catalog's list order) adds a column to `versions`, fills it for every published
+`V428` (the MCP library's list order) adds a column to `versions`, fills it for every published
 revision, and creates three indexes on `versions`, one of them the vector index. It took 84 seconds
 on the scale database, most of it re-indexing 20,000 embeddings. To keep the index builds from
 blocking writes, add the column yourself first (`ALTER TABLE apiome.versions ADD COLUMN IF NOT EXISTS
@@ -2029,7 +2029,7 @@ REST API's hot endpoints to their recorded statement counts.
 
 ## Repair items with no captured source
 
-Exports, conversions and the schema test bench are built from the source file each catalog revision
+Exports, conversions and the schema test bench are built from the source file each API Library revision
 captured at import. A revision without one cannot be exported, and its users are told to re-import
 it. `scripts/backfill_captured_sources.py` repairs the revisions it can, from a copy that is still
 stored:
@@ -2175,7 +2175,7 @@ When it fires, the **Export health** card names the targets that fail most, and
 
 ## Watch MCP re-discovery
 
-The REST API re-discovers cataloged [MCP servers](../bring-in/mcp-servers.mdx) on a schedule: every
+The REST API re-discovers imported [MCP servers](../bring-in/mcp-servers.mdx) on a schedule: every
 tick it picks the servers whose discovery cadence has passed and discovers them again, a few at a
 time. To see how that is going, sign in as a platform administrator and call:
 
@@ -2277,9 +2277,9 @@ and `APIOME_REFRESH_MIN_INTERVAL` is still the shortest cadence.
 
 ### MCP registry search
 
-A catalog search can also search an MCP registry and list its servers after the catalog's own
-results, without the servers already in the catalog: over the REST API with
-`include_registry=true` ([details](../bring-in/mcp-servers.mdx#search-your-catalog-and-the-registry-together)), and in the browse
+An API Library search can also search an MCP registry and list its servers after the API Library's own
+results, without the servers already in the API Library: over the REST API with
+`include_registry=true` ([details](../bring-in/mcp-servers.mdx#search-your-api-library-and-the-registry-together)), and in the browse
 app with **Include MCP Registry** ([details](../ship/browse-published-specs.md#search-mcp-servers)).
 Both use the official registry unless you set another. Set the URL to an empty value to turn
 registry search off. The registry's host must be reachable from the server, and the REST call goes
@@ -2295,7 +2295,7 @@ through the same private-address guard as API sources.
 
 The worker and the scheduler run Apiome's background work (see [Process roles](#process-roles)) —
 re-discovering MCP servers, checking their uptime,
-refreshing repositories, sending catalog digests, delivering webhooks, pruning old rows — as sweeps
+refreshing repositories, sending API Library digests, delivering webhooks, pruning old rows — as sweeps
 that wake up on a timer. Each sweep finds its work through an index and takes at most one batch
 per tick, so an idle sweep costs a few index reads however large the workspace is. Work that is
 still due when a batch is full runs on the next tick, most overdue first.
@@ -2348,10 +2348,10 @@ delivery that loses its last attempt this way is dead-lettered. The delivery kee
 (`X-Apiome-Delivery` for contract webhooks), so a receiver that got the lost attempt can tell the
 repeat apart. Export webhooks are taken back after the same lease.
 
-### Catalog graph edges
+### API Library graph edges
 
 A change to a consumer's contract, a repository binding, a conversion or an API product updates
-only that entity's [catalog graph](../reference/rest/graph.md) edges, in the same transaction, and
+only that entity's [API Library graph](../reference/rest/graph.md) edges, in the same transaction, and
 leaves unchanged edges as they are. The nightly repair sweep still re-derives every edge of every
 workspace. An edge's `last_seen_at` is the last time that sweep confirmed it or a change rewrote it.
 

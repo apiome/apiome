@@ -1,6 +1,6 @@
 ---
 title: "Import a FlatBuffers or Cap'n Proto schema"
-description: "Catalog FlatBuffers and Cap'n Proto schemas, versioned by field id."
+description: "Import FlatBuffers and Cap'n Proto schemas, versioned by field id."
 sidebar_position: 47
 tags: [import, flatbuffers, fbs, capnproto, capnp, binary, breaking-changes]
 ---
@@ -14,14 +14,14 @@ FlatBuffers and Cap'n Proto are **beta** formats: they work, but their round-tri
 <!-- format-maturity:beta:end -->
 
 The **FlatBuffers** (`flatbuffers`) and **Cap'n Proto** (`capnproto`) importers read zero-copy
-binary schemas into the [Catalog](./catalog.mdx). Tables, structs, unions and enums become types,
+binary schemas into the [API Library](./api-library.mdx). Tables, structs, unions and enums become types,
 and a Cap'n Proto `interface` becomes a service with one operation per method. You can then search,
-version, diff, lint and convert them like any other catalog item.
+version, diff, lint and convert them like any other library item.
 
 ## Import it
 
-Import the schema like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **FlatBuffers** or **Cap'n Proto**), over the REST API (see
+Import the schema like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **FlatBuffers** or **Cap'n Proto**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI:
 
 ```bash
@@ -36,7 +36,7 @@ test fixtures, in `apiome-cli/tests/fixtures/`, are a quick way to try either fo
 ## Breaking changes between versions
 
 Both formats identify a field on the wire by a **number**, not its name, so a new version of the
-catalog item is compared by that number.
+library item is compared by that number.
 
 ### FlatBuffers
 

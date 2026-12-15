@@ -552,7 +552,7 @@ describe('usage', () => {
     // CDG-5.2: a key a catalog agent uses links to the agent's page; the others are plain text.
     expect(within(agents).getByRole('link', { name: 'claude-desktop' })).toHaveAttribute(
       'href',
-      '/ade/dashboard/catalog/agents/support-bot'
+      '/ade/dashboard/api-library/agents/support-bot'
     );
     expect(within(agents).getByText('ak_0... (revoked)').closest('a')).toBeNull();
     expect(requests.some((r) => r.path === '/api/agent-access/usage?days=30')).toBe(true);

@@ -9,15 +9,15 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog-entities` · 3 operations
 
 ## `GET /v1/catalog/{tenant_slug}/entities` {#list-catalog-entities-v1-catalog-tenant-slug-entities-get}
 
-**List Catalog Entities**
+**List API Library Entities**
 
-List the catalog's entities across kinds, in one envelope with a `kind` discriminator.
+List the API Library's entities across kinds, in one envelope with a `kind` discriminator.
 
 Ordered by name (case-insensitive), then registry kind order, then id; page with `cursor`. One
 bounded read per kind, whatever the page holds. Kinds the caller may not view are left out; a
@@ -43,14 +43,14 @@ Operation id: `list_catalog_entities_v1_catalog__tenant_slug__entities_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list catalog entities. | `application/json` [`CatalogEntityPage`](#schema-catalogentitypage) |
+| 200 | Successful response for list API Library entities. | `application/json` [`CatalogEntityPage`](#schema-catalogentitypage) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/entities/summary` {#summarize-catalog-entities-v1-catalog-tenant-slug-entities-summary-get}
 
-**Summarize Catalog Entities**
+**Summarize API Library Entities**
 
-Count every kind the caller may view, and compute the catalog home's callouts.
+Count every kind the caller may view, and compute the API Library home's callouts.
 
 `unowned` counts live entities (of kinds that can have owners) with no confirmed owner team;
 `stale` counts connectors (not paused) and enabled MCP servers whose last successful refresh is
@@ -73,12 +73,12 @@ Operation id: `summarize_catalog_entities_v1_catalog__tenant_slug__entities_summ
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for summarize catalog entities. | `application/json` [`CatalogEntitySummary`](#schema-catalogentitysummary) |
+| 200 | Successful response for summarize API Library entities. | `application/json` [`CatalogEntitySummary`](#schema-catalogentitysummary) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/entities/{kind_key}/{entity_id}/facts` {#read-catalog-entity-facts-v1-catalog-tenant-slug-entities-kind-key-entity-id-facts-get}
 
-**Read Catalog Entity Facts**
+**Read API Library Entity Facts**
 
 The facts one entity carries for per-kind scorecards (CDG-5.4), each with its evidence.
 
@@ -105,7 +105,7 @@ Operation id: `read_catalog_entity_facts_v1_catalog__tenant_slug__entities__kind
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for read catalog entity facts. | `application/json` [`CatalogFactsOut`](#schema-catalogfactsout) |
+| 200 | Successful response for read API Library entity facts. | `application/json` [`CatalogFactsOut`](#schema-catalogfactsout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}

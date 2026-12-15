@@ -40,7 +40,7 @@ describe('CatalogExplainerCallout', () => {
     await renderCallout();
     const note = screen.getByRole('note');
     const text = normalisedText(note);
-    expect(text).toContain('Catalog items are non-publishable.');
+    expect(text).toContain('Library items are non-publishable.');
     expect(text).toContain('only path to a publishable spec is Convert to OpenAPI');
     expect(text).toContain('OpenAPI/Swagger imports still land in');
     expect(within(note).getByRole('link', { name: 'Projects' })).toHaveAttribute(
@@ -52,7 +52,7 @@ describe('CatalogExplainerCallout', () => {
   it('states where its content lives once dismissed', async () => {
     await renderCallout();
     expect(screen.getByRole('note').getAttribute('data-reopen-from')).toMatch(
-      /How the catalog works/
+      /How the API Library works/
     );
   });
 

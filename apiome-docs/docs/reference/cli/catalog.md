@@ -1,6 +1,6 @@
 ---
 title: "apiome catalog"
-description: "Catalog items: keep an item fresh from its live source and watch its drift."
+description: "Library items: keep an item fresh from its live source and watch its drift."
 sidebar_position: 6
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,7 +12,7 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome catalog {#catalog}
 
-Catalog items: keep an item fresh from its live source and watch its drift.
+Library items: keep an item fresh from its live source and watch its drift.
 
 ```text
 apiome catalog [OPTIONS] COMMAND [ARGS]...
@@ -44,7 +44,7 @@ apiome catalog drift dismiss [OPTIONS] ITEM_ID EVENT_ID
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ITEM_ID` | text | yes | Catalog item id. |
+| `ITEM_ID` | text | yes | Library item id. |
 | `EVENT_ID` | text | yes | Drift event id (from `apiome catalog drift list`). |
 
 **Options**
@@ -67,7 +67,7 @@ apiome catalog drift list [OPTIONS] ITEM_ID
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ITEM_ID` | text | yes | Catalog item id. |
+| `ITEM_ID` | text | yes | Library item id. |
 
 **Options**
 
@@ -78,7 +78,7 @@ apiome catalog drift list [OPTIONS] ITEM_ID
 
 ## apiome catalog drift-alerts {#catalog-drift-alerts}
 
-Who hears about catalog drift, and when: the workspace's drift alert settings.
+Who hears about API Library drift, and when: the workspace's drift alert settings.
 
 ```text
 apiome catalog drift-alerts [OPTIONS] COMMAND [ARGS]...
@@ -124,7 +124,7 @@ apiome catalog drift-alerts show [OPTIONS]
 
 ## apiome catalog refresh {#catalog-refresh}
 
-Re-check a catalog item against its live GraphQL or gRPC endpoint on a cadence.
+Re-check a library item against its live GraphQL or gRPC endpoint on a cadence.
 
 ```text
 apiome catalog refresh [OPTIONS] COMMAND [ARGS]...
@@ -146,7 +146,7 @@ apiome catalog refresh check [OPTIONS] ITEM_ID
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ITEM_ID` | text | yes | Catalog item id. |
+| `ITEM_ID` | text | yes | Library item id. |
 
 **Options**
 
@@ -168,7 +168,7 @@ apiome catalog refresh off [OPTIONS] ITEM_ID
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ITEM_ID` | text | yes | Catalog item id. |
+| `ITEM_ID` | text | yes | Library item id. |
 
 **Options**
 
@@ -190,7 +190,7 @@ apiome catalog refresh set [OPTIONS] ITEM_ID
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ITEM_ID` | text | yes | Catalog item id. |
+| `ITEM_ID` | text | yes | Library item id. |
 
 **Options**
 
@@ -217,7 +217,7 @@ apiome catalog refresh show [OPTIONS] ITEM_ID
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ITEM_ID` | text | yes | Catalog item id. |
+| `ITEM_ID` | text | yes | Library item id. |
 
 **Options**
 
@@ -227,7 +227,7 @@ apiome catalog refresh show [OPTIONS] ITEM_ID
 
 ## apiome catalog refresh-policy {#catalog-refresh-policy}
 
-The workspace switch for catalog item refresh.
+The workspace switch for library item refresh.
 
 ```text
 apiome catalog refresh-policy [OPTIONS] COMMAND [ARGS]...
@@ -237,7 +237,7 @@ Subcommands: [`set`](#catalog-refresh-policy-set), [`show`](#catalog-refresh-pol
 
 ## apiome catalog refresh-policy set {#catalog-refresh-policy-set}
 
-Turn catalog item refresh on or off for the workspace (PUT …/refresh-policy; imports:edit).
+Turn library item refresh on or off for the workspace (PUT …/refresh-policy; imports:edit).
 
 Off stops scheduled and manual checks for every item; each item's setting is kept.
 
@@ -249,12 +249,12 @@ apiome catalog refresh-policy set [OPTIONS]
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--enabled` / `--disabled` | flag | `--disabled` | yes | Turn catalog item refresh on or off for the whole workspace. |
+| `--enabled` / `--disabled` | flag | `--disabled` | yes | Turn library item refresh on or off for the whole workspace. |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 
 ## apiome catalog refresh-policy show {#catalog-refresh-policy-show}
 
-Show whether catalog item refresh is on for the workspace (GET …/refresh-policy).
+Show whether library item refresh is on for the workspace (GET …/refresh-policy).
 
 ```text
 apiome catalog refresh-policy show [OPTIONS]

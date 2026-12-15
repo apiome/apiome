@@ -69,7 +69,7 @@ export const RESOURCES: readonly PermissionResource[] = [
   { key: 'agreements', label: 'Agreements' },
   // RCH-3 (#7526): the MCP catalog — endpoints, sources, tags, categories, collections and probes.
   // Its `publish` also covers credentials, the OAuth flow and confirmed destructive tool calls.
-  { key: 'mcp_catalog', label: 'MCP catalog' },
+  { key: 'mcp_catalog', label: 'MCP library' },
   // RCH-3 (#7526): mock instances — provisioning, switching the active scenario and deleting.
   { key: 'mocks', label: 'Mocks' },
   // COA-5.15 (#7092): where the workspace's documents are kept. Its only action is `manage`.

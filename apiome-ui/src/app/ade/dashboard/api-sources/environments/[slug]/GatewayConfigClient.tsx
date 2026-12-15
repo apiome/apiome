@@ -227,7 +227,7 @@ function ServedApis({
               <tr>
                 <th scope="col">API</th>
                 <th scope="col">Route</th>
-                <th scope="col">In the catalog</th>
+                <th scope="col">In the API Library</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>
                 </th>

@@ -1,14 +1,14 @@
 ---
 title: "Declared, inferred and synthesized"
-description: "See which parts of a catalog item Apiome read and which it inferred."
+description: "See which parts of a library item Apiome read and which it inferred."
 sidebar_position: 4.5
-tags: [catalog, import, provenance, lint, style-guides]
+tags: [api-library, import, provenance, lint, style-guides]
 ---
 
 Some sources state an API outright. Others only show one: an `.http` file is a list of requests, a
 Postman collection has example bodies rather than schemas, and an Envoy route table is evidence of
 an API rather than a description of it. When Apiome imports one of these, part of what you see was
-**inferred**. Every catalog item labels each part, so you can tell what the source said from what
+**inferred**. Every library item labels each part, so you can tell what the source said from what
 Apiome worked out.
 
 ## The three labels
@@ -44,9 +44,9 @@ it, such as *Schema inferred from the example request body of POST /orders.*
 
 Every other import, such as OpenAPI, AsyncAPI, protobuf or GraphQL, is declared throughout.
 
-## See it on a catalog item
+## See it on a library item
 
-1. **Open** the catalog item from **Bring in → Catalog**.
+1. **Open** the library item from **Bring in → API Library**.
 2. On the **Overview** tab, scroll to the parsed entities. An inferred entity carries an
    **Inferred** badge and a synthesized one a **Synthesized** badge.
 3. **Hover** a badge to read its evidence.
@@ -59,7 +59,7 @@ Every other import, such as OpenAPI, AsyncAPI, protobuf or GraphQL, is declared 
 The **Provenance** filter appears only when the item has at least one inferred or synthesized
 entity.
 
-<Screenshot id="catalog-item-inference-provenance" alt="A Postman catalog item's Overview: the Provenance filter with All 5, Declared 0, Inferred 4 and Synthesized 1 and the inferred-share line, three operations marked Inferred, the PostOrderRequest type marked Inferred and PostOrderRequest_lines_item marked Synthesized" />
+<Screenshot id="catalog-item-inference-provenance" alt="A Postman library item's Overview: the Provenance filter with All 5, Declared 0, Inferred 4 and Synthesized 1 and the inferred-share line, three operations marked Inferred, the PostOrderRequest type marked Inferred and PostOrderRequest_lines_item marked Synthesized" />
 
 The share counts every service, operation, parameter, message, type and channel of the item, so
 it can differ from the entity counts in the filter. A parameter or message of an inferred
@@ -74,15 +74,15 @@ one point at most.
 
 ## Keep inferred APIs from being published
 
-A catalog item is not published itself: you
+A library item is not published itself: you
 [convert it to an OpenAPI Project](./convert-to-openapi.md) and publish the Project. To refuse
-publishing a Project whose catalog source was partly inferred:
+publishing a Project whose API Library source was partly inferred:
 
 1. **Duplicate** the *Apiome Recommended* style guide (built-in guides are read-only).
 2. In the copy, set `provenance.inferred-construct-ratio` to **error**.
 3. **Assign** the guide to the Project, or to the whole workspace.
 
-From then on, publishing a Project converted from a catalog item with any inferred part is
+From then on, publishing a Project converted from a library item with any inferred part is
 refused with a style-guide error that names the source item and its inferred share. Import a
 declared source instead (for example an OpenAPI document for the same API), or force-publish
 with a reason. See [Lint and quality](../build/lint-and-quality.md#inferred-sources-can-block-publish).
@@ -96,11 +96,11 @@ with a reason. See [Lint and quality](../build/lint-and-quality.md#inferred-sour
 - `provenanceSummary` carries the `declared`, `inferred`, `synthesized` and `total` counts and the
   `inferredRatio`.
 
-See the [catalog REST reference](../reference/rest/catalog.md).
+See the [API Library REST reference](../reference/rest/catalog.md).
 
 ## Related
 
-- [Catalog](./catalog.mdx): the catalog item page and its tabs.
+- [API Library](./api-library.mdx): the library item page and its tabs.
 - [Built-in lint rules](../build/lint-rules.md#provenance-inferred-construct-ratio): the rule's
   id, category and severity.
 - [Import Zod schemas](./zod-schema-import.md), [Import a tRPC router](./trpc-router-import.md) and

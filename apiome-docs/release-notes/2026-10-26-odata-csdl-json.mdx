@@ -13,6 +13,6 @@ checked against the OASIS CSDL schema. [Import an OData service](/bring-in/odata
 - **CSDL JSON input.** Upload OData v4 metadata in its JSON form (`"$Version": "4.01"`); it imports
   into the same model as the XML form of the same service.
 - **Schema validation.** CSDL XML is converted to its CSDL JSON form and checked with the OASIS
-  schema, as uploaded JSON is. The converted form is kept with the catalog item.
+  schema, as uploaded JSON is. The converted form is kept with the library item.
 - **Problems recorded, not refused.** A document that strays from the schema still imports; each
-  problem is listed on the catalog item and reported by the new `odata.csdl-schema` lint rule.
+  problem is listed on the library item and reported by the new `odata.csdl-schema` lint rule.

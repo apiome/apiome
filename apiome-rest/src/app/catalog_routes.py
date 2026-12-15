@@ -323,12 +323,12 @@ def list_catalog_items(
     response: Response,
     include_deleted: bool = Query(
         False,
-        description="When true, include soft-deleted catalog items (active items listed first).",
+        description="When true, include soft-deleted library items (active items listed first).",
     ),
     identity_group_id: Optional[str] = Query(
         None,
         alias="identityGroupId",
-        description="When set, return only catalog items in this cross-format identity group (MFI-6.4).",
+        description="When set, return only library items in this cross-format identity group (MFI-6.4).",
     ),
     protocol: Optional[List[str]] = _PROTOCOL_QUERY,
     format_: Optional[List[str]] = _FORMAT_QUERY,
@@ -345,14 +345,14 @@ def list_catalog_items(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> List[CatalogItemSchema]:
     """
-    List a tenant's catalog items, newest first, one page at a time.
+    List a tenant's library items, newest first, one page at a time.
 
     The body is a JSON array. At most ``limit`` items (200 at most) are returned; the
     ``X-Has-More`` response header says whether more exist and ``X-Next-Cursor`` carries the
     ``cursor`` of the next page (#7196). Facet filters apply before paging, so a page is full
     whenever enough items match.
 
-    Returns the same envelope as ``GET /v1/projects/{tenant_slug}`` (so the Catalog screen can be
+    Returns the same envelope as ``GET /v1/projects/{tenant_slug}`` (so the API Library screen can be
     cloned from the Projects dashboard) restricted to the non-publishable slice, with each item
     also carrying the latest revision's format/protocol/source provenance and its categorization
     (MFI-6.3): the auto-derived ``paradigm``, the manual ``domain`` and the free-form ``tags``.
@@ -382,7 +382,7 @@ def list_catalog_items(
         auth_data: Authentication data (injected by dependency).
 
     Returns:
-        One page of the tenant's catalog items (active first when include_deleted is set).
+        One page of the tenant's library items (active first when include_deleted is set).
 
     Raises:
         HTTPException: 400 for a malformed cursor.
@@ -427,7 +427,7 @@ def get_catalog_facets(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogFacetsResponse:
     """
-    Facet counts for the catalog browse (MFI-6.3, #3755).
+    Facet counts for the API Library browse (MFI-6.3, #3755).
 
     Takes the same filters as the list. Each facet's counts are computed over the items every
     *other* facet leaves, so a count says how many items ticking that value would show; a
@@ -471,17 +471,17 @@ def set_catalog_item_categories(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogCategoriesResponse:
     """
-    Set a catalog item's manual categories — its domain and its tags (MFI-6.3, #3755).
+    Set a library item's manual categories — its domain and its tags (MFI-6.3, #3755).
 
     Both are replaced outright: ``domain`` null (or ``"none"``) clears it, and ``tags`` becomes
     the item's whole tag set (lower-cased, de-duplicated, at most 20, each 1-64 characters). The
     paradigm is not settable: it is derived from the item's latest revision.
 
-    Requires ``projects:edit`` — a catalog item is a (non-publishable) project.
+    Requires ``projects:edit`` — a library item is a (non-publishable) project.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item id.
+        item_id: The library item id.
         body: The new domain and tags.
         auth_data: Authentication data (injected by dependency).
 
@@ -489,13 +489,13 @@ def set_catalog_item_categories(
         The item's paradigm, domain and tags after the write.
 
     Raises:
-        HTTPException: 404 when the id is not a live catalog item in the tenant; 422 for an
+        HTTPException: 404 when the id is not a live library item in the tenant; 422 for an
             unknown domain or an invalid tag.
     """
     tenant_id = auth_data["tenant_id"]
     item = db.get_catalog_item_by_id(item_id, tenant_id)
     if not item:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
     enforce_permission(
         db, auth_data, Resource.PROJECTS, Action.EDIT, target=f"catalog:{item_id}:categories"
@@ -515,7 +515,7 @@ def set_catalog_item_categories(
         user_id=get_authenticated_user_id(auth_data),
     )
     if not written:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
     return CatalogCategoriesResponse(
         paradigm=item_paradigm(item), domain=domain, tags=sorted(tags)
@@ -529,31 +529,31 @@ def get_catalog_item(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogItemDetailSchema:
     """
-    Get a specific catalog item by ID, with the MFI-23.9 detail enrichments.
+    Get a specific library item by ID, with the MFI-23.9 detail enrichments.
 
     Returns the MFI-23.2 list envelope plus a normalized-content ``summary`` (services/operations/
     types/channels counts), a ``source`` material descriptor (both derived from the latest revision's
     ``format_metadata``) and, from MFI-25.2, a ``parsed`` list of paradigm-tagged entity groups derived
     from the item's canonical model (``[]`` when no model can be reconstructed from the captured
     source). A publishable Project is intentionally *not* returned here: only the non-publishable
-    slice is a catalog item, so requesting a Project's id (or an unknown id) yields 404.
+    slice is a library item, so requesting a Project's id (or an unknown id) yields 404.
 
     Supports authentication via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item ID.
+        item_id: The library item ID.
         auth_data: Authentication data (injected by dependency).
 
     Returns:
-        The catalog item details, including its normalized summary and source descriptor.
+        The library item details, including its normalized summary and source descriptor.
     """
     item = db.get_catalog_item_by_id(item_id, auth_data['tenant_id'])
 
     if not item:
         raise HTTPException(
             status_code=404,
-            detail=f"Catalog item not found: {item_id}"
+            detail=f"Library item not found: {item_id}"
         )
 
     summary = derive_catalog_summary(item.get("format_metadata"))
@@ -614,7 +614,7 @@ def get_catalog_item_analysis(
     ),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> PayloadAnalysisRecord:
-    """Return the full native payload analysis of a catalog item's latest revision (CPDO-1.1).
+    """Return the full native payload analysis of a library item's latest revision (CPDO-1.1).
 
     The detail read (``GET …/{item_id}``) embeds only the analysis *summary* — status and counts,
     no payload material — so it stays cheap regardless of how large the analysed source was. This
@@ -623,7 +623,7 @@ def get_catalog_item_analysis(
     OCCURS → 88-condition), its source locations, analyzer warnings, and the redaction metadata
     stating what was withheld.
 
-    **Authorization.** The summary is readable by anyone who can read the catalog item; the tree is
+    **Authorization.** The summary is readable by anyone who can read the library item; the tree is
     gated on ``imports:view``, the permission that governs imported source material, because a
     native tree is a structural description of the payload itself. ``valueVisibility`` may further
     restrict what is returned — it can never widen it, since values the store never held cannot be
@@ -633,12 +633,12 @@ def get_catalog_item_analysis(
     was never captured, returns a record with ``status: "unavailable"``, an empty tree, and a reason
     code saying which. It never returns a fabricated tree.
 
-    Like the other catalog reads this is restricted to the non-publishable slice — a Project's id, or
+    Like the other API Library reads this is restricted to the non-publishable slice — a Project's id, or
     an unknown id, yields 404 — and authenticated via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item ID (a project id).
+        item_id: The library item ID (a project id).
         value_visibility: Optional read-time value-visibility restriction.
         max_nodes: Optional read-time node budget for a lazy fetch of an oversized tree.
         max_depth: Optional read-time depth budget, applied with ``max_nodes``.
@@ -651,7 +651,7 @@ def get_catalog_item_analysis(
 
     item = db.get_catalog_item_by_id(item_id, tenant_id)
     if not item:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
     enforce_permission(
         db, auth_data, Resource.IMPORTS, Action.VIEW, target=f"catalog:{item_id}:analysis"
@@ -715,15 +715,15 @@ async def lint_catalog_item(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Any:
     """
-    Score a catalog item's latest revision and return itemized lint findings (MFI-23.10).
+    Score a library item's latest revision and return itemized lint findings (MFI-23.10).
 
-    The catalog analog of ``GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint``:
-    it lets the Catalog card/detail lint orbs open the *same* server-computed lint report the
+    The API Library analog of ``GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint``:
+    it lets the API Library card/detail lint orbs open the *same* server-computed lint report the
     Projects screens use, populated from the item's own revision rather than browser-local history.
 
-    A catalog item's id *is* a project id (the Catalog is the non-publishable slice of projects,
+    A library item's id *is* a project id (the API Library is the non-publishable slice of projects,
     MFI-23.1), so the latest revision is resolved here and handed to the shared
-    :func:`app.lint_jobs.read_or_submit_lint_report`. Like the other catalog reads this is restricted
+    :func:`app.lint_jobs.read_or_submit_lint_report`. Like the other API Library reads this is restricted
     to the non-publishable slice — a Project's id, or an unknown id, yields 404 — and authenticated via
     JWT token or API key.
 
@@ -734,7 +734,7 @@ async def lint_catalog_item(
 
     Args:
         tenant_slug: The tenant slug (used to reconstruct the OpenAPI document).
-        item_id: The catalog item ID (a project id).
+        item_id: The library item ID (a project id).
         prefer: The ``Prefer`` header (``wait=N`` or ``respond-async``).
         auth_data: Authentication data (injected by dependency).
 
@@ -748,7 +748,7 @@ async def lint_catalog_item(
     if not item:
         raise HTTPException(
             status_code=404,
-            detail=f"Catalog item not found: {item_id}",
+            detail=f"Library item not found: {item_id}",
         )
     refuse_removed_format(item, action="linted")
 
@@ -756,7 +756,7 @@ async def lint_catalog_item(
     if not revision_id:
         raise HTTPException(
             status_code=404,
-            detail=f"No revision to lint for catalog item: {item_id}",
+            detail=f"No revision to lint for library item: {item_id}",
         )
 
     version = await run_in_threadpool(db.get_version_by_id, revision_id, tenant_id)
@@ -810,7 +810,7 @@ async def convert_catalog_item(
     prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Response:
-    """Convert a catalog item to OpenAPI — a dry-run preview or a committed Project (MFI-22.6).
+    """Convert a library item to OpenAPI — a dry-run preview or a committed Project (MFI-22.6).
 
     The single convert verb behind the UI preview (MFI-22.4), CLI (``apiome convert``), and API:
 
@@ -833,14 +833,14 @@ async def convert_catalog_item(
     future emitters). Optional ``defaults`` (info title/version, servers) fill cheap gaps only where
     the source is empty.
 
-    A catalog item's id is a project id; this is restricted to the non-publishable slice, so a
+    A library item's id is a project id; this is restricted to the non-publishable slice, so a
     Project's id — or an unknown id — yields 404. An item with no captured source material to
     reconstruct from yields 422. A commit needs ``projects:create`` (403 otherwise); a dry-run needs
     only membership. Authenticated via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug (used to reconstruct/commit the OpenAPI document).
-        item_id: The catalog item ID (a project id).
+        item_id: The library item ID (a project id).
         request: The conversion target + dryRun + optional defaults.
         dry_run: Authoritative dryRun query override (``None`` falls back to the body).
         prefer: The ``Prefer`` header (``wait=N`` / ``respond-async``).
@@ -861,7 +861,7 @@ async def convert_catalog_item(
 
     item = await run_in_threadpool(db.get_catalog_item_by_id, item_id, tenant_id)
     if not item:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
     refuse_removed_format(item, action="converted")
 
     effective_dry_run = dry_run if dry_run is not None else request.dry_run
@@ -887,7 +887,7 @@ async def convert_catalog_item(
 @router.post(
     "/{tenant_slug}/{item_id}/projection",
     response_model=CatalogProjectionResponse,
-    summary="Page through a catalog item's conversion projection manifest",
+    summary="Page through a library item's conversion projection manifest",
 )
 def get_catalog_projection(
     tenant_slug: str,
@@ -915,12 +915,12 @@ def get_catalog_projection(
     same ``imports:view`` permission, checked **after** the item lookup so a cross-tenant id 404s
     rather than confirming its existence with a 403.
 
-    Like every other catalog read this is restricted to the non-publishable slice (a Project's id, or
+    Like every other API Library read this is restricted to the non-publishable slice (a Project's id, or
     an unknown id, yields 404) and authenticated via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item ID (a project id).
+        item_id: The library item ID (a project id).
         request: Target + defaults + page window (``scope`` / ``cursor`` / ``limit``).
         auth_data: Authentication data (injected by dependency).
 
@@ -953,7 +953,7 @@ def get_catalog_projection(
 
     item = db.get_catalog_item_by_id(item_id, tenant_id)
     if not item:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
     enforce_permission(
         db, auth_data, Resource.IMPORTS, Action.VIEW, target=f"catalog:{item_id}:projection"
@@ -996,7 +996,7 @@ def get_catalog_projection(
 @router.get(
     "/{tenant_slug}/{item_id}/conversions",
     response_model=CatalogConversionHistoryResponse,
-    summary="List a catalog item's conversion provenance history",
+    summary="List a library item's conversion provenance history",
 )
 def get_catalog_conversion_history(
     tenant_slug: str,
@@ -1005,7 +1005,7 @@ def get_catalog_conversion_history(
     cursor: Optional[str] = cursor_query(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogConversionHistoryResponse:
-    """Return a catalog item's conversion history, newest first, one page at a time (CPDO-3.3).
+    """Return a library item's conversion history, newest first, one page at a time (CPDO-3.3).
 
     At most 200 rows a page (#7196): pass the previous page's ``nextCursor`` as ``cursor`` until
     ``hasMore`` is false; a malformed cursor is a 400.
@@ -1017,14 +1017,14 @@ def get_catalog_conversion_history(
     the item's *currently captured* source so a client can mark rows whose ``sourceHash`` differs
     as historic — "the source has changed since this conversion was approved".
 
-    Exposes the same class of metadata the unguarded catalog list/detail already carry on their
+    Exposes the same class of metadata the unguarded API Library list/detail already carry on their
     ``conversion`` back-link, so like them it requires authentication + tenant scoping only; the
     per-conversion *evidence graph* read is the gated one. Restricted to the non-publishable slice
     (a Project's id, or an unknown id, yields 404).
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item ID (a project id).
+        item_id: The library item ID (a project id).
         auth_data: Authentication data (injected by dependency).
 
     Returns:
@@ -1036,7 +1036,7 @@ def get_catalog_conversion_history(
 
     item = db.get_catalog_item_by_id(item_id, tenant_id)
     if not item:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
     rows = db.get_conversions_for_source(tenant_id, item_id, limit=limit + 1, cursor=after)
     page = CONVERSIONS_BY_SOURCE_ORDER.page(rows, limit)
@@ -1086,7 +1086,7 @@ def get_catalog_conversion_evidence(
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item ID (a project id).
+        item_id: The library item ID (a project id).
         provenance_id: The ``conversion_provenance`` row whose snapshot to page.
         scope: Restrict the page to one edge scope; omit to page every scope.
         cursor: Opaque page cursor.
@@ -1107,7 +1107,7 @@ def get_catalog_conversion_evidence(
 
     item = db.get_catalog_item_by_id(item_id, tenant_id)
     if not item:
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
     enforce_permission(
         db, auth_data, Resource.IMPORTS, Action.VIEW, target=f"catalog:{item_id}:evidence"
@@ -1153,7 +1153,7 @@ def get_catalog_item_source(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ):
     """
-    Serve a catalog item's original source material (MFI-23.9): viewable / downloadable.
+    Serve a library item's original source material (MFI-23.9): viewable / downloadable.
 
     Resolves what the import captured for the item's latest revision (read from the document
     store, or from the legacy column for a revision imported before it):
@@ -1163,18 +1163,18 @@ def get_catalog_item_source(
     * **neither** — ``404``, since the raw source has not (yet) been captured for this item.
 
     **Authorization and audit (CPDO-4.2).** The raw source is the most sensitive read on the
-    catalog surface — it is the payload itself, not a description of it — so it is gated on the
+    API Library surface — it is the payload itself, not a description of it — so it is gated on the
     same ``imports:view`` permission as the analysis tree and the projection graph, checked after
     the item lookup so a cross-tenant id 404s rather than confirming its existence with a 403.
     Every successful serve writes an ``access_audit`` row (``catalog.source.view``) recording who
     read it and how it was answered; the row carries no source content.
 
-    Like the other catalog reads this is restricted to the non-publishable slice (a Project's id, or
+    Like the other API Library reads this is restricted to the non-publishable slice (a Project's id, or
     an unknown id, yields 404) and authenticated via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item ID.
+        item_id: The library item ID.
         auth_data: Authentication data (injected by dependency).
 
     Returns:
@@ -1185,7 +1185,7 @@ def get_catalog_item_source(
     if not item:
         raise HTTPException(
             status_code=404,
-            detail=f"Catalog item not found: {item_id}"
+            detail=f"Library item not found: {item_id}"
         )
 
     enforce_permission(
@@ -1197,7 +1197,7 @@ def get_catalog_item_source(
     if payload is None:
         raise HTTPException(
             status_code=404,
-            detail=f"No source material captured for catalog item: {item_id}",
+            detail=f"No source material captured for library item: {item_id}",
         )
 
     access_mode = "redirect" if payload["mode"] == "redirect" else "inline"
@@ -1223,7 +1223,7 @@ def get_catalog_item_source(
 
 
 class CatalogAnalysisMetricRequest(BaseModel):
-    """A privacy-safe UI latency report for a catalog analysis surface (CPDO-4.2).
+    """A privacy-safe UI latency report for an API Library analysis surface (CPDO-4.2).
 
     A strict whitelist: one kind, a controlled surface name, and numbers. Unknown fields are
     rejected (``extra="forbid"``) so a client cannot smuggle payload material into telemetry.
@@ -1255,7 +1255,7 @@ class CatalogAnalysisMetricResponse(BaseModel):
 @router.post(
     "/{tenant_slug}/analysis-metrics",
     response_model=CatalogAnalysisMetricResponse,
-    summary="Record a privacy-safe catalog analysis metric",
+    summary="Record a privacy-safe API Library analysis metric",
     description=(
         "Increment an in-process counter and emit a structured ``catalog.analysis`` log line "
         "for UI/ops telemetry (CPDO-4.2). Payload is a strict whitelist of kinds, controlled "
@@ -1267,7 +1267,7 @@ def record_catalog_analysis_metric(
     request: CatalogAnalysisMetricRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogAnalysisMetricResponse:
-    """Record one privacy-safe UI latency metric for the catalog analysis surface.
+    """Record one privacy-safe UI latency metric for the API Library analysis surface.
 
     Args:
         tenant_slug: Tenant slug (scopes the call; unused in the counter key by design).

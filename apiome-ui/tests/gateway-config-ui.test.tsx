@@ -195,7 +195,7 @@ describe('the rules', () => {
   });
 
   it('links served APIs and explains a missing push-back', () => {
-    expect(servedApiHref(KONG.apis[0])).toBe('/ade/dashboard/catalog/p-orders');
+    expect(servedApiHref(KONG.apis[0])).toBe('/ade/dashboard/api-library/p-orders');
     expect(servedApiHref({ ...KONG.apis[0], publishable: true })).toBe('/ade/dashboard/versions?projectId=p-orders');
     expect(servedApiHref(KONG.apis[1])).toBeNull();
     expect(pushBackUnavailable(KONG.pushBack)).toBeNull();
@@ -214,7 +214,7 @@ describe('the gateway config page', () => {
   it('shows the APIs served, the posture, the declared loss and the owner', async () => {
     await renderPage();
     const apis = screen.getByTestId('gateway-config-apis');
-    expect(within(apis).getByRole('link', { name: 'Orders (Kong)' })).toHaveAttribute('href', '/ade/dashboard/catalog/p-orders');
+    expect(within(apis).getByRole('link', { name: 'Orders (Kong)' })).toHaveAttribute('href', '/ade/dashboard/api-library/p-orders');
     expect(within(apis).getByText('Not imported')).toBeInTheDocument();
     const posture = screen.getByTestId('gateway-config-posture');
     expect(posture).toHaveTextContent('apiKey · key-auth');

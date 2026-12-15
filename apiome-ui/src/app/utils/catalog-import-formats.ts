@@ -481,8 +481,8 @@ export function decideCatalogImportRouting(
   if (adapter) {
     return {
       destination: 'catalog',
-      label: 'Catalog',
-      description: `${adapter.label} imports are stored in the catalog and converted only when explicitly requested.`,
+      label: 'API Library',
+      description: `${adapter.label} imports are stored in the API Library and converted only when explicitly requested.`,
       adapter,
     };
   }
@@ -491,7 +491,7 @@ export function decideCatalogImportRouting(
     return {
       destination: 'project',
       label: 'Projects',
-      description: 'OpenAPI and Swagger create publishable Project versions instead of catalog items.',
+      description: 'OpenAPI and Swagger create publishable Project versions instead of library items.',
       adapter: null,
     };
   }
@@ -500,7 +500,7 @@ export function decideCatalogImportRouting(
     return {
       destination: 'json-schema-choice',
       label: 'Choose destination',
-      description: 'JSON Schema can be stored in the catalog for later conversion or imported as current Types/Projects schema.',
+      description: 'JSON Schema can be stored in the API Library for later conversion or imported as current Types/Projects schema.',
       adapter: null,
     };
   }
@@ -508,7 +508,7 @@ export function decideCatalogImportRouting(
   return {
     destination: 'not-importable',
     label: 'Not importable yet',
-    description: 'This format is recognized but does not have a catalog importer yet.',
+    description: 'This format is recognized but does not have an API Library importer yet.',
     adapter: null,
   };
 }

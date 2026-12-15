@@ -155,7 +155,7 @@ describe('GuideEditorClient — rule catalog rendering', () => {
     expect(
       screen.getByRole('heading', { name: 'Payments Guide', level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Rule catalog')).toBeInTheDocument();
+    expect(screen.getByText('Rule list')).toBeInTheDocument();
     expect(screen.getByText('2 of 3 rules enabled')).toBeInTheDocument();
 
     // Category groups with per-group counts.

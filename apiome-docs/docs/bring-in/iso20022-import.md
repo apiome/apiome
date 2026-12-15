@@ -1,6 +1,6 @@
 ---
 title: "Import ISO 20022 messages and message definitions"
-description: "Catalog ISO 20022 financial messages and the XSD message definitions behind them."
+description: "Import ISO 20022 financial messages and the XSD message definitions behind them."
 sidebar_position: 51
 tags: [import, iso20022, swift, sepa, xsd, payments, finance]
 ---
@@ -16,7 +16,7 @@ ISO 20022 is a **beta** format: it works, but its round-trip fidelity is not tes
 **ISO 20022** is the financial messaging standard SWIFT, SEPA and most market infrastructures now
 run on: payment initiations (`pain.001`), interbank transfers (`pacs.008`), statements (`camt.053`)
 and hundreds more, each defined by an XML Schema the standard publishes. The **ISO 20022** importer
-(`iso20022`) reads two things into the [Catalog](./catalog.mdx):
+(`iso20022`) reads two things into the [API Library](./api-library.mdx):
 
 - a **message**, the XML a bank or corporate exchanges, whose schema Apiome infers from the elements
   it carries; and
@@ -24,7 +24,7 @@ and hundreds more, each defined by an XML Schema the standard publishes. The **I
   [XSD importer](./xsd-import.md) and labelled with the message it defines.
 
 Either way the item is tagged with its message identifier, versions, diffs, lints and is searched
-like any other catalog item. A SEPA payment message or definition also carries the **SEPA** profile
+like any other library item. A SEPA payment message or definition also carries the **SEPA** profile
 (see [NACHA ACH and SEPA](./nacha-sepa-import.md)).
 
 ## What you can import
@@ -41,13 +41,13 @@ family is one.
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the message or the schema — try
    `apiome-ui/examples/iso20022/01-pain.001-credit-transfer.xml` or
    `apiome-ui/examples/iso20022/07-pain.001.001.09-message-definition.xsd` — or choose **Paste**.
 3. On **Detect & route**, Apiome reports **Auto-detected: ISO 20022** (`iso20022`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `iso20022`; see

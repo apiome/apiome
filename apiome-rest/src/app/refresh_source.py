@@ -191,7 +191,7 @@ RefreshFetch = Union[RefreshJobRequest, FetchedDocument]
 
 @runtime_checkable
 class RefreshSource(Protocol):
-    """A source the refresh engine can sync (a Git branch, a catalog connector)."""
+    """A source the refresh engine can sync (a Git branch, an API Library connector)."""
 
     def list_candidates(self) -> Sequence[RefreshCandidate]:
         """Return everything the source currently holds.

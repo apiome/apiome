@@ -206,7 +206,7 @@ async def build_project_list_response(
     """Return ``items``, ``has_more``, and ``next_cursor`` for distinct projects.
 
     Each item is the latest activity timestamp across published revisions the caller
-    may see (public catalog, or merged public + private when authenticated).
+    may see (public API Library, or merged public + private when authenticated).
     """
     tenant = _parse_optional_uuid("tenant_id", tenant_id)
     project = _parse_optional_uuid("project_id", project_id)

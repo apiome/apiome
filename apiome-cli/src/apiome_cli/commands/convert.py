@@ -1,4 +1,4 @@
-"""Convert a catalog item to OpenAPI from the CLI (MFI-22.6).
+"""Convert a library item to OpenAPI from the CLI (MFI-22.6).
 
 Thin client over ``POST /v1/catalog/{tenant_slug}/{artifact}/convert`` (the same verb the UI preview
 and the API use). ``apiome convert <artifact> --to openapi`` commits the conversion into a new
@@ -85,7 +85,7 @@ def _fetch_projection_manifest(
     Args:
         client: The authenticated REST client.
         tenant_slug: Resolved tenant slug.
-        artifact: The catalog item id being converted.
+        artifact: The library item id being converted.
         defaults: The gap-filling defaults, or ``None`` when none were supplied.
 
     Returns:
@@ -106,7 +106,7 @@ def _fetch_projection_manifest(
 
 def convert(
     ctx: typer.Context,
-    artifact: str = typer.Argument(..., help="Catalog item id (the non-OpenAPI import) to convert."),
+    artifact: str = typer.Argument(..., help="Library item id (the non-OpenAPI import) to convert."),
     to: str = typer.Option(
         "openapi", "--to", help="Conversion target (only 'openapi' today; the verb is target-generic)."
     ),
@@ -137,7 +137,7 @@ def convert(
         None, "--server", help="Fallback server URL (repeatable), applied only if the source has none."
     ),
 ) -> None:
-    """Convert a catalog item to OpenAPI (``POST .../convert``); print the fidelity summary + warning.
+    """Convert a library item to OpenAPI (``POST .../convert``); print the fidelity summary + warning.
 
     A commit (the default) creates a publishable Project/version from the converted OpenAPI document;
     ``--dry-run`` returns the fidelity report only. ``--projection-out`` additionally writes the

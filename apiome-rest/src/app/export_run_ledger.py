@@ -263,7 +263,7 @@ class ExportRunSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: str
-    artifact_id: str = Field(description="The exported artifact (project or catalog item) id.")
+    artifact_id: str = Field(description="The exported artifact (project or library item) id.")
     artifact_name: Optional[str] = Field(default=None, description="The source's name, when known.")
     version_record_id: Optional[str] = None
     version_label: Optional[str] = Field(default=None, description="The exported revision's version label.")

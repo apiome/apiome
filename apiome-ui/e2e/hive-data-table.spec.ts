@@ -78,7 +78,7 @@ test.describe('DataTable', () => {
     test('never forces the document sideways at the desktop width', async ({ page }) => {
       // DESIGN.md §5, checked at the width it names. The Catalog specimen is the widest
       // thing in the section, so if anything here can push the page out, it is this.
-      await expect(page.getByRole('table', { name: 'Catalog' })).toBeVisible();
+      await expect(page.getByRole('table', { name: 'API Library' })).toBeVisible();
       const documentScrolls = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth
       );
@@ -93,7 +93,7 @@ test.describe('DataTable', () => {
       // would prove nothing about the overflow behaviour.
       await page.setViewportSize({ width: 820, height: 900 });
 
-      const table = page.getByRole('table', { name: 'Catalog' });
+      const table = page.getByRole('table', { name: 'API Library' });
       const scroller = page.locator('div.overflow-x-auto').filter({ has: table });
 
       await expect
@@ -117,7 +117,7 @@ test.describe('DataTable', () => {
       // sticky rule, not about which specimen happens to be tall.
       const scroller = page
         .locator('div')
-        .filter({ has: page.getByRole('table', { name: 'Catalog' }) })
+        .filter({ has: page.getByRole('table', { name: 'API Library' }) })
         .last();
 
       await scroller.evaluate((element) => {
@@ -126,7 +126,7 @@ test.describe('DataTable', () => {
       });
 
       const header = page
-        .getByRole('table', { name: 'Catalog' })
+        .getByRole('table', { name: 'API Library' })
         .getByRole('columnheader', { name: 'Item' });
       const before = await header.boundingBox();
 

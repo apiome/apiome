@@ -3,7 +3,7 @@
 /**
  * The catalog's four-figure stat strip (MFI-24.1; re-skinned HIVE-7.1, #5318).
  *
- * Authority: `docs/mockups/sources/catalog.html` §Stats row — *Cataloged items* with its
+ * Authority: `docs/mockups/sources/catalog.html` §Stats row — *Library items* with its
  * active/disabled badges, *Avg API quality* as a tier-tinted `Grade · score`, *Formats
  * represented* with up to four family names, and *Converted to OpenAPI* with the
  * `promotion path` badge that names what the catalog is *for*.
@@ -44,11 +44,11 @@ export function CatalogStatsRow({ items }: CatalogStatsRowProps) {
   const band = gradeBand(stats.avgGrade);
 
   return (
-    <StatGrid columns={4} aria-label="Catalog statistics" data-testid="catalog-stats-row">
+    <StatGrid columns={4} aria-label="API Library statistics" data-testid="catalog-stats-row">
       <Stat
         data-testid="catalog-stat-items"
         icon={<Library aria-hidden />}
-        label="Cataloged items"
+        label="Library items"
         value={stats.total}
         footnote={
           <span className="cat-stat__badges">

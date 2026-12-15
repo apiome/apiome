@@ -126,7 +126,7 @@ describe('computeCatalogStats', () => {
   it('counts converted items (conversion present) among live items only', () => {
     const stats = computeCatalogStats([
       item({ conversion: { kind: 'grpc', project: 'Payments API' } }),
-      item({ conversion: { kind: 'graphql', project: 'Catalog API' } }),
+      item({ conversion: { kind: 'graphql', project: 'API Library API' } }),
       item({ conversion: null }),
       // A deleted converted item does not count toward the live promotion-path metric.
       item({ conversion: { kind: 'asyncapi', project: 'Events' }, deleted_at: '2026-06-01T00:00:00Z' }),

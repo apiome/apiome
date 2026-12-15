@@ -7,7 +7,7 @@ tags: [workspace, tenancy, mcp, license]
 
 <Route path="/ade/dashboard/tenants" />
 
-A **tenant** is a workspace: its own projects, catalog, members, keys and policies. **Open the
+A **tenant** is a workspace: its own projects, API Library, members, keys and policies. **Open the
 workspace switcher at the top of the rail and choose “Manage workspaces…”** (its last row), or press
 <Kbd keys="Mod+K"/> and type *Tenants*, to see every tenant you belong to, switch between them,
 create a new one, and — for the ones you administer — open the **manage drawer**. The page needs no
@@ -187,14 +187,14 @@ Plans, licences and overrides are set by an operator in the admin console.
 ### MCP settings
 
 The tenant's MCP policy decides which tools agents may *call*. Every MCP request needs an MCP API
-key; with one, `tools/list` returns the full catalog and the ceiling and defaults gate `tools/call`.
+key; with one, `tools/list` returns the full API Library and the ceiling and defaults gate `tools/call`.
 There is no anonymous access to switch on.
 
 <Screenshot id="tenants-drawer-mcp" alt="MCP settings: default mode, capability profile and five toolsets with their ceiling badges" />
 
 1. Choose a **Default mode** — **All registry tools**, **Inherit registry defaults** or **Explicit
    per-tool flags**.
-2. Optionally pick a **Capability profile** — **Catalog only**, **Search + catalog** or **Full
+2. Optionally pick a **Capability profile** — **API Library only**, **Search + API Library** or **Full
    read** set the toolset ceilings in one click; **Custom** stays editable afterwards. No profile
    includes the **pact** toolset (the [pact tools](../ship/pact-broker/cli.mdx#ask-from-an-ai-agent-mcp),
    one of which records deployments), so applying a profile switches it off. Switch it back on

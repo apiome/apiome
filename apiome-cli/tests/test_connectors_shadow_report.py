@@ -199,7 +199,7 @@ def test_helpers() -> None:
     by_api = {row["api"]: row for row in rows}
     assert by_api["orders"]["served_at"] == "orders.example.com/v2"
     assert by_api["Idle"]["detail"] == "Project"
-    assert by_api["pay"]["detail"] == "deployed r9 vs catalog r8"
+    assert by_api["pay"]["detail"] == "deployed r9 vs API Library r8"
     assert by_api["quiet"]["detail"] == "Health check"
 
 

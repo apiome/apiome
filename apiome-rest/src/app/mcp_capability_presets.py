@@ -41,12 +41,12 @@ class McpCapabilityPreset:
 _PRESETS: Final[Tuple[McpCapabilityPreset, ...]] = (
     McpCapabilityPreset(
         id="catalog_only",
-        label="Catalog only",
+        label="API Library only",
         toolsets=("health", "catalog"),
     ),
     McpCapabilityPreset(
         id="search_catalog",
-        label="Search + catalog",
+        label="Search + API Library",
         toolsets=("health", "catalog", "search"),
     ),
     McpCapabilityPreset(

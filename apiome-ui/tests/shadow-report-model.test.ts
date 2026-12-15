@@ -81,7 +81,7 @@ describe('shadow report model', () => {
   });
 
   it('never presents a stale empty section as clean', () => {
-    expect(emptySectionCopy('shadow', 0)).toMatch(/in the catalog/);
+    expect(emptySectionCopy('shadow', 0)).toMatch(/in the API Library/);
     expect(emptySectionCopy('shadow', 1)).toMatch(/stale/);
     expect(emptySectionCopy('undeployed', 1)).not.toMatch(/stale/);
   });

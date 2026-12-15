@@ -1,6 +1,6 @@
 ---
 title: "Import an API Blueprint"
-description: "Catalog an API Blueprint, checked and hashed by drafter, the reference parser."
+description: "Import an API Blueprint, checked and hashed by drafter, the reference parser."
 sidebar_position: 46
 tags: [import, apiblueprint, apib, drafter, refract, api-elements]
 ---
@@ -14,31 +14,31 @@ API Blueprint is a **beta** format: it works, but its round-trip fidelity is not
 <!-- format-maturity:beta:end -->
 
 The **API Blueprint** importer (`apiblueprint`) reads an [API Blueprint](https://apiblueprint.org/)
-document (`.apib`, or any file with a `FORMAT: 1A` line) into the [Catalog](./catalog.mdx).
-API Blueprint is no longer actively developed; once the API is cataloged you can version, diff and
+document (`.apib`, or any file with a `FORMAT: 1A` line) into the [API Library](./api-library.mdx).
+API Blueprint is no longer actively developed; once the API is imported you can version, diff and
 lint it, and [move it to OpenAPI](#move-to-openapi).
 
 ## When to use it
 
 Use the API Blueprint importer for an existing Format 1A blueprint: Markdown with MSON data
 structures, in one file. The format's repository was archived in November 2024, so bring the
-blueprint in to catalog, lint and diff what you have, then move it to OpenAPI for new work.
+blueprint in to API Library, lint and diff what you have, then move it to OpenAPI for new work.
 
 ## At a glance
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** an `.apib` file, or a blueprint saved as `.md` | **Import to catalog** → **API Blueprint**, or `apiome import apiblueprint` | [Import it](#import-it) |
-| **See** what the blueprint became: groups, actions, MSON types | The catalog item | [What the catalog item holds](#what-the-catalog-item-holds) |
+| **Import** an `.apib` file, or a blueprint saved as `.md` | **Import to API Library** → **API Blueprint**, or `apiome import apiblueprint` | [Import it](#import-it) |
+| **See** what the blueprint became: groups, actions, MSON types | The library item | [What the library item holds](#what-the-library-item-holds) |
 | **Check** it with drafter, the reference parser | Automatic on every import; warnings show in lint | [What drafter adds](#what-drafter-adds) |
 | **Lint** it | The `apiblueprint` lint pack | [Lint rules](../build/lint-rules.md#pack-apiblueprint) |
-| **Migrate** to an OpenAPI 3.1 project | **Convert to OpenAPI Project** on the catalog item, or `apiome convert --to openapi` | [Move to OpenAPI](#move-to-openapi) |
-| **Export** back to API Blueprint | **Export** on the catalog item | [API Blueprint from any source](../ship/export-a-spec.md#api-blueprint-from-any-source) |
+| **Migrate** to an OpenAPI 3.1 project | **Convert to OpenAPI Project** on the library item, or `apiome convert --to openapi` | [Move to OpenAPI](#move-to-openapi) |
+| **Export** back to API Blueprint | **Export** on the library item | [API Blueprint from any source](../ship/export-a-spec.md#api-blueprint-from-any-source) |
 
 ## Import it
 
-Import the blueprint like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **API Blueprint**), over the REST API (see
+Import the blueprint like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **API Blueprint**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI:
 
 ```bash
@@ -47,15 +47,15 @@ apiome import apiblueprint ./notes.md
 ```
 
 A blueprint saved as Markdown (`.md`) imports too: its `FORMAT: 1A` line is what marks it as API
-Blueprint. Apiome's own reader builds the catalog item, so it imports the same way on every server.
+Blueprint. Apiome's own reader builds the library item, so it imports the same way on every server.
 
 The CLI's test fixtures, in `apiome-cli/tests/fixtures/`, are a quick way to try it:
 `shelter-apiblueprint.apib` (groups, a named request, response headers, MSON inheritance and a mixin)
 and `notes-apiblueprint.md` (a minimal blueprint saved as Markdown).
 
-## What the catalog item holds
+## What the library item holds
 
-| API Blueprint | Catalog item |
+| API Blueprint | Library item |
 | --- | --- |
 | `# Group Pets` | The tag of every action in the group (`apib_group`) |
 | A resource and its actions (`## Pets [/pets]`, `### List pets [GET]`) | One operation per action, with the action's own URI when it gives one |
@@ -100,7 +100,7 @@ the blueprint through it, once, and keeps two things from its answer, the
   Body schemas, resources and their URI templates, methods, parameters and their types, status codes,
   headers and data structures stay in, so changing any of them changes the hash.
 
-The catalog item records:
+The library item records:
 
 | Key | Holds |
 | --- | --- |
@@ -108,8 +108,8 @@ The catalog item records:
 | `apib_refract_algorithm` | `sha256-refract-contract-v1` |
 | `apib_drafter_version` | The drafter release that produced the tree: `4.0.0` |
 
-The parse result itself is kept with the item's source. Whether a new catalog version is created is
-still decided by the catalog's own fingerprint, so the same blueprint gets the same version on a
+The parse result itself is kept with the item's source. Whether a new API Library version is created is
+still decided by the API Library's own fingerprint, so the same blueprint gets the same version on a
 server with drafter and on one without.
 
 ### Without drafter
@@ -119,10 +119,10 @@ the item has no drafter findings and none of the keys above.
 
 ## Move to OpenAPI
 
-API Blueprint is no longer actively developed. Once the API is in the catalog, convert it to an
+API Blueprint is no longer actively developed. Once the API is in the API Library, convert it to an
 **OpenAPI 3.1** project. Converting the item *is* the migration; there is no separate migrator.
 
-1. On the [Catalog](./catalog.mdx), open the API Blueprint item and **click “Convert to OpenAPI
+1. On the [API Library](./api-library.mdx), open the API Blueprint item and **click “Convert to OpenAPI
    Project”**.
 2. Review the preview: the **API Blueprint** conversion pack converts each resource and action
    directly, at an expected tier of `high`.
@@ -143,7 +143,7 @@ Conversion pack: API Blueprint (native projection).
 ```
 
 Groups become the operations' tags, and request and response headers, data structures and their
-inheritance come across from the catalog item (see [What the catalog item holds](#what-the-catalog-item-holds)).
+inheritance come across from the library item (see [What the library item holds](#what-the-library-item-holds)).
 The conversion is Apiome's own (see
 [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs)).
 

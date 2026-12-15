@@ -9,7 +9,7 @@ tags: [products, access, portal]
 
 An **API product** is the thing a consumer is given access to — "Payments API" — rather than the
 projects behind it. One product bundles several **members**: projects at a version or at latest, MCP
-servers and catalog items, under one name, with a **state**, a **visibility** and an owner team.
+servers and library items, under one name, with a **state**, a **visibility** and an owner team.
 **Go to Ship → Products.**
 
 <Screenshot id="api-products-list" alt="Products: one row per product with its handle, summary, state, visibility and member count, and the New product button" />
@@ -40,8 +40,8 @@ Below the details, the add-member row takes one member at a time:
    | --- | --- |
    | **Project at latest** | A project at whatever version it published last. The product follows every new publish. |
    | **Project at a version** | A project at an exact version (`1.4.0`) or a range (`2.x`, `2.1.x`): the newest published version in range. |
-   | **MCP server** | An MCP server from the catalog. |
-   | **Catalog item** | A spec in the catalog that is not a project. |
+   | **MCP server** | An MCP server from the API Library. |
+   | **Library item** | A spec in the API Library that is not a project. |
 
 2. Name the member by its **slug or id** — for example `payments-api`.
 3. For **Project at a version**, enter the **Version** — for example `2.x`.
@@ -240,8 +240,8 @@ found there.
 
 - **What's included** lists the members. A project links to the version it resolves to — the newest
   *public, published* version it covers, so a `2.x` member opens the newest public 2.x version. A
-  public MCP server links to its catalog page. A member with nothing public yet is listed without a
-  link, and a catalog item is listed by name only.
+  public MCP server links to its API Library page. A member with nothing public yet is listed without a
+  link, and a library item is listed by name only.
 - **Plans** shows one card per **Published** or **Deprecated** plan: the authentication (with the key
   header or OAuth scopes), the limits, how a request is approved, the key lifetime, the pricing note
   and a **Terms** link. Draft and retired plans are left out. The billing reference, the gateway

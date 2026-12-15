@@ -19,7 +19,7 @@ const SOURCES: ImportSourceDescriptor[] = [
   {
     key: 'json-schema',
     label: 'JSON Schema',
-    description: 'Import a JSON Schema (2020-12 and variants) into the catalog as a schemas-only source.',
+    description: 'Import a JSON Schema (2020-12 and variants) into the API Library as a schemas-only source.',
     icon: 'braces',
     paradigm: 'data_schema',
     input_kinds: ['file', 'url', 'paste'],
@@ -115,7 +115,7 @@ describe('CatalogImportDialog — JSON Schema catalog import (MFI-26.7)', () => 
     );
     await pasteAndDetect(JSON_SCHEMA_DOC);
 
-    expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Routing decision → API Library/i)).toBeInTheDocument();
     expect(screen.queryByText(/Choose destination/i)).not.toBeInTheDocument();
   });
 
@@ -132,7 +132,7 @@ describe('CatalogImportDialog — JSON Schema catalog import (MFI-26.7)', () => 
     await pasteAndDetect(JSON_SCHEMA_DOC);
 
     fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
-    expect(screen.getAllByText(/Store in catalog/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Store in API Library/i).length).toBeGreaterThan(0);
 
     // The commit is the quality step's confirmation now, not the options step's button (IXH-2.2).
     fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
@@ -173,7 +173,7 @@ describe('CatalogImportDialog — JSON Schema catalog import (MFI-26.7)', () => 
       expect(global.fetch).toHaveBeenCalledWith('/api/import/sources', expect.anything()),
     );
     await pasteAndDetect('type Query { hello: String }');
-    expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Routing decision → API Library/i)).toBeInTheDocument();
     expect(screen.queryByText(/Choose destination/i)).not.toBeInTheDocument();
   });
 });

@@ -214,7 +214,7 @@ export function bulkConvertSummary(rows: readonly BulkConvertRow[]): string | nu
   const failed = rows.filter((row) => row.status === 'failed').length;
   const attempted = converted + failed;
   if (attempted === 0) return null;
-  const noun = attempted === 1 ? 'catalog item' : 'catalog items';
+  const noun = attempted === 1 ? 'library item' : 'library items';
   if (failed === 0) return `Converted ${converted} ${noun}.`;
   return `Converted ${converted} of ${attempted} ${noun} · ${failed} failed`;
 }

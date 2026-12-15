@@ -281,9 +281,9 @@ class ProjectMatch:
         basis: Which :class:`MatchBasis` found it.
         confidence: :data:`MATCH_CONFIDENCE` for that basis.
         detail: One sentence explaining the match in the user's terms.
-        publishable: Whether the matched row is a Project (``True``) or a catalog item
+        publishable: Whether the matched row is a Project (``True``) or a library item
             (``False``). Carried because the two take an appended version by different
-            routes — see :mod:`app.bulk_import_apply` — not because a catalog item is a
+            routes — see :mod:`app.bulk_import_apply` — not because a library item is a
             lesser match.
     """
 

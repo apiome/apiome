@@ -1,5 +1,5 @@
 {
-  "$comment": "RC6-H5 (#6212): what viewer, editor and owner may do in Catalog, Projects and Versions. Read by apiome-rest/tests/test_permission_matrix.py and apiome-ui/tests/permission-matrix-ui.test.tsx; rendered on apiome-docs/docs/workspace/roles.mdx. A role may perform an action when it is a tenant administrator or its grants contain the action's permission; permission null means any member.",
+  "$comment": "RC6-H5 (#6212): what viewer, editor and owner may do in API Library, Projects and Versions. Read by apiome-rest/tests/test_permission_matrix.py and apiome-ui/tests/permission-matrix-ui.test.tsx; rendered on apiome-docs/docs/workspace/roles.mdx. A role may perform an action when it is a tenant administrator or its grants contain the action's permission; permission null means any member.",
   "roles": {
     "viewer": {
       "label": "Viewer",
@@ -51,8 +51,8 @@
   "actions": [
     {
       "id": "catalog.import",
-      "surface": "Catalog",
-      "label": "Import to catalog",
+      "surface": "API Library",
+      "label": "Import to API Library",
       "permission": "imports:create",
       "rest": [
         {
@@ -122,7 +122,7 @@
     },
     {
       "id": "catalog.import.cancel",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Cancel an import",
       "permission": "imports:delete",
       "rest": [
@@ -136,7 +136,7 @@
     },
     {
       "id": "catalog.categorize",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Categorize",
       "permission": "projects:edit",
       "rest": [
@@ -163,7 +163,7 @@
     },
     {
       "id": "catalog.refresh",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Set up live refresh",
       "permission": "projects:edit",
       "rest": [
@@ -197,7 +197,7 @@
     },
     {
       "id": "catalog.drift.dismiss",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Dismiss drift",
       "permission": "projects:edit",
       "rest": [
@@ -208,11 +208,11 @@
         }
       ],
       "ui": [],
-      "ui_note": "Dismiss is on the catalog item's drift banner, which shows only while the item has undismissed drift (catalog-drift-dismiss)."
+      "ui_note": "Dismiss is on the library item's drift banner, which shows only while the item has undismissed drift (catalog-drift-dismiss)."
     },
     {
       "id": "catalog.drift.alerts",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Set drift alerts",
       "permission": "imports:edit",
       "rest": [
@@ -233,7 +233,7 @@
     },
     {
       "id": "catalog.convert",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Convert to project",
       "permission": "projects:create",
       "rest": [
@@ -269,7 +269,7 @@
     },
     {
       "id": "catalog.delete",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Delete item",
       "permission": "projects:delete",
       "rest": [
@@ -293,7 +293,7 @@
     },
     {
       "id": "catalog.restore",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Undelete item",
       "permission": "projects:edit",
       "rest": [
@@ -321,7 +321,7 @@
     },
     {
       "id": "catalog.permanentDelete",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Permanently delete item",
       "permission": "projects:delete",
       "rest": [
@@ -343,7 +343,7 @@
     },
     {
       "id": "catalog.export",
-      "surface": "Catalog",
+      "surface": "API Library",
       "label": "Export an item",
       "permission": null,
       "rest": [

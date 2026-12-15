@@ -11,7 +11,7 @@ started with [Every import keeps its original document](/release-notes/import-or
 
 {/* truncate */}
 
-- **One reader:** export, conversion, lint evidence, compatibility checks, the catalog's
+- **One reader:** export, conversion, lint evidence, compatibility checks, the API Library's
   **Source & Code** tab, the schema registry and the source workspace's as-imported view
   read the stored original first. A version imported before originals were stored is still read
   from the database.
@@ -20,7 +20,7 @@ started with [Every import keeps its original document](/release-notes/import-or
   document.
 - **Archives convert from their files:** an item imported from an archive is rebuilt from the
   stored files, not from the archive. Its **Source & Code** tab now shows the root file.
-- **Smaller API responses:** the catalog list, a catalog item and version lookups no longer
+- **Smaller API responses:** the API Library list, a library item and version lookups no longer
   return the document in `format_metadata.sourceContent`. Use
   `GET /v1/catalog/{tenant}/{item}/source` to download it.
 - **Faster repeat reads:** each REST worker keeps recently parsed models in memory, bounded by

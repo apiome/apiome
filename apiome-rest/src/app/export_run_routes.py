@@ -74,7 +74,7 @@ def _tenant(tenant_slug: str, auth_data: Dict[str, Any]) -> str:
 async def list_export_runs(
     tenant_slug: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-    artifact: Optional[str] = Query(None, description="Only runs of this artifact (project or catalog item) id."),
+    artifact: Optional[str] = Query(None, description="Only runs of this artifact (project or library item) id."),
     target: Optional[str] = Query(None, description="Only runs that requested this target key."),
     actor: Optional[str] = Query(None, description="Only runs started by this user id."),
     state: Optional[Literal["completed", "failed", "canceled"]] = Query(None, description="Only runs that ended so."),

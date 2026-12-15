@@ -31,16 +31,16 @@ jest.mock('next/link', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/ade/dashboard/catalog/imports',
+  usePathname: () => '/ade/dashboard/api-library/imports',
 }));
 
 jest.mock('@lib/auth/session-client', () => ({
   useAuthSession: () => ({ data: { user: { user_id: 'u-1', current_tenant_id: 't-1' } } }),
 }));
 
-import ImportReportClient from '../src/app/ade/dashboard/catalog/imports/[id]/ImportReportClient';
-import ImportReportsClient from '../src/app/ade/dashboard/catalog/imports/ImportReportsClient';
-import ComponentDetailClient from '../src/app/ade/dashboard/catalog/components/[slug]/ComponentDetailClient';
+import ImportReportClient from '../src/app/ade/dashboard/api-library/imports/[id]/ImportReportClient';
+import ImportReportsClient from '../src/app/ade/dashboard/api-library/imports/ImportReportsClient';
+import ComponentDetailClient from '../src/app/ade/dashboard/api-library/components/[slug]/ComponentDetailClient';
 import { CatalogImportDialog } from '../src/app/components/ade/dashboard/catalog/CatalogImportDialog';
 import {
   acceptLabel,
@@ -246,7 +246,7 @@ describe('the rules', () => {
       ['user:default/jdoe', 1],
     ]);
     expect(suggestionEntityHref({ entity: { kind: 'component', id: SVC_ID, slug: 'payments-svc' } })).toBe(
-      '/ade/dashboard/catalog/components/payments-svc',
+      '/ade/dashboard/api-library/components/payments-svc',
     );
     expect(suggestionEntityHref({ entity: { kind: 'team', id: 't', slug: 'payments-team' } })).toBe('/ade/dashboard/teams/payments-team');
     expect(compassFileProblem({ name: 'export.yaml', size: 10 })).toMatch(/JSON/);
@@ -362,7 +362,7 @@ describe('the import reports list', () => {
     const table = await screen.findByTestId('import-reports');
     expect(within(table).getByRole('link', { name: 'acme/payments · main' })).toHaveAttribute(
       'href',
-      `/ade/dashboard/catalog/imports/${RUN_ID}`,
+      `/ade/dashboard/api-library/imports/${RUN_ID}`,
     );
     expect(within(table).getByText('Compass')).toBeInTheDocument();
   });

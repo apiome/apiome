@@ -110,7 +110,7 @@ export interface CatalogDetailItem {
 // ---------------------------------------------------------------------------------------
 
 /** Where the Catalog list lives — the breadcrumb's and the not-found state's destination. */
-export const CATALOG_LIST_HREF = '/ade/dashboard/catalog';
+export const CATALOG_LIST_HREF = '/ade/dashboard/api-library';
 
 /**
  * The item's lifecycle, in the vocabulary the list uses.
@@ -149,7 +149,7 @@ export function catalogDetailBreadcrumb(
   return [
     { label: 'Home', href: '/ade/dashboard' },
     { label: 'Bring in' },
-    { label: 'Catalog', href: CATALOG_LIST_HREF },
+    { label: 'API Library', href: CATALOG_LIST_HREF },
     { label: item.name },
   ];
 }
@@ -785,7 +785,7 @@ export const CATALOG_PROVENANCE_STEPS: readonly CatalogProvenanceStep[] = [
   },
   {
     step: 4,
-    title: 'Catalog record',
+    title: 'API Library record',
     caption: 'The import job that minted this item, and who ran it when.',
     icon: 'record',
     tone: 'honey',
@@ -1005,8 +1005,8 @@ export function catalogRoutingNote(
   const label = sourceFormat ? resolveCatalogFormat(sourceFormat)?.label ?? sourceFormat : null;
   return {
     text: label
-      ? `${label} is not OpenAPI, so the import stored it as a catalog item rather than a Project.`
-      : 'Non-OpenAPI imports are stored as catalog items rather than Projects.',
+      ? `${label} is not OpenAPI, so the import stored it as a library item rather than a Project.`
+      : 'Non-OpenAPI imports are stored as library items rather than Projects.',
     recorded: false,
   };
 }

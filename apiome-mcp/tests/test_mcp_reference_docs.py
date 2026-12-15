@@ -1,6 +1,6 @@
 """Tests for the generated MCP reference pages (DOCS-1.11, #5628).
 
-The first test is the **drift gate**: it renders every page from the catalog server's registry and
+The first test is the **drift gate**: it renders every page from the MCP library server's registry and
 compares it byte-for-byte with the committed copy, so adding or re-describing a tool without
 regenerating the pages turns CI red. The rest check the renderer on a small server of its own.
 """
@@ -52,7 +52,7 @@ def test_every_catalog_tool_is_documented_under_its_anchor() -> None:
     """Each registered tool has a heading on the tools page."""
     registry = load_registry()
     tools_page = render_pages(registry)["tools.md"]
-    assert registry.tools, "the catalog server registers tools"
+    assert registry.tools, "the MCP library server registers tools"
     for tool in registry.tools:
         assert f"## `{tool.name}` {{#{anchor(tool.name)}}}" in tools_page
 

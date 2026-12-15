@@ -363,9 +363,9 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
   },
   {
     id: 'browse-catalog',
-    label: 'Browse the catalog',
+    label: 'Browse the API Library',
     icon: Library,
-    href: '/ade/dashboard/catalog',
+    href: '/ade/dashboard/api-library',
     requiresTenant: false,
   },
   {

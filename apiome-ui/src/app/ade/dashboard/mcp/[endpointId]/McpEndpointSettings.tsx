@@ -252,7 +252,7 @@ export default function McpEndpointSettings({
             Identity &amp; connection
           </h3>
           <p className="mt-1 text-sm text-fg-muted">
-            How this endpoint appears in your catalog and how discovery connects to it. Changing
+            How this endpoint appears in your MCP library and how discovery connects to it. Changing
             the URL or transport takes effect on the next discovery run.
           </p>
         </div>
@@ -407,7 +407,7 @@ export default function McpEndpointSettings({
             Lifecycle
           </h3>
           <p className="mt-1 text-sm text-fg-muted">
-            A disabled endpoint stays in the catalog with its versions intact but is skipped by
+            A disabled endpoint stays in the MCP library with its versions intact but is skipped by
             scheduled discovery.
           </p>
         </div>

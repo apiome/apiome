@@ -487,7 +487,7 @@ def _revision_id(reference: Any, artifact: Mapping[str, Any], *, tenant_id: str,
             raise CheckError(
                 400,
                 CODE_REFERENCE_INVALID,
-                "A Catalog item is never published; use `latest` or a version label.",
+                "A Library item is never published; use `latest` or a version label.",
             )
         revision = database.get_latest_published_revision_id_for_project(artifact_id, tenant_id)
         if not revision:

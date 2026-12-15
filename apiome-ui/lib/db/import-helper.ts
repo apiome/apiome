@@ -996,7 +996,7 @@ async function mergeOpenApiIntoExistingProjectIfNeeded(
   if (!res.success) {
     throw new Error(res.error || 'Failed to merge OpenAPI info into existing project');
   }
-  emit(job, 'info', 'PROJECT_CATALOG_MERGED', 'Merged OpenAPI info.description and info metadata into existing catalog project.', {
+  emit(job, 'info', 'PROJECT_CATALOG_MERGED', 'Merged OpenAPI info.description and info metadata into existing API Library project.', {
     projectId: existing,
   });
 }
@@ -1913,7 +1913,7 @@ export async function startImport(input: ImportJobInput) {
               job,
               'info',
               'DUPLICATE_VERSION_SKIPPED',
-              `Catalog version "${versionLabelInc}" already exists for this project; skipping import.`,
+              `API Library version "${versionLabelInc}" already exists for this project; skipping import.`,
               { projectId, versionRecordId: existingUuid }
             );
             job.result = { projectId, versionId: existingUuid };
@@ -1925,7 +1925,7 @@ export async function startImport(input: ImportJobInput) {
               job.summary.incrementalMode = true;
               job.summary.skippedDuplicateVersion = true;
             }
-            emit(job, 'info', 'IMPORT_SKIPPED_NOOP', 'Import finished without changes (duplicate catalog version line).', job.result);
+            emit(job, 'info', 'IMPORT_SKIPPED_NOOP', 'Import finished without changes (duplicate API Library version line).', job.result);
             await releaseClient(client!);
             return;
           }
@@ -2141,7 +2141,7 @@ export async function startImport(input: ImportJobInput) {
             job,
             'info',
             'DUPLICATE_VERSION_SKIPPED',
-            `Catalog version "${versionLabelTx}" already exists for this project; skipping import.`,
+            `API Library version "${versionLabelTx}" already exists for this project; skipping import.`,
             { projectId, versionRecordId: existingUuid }
           );
           job.result = { projectId, versionId: existingUuid };
@@ -2152,7 +2152,7 @@ export async function startImport(input: ImportJobInput) {
             job.summary.totalTime = Date.now() - startTime;
             job.summary.skippedDuplicateVersion = true;
           }
-          emit(job, 'info', 'IMPORT_SKIPPED_NOOP', 'Import finished without changes (duplicate catalog version line).', job.result);
+          emit(job, 'info', 'IMPORT_SKIPPED_NOOP', 'Import finished without changes (duplicate API Library version line).', job.result);
           await releaseClient(client!);
             return;
         }

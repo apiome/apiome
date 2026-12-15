@@ -32,11 +32,11 @@ const versionsSrc = fs.readFileSync(path.join(APP, 'ade', 'dashboard', 'versions
 // The list screen moved into a client component in HIVE-7.1 (#5318); `page.tsx` is now a thin
 // server wrapper, and the row menu that carries Export lives with the card and the table.
 const catalogSrc = [
-  fs.readFileSync(path.join(APP, 'ade', 'dashboard', 'catalog', 'CatalogClient.tsx'), 'utf8'),
+  fs.readFileSync(path.join(APP, 'ade', 'dashboard', 'api-library', 'CatalogClient.tsx'), 'utf8'),
   fs.readFileSync(path.join(APP, 'components', 'ade', 'catalog', 'CatalogCard.tsx'), 'utf8'),
 ].join('\n');
 const detailSrc = fs.readFileSync(
-  path.join(APP, 'ade', 'dashboard', 'catalog', '[id]', 'CatalogItemDetailClient.tsx'),
+  path.join(APP, 'ade', 'dashboard', 'api-library', '[id]', 'CatalogItemDetailClient.tsx'),
   'utf8',
 );
 const proxySrc = fs.readFileSync(path.join(APP, 'api', 'projects', 'route.ts'), 'utf8');

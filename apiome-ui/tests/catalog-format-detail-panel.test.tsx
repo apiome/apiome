@@ -75,7 +75,7 @@ function mockTransport(analysis: AnalysisRecord | { status: number; error: strin
 }
 
 function nodeHref(nodeId: string) {
-  return `/ade/dashboard/catalog/${ITEM_ID}?tab=format&node=${nodeId}`;
+  return `/ade/dashboard/api-library/${ITEM_ID}?tab=format&node=${nodeId}`;
 }
 
 type PanelOverrides = Partial<React.ComponentProps<typeof CatalogFormatDetailPanel>>;
@@ -544,7 +544,7 @@ describe('selected construct evidence', () => {
 
     fireEvent.click(row('gs-0')!);
     const link = await screen.findByTestId('catalog-format-detail-node-link');
-    expect(link).toHaveAttribute('href', `/ade/dashboard/catalog/${ITEM_ID}?tab=format&node=gs-0`);
+    expect(link).toHaveAttribute('href', `/ade/dashboard/api-library/${ITEM_ID}?tab=format&node=gs-0`);
   });
 
   it('tells a path-only construct that the raw viewer cannot be opened at it', async () => {

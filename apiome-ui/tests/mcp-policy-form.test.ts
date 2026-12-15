@@ -29,10 +29,10 @@ const CATALOG: McpToolCatalogItem[] = [
 ];
 
 const PRESETS: McpCapabilityPresetDef[] = [
-  { id: 'catalog_only', label: 'Catalog only', toolsets: ['health', 'catalog'] },
+  { id: 'catalog_only', label: 'API Library only', toolsets: ['health', 'catalog'] },
   {
     id: 'search_catalog',
-    label: 'Search + catalog',
+    label: 'Search + API Library',
     toolsets: ['health', 'catalog', 'search'],
   },
   {

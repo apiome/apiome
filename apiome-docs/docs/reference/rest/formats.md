@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `formats` · 1 operation
 
@@ -17,7 +17,7 @@ Tag: `formats` · 1 operation
 
 **Get the format support matrix**
 
-Return one row per format Apiome reads or writes (FMT-1.5) — the single machine-readable answer to "what do you support?". Each row carries the registry key, label and paradigm; the import half (accepted input kinds, live-discovery capability, remote ``$ref`` support, and whether an import mints a publishable Project or a catalog item); the export half (the emitter's target key, output format, multi-file flag and capability profile); the declared version coverage (every format key the adapter emits, so a specific version can be requested); the advisory file extensions; the external toolchain the format hard-requires and whether **this** deployment has it; and the source-format capability registry's boundary summary. Optional ``paradigm``, ``direction`` and ``maturity`` filters narrow the result and are echoed back in ``filters``, with ``counts`` computed over the rows actually returned, so a filtered table is never mistaken for the whole surface. This is the same payload the generated supported-formats documentation page is rendered from and the ``apiome formats`` command prints, so the three cannot disagree. It is static reference data — identical for every tenant — and safe to cache by ``version``.
+Return one row per format Apiome reads or writes (FMT-1.5) — the single machine-readable answer to "what do you support?". Each row carries the registry key, label and paradigm; the import half (accepted input kinds, live-discovery capability, remote ``$ref`` support, and whether an import mints a publishable Project or a library item); the export half (the emitter's target key, output format, multi-file flag and capability profile); the declared version coverage (every format key the adapter emits, so a specific version can be requested); the advisory file extensions; the external toolchain the format hard-requires and whether **this** deployment has it; and the source-format capability registry's boundary summary. Optional ``paradigm``, ``direction`` and ``maturity`` filters narrow the result and are echoed back in ``filters``, with ``counts`` computed over the rows actually returned, so a filtered table is never mistaken for the whole surface. This is the same payload the generated supported-formats documentation page is rendered from and the ``apiome formats`` command prints, so the three cannot disagree. It is static reference data — identical for every tenant — and safe to cache by ``version``.
 
 Operation id: `get_format_matrix_v1_formats_matrix_get`
 

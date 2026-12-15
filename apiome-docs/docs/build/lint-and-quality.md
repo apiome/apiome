@@ -30,7 +30,7 @@ fixes** applies every ready one. Confirm the **Reason** and **click “Apply fix
 a **new revision**, which is linted again, and the report links it. Breaking and conflicting fixes
 show their reason instead of a chip, and a published revision's fixes are read-only. The steps and
 a screenshot are in [Version dialogs → Lint report](./version-dialogs.mdx#lint-report); triaging
-across the catalog, use **Apply fix** in [Lint posture](../govern/lint-posture.mdx#apply-a-fix).
+across the API Library, use **Apply fix** in [Lint posture](../govern/lint-posture.mdx#apply-a-fix).
 
 ## With the CLI
 
@@ -56,7 +56,7 @@ X-API-Key: <your-api-key>
 
 Returns the numeric score, the letter grade, and a list of findings (e.g. undocumented classes,
 breaking changes when `baseRevisionId` is supplied). Every finding carries a stable `rule` id
-attributable to the built-in rule catalog.
+attributable to the built-in rule list.
 
 ### The security score beside the grade
 
@@ -102,7 +102,7 @@ Each row also carries `securityScore` / `securityGrade`, read the same way: from
 multi-axis evaluation persisted for the revision (every stored report is mirrored into one),
 never recomputed on list. They are null until a security rule pack has evaluated the revision.
 
-### List the built-in rule catalog
+### List the built-in rule list
 
 ```http
 GET /v1/lint/rules
@@ -112,7 +112,7 @@ X-API-Key: <your-api-key>
 Returns every registered built-in rule with its stable id, pack, category, default severity,
 one-line rationale, and a docs anchor into [Built-in lint rules](./lint-rules.md). Blocking (`error`)
 rules also include reference, remediation, false-positive guidance, and corpus fixture ids
-(CLX-4.3). The catalog is the same for every
+(CLX-4.3). The rule list is the same for every
 tenant; style guides layer per-tenant overrides on top of it.
 
 Every entry also publishes `owasp` — the OWASP API Security Top 10 (2023) category ids the
@@ -131,7 +131,7 @@ rule carries a deterministic fix, and then `fixClass` (`structural`, `removal`, 
 
 An Avro schema (`.avsc` or IDL `.avdl`) is linted by the `avro` pack, which checks the schema
 **as written**: the order of a union's branches, the exact default, and aliases, which the
-catalog's common model does not keep. Missing docs are still the common pack's
+API Library's common model does not keep. Missing docs are still the common pack's
 `common.*-missing-description` rules.
 
 | Rule | Severity | What it catches |
@@ -145,7 +145,7 @@ catalog's common model does not keep. Missing docs are still the common pack's
 | [`avro.doc-ignored`](./lint-rules.md#avro-doc-ignored) | warning | A `doc` that is not a string, or one on an anonymous type (`{"type": "string", "doc": "…"}`) rather than on the field, where tools drop it. |
 | [`avro.redundant-alias`](./lint-rules.md#avro-redundant-alias) | info | An alias equal to the name it aliases. |
 
-The import never fails on these: each problem is recorded on the catalog item (`avro_lint_issues`,
+The import never fails on these: each problem is recorded on the library item (`avro_lint_issues`,
 up to 50, with `avro_lint_issue_count`) and reported at a path such as
 `avro:/com.acme.Account/fields/balance/default`. IDL message parameters are checked too
 (`avro:/messages/open/request/limit`).
@@ -168,7 +168,7 @@ apiblueprint.drafter-warning  apib:9:1  (8) parameter 'limit' is not found withi
 ```
 
 The import never depends on drafter: a server without it imports the blueprint the same way and
-reports no `apiblueprint.*` findings. drafter's results are listed on the catalog item
+reports no `apiblueprint.*` findings. drafter's results are listed on the library item
 (`apib_drafter_annotations`, up to 50, with `apib_drafter_annotation_count`) when there are any.
 
 ### Inferred sources can block publish
@@ -179,7 +179,7 @@ an example body, a route read from a gateway's configuration — for example *62
 constructs are inferred (13 of 21).* It fires only when something is inferred, and ships at `info`.
 
 A tenant that wants published APIs to come from declared sources sets the rule to `error` in a
-style guide and assigns the guide to the project. Publishing a Project converted from a catalog
+style guide and assigns the guide to the project. Publishing a Project converted from a library
 item with any inferred part is then refused with a style-guide error naming the source item, until
 a declared source is imported or the publish is forced with a reason. See
 [Declared, inferred and synthesized](../bring-in/inference-provenance.mdx).
@@ -219,7 +219,7 @@ same read at `/v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/versions/{version_id
 
 ## Style guides govern every lint run
 
-Every lint entry point — the editor/CLI lint above, the catalog item lint, the quality score
+Every lint entry point — the editor/CLI lint above, the library item lint, the quality score
 captured at import and conversion time, and the publish precheck — scores under the **style
 guide** resolved for the run (GOV-1.4):
 

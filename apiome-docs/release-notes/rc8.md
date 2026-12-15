@@ -18,10 +18,10 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 
 ### Features/Improvements
 
-- **More of the list above the fold** — on **Versions** the status row now starts closed, so the versions come straight after it; each chip still names its version and date, and a click opens its detail. The **Catalog** filters fit one row: the view switch moved to the chips row, **Domain** and **Tag** appear once an item has one, and the search box makes room for them. A **Catalog item** stacks its buttons beside the score rings, so the description and pills sit on fewer lines, and on **MCP servers** the **Owner** filter joins the toolbar. Every unavailable button on Versions, Catalog, Projects, the import wizard and Export now says why when you hover it
-- **Five features held back, one at a time** — RC8 is about **Catalog** and **Projects**, so **Connectors**, **Products**, **Shadow APIs**, the **Dependency graph** and the **Schema registry** leave the sidebar, the command palette and the shortcuts for now. They stay in the application and in the API and CLI, and each opens again, on its own, when it is finished.
-- **More features, open to everyone** — **Teams** and ownership, **Style guides**, **Access audit** and **SDK settings** are now in the sidebar and Export studio for every workspace, with no preview setting. The Catalog also lists agents, models and components with their scorecard facts and the Backstage and Compass imports, and each project has its **Consumers** page for consumer contracts. Projects, Catalog and Published show the **Owner** column, filter and bulk action. The unfinished **Data browser** and **Migrations** tools are removed, with the Data API, migration plans and the `apiome data` and `apiome migrations` commands: working with stored records belongs to Api-DB, a separate product
-- **Sign-in and identity overview** — the administration guide has a new **Sign-in and identity overview** page: all forty-one sign-in providers Apiome now supports, grouped by kind (code hosts, workforce identity, work tools, consumer, regional, payments), which market each regional provider is for, and when to use a sign-in provider, single sign-on or two-factor. It completes the expanded sign-in catalog; Kakao, Naver and Yandex are still to come.
+- **More of the list above the fold** — on **Versions** the status row now starts closed, so the versions come straight after it; each chip still names its version and date, and a click opens its detail. The **API Library** filters fit one row: the view switch moved to the chips row, **Domain** and **Tag** appear once an item has one, and the search box makes room for them. A **Library item** stacks its buttons beside the score rings, so the description and pills sit on fewer lines, and on **MCP servers** the **Owner** filter joins the toolbar. Every unavailable button on Versions, API Library, Projects, the import wizard and Export now says why when you hover it
+- **Five features held back, one at a time** — RC8 is about **API Library** and **Projects**, so **Connectors**, **Products**, **Shadow APIs**, the **Dependency graph** and the **Schema registry** leave the sidebar, the command palette and the shortcuts for now. They stay in the application and in the API and CLI, and each opens again, on its own, when it is finished.
+- **More features, open to everyone** — **Teams** and ownership, **Style guides**, **Access audit** and **SDK settings** are now in the sidebar and Export studio for every workspace, with no preview setting. The API Library also lists agents, models and components with their scorecard facts and the Backstage and Compass imports, and each project has its **Consumers** page for consumer contracts. Projects, API Library and Published show the **Owner** column, filter and bulk action. The unfinished **Data browser** and **Migrations** tools are removed, with the Data API, migration plans and the `apiome data` and `apiome migrations` commands: working with stored records belongs to Api-DB, a separate product
+- **Sign-in and identity overview** — the administration guide has a new **Sign-in and identity overview** page: all forty-one sign-in providers Apiome now supports, grouped by kind (code hosts, workforce identity, work tools, consumer, regional, payments), which market each regional provider is for, and when to use a sign-in provider, single sign-on or two-factor. It completes the expanded sign-in API Library; Kakao, Naver and Yandex are still to come.
 - **Specs, API clients, diagrams and documents** — **Export to any format** in the guide now has one table for everything a version can go out as besides another format: the OpenAPI 3.1 document, a Postman or other API-client collection, the Export studio's pictures and the **Copy Mermaid** projection graph, a migration guide as Markdown or PDF, and an approved change report as a PDF. It also says what isn't available yet: PlantUML, and saving the schema canvas as an image or a PDF
 - **Two-factor codes by text message** — when your administrator has connected Twilio, the **Security** card on **Profile** has a **Text message code** box: **Add phone number**, enter the code we text you, then **Send codes by text** with your password. At sign-in the code tab then reads **Text message** and texts the code to your number (shown as •••• 0123). A new number puts codes back on email until you choose text again, **Remove** deletes it, and a phone number is never a way to sign in on its own
 - **Sign in with Paybin** — people can now sign in, sign up and link with their Paybin account. An administrator turns it on under **System settings → Add Provider → Paybin** with the client ID and client secret of an OAuth client registered with Paybin's identity provider; no issuer is needed. A Paybin sign-in joins or creates an account only when Paybin reports the email address as verified
@@ -61,10 +61,10 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 - **Plan and product lifecycle** — set a plan's **State** to **Deprecated** to stop new subscriptions, with a **Retire on** date, a **Replacement plan** and a message for subscribers (told once). **Migrate to plan…** previews and moves the plan's subscriptions to the replacement without new keys, and **Retired** becomes available on the retirement date. Deprecated products and plans now appear on the **Sunset timeline** and on the changelog of each API a portal product includes
 - **API products in Browse** — a product with **Portal** visibility gets its own page in Browse (`/tenant/<org>/products/<product>`): what it includes, linked to each API's version page, and a card per plan with its authentication, limits, approval, key lifetime, pricing and terms. **Sign in to request access** signs a reader in to the portal; the organization's page lists its products under **Products**, and search finds them with `type:product`
 - **API plans** — a product's new **Plans** section offers it in tiers such as Sandbox and Standard: **New plan** sets the auth strategy (API key, OAuth2 client credentials, mutual TLS or none), limits per second, minute, hour, day or month, manual or automatic approval, the gateway environments it is provisioned to and its terms. A plan Apiome cannot provision yet is saved as **Declared only** with a notice, members whose security schemes do not fit the auth strategy are flagged, and OpenAPI exports carry the plans as `x-apiome-plans`
-- **API products** — Ship's new **Products** page bundles the projects (at latest or at a version such as `2.x`), MCP servers and catalog items a consumer gets access to under one name, with a state, a visibility and an owner team: **New product**, then **Add member** in the editor. A project at latest follows every new publish, **Portal** visibility needs every member published, and the dependency graph's blast radius lists the products a change reaches
+- **API products** — Ship's new **Products** page bundles the projects (at latest or at a version such as `2.x`), MCP servers and library items a consumer gets access to under one name, with a state, a visibility and an owner team: **New product**, then **Add member** in the editor. A project at latest follows every new publish, **Portal** visibility needs every member published, and the dependency graph's blast radius lists the products a change reaches
 - **Stored overlays** — a version's new **Overlays** tab keeps an ordered chain of OpenAPI Overlay files that apply when the version is exported or published, without changing the version itself: **Add overlay**, **Remove**, and **Preview** every value the chain changes (and any overlay that no longer matches). Export Studio's **Overlays** step lists them with an **Apply stored overlays** switch and saves an uploaded file to the chain; **Agent access → Save as overlay** copies a toolset's accepted descriptions into a draft version's chain
 - **A changelog page for every published API** — Browse's new **Changelog** page (next to a project's **Version history**) lists every published version's classified changes, breaking first, with **Severity**, **Path group** and **Since version** filters kept in the URL, a permalink and **View in compare** link on each change, and a Markdown copy at `changelog.md`
-- **Search changelogs in Browse** — the catalog search now returns each classified changelog entry as a **Change** result with its severity pill; filter with `severity:breaking` (or `warning`, `info`) or the rail's **Severity** checkboxes, and click a result to open the version's **Changes** tab — e.g. `severity:breaking status after:2026`
+- **Search changelogs in Browse** — the API Library search now returns each classified changelog entry as a **Change** result with its severity pill; filter with `severity:breaking` (or `warning`, `info`) or the rail's **Severity** checkboxes, and click a result to open the version's **Changes** tab — e.g. `severity:breaking status after:2026`
 - **Publication change reports** — a new docs page explains the report each publish writes: what it covers (schemas, properties, references, relationships, documentation), how the baseline is chosen (`auto`, `initial`, `manual`), editing and regenerating it, the Mustache templates and their order (regenerate, project, tenant, system), and the review and PDF export
 - **Breaking changes across formats** — a new docs page explains how Avro, JSON Schema, Protobuf and AsyncAPI changes are graded **Safe**, **Dangerous** or **Breaking** under a registry-style compatibility mode or a Buf category, where the grades show (Versions, `apiome diff`, the CI gate, the publish guardrail), and how the grades are checked against the reference tools
 - **Find your way around** — a new docs page maps the sidebar and the launcher: which group holds each page, why **Workspace** starts folded, the footer's **Notifications** count, and where **Tenants**, **SDK settings**, **Data browser** and **Migrations** live now
@@ -80,7 +80,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 - **Sunset readiness** — on the **Sunset timeline** and the **Published** page, a deprecated version now says who still calls it: *Still used by 2 consumers (1,240 calls, 7-day)* with their handles and a **Consumers** link, or *Anonymous traffic only — bind consumers to attribute it*. When a sunset is 30 days away or less and bound consumers still call it, the version's collaborators get a **Sunsets still in use** notification, at most once a week, and push webhooks receive `sunset.still_used`
 - **SDK compatibility overview** — a new docs page puts the two halves together: the **SDK compatibility** manifest in **Export studio** says what a generated SDK leaves out before you ship it, and the opt-in beacon in the generated Go client tells you which published release your SDK users find incompatible, keyed by the same revision and operation ids
 - Look and feel:
-  - A facelift across the Control Panel: the navigation rail follows your theme — warm paper on the light themes, Apiome's navy on the dark ones — with a honey marker on the current page, page titles and the big numbers use a display face, cards sit on a soft shadow instead of a hairline and lift under the pointer, and a catalog item, project or table row carries its format's colour as a hexagon avatar and a rule on its edge. Content rises in when a page opens and figures count up once; **Reduce motion** in Preferences turns all of it off
+  - A facelift across the Control Panel: the navigation rail follows your theme — warm paper on the light themes, Apiome's navy on the dark ones — with a honey marker on the current page, page titles and the big numbers use a display face, cards sit on a soft shadow instead of a hairline and lift under the pointer, and a library item, project or table row carries its format's colour as a hexagon avatar and a rule on its edge. Content rises in when a page opens and figures count up once; **Reduce motion** in Preferences turns all of it off
   - **Versions** now opens as a **Timeline**: a spine with a node per version coloured by its state (published green, deprecated orange with its sunset flag, archived grey, beta blue, HEAD in honey), the revision message and changelog as the body, and the same actions as before on hover. A **Timeline** / **Table** switch on the toolbar keeps the table one click away and remembers your choice on this device
   - A review has a **Suggestions** tab: reviewers suggest a concrete edit to a class or property (pick it, pick the field, type the new value) and the author **Applies** or **Rejects** it in one click from a before/after diff; a suggestion whose field changed since is marked **Stale** instead of being misapplied
   - **Draft branches and merge requests** (behind the Git-like switch): **New draft branch** drafts a change off a version line without touching it, **Open merge request** asks reviewers to review the branch, and **Merge into main** merges it through a merge session once they approve — with the classified diff on **Changes** and overlapping edits on **Conflicts**
@@ -117,16 +117,16 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - The **MCP server** now needs an MCP key on every request — there is no anonymous access. HTTP hosts send it as a bearer token; stdio hosts set `APIOME_MCP_API_KEY`. **MCP settings** no longer has **Allow anonymous MCP calls** or the per-tool **Anonymous** flags
   - **Regenerate** a key instead of deleting it and creating another: the ↻ on any live REST or MCP key replaces its secret and keeps its name, scopes or tools and expiry, then shows the new secret once. The old secret is refused from its next request. The manage drawer's **Per-key capabilities** has **Regenerate secret** for MCP keys too
 - MCP servers:
-  - **Add MCP server** opens its own dialog — **Connect → Discover → Done** — instead of the Import specification wizard with every spec source beside it. It asks for one server (URL, name, transport, auth) or a registry, then discovers and grades the server. **Postman Collection** is no longer a card in any import dialog: import a collection with **Import to catalog**
+  - **Add MCP server** opens its own dialog — **Connect → Discover → Done** — instead of the Import specification wizard with every spec source beside it. It asks for one server (URL, name, transport, auth) or a registry, then discovers and grades the server. **Postman Collection** is no longer a card in any import dialog: import a collection with **Import to API Library**
   - A server's page has a **Credentials** tab: it shows the stored credential **masked** — the scheme, `••••••••`, the encryption key version and when it was written — and lets you set or replace a **Bearer token**, a **Custom header** or an **OAuth 2.1 access token**, or **Clear credential** to reach the server anonymously again. Secrets are encrypted at rest and never shown again; the **OAuth connection** section lives on this tab
   - **Connect with OAuth** — an MCP server protected by OAuth 2.1 gets an **OAuth connection** section on its **Credentials** tab once discovery finds its authorization server. Sign in once in your browser and Apiome stores the token encrypted, sends it on discovery, the scheduled sweep and **Test** calls, and renews it before it expires. Apiome registers itself with the server, or takes a **Client ID** you registered
   - A server's page has a **Test** tab: pick one of its tools, fill the argument form built from the tool's input schema and **Run test** to call it on the live server with the stored credential. The result shows **Succeeded**, **Tool error** or **Call failed**, the latency and `isError`, and what the tool returned. A destructive or open-world tool waits for you to tick a confirmation, and a server with no stored credential says the call runs anonymously. `apiome mcp test` does the same from the CLI
-  - **From a registry** keeps imported servers in sync **hourly** (it was daily), and unticking **Keep these servers in sync** now registers the connector paused, so it syncs only when you ask. Each sync records the registry's status on every server — a server the registry deletes is kept and marked **deleted** — and a name already in your catalog is never added twice
-  - MCP Registry integration — a new docs page maps all of it: importing servers **From a registry**, how they stay in sync and keep their names and status, searching the registry beside your catalog, and serving your own catalog as a registry
+  - **From a registry** keeps imported servers in sync **hourly** (it was daily), and unticking **Keep these servers in sync** now registers the connector paused, so it syncs only when you ask. Each sync records the registry's status on every server — a server the registry deletes is kept and marked **deleted** — and a name already in your API Library is never added twice
+  - MCP Registry integration — a new docs page maps all of it: importing servers **From a registry**, how they stay in sync and keep their names and status, searching the registry beside your API Library, and serving your own API Library as a registry
   - MCP notifications and monitoring — a new docs page maps how Apiome keeps watching your MCP servers: signed `mcp.version.created` webhooks when a server changes, the **Uptime** badge and its history, **Analytics** and the re-discovery health check for operators
-  - Search MCP servers together with the **MCP Registry**: tick **Include MCP Registry** on the browse app's MCP search (or add `include_registry=true` to the REST search) and matching registry servers are listed after your results, badged **MCP Registry** — a server already in the catalog shows once, with an **In MCP Registry** badge
+  - Search MCP servers together with the **MCP Registry**: tick **Include MCP Registry** on the browse app's MCP search (or add `include_registry=true` to the REST search) and matching registry servers are listed after your results, badged **MCP Registry** — a server already in the API Library shows once, with an **In MCP Registry** badge
   - **Uptime** — a server's page shows how reachable it has been over the last day, e.g. **Up · 99.6% · 118 ms**: Apiome checks every enabled server every five minutes with a quick handshake and the badge reads **Up**, **Degraded** (under 99%), **Down** or **Uptime unknown**; hover for the counts and the slowest response times. The history is on `GET …/endpoints/{id}/uptime`, and a public server's README badge can show it with `?metric=uptime`
-  - CLI: `apiome mcp server-json export --toolset <id>` (or `--tenant-wide`) writes your agent runtime as a registry `server.json` — the runtime's URL, how to sign in (an agent key, or OAuth once it is set up) and a `digest` that changes only when a toolset's tools do. Output is byte-stable for CI, importing it back gives a catalog entry with the same tools, and your tenant's MCP registry endpoint lists the runtime to signed-in callers
+  - CLI: `apiome mcp server-json export --toolset <id>` (or `--tenant-wide`) writes your agent runtime as a registry `server.json` — the runtime's URL, how to sign in (an agent key, or OAuth once it is set up) and a `digest` that changes only when a toolset's tools do. Output is byte-stable for CI, importing it back gives an API Library entry with the same tools, and your tenant's MCP registry endpoint lists the runtime to signed-in callers
 - Repositories:
   - Scans skip `.git`, `node_modules`, `vendor`, `dist`, `build`, `coverage` and `__pycache__` folders at any depth, so large repositories scan faster and use less provider quota. An `ignore:` list in the repository's `.apiome/repo.yaml` skips more; a file under its `specs:` is always scanned, even inside a skipped folder
 - Documentation:
@@ -150,15 +150,15 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 - Contract testing:
   - Contract testing and CI gates — a new docs page maps every breaking-change gate: `apiome diff --fail-on breaking` and the GitHub Action in pull requests, the classified changelog on **Changes** and in the `version.published` webhook, the breaking-publish guardrail, and checking live deployments, consumers and the deploy gate
 - Import:
-  - Import and catalog any format — a new docs page maps all of multi-format import: where to import from, the guide for each format family, and what every catalog item gets (versions, compare, lint, toolchain, search by protocol, convert and export)
-  - URL catalog items refresh — a catalog item imported with **URL Import** in **Import to catalog** now follows its **Document URL**: Apiome asks the URL whether the document changed on the connector cadence and adds a revision, with a change report, only when it did. Existing URL items are covered by a new **Catalog URLs** connector, and URL items you import later join it automatically
+  - Import any format — a new docs page maps all of multi-format import: where to import from, the guide for each format family, and what every library item gets (versions, compare, lint, toolchain, search by protocol, convert and export)
+  - URL library items refresh — a library item imported with **URL Import** in **Import to API Library** now follows its **Document URL**: Apiome asks the URL whether the document changed on the connector cadence and adds a revision, with a change report, only when it did. Existing URL items are covered by a new **API Library URLs** connector, and URL items you import later join it automatically
   - Refresh defaults — **Repositories** has a **Refresh defaults** tab where workspace administrators set the cadence, refresh-conflict behaviour and auto-refresh switch every new repository starts from, optionally applying them to existing repositories that follow them. On a repository's **Settings** tab, **Scan cadence** now has a **Cadence** choice and marks each refresh setting **Workspace default** or **Custom**, with **Use workspace default** to follow the default again
   - Branch refresh rules — a repository's **Settings** tab has **Branch refresh rules**: name a branch (`main`) or a pattern (`release/*`) and set whether it refreshes, how often, and the version line its refreshes land in (`2.x-2026-11-03T21:00Z`). **Tracked branches** shows how each branch refreshes and which rule decided it. From the CLI: `apiome repository branch-rules show|set|remove|clear`
   - Legacy, mainframe and middleware formats — **Help & docs** lists a new guide, **Legacy, mainframe and middleware formats**: which importer to use for COBOL copybooks, z/OS Connect, WADL, CORBA IDL, ASN.1, XML-RPC and ONC RPC, how each compares versions the way its wire does, linking z/OS Connect to its copybooks, and the way forward to OpenAPI, OpenRPC, gRPC or JSON Schema
   - Healthcare and finance standards — **Help & docs** lists a new guide, **Healthcare and finance standards**: which importer to use for FHIR, HL7 v2, ISO 20022, FIX and FIX Orchestra, ISO 8583, EDI X12, UN/EDIFACT and UBL / Peppol, how they are linted and compared between versions, and what comes after the import: FHIR live refresh, the HL7 v2 to FHIR map, FIX links and export
   - RPC and event formats — **Help & docs** lists a new guide, **RPC and event formats**: which importer to use for OpenRPC, xRegistry and CloudEvents, Thrift, FlatBuffers, Cap'n Proto, Connect RPC and JSON Type Definition, reading a running service, comparing versions by each format's rules, lint, converting to OpenAPI and exporting
   - Smithy — the **Import a Smithy model** guide in **Help & docs** now opens with when to use it and a table of every step: import a file, a JSON AST or a multi-file model, Smithy lint, comparing versions with `smithy diff`, converting to OpenAPI and exporting back to Smithy
-  - API Blueprint — the **Import an API Blueprint** guide in **Help & docs** now opens with when to use it and a table of every step: import, what the catalog item holds, drafter's checks, lint, moving to OpenAPI and exporting back to API Blueprint
+  - API Blueprint — the **Import an API Blueprint** guide in **Help & docs** now opens with when to use it and a table of every step: import, what the library item holds, drafter's checks, lint, moving to OpenAPI and exporting back to API Blueprint
   - RAML — the **Import a RAML API** guide in **Help & docs** now opens with when to use it and a table of every step: import a file or a file set, what is resolved, lint, comparing versions, moving to OpenAPI and exporting back to RAML
   - TypeSpec — the **Import a TypeSpec API** guide in **Help & docs** now opens with when to use it and a table of every step: import a file or a project, `tspconfig.yaml`, compiler warnings, versioned services, converting to OpenAPI and exporting back to TypeSpec
   - SOAP / WSDL — the **Import a SOAP / WSDL service** guide in **Help & docs** now opens with when to use it and a table of every step: import a file, a file set or a live service, the WS-I Basic Profile checks, comparing versions, converting to OpenAPI and exporting back to WSDL and XSD
@@ -166,16 +166,16 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - OData — the **Import an OData service** guide in **Help & docs** now opens with when to use it and a table of every step: import or discover a service, the metadata checks, comparing versions, converting to OpenAPI and exporting back to OData
   - Collections and captured traffic — **Help & docs** lists a new guide, **Collections and captured traffic**: importing Postman, Insomnia, Bruno, Hoppscotch and Thunder Client collections, `.http` files and HAR recordings, how the API is inferred from the requests with every credential removed, and converting the result to OpenAPI
   - How importing works — **Help & docs** lists a new guide, **How importing works**: every import source, the preview-then-commit flow, importing several specs from one archive with **Import all**, and where to find import history
-  - OData service roots — **URL Import** in **Import to catalog** now accepts an OData service root (`https://host/odata/trippin/`): the wizard recognizes the service document it returns and imports the service's `$metadata` instead, keeping a query string such as `?sap-client=100`
+  - OData service roots — **URL Import** in **Import to API Library** now accepts an OData service root (`https://host/odata/trippin/`): the wizard recognizes the service document it returns and imports the service's `$metadata` instead, keeping a query string such as `?sap-client=100`
   - OData functions and actions — an OData item now lists every function and action as an operation, with its parameters, return type and route: a bound one through its entity set (`/Products({key})/Shop.Discount`), an unbound one through its import (`/Search`). Each overload stays separate, a v2/v3 `FunctionImport` (SAP Gateway) is kept too, and exporting the item to OData writes them back unchanged
   - Avro types — an Avro item now reads every Avro 1.12 logical type (`timestamp-nanos`, `big-decimal`, `duration` …), also on a nullable field (`["null", {"type": "long", "logicalType": "timestamp-millis"}]`) and on a named `fixed`; a logical type written on the wrong type is ignored, as Avro requires. A union of named types (`["Cat", "Dog"]`) keeps every member, and an `.avsc` now keeps an enum's `default`, `aliases` and a field's `order`, so editing them creates a new version
-  - Avro from a schema registry — **URL Import** in **Import to catalog** now accepts a Confluent schema registry URL (`…/subjects/orders-value/versions/3`, `…/subjects/orders-value/versions` for the latest, or `…/schemas/ids/21`): the wizard recognizes the registry's answer and imports the schema itself. From the CLI, `apiome import avro --registry <url>` takes `--subject`, `--schema-id`, or a `--topic` / `--record` named by `--strategy` (`topic`, `record`, `topic_record`)
-  - WSDL and XSD sets — a SOAP description or an XML Schema uploaded as several files in folders now imports as one: each `schemaLocation` / `location` is found relative to the file that declares it, a WSDL 2.0 `import` / `include` is followed, and an XSD set catalogs the types of every schema it imports. **Help & docs** lists a new guide, **Import an XML Schema (XSD)**
-  - SOAP services — **URL Import** in **Import to catalog** now takes a SOAP service's `?wsdl` URL or a bare `.svc` / `.asmx` endpoint: the wizard reads the description from `?singleWsdl` when the service offers it (every import inlined), else from `?wsdl`, as `apiome import wsdl --discover` does
-  - TypeSpec files — a single `.tsp` file is now compiled by the TypeSpec compiler and cataloged from the OpenAPI it emits, exactly like a multi-file project, so its operations, diff and lint match; a server without the compiler still reads it with the built-in reader
+  - Avro from a schema registry — **URL Import** in **Import to API Library** now accepts a Confluent schema registry URL (`…/subjects/orders-value/versions/3`, `…/subjects/orders-value/versions` for the latest, or `…/schemas/ids/21`): the wizard recognizes the registry's answer and imports the schema itself. From the CLI, `apiome import avro --registry <url>` takes `--subject`, `--schema-id`, or a `--topic` / `--record` named by `--strategy` (`topic`, `record`, `topic_record`)
+  - WSDL and XSD sets — a SOAP description or an XML Schema uploaded as several files in folders now imports as one: each `schemaLocation` / `location` is found relative to the file that declares it, a WSDL 2.0 `import` / `include` is followed, and an XSD set imports the types of every schema it imports. **Help & docs** lists a new guide, **Import an XML Schema (XSD)**
+  - SOAP services — **URL Import** in **Import to API Library** now takes a SOAP service's `?wsdl` URL or a bare `.svc` / `.asmx` endpoint: the wizard reads the description from `?singleWsdl` when the service offers it (every import inlined), else from `?wsdl`, as `apiome import wsdl --discover` does
+  - TypeSpec files — a single `.tsp` file is now compiled by the TypeSpec compiler and imported from the OpenAPI it emits, exactly like a multi-file project, so its operations, diff and lint match; a server without the compiler still reads it with the built-in reader
   - API Blueprint — every API Blueprint import now records a hash of the API its blueprint describes, taken from drafter's parse with prose and examples left out, and **Help & docs** lists a new guide, **Import an API Blueprint**
   - FlatBuffers and Cap'n Proto — comparing two versions now follows each format's field numbers: a renamed field keeps its identity, a reused or shifted id is breaking, and a `(deprecated)` FlatBuffers field is safe. Both formats get a lint pack, and **Help & docs** lists a new guide, **Import a FlatBuffers or Cap'n Proto schema**
-  - Keeping imports current — **Help & docs** lists a new guide, **Keep imports up to date**: how repositories, URL imports, catalog live refresh and uploaded files stay current, and how to turn refresh off
+  - Keeping imports current — **Help & docs** lists a new guide, **Keep imports up to date**: how repositories, URL imports, API Library live refresh and uploaded files stay current, and how to turn refresh off
   - Postman collections — a Postman Collection v2.0/v2.1 is now read by the same engine as Insomnia, Bruno and HAR: requests that share a method and path become one operation, schemas are inferred from example bodies, folders group operations, and saved credentials are removed. The **Postman Collection** card converts through it too, so the OpenAPI it imports has schemas and lists what was left out
   - Array merge — with **Additive merge** or **Override merge** selected on the **Changes** step, **Arrays** decides what happens to a list both sides define (`enum`, `required`, `examples` …): **Replace** keeps the merge's list, **Append** adds the other side's items, **Deduplicate** does the same without repeats. **Done** says how many lists were combined
   - Override merge — the **Changes** step's **Merge strategy** also offers **Override merge**: like additive, nothing in the latest version is removed, but wherever both define the same property, operation or security scheme, the spec's definition wins. **Done** says what was merged, added, updated and kept
@@ -186,22 +186,22 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - Property conflicts — the **Preview** step now warns when the schemas you tick use one property name with different definitions (for example `status` as two different enums), listing every definition and the schemas that use it. The import still runs: each definition becomes its own library property (`status`, `status_1`)
   - Schemas that other schemas use — on the **Preview** step, ticking a schema also ticks every schema it references (`$ref`), and a schema that a ticked schema references can't be unticked: its row says **Required by …** until you untick the schema that uses it. An import can no longer leave a reference pointing at a schema it skipped
   - Changes step — importing a spec whose slug matches an existing project now stops at **Changes** before **Import**: added, changed, removed and breaking counts against the project's latest version, a filterable list of every changed path, operation, schema and property (breaking first), and a **Side-by-side spec** tab with the latest version on the left and the incoming spec on the right. Breaking changes are a warning, never a block — **Continue to import** is always available, for a dry run too
-  - Catalog dry run — **Import to catalog** has a **Dry run** button on the **Options** step: it shows the detected format, where the import would land and why, the catalog item's name and slug, its contents, quality score and fingerprint, and saves nothing. **Continue** still goes on to **Quality** and **Import**
-- Catalog:
+  - API Library dry run — **Import to API Library** has a **Dry run** button on the **Options** step: it shows the detected format, where the import would land and why, the library item's name and slug, its contents, quality score and fingerprint, and saves nothing. **Continue** still goes on to **Quality** and **Import**
+- API Library:
   - FHIR servers — a FHIR server's CapabilityStatement (its `/metadata`) now imports as the server's API, a service per resource with the interactions it declares, and FHIR items say whether they are R4, R5 or R6. **Live refresh** can re-read a FHIR server's `/metadata` (**Discover with → FHIR server /metadata**)
   - Re-upload — an item imported from an uploaded file now says when it **may be stale**: a banner names the file and how long ago it was uploaded (90 days by default). **Re-upload…** imports the current copy with the same import settings the first upload used, adding a version only when the file changed. The **Uploaded file** card on **Provenance** shows the age and the settings a re-upload uses
-  - Search box — the Catalog's search now says what it matches, **Search name, slug, format, protocol…  ( / )**, and is wide enough to show it; the **Cards / Table** switch moves to the next line of the toolbar
-  - Live refresh — a GraphQL or gRPC catalog item can be re-checked against its live endpoint (GraphQL introspection or gRPC server reflection) **Hourly**, **Daily**, **Weekly** or on demand: set it up from the **Live refresh** card on the item's **Provenance** tab (**Set up refresh…**), with an optional credential stored encrypted and never shown again. The card says whether the source is **Up to date** or has **Changed**; a check that fails shows **Last check failed** with the reason, backs off, and never changes the item. **Check now** runs one at once, an administrator can pause every check in the workspace, and the CLI has `apiome catalog refresh` and `apiome catalog refresh-policy`
-  - Drift alerts — when a live refresh adds a version, the change is graded **Breaking**, **Dangerous** or **Safe**: the catalog card shows a drift badge, the item shows a banner (**See what changed** opens **What changed** on the **Versions** tab, with every change and the two versions ticked for the diff; **Dismiss** clears it), and the workspace's webhooks and the item's owner team are told. **Drift alerts** on the Catalog page chooses which grades are announced (safe drift only badges by default) and whether they go out right away or in one daily digest; `apiome catalog drift` and `apiome catalog drift-alerts` do the same from the CLI
+  - Search box — the API Library's search now says what it matches, **Search name, slug, format, protocol…  ( / )**, and is wide enough to show it; the **Cards / Table** switch moves to the next line of the toolbar
+  - Live refresh — a GraphQL or gRPC library item can be re-checked against its live endpoint (GraphQL introspection or gRPC server reflection) **Hourly**, **Daily**, **Weekly** or on demand: set it up from the **Live refresh** card on the item's **Provenance** tab (**Set up refresh…**), with an optional credential stored encrypted and never shown again. The card says whether the source is **Up to date** or has **Changed**; a check that fails shows **Last check failed** with the reason, backs off, and never changes the item. **Check now** runs one at once, an administrator can pause every check in the workspace, and the CLI has `apiome catalog refresh` and `apiome catalog refresh-policy`
+  - Drift alerts — when a live refresh adds a version, the change is graded **Breaking**, **Dangerous** or **Safe**: the API Library card shows a drift badge, the item shows a banner (**See what changed** opens **What changed** on the **Versions** tab, with every change and the two versions ticked for the diff; **Dismiss** clears it), and the workspace's webhooks and the item's owner team are told. **Drift alerts** on the API Library page chooses which grades are announced (safe drift only badges by default) and whether they go out right away or in one daily digest; `apiome catalog drift` and `apiome catalog drift-alerts` do the same from the CLI
   - Drift email — ticking **Email me about drift too** in **Drift alerts** now emails the item's owner team: each alert right away, or one email per member per daily digest listing their team's items. It needs a mail sender on the server; without one, the other alerts still go out
   - Version retention — the **Live refresh** dialog has **Keep versions** (50 by default): refresh keeps that many of the versions it adds and prunes older ones, never a tagged, breaking-drift or converted version or one you imported yourself. When **What changed** compares with a pruned version it says so and diffs against the nearest kept one; `apiome catalog refresh set --keep-versions` does the same from the CLI
   - Convert button — the conversion preview's button now says what it does: **Convert & create Project** on a first conversion, **Re-convert** when the item has been converted before (a re-convert adds a version to the same project). The item's primary **Convert to OpenAPI Project** action opens the preview
-- Catalog:
-  - Catalog cards — the ⋯ actions menu now sits beside the status pill in the card's header row, always visible, instead of appearing on hover on top of the **Active** pill
+- API Library:
+  - API Library cards — the ⋯ actions menu now sits beside the status pill in the card's header row, always visible, instead of appearing on hover on top of the **Active** pill
 - Export:
   - HTTP routes in Protobuf and Connect RPC — tick **HTTP annotations** on **Options** when exporting a REST API to **Protocol Buffers (proto3)** or **Connect RPC** and each `rpc` keeps its method and route as a `google.api.http` annotation, ready for gRPC-Gateway or Connect. The fidelity report shows each route as retained, or approximated when the request message has no field for a route variable or query parameter or the operation reads a header; with the option off it is listed as dropped. **Toolchain checks** builds the annotated bundle with `buf`, for Connect RPC too
   - GraphQL Federation subgraphs — tick **Federation subgraph** on **Options** when exporting to **GraphQL SDL** and the file is Apollo Federation v2 subgraph SDL: a `@link` header importing the directives it uses and an `@key` on every entity. A type keeps its own `@key`; otherwise Apiome keys it by its primary key, its `id` field or its one `ID` field, and the fidelity report lists each key it chose as synthesized. **Toolchain checks** composes the file with `rover supergraph compose`
-  - Export studio is released — **Export studio** is back in the rail's **Ship** section for everyone. It opens from a catalog item's **⋯** → **Export to another format…**, the Catalog's bulk **Export…**, the Export dialog's **Open in Export Studio**, a version's export cards and the project facts card
+  - Export studio is released — **Export studio** is back in the rail's **Ship** section for everyone. It opens from a library item's **⋯** → **Export to another format…**, the API Library's bulk **Export…**, the Export dialog's **Open in Export Studio**, a version's export cards and the project facts card
   - Export several at once — the docs' new **Export several at once, and on every publish** page shows which to use: several formats in one job, several items or every version, presets, or auto-export on publish
   - Batch, presets and auto-export where you export — the **Export** dialog's **Target** step has **Several targets** (formats ticked with their fidelity badges, one archive), **Apply a preset** and **Save as preset**; a version's **Export** panel adds **Export all versions…** and an **Auto-export on publish** card next to **Recent exports**
   - Export to any format — a new docs page maps all of export: where to start one (Export dialog, Export studio, Browse, CLI, MCP, API), what survives a conversion, and the guide for every part
@@ -241,7 +241,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - CloudEvents and xRegistry — **Export a spec** in **Help & docs** has a new section, **CloudEvents and xRegistry**: when to export a CloudEvents event or an xRegistry document, and when to point tools at the xRegistry API instead, and the three side by side
   - xRegistry card — the **xRegistry** card under **Events** shows a fidelity badge for each source and its **Registry Id**, **Source** and **Indent** options; it is greyed out, with the reason, for an item with neither a type nor an event. `apiome export xregistry <item>` prints the fidelity report
   - xRegistry checks — an **xRegistry** export of a REST, RPC or GraphQL item now starts its fidelity report with a critical warning (only types and events are exported) and asks you to confirm; an event item (AsyncAPI, CloudEvents, xRegistry) — to **xRegistry** or **CloudEvents** — no longer asks. Every xRegistry document is also checked against the official xRegistry schema and must import back before you can download it
-  - xRegistry API — tools that read xRegistry can now point at Apiome instead of downloading a file: a read-only xRegistry of each organization's published schemas and CloudEvents message definitions, public at `/v1/browse/tenants/{tenant}/xregistry` (linked as **xRegistry** on the organization's Browse page) and for members at `/v1/xregistry/{tenant}`. See **Serve your catalog as an xRegistry** in **Help & docs**
+  - xRegistry API — tools that read xRegistry can now point at Apiome instead of downloading a file: a read-only xRegistry of each organization's published schemas and CloudEvents message definitions, public at `/v1/browse/tenants/{tenant}/xregistry` (linked as **xRegistry** on the organization's Browse page) and for members at `/v1/xregistry/{tenant}`. See **Serve your API Library as an xRegistry** in **Help & docs**
   - xRegistry — the **Export** dialog has a new **xRegistry** card under **Events**: it writes a CNCF xRegistry document with the item's types as a JSON Schema registry and its events as CloudEvents message definitions (`type`, `source`, `datacontenttype` and the payload schema). An imported xRegistry exports back and re-imports. From the CLI: `apiome export xregistry <item> --out orders.xregistry.json`
   - Agent interfaces — **Export a spec** in **Help & docs** has a new section, **Agent interfaces: MCP, A2A and agent manifests**: when to export MCP tool definitions or an A2A Agent Card (and when Browse's `agents.json` / `llms.txt` is enough), and the three side by side
   - MCP and A2A cards — **MCP Tool Definitions** and **A2A Agent Card** under **Agents & tools** show a fidelity badge for each source (an imported A2A agent is lossless; a schema-only item is greyed out with the reason), and `apiome export mcp` / `apiome export a2a` print the fidelity report
@@ -282,7 +282,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - Export from the CLI — **Help & docs** lists a new guide, **Export from the CLI**: `apiome export <format>` for every export target, the fidelity report it prints, several formats or items in one archive, gating a CI job with `--force`, `--min-grade` and `--fail-on`, and the format tools that check each export
   - SQL DDL — the **Export** dialog offers **SQL DDL**: `CREATE TABLE` statements for PostgreSQL, MySQL or standard SQL, with `NOT NULL` and `CHECK` constraints and enums; nested objects as JSON columns or, with **nested** `tables`, as foreign keys and junction tables
   - SQL DDL — the same tables as **DBML** (for dbdiagram.io) or a Prisma `schema.prisma`: set **output** to `dbml` or `prisma`; both are checked by their own tools (`@dbml/core`, `prisma validate`) before the download
-  - MCP tool definitions — the **Export** dialog offers **MCP Tool Definitions**: an MCP server descriptor with one tool per operation (name, description, input schema and, on 2025-06-18, output schema) that MCP hosts and **Import to catalog** read; the CLI exports it with `apiome export mcp`
+  - MCP tool definitions — the **Export** dialog offers **MCP Tool Definitions**: an MCP server descriptor with one tool per operation (name, description, input schema and, on 2025-06-18, output schema) that MCP hosts and **Import to API Library** read; the CLI exports it with `apiome export mcp`
   - AsyncAPI 3.0 — the **AsyncAPI** export's **asyncapi_version** offers **3.0** beside 3.1 and 2.6; the fidelity report now lists what the chosen older version drops
   - OpenAPI 3.2 — the **OpenAPI** export's **openapi_version** offers **3.2**, badged `3.2 · newer`: `QUERY` and custom methods and the tag tree are written natively, and the 3.1 fidelity report now lists them as approximated or dropped
   - X12 implementation guide card — the **Export** dialog's **X12 implementation guide** card (types-only, multi-file) takes a **Transaction Set** and **Version**; the CLI exports it with `apiome export x12 --option transaction_set=810`
@@ -307,8 +307,8 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - Overlays on export — the **Export studio** has an **Overlays** step: add OpenAPI Overlay files (1.0, 1.1 or 1.2) and set their order, and the export applies them to the version's OpenAPI document before anything else runs, so a partner gets their own servers, descriptions or `x-` extensions without a fork. **Verify** and **Review** list every value an overlay changed and any action that matched nothing (`overlay.unmatched-target`); the fidelity, lint grade and export policy describe the overlaid document. The CLI takes `--overlay FILE` on `apiome export`
   - Round-trip diff — the round-trip check has two views: **Model diff** (what changed in the API, with each predicted drop marked seen or not seen) and **Text diff** (the exported file beside the same file read back and exported again, side by side). Start it from the **Fidelity** tab with **“See what a round-trip changes”**
   - Healthcare targets — **Export studio**'s **Target** step files **FHIR** and **HL7 v2** under a new **Healthcare** heading; the FHIR card picks **fhir_version** (`R4` or `R5`) and **packaging**
-  - Fewer failed exports — a format that needs an HTTP operation (Kong, Gateway API, Envoy, Istio, Traefik, Apigee, AWS API Gateway, Azure APIM, Hoppscotch, Thunder Client, `.http`) or a record type (ODCS, Kafka Connect) is greyed out with the reason for a source that has none, instead of failing; GraphQL, Avro, ASN.1 and Kafka Connect exports from many more catalog formats now succeed, and say what they had to rename or approximate
-  - Nothing to export from — a catalog item whose source file wasn't kept (or wasn't stored because it contained credentials) now says so in the **Export** dialog, with a **Re-import** button that opens **Import to catalog**, instead of an error. A format this deployment can't run is greyed out with the reason and is never offered and then failed
+  - Fewer failed exports — a format that needs an HTTP operation (Kong, Gateway API, Envoy, Istio, Traefik, Apigee, AWS API Gateway, Azure APIM, Hoppscotch, Thunder Client, `.http`) or a record type (ODCS, Kafka Connect) is greyed out with the reason for a source that has none, instead of failing; GraphQL, Avro, ASN.1 and Kafka Connect exports from many more API Library formats now succeed, and say what they had to rename or approximate
+  - Nothing to export from — a library item whose source file wasn't kept (or wasn't stored because it contained credentials) now says so in the **Export** dialog, with a **Re-import** button that opens **Import to API Library**, instead of an error. A format this deployment can't run is greyed out with the reason and is never offered and then failed
   - Every file in the .zip — exporting to a format that writes several files (an Avro or Protobuf schema set, for example) from the **Export** dialog now puts every file in **Download all files (.zip)**, with a `manifest.json` listing them; before, the .zip held only the main file. Single-file formats are unchanged
   - Safer downloads — an exported file named in any script (`注文-api.jtd.json`) now downloads under its own name instead of failing, and every file and folder in a download stays inside the folder you unpack it into, whatever names the source uses
   - Protobuf and Thrift from OpenAPI — exporting an OpenAPI project to Protobuf or Thrift now writes files that compile: `integer`, `number` and `boolean` fields become `int32`/`int64`, `double`/`float` and `bool` (the schema's `format` picks the width), and Thrift fields get their own ids instead of all being `1`
@@ -338,39 +338,39 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - RAML export is valid RAML 1.0 — exporting any item to RAML now writes a `.raml` that starts with the `#%RAML 1.0` header RAML tools require: fields keep their order, 64-bit integers and dates their types, constraints become facets, unions, maps and aliases are written, and each method gets its query parameters, headers, operation name, media types and error responses; the export is checked with AMF when the server has it, and operations RAML cannot carry, cookie parameters, status ranges, extra servers, formats and renamed types are listed in the fidelity report
   - Postman export is ready to run — exporting any HTTP API to Postman now writes a Collection v2.1 that passes the published schema: requests grouped in folders by tag or service, every server as a collection variable (`{{baseUrl}}`), example request bodies and saved example responses built from the schemas, and Bearer, Basic, Digest, API key and OAuth 2 auth with empty credential variables; choose **folder_strategy**, **variable_style** and **example_depth** in the export options, and a collection imported from Postman exports back unchanged
   - API Blueprint export reads as documentation — exporting any item to API Blueprint now writes a `.apib` that starts with `FORMAT: 1A`: each action keeps its description, query parameters (in the URI), path parameters, request media type and one response per status code, and data structures keep their field order, `required` members, descriptions and defaults; the export is checked with drafter when the server has it, and validation rules MSON cannot express, operations API Blueprint cannot carry, header and cookie parameters, status ranges and renamed types are listed in the fidelity report
-  - Export guides — **Help & docs** finds the **Export studio** guide again and a new **Export catalog items** guide: the **Export** dialog, the studio, bulk export from the Catalog and the CLI side by side, with each target's fidelity tier for a REST API, an RPC service, an event API and a set of types
+  - Export guides — **Help & docs** finds the **Export studio** guide again and a new **Export library items** guide: the **Export** dialog, the studio, bulk export from the API Library and the CLI side by side, with each target's fidelity tier for a REST API, an RPC service, an event API and a set of types
 - API Formats:
   - Adds formats:
     - Bruno collection import — a Bruno collection folder (`bruno.json` and its `.bru` files) imports as one REST API from an archive or straight from git, with the same result either way: folders as operation groups, requests as operations with inferred body schemas, `{{baseUrl}}` as a server variable and whole-variable parameters with their value as default; credentials and secret variables are never kept, and scripts and tests are listed in the coverage ledger
     - Insomnia collection import — an Insomnia v4 (JSON) or v5 (YAML) export and its environment files become one REST API: folders as operation groups, requests as operations with inferred body schemas, `{{ _.baseUrl }}` as a server variable and whole-variable parameters with their environment value as default; saved credentials, secret variables and cookie jars are never kept, and scripts, template tags, gRPC and WebSocket requests are listed in the coverage ledger
-    - HAR capture import — save your browser's devtools Network log (or a proxy capture) as HAR and catalog the API it called: repeated calls become parameterized operations with request and response schemas inferred from the traffic, page assets and analytics are left out, each host becomes its own catalog item, and cookies and credentials are never kept
-  - Collection source cards — **HAR (inferred)**, **Insomnia collection** and **Bruno collection** each have a card in **Import to catalog** (HAR with an activity icon), take a file or a `.zip` / `.tar.gz` archive, and import from the CLI with `apiome import har`, `apiome import insomnia` and `apiome import bruno`. A single Bruno `.bru` request is no longer mistaken for an `.http` file
-  - RAML includes and libraries — a RAML API split across files imports whole: types pulled in with `!include` and the types of `uses` libraries (as `alias.Type`) join the catalog item, references that leave the upload are refused, and a missing file or invalid document says exactly what and where
+    - HAR capture import — save your browser's devtools Network log (or a proxy capture) as HAR and import the API it called: repeated calls become parameterized operations with request and response schemas inferred from the traffic, page assets and analytics are left out, each host becomes its own library item, and cookies and credentials are never kept
+  - Collection source cards — **HAR (inferred)**, **Insomnia collection** and **Bruno collection** each have a card in **Import to API Library** (HAR with an activity icon), take a file or a `.zip` / `.tar.gz` archive, and import from the CLI with `apiome import har`, `apiome import insomnia` and `apiome import bruno`. A single Bruno `.bru` request is no longer mistaken for an `.http` file
+  - RAML includes and libraries — a RAML API split across files imports whole: types pulled in with `!include` and the types of `uses` libraries (as `alias.Type`) join the library item, references that leave the upload are refused, and a missing file or invalid document says exactly what and where
   - RAML resource types and traits — a RAML API that shares shapes through `type:` and `is:` imports with them applied: each operation carries the headers, parameters, bodies and responses they add (with `<<parameters>>` filled in), bodiless responses such as `204` keep their status, the operation records which resource type and traits shaped it, and an OpenAPI export keeps every response under its own status code
-  - Thrift file sets — upload a `.zip` / `.tar.gz` of a Thrift API split across files and every `include`d file joins the catalog item: `shared.Money` links to its definition, services that `extend` another record it, diffs between versions grade fields by their Thrift id (a rename that keeps the id is dangerous, a reused id breaking), and a Thrift lint pack checks namespaces, `required` fields, duplicate ids, enum numbering and `oneway` methods
-  - Smithy multi-file models — upload a `.zip` / `.tar.gz` of a Smithy model split across files and the Smithy CLI assembles it into one JSON AST before cataloging: namespaces spread over files and shapes from other namespaces join one catalog item, and the item records the model's `$version`, namespaces and source files. A Smithy JSON AST (`.json`) imports on its own too
-  - TypeSpec projects — upload a `.zip` / `.tar.gz` of a TypeSpec API split across `.tsp` files and the TypeSpec compiler turns it into OpenAPI, which is cataloged (with the server now shipping `@typespec/http`, `rest`, `openapi3` and `versioning`); a project that does not compile lists each error with its file and line, and archives of RAML, Smithy, Thrift and TypeSpec files now find their entry point instead of being refused
-  - TypeSpec `tspconfig.yaml` — a TypeSpec project's `tspconfig.yaml` now sets the emitted OpenAPI version and options (`omit-unreachable-types`, `safeint-strategy`, …), a single `.tsp` with its config compiles as a project, every setting left out is listed on the catalog item, and `apiome import typespec ./my-api/` imports a project folder from the CLI
-  - OData CSDL JSON — OData v4 metadata imports in its JSON form as well as XML, every v4 document is checked against the OASIS CSDL schema, and a document that strays from it still imports with each problem listed on the catalog item and reported by the new `odata.csdl-schema` lint rule
+  - Thrift file sets — upload a `.zip` / `.tar.gz` of a Thrift API split across files and every `include`d file joins the library item: `shared.Money` links to its definition, services that `extend` another record it, diffs between versions grade fields by their Thrift id (a rename that keeps the id is dangerous, a reused id breaking), and a Thrift lint pack checks namespaces, `required` fields, duplicate ids, enum numbering and `oneway` methods
+  - Smithy multi-file models — upload a `.zip` / `.tar.gz` of a Smithy model split across files and the Smithy CLI assembles it into one JSON AST before importing: namespaces spread over files and shapes from other namespaces join one library item, and the item records the model's `$version`, namespaces and source files. A Smithy JSON AST (`.json`) imports on its own too
+  - TypeSpec projects — upload a `.zip` / `.tar.gz` of a TypeSpec API split across `.tsp` files and the TypeSpec compiler turns it into OpenAPI, which is imported (with the server now shipping `@typespec/http`, `rest`, `openapi3` and `versioning`); a project that does not compile lists each error with its file and line, and archives of RAML, Smithy, Thrift and TypeSpec files now find their entry point instead of being refused
+  - TypeSpec `tspconfig.yaml` — a TypeSpec project's `tspconfig.yaml` now sets the emitted OpenAPI version and options (`omit-unreachable-types`, `safeint-strategy`, …), a single `.tsp` with its config compiles as a project, every setting left out is listed on the library item, and `apiome import typespec ./my-api/` imports a project folder from the CLI
+  - OData CSDL JSON — OData v4 metadata imports in its JSON form as well as XML, every v4 document is checked against the OASIS CSDL schema, and a document that strays from it still imports with each problem listed on the library item and reported by the new `odata.csdl-schema` lint rule
   - Smithy from the CLI — `apiome import smithy` takes a `.smithy` file, a JSON AST, an archive or a model folder (packed for you, build output left out), and the Smithy card accepts the same files
   - OData live discovery — `apiome import odata --discover <service root>` imports a running OData service's `$metadata` (a `$metadata` URL or SAP `sap-client` query works too), and OData now counts among the live-discovery formats
   - WSDL live fetch — `apiome import wsdl --discover <service URL>` imports a running SOAP service's WSDL (`?singleWsdl` first, so WCF services arrive fully inlined), a WSDL split across files with `wsdl:import` now imports whole, and archives of `.wsdl` / `.xsd` files find their root
   - OpenRPC live discovery — `apiome import openrpc --discover <endpoint>` imports a running JSON-RPC service's OpenRPC document through `rpc.discover`, diffs now grade parameter changes by position, name and requiredness, and a new `openrpc` lint pack checks duplicate methods and parameters and parameter order
-  - OData validation — OData metadata is now checked against the OASIS CSDL XML schemas too (catching misspelled attributes the JSON form cannot see), and every name it uses is followed: an undeclared type, entity set, partner, binding or operation, or an entity type with no usable key, is listed on the catalog item and reported by the new `odata.unresolved-reference` and `odata.entity-key` lint rules (v2, v3 and v4)
+  - OData validation — OData metadata is now checked against the OASIS CSDL XML schemas too (catching misspelled attributes the JSON form cannot see), and every name it uses is followed: an undeclared type, entity set, partner, binding or operation, or an entity type with no usable key, is listed on the library item and reported by the new `odata.unresolved-reference` and `odata.entity-key` lint rules (v2, v3 and v4)
   - Avro lint pack — Avro schemas (`.avsc` and IDL) are now linted as written: a default that is not a value of its type (or of a union's first branch), a nested or repeated union branch, an optional field written `[T, "null"]` or missing `"default": null`, an invalid or clashing alias, and a `doc` tools would drop are each reported by a new `avro.*` rule
-  - Avro fingerprints — every Avro schema now records Avro's Parsing Canonical Form hashes (CRC-64-AVRO and SHA-256) and a semantic hash that also covers `doc`, `default`, `aliases` and `order` for each type it declares; a `doc`-only edit changes the semantic hash but not the PCF, and mints no new catalog version
+  - Avro fingerprints — every Avro schema now records Avro's Parsing Canonical Form hashes (CRC-64-AVRO and SHA-256) and a semantic hash that also covers `doc`, `default`, `aliases` and `order` for each type it declares; a `doc`-only edit changes the semantic hash but not the PCF, and mints no new API Library version
   - Avro compatibility — Avro schemas are now checked the way a Confluent Schema Registry checks them: comparing two versions grades each change by whether new readers can read old data (breaking) or only old readers fail (dangerous), and the schema registry enforces `BACKWARD`, `FORWARD` and `FULL` (and their `TRANSITIVE` forms) on Avro subjects, refusing an incompatible version with Confluent's own messages
-  - REST hypermedia conventions — an OpenAPI, Swagger or RAML API that declares JSON:API, HAL, HAL-FORMS, JSON-LD or Hydra media types is tagged with them: the catalog item lists each convention with its resource types, link relations or templates, a **Convention** filter appears on the Catalog to narrow the list to one, and a new `rest-conventions` lint pack checks each body against its convention (resource objects, `_links.self`, link `href`s, `_templates.default`, `@context`, Hydra members)
-  - z/OS Connect binding — a z/OS Connect descriptor, the copybooks that declare its request and response structures, and the OpenAPI it targets are suggested as links to each other, and the descriptor's catalog item shows a **z/OS Connect binding** panel: each operation with its COBOL structures, the copybook items that declare them and the OpenAPI that defines it
+  - REST hypermedia conventions — an OpenAPI, Swagger or RAML API that declares JSON:API, HAL, HAL-FORMS, JSON-LD or Hydra media types is tagged with them: the library item lists each convention with its resource types, link relations or templates, a **Convention** filter appears on the API Library to narrow the list to one, and a new `rest-conventions` lint pack checks each body against its convention (resource objects, `_links.self`, link `href`s, `_templates.default`, `@context`, Hydra members)
+  - z/OS Connect binding — a z/OS Connect descriptor, the copybooks that declare its request and response structures, and the OpenAPI it targets are suggested as links to each other, and the descriptor's library item shows a **z/OS Connect binding** panel: each operation with its COBOL structures, the copybook items that declare them and the OpenAPI that defines it
   - WS-I lint pack — SOAP / WSDL descriptions are now checked against the WS-I Basic Profile: `encoded` messages, bindings that mix rpc and document styles, document-/rpc-literal bodies with the wrong parts, operations a receiver cannot tell apart, shared `soapAction`s, and imports that do not resolve are each reported by a new `wsi.*` lint rule
-  - TypeSpec compiler warnings — a compiled TypeSpec project now runs TypeSpec's built-in linter rules, and every warning the compile reports (such as `deprecated` or `@typespec/http/op-reference-container-route`) is kept on the catalog item with its file and line and reported by the new `typespec.compiler-diagnostic` lint rule
+  - TypeSpec compiler warnings — a compiled TypeSpec project now runs TypeSpec's built-in linter rules, and every warning the compile reports (such as `deprecated` or `@typespec/http/op-reference-container-route`) is kept on the library item with its file and line and reported by the new `typespec.compiler-diagnostic` lint rule
   - RAML lint pack — RAML APIs are now checked by AMF's validation of the RAML profile on every import, each problem reported with its file and line (a self-contained document AMF rejects now imports, with its violations as errors), plus hygiene checks for undeclared `securedBy` schemes, unused base-URI and URI parameters, and methods without responses
   - API Blueprint lint pack — API Blueprint imports are now also run through drafter, the reference API Blueprint parser, and each warning (a parameter missing from the URI template, a duplicate resource, an action with no response) or error (an undefined base type) is reported with its line by a new `apiblueprint.*` lint rule
   - Smithy lint pack — Smithy models are now validated by the Smithy CLI on import with the `smithy-linters` validators switched on (`CamelCase`, `MissingPaginatedTrait`, `AbbreviationName`, `ShouldHaveUsedTimestamp`, `MissingSensitiveTrait`, …), and each event is reported with its file and line by a new `smithy.*` lint rule
   - OData breaking changes — comparing two versions of an OData service now grades each change by OData's own model-versioning rules: a new nullable property or collection navigation is safe, a new required property, a changed key or a changed property type is breaking, and every breaking change says whether the schema's `Core.SchemaVersion` was bumped
   - WSDL / XSD breaking changes — comparing two versions of a SOAP service now grades soapAction, binding-style and message-pattern changes, and XML Schema changes element by element (minOccurs / maxOccurs, nillable, defaults, enumerations, lengths, patterns and bounds), treating new optional elements as dangerous because SOAP receivers validate strictly
-  - Fuller WSDL catalog items — a SOAP service's faults now appear as error messages, rpc-style messages with several parts keep every part, and each port is a server with its SOAP 1.1 / SOAP 1.2 / HTTP binding, all written back when you export to WSDL
-  - TypeSpec versioned services — a TypeSpec service using `@typespec/versioning` now compiles every version: the catalog item describes the newest one, and lists each version with whether the step from the previous one was breaking or safe (and why)
+  - Fuller WSDL library items — a SOAP service's faults now appear as error messages, rpc-style messages with several parts keep every part, and each port is a server with its SOAP 1.1 / SOAP 1.2 / HTTP binding, all written back when you export to WSDL
+  - TypeSpec versioned services — a TypeSpec service using `@typespec/versioning` now compiles every version: the library item describes the newest one, and lists each version with whether the step from the previous one was breaking or safe (and why)
   - RAML breaking changes — comparing two versions of a RAML API now grades parameter, property and enum changes individually: a new required parameter or property, a changed type or a removed enum value is breaking, a new optional one is safe
   - Smithy breaking changes — comparing two versions of a Smithy model now runs Smithy's own `smithy diff` and grades each change by its findings: `ERROR` is breaking, `DANGER` and `WARNING` are dangerous, `NOTE` is safe. Findings that belong to no single change, such as reordered members, are listed separately and still count toward the overall result, and a single `.smithy` file is now read by the Smithy CLI too, inline input and output members included
   - Arazzo source resolution — a Projects import of an Arazzo workflow validates its `sourceDescriptions` and resolves each step's `operationId` / `operationPath` against the documents supplied with the import, keeps an unresolved reference with a warning, and returns the result as `arazzoResolution` on the import job; the **Import** dialog sends only the workflow for now, so sources show as not in the import bundle
@@ -378,7 +378,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - OpenAPI 3.2 tag hierarchy — tags keep their `summary`, `parent`, `kind` and `externalDocs` on the project (`x-apiome-tag-taxonomy`), classes list the tags their schema declares, a cyclic or undeclared parent imports as a top-level tag with a warning, and **Analyze** lists the taxonomy under **Feature compatibility**
   - OpenAPI 3.2 QUERY and custom methods — a path's `query` operation and its `additionalOperations` entries (such as `REPORT`) import as path operations with their request and response schemas, keep their method token, and export to `x-apiome-query-operation` / `x-apiome-additional-operations` so they survive a round-trip
   - OpenAPI 3.2 streaming responses — an `itemSchema` under JSON Lines (`application/jsonl`), JSON text sequences (`application/json-seq`) or Server-Sent Events (`text/event-stream`) imports its element schema as a class tagged `x-apiome-stream-kind`, the operation links to it, and **Analyze** lists the streaming media types under **Feature compatibility**
-  - Secret scrubbing for collections and captures — Postman, Insomnia, Bruno, HAR and `.http` imports always strip credentials, whatever your workspace's scrub policy says. Variables keep their names but not their secret values, auth becomes security-scheme stubs in the converted OpenAPI document, and the catalog item's **Provenance** tab lists every redaction in a new **Secret scrub** row
+  - Secret scrubbing for collections and captures — Postman, Insomnia, Bruno, HAR and `.http` imports always strip credentials, whatever your workspace's scrub policy says. Variables keep their names but not their secret values, auth becomes security-scheme stubs in the converted OpenAPI document, and the library item's **Provenance** tab lists every redaction in a new **Secret scrub** row
 
 ### Bug Fixes
 
@@ -406,7 +406,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 - Code editors:
   - Code in Apiome's editors (the spec viewer under **Versions**, and others) is easier to read: keys, strings, numbers and line numbers now have enough contrast against the code background in every theme. Before, light-theme keys, strings and line numbers were too faint
 - Contrast and touch targets:
-  - The hexagon avatar of a catalog item, project or table row now draws its initials on a deeper shade of the format colour, so they are readable on every format (white on the brighter hues, such as cyan and orange, was too faint)
+  - The hexagon avatar of a library item, project or table row now draws its initials on a deeper shade of the format colour, so they are readable on every format (white on the brighter hues, such as cyan and orange, was too faint)
   - In the export studio's coverage heatmap, the level line under the count in the two hottest cells is now full-strength text instead of muted, so it stays readable on the red wash
   - On an MCP server's **Credentials** tab, a greyed-out **Save**, **Clear credential** or **Connect with OAuth** now says why when you point at it, and the error icons there and on **Test** use the readable error colour
   - The delivery-profile checkboxes in an export preset sit a little further apart, so each one is easier to hit, and the hidden **Add overlay files** input is named for screen readers
@@ -864,7 +864,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 ### 1.738.0 — 2026-11-17
 
 #### Changed
-- **Provider-slug vocabulary widened to the full Better Auth catalog (OLO-9.16, #5029)** — OpenAPI 1.596.0. No
+- **Provider-slug vocabulary widened to the full Better Auth API Library (OLO-9.16, #5029)** — OpenAPI 1.596.0. No
   endpoint, request or response changes.
   - Migration `V395` widens the two provider CHECKs — `external_auth_providers_provider_supported_ck` (linked
     identities) and `auth_provider_config_provider_id_check` (the rows behind `/v1/admin/auth-providers`) — to 30 more
@@ -1126,10 +1126,10 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
     `published` per member and `portal_ready` per product. A visibility change to `portal`, or a member add to a
     `portal` product, with an unpublished member is refused `422 api-product-portal-unpublished` with `blockers`.
     Every write is audited (`api_product.create | update | delete | member.add | member.remove`).
-  - The graph derives an `includes` family (product → Project / catalog item / MCP endpoint, one edge per
+  - The graph derives an `includes` family (product → Project / library item / MCP endpoint, one edge per
     member of a live product), re-derived in each product write's transaction. The blast radius follows
     `includes` as a dependency edge, so a change in a member lists the products that bundle it; a product's
-    `owner_team_id` is its owner in graph reads. `api_product` joins the catalog entity registry.
+    `owner_team_id` is its owner in graph reads. `api_product` joins the API Library entity registry.
   - `main.py`'s app version caught up with the published document (it read 1.586.0 while `openapi.json` said
     1.587.0).
 
@@ -1211,7 +1211,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 - **SIEM export of the agent invocation audit (ATQ-4.5, #5847)** — OpenAPI 1.584.0:
   - `GET /v1/tenants/{t}/agent-invocations/export?day=YYYY-MM-DD&format=jsonl|csv` (`api_keys:view`) streams one UTC
     day of the tenant's AGX-3.3 `agent_invocations` rows as an attachment: every stored column as stored, in table
-    order (read from the catalog, so later columns flow through), then `key_name` and `key_fingerprint`
+    order (read from the API Library, so later columns flow through), then `key_name` and `key_fingerprint`
     (`sha256:` + 32 hex of SHA-256 over the key **id**; never the AGX-3.1 secret or its hash). Rows are read in keyset
     pages of 1000 on `(invoked_at, id)`. Body samples are never exported. CSV text cells that would start a spreadsheet formula are prefixed
     with `'`; JSON Lines are unaltered. Audited as `agent.invocations.export` (day, format).
@@ -1345,11 +1345,11 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
     changes add `grade` and `rationale` when a canonical classifier graded them; compatibility findings add `ruleId`,
     `severity` and, on a transitive check, `against`. The markdown changelog ends with a "Graded under …" line when a
     mode, category or transitive check applied.
-  - `transitive` compares the head with every earlier revision of the base (published ancestors; a catalog item's
+  - `transitive` compares the head with every earlier revision of the base (published ancestors; a library item's
     earlier revisions), at most 50: every base finding is kept, earlier revisions add only breaking findings not
     already reported, each naming its revision (`Database.list_prior_revisions_for_transitive_check`).
   - `NONE` grades as `BACKWARD` would, with breaks lowered to dangerous and rationales led by `[NONE]`.
-  - `GET /v1/compatibility/rules?format=` — the rule catalogue (`app.compatibility_rule_catalogue`): every rule id
+  - `GET /v1/compatibility/rules?format=` — the rule list (`app.compatibility_rule_catalogue`): every rule id
     XPC-4.1–4.4 emit with its family, formats, direction, severity per mode or per Protobuf category, and description.
     Readable with `diff:read` and `registry:read` API keys. `scripts/generate_compatibility_rule_catalogue.py` renders
     it into `apiome-docs/docs/govern/compatibility-modes.md`.
@@ -1390,7 +1390,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
     `tests/fixtures/asyncapi_compatibility/cases.json`.
 
 #### Changed
-- The sync AsyncAPI grading (catalog drift, the re-import delta) now uses these rules; the `@asyncapi/diff` overlay still
+- The sync AsyncAPI grading (API Library drift, the re-import delta) now uses these rules; the `@asyncapi/diff` overlay still
   wins where it joins a whole channel or operation, and now keeps the baseline's unattributed findings.
 
 ### 1.716.0 — 2026-11-15
@@ -1422,7 +1422,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
     and its source tree still fingerprint alike). The `.proto` emitter writes a recorded `json_name` back.
 
 #### Changed
-- Protobuf grades now carry the category in their rationale, and catalog drift and the re-import delta show the new
+- Protobuf grades now carry the category in their rationale, and API Library drift and the re-import delta show the new
   rules' grades. Protobuf corpus goldens gain the `protobuf_files` record (fingerprints unchanged).
 
 ### 1.715.0 — 2026-11-15
@@ -1450,7 +1450,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
     `compare_schemas`, `is_compatible(findings, mode)`) and `app.jsonschema_breaking`.
 
 #### Changed
-- Catalog drift and the re-import delta now grade JSON Schema items with `jsonschema-compatibility` instead of the
+- API Library drift and the re-import delta now grade JSON Schema items with `jsonschema-compatibility` instead of the
   builtin ruleset. A property added to an open schema is now breaking, and one added to a closed schema dangerous.
 
 ### 1.714.0 — 2026-11-15
@@ -1499,7 +1499,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - API-key authentication stamps `api_keys.last_used_at` at most once a minute per key instead of on every request;
     V381 also drops the index on that column, so the stamp no longer rewrites every index on the row.
   - V381 drops 85 redundant indexes, adds referencing-column indexes for the 96 foreign keys a project or version
-    delete checks that had none, and adds indexes for the latest-revision lookup in the project and catalog lists and the
+    delete checks that had none, and adds indexes for the latest-revision lookup in the project and API Library lists and the
     export webhook stale-attempt claim.
 
 #### Fixed
@@ -1802,7 +1802,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - **Auth hint:** `{"scheme": "oauth", "protectedResourceMetadata": <url>}` when
     `APIOME_AGENT_MCP_PRM_URL` is set (AAU-1.1), else `{"scheme": "agent-key", …}`. In agent-key
     mode the remote also declares a secret `Authorization: Bearer {agent_key}` header.
-  - **Digest:** the catalog surface fingerprint (`surface_fingerprint` / registry
+  - **Digest:** the API Library surface fingerprint (`surface_fingerprint` / registry
     `manifestDigest`) of the embedded manifest. It changes when curation changes (a tool enabled or
     disabled, an accepted description served) and not otherwise. The tenant-wide digest is the
     SHA-256 of the sorted `(toolsetId, digest)` pairs. Documents carry no timestamps, so they are
@@ -2272,8 +2272,8 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 ### 1.682.0 — 2026-11-08
 
 #### Added
-- **MCP catalog auto-categorization suggestions (V2-MCP-23.4 / MCAT-9.4, #3694).** Apiome suggests a
-  category for a cataloged MCP server from its tool names and descriptions. Suggest-only: nothing is
+- **MCP library auto-categorization suggestions (V2-MCP-23.4 / MCAT-9.4, #3694).** Apiome suggests a
+  category for a imported MCP server from its tool names and descriptions. Suggest-only: nothing is
   applied until someone sets the endpoint's `category` with `PATCH /v1/mcp/{tenant_slug}/endpoints/{id}`.
   - **Keyword heuristic** (`app/mcp_category_suggestion.py`) — a keyword list per built-in category;
     tenant categories match on the words of their slug and label. A word counts 3 in a tool or server
@@ -2293,7 +2293,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 ### 1.681.0 — 2026-11-08
 
 #### Added
-- **MCP catalog categorization model & manual tags (V2-MCP-23.3 / MCAT-9.3, #3693).** Endpoints
+- **MCP library categorization model & manual tags (V2-MCP-23.3 / MCAT-9.3, #3693).** Endpoints
   can be filed under a category from a lookup and given free-form tags, and both filter browse and
   search.
   - **Storage** — apiome-db V365 adds `mcp_categories` (built-in rows with `tenant_id` NULL, seeded
@@ -2677,7 +2677,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   narrows to one element and quotes a bounded excerpt of the original import. A draft is measured against its
   nearest ancestor's import. Requires `projects:view`.
 - **Import snapshots.** A committed OpenAPI/Swagger worker import now keeps its source text (secret-scrubbed
-  under the tenant's intake policy, as catalog `sourceContent` is), file name, digest and the canonical document
+  under the tenant's intake policy, as API Library `sourceContent` is), file name, digest and the canonical document
   generated at import (`apiome.version_import_snapshots`, apiome-db V362). Best-effort: a snapshot that cannot
   be taken never fails the import.
 
@@ -2717,7 +2717,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 - **Docs links point at docs.apiome.dev.** `DOCS_SITE_URL` (`app/docs_site.py`), which every lint rule's
   reference URL and every `docsUrl` is built from, is now `https://docs.apiome.dev/` instead of the old
   GitHub Pages address. The generated REST reference names `apiome-rest/openapi.yaml` as plain text
-  rather than linking to the file on GitHub, and the lint-rule catalog page no longer links to GitHub.
+  rather than linking to the file on GitHub, and the lint-rule list page no longer links to GitHub.
   OpenAPI document 1.530.1 (no schema change).
 
 ### 1.666.0 — 2026-11-05
@@ -3681,7 +3681,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - **Names:** UpperCamelCase ASCII for every type and element (`customer_id` → `CustomerId`); an ISO 20022
     source keeps the standard's names. Descriptions are `xs:documentation`; `Document` is documented with the
     message it carries.
-  - **Message catalog:** `message-catalog.json` (`application/json`) beside the schema: identifier, business area,
+  - **Message list:** `message-catalog.json` (`application/json`) beside the schema: identifier, business area,
     message number, variant, version, namespace, schema, root and business elements, message components and data
     types. The two files are delivered as a zip.
   - **Fidelity:** convention deviations are reported — `SYNTH`: `iso20022-message-id-synthesized`,
@@ -3690,7 +3690,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
     `DROP`: `iso20022-no-message`. The report also names the rewrite of a non-ISO 20022 source.
   - **Options:** the three profile options need `profile: iso20022`; the profile needs `mode: xsd` (`xsd_version`
     1.1 is allowed); `business_area` must match `message_identifier`; an unknown `message_type` is a 422.
-  - **Checks:** the export gate checks the catalog (`xsd.iso20022-catalog`: JSON, one message, naming the schema
+  - **Checks:** the export gate checks the API Library (`xsd.iso20022-catalog`: JSON, one message, naming the schema
     file and its `targetNamespace`), sets it aside for the XSD checks, and re-imports the schema through the
     ISO 20022 import source; the round trip measures through it (`import_path: iso20022`).
 - `XsdSchemaWriter` naming hooks (`legal_name`, `structural_name`, `reserved_type_names`); the generic output is
@@ -3729,11 +3729,11 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 ### 1.618.0 — 2026-11-03
 
 #### Added
-- **Catalog URL connector (RAR-6.1b, #6467).** Catalog items imported with **Document URL** now refresh. A `url`
+- **API Library URL connector (RAR-6.1b, #6467).** Library items imported with **Document URL** now refresh. A `url`
   connector source (`app.url_connector_source`) is registered with the connector framework, so `url` connectors
   sync through the same engine, run ledger and Refresh history as every other connector.
-  - **Two modes.** With a base URL (a specification URL) the connector imports that one document as a catalog item
-    and refreshes it. With no base URL it covers every live catalog item of the workspace whose latest revision was
+  - **Two modes.** With a base URL (a specification URL) the connector imports that one document as a library item
+    and refreshes it. With no base URL it covers every live library item of the workspace whose latest revision was
     imported from an `http`/`https` URL (one inventory row per item, linked to it), and a URL import made later
     joins on the next run. Only the workspace's oldest such connector acts; another reports
     `url-workspace-connector-duplicate`.
@@ -3747,9 +3747,9 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   - **SSRF.** Every URL, and every redirect, passes the CDG-1.1 connector rule; a refused URL is reported
     (`url-refused`) and the other items are still checked.
   - A `url` connector takes no scope and no stored credential.
-  - V352: one live `url` connector named **Catalog URLs** (no base URL) per tenant that has URL-sourced catalog
+  - V352: one live `url` connector named **API Library URLs** (no base URL) per tenant that has URL-sourced library
     items, with their inventory rows linked and `imported`. Idempotent; a tenant that already has a workspace-mode
-    `url` connector or a connector named "Catalog URLs" keeps it.
+    `url` connector or a connector named "API Library URLs" keeps it.
 - OpenAPI document version 1.481.0 → 1.482.0.
 
 ### 1.617.0 — 2026-11-03
@@ -5170,7 +5170,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   `fhir_release` extras: R4, R4B, R5, R6 incl. ballots), which the fingerprint hashes, so a profile moving from R4 to R5
   is a new version with a change report; the keys are written only when declared, so profiles imported before keep
   their fingerprint. **Live discovery:** `FhirImportSource.discover(base_url)` reads `<base>/metadata` over the
-  SSRF-guarded live-fetch client, and `fhir` is a catalog **Live refresh** adapter (`CatalogRefreshUpdate.adapter`).
+  SSRF-guarded live-fetch client, and `fhir` is an API Library **Live refresh** adapter (`CatalogRefreshUpdate.adapter`).
   **Lint:** new `fhir` rule pack (`app.fhir_lint`) — `fhir.profile-status`, `-url`, `-version`, `-base`,
   `fhir.element-short`, `fhir.capability-version`, `-profile`, `-search`. Declared read versions: R4, R5, R6
   (partial; ballot). Fixtures `fhir/07`–`10` (an R5 server, an R6-ballot server, one profile in R4 and R5). OpenAPI
@@ -5209,7 +5209,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 ### 1.554.0 — 2026-10-30
 
 #### Added
-- **Reconcile one-shot file uploads (RAR-6.2, #3539).** A catalog item imported from an uploaded file has no live
+- **Reconcile one-shot file uploads (RAR-6.2, #3539).** A library item imported from an uploaded file has no live
   source to refresh, so the import pipeline now records the spec it ran with on the revision's
   `format_metadata.importSpec` (`{specSchemaVersion, sourceKind, options}`, the user's `SpecImportOptions` minus the
   run-only `dry_run`, `skip_duplicate_versions`, `input_kind` and `git_source`) for every `file` / `fileset` upload. New
@@ -5226,7 +5226,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
 ### 1.553.0 — 2026-10-30
 
 #### Added
-- **Catalog drift email (MFI-31.3a, #6384).** With the tenant's `emailEnabled` drift setting on and a mailer
+- **API Library drift email (MFI-31.3a, #6384).** With the tenant's `emailEnabled` drift setting on and a mailer
   configured, drift is emailed to the item's confirmed owner team members (owner routing's recipients, minus the
   refresh's actor; enabled, undeleted accounts with an address) beside the webhook: one email per announced event for
   `immediate` delivery, and one email per recipient per daily digest listing only the items their team owns. An
@@ -6172,7 +6172,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   only as a body object.
 - Goldens: `api-blueprint`, `raml` and `postman-v2` → `postman` round trips pass (xfails removed); the `postman`
   silent-loss ledger goes from 21 pairs to 0, and 76 sources with no HTTP operation are refused instead of exported
-  empty; the *Export catalog items* tier table is regenerated.
+  empty; the *Export library items* tier table is regenerated.
 
 ### 1.508.0 — 2026-10-28
 
@@ -6409,7 +6409,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC8*.
   target `GET /export/targets` offers against four small reference sources (a REST API, an RPC service, an event API
   and a types-only schema) with the same calls the targets route makes — `Emitter.source_unsupported_reason` and
   `build_target_fidelity` — and renders the tier table between the `export-target-tiers` markers of
-  `apiome-docs/docs/ship/export-catalog-items.mdx`. Deployment toolchains are left out so the table does not change
+  `apiome-docs/docs/ship/export-library-items.mdx`. Deployment toolchains are left out so the table does not change
   from machine to machine. Regenerate with `uv run python scripts/generate_export_target_tiers_doc.py` (`--check` for
   a gate); `tests/test_export_target_tiers_doc.py` fails when the committed table drifts. No API change.
 
@@ -6469,7 +6469,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 
 #### Added
 - **Export conformance matrix (X1, #6222).** `tests/test_export_conformance_matrix.py` exports every corpus source
-  family (108) to every production target (53) through the catalog export path and classifies each pair as `ok`,
+  family (108) to every production target (53) through the API Library export path and classifies each pair as `ok`,
   `lossy` (with a fidelity report), `refused` (with a reason), `silent-loss` (an empty fidelity report while the
   round trip shows drift) or `crash`. The matrix is checked in at `tests/golden/export_conformance/` (JSON +
   Markdown) and regenerated by `UPDATE_EXPORT_CONFORMANCE=1 pytest tests/test_export_conformance_matrix.py`. The
@@ -6535,7 +6535,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 #### Added
 - **Several items in one export job (E1-3, #6219)** — `POST /v1/export/{tenant}/jobs` accepts `items`
   (`[{artifact, version?}]`, a missing `version` exports the item's latest) instead of `artifact`: a batch job over
-  several artifacts — say catalog items picked together in the Catalog — to one or more targets, delivered as one
+  several artifacts — say library items picked together in the API Library — to one or more targets, delivered as one
   `export-batch.zip`. Each item's files land under `<item>/<target>/` (the item's slug, plus the version label when
   one was named); `manifest.json` gains `artifact_count` and a per-item `artifact`, and `result.batch.items[]` gains
   `artifact`. `items` cannot be combined with `version`, `versions` or `all_versions`; entries must be distinct; at
@@ -6544,7 +6544,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 ### 1.491.0 — 2026-10-28
 
 #### Added
-- **Version retention for live refresh (MFI-31.5, #4402)** — each catalog item's refresh setting has `keepVersions`
+- **Version retention for live refresh (MFI-31.5, #4402)** — each library item's refresh setting has `keepVersions`
   (`PUT …/{item_id}/refresh`, 1–1000, default 50; V336 `catalog_item_refresh.keep_versions`). After each
   refresh-created version (and after its drift is recorded) `app.version_retention` keeps the newest N versions a
   live refresh created (provenance `refreshTrigger`) and soft-deletes the older ones with `versions.pruned_at`
@@ -6579,11 +6579,11 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 ### 1.489.0 — 2026-10-28
 
 #### Added
-- **Catalog drift and breaking-change notifications (MFI-31.3, #4400)** — when a live refresh adds a version over
+- **API Library drift and breaking-change notifications (MFI-31.3, #4400)** — when a live refresh adds a version over
   an earlier one, the refresh apply hook classifies the change with the MFI-3.3 breaking-change engine
   (`breaking_change.classify_models`, format packs included) and records a drift event (`app.catalog_drift_service`,
   V334 `catalog_drift_events`): worst severity (`safe` / `dangerous` / `breaking`), per-severity counts and the
-  classified changes worst first (capped at 200). The catalog list and detail carry the newest undismissed event as
+  classified changes worst first (capped at 200). The API Library list and detail carry the newest undismissed event as
   `drift`. New routes: `GET /v1/catalog/{tenant_slug}/{item_id}/drift` (`projects:view`),
   `POST …/{item_id}/drift/{event_id}/dismiss` (`projects:edit`, idempotent), and `GET` / `PUT
   /v1/catalog/{tenant_slug}/drift-notifications` (`projects:view` / `imports:edit`; V334 `catalog_drift_settings`):
@@ -6598,7 +6598,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 ### 1.488.0 — 2026-10-27
 
 #### Added
-- **Catalog item refresh: re-discovery through the import pipeline (MFI-31.2, #4399)** — a live-refresh check
+- **Library item refresh: re-discovery through the import pipeline (MFI-31.2, #4399)** — a live-refresh check
   now behaves exactly like a manual re-import. The GraphQL and gRPC discovery runners serialize what they
   discovered into the document a manual import would upload (SDL via `print_schema_with_directives`, the
   reflection descriptor set as `reflection.binpb`) and fingerprint it with a dry run of
@@ -6609,7 +6609,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
   and the verbatim source are stored as for any import, and gets the connector-sync change report (diff +
   breaking classification) against the version it supersedes, audited as
   `catalog.refresh.change_report.generated`. The pipeline's refresh mode (`refresh_source` on the internal
-  payload) forces catalog routing and records `inputKind: discovery`, the endpoint, `refreshAdapter` and
+  payload) forces API Library routing and records `inputKind: discovery`, the endpoint, `refreshAdapter` and
   `refreshTrigger` (`sweep` or `manual`) on the revision's `format_metadata`. `status: changed` now means
   the check added a version; `POST …/refresh/check` audits the created `versionId`. A sweep-created version is
   attributed to whoever last saved the setting. A deleted item or a Project fails the check
@@ -6618,7 +6618,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 ### 1.487.0 — 2026-10-27
 
 #### Added
-- **Catalog item refresh: scheduler and per-item cadence (MFI-31.1, #4398)** — a catalog item can be re-checked
+- **Library item refresh: scheduler and per-item cadence (MFI-31.1, #4398)** — a library item can be re-checked
   against its live source. `GET` / `PUT` / `DELETE /v1/catalog/{tenant_slug}/{item_id}/refresh` read, store and
   remove the setting: a cadence (`off` by default, `manual`, `hourly`, `daily`, `weekly`), the adapter (`graphql`
   introspection or `grpc` reflection — adapters that declare `supports_live_discovery` and have a runner), the
@@ -6668,8 +6668,8 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
   MFI-2.2 tables for every format, not only AsyncAPI, agent descriptors and Arazzo, so the search can find them.
   For the formats that newly persist, a failed write is logged and the import carries on; AsyncAPI and agent
   descriptors still fail the import as before. Arazzo is still written once, by its workflow persistence.
-- **Re-index existing catalog items** — `scripts/backfill_canonical_models.py` (`app.canonical_model_reindex`)
-  rebuilds the canonical model of every catalog item whose latest revision has none, from its captured source,
+- **Re-index existing library items** — `scripts/backfill_canonical_models.py` (`app.canonical_model_reindex`)
+  rebuilds the canonical model of every library item whose latest revision has none, from its captured source,
   with the convert flow's `build_conversion_source`. Run it once after deploying; it is safe to re-run, and
   reports items without a captured source as skipped.
 
@@ -6679,7 +6679,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 - **Alternate intake on the import-source registry (MFI-26.5, #4098)** — `ImportSourceDescriptor` gains
   `alternate_intake` (`ImportSourceAlternateIntake`: `kind`, `label`, `description`, `icon`), set from the new
   `ImportSource.alternate_intake` class variable. It names an intake method a format offers beyond File / URL /
-  Clipboard (a future live introspection, reflection or registry crawl), which the **Import to catalog** wizard
+  Clipboard (a future live introspection, reflection or registry crawl), which the **Import to API Library** wizard
   draws as its own source card. It is `null` for every adapter today: `supports_live_discovery` alone does not
   qualify, because the import pipeline does not yet run any adapter's `introspect` / `discover`. API 1.348.0.
 
@@ -6696,7 +6696,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
   `changes` list from `source_change_review.diff_documents` over `paths`, `webhooks` and `components` (each row's
   `severity` is the worst covering finding, or null when ungraded; breaking first; capped at 5 000 with `truncated`),
   and both documents unless `include_documents` is false. **204** when the import is not a new version of an existing
-  Project (no match, a catalog item, or no revision yet). Requires `imports:create` and `versions:view`; writes nothing.
+  Project (no match, a library item, or no revision yet). Requires `imports:create` and `versions:view`; writes nothing.
 
 ### 1.482.0 — 2026-10-27
 
@@ -6708,7 +6708,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 - **Identity suggestions** pair a descriptor with the copybooks that declare its structures ("binds COBOL
   structure(s) …") and with the OpenAPI its target API title names ("z/OS Connect target API"), in both directions.
 - **`GET /v1/identity/{tenant_slug}/projects/{project_id}/zosconnect-binding`** — the descriptor's binding joined to
-  the catalog: per operation its request / response structures with the copybook items that declare them and the
+  the API Library: per operation its request / response structures with the copybook items that declare them and the
   OpenAPI items that define the operation, each marked `linked` when in the descriptor's identity group
   (`ZosConnectBindingResponse`; 404 for an item without a binding). Backed by
   `Database.get_cobol_record_holders`.
@@ -6725,7 +6725,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
   resources, HAL-FORMS templates and JSON-LD / Hydra `@type`s per convention.
 - The import pipeline records them on the revision: `format_metadata.restConventions` and
   `restConventionDetails` (`import_source_pipeline.rest_conventions_metadata`).
-- **Catalog `convention` facet** — `GET /v1/catalog/{tenant}` and `…/facets` take a repeatable `convention` filter
+- **API Library `convention` facet** — `GET /v1/catalog/{tenant}` and `…/facets` take a repeatable `convention` filter
   (`uncategorized` = items declaring none); `CatalogItemSchema.conventions` lists an item's conventions and
   `CatalogFacets.conventions` counts them.
 - **`rest-conventions` lint pack** (`app.rest_conventions_lint`, REST *paradigm* pack): nine warnings —
@@ -6775,7 +6775,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
 #### Changed
 - `FingerprintHasher.hash` may return `None` for an artifact with no format hash; `format_hash` and
   `format_algorithm` then stay unset.
-- Avro catalog items gain the `avro_pcf` extras, so each one's canonical fingerprint changes once: its first
+- Avro library items gain the `avro_pcf` extras, so each one's canonical fingerprint changes once: its first
   re-import after this release records a new version.
 - The schema registry's `fingerprintKind` description no longer promises `avro-pcf` with this release; registration
   still keys on the canonical-model fingerprint.
@@ -6824,7 +6824,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
   member values or names, comments and decorators skipped; unmatched versions follow in natural order) and grades
   each step from one version to the next with the OpenAPI compatibility analysis
   (`schema_compatibility.analyze_schema_compatibility`, `version_changes`). `TypeSpecCompiled.versions` holds every
-  version oldest-first and `openapi` is the newest. The catalog item records `typespec_versions` (version + OpenAPI
+  version oldest-first and `openapi` is the newest. The library item records `typespec_versions` (version + OpenAPI
   hash), `typespec_latest_version` and `typespec_version_changes` (`from`, `to`, `overall`, `counts`, up to 50
   findings, `finding_count`), and keeps each version's document as `raw["openapi_versions"]` — only for versioned
   services, so unversioned items are unchanged. New recorded fixture `typespec_compile/versioned` (real compiler
@@ -7246,7 +7246,7 @@ tool would. Review record: `docs/RC7_CATALOG_IMPORT_EXPORT.md` §4.5.
     `components.securitySchemes` and an operation's own declared auth (`extras["security"]`, now set by Postman
     request auth) as its `security` requirement. Postman `apikey` auth records its header / query name (never its
     value). Swagger 2.0 downgrade drops the stubs with a `security-scheme-stubs-dropped` loss.
-  - **Scrub report on the catalog item:** the import's scrub report is stored as `formatMetadata.secretScrub` for the
+  - **Scrub report on the library item:** the import's scrub report is stored as `formatMetadata.secretScrub` for the
     Provenance pane; an archive finding now names its fileset `member`.
   - `.http` request files are scrubbed at parse time (URLs, query pairs, headers, bodies after variable
     substitution), and the Postman / `.http` normalizers scrub `api.raw`.

@@ -1,4 +1,4 @@
-"""MCP ``spec.list`` tool: paginated specs — public catalog plus private rows when authed (#3005, #3011).
+"""MCP ``spec.list`` tool: paginated specs — public API Library plus private rows when authed (#3005, #3011).
 
 Pages on the stored ``versions.mcp_listed_at`` (DBP-1.22, #7205): see :mod:`apiome_mcp.spec_listing_sql`.
 """

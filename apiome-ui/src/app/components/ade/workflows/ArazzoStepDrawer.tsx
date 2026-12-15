@@ -164,7 +164,7 @@ function OperationSection({ pathOperationId }: { pathOperationId: string }) {
             <dd className="mono">{detail.operationId}</dd>
           </>
         ) : null}
-        <dt>{detail.projectPublishable ? 'Project' : 'Catalog item'}</dt>
+        <dt>{detail.projectPublishable ? 'Project' : 'Library item'}</dt>
         <dd>
           {detail.projectName ?? detail.projectId}
           {detail.versionLabel ? <span className="awf-drawer__muted"> · {detail.versionLabel}</span> : null}
@@ -297,7 +297,7 @@ export default function ArazzoStepDrawer({ step, workflowId, onClose, onOpenWork
           <DrawerFooter>
             {step.operation ? (
               <DrawerOpenFullPageLink href={operationOwnerHref(step.operation)}>
-                {step.operation.projectPublishable ? 'Open project' : 'Open catalog item'}
+                {step.operation.projectPublishable ? 'Open project' : 'Open library item'}
               </DrawerOpenFullPageLink>
             ) : null}
             <DrawerClose asChild>

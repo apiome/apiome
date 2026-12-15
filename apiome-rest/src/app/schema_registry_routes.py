@@ -85,7 +85,7 @@ class SubjectOut(_CamelModel):
     compatibility_level: Optional[str] = Field(default=None, description="`null` = the tenant default.")
     effective_compatibility_level: str = Field(description="This subject's level, else the tenant default.")
     mode: str
-    project_id: Optional[str] = Field(default=None, description="The catalog item new versions are registered into.")
+    project_id: Optional[str] = Field(default=None, description="The library item new versions are registered into.")
     version_count: int = 0
     latest_version: Optional[int] = None
     source_ref: Optional[str] = Field(
@@ -111,7 +111,7 @@ class SubjectList(_CamelModel):
 
 
 class SubjectVersionOut(_CamelModel):
-    """One version of a subject: a schema id and the catalog item revision that holds it."""
+    """One version of a subject: a schema id and the library item revision that holds it."""
 
     subject: str
     version: int
@@ -119,8 +119,8 @@ class SubjectVersionOut(_CamelModel):
     schema_type: str
     fingerprint: str
     references: List[Any] = Field(default_factory=list)
-    project_id: str = Field(description="The catalog item holding the schema.")
-    version_record_id: str = Field(description="The catalog item revision holding the schema.")
+    project_id: str = Field(description="The library item holding the schema.")
+    version_record_id: str = Field(description="The library item revision holding the schema.")
     upstream_version: Optional[int] = Field(
         default=None, description="The upstream registry's version number of a mirrored version (MFI-12.3)."
     )
@@ -160,9 +160,9 @@ class RegisterResponse(SubjectVersionOut):
 
 
 class AttachRequest(_CamelModel):
-    """An existing catalog item to back an empty subject."""
+    """An existing library item to back an empty subject."""
 
-    project_id: str = Field(description="The catalog item id (an Avro, JSON Schema or Protobuf item).")
+    project_id: str = Field(description="The library item id (an Avro, JSON Schema or Protobuf item).")
     strategy: Optional[str] = Field(default=None, description="Naming strategy for a subject this creates.")
 
 
@@ -353,7 +353,7 @@ def delete_schema_subject(
     """Soft-delete a subject and its versions (``imports:delete``); returns the deleted versions.
 
     The versions leave every list, but their schema ids keep resolving at ``/schemas/ids/{id}``
-    and the catalog item revisions are untouched.
+    and the library item revisions are untouched.
     """
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
@@ -439,9 +439,9 @@ async def register_schema_version(
 ) -> RegisterResponse:
     """Register a schema under a subject (``imports:create``).
 
-    The schema is read by the same import source a catalog upload uses. Registering content the
+    The schema is read by the same import source an API Library upload uses. Registering content the
     subject already holds returns its version (``created: false``); content another subject holds
-    reuses that schema id and revision; new content becomes a new revision of the subject's catalog
+    reuses that schema id and revision; new content becomes a new revision of the subject's library
     item (created on the first registration).
     """
     _ = tenant_slug
@@ -477,7 +477,7 @@ async def attach_catalog_item_to_subject(
     body: AttachRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> RegisterResponse:
-    """Back an empty subject with an existing catalog item (``imports:edit``).
+    """Back an empty subject with an existing library item (``imports:edit``).
 
     The item's latest revision becomes version 1; its earlier revisions stay as they are, and later
     registrations add revisions to the item.

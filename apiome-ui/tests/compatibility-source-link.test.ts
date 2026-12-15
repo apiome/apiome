@@ -9,9 +9,9 @@ describe('compatibility source links', () => {
     const href = buildCompatibilitySourceHref({
       path: 'revision/openapi.yaml',
       line: 16,
-      pathname: '/ade/dashboard/catalog/abc',
+      pathname: '/ade/dashboard/api-library/abc',
     });
-    expect(href).toContain('/ade/dashboard/catalog/abc?');
+    expect(href).toContain('/ade/dashboard/api-library/abc?');
     expect(href).toContain('sourcePath=revision%2Fopenapi.yaml');
     expect(href).toContain('line=16');
     expect(href).toContain('tab=source');

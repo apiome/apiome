@@ -143,7 +143,7 @@ describe('CatalogItemRefreshCard', () => {
   it('shows a refused check without losing the facts', async () => {
     mockFetch({
       [`GET ${URL}`]: () => ({ body: DAILY }),
-      [`POST ${URL}/check`]: () => ({ status: 409, body: { success: false, error: 'Catalog refresh is switched off for this workspace.' } }),
+      [`POST ${URL}/check`]: () => ({ status: 409, body: { success: false, error: 'API Library refresh is switched off for this workspace.' } }),
     });
     render(<CatalogItemRefreshCard item={ITEM} active canEdit />);
     fireEvent.click(await screen.findByTestId('catalog-detail-refresh-check'));

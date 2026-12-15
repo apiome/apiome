@@ -166,7 +166,7 @@ class OwaspSubScore:
 
     Attributes:
         risk_id: The category id (``API1`` … ``API10``).
-        title: The category's title, for rendering without a catalog lookup.
+        title: The category's title, for rendering without an API Library lookup.
         score: 0–100 over the findings whose rule cites the category; ``None`` when
             ``coverage`` is ``none`` (nothing evaluated, so there is no score to show).
         finding_count: Number of security findings whose rule cites the category.
@@ -289,7 +289,7 @@ class SecurityEvaluation:
         grade: Its A–F grade.
         coverage: ``full`` when every registered security rule evaluated; ``partial`` when the
             newest run skipped some for the revision's format.
-        owasp: One sub-score per OWASP API category, in catalog order.
+        owasp: One sub-score per OWASP API category, in list order.
         skipped_rules: The security rule ids the run skipped, sorted.
     """
 

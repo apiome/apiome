@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Write the target × fidelity-tier table into the *Export catalog items* guide (X7, #6228).
+Write the target × fidelity-tier table into the *Export library items* guide (X7, #6228).
 
 Writes:
-  - apiome-docs/docs/ship/export-catalog-items.mdx (only the region between its
+  - apiome-docs/docs/ship/export-library-items.mdx (only the region between its
     `export-target-tiers:begin` and `export-target-tiers:end` markers)
 
 The table comes from `app.export_target_tiers_doc`, which walks the emitter registry and runs the

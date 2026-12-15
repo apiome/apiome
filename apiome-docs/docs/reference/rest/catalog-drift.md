@@ -9,15 +9,15 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog-drift` · 4 operations
 
 ## `GET /v1/catalog/{tenant_slug}/drift-notifications` {#get-catalog-drift-settings-v1-catalog-tenant-slug-drift-notifications-get}
 
-**Get Catalog Drift Settings**
+**Get API Library Drift Settings**
 
-Read the tenant's catalog drift alert settings (``projects:view``).
+Read the tenant's API Library drift alert settings (``projects:view``).
 
 Operation id: `get_catalog_drift_settings_v1_catalog__tenant_slug__drift_notifications_get`
 
@@ -33,14 +33,14 @@ Operation id: `get_catalog_drift_settings_v1_catalog__tenant_slug__drift_notific
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog drift settings. | `application/json` [`CatalogDriftSettingsOut`](#schema-catalogdriftsettingsout) |
+| 200 | Successful response for get API Library drift settings. | `application/json` [`CatalogDriftSettingsOut`](#schema-catalogdriftsettingsout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/catalog/{tenant_slug}/drift-notifications` {#put-catalog-drift-settings-v1-catalog-tenant-slug-drift-notifications-put}
 
-**Put Catalog Drift Settings**
+**Put API Library Drift Settings**
 
-Replace the tenant's catalog drift alert settings (``imports:edit``).
+Replace the tenant's API Library drift alert settings (``imports:edit``).
 
 Which severities are announced (the rest only badge), immediate or daily-digest delivery,
 whether breaking drift skips the digest, and the stored email opt-in. Announcements go to the
@@ -59,7 +59,7 @@ Operation id: `put_catalog_drift_settings_v1_catalog__tenant_slug__drift_notific
 
 **Request body** (required)
 
-Request body for put catalog drift settings.
+Request body for put API Library drift settings.
 
 - `application/json` — [`CatalogDriftSettings`](#schema-catalogdriftsettings)
 
@@ -67,12 +67,12 @@ Request body for put catalog drift settings.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for put catalog drift settings. | `application/json` [`CatalogDriftSettingsOut`](#schema-catalogdriftsettingsout) |
+| 200 | Successful response for put API Library drift settings. | `application/json` [`CatalogDriftSettingsOut`](#schema-catalogdriftsettingsout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/drift` {#list-catalog-item-drift-v1-catalog-tenant-slug-item-id-drift-get}
 
-**List Catalog Item Drift**
+**List Library Item Drift**
 
 List the item's drift events, newest first, with their classified changes (``projects:view``).
 
@@ -83,7 +83,7 @@ Operation id: `list_catalog_item_drift_v1_catalog__tenant_slug___item_id__drift_
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -91,12 +91,12 @@ Operation id: `list_catalog_item_drift_v1_catalog__tenant_slug___item_id__drift_
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list catalog item drift. | `application/json` [`CatalogDriftEventList`](#schema-catalogdrifteventlist) |
+| 200 | Successful response for list library item drift. | `application/json` [`CatalogDriftEventList`](#schema-catalogdrifteventlist) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/catalog/{tenant_slug}/{item_id}/drift/{event_id}/dismiss` {#dismiss-catalog-item-drift-v1-catalog-tenant-slug-item-id-drift-event-id-dismiss-post}
 
-**Dismiss Catalog Item Drift**
+**Dismiss Library Item Drift**
 
 Dismiss a drift event: its badge and banner go away; the event and its changes stay (``projects:edit``).
 
@@ -112,7 +112,7 @@ Operation id: `dismiss_catalog_item_drift_v1_catalog__tenant_slug___item_id__dri
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `event_id` | path | string | yes | Path parameter identifying the event id segment. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
@@ -121,7 +121,7 @@ Operation id: `dismiss_catalog_item_drift_v1_catalog__tenant_slug___item_id__dri
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for dismiss catalog item drift. | `application/json` [`CatalogDriftEvent`](#schema-catalogdriftevent) |
+| 200 | Successful response for dismiss library item drift. | `application/json` [`CatalogDriftEvent`](#schema-catalogdriftevent) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}

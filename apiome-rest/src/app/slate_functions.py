@@ -272,11 +272,11 @@ class CapabilityDefinition:
     """One runtime capability, versioned in code rather than seeded per environment.
 
     V189 models deny-by-default as the *absence* of a row, so there is no table anywhere that
-    lists what the capabilities are. That only works if the catalog is a reviewable literal —
+    lists what the capabilities are. That only works if the API Library is a reviewable literal —
     which is why this lives here, in a diff, and not in a seed script that drifts per tenant.
 
     Attributes:
-        id: Catalog identifier, stored in ``slate_function_capabilities.capability``.
+        id: List identifier, stored in ``slate_function_capabilities.capability``.
         title: Operator-facing name.
         description: What the capability lets a function do, in the terms an operator would use.
         expected_impact: What granting it actually costs, including the failure mode it makes
@@ -593,7 +593,7 @@ class CacheKeyEffect:
     """What a personalization variant does to the shared cache key.
 
     §29.5 requires the cache-key effect to be shown beside the audience rule, and V189 stores
-    them in one row for the same reason. This catalog is what the surface renders there.
+    them in one row for the same reason. This list is what the surface renders there.
 
     Attributes:
         key: One of :data:`CACHE_KEY_EFFECTS`.

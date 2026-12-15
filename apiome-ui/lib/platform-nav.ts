@@ -289,8 +289,8 @@ export const PLATFORM_NAV_GROUPS: readonly PlatformNavGroup[] = [
     items: [
       {
         id: 'catalog',
-        label: 'Catalog',
-        href: `${DASHBOARD_HREF}/catalog`,
+        label: 'API Library',
+        href: `${DASHBOARD_HREF}/api-library`,
         icon: 'library',
         requiresTenant: true,
         match: 'subtree',

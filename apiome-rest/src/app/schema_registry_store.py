@@ -538,7 +538,7 @@ def record_version(
             if row.get("project_id") and str(row["project_id"]) != str(subject_project_id):
                 raise SchemaRegistryError(
                     "subject-attached-elsewhere",
-                    f"Subject {subject!r} is already backed by another catalog item.",
+                    f"Subject {subject!r} is already backed by another library item.",
                     status_code=409,
                 )
             taken = _fetch_one(

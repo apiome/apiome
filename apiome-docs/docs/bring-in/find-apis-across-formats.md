@@ -2,10 +2,10 @@
 title: "Find APIs across formats"
 description: "Filter, categorize and search every API by protocol, format, domain and tag."
 sidebar_position: 1.12
-tags: [catalog, search, browse]
+tags: [api-library, search, browse]
 ---
 
-Your catalog can hold OpenAPI documents, gRPC services, GraphQL schemas, AsyncAPI event APIs,
+Your API Library can hold OpenAPI documents, gRPC services, GraphQL schemas, AsyncAPI event APIs,
 Avro records, agent cards and more. Apiome records two things about every one of them at import,
 so you can find them side by side instead of in one list per format:
 
@@ -21,19 +21,19 @@ everywhere you look for an API.
 
 | To | Use | Where |
 | --- | --- | --- |
-| Narrow your catalog to one kind of API | The Catalog's filters | **Catalog** (`/ade/dashboard/catalog`) — [Find an item](./catalog.mdx#find-an-item) |
-| Group or label items by domain and tag | **Categorize…** on an item | **Catalog** — [Categorize an item](./catalog.mdx#categorize-an-item) |
+| Narrow your API Library to one kind of API | The API Library's filters | **API Library** (`/ade/dashboard/api-library`) — [Find an item](./api-library.mdx#find-an-item) |
+| Group or label items by domain and tag | **Categorize…** on an item | **API Library** — [Categorize an item](./api-library.mdx#categorize-an-item) |
 | Find an operation, type or message in any format | Search across formats | `GET /v1/search/{tenant_slug}/model` — [Search across formats](./search-across-formats.md) |
 | Find published public APIs by protocol or format | The **Paradigm** and **Format** chips, and the `format:` / `paradigm:` search operators | The browse app — [Browse published specs](../ship/browse-published-specs.md) |
 
-## Filter the Catalog
+## Filter the API Library
 
-On the **Catalog**, narrow the list by **Formats**, by protocol (**REST**, **RPC**, **Event**,
+On the **API Library**, narrow the list by **Formats**, by protocol (**REST**, **RPC**, **Event**,
 **Graph**, **Data Schema**, **Agent**), and by **domain** and **tag**. The search box also matches
 a format or protocol by name. In **Cards** view, cards can be **grouped by protocol**, so each
 kind of API gets its own section.
 
-<Screenshot id="catalog-cards" alt="The Catalog in Cards view, grouped by protocol" />
+<Screenshot id="catalog-cards" alt="The API Library in Cards view, grouped by protocol" />
 
 ## Categorize an item
 
@@ -47,7 +47,7 @@ Every item has three categories:
 
 **Click ⋯ → “Categorize…”** on a card or row, choose a **Domain**, add tags and **click “Save”**.
 The **domain** and **tag** filters list the new values straight away. The full steps are in
-[Categorize an item](./catalog.mdx#categorize-an-item).
+[Categorize an item](./api-library.mdx#categorize-an-item).
 
 <Screenshot id="catalog-categorize" alt="The Categorize dialog: the derived paradigm, a Domain menu and four tags" />
 
@@ -81,7 +81,7 @@ accept `protocol` and `format` and return a `facets` block with the same counts.
 
 ## The vocabulary
 
-Every surface uses the same protocol values. The REST filters (`protocol` on the catalog, search
+Every surface uses the same protocol values. The REST filters (`protocol` on the API Library, search
 and browse routes) are forgiving about how you write them: case, hyphens and spaces are ignored,
 and these words mean the same thing:
 
@@ -101,7 +101,7 @@ too — see [Browse published specs](../ship/browse-published-specs.md#query-lan
 ## Related
 
 - [What an import records](./what-an-import-records.md) — the format, protocol and source details stored with each version
-- [Catalog](./catalog.mdx) — the list, its filters and each item's page
+- [API Library](./api-library.mdx) — the list, its filters and each item's page
 - [Search across formats](./search-across-formats.md) — the full search reference
 - [Supported formats](./supported-formats.md) — every format and its protocol
 - [Browse published specs](../ship/browse-published-specs.md) — the public browse app

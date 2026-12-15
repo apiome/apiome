@@ -142,10 +142,10 @@ def get_mcp_probe_catalog(
     ),
     auth_data: Dict[str, Any] = Depends(validate_session_credentials),
 ) -> Dict[str, Any]:
-    """Return the probe catalog: every probe, the three profiles, and the classification tiers.
+    """Return the probe list: every probe, the three profiles, and the classification tiers.
 
     Registry-level (describes the engine, not any endpoint), authenticated like the other MCP rule
-    catalogs. Lets a consumer see, before running anything, which probe belongs to which profile,
+    lists. Lets a consumer see, before running anything, which probe belongs to which profile,
     the strongest classification each can reach, and what the three tiers mean.
     """
     _ = auth_data

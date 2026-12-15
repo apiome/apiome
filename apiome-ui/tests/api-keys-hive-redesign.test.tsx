@@ -128,7 +128,7 @@ const KEYS = [
     id: 'k-disabled',
     tenant_id: TENANT_ID,
     name: 'Nightly lint',
-    description: 'Cron reads catalog + MCP lint gates every night at 02:00 UTC.',
+    description: 'Cron reads API Library + MCP lint gates every night at 02:00 UTC.',
     key_prefix: 'sk_2ab7e0Zz...',
     scopes: ['lint:read'],
     last_used_at: '2026-08-10T02:00:00Z',
@@ -812,7 +812,7 @@ describe('the docs fixtures', () => {
   const DOCS_KEYS = [
     ['k-gate', 'CI contract gate', 'GitHub Actions job that blocks merges on breaking diffs.', 'sk_9f31c2Qm...', ['diff:read'], '2026-10-07T06:12:00Z', '2027-01-05T10:14:00Z', true, '2026-07-07T10:14:00Z'],
     ['k-terraform', 'Terraform plan checks', 'Contract and lint checks in the platform IaC pipeline.', 'sk_77e0a1Bb...', ['diff:read', 'lint:read'], '2026-10-06T22:40:00Z', '2026-10-15T16:22:00Z', true, '2026-07-17T16:22:00Z'],
-    ['k-lint', 'Nightly lint', 'Reads catalog and MCP lint gates every night at 02:00 UTC.', 'sk_2ab7e0Zz...', ['lint:read'], '2026-09-28T02:00:00Z', null, false, '2026-06-18T15:41:00Z'],
+    ['k-lint', 'Nightly lint', 'Reads API Library and MCP lint gates every night at 02:00 UTC.', 'sk_2ab7e0Zz...', ['lint:read'], '2026-09-28T02:00:00Z', null, false, '2026-06-18T15:41:00Z'],
     ['k-release', 'Release automation', 'Cuts and publishes versions from the release train.', 'sk_c41d88Aa...', ['*'], '2026-10-03T14:05:00Z', null, true, '2026-05-02T09:00:00Z'],
   ].map(([id, name, description, prefix, scopes, lastUsed, expires, enabled, created]) => ({
     id,

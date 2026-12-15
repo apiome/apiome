@@ -60,7 +60,7 @@ export function CatalogDetailTabs({
   tabs,
   active,
   onSelect,
-  ariaLabel = 'Catalog item detail sections',
+  ariaLabel = 'Library item detail sections',
   idPrefix = 'catalog-detail',
   className = '',
 }: CatalogDetailTabsProps) {

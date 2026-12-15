@@ -233,7 +233,7 @@ export function McpCollectionsPanel({
         noun: 'collection',
         name: collection.name,
         consequence:
-          'The collection and its public URL stop working. The endpoints it groups stay in the catalog.',
+          'The collection and its public URL stop working. The endpoints it groups stay in the MCP library.',
       }),
     );
     if (!confirmed) return;

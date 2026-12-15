@@ -1,6 +1,6 @@
 ---
 title: "Import ROS 2 interfaces"
-description: "Catalog ROS 2 messages, services and actions from .msg, .srv and .action files."
+description: "Import ROS 2 messages, services and actions from .msg, .srv and .action files."
 sidebar_position: 26
 tags: [import, ros2, robotics, msg, srv, action]
 ---
@@ -15,7 +15,7 @@ ROS 2 interfaces is a **beta** format: it works, but its round-trip fidelity is 
 
 **ROS 2** robots talk through typed **interfaces**: messages (`.msg`), services (`.srv`) and
 actions (`.action`), grouped into interface packages. The **ROS 2 interfaces** importer (`ros2`)
-reads those files into the [Catalog](./catalog.mdx) as an **RPC** API you can search, version and
+reads those files into the [API Library](./api-library.mdx) as an **RPC** API you can search, version and
 diff — and, because AsyncAPI 3.1 added ROS 2 bindings, convert to the standards the rest of your
 estate already speaks.
 
@@ -23,11 +23,11 @@ estate already speaks.
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One `.msg` file | One catalog item with one record, plus an enum for the message's constants |
-| One `.srv` file | One catalog item with a request and a response record and one request/response operation |
-| One `.action` file | One catalog item with goal, result and feedback records, a goal operation and a feedback channel |
-| An interface package in an archive (`.zip`, `.tar.gz`): `package.xml` beside its `msg/`, `srv/` and `action/` files | One catalog item named after the package, with every interface. References between the files are resolved |
-| Several packages in one archive | One catalog item. A reference from one package to another resolves too |
+| One `.msg` file | One library item with one record, plus an enum for the message's constants |
+| One `.srv` file | One library item with a request and a response record and one request/response operation |
+| One `.action` file | One library item with goal, result and feedback records, a goal operation and a feedback channel |
+| An interface package in an archive (`.zip`, `.tar.gz`): `package.xml` beside its `msg/`, `srv/` and `action/` files | One library item named after the package, with every interface. References between the files are resolved |
+| Several packages in one archive | One library item. A reference from one package to another resolves too |
 
 Apiome recognises an interface file by its lines: every line is a field (`float32 voltage`), a
 constant (`uint8 STATE_EMPTY=0`), a comment or a `---` separator. It recognises a package by a
@@ -53,7 +53,7 @@ is listed as unresolved.
 
 ## What each part becomes
 
-| ROS 2 | In the catalog item |
+| ROS 2 | In the library item |
 | --- | --- |
 | A message (`LoadCell.msg`) | A **record** `LoadCell`. In a package it is keyed by the package: `my_robot_msgs.LoadCell` |
 | A service (`LiftPallet.srv`) | Records `LiftPallet_Request` and `LiftPallet_Response`, and a **request/response** operation `LiftPallet` |

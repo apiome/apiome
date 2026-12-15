@@ -21,7 +21,7 @@ import {
 function formatsById(...ids: string[]): CatalogFormat[] {
   return ids.map((id) => {
     const found = ALTERNATIVE_CATALOG_FORMATS.find((f) => f.id === id);
-    if (!found) throw new Error(`no catalog format registered for ${id}`);
+    if (!found) throw new Error(`no API Library format registered for ${id}`);
     return found;
   });
 }

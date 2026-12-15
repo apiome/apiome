@@ -151,7 +151,7 @@ describe('Write interactions', () => {
     expect(screen.getByLabelText('Matcher of field 3 of the response')).toHaveValue('regex');
     expect(screen.getByLabelText('Pattern for field 3 of the response')).toHaveValue('^[A-Z]{3}$');
     // The catalogue's state is recognised, with its parameter.
-    expect(screen.getByTestId('ppub-state-known')).toHaveTextContent('In the provider’s state catalogue — takes id (required).');
+    expect(screen.getByTestId('ppub-state-known')).toHaveTextContent('In the provider’s state list — takes id (required).');
     // The written pact is a row like any file: its pair, Pact v4, one interaction, HTTP.
     const row = screen.getByTestId('ppub-file-written');
     expect(row).toHaveTextContent('Orders UI → Billing Service');

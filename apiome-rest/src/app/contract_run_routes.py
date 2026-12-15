@@ -538,25 +538,25 @@ def list_workspace_contract_runs(
     "/{tenant_slug}/contracts/runs/by-version",
     summary="Read a project's contract count and latest verdicts",
     description=(
-        "How many live contracts are bound to a project or Catalog item (`project`, an id or slug) and how they "
+        "How many live contracts are bound to a project or Library item (`project`, an id or slug) and how they "
         "stand: over each contract's newest finished run, and for every version contracts were run against. Each "
         "verdict is the worst: `failed`, then `unchecked`, then `never-run`, else `passed`. A version no contract "
         "was run against is not listed. An id outside this workspace counts no contracts. Requires "
         "`contracts:view`; API keys need `contracts:read`."
     ),
     response_model=ContractProjectVerdictsOut,
-    responses={404: {"description": "`contracts-project-not-found`: no project or Catalog item with this slug."}},
+    responses={404: {"description": "`contracts-project-not-found`: no project or Library item with this slug."}},
 )
 def read_project_contract_verdicts(
     tenant_slug: str,
-    project: str = Query(min_length=1, max_length=200, description="The project or Catalog item (id or slug)."),
+    project: str = Query(min_length=1, max_length=200, description="The project or Library item (id or slug)."),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
     """Read a project's contract count and latest verdicts.
 
     Args:
         tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
-        project: The project or catalog item (id or slug).
+        project: The project or library item (id or slug).
         auth_data: The authenticated principal.
 
     Returns:
@@ -570,7 +570,7 @@ def read_project_contract_verdicts(
     except ContractInvalidError as exc:
         raise HTTPException(
             status_code=404,
-            detail={"code": "contracts-project-not-found", "message": "No project or Catalog item with this slug."},
+            detail={"code": "contracts-project-not-found", "message": "No project or Library item with this slug."},
         ) from exc
     counts, versions = project_contract_verdicts(db.execute_query, tenant_id, project_id)
     return {

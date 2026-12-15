@@ -26,7 +26,7 @@ export type StudioAiTipSignalContext = {
 const DOMAIN_INDUSTRY_PATTERNS_BY_ID: Readonly<Record<string, readonly string[]>> = {
   ecommerce: [
     'Model inventory tracking with explicit stock levels, reservations, or holds so concurrent checkouts cannot oversell.',
-    'Attach tax jurisdiction and breakdown to orders and refunds, not only to catalog SKUs.',
+    'Attach tax jurisdiction and breakdown to orders and refunds, not only to product SKUs.',
     'Require idempotency keys on checkout and capture mutations so network retries cannot double-charge.',
   ],
   saas: [
@@ -55,7 +55,7 @@ const DOMAIN_INDUSTRY_PATTERNS_BY_ID: Readonly<Record<string, readonly string[]>
     'Model guest counts, room types, and special requests as first-class fields on booking objects.',
   ],
   media: [
-    'Track rights windows, territory, and entitlement identifiers on catalog entities.',
+    'Track rights windows, territory, and entitlement identifiers on API Library entities.',
     'Distinguish editorial metadata from distribution manifests so syndication cannot drift silently.',
     'Model series or season grouping explicitly when episodes share contracts or blackout rules.',
   ],

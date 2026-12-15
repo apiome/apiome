@@ -184,7 +184,7 @@ export function CatalogItemRefreshCard({ item, active, canEdit }: CatalogItemRef
                 {status!.label}
               </Badge>
               {!refresh.tenantEnabled ? (
-                <span className="hive-quiet">An administrator switched catalog refresh off for this workspace.</span>
+                <span className="hive-quiet">An administrator switched API Library refresh off for this workspace.</span>
               ) : null}
             </dd>
             {configured ? (

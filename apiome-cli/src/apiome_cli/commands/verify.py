@@ -74,7 +74,7 @@ def verify_contract(
     project: str = typer.Option(
         ...,
         "--project",
-        help="Project slug or UUID (or Catalog item slug/UUID with --kind catalog).",
+        help="Project slug or UUID (or Library item slug/UUID with --kind catalog).",
     ),
     version: str = typer.Option(
         ...,
@@ -92,7 +92,7 @@ def verify_contract(
     kind: str = typer.Option(
         "project",
         "--kind",
-        help="Which surface the artifact lives on: project (default) or catalog.",
+        help="Which surface the artifact lives on: project (default) or catalog (the API Library).",
     ),
     output_format: str = typer.Option(
         "json",

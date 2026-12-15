@@ -71,7 +71,7 @@ function preflightReport(overrides: Record<string, unknown> = {}) {
   return {
     ok: true,
     detection: { adapter_key: 'graphql', confidence: 0.95, matched: true, importable: true },
-    routing: { target: 'catalog', publishable: false, reason: 'GraphQL is stored in the catalog unconverted.' },
+    routing: { target: 'catalog', publishable: false, reason: 'GraphQL is stored in the API Library unconverted.' },
     paradigm: 'graphql',
     format: 'graphql',
     counts: { services: 1, operations: 1, types: 1, channels: 0 },
@@ -180,7 +180,7 @@ describe('CatalogImportDialog — Dry run (MFI-26.4)', () => {
 
     expect(screen.getByText(/Dry run complete\. Nothing was saved\./)).toBeInTheDocument();
     expect(screen.getByTestId('catalog-import-dry-run-format')).toHaveTextContent('GraphQL');
-    expect(screen.getByTestId('catalog-import-dry-run-destination')).toHaveTextContent(/Catalog item/);
+    expect(screen.getByTestId('catalog-import-dry-run-destination')).toHaveTextContent(/Library item/);
     expect(screen.getByTestId('catalog-import-dry-run-item')).toHaveTextContent('Pasted source');
 
     // The dry run scored the candidate the commit would send — and stored nothing.

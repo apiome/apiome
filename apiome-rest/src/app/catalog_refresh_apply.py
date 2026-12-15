@@ -109,9 +109,9 @@ def _catalog_item(db: Any, project_id: str, tenant_id: str) -> Dict[str, Any]:
     )
     item = dict(rows[0]) if rows else None
     if item is None or item.get("deleted_at") is not None:
-        raise RefreshSettingsError(CODE_ITEM_UNAVAILABLE, "The catalog item no longer exists.")
+        raise RefreshSettingsError(CODE_ITEM_UNAVAILABLE, "The library item no longer exists.")
     if item.get("publishable") is not False:
-        raise RefreshSettingsError(CODE_ITEM_UNAVAILABLE, "Only a catalog item can be refreshed.")
+        raise RefreshSettingsError(CODE_ITEM_UNAVAILABLE, "Only a library item can be refreshed.")
     return item
 
 

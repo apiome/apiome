@@ -5,7 +5,7 @@ description: "AsyncAPI channel, operation and payload changes are graded per sid
 authors: [apiome]
 ---
 
-Comparing two versions of an AsyncAPI catalog item (2.x or 3.x) now grades each channel, operation
+Comparing two versions of an AsyncAPI library item (2.x or 3.x) now grades each channel, operation
 and message change for both sides of the channel: **consumers** and **producers**. `BACKWARD` (the
 default) checks new consumers against old producers, `FORWARD` checks old consumers against new
 producers, and `FULL` checks both. Each explanation starts with the mode, such as `[BACKWARD: new
@@ -28,7 +28,7 @@ consumers against old producers]`, and ends with both sides' grades.
   **Dangerous**.
 
 `@asyncapi/diff` still decides a whole channel or operation when the server has it. You see the new
-grades in drift (**What changed** on a catalog item's **Versions** tab) and when you re-import a file
+grades in drift (**What changed** on a library item's **Versions** tab) and when you re-import a file
 over an existing item. The full table is on
 [Compatibility modes](/govern/compatibility-modes#asyncapi). Choosing the mode in the API and CLI
 comes later.

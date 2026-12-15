@@ -69,7 +69,7 @@ _S, _D, _B = Severity.SAFE, Severity.DANGEROUS, Severity.BREAKING
 
 @dataclass(frozen=True)
 class CatalogueEntry:
-    """One rule in the catalogue.
+    """One rule in the list.
 
     Attributes:
         rule_id: The rule id, or for a family the prefix every id in it starts with.
@@ -451,6 +451,6 @@ def replace_catalogue_section(page: str) -> str:
     start = page.find(CATALOGUE_DOC_START)
     end = page.find(CATALOGUE_DOC_END)
     if start < 0 or end < start:
-        raise ValueError("The page has no compatibility rule catalogue markers")
+        raise ValueError("The page has no compatibility rule list markers")
     head = page[: start + len(CATALOGUE_DOC_START)]
     return f"{head}\n\n{render_catalogue_markdown()}\n{page[end:]}"

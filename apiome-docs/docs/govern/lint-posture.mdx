@@ -7,7 +7,7 @@ tags: [governance, lint, waivers]
 
 <Route path="/ade/dashboard/lint-workspace" />
 
-**Lint posture** is the workspace-wide queue of lint findings — from every catalog revision and MCP
+**Lint posture** is the workspace-wide queue of lint findings — from every API Library revision and MCP
 server — with ownership, waivers and remediation trends. **Go to Govern → Lint posture** (or press
 <Kbd keys="G"/> then <Kbd keys="L"/>). It is marked **Preview**: in the sidebar a small honey dot follows its name (hover it to read *Preview*), and a screen reader announces the link as “Lint posture, preview”. Three tabs: **Queue**, **Trends** and
 **Quality ranks**.
@@ -45,7 +45,7 @@ on this device.
   requested, Waived, Fixed, False positive), **Axis** and **Grade**. Each shows its count.
 - **Search rule, message, subject…** searches the text; **New only** keeps findings from the last scan.
 - **Sort** by Severity, Newest, Rule or Subject; narrow by **Source** (scanner), **Coverage** and
-  **Subject** (catalog revisions or MCP servers).
+  **Subject** (API Library revisions or MCP servers).
 - **Clear filters** resets them.
 
 Every filter is in the URL, so copying the address shares exactly this view.
@@ -79,7 +79,7 @@ view, share its URL.
 
 ## Findings reach the owner team
 
-When a lint gate finds **new error-level findings** on a project, catalog item or MCP endpoint, the
+When a lint gate finds **new error-level findings** on a project, library item or MCP endpoint, the
 entity's confirmed [owner team](../workspace/teams.mdx#ownership) is told: each member gets a
 **Lint findings** notification that opens the item's **Lint** tab, and the team's chat channel gets
 one message. It happens at most once an hour per item, and an item with no confirmed owner is listed
@@ -135,7 +135,7 @@ Waivers that let a blocked *import or export* through are different — they com
 
 ### Apply a fix
 
-Many lint findings on a catalog revision have a **deterministic fix** — a mechanical change such as
+Many lint findings on an API Library revision have a **deterministic fix** — a mechanical change such as
 adding a missing `operationId` (see [Auto-fix lint findings](../build/auto-fix.md)). Open the
 finding: its drawer has a **Fix** section that says whether a fix exists and whether it can be
 applied here.
@@ -203,6 +203,6 @@ request also needs `lint_findings:publish`. Every applied action is recorded and
 
 - [Style guides](./style-guides.mdx)
 - [Access audit](./access-audit.mdx)
-- [Scorecards](./scorecards.mdx) — the catalog facts each entity carries, such as an owner team that findings can reach
+- [Scorecards](./scorecards.mdx) — the API Library facts each entity carries, such as an owner team that findings can reach
 - [Reviews and the approval gate](./reviews.mdx)
 - [Lint and check quality](../build/lint-and-quality.md)

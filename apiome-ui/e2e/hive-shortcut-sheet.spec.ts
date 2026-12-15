@@ -266,7 +266,7 @@ test.describe('shortcuts sheet', () => {
       await page.getByTestId('shortcut-run-jump-catalog').click();
 
       await expect(page.getByTestId('shortcut-sheet')).toBeHidden();
-      await expect(page.getByTestId('shortcut-choice')).toHaveText('Last run: Jump to Catalog');
+      await expect(page.getByTestId('shortcut-choice')).toHaveText('Last run: Jump to API Library');
     });
   });
 

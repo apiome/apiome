@@ -124,17 +124,17 @@ describe('ExportSourcePicker', () => {
     const { container } = render(<ExportSourcePicker />);
     const list = await screen.findByTestId('export-source-catalog');
     expect(within(list).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Export catalog item Ledger Graph',
-      'Export catalog item Orders RPC',
+      'Export library item Ledger Graph',
+      'Export library item Orders RPC',
     ]);
     expect(within(list).getByText('GraphQL')).toBeInTheDocument();
     expect(calls).toEqual(['/api/catalog']); // projects are read only when their tab opens
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search catalog items' }), { target: { value: 'nothing' } });
-    expect(screen.getByTestId('export-source-catalog-empty')).toHaveTextContent('No catalog item matches “nothing”.');
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search catalog items' }), { target: { value: 'orders' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Export catalog item Orders RPC' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search library items' }), { target: { value: 'nothing' } });
+    expect(screen.getByTestId('export-source-catalog-empty')).toHaveTextContent('No library item matches “nothing”.');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search library items' }), { target: { value: 'orders' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Export library item Orders RPC' }));
     expect(mockPush).toHaveBeenCalledWith(catalogSourceHref(CATALOG[0]));
   });
 
@@ -204,9 +204,9 @@ describe('ExportSourcePicker with the keyboard alone (X3)', () => {
     render(<ExportSourcePicker />);
     await screen.findByTestId('export-source-catalog');
 
-    await tabTo(user, screen.getByRole('searchbox', { name: 'Search catalog items' }));
+    await tabTo(user, screen.getByRole('searchbox', { name: 'Search library items' }));
     await user.keyboard('orders');
-    await tabTo(user, screen.getByRole('button', { name: 'Export catalog item Orders RPC' }));
+    await tabTo(user, screen.getByRole('button', { name: 'Export library item Orders RPC' }));
     await user.keyboard('{Enter}');
     expect(mockPush).toHaveBeenCalledWith(catalogSourceHref(CATALOG[0]));
   });
@@ -217,7 +217,7 @@ describe('ExportSourcePicker with the keyboard alone (X3)', () => {
     render(<ExportSourcePicker />);
     await screen.findByTestId('export-source-catalog');
 
-    await tabTo(user, screen.getByRole('tab', { name: 'Catalog items' }));
+    await tabTo(user, screen.getByRole('tab', { name: 'Library items' }));
     await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true');
 

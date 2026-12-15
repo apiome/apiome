@@ -103,7 +103,7 @@ apiome spec export --project <p> --version <v> -o spec.json
 
 `apiome formats` prints the **format matrix** (`GET /v1/formats/matrix`): one row per format this
 deployment reads or writes, with the direction, whether an import becomes a publishable Project or
-a catalog item, the accepted input kinds, the declared version coverage, the file extensions, and
+a library item, the accepted input kinds, the declared version coverage, the file extensions, and
 whether the format's toolchain is actually installed here.
 
 ```bash

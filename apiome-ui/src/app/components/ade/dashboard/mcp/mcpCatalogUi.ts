@@ -578,14 +578,14 @@ export const MCP_CATALOG_DESCRIPTION =
 
 /** The rule the facet panel states about itself — the mockup prints it under the chips. */
 export const MCP_CATALOG_FACET_NOTE =
-  'Facets AND together; values within a facet OR. Counts reflect the full catalog.';
+  'Facets AND together; values within a facet OR. Counts reflect the full MCP library.';
 
 /** While the browse payload is in flight. */
-export const MCP_CATALOG_LOADING = 'Loading the MCP catalog…';
+export const MCP_CATALOG_LOADING = 'Loading the MCP library…';
 
 /** When it fails. */
-export const MCP_CATALOG_ERROR_TITLE = 'Could not load the MCP catalog';
-export const MCP_CATALOG_ERROR_FALLBACK = 'The catalog service did not respond.';
+export const MCP_CATALOG_ERROR_TITLE = 'Could not load the MCP library';
+export const MCP_CATALOG_ERROR_FALLBACK = 'The MCP library service did not respond.';
 
 /** When the workspace has never registered a server. */
 export const MCP_CATALOG_EMPTY_TITLE = 'No MCP endpoints yet';
@@ -598,7 +598,7 @@ export const MCP_CATALOG_NO_MATCH_DESC =
   'No endpoints match your search and filters. Try clearing a filter or broadening the search.';
 
 /** When there is no workspace to scope the catalog to. */
-export const MCP_CATALOG_NO_TENANT = 'The MCP catalog is scoped to one workspace.';
+export const MCP_CATALOG_NO_TENANT = 'The MCP library is scoped to one workspace.';
 
 // --- Health rollup --------------------------------------------------------------------------
 

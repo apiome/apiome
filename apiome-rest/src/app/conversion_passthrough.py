@@ -98,7 +98,7 @@ _DEFINITIONS_REF_RE = re.compile(r"#/definitions/([^\"'\s]+)")
 
 
 class ConversionMode(str, Enum):
-    """How a catalog → OpenAPI conversion should be produced (MFI-22.7)."""
+    """How an API Library → OpenAPI conversion should be produced (MFI-22.7)."""
 
     PASSTHROUGH = "passthrough"
     TYPESPEC_NATIVE = "typespec_native"

@@ -368,7 +368,7 @@ def test_usage_errors_exit_2_and_send_nothing(httpx_mock: Any, args: list[str], 
 
 
 def test_options_reach_the_request_body(httpx_mock: Any) -> None:
-    """Profile, mode, ignore rules (with and without a reason), base path and a Catalog reference."""
+    """Profile, mode, ignore rules (with and without a reason), base path and an API Library reference."""
     httpx_mock.add_response(url=_URL, method="POST", json=_report("passed"))
 
     result = runner.invoke(

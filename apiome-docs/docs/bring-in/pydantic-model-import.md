@@ -1,6 +1,6 @@
 ---
 title: "Import Pydantic models"
-description: "Catalog the Pydantic models in a Python module, read without running it."
+description: "Import the Pydantic models in a Python module, read without running it."
 sidebar_position: 8.8
 tags: [import, pydantic, python, schema]
 ---
@@ -15,7 +15,7 @@ Pydantic models is a **beta** format: it works, but its round-trip fidelity is n
 
 Pydantic models are where many Python services — FastAPI apps especially — describe their data,
 with validation rules attached. Apiome imports a module's Pydantic models as **schema types** in the
-catalog, with those rules as constraints.
+API Library, with those rules as constraints.
 
 ## Your code is never run
 
@@ -33,7 +33,7 @@ running the code could reveal is listed as a limit instead (see
 | A package whose modules import models from one another | One archive with all the modules; the root is the module whose models you want (for example `models.py`) |
 
 The root module's own models, and the models it imports from the other modules in the upload, are
-the catalog item. A model elsewhere in the package appears only when one of those refers to it.
+the library item. A model elsewhere in the package appears only when one of those refers to it.
 
 ## Import it
 
@@ -42,7 +42,7 @@ Import the file like any other specification: in the [import wizard](./import-wi
 recognises a module that imports `pydantic` and defines a `BaseModel` subclass, and picks
 **Pydantic models** (`pydantic`).
 
-The models land in the [Catalog](./catalog.mdx) as a schemas-only item, named after the root
+The models land in the [API Library](./api-library.mdx) as a schemas-only item, named after the root
 module's first model.
 
 ## What each part becomes
@@ -98,7 +98,7 @@ Apiome lists these in the import's coverage ledger instead of guessing:
 
 ## What is inferred
 
-On the catalog item, a type Apiome names (an anonymous type or a generic instantiation) is **synthesized**. Those entities carry a badge with the evidence, and the
+On the library item, a type Apiome names (an anonymous type or a generic instantiation) is **synthesized**. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 
@@ -107,5 +107,5 @@ On the catalog item, a type Apiome names (an anonymous type or a generic instant
 - [Import Zod schemas](./zod-schema-import.md) and [Import TypeScript types](./typescript-types-import.md):
   the same shapes from TypeScript, modelled the same way.
 - [Supported formats](./supported-formats.md#format-pydantic): what this importer reads.
-- [Read a catalog item's format details](./catalog-format-details.md): where the coverage ledger
+- [Read a library item's format details](./library-item-format-details.md): where the coverage ledger
   lists what was declared.

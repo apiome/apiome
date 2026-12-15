@@ -281,7 +281,7 @@ describe('running a shortcut from the sheet', () => {
 
     await user.click(screen.getByTestId('shortcut-run-jump-catalog'));
 
-    expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/catalog');
+    expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/api-library');
     // …and the sheet is out of the way before the route changes.
     expect(screen.queryByTestId('shortcut-sheet')).not.toBeInTheDocument();
   });

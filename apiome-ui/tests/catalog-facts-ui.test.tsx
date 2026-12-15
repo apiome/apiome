@@ -34,7 +34,7 @@ const ITEM = '22222222-2222-4222-8222-222222222222';
 const MCP = '33333333-3333-4333-8333-333333333333';
 const owner = (present: boolean) => [
   { key: 'owner.present', label: 'Has an owner team', status: present ? 'met' : 'unmet', value: present,
-    detail: present ? null : 'No confirmed owner team.', evidence: [{ label: 'Owner', href: `/ade/dashboard/catalog/${ITEM}`, api: null }] },
+    detail: present ? null : 'No confirmed owner team.', evidence: [{ label: 'Owner', href: `/ade/dashboard/api-library/${ITEM}`, api: null }] },
   { key: 'owner.contactable', label: 'Owner team is contactable', status: present ? 'unmet' : 'not_applicable', value: false,
     detail: present ? 'The owner team has no on-call or chat link.' : 'No owner team to contact.', evidence: [] },
 ];
@@ -51,7 +51,7 @@ const SPEC: CatalogFactsResponse = {
     { key: 'deployment.known', label: 'Deployment known', status: 'met', value: 2, detail: 'Deployed on 2 gateway environments.',
       evidence: [{ label: 'Graph', href: `/ade/dashboard/graph?entity=catalog_item%3A${ITEM}`, api: null }] },
     { key: 'registry.level-set', label: 'Compatibility level set', status: 'unmet', value: false,
-      detail: 'Using the workspace default: orders-value.', evidence: [{ label: 'Subjects', href: `/ade/dashboard/catalog/${ITEM}?tab=subjects`, api: null }] },
+      detail: 'Using the workspace default: orders-value.', evidence: [{ label: 'Subjects', href: `/ade/dashboard/api-library/${ITEM}?tab=subjects`, api: null }] },
   ],
 };
 

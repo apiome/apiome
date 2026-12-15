@@ -1,6 +1,6 @@
 ---
 title: "Import ASN.1 modules"
-description: "Catalog ASN.1 modules with tags, constraints and extensions, plus lint and encoding-aware diffs."
+description: "Import ASN.1 modules with tags, constraints and extensions, plus lint and encoding-aware diffs."
 sidebar_position: 44.6
 tags: [import, asn1, x509, telecom, pki, ber, der, per, lint]
 ---
@@ -17,8 +17,8 @@ ASN.1 is a **beta** format: it works, but its round-trip fidelity is not tested 
 certificate, 4G / 5G signalling, SNMP, LDAP and much of the PKI and telecom stack. A module
 declares types (`SEQUENCE`, `SET`, `CHOICE`, `ENUMERATED`, `SEQUENCE OF`…) and the **tags** and
 **constraints** their encodings (BER, DER, PER…) depend on. The **ASN.1** importer (`asn1`) reads a
-module into the [Catalog](./catalog.mdx), so its types can be searched, versioned, diffed and
-linted like any other catalog item.
+module into the [API Library](./api-library.mdx), so its types can be searched, versioned, diffed and
+linted like any other library item.
 
 ## What you can import
 
@@ -61,12 +61,12 @@ parameterized types are not modelled. A file may hold one module.
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the `.asn1` or `.asn` file (try
    `apiome-ui/examples/asn1/06-x509-certificate-shape.asn1`), or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: ASN.1** (`asn1`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the file to the import endpoints with the source kind `asn1`; see

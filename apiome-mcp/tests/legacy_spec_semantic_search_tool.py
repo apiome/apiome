@@ -2,7 +2,7 @@
 
 Test-only. ``tests/test_spec_tools_db.py`` runs it beside the rewritten tool on a seeded database
 and requires the same output, page for page. It reads ``apiome.mcp_v_public_specs`` and sorts the
-whole catalog per page; do not import it from product code.
+whole API Library per page; do not import it from product code.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ EMBEDDING_HTTP_CLIENT_KEY = "embedding_http_client"
 
 @asynccontextmanager
 async def embedding_http_client(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
-    """One pooled HTTP client for query embeddings, for the life of the catalog lifespan.
+    """One pooled HTTP client for query embeddings, for the life of the API Library lifespan.
 
     Args:
         settings: Supplies ``openai_embedding_timeout_s``.

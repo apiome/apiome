@@ -48,7 +48,7 @@ export interface PickerVersion {
 
 /** The picker's two kinds of source, in tab order. */
 export const SOURCE_PICKER_KINDS = [
-  { id: 'catalog', label: 'Catalog items' },
+  { id: 'catalog', label: 'Library items' },
   { id: 'projects', label: 'Projects' },
 ] as const;
 

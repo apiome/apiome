@@ -294,7 +294,7 @@ function paint(name: string, appearance: unknown, backdrop: Rgb): Rgb {
  */
 const SECTION = (() => {
   const start = css.indexOf('CATALOG  (HIVE-7.1, #5318)');
-  if (start < 0) throw new Error('globals.css has no catalog section');
+  if (start < 0) throw new Error('globals.css has no API Library section');
   const bannerStart = css.lastIndexOf('/* =', start);
   const next = css.indexOf('/* =', start);
   return css.slice(bannerStart < 0 ? start : bannerStart, next < 0 ? css.length : next);

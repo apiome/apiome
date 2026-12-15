@@ -561,7 +561,7 @@ def test_a_traceparent_sent_over_http_or_in_meta_parents_the_span() -> None:
         server_lifespan=agent_lifespan,
     )
     meta_trace = "1" * 32
-    with serve_http_app(build_http_app(FastMCP("Catalog stand-in"), agent)) as base_url:
+    with serve_http_app(build_http_app(FastMCP("API Library stand-in"), agent)) as base_url:
 
         async def run() -> None:
             headers = {"Authorization": "Bearer ak_" + "d4" * 32, "traceparent": SAMPLED}

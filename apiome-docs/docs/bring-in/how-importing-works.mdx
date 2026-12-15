@@ -2,7 +2,7 @@
 title: How importing works
 description: Import sources, the preview-then-commit flow, bulk imports and import history.
 sidebar_position: 1.05
-tags: [import, catalog, upload, git, url-import, bulk]
+tags: [import, api-library, upload, git, url-import, bulk]
 ---
 
 Importing brings an API that starts outside Apiome into it: a file, a URL, pasted text, a Git
@@ -15,7 +15,7 @@ gives an overview of the import system and links to the page with the steps for 
 1. **Choose a source.** Start the [Import wizard](./import-wizard.mdx), the
    [CLI](../reference/cli-quickstart.md) or the REST API.
 2. **Analyze.** Apiome detects the format and decides where the import goes. OpenAPI and Swagger
-   become a [project](../build/projects.mdx); every other format becomes a [catalog](./catalog.mdx)
+   become a [project](../build/projects.mdx); every other format becomes a [API Library](./api-library.mdx)
    item in its original format ([Two importers, one registry](./import-a-spec.md#two-importers-one-registry)).
 3. **Preview.** Before anything is saved, you see what the import holds and what could go wrong:
    - the schemas, operations or types it found,
@@ -45,7 +45,7 @@ the **Import** step reads *Transaction pending — changes will only be saved if
   once.
 - **“Reject & rollback”** discards it. So does closing the dialog.
 
-Until you accept, nobody sees the import: it is not in **Projects**, in the catalog, in search, in
+Until you accept, nobody sees the import: it is not in **Projects**, in the API Library, in search, in
 the REST API or on the public site. A new version of an existing project also leaves that project's
 name, description and details as they were until you accept.
 
@@ -68,16 +68,16 @@ saves each schema as it goes, and a dry run saves nothing.
 | Source | Where | Steps |
 | --- | --- | --- |
 | **A file** | **File Upload** in either wizard | [File Upload](./import-wizard.mdx#file-upload) |
-| **An archive of several specs** | **File Upload** in **Import to catalog** (`.zip`, `.tar.gz`, `.tgz`, `.tar`) | [Import several specs at once](#import-several-specs-at-once) |
+| **An archive of several specs** | **File Upload** in **Import to API Library** (`.zip`, `.tar.gz`, `.tgz`, `.tar`) | [Import several specs at once](#import-several-specs-at-once) |
 | **A URL** | **URL Import** in either wizard | [URL Import](./import-wizard.mdx#url-import) |
 | **Pasted text** | **Clipboard Paste** in either wizard | [Clipboard Paste](./import-wizard.mdx#clipboard-paste) |
 | **A Git repository** | **Git Repository** in either wizard, or a connected repository | [Git Repository](./import-wizard.mdx#git-repository), [Repositories](./repositories.mdx) |
 | **SwaggerHub** | **SwaggerHub** in **Import specification** | [SwaggerHub](./import-wizard.mdx#swaggerhub) |
-| **A live endpoint** | GraphQL introspection, gRPC server reflection or a FHIR server's `/metadata`, for a catalog item | [Keep a catalog item fresh](./catalog-refresh.mdx) |
-| **An API client collection or traffic capture** | **File Upload** in **Import to catalog**: Postman, Insomnia, Bruno, Hoppscotch, Thunder Client, `.http` files or a HAR recording | [Collections and captured traffic](./collections-and-captures.mdx) |
-| **An RPC, event or IDL description** | **File Upload** in **Import to catalog**: OpenRPC, xRegistry, CloudEvents, Thrift, FlatBuffers, Cap'n Proto or Connect RPC | [RPC and event formats](./rpc-and-event-formats.mdx) |
-| **A healthcare, finance or EDI message** | **File Upload** in **Import to catalog**: FHIR, HL7 v2, ISO 20022, FIX, FIX Orchestra, ISO 8583, EDI X12, UN/EDIFACT or UBL | [Healthcare and finance standards](./healthcare-and-finance-standards.mdx) |
-| **A legacy RPC contract** | **File Upload** in **Import to catalog**: WADL, CORBA IDL, ASN.1, XML-RPC, ONC RPC or z/OS Connect | [Legacy RPC formats](./legacy-rpc-formats.mdx) |
+| **A live endpoint** | GraphQL introspection, gRPC server reflection or a FHIR server's `/metadata`, for a library item | [Keep a library item fresh](./library-item-refresh.mdx) |
+| **An API client collection or traffic capture** | **File Upload** in **Import to API Library**: Postman, Insomnia, Bruno, Hoppscotch, Thunder Client, `.http` files or a HAR recording | [Collections and captured traffic](./collections-and-captures.mdx) |
+| **An RPC, event or IDL description** | **File Upload** in **Import to API Library**: OpenRPC, xRegistry, CloudEvents, Thrift, FlatBuffers, Cap'n Proto or Connect RPC | [RPC and event formats](./rpc-and-event-formats.mdx) |
+| **A healthcare, finance or EDI message** | **File Upload** in **Import to API Library**: FHIR, HL7 v2, ISO 20022, FIX, FIX Orchestra, ISO 8583, EDI X12, UN/EDIFACT or UBL | [Healthcare and finance standards](./healthcare-and-finance-standards.mdx) |
+| **A legacy RPC contract** | **File Upload** in **Import to API Library**: WADL, CORBA IDL, ASN.1, XML-RPC, ONC RPC or z/OS Connect | [Legacy RPC formats](./legacy-rpc-formats.mdx) |
 | **A gateway or platform export** | An exported file, such as an [AWS API Gateway export](./aws-api-gateway-import.md), uploaded as a file | [Supported formats](./supported-formats.md) |
 
 [Supported formats](./supported-formats.md) lists every format Apiome imports and which importer
@@ -86,15 +86,15 @@ Apiome checks again for changes.
 
 ## Import several specs at once
 
-An archive or a repository folder often holds more than one API. **Import to catalog** splits it
+An archive or a repository folder often holds more than one API. **Import to API Library** splits it
 into independent specs and imports each one separately. Files that belong together, such as a WSDL
 and the XSDs it imports, stay together as one spec.
 
-1. On the [Catalog](./catalog.mdx), **click “Import to catalog”**.
+1. On the [API Library](./api-library.mdx), **click “Import to API Library”**.
 2. Choose **File Upload** and drop an archive, or choose **Git Repository** and point
    **Path or glob** at a folder.
 3. On **Detect & route**, a banner says **This source holds 3 independent specs**. It lists each
-   spec with its format and where it will go (the catalog or a project).
+   spec with its format and where it will go (the API Library or a project).
 4. **Click “Import all 3”.** Each spec runs as its own import job. Its row shows its state and
    progress. **“Progress”** or **“Summary”** opens that spec's job.
 5. When every job has finished, the line at the top says, for example, **Bulk import finished: 2
@@ -117,7 +117,7 @@ Every import is a job, and the jobs are kept:
   and **Progress**, a page at a time (**Previous** / **Next**).
 - **A repository's page** shows the imports and sync runs for that repository
   ([A repository's page](./repositories.mdx#a-repositorys-page)).
-- **A catalog item's Provenance tab** shows where each version came from
+- **A library item's Provenance tab** shows where each version came from
   ([What an import records](./what-an-import-records.md)).
 - **The REST API** returns an import job's state and result with `GET /v1/tenants/{tenant}/imports/{job}`.
 

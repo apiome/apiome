@@ -1,7 +1,7 @@
 /**
  * CPDO user-guide <-> UI terminology contract — CPDO-4.3 (#4806).
  *
- * The guides at `apiome-docs/docs/bring-in/catalog-format-details.md` and
+ * The guides at `apiome-docs/docs/bring-in/library-item-format-details.md` and
  * `apiome-docs/docs/bring-in/convert-to-openapi.md` promise that their vocabulary matches what the UI
  * actually renders. This test reads the guides and asserts every reviewed UI label —
  * analysis statuses, value-visibility levels, projection-graph statuses with their
@@ -35,7 +35,7 @@ function readGuide(name: string): string {
 }
 
 describe('CPDO guide <-> UI terminology (format details)', () => {
-  const guide = readGuide('catalog-format-details.md');
+  const guide = readGuide('library-item-format-details.md');
 
   it('documents every analysis status under its UI label', () => {
     for (const status of ANALYSIS_STATUSES) {
@@ -79,7 +79,7 @@ describe('CPDO guide <-> UI terminology (conversion projection)', () => {
 describe('CPDO guide index', () => {
   it('maps both pages from the old guide index to their site pages', () => {
     const index = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'guide', 'README.md'), 'utf8');
-    expect(index).toContain('(../../apiome-docs/docs/bring-in/catalog-format-details.md)');
+    expect(index).toContain('(../../apiome-docs/docs/bring-in/library-item-format-details.md)');
     expect(index).toContain('(../../apiome-docs/docs/bring-in/convert-to-openapi.md)');
   });
 });

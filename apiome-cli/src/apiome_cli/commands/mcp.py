@@ -1,6 +1,6 @@
-"""MCP catalog and governance commands.
+"""MCP library and governance commands.
 
-Catalog subcommands (``register`` / ``list`` / ``show`` / ``discover`` / ``test`` / ``lint``)
+MCP library subcommands (``register`` / ``list`` / ``show`` / ``discover`` / ``test`` / ``lint``)
 use Tier 2 API key auth against ``/v1/mcp/{tenant_slug}/endpoints``. Governance
 subcommands (``policy``, ``key capabilities``) use a tenant-admin session bearer
 against ``/v1/tenants/{tenant_slug}/mcp-policy`` and ``…/mcp-keys/…`` (MTG-5.3).
@@ -93,7 +93,7 @@ _SOURCE_PROVENANCES = (
 app = typer.Typer(
     name="mcp",
     help=(
-        "MCP catalog endpoints and tenant governance "
+        "MCP library endpoints and tenant governance "
         "(policy / key capabilities)."
     ),
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -110,7 +110,7 @@ app.add_typer(source_app, name="source")
 
 registry_app = typer.Typer(
     name="registry",
-    help="Read the tenant's catalog through the MCP Registry API v0.1 (AAU-5.3).",
+    help="Read the tenant's MCP library through the MCP Registry API v0.1 (AAU-5.3).",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -140,7 +140,7 @@ _MCP_LIST_MIN_WIDTH = 140
 
 @app.callback(invoke_without_command=True)
 def mcp_group(ctx: typer.Context) -> None:
-    """MCP catalog command group."""
+    """MCP library command group."""
     group_callback_without_subcommand(ctx)
 
 
@@ -281,7 +281,7 @@ def register_endpoint(
     slug: str | None = typer.Option(
         None,
         "--slug",
-        help="Optional catalog slug; derived from --name and uniquified when omitted.",
+        help="Optional MCP library slug; derived from --name and uniquified when omitted.",
     ),
     description: str | None = typer.Option(
         None,
@@ -291,12 +291,12 @@ def register_endpoint(
     category: str | None = typer.Option(
         None,
         "--category",
-        help="Optional catalog category.",
+        help="Optional MCP library category.",
     ),
     visibility: str = typer.Option(
         "private",
         "--visibility",
-        help="Catalog visibility: private (default) or public.",
+        help="MCP library visibility: private (default) or public.",
     ),
     bearer: str | None = typer.Option(
         None,
@@ -314,7 +314,7 @@ def register_endpoint(
         help="Output format: table (default) or json.",
     ),
 ) -> None:
-    """Register an MCP server in the tenant catalog (POST /v1/mcp/{tenant}/endpoints)."""
+    """Register an MCP server in the tenant MCP library (POST /v1/mcp/{tenant}/endpoints)."""
     trimmed_name = name.strip()
     if not trimmed_name:
         msg = "--name must not be empty."
@@ -375,7 +375,7 @@ def list_endpoints(
         help="Output format: table (default) or json.",
     ),
 ) -> None:
-    """List MCP catalog endpoints (GET /v1/mcp/{tenant}/endpoints)."""
+    """List MCP library endpoints (GET /v1/mcp/{tenant}/endpoints)."""
     client, tenant_slug = _scoped_client(ctx)
     response = client.get(api_paths.mcp_endpoints(tenant_slug))
     payload = response.json()
@@ -406,7 +406,7 @@ def show_endpoint(
         help="Output format: table (default) or json.",
     ),
 ) -> None:
-    """Show one MCP catalog endpoint (GET /v1/mcp/{tenant}/endpoints/{id})."""
+    """Show one MCP library endpoint (GET /v1/mcp/{tenant}/endpoints/{id})."""
     client, tenant_slug = _scoped_client(ctx)
     response = client.get(api_paths.mcp_endpoint(tenant_slug, endpoint_id))
     payload = response.json()
@@ -881,7 +881,7 @@ def conformance_rules(
         help="Output format: table (default) or json.",
     ),
 ) -> None:
-    """List the MCP conformance rule catalog (GET /v1/mcp/conformance/rules).
+    """List the MCP conformance rule list (GET /v1/mcp/conformance/rules).
 
     Each rule cites the MCP specification version it was written against and a source
     reference, so a failing gate can be traced back to the spec text that motivated it.
@@ -1192,7 +1192,7 @@ def trust_posture_rules(
     ),
     output: str | None = typer.Option(None, "--output", help="Output: table (default) or json."),
 ) -> None:
-    """List the MCP trust-posture rule catalog (GET /v1/mcp/trust-posture/rules).
+    """List the MCP trust-posture rule list (GET /v1/mcp/trust-posture/rules).
 
     Each rule declares its evidence lane, the OWASP MCP risk it maps to, and what it needs to run —
     so you can see what the scan can and cannot tell you before running it.
@@ -1290,7 +1290,7 @@ def probe_catalog(
     ),
     output: str | None = typer.Option(None, "--output", help="Output: table (default) or json."),
 ) -> None:
-    """List the MCP probe catalog (GET /v1/mcp/probes/catalog).
+    """List the MCP probe list (GET /v1/mcp/probes/catalog).
 
     Shows every probe, which profile runs it, and the strongest classification tier it can reach —
     so you know, before running anything, what a probe can and cannot demonstrate.

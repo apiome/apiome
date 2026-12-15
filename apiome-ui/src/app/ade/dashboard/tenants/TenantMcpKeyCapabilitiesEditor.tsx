@@ -572,7 +572,7 @@ export default function TenantMcpKeyCapabilitiesEditor({
 
             {toolsetGroups.length === 0 ? (
               <p className="text-sm text-fg-muted">
-                No MCP tools in the registry catalog.
+                No MCP tools in the registry.
               </p>
             ) : (
               <div className="space-y-3">

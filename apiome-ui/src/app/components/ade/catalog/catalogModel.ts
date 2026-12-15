@@ -175,7 +175,7 @@ export function isCatalogItemOpenable(item: CatalogItem): boolean {
  * @returns The detail route, with the id URL-encoded.
  */
 export function catalogItemHrefForId(id: string): string {
-  return `/ade/dashboard/catalog/${encodeURIComponent(id)}`;
+  return `/ade/dashboard/api-library/${encodeURIComponent(id)}`;
 }
 
 /** Where a catalog item's detail lives (MFI-23.9). */
@@ -508,7 +508,7 @@ const ALL_CATALOG_SOURCE_OPTIONS: readonly CatalogFilterOption[] = [
   { value: 'url', label: 'Source URL' },
   { value: 'paste', label: 'Pasted content' },
   { value: 'discovery', label: 'Live discovery' },
-  { value: 'connector', label: 'Catalog API source' },
+  { value: 'connector', label: 'API Library API source' },
 ] as const;
 
 /**
@@ -1046,10 +1046,10 @@ export function catalogRowActions(item: CatalogItem, can: PermissionCheck = allo
 export function softDeleteCatalogItemConfirm(item: CatalogItem): DestructiveConfirmOptions {
   return destructiveConfirm({
     action: 'Delete',
-    noun: 'catalog item',
+    noun: 'library item',
     name: item.name,
     consequence:
-      'The item is hidden from the catalog and its pickers. Turn on "Show deleted" to undelete it.',
+      'The item is hidden from the API Library and its pickers. Turn on "Show deleted" to undelete it.',
   });
 }
 
@@ -1066,7 +1066,7 @@ export function softDeleteCatalogItemConfirm(item: CatalogItem): DestructiveConf
 export function permanentDeleteCatalogItemConfirm(item: CatalogItem): DestructiveConfirmOptions {
   return destructiveConfirm({
     action: 'Permanently delete',
-    noun: 'catalog item',
+    noun: 'library item',
     name: item.name,
     consequence:
       'Every revision of this item, its stored source material and its lint history are destroyed. A conversion already made into an OpenAPI project is left alone.',
@@ -1085,9 +1085,9 @@ export function undeleteCatalogItemConfirm(item: CatalogItem): {
   cancelLabel: string;
 } {
   return {
-    title: `Undelete catalog item "${item.name}"?`,
+    title: `Undelete library item "${item.name}"?`,
     message:
-      'It returns to the catalog with the enabled or disabled state it had before deletion.',
+      'It returns to the API Library with the enabled or disabled state it had before deletion.',
     variant: 'info',
     confirmLabel: 'Undelete item',
     cancelLabel: 'Cancel',
@@ -1175,7 +1175,7 @@ export function catalogBulkFailureTitle(
   failures: readonly CatalogBulkFailure[]
 ): string {
   const count = failures.length;
-  const noun = count === 1 ? 'catalog item' : 'catalog items';
+  const noun = count === 1 ? 'library item' : 'library items';
   const participle = verb === 'convert' ? 'converted' : `${verb}d`;
   return `${count} ${noun} could not be ${participle}`;
 }
@@ -1199,7 +1199,7 @@ export function catalogBulkResultMessage(
   total: number,
   firstError?: string | null
 ): string {
-  const noun = total === 1 ? 'catalog item' : 'catalog items';
+  const noun = total === 1 ? 'library item' : 'library items';
   if (applied === total) return `${verb} ${applied} ${noun}.`;
   const reason = firstError?.trim();
   return `${verb} ${applied} of ${total} ${noun} · ${total - applied} refused${

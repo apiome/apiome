@@ -1,12 +1,12 @@
 ---
 title: Collections and captured traffic
-description: Catalog the APIs your team already calls from API clients and recordings.
+description: Import the APIs your team already calls from API clients and recordings.
 sidebar_position: 35.5
 tags: [import, collection, har, postman, insomnia, bruno, hoppscotch, thunder-client, inferred]
 ---
 
 Most teams have an API before they have a spec for it. It lives in an API client's saved requests
-or in recorded traffic. Apiome imports both into the [Catalog](./catalog.mdx) as a **REST** API. It
+or in recorded traffic. Apiome imports both into the [API Library](./api-library.mdx) as a **REST** API. It
 infers the operations and schemas from the requests, removes every credential, and labels what it
 built as **inferred**. When you're ready, convert the item to an OpenAPI project.
 
@@ -27,7 +27,7 @@ what clients actually call.
 
 ## How it works
 
-1. **Import the file.** In **Import to catalog**, upload it on **File Upload** (or paste it) and
+1. **Import the file.** In **Import to API Library**, upload it on **File Upload** (or paste it) and
    Apiome detects the format. Several files that belong together, such as a collection and its
    environments or several recording sessions, go in one archive (`.zip`, `.tar.gz`). From the CLI,
    use `apiome import har`, `apiome import postman` and so on, with `--dry-run` to preview without
@@ -45,8 +45,8 @@ what clients actually call.
      send is optional;
    - JSON request and response bodies become schemas, merged across every sample;
    - folders group operations, and each operation records how many samples it came from.
-4. **It lands in the Catalog.** The item is labelled **inferred** (for example **HAR (inferred)**)
-   and can't be published as it is. You can search, version, diff and lint it like any other catalog
+4. **It lands in the API Library.** The item is labelled **inferred** (for example **HAR (inferred)**)
+   and can't be published as it is. You can search, version, diff and lint it like any other library
    item. The **Provenance** tab shows what was declared, inferred or synthesized
    ([Declared, inferred and synthesized](./inference-provenance.mdx)).
 5. **Convert it when you're ready.** **Convert to OpenAPI** turns the item into a publishable project
@@ -62,7 +62,7 @@ there, and a field that was always empty has no type. To get a fuller result:
   just list them.
 - **For a collection,** save an example response on each request.
 - **Import again** when you have more. An import with the same slug adds a new revision of the same
-  catalog item, so you can compare it with the last one.
+  library item, so you can compare it with the last one.
 
 ## Going the other way
 

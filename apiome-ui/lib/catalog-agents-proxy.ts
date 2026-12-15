@@ -11,7 +11,7 @@ import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib
 import { catalogAgentProxyBody, catalogAgentProxyPath, type CatalogAgentMethod } from '@lib/catalog-agents';
 
 /** What the browser is told when apiome-rest cannot be reached. */
-const UNAVAILABLE = 'The agent catalog is unavailable (apiome-rest not reachable). Try again shortly.';
+const UNAVAILABLE = 'The agent API Library is unavailable (apiome-rest not reachable). Try again shortly.';
 
 /**
  * Forward one allowed request.

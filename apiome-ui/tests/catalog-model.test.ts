@@ -151,7 +151,7 @@ describe('lifecycle', () => {
   });
 
   it('routes detail and versions to the two places an item lives', () => {
-    expect(catalogItemHref(LEDGER)).toBe(`/ade/dashboard/catalog/${LEDGER.id}`);
+    expect(catalogItemHref(LEDGER)).toBe(`/ade/dashboard/api-library/${LEDGER.id}`);
     expect(catalogVersionsHref(LEDGER)).toBe(`/ade/dashboard/versions?projectId=${LEDGER.id}`);
   });
 });
@@ -605,7 +605,7 @@ describe('row verbs', () => {
 describe('destructive confirms', () => {
   it('names the item and says how to get it back, without a gate', () => {
     const confirm = softDeleteCatalogItemConfirm(LEDGER);
-    expect(confirm.title).toBe('Delete catalog item "Ledger Graph"?');
+    expect(confirm.title).toBe('Delete library item "Ledger Graph"?');
     expect(confirm.message).toContain('Show deleted');
     expect(confirm.typeToConfirm).toBeUndefined();
   });
@@ -663,16 +663,16 @@ describe('bulk selection', () => {
   it('titles the per-item failure report by verb and count', () => {
     const one = [{ id: 'a', name: 'A', reason: 'Forbidden' }];
     const two = [...one, { id: 'b', name: 'B', reason: 'Gone' }];
-    expect(catalogBulkFailureTitle('delete', one)).toBe('1 catalog item could not be deleted');
-    expect(catalogBulkFailureTitle('undelete', two)).toBe('2 catalog items could not be undeleted');
-    expect(catalogBulkFailureTitle('convert', two)).toBe('2 catalog items could not be converted');
+    expect(catalogBulkFailureTitle('delete', one)).toBe('1 library item could not be deleted');
+    expect(catalogBulkFailureTitle('undelete', two)).toBe('2 library items could not be undeleted');
+    expect(catalogBulkFailureTitle('convert', two)).toBe('2 library items could not be converted');
   });
 
   it('states the split when a bulk write is only partly applied', () => {
-    expect(catalogBulkResultMessage('Deleted', 5, 5)).toBe('Deleted 5 catalog items.');
-    expect(catalogBulkResultMessage('Deleted', 1, 1)).toBe('Deleted 1 catalog item.');
+    expect(catalogBulkResultMessage('Deleted', 5, 5)).toBe('Deleted 5 library items.');
+    expect(catalogBulkResultMessage('Deleted', 1, 1)).toBe('Deleted 1 library item.');
     expect(catalogBulkResultMessage('Deleted', 3, 5, 'Forbidden')).toBe(
-      'Deleted 3 of 5 catalog items · 2 refused — Forbidden'
+      'Deleted 3 of 5 library items · 2 refused — Forbidden'
     );
   });
 });

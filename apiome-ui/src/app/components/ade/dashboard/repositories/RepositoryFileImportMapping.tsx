@@ -650,7 +650,7 @@ export function RepositoryFileImportMapping({
         const analysis = await analyzeSpecification(content, analysisFilenameForRepoImport(file.path));
         if (!analysis.formatSupported && analysis.format !== 'unknown') {
           toast.error(
-            `This format is not available for catalog import: ${analysis.formatDisplayName}. Use a format supported by the Projects dashboard import (OpenAPI, Swagger, JSON Schema, Arazzo, etc.).`
+            `This format is not available for API Library import: ${analysis.formatDisplayName}. Use a format supported by the Projects dashboard import (OpenAPI, Swagger, JSON Schema, Arazzo, etc.).`
           );
           setImportSubmitting(false);
           return;
@@ -786,7 +786,7 @@ export function RepositoryFileImportMapping({
   const body =
     catalogImportPhase === 'executing' && catalogImportJobId ? (
       <div className="flex flex-col gap-3" data-testid="repository-import-executing">
-        <h3 className="repo-det-card__title">Catalog import</h3>
+        <h3 className="repo-det-card__title">API Library import</h3>
         <p className="repo-det-note">
           Same import job engine as Projects → Import. This panel updates live until the run
           finishes.
@@ -806,7 +806,7 @@ export function RepositoryFileImportMapping({
       <div className="flex flex-col gap-3" data-testid="repository-import-summary">
         <h3 className="repo-det-card__title">Import summary</h3>
         <p className="repo-det-note">
-          Results from the catalog import job — the same completion view as the Projects
+          Results from the API Library import job — the same completion view as the Projects
           dashboard.
         </p>
         <ImportCompletePanel jobId={catalogImportJobId} />
@@ -878,7 +878,7 @@ export function RepositoryFileImportMapping({
                       </label>
                       <p className="repo-map-choice__desc">
                         Suggested mapping rule: <span className="mono">{suggestedRule}</span>.
-                        Pick a catalog project before importing; nothing is saved until you
+                        Pick an API Library project before importing; nothing is saved until you
                         click Import.
                       </p>
 
@@ -980,7 +980,7 @@ export function RepositoryFileImportMapping({
                       </label>
                       <p className="repo-map-choice__desc">
                         Set up the project this file should create, then import into it. The
-                        catalog project is created when you click Import.
+                        API Library project is created when you click Import.
                       </p>
                       {stagedNewProject ? (
                         <>
@@ -1249,7 +1249,7 @@ export function RepositoryFileImportMapping({
                 <span className="mono">
                   {sourceRepoDisplay}@{commitSha}
                 </span>{' '}
-                should land in the catalog.
+                should land in the API Library.
               </DialogDescription>
             </div>
           </DialogHeader>

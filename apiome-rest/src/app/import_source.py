@@ -251,7 +251,7 @@ class ImportSourceDescriptor(BaseModel):
         default=None,
         description="The registry crawl this adapter declares (MFI-18.5) — the ``protocol`` a "
         "``registry`` connector names to bulk-import every artifact of a registry as its own "
-        "versioned catalog item (``a2a-registry``, ``xregistry``, ``fhir-metadata``), or ``null`` "
+        "versioned library item (``a2a-registry``, ``xregistry``, ``fhir-metadata``), or ``null`` "
         "when the adapter imports single documents only.",
     )
     alternate_intake: Optional[ImportSourceAlternateIntake] = Field(

@@ -102,7 +102,7 @@ def _agent_app() -> FastMCP:
 
 @pytest.fixture(scope="module")
 def base_url() -> Generator[str, None, None]:
-    with serve_http_app(build_http_app(FastMCP("Catalog stand-in"), _agent_app())) as url:
+    with serve_http_app(build_http_app(FastMCP("API Library stand-in"), _agent_app())) as url:
         yield url
 
 

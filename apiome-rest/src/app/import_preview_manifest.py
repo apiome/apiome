@@ -530,7 +530,7 @@ KNOWN_PARSER_LIMITS: Dict[str, Tuple[ParserLimit, ...]] = {
     ),
     "consul": (
         ParserLimit(
-            construct="live catalog and mesh state",
+            construct="live API Library and mesh state",
             detail="Only the supplied definitions, catalog export and configuration entries are "
             "read; services registered at runtime and intentions or proxy defaults are not "
             "fetched.",
@@ -819,8 +819,8 @@ class ImportPreviewManifestRequest(ImportPreflightRequest):
     )
     project_slug: Optional[str] = Field(
         default=None,
-        description="The catalog project slug the commit would target (the wizard computes it "
-        "client-side, exactly as it will at commit time). When set and an existing catalog "
+        description="The API Library project slug the commit would target (the wizard computes it "
+        "client-side, exactly as it will at commit time). When set and an existing API Library "
         "item lives under it, the response carries the IXH-3.4 re-import delta; omitted or "
         "unmatched, `reimport` is null (a first-time import).",
     )
@@ -849,7 +849,7 @@ class ImportPreviewManifestResponse(BaseModel):
     )
     reimport: Optional["ImportReimportDelta"] = Field(
         default=None,
-        description="The IXH-3.4 re-import delta against the targeted catalog item's current "
+        description="The IXH-3.4 re-import delta against the targeted library item's current "
         "revision; null for a first-time import (no existing item under the request's "
         "`project_slug`), when no slug was sent, for non-catalog routing, or when the current "
         "revision's source cannot be reconstructed.",
@@ -889,7 +889,7 @@ class ReimportDeltaEntry(BaseModel):
 
 
 class ImportReimportDelta(BaseModel):
-    """What re-importing this candidate would change on an existing catalog item.
+    """What re-importing this candidate would change on an existing library item.
 
     Computed **before** the commit, per request (never cached — the item's current
     revision can move between requests), from the two canonical models by stable key. A
@@ -899,7 +899,7 @@ class ImportReimportDelta(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    target_item_id: str = Field(description="The existing catalog item (project id) the commit would target.")
+    target_item_id: str = Field(description="The existing library item (project id) the commit would target.")
     target_item_name: Optional[str] = Field(
         default=None, description="The existing item's display name."
     )
@@ -1376,7 +1376,7 @@ def _gateway_capability_rows(api: CanonicalApi) -> List[CoverageEntry]:
                     f"{label} declares routes without request/response schemas; "
                     f"{schemaless} operation(s) imported without message payloads. "
                     "This is a capability limit of the source format, not a drop — "
-                    "supply schemas and use the convert flow to promote the catalog "
+                    "supply schemas and use the convert flow to promote the API Library "
                     "item."
                 ),
                 document_scoped=True,

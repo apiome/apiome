@@ -154,7 +154,7 @@ def accept_catalog_migration_suggestion(
     * **Team** — creates the team with the imported name, description, email and links (or links the
       live team that already has the slug), then suggests it as the owner of everything the import
       said it owns. It is never confirmed as an owner here.
-    * **Component** matched to a Project or catalog item — applies the owner suggestion (and, for
+    * **Component** matched to a Project or library item — applies the owner suggestion (and, for
       Compass, the declared dependencies) to that entity. `asComponent: true` registers it as a
       component of its own instead.
     * **Component** — registers a `component` entity with its links and declared dependencies;

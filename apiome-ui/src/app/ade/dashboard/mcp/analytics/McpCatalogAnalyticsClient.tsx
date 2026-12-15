@@ -151,7 +151,7 @@ export default function McpCatalogAnalyticsClient() {
               variant="outline"
               onClick={() => void load()}
               disabled={!currentTenantId}
-              title="Reload catalog analytics"
+              title="Reload MCP library analytics"
               data-testid="mcp-analytics-refresh"
             >
               <RefreshCw aria-hidden />

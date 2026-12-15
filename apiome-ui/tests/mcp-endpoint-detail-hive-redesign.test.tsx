@@ -374,7 +374,7 @@ describe('the page header', () => {
       '/ade/dashboard/mcp',
     );
     expect(within(crumbs).getByText('Payments tools')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /back to mcp catalog/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /back to mcp library/i })).not.toBeInTheDocument();
 
     // Exactly one `h1`, and no `<main>`: the shell already draws that landmark.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

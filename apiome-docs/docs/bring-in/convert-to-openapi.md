@@ -1,11 +1,11 @@
 ---
-title: "Convert a catalog item to OpenAPI"
+title: "Convert a library item to OpenAPI"
 description: "Preview the projection, its reason codes and evidence, then convert to OpenAPI."
 sidebar_position: 5
-tags: [catalog, export]
+tags: [api-library, export]
 ---
 
-Converting a catalog item to an OpenAPI project is an **evidence-first** operation:
+Converting a library item to an OpenAPI project is an **evidence-first** operation:
 before anything is created, apiome computes a deterministic **projection manifest** —
 which source construct becomes which OpenAPI construct, and *why anything does not* —
 and renders it as a graph, a fidelity report, and an evidence drawer. Approving the
@@ -35,7 +35,7 @@ flowchart LR
 
 ## Walkthrough: in the UI
 
-1. Go to **Bring in → Catalog**, open the item, and **click “Convert to OpenAPI Project”** — the
+1. Go to **Bring in → API Library**, open the item, and **click “Convert to OpenAPI Project”** — the
    primary action in its header (**“Convert to Project”** for an OpenAPI or Arazzo item,
    **“Re-convert…”** once it has been converted). The preview opens (dialog title **Convert to
    OpenAPI Project — _item_**). Nothing is created until you convert.
@@ -59,7 +59,7 @@ flowchart LR
    already produced instead of creating another one.
 
 The new Project is named after the item, and its **description** reads _Converted from the RAML
-catalog item “Bookstore API”._ (the format's own label and the item's name) — or the item's own
+library item “Bookstore API”._ (the format's own label and the item's name) — or the item's own
 description when it has one. Its **slug** is the item's slug plus `-openapi` (for example
 `bookstore-api-openapi`), with a short suffix added only when that slug is already taken. Both can
 be changed later in **Edit project**.
@@ -130,7 +130,7 @@ The `analysis`-scope lane is where parser honesty lives: when the payload analys
 missing, bounded, or failed, those rows are `unavailable` with `source_incomplete` or
 `source_parse_limit` — a parser limit is surfaced as *unknown*, never claimed as a
 conversion drop. (See
-[Read a catalog item's format details](./catalog-format-details.md) for what each format's analyzer
+[Read a library item's format details](./library-item-format-details.md) for what each format's analyzer
 can and cannot read.)
 
 ## The evidence drawer
@@ -172,7 +172,7 @@ generic projection for that format and says what to expect from it. The dry-run 
 (API and CLI) names the pack that ran: `conversionPack` gives its key, the changes it made
 (`refinements`), the losses the format is known to have (`documented_losses`), and its
 expected tier. There is no separate "migrate to OpenAPI" path for RAML, API Blueprint or
-WADL: converting a catalog item *is* the migration, through the pack below.
+WADL: converting a library item *is* the migration, through the pack below.
 
 | Source format | What the pack does | Expected tier | Authoritative converter (when installed) |
 |---|---|---|---|
@@ -295,8 +295,8 @@ longer answers `202` with its `job_id` and `result_path`: poll `GET /v1/jobs/{jo
 
 ## Related
 
-- [Read a catalog item's format details](./catalog-format-details.md) — the payload analysis feeding the graph's `analysis` lane
+- [Read a library item's format details](./library-item-format-details.md) — the payload analysis feeding the graph's `analysis` lane
 - [Understand export fidelity](../ship/export-fidelity.md) — the export-side projection map (shared status vocabulary)
-- [Import a specification](./import-a-spec.md) — getting the source into the catalog
+- [Import a specification](./import-a-spec.md) — getting the source into the API Library
 - [`apiome convert`](../reference/cli/convert.md) — full `convert` flag reference
 - [OpenAPI Specification](https://spec.openapis.org/oas/latest.html) — the conversion target

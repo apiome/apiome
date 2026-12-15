@@ -50,7 +50,7 @@ class ODataUnresolvedRelationshipError(LookupError):
     Raised by :func:`resolve_target_end`. The parser turns it into an
     ``INPUT_REFERENCE_UNRESOLVED`` intake error: a relationship that resolves to nothing
     cannot be projected onto a canonical type reference, and inventing one would put a
-    dangling type in the catalog.
+    dangling type in the API Library.
     """
 
 

@@ -109,8 +109,8 @@ export function SupportingGallery() {
     <div className="flex flex-col gap-6">
       <Section
         id="catalog-pills"
-        title="Catalog pills"
-        description="Protocol, source, format-trait and maturity pills from the catalog list and detail."
+        title="API Library pills"
+        description="Protocol, source, format-trait and maturity pills from the API Library list and detail."
       >
         <SpecimenLabel>Protocol — registry hues, then an unknown protocol</SpecimenLabel>
         <Demo>

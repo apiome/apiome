@@ -1,6 +1,6 @@
 ---
 title: "Import an OpenRPC / JSON-RPC API"
-description: "Catalog an OpenRPC document or a live JSON-RPC service via rpc.discover."
+description: "Import an OpenRPC document or a live JSON-RPC service via rpc.discover."
 sidebar_position: 45
 tags: [import, openrpc, json-rpc, rpc, web3, discover, breaking-changes, lint]
 ---
@@ -14,16 +14,16 @@ OpenRPC is a **beta** format: it works, but its round-trip fidelity is not teste
 <!-- format-maturity:beta:end -->
 
 The **OpenRPC** importer (`openrpc`) reads an [OpenRPC](https://spec.open-rpc.org/) document, the
-standard description of a JSON-RPC 2.0 service, into the [Catalog](./catalog.mdx). OpenRPC is the
+standard description of a JSON-RPC 2.0 service, into the [API Library](./api-library.mdx). OpenRPC is the
 de-facto API description across web3: Ethereum clients, wallets and many blockchain nodes publish
 one. Each method becomes an operation, and the component schemas become types. You can then search,
-version, diff, lint and convert it like any other catalog item.
+version, diff, lint and convert it like any other library item.
 
 ## Import it
 
 | What you have | How to bring it in |
 | --- | --- |
-| An OpenRPC document (`.json`, `.openrpc.json`) | Upload, paste or link it in the [import wizard](./import-wizard.mdx) (**Import to catalog** → **OpenRPC**), or `apiome import openrpc ./openrpc.json`. |
+| An OpenRPC document (`.json`, `.openrpc.json`) | Upload, paste or link it in the [import wizard](./import-wizard.mdx) (**Import to API Library** → **OpenRPC**), or `apiome import openrpc ./openrpc.json`. |
 | A running JSON-RPC service | `apiome import openrpc --discover https://rpc.example.com/` |
 
 Parameters and results written as references to reusable content descriptors
@@ -32,7 +32,7 @@ of its parameters, in order.
 
 Each method keeps its parameters, `paramStructure`, result, `errors` (with their `code`,
 `message` and `data`), `tags` and `deprecated` flag. A reference into `components/errors` is
-followed. A method with no `result` is a notification and is cataloged as a one-way operation.
+followed. A method with no `result` is a notification and is imported as a one-way operation.
 
 ## Discover a live service
 
@@ -65,7 +65,7 @@ imported file. `--discover` must be the only input.
 
 JSON-RPC callers pass parameters **by position** (an array) or **by name** (an object), and a method's
 `paramStructure` (`by-position`, `by-name`, or `either`, the default) says which. A new version of an
-OpenRPC catalog item is compared parameter by parameter with that in mind:
+OpenRPC library item is compared parameter by parameter with that in mind:
 
 | Change | Severity | Rule |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Every other change (a removed method, a changed result) is graded by the standar
 
 ## Lint rules
 
-On top of the common rules, every OpenRPC catalog item is checked by the `openrpc` pack:
+On top of the common rules, every OpenRPC library item is checked by the `openrpc` pack:
 
 | Rule | Severity | Checks |
 | --- | --- | --- |

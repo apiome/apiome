@@ -175,7 +175,7 @@ EMBEDDING_HTTP_CLIENT_KEY = "embedding_http_client"
 
 @asynccontextmanager
 async def embedding_http_client(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
-    """One pooled HTTP client for query embeddings, for the life of the catalog lifespan.
+    """One pooled HTTP client for query embeddings, for the life of the API Library lifespan.
 
     Args:
         settings: Supplies ``openai_embedding_timeout_s``.

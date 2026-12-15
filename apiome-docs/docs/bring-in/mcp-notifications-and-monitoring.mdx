@@ -7,9 +7,9 @@ tags: [mcp, webhooks, monitoring]
 
 <Route path="/ade/dashboard/mcp/[endpointId]" />
 
-Once your [MCP servers](./mcp-servers.mdx) are cataloged, Apiome keeps watching them. It tells your
+Once your [MCP servers](./mcp-servers.mdx) are imported, Apiome keeps watching them. It tells your
 systems when a server's tools, resources or prompts change, checks every few minutes that each server
-still answers, and lets you see how the whole catalog and its scheduled re-discovery are doing. This
+still answers, and lets you see how the whole API Library and its scheduled re-discovery are doing. This
 page maps where each of those lives.
 
 <Screenshot id="mcp-endpoint-versions" alt="An MCP server's page: the header shows its grade and an Up · 99.6% · 118 ms uptime badge, above the version timeline" />
@@ -22,7 +22,7 @@ page maps where each of those lives.
 - **You need to know a server is reachable before you rely on it.** The uptime badge on its page
   shows the last day at a glance, and the API gives you the history.
 - **You run Apiome and want to know the background work is healthy.** Check that scheduled
-  re-discovery is running, and see the catalog broken down by grade, health and change frequency.
+  re-discovery is running, and see the API Library broken down by grade, health and change frequency.
 
 ## Where you use it
 
@@ -32,7 +32,7 @@ page maps where each of those lives.
 | A server's page (`/ade/dashboard/mcp/<id>`) | Read the **Uptime** badge in the header, e.g. **Up · 99.6% · 118 ms**, and see each new version on **Versions** | [Uptime and latency](./mcp-servers.mdx#uptime-and-latency) |
 | **REST API** (`GET /v1/mcp/{tenant}/endpoints/{endpoint}/uptime`) | Read a server's uptime summary and its latest checks, for up to a week | [Uptime and latency](./mcp-servers.mdx#uptime-and-latency) |
 | A README or wiki (`/mcp/badge/{tenant}/{slug}.svg?metric=uptime`) | Show a published, public server's uptime as an image | [Uptime and latency](./mcp-servers.mdx#uptime-and-latency) |
-| **MCP servers → Analytics** (*Preview*) | See the catalog by category, transport, grade and health, with change frequency; **“Export CSV”** | [Analytics](./mcp-servers.mdx#analytics) |
+| **MCP servers → Analytics** (*Preview*) | See the API Library by category, transport, grade and health, with change frequency; **“Export CSV”** | [Analytics](./mcp-servers.mdx#analytics) |
 | **REST API** (`GET /v1/ops/mcp-discovery-sweep`), platform administrators | See each scheduled re-discovery tick: what it checked, changed and failed | [Watch MCP re-discovery](../admin/operating-apiome.mdx#watch-mcp-re-discovery) |
 | Server settings | Turn uptime checks off or change how often they run | [MCP uptime checks](../admin/operating-apiome.mdx#mcp-uptime-checks) |
 

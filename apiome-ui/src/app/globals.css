@@ -43214,7 +43214,7 @@ a.apx-name:focus-visible,
 }
 
 /* ===========================================================================
-   AGENT AND MODEL PAGES (CDG-5.2, #5980) — `/ade/dashboard/catalog/agents/[slug]`
+   AGENT AND MODEL PAGES (CDG-5.2, #5980) — `/ade/dashboard/api-library/agents/[slug]`
    and `/models/[slug]`, their dialogs and owner section. `.agt-*`. Forms reuse
    the Agent Access `.agx-*` classes. Tokens only.
    =========================================================================== */
@@ -43635,7 +43635,7 @@ a.apx-name:focus-visible,
 
 /* ===========================================================================
    BACKSTAGE AND COMPASS IMPORT (CDG-5.5, #5983) — import reports
-   (`/ade/dashboard/catalog/imports[/id]`), the Import to catalog wizard's Compass
+   (`/ade/dashboard/api-library/imports[/id]`), the Import to catalog wizard's Compass
    source and the component page. `.mig-*`; sections, tables and facts reuse the
    agent pages' `.agt-*` classes. Tokens only.
    =========================================================================== */

@@ -76,7 +76,7 @@ class PydanticImportSource(ImportSource, register=True):
     label = "Pydantic models"
     description = (
         "Import the Pydantic models of a Python module or package — fields, `Field` constraints, "
-        "enums, unions and nested models — as a schemas-only catalog source. The source is read "
+        "enums, unions and nested models — as a schemas-only API Library source. The source is read "
         "statically; the module is never imported or run."
     )
     icon = "file-code"

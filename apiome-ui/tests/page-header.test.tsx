@@ -414,7 +414,7 @@ describe('PageHeader — accessibility', () => {
               </>
             }
             tabs={
-              <div role="tablist" aria-label="Catalog item sections">
+              <div role="tablist" aria-label="Library item sections">
                 <button type="button" role="tab" aria-selected="true">
                   Overview
                 </button>

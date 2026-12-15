@@ -154,7 +154,7 @@ def get_mcp_endpoint_change_feed(
     Args:
         request: The incoming request (used only to build the feed's self/home URLs).
         tenant: The owning tenant's URL slug.
-        slug: The endpoint's tenant-unique catalog slug.
+        slug: The endpoint's tenant-unique MCP library slug.
         format: ``rss`` / ``atom`` / ``json``; anything else is ``400``.
         if_none_match: Standard conditional-request header; a match yields ``304 Not Modified``.
 
@@ -206,16 +206,16 @@ def get_mcp_catalog_change_feed(
     ),
     if_none_match: Optional[str] = Header(None, alias="If-None-Match"),
 ) -> Response:
-    """Render a tenant's whole **published catalog** change feed (MCAT-19.4).
+    """Render a tenant's whole **published MCP library** change feed (MCAT-19.4).
 
     Renders recent changes across every published, public endpoint the tenant owns — a catalog-wide
     activity stream, most recent first — as RSS/Atom/JSON. Private and unpublished endpoints are
-    excluded in SQL, so their changes never appear. An unknown or fully-private catalog renders an
+    excluded in SQL, so their changes never appear. An unknown or fully-private MCP library renders an
     empty feed with a ``200``. Breaking changes are flagged in every entry.
 
     Args:
         request: The incoming request (used only to build the feed's self/home URLs).
-        tenant: The catalog's tenant slug.
+        tenant: The MCP library's tenant slug.
         format: ``rss`` / ``atom`` / ``json``; anything else is ``400``.
         if_none_match: Standard conditional-request header; a match yields ``304 Not Modified``.
 
@@ -228,11 +228,11 @@ def get_mcp_catalog_change_feed(
     rows = db.get_public_catalog_changes(tenant, limit=_FEED_MAX_ENTRIES)
     entries = _build_entries(rows)
     meta = FeedMeta(
-        title=f"{tenant} — MCP catalog change feed",
+        title=f"{tenant} — MCP library change feed",
         feed_id=f"urn:apiome:mcp-feed:catalog:{tenant}",
         self_url=str(request.url),
         home_url=str(request.base_url),
-        description=f"Change feed for the {tenant} MCP catalog.",
+        description=f"Change feed for the {tenant} MCP library.",
         updated=_generated_now(),
     )
     return _feed_response(meta, entries, fmt, if_none_match)

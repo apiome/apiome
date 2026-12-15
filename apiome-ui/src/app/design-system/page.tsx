@@ -96,7 +96,7 @@ export default function DesignSystemPage() {
           Supporting primitives
         </h2>
         <p className="max-w-[72ch] text-sm text-fg-muted">
-          Shipped components the mockup does not draw: catalog pills, the stepper, markdown,
+          Shipped components the mockup does not draw: API Library pills, the stepper, markdown,
           toasts and more.
         </p>
         <SupportingGallery />
@@ -111,7 +111,7 @@ export default function DesignSystemPage() {
           {MCP_GALLERY_SECTION.label}
         </h2>
         <p className="max-w-[72ch] text-sm text-fg-muted">
-          The shared components every MCP catalog screen reuses. Also on its own page at{' '}
+          The shared components every MCP library screen reuses. Also on its own page at{' '}
           <Link className="text-accent-fg underline underline-offset-2" href="/design-system/mcp">
             /design-system/mcp
           </Link>

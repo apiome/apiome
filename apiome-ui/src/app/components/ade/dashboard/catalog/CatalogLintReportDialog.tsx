@@ -89,7 +89,7 @@ export function CatalogLintReportDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Quality & Lint report${itemName ? ` — ${itemName}` : ''}`}
-      description="Server-computed quality score and itemized findings for this catalog item's latest revision."
+      description="Server-computed quality score and itemized findings for this library item's latest revision."
       report={report}
       loading={loading}
       error={error}

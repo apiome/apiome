@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -266,7 +266,7 @@ Operation id: `list_workspace_contract_runs_v1_tenants__tenant_slug__contracts_r
 
 **Read a project's contract count and latest verdicts**
 
-How many live contracts are bound to a project or Catalog item (`project`, an id or slug) and how they stand: over each contract's newest finished run, and for every version contracts were run against. Each verdict is the worst: `failed`, then `unchecked`, then `never-run`, else `passed`. A version no contract was run against is not listed. An id outside this workspace counts no contracts. Requires `contracts:view`; API keys need `contracts:read`.
+How many live contracts are bound to a project or Library item (`project`, an id or slug) and how they stand: over each contract's newest finished run, and for every version contracts were run against. Each verdict is the worst: `failed`, then `unchecked`, then `never-run`, else `passed`. A version no contract was run against is not listed. An id outside this workspace counts no contracts. Requires `contracts:view`; API keys need `contracts:read`.
 
 Operation id: `read_project_contract_verdicts_v1_tenants__tenant_slug__contracts_runs_by_version_get`
 
@@ -275,7 +275,7 @@ Operation id: `read_project_contract_verdicts_v1_tenants__tenant_slug__contracts
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `project` | query | string | yes | The project or Catalog item (id or slug). |
+| `project` | query | string | yes | The project or Library item (id or slug). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -284,7 +284,7 @@ Operation id: `read_project_contract_verdicts_v1_tenants__tenant_slug__contracts
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for read a project's contract count and latest verdicts. | `application/json` [`ContractProjectVerdictsOut`](#schema-contractprojectverdictsout) |
-| 404 | `contracts-project-not-found`: no project or Catalog item with this slug. | — |
+| 404 | `contracts-project-not-found`: no project or Library item with this slug. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/settings` {#read-contract-settings-v1-tenants-tenant-slug-contracts-settings-get}
@@ -515,7 +515,7 @@ Build candidate cases for a contract from what you already have, and get them ba
 - **`capture`** — a mock capture session of a consumer, named by `session`: its real calls and the mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading the session does. No body.
 - **`tryit`** — the body is the request and response of a Try-it or mock try-out call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array or a document).
 - **`workflow-run`** — the evidence of an `apiome arazzo run`, named by `run`: one **trace case** whose calls are the run's steps, `stepId` known. The evidence keeps each step's method, path and status only, so the trace is `recorded: status` and what reads headers, the query or bodies is left unchecked. Also needs `verification_evidence:view`. No body.
-- **`suite`** — a Test bench suite, named by `suite`: one **schema case** per payload, with its name and expectation (`valid` for the class `valid`, else `invalid`). `schema` names the schema when the suite names none the version has. The suite is not changed. A suite on a registry type, a Catalog item or another project gives no candidate and is counted in `summary.skipped`, as are XML payloads. Also needs `types:view`. No body.
+- **`suite`** — a Test bench suite, named by `suite`: one **schema case** per payload, with its name and expectation (`valid` for the class `valid`, else `invalid`). `schema` names the schema when the suite names none the version has. The suite is not changed. A suite on a registry type, a Library item or another project gives no candidate and is counted in `summary.skipped`, as are XML payloads. Also needs `types:view`. No body.
 
 `capture` with `workflow` (a `workflowId`) proposes one **trace case** too: the session's calls, in the order the mock received them, mapped onto that workflow's steps. A trace candidate is checked with the trace engine against the stored workflow (the run's version, else the bound version).
 

@@ -139,7 +139,7 @@ class LintRuleDescriptor:
         rationale: One-line human explanation of why the rule exists.
         docs_anchor: Anchor slug into :data:`LINT_RULE_DOCS_PAGE` documenting the rule.
         owasp_ids: OWASP API Security Top 10 category ids the rule cites (ASP-1.3), in
-            catalog order; empty for a rule that cites none.
+            list order; empty for a rule that cites none.
         fixable: Whether the rule carries a deterministic fix (GVM-3.1).
         fix_class: ``structural`` / ``removal`` / ``fill-in`` / ``rename`` for a fixable
             rule, else ``None``.

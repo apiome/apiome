@@ -9,7 +9,7 @@
   actual (COA-1.7, #7043); ``--save-trace FILE`` keeps the run as a trace file (SCT-4.4, #7395).
 
 A revision is named with ``--project`` and ``--version`` (a Project's revision) or ``--catalog``
-(a catalog item's latest revision; ``--revision`` names another one). The reads are the REST
+(a library item's latest revision; ``--revision`` names another one). The reads are the REST
 routes under ``/v1/workflows/{tenant}/…``; the tables and checks are in
 :mod:`apiome_cli.arazzo_records`.
 """
@@ -73,12 +73,12 @@ def _version_option() -> Any:
 
 def _catalog_option() -> Any:
     return typer.Option(
-        None, "--catalog", help="Catalog item UUID; reads its latest revision unless --revision."
+        None, "--catalog", help="Library item UUID; reads its latest revision unless --revision."
     )
 
 
 def _revision_option() -> Any:
-    return typer.Option(None, "--revision", help="Catalog revision UUID (with --catalog).")
+    return typer.Option(None, "--revision", help="API Library revision UUID (with --catalog).")
 
 
 def _usage(message: str) -> None:
@@ -118,7 +118,7 @@ def _fetch_workflows(
         project: ``--project`` value, used with ``version``.
         version: ``--version`` value.
         catalog: ``--catalog`` item id, used instead of ``project`` / ``version``.
-        revision: ``--revision`` id of the catalog item, or ``None`` for its latest.
+        revision: ``--revision`` id of the library item, or ``None`` for its latest.
 
     Returns:
         The REST ``ArazzoWorkflowsResponse`` body.
@@ -148,12 +148,12 @@ def list_workflows(
 ) -> None:
     """List the Arazzo workflows a revision stores.
 
-    Reads GET /v1/workflows/{tenant}/versions/{version_id}, or the catalog route with --catalog.
+    Reads GET /v1/workflows/{tenant}/versions/{version_id}, or the API Library route with --catalog.
     The table counts each workflow's steps and how many resolved to an operation; --json prints
     the REST response (every workflow with its steps).
 
     Exit codes: 0 listed (an empty table when the revision holds no Arazzo document); 2 bad
-    flags, or the project, version or catalog item is unknown; 1 server or network error.
+    flags, or the project, version or library item is unknown; 1 server or network error.
     """
     payload = _fetch_workflows(
         ctx, project=project, version=version, catalog=catalog, revision=revision
@@ -176,7 +176,7 @@ def show_workflow(
     """Show one stored Arazzo workflow and its ordered steps.
 
     Reads GET /v1/workflows/{tenant}/versions/{version_id}/workflows/{workflow_id}; with --catalog
-    the workflow is picked from the catalog route's list. Each step shows its target, its
+    the workflow is picked from the API Library route's list. Each step shows its target, its
     resolution state (resolved, unresolved, not_applicable or parse_error) and the operation it
     resolved to; --json prints the workflow with its revision and declared sources.
 
@@ -346,7 +346,7 @@ def _revision_id(
     """Resolve the revision a run reads its workflow from.
 
     Raises:
-        typer.Exit: :data:`EXIT_USAGE` for a bad scope, an unknown revision, or a catalog item
+        typer.Exit: :data:`EXIT_USAGE` for a bad scope, an unknown revision, or a library item
             with no revisions yet.
     """
     _check_scope(project, version, catalog, revision)
@@ -355,7 +355,7 @@ def _revision_id(
             ctx, project=None, version=None, catalog=catalog, revision=revision
         )
         if not payload.get("version_id"):
-            _usage(f"catalog item {catalog} has no revisions to run.")
+            _usage(f"library item {catalog} has no revisions to run.")
         return str(payload["version_id"])
     _client, _tenant, _project_id, version_id = resolve_version_scope(
         ctx, project=str(project), version=str(version)

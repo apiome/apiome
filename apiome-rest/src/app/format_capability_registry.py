@@ -239,7 +239,7 @@ class SourceLocationQuality(str, Enum):
 class ProjectionCoverage(str, Enum):
     """How much of what the analyzer observes survives onto the canonical model.
 
-    The analysis tree and the catalog's entity/field rows are two different views of one
+    The analysis tree and the API Library's entity/field rows are two different views of one
     import. A construct present in the first and absent from the second was *dropped by
     normalization*, which is neither a parse limit nor a missing source.
     """
@@ -488,7 +488,7 @@ def implementation_guide(
 class ConversionSupportEntry(BaseModel):
     """Whether this format participates in the conversion graph, and by which route.
 
-    The route matters less than the *fact*: an adapter that persists a catalog item has, by
+    The route matters less than the *fact*: an adapter that persists a library item has, by
     contract, produced a canonical model for it, so it can reach every export destination. What
     varies is how — through a normalizer registered under one of the adapter's declared format
     keys, or inside the adapter itself — and whether it can run here at all.
@@ -730,7 +730,7 @@ _ABSENCE_EXPLANATIONS: Dict[AbsenceCategory, AbsenceExplanation] = {
         category_label="Analysis failed",
         summary_template="The analyzer failed on this revision, so {construct} was never "
         "described. The import itself completed.",
-        remediation="Re-import to retry the analysis; the catalog item is unaffected.",
+        remediation="Re-import to retry the analysis; the library item is unaffected.",
         source_missing=False,
     ),
     AbsenceCategory.VALUE_REDACTED: AbsenceExplanation(
@@ -1641,7 +1641,7 @@ _CAPABILITY_SEED: Dict[str, _Seed] = {
             ),
         ),
         implementation_guide=implementation_guide(
-            "SWIFT FIN block structure and the stated MT103, MT202, MT940 and MT942 field catalogue",
+            "SWIFT FIN block structure and the stated MT103, MT202, MT940 and MT942 field list",
             ["SWIFT network-validated rules", "SWIFT usage rules", "the MX usage guidelines", "market practice guides"],
             ["a block 3 validation flag (field 119: STP, COV, REMIT)"],
         ),
@@ -1650,7 +1650,7 @@ _CAPABILITY_SEED: Dict[str, _Seed] = {
             "pacs.009 (COV), MT940 → camt.053, MT942 → camt.052 — it is recorded as a note, never as "
             "a conversion. " + MX_CORRESPONDENCE_DISCLAIMER,
             "MT103, MT202 (including COV), MT940 and MT942 are read; other message types are "
-            "refused. Fields are read by a small stated field catalogue; content that does not "
+            "refused. Fields are read by a small stated field list; content that does not "
             "match its documented shape is kept as lines and flagged, never refused.",
             "SWIFT network-validated rules and usage rules are not evaluated, BICs are not looked "
             "up, and CHK/MAC trailers are recorded but not verified.",
@@ -2037,7 +2037,7 @@ _CAPABILITY_SEED: Dict[str, _Seed] = {
             "payload (inferred message type, timestamp, seq, uuid) → metric (name or alias, "
             "datatype, flags) → its property set, metadata, DataSet columns and Template members; "
             "a topic-namespace description → its topics (each parsed into group, message type, "
-            "edge node and device) and the metric catalogues of the edge node and each device."
+            "edge node and device) and the metric lists of the edge node and each device."
         ),
         source_location=SourceLocationSupport(
             quality=SourceLocationQuality.PATH_ONLY,
@@ -2982,7 +2982,7 @@ _CAPABILITY_SEED: Dict[str, _Seed] = {
             "the import rather than being modelled as `any`.",
             "The model's identity is the root module's first exported interface (else its first "
             "export), never the filename, so a module pasted and the same module uploaded "
-            "catalog as one API.",
+            "API Library as one API.",
             "A module that imports a code-first schema library (`zod`, `yup`, `io-ts`, "
             "`valibot`, `@sinclair/typebox`, …) declares its schemas as values this reader cannot "
             "see, and is rejected as a different format rather than imported empty.",
@@ -3158,7 +3158,7 @@ _CAPABILITY_SEED: Dict[str, _Seed] = {
             + _PROXY_SCHEMALESS
         ),
         notes=[
-            "A catalog is a registry, not a route table, so most of a Consul import is "
+            "A Consul catalog is a registry, not a route table, so most of a Consul import is "
             "inference. A service's `meta.openapi_url` points at a real specification — import "
             "that for schemas.",
         ],
@@ -3269,7 +3269,7 @@ def _derive_conversion(
     if preview_only:
         support = ConversionSupport.UNSUPPORTED
         note = (
-            "This adapter accepts a document without persisting it, so there is no catalog "
+            "This adapter accepts a document without persisting it, so there is no API Library "
             "revision to convert from."
         )
     elif not available:
@@ -3356,7 +3356,7 @@ def _unknown_format_capability(format_key: str) -> FormatCapability:
         # has no answer here.
         version_coverage=UNDECLARED_VERSION_COVERAGE,
         notes=[
-            "This format key is not one apiome currently imports. Anything a catalog item of "
+            "This format key is not one apiome currently imports. Anything a library item of "
             "this format does not show is unknown, not absent.",
         ],
         registry_version=REGISTRY_VERSION,

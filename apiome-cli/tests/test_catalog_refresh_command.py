@@ -98,7 +98,7 @@ def test_rows_never_carry_a_secret_and_show_a_failure() -> None:
 
 def test_rows_say_when_the_workspace_switched_it_off() -> None:
     rows = refresh_rows(_refresh(tenantEnabled=False))
-    assert rows[-1] == {"field": "Workspace", "value": "catalog refresh is switched off"}
+    assert rows[-1] == {"field": "Workspace", "value": "API Library refresh is switched off"}
 
 
 # --- commands --------------------------------------------------------------------------
@@ -189,7 +189,7 @@ def test_check_exits_seven_when_the_check_failed(httpx_mock: HTTPXMock) -> None:
 def test_check_reports_a_disabled_workspace(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
         method="POST", url=f"{_REFRESH}/check", status_code=409,
-        json={"detail": {"code": "refresh-disabled", "message": "Catalog refresh is switched off for this workspace."}},
+        json={"detail": {"code": "refresh-disabled", "message": "API Library refresh is switched off for this workspace."}},
     )
     result = runner.invoke(app, ["catalog", "refresh", "check", _ITEM])
     assert result.exit_code == EXIT_USAGE
@@ -212,9 +212,9 @@ def test_off_deletes_with_yes(httpx_mock: HTTPXMock) -> None:
 def test_policy_show_and_set(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="GET", url=f"{_BASE}/refresh-policy", json={"enabled": True})
     httpx_mock.add_response(method="PUT", url=f"{_BASE}/refresh-policy", json={"enabled": False})
-    assert "Catalog refresh: on" in runner.invoke(app, ["catalog", "refresh-policy", "show"]).output
+    assert "API Library refresh: on" in runner.invoke(app, ["catalog", "refresh-policy", "show"]).output
     result = runner.invoke(app, ["catalog", "refresh-policy", "set", "--disabled"])
-    assert "Catalog refresh: off" in result.output
+    assert "API Library refresh: off" in result.output
     assert json.loads(httpx_mock.get_requests()[-1].content) == {"enabled": False}
 
 

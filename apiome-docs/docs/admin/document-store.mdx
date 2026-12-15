@@ -365,7 +365,7 @@ losing export, conversion or the source workspace's as-imported view.
 
 ## How originals are read
 
-Export, conversion, lint evidence, compatibility checks, the catalog's **Source & Code**
+Export, conversion, lint evidence, compatibility checks, the API Library's **Source & Code**
 tab, the schema registry and the source workspace's as-imported view all read an import's
 document the same way:
 
@@ -383,7 +383,7 @@ an export, `422 source-not-captured`).
 - **An OpenAPI, Swagger or Arazzo project is not rebuilt from its original.** Its classes, paths
   and workflows are what you edit, so exports are generated from them. The original is used only
   to show what was imported.
-- **Lists do not carry the document.** The catalog list, a catalog item and version lookups
+- **Lists do not carry the document.** The API Library list, a library item and version lookups
   return `format_metadata` without `sourceContent`. `GET …/catalog/{tenant}/{item}/source`
   returns the document.
 
@@ -532,7 +532,7 @@ the role `rendered_canonical`, when it is published.
 
 ### The document the app shows
 
-The app's **View spec**, **Compare**, catalog **Versions** diff and the **Spec** and **Plain diff**
+The app's **View spec**, **Compare**, API Library **Versions** diff and the **Spec** and **Plain diff**
 of a review or merge request read a second stored document of the same version, with the role
 `rendered_openapi_members`. It differs from the published one in two ways: it declares OpenAPI 3.2,
 and it keeps the operations marked private. A draft has one too.
@@ -629,7 +629,7 @@ whichever screen or job made the change:
 | Change | The count |
 | --- | --- |
 | An import, render or freeze links an object to a revision | Goes up |
-| A version is deleted, or pruned by [version retention](../bring-in/catalog-refresh.mdx#version-retention) | Goes down |
+| A version is deleted, or pruned by [version retention](../bring-in/library-item-refresh.mdx#version-retention) | Goes down |
 | A tenant is deleted | Goes to zero for all its objects |
 | A project is deleted (but not permanently) | Unchanged: the project can be restored |
 | A deleted version or tenant is restored in the database (`deleted_at` cleared) before the grace period ends | Goes back up |

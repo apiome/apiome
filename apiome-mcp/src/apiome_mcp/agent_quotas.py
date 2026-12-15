@@ -44,7 +44,7 @@ A result is used, not a raised error, because the MCP SDK turns any error raised
 **Mount order.** This middleware runs after :class:`~apiome_mcp.agent_access.AgentAccessMiddleware`
 and reads the key that middleware verified (:func:`~apiome_mcp.agent_access.current_agent_access`).
 Add it after the access middleware, so it is the inner one. Without a verified key it fails closed.
-Like the access middleware, it belongs on the **AGX agent surface only** and never on the catalog
+Like the access middleware, it belongs on the **AGX agent surface only** and never on the API Library
 server.
 
 **Database trouble does not stop calls.** If the caps cannot be read, the last known caps are used,

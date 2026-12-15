@@ -257,7 +257,7 @@
     },
     {
       "id": "digest.config",
-      "label": "Change the catalog digest's settings",
+      "label": "Change the MCP library digest's settings",
       "permission": "mcp_catalog:edit",
       "method": "PUT",
       "path": "/v1/mcp/{tenant}/digest/config",

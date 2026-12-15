@@ -73,7 +73,7 @@ class AcceptInput(_CamelModel):
     slug: Optional[str] = Field(default=None, min_length=1, max_length=128)
     as_component: bool = Field(
         default=False,
-        description="For a component matched to an existing Project or catalog item: register it as a "
+        description="For a component matched to an existing Project or library item: register it as a "
         "component of its own instead of applying it to the match.",
     )
 
@@ -100,7 +100,7 @@ class MigrationSuggestion(_CamelModel):
     id: str
     kind: Literal["component", "team"]
     source: Literal["backstage", "compass"]
-    external_ref: str = Field(description="Its reference in its own catalog.")
+    external_ref: str = Field(description="Its reference in its own API Library.")
     name: str
     slug: str
     status: Literal["suggested", "accepted", "dismissed"]
@@ -110,7 +110,7 @@ class MigrationSuggestion(_CamelModel):
         "(components); description, contactEmail, chatUrl, oncallUrl, docsUrl (teams).",
     )
     match: Optional[Dict[str, Any]] = Field(
-        default=None, description="`{kind, id, name, slug}` of the Project or catalog item the component already is."
+        default=None, description="`{kind, id, name, slug}` of the Project or library item the component already is."
     )
     entity: Optional[Dict[str, Any]] = Field(
         default=None, description="`{kind, id, slug}` of what accepting made or applied to."

@@ -85,7 +85,7 @@ def test_new_error_findings_reach_the_projects_owner(routed) -> None:
     assert finding.finding_type == "owner_finding" and finding.entity_kind == "project"
     assert finding.entity_id == _PROJECT
     assert finding.summary == "2 new error-level lint findings"
-    assert finding.link == f"/ade/dashboard/catalog/{_PROJECT}?tab=lint"
+    assert finding.link == f"/ade/dashboard/api-library/{_PROJECT}?tab=lint"
     assert finding.details["rules"] == ["no-ref-siblings", "operation-id"]
     assert finding.finding_id == "eval-1"
 

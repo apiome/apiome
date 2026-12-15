@@ -128,7 +128,7 @@ describe('parseExportStudioOptions', () => {
 
 describe('resolveStudioBack', () => {
   it('returns the Catalog screen for a catalog origin', () => {
-    expect(resolveStudioBack('catalog')).toEqual({ href: '/ade/dashboard/catalog', label: 'Catalog' });
+    expect(resolveStudioBack('catalog')).toEqual({ href: '/ade/dashboard/api-library', label: 'API Library' });
     // CDG-5.3: a push-back started on a gateway config returns to the connectors, once released.
     expect(resolveStudioBack('gateway-config', (f) => f === 'api-sources')).toEqual({
       href: '/ade/dashboard/api-sources',
@@ -141,7 +141,7 @@ describe('resolveStudioBack', () => {
     expect(resolveStudioBack('gateway-config')).toEqual({ href: '/ade/dashboard/versions', label: 'Versions' });
     // Once it is released, the origin returns to it.
     expect(resolveStudioBack('gateway-config', () => true)).toEqual({ href: '/ade/dashboard/api-sources', label: 'API Sources' });
-    expect(resolveStudioBack('catalog', () => false)).toEqual({ href: '/ade/dashboard/catalog', label: 'Catalog' });
+    expect(resolveStudioBack('catalog', () => false)).toEqual({ href: '/ade/dashboard/api-library', label: 'API Library' });
   });
 
   it('returns the Versions screen for a versions origin', () => {

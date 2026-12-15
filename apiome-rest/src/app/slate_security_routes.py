@@ -155,7 +155,7 @@ class ManagedRulesetBody(_CamelModel):
     label: str = Field(description="Operator-facing tier name.")
     intent: str = Field(description="One-line intent, from roadmap §29.4.")
     expected_impact: str = Field(description="What this tier does to ordinary traffic.")
-    groups: List[str] = Field(description="Catalog ids of the groups the tier enables.")
+    groups: List[str] = Field(description="List ids of the groups the tier enables.")
     group_modes: Dict[str, str] = Field(description="The mode each enabled group runs in.")
     requires_reason: bool = Field(description="Whether choosing this tier must state why.")
     unsafe_if: List[str] = Field(description="What this tier is a poor fit for.")
@@ -196,9 +196,9 @@ class SecurityPresetsResponse(_CamelModel):
 
 
 class ManagedGroupBody(_CamelModel):
-    """One curated WAF group from the code-side catalog."""
+    """One curated WAF group from the code-side API Library."""
 
-    id: str = Field(description="Catalog identifier.")
+    id: str = Field(description="List identifier.")
     title: str = Field(description="Operator-facing name.")
     description: str = Field(description="What the group detects.")
     default_mode: str = Field(description="The mode the group ships in.")
@@ -211,9 +211,9 @@ class ManagedGroupBody(_CamelModel):
 
 
 class ManagedGroupsResponse(_CamelModel):
-    """The curated group catalog."""
+    """The curated group list."""
 
-    groups: List[ManagedGroupBody] = Field(description="Every group, in catalog order.")
+    groups: List[ManagedGroupBody] = Field(description="Every group, in list order.")
 
 
 class SecurityWarningBody(_CamelModel):
@@ -314,7 +314,7 @@ class SecurityPolicyResponse(_CamelModel):
         default_factory=EnforcementBody, description="Whether the policy stops anything."
     )
     ddos: DdosBody = Field(default_factory=DdosBody, description="DDoS status, or its absence.")
-    groups: List[ManagedGroupBody] = Field(description="The catalog with this lane's overrides.")
+    groups: List[ManagedGroupBody] = Field(description="The list with this lane's overrides.")
     rules: List[SecurityRuleBody] = Field(description="Custom rules, in precedence order.")
     exceptions: List[SecurityExceptionBody] = Field(description="Carve-outs, soonest first.")
     rules_digest: str = Field(description="Determinism receipt over the enabled ruleset.")
@@ -352,7 +352,7 @@ class SetPresetsResponse(_CamelModel):
 
 
 class SetManagedGroupRequest(_CamelModel):
-    """Move one managed group off, or back onto, its catalog default."""
+    """Move one managed group off, or back onto, its API Library default."""
 
     mode: str = Field(description="off, log, challenge or block.")
     reason: Optional[str] = Field(
@@ -443,7 +443,7 @@ class CreateExceptionRequest(_CamelModel):
     subject_kind: Literal["managed-group", "rule", "policy"] = Field(
         description="What the carve-out applies to."
     )
-    subject_ref: str = Field(default="", description="Group catalog id or rule id.")
+    subject_ref: str = Field(default="", description="Group list id or rule id.")
     matcher_kind: str = Field(default="prefix")
     matcher_value: str = Field(description="The route pattern the exception covers.")
     expires_at: str = Field(description="When it lapses. An exception that cannot lapse is policy.")
@@ -968,10 +968,10 @@ def get_security_presets(
 def get_managed_group_catalog(
     auth_data: Dict[str, Any] = Depends(validate_slate_authentication),
 ) -> ManagedGroupsResponse:
-    """Return the curated WAF group catalog.
+    """Return the curated WAF group list.
 
     Each group states its false-positive risk and what it will break. A group that cannot say what
-    it will break is a group nobody can safely enable, so the catalog is the answer rather than a
+    it will break is a group nobody can safely enable, so the list is the answer rather than a
     list of names.
     """
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.VIEW)
@@ -1131,7 +1131,7 @@ def set_security_managed_group(
     request: SetManagedGroupRequest,
     auth_data: Dict[str, Any] = Depends(validate_slate_authentication),
 ) -> SetManagedGroupResponse:
-    """Move one managed WAF group off, or back onto, its catalog default.
+    """Move one managed WAF group off, or back onto, its API Library default.
 
     ``off`` and ``log`` are the directions that remove protection, so both require a stated
     reason — refused here as ``managed-off-without-reason`` and again by V188's

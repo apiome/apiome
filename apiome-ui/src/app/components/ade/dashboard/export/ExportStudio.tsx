@@ -506,7 +506,7 @@ export function ExportStudio({
   const sourceLintReport = useMemo(
     () =>
       isCatalogSource
-        ? { href: `/ade/dashboard/catalog/${encodeURIComponent(artifact)}`, label: sourceLabel }
+        ? { href: `/ade/dashboard/api-library/${encodeURIComponent(artifact)}`, label: sourceLabel }
         : null,
     [isCatalogSource, artifact, sourceLabel],
   );
@@ -1455,7 +1455,7 @@ export function ExportStudio({
                 Export is scoped to this version: the fidelity badge on every target card is
                 computed for this source, not a generic estimate.
                 {isCatalogSource
-                  ? ' Exporting a catalog item produces an artifact — it never turns the item into a project.'
+                  ? ' Exporting a library item produces an artifact — it never turns the item into a project.'
                   : ''}
               </p>
             </div>

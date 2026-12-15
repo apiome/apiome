@@ -36,7 +36,7 @@ describe('connector kinds', () => {
   it('lets a url connector leave its base URL empty to cover every URL-sourced catalog item (RAR-6.1b)', () => {
     const url = connectorKind('url')!;
     expect(url.baseUrl).toBe('optional');
-    expect(url.description).toMatch(/every catalog item imported from a URL/);
+    expect(url.description).toMatch(/every library item imported from a URL/);
     expect(url.scope).toEqual([]);
     expect(url.credentials).toEqual([]);
     expect(missingFields(url, 'scope', {}, '')).toEqual([]);

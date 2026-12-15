@@ -911,7 +911,7 @@ _SERVER_JSON_NOTES = (
     "`remotes[]` names the agent runtime's public `streamable-http` URL (`/agent/mcp`). The auth "
     "hint (`_meta[\"dev.apiome/agent-runtime\"].auth`) is OAuth with the Protected Resource "
     "Metadata URL when one is configured, else an agent key sent as `Authorization: Bearer`. "
-    "`digest` is the catalog surface fingerprint of the served tools: it changes when curation "
+    "`digest` is the API Library surface fingerprint of the served tools: it changes when curation "
     "changes and not otherwise. No timestamps are included, so the document is byte-stable."
 )
 

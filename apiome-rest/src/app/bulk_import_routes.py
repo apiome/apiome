@@ -312,8 +312,8 @@ class BulkImportPlanItem(BaseModel):
     input_kind: Literal["file", "fileset"] = Field(
         description="How the item is submitted: verbatim single file, or packed fileset."
     )
-    suggested_name: str = Field(description="Catalog item name derived from the item.")
-    suggested_slug: str = Field(description="Catalog slug derived from the suggested name.")
+    suggested_name: str = Field(description="Library item name derived from the item.")
+    suggested_slug: str = Field(description="API Library slug derived from the suggested name.")
     reason: str = Field(description="Why these files are one item.")
     resolution: Literal["append-version", "create-project", "unresolved"] = Field(
         description=(
@@ -479,7 +479,7 @@ class BulkImportItemOverride(BaseModel):
         default=None,
         description=(
             "The existing project to append to. Naming one implies mode 'existing'. The "
-            "project must belong to this tenant and be publishable — a catalog item named "
+            "project must belong to this tenant and be publishable — a library item named "
             "here is refused for this item with TARGET_NOT_PUBLISHABLE, exactly as BLK-1.1 "
             "refuses it for a single import."
         ),
@@ -539,7 +539,7 @@ class BulkImportStartRequest(BulkImportSourceRequest):
             "Verify instead of apply: every item is resolved and validated exactly as the "
             "apply would resolve and validate it — the response's per-item 'resolution', "
             "'target_project_id' and 'version_id' are the same computation — and nothing is "
-            "persisted. No project, version or catalog row is written."
+            "persisted. No project, version or API Library row is written."
         ),
     )
 
@@ -565,8 +565,8 @@ class BulkImportStartItem(BaseModel):
     source_kind: Optional[str] = None
     format: Optional[str] = None
     predicted_target: Literal["project", "catalog"] = "catalog"
-    name: str = Field(description="Catalog item name the job was started with.")
-    slug: str = Field(description="Catalog slug the job was started with.")
+    name: str = Field(description="Library item name the job was started with.")
+    slug: str = Field(description="API Library slug the job was started with.")
     state: Literal["accepted", "failed"] = Field(
         description="'accepted' when a job was created; 'failed' when this item never started."
     )
@@ -583,7 +583,7 @@ class BulkImportStartItem(BaseModel):
         default=None,
         description=(
             "The existing project this item appends to, or null when it creates one. Set for "
-            "every 'append-version' row, including one landing on a catalog item — which takes "
+            "every 'append-version' row, including one landing on a library item — which takes "
             "the revision by slug rather than by project id, so the job carries no "
             "'project.project_id' even though the destination is this project."
         ),
@@ -681,7 +681,7 @@ class BulkImportStatusItem(BaseModel):
         description="Authoritative routing destination recorded by the job (project/catalog/types).",
     )
     project_slug: Optional[str] = Field(
-        default=None, description="Slug of the catalog item or project the import created."
+        default=None, description="Slug of the library item or project the import created."
     )
     project_id: Optional[str] = Field(default=None, description="Id of the created item.")
     version_id: Optional[str] = Field(
@@ -691,7 +691,7 @@ class BulkImportStatusItem(BaseModel):
     outcome: Optional[Literal["project-created", "version-appended"]] = Field(
         default=None,
         description=(
-            "What this item **did** to the tenant (BLK-1.3), read back from the catalog rather "
+            "What this item **did** to the tenant (BLK-1.3), read back from the API Library rather "
             "than from what the submit predicted: 'version-appended' when the revision joined a "
             "project that already had versions, 'project-created' when it is that project's "
             "only one. Null until the job completes, and for a dry run, which creates nothing "
@@ -1354,7 +1354,7 @@ def _target_refusal(exc: HTTPException) -> SpecImportJobError:
         "Partition one archive upload or repository selection into the **independent** "
         "specs it holds (MFI-29.5) and describe each as a candidate import job: root "
         "document, the sibling files it compiles, the detected format and adapter, the "
-        "predicted destination under the §0.2 routing policy, and a suggested catalog "
+        "predicted destination under the §0.2 routing policy, and a suggested API Library "
         "name and slug.\n\n"
         "Grouping follows references between files — protobuf `import`, JSON/YAML `$ref`, "
         "XSD/WSDL `schemaLocation` — so a proto tree with cross-directory imports stays "
@@ -1469,7 +1469,7 @@ async def plan_bulk_import_payload(
         "than only that something was.\n\n"
         "**`dry_run` is the verify pass**, not a lesser one: it resolves and validates every "
         "item through the same computation the apply uses and persists nothing — no project, "
-        "no version, no catalog row — so the rows it returns are the import it would perform. "
+        "no version, no API Library row — so the rows it returns are the import it would perform. "
         "\n\n"
         "**Send `plan_fingerprint`** and a plan that drifted since it was reviewed is refused "
         "with `TARGET_PLAN_STALE` (409), carrying a `drift` list naming each item that moved "
@@ -1477,10 +1477,10 @@ async def plan_bulk_import_payload(
         "Each item is otherwise gated and scheduled independently: an item whose format has no "
         "adapter, whose key is not in the plan, which the tenant's import quality policy "
         "refuses (IXH-2.3), or whose target BLK-1.1 will not honour (an unknown project, a "
-        "catalog item named explicitly, a version label already taken) is reported as a "
+        "library item named explicitly, a version label already taken) is reported as a "
         "**failed row with a taxonomy code** while every other item still starts — a partial "
         "failure never aborts the batch. Items that do start run the unchanged import chain, "
-        "including the §0.2 routing that decides Catalog vs Projects, so nothing about a bulk "
+        "including the §0.2 routing that decides API Library vs Projects, so nothing about a bulk "
         "import differs from importing the same document on its own.\n\n"
         "The response is the batch's per-item start result. The batch itself holds no "
         "server state: poll the returned job ids individually or roll them up with "
@@ -1802,7 +1802,7 @@ def _decide_target(
         "A completed row also names its **realized destination** (BLK-1.3): `outcome` is "
         "`version-appended` or `project-created`, with the `project_id`, `project_slug` and "
         "`version_id` it landed on, and the summary counts both. That is read back from the "
-        "catalog rather than echoed from what the submit predicted, so the roll-up states what "
+        "API Library rather than echoed from what the submit predicted, so the roll-up states what "
         "happened.\n\n"
         "This is a convenience roll-up, not a second source of truth: each row is the same "
         "payload `GET …/imports/{job_id}` returns. A job id this tenant does not own is "

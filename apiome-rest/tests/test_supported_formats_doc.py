@@ -309,7 +309,7 @@ def test_openapi_is_the_publishable_family(rows: List[FormatRow]) -> None:
 def test_page_names_both_importers(page: str) -> None:
     """The silence about the Catalog importer is the documented problem."""
     assert "Projects importer" in page
-    assert "Catalog importer" in page
+    assert "API Library importer" in page
 
 
 def test_page_explains_the_conversion_nuance(page: str) -> None:
@@ -389,7 +389,7 @@ def test_import_guide_no_longer_claims_four_formats() -> None:
 
 def test_import_guide_names_the_catalog_importer_and_links_the_page() -> None:
     text = IMPORT_GUIDE.read_text(encoding="utf-8")
-    assert "Catalog importer" in text
+    assert "API Library importer" in text
     assert "supported-formats.md" in text
 
 

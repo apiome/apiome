@@ -178,11 +178,11 @@ class AvailableOperationOut(BaseModel):
 
 
 class AvailableSurfaceResponse(BaseModel):
-    """The picker's catalogue for one stored version."""
+    """The picker's list for one stored version."""
 
     model_config = ConfigDict(extra="forbid")
 
-    version_record_id: str = Field(description="The revision the catalogue was built from.")
+    version_record_id: str = Field(description="The revision the list was built from.")
     version_label: Optional[str] = Field(default=None, description="That revision's label.")
     operations: List[AvailableOperationOut] = Field(default_factory=list)
     count: int = Field(description="How many operations the specification declares.")
@@ -804,10 +804,10 @@ def list_contract_revisions(
     summary="List the operations and fields a consumer could declare",
     description=(
         "Every operation of a stored version, with the request, response, and parameter fields "
-        "a consumer can declare against it. This is the catalogue the UI picker draws.\n\n"
+        "a consumer can declare against it. This is the list the UI picker draws.\n\n"
         "Field enumeration is bounded — recursive schemas terminate and very wide operations "
         "are cut short — and an operation whose list was cut says so with `truncated: true`. A "
-        "field the catalogue omitted can still be declared by naming it explicitly.\n\n"
+        "field the list omitted can still be declared by naming it explicitly.\n\n"
         "Requires `consumer_contracts:view`."
     ),
 )
@@ -829,7 +829,7 @@ def read_available_surface(
         auth_data: The authenticated principal.
 
     Returns:
-        The catalogue.
+        The list.
 
     Raises:
         HTTPException: 404 for an unknown project or version, 422 when the version cannot be

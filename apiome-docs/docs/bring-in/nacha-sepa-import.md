@@ -1,6 +1,6 @@
 ---
 title: "Import NACHA ACH and SEPA payment files"
-description: "Catalog ACH payment batches and route SEPA payment files to ISO 20022."
+description: "Import ACH payment batches and route SEPA payment files to ISO 20022."
 sidebar_position: 20
 tags: [import, nacha, ach, sepa, iso20022, payments]
 ---
@@ -17,7 +17,7 @@ NACHA ACH is a **beta** format: it works, but its round-trip fidelity is not tes
 alike, so Apiome reads them in two different ways:
 
 - An **ACH file** is fixed-width text — every record exactly 94 characters — and has its own
-  importer, `nacha`. Its batches and entries become a schema in the [Catalog](./catalog.mdx), and
+  importer, `nacha`. Its batches and entries become a schema in the [API Library](./api-library.mdx), and
   every control total the file declares is shown beside what Apiome counted.
 - A **SEPA file** (`pain.001`, `pain.008`, `pacs.008`) is ISO 20022 XML, which Apiome already reads.
   It goes to the **ISO 20022** importer, which records the message id and the **SEPA** profile. There
@@ -27,20 +27,20 @@ alike, so Apiome reads them in two different ways:
 
 | You have | Importer | What Apiome makes of it |
 | --- | --- | --- |
-| An ACH file (`.ach`, `.txt`) — PPD, CCD, WEB, TEL… batches | **NACHA ACH** (`nacha`) | One catalog item |
-| An ACH file written without line breaks (one long line) | **NACHA ACH** | One catalog item; Apiome cuts it into 94-character records |
-| An archive (`.zip`, `.tar.gz`) of an ACH file and its companions (a return file) | **NACHA ACH** | One catalog item read from the root file |
-| A SEPA credit transfer (`pain.001`), direct debit (`pain.008`) or interbank transfer (`pacs.008`) | **ISO 20022** (`iso20022`) | One catalog item with the SEPA profile |
-| Another ISO 20022 message (`camt.053`, `pain.002`) | **ISO 20022** | One catalog item, as before, with no profile |
+| An ACH file (`.ach`, `.txt`) — PPD, CCD, WEB, TEL… batches | **NACHA ACH** (`nacha`) | One library item |
+| An ACH file written without line breaks (one long line) | **NACHA ACH** | One library item; Apiome cuts it into 94-character records |
+| An archive (`.zip`, `.tar.gz`) of an ACH file and its companions (a return file) | **NACHA ACH** | One library item read from the root file |
+| A SEPA credit transfer (`pain.001`), direct debit (`pain.008`) or interbank transfer (`pacs.008`) | **ISO 20022** (`iso20022`) | One library item with the SEPA profile |
+| Another ISO 20022 message (`camt.053`, `pain.002`) | **ISO 20022** | One library item, as before, with no profile |
 
 ## Import an ACH file
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the file — try
    `apiome-ui/examples/nacha/03-composition-ccd-with-addenda.ach` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: NACHA ACH** (`nacha`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the file to the import endpoints with the source kind `nacha`; see
@@ -74,7 +74,7 @@ padding and are counted, not read.
 
 No payment value — account number, name, amount — goes into the schema. Those live only in the
 native analysis on the item's **Format details** tab, where the value-visibility policy governs
-them ([the NACHA analysis](./catalog-format-details.md#the-nacha-ach-analysis)).
+them ([the NACHA analysis](./library-item-format-details.md#the-nacha-ach-analysis)).
 
 ### Control totals: declared versus observed
 
@@ -98,7 +98,7 @@ disagreements are listed.
 
 ## Import a SEPA file
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"**.
+1. **Go to Bring in → API Library** and **click "Import to API Library"**.
 2. On **Source**, choose **File** and drop the file — try
    `apiome-ui/examples/sepa/04-stress-pain008-direct-debit.xml`.
 3. On **Detect & route**, Apiome reports **Auto-detected: ISO 20022** (`iso20022`). The detection

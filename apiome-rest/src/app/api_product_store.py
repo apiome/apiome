@@ -314,7 +314,7 @@ def _member_ref_id(cursor: Any, tenant_id: str, kind: str, ref: str) -> str:
         (tenant_id, value if by_id else value.lower()),
     )
     if not rows:
-        noun = {"mcp_server": "MCP server", "catalog_item": "catalog item"}.get(kind, "project")
+        noun = {"mcp_server": "MCP server", "catalog_item": "library item"}.get(kind, "project")
         raise ApiProductValidationError(CODE_MEMBER_REF_NOT_FOUND, f"no {noun} '{value}' in this tenant")
     return str(rows[0]["id"])
 

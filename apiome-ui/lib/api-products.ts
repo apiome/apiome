@@ -42,8 +42,8 @@ export const STATE_LABELS: Readonly<Record<ProductState, string>> = {
 export const MEMBER_KIND_LABELS: Readonly<Record<ProductMemberKind, { label: string; hint: string }>> = {
   project_latest: { label: 'Project at latest', hint: 'Follows every new publish of the project.' },
   project_version: { label: 'Project at a version', hint: 'An exact version (1.4.0) or a range (2.x).' },
-  mcp_server: { label: 'MCP server', hint: 'An MCP server from the catalog.' },
-  catalog_item: { label: 'Catalog item', hint: 'A spec in the catalog that is not a project.' },
+  mcp_server: { label: 'MCP server', hint: 'An MCP server from the API Library.' },
+  catalog_item: { label: 'Library item', hint: 'A spec in the API Library that is not a project.' },
 };
 
 /** The team that owns a product. */

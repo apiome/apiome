@@ -39,7 +39,7 @@ describe('the permission matrix', () => {
 
   it('is what the Roles page prints', () => {
     const page = fs.readFileSync(ROLES_PAGE, 'utf8');
-    const section = page.split('## What each role can do in Catalog, Projects and Versions')[1]?.split('\n## ')[0];
+    const section = page.split('## What each role can do in API Library, Projects and Versions')[1]?.split('\n## ')[0];
     expect(section).toBeDefined();
     for (const action of MATRIX.actions.filter((a) => !a.held_back)) {
       const needs = action.permission ? `\`${action.permission}\`` : 'any member';

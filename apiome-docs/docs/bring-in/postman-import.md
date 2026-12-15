@@ -1,14 +1,14 @@
 ---
 title: "Import a Postman collection"
-description: "Catalog a Postman Collection v2.0 or v2.1 and its environments as one REST API."
+description: "Import a Postman Collection v2.0 or v2.1 and its environments as one REST API."
 sidebar_position: 36.5
 tags: [import, postman, collection, requests, environment]
 ---
 
 **Postman** is an API client. The **Postman** importer (`postman`) reads a Postman Collection v2.0 or
 v2.1, together with any environment files its variables come from, as one **REST** API. By default it
-goes into the [Catalog](./catalog.mdx), where you can search, version, diff and convert it like any
-other catalog item.
+goes into the [API Library](./api-library.mdx), where you can search, version, diff and convert it like any
+other library item.
 
 A collection lists the requests you saved. It is not a specification, so Apiome **infers** the API from
 those requests: path templates, parameters and body schemas. It uses the same engine as the
@@ -19,16 +19,16 @@ labels everything it builds **inferred** (see [Declared, inferred and synthesize
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| A Collection **v2.1** export (`.postman_collection.json`) | One catalog item, named after the collection |
+| A Collection **v2.1** export (`.postman_collection.json`) | One library item, named after the collection |
 | A Collection **v2.0** export | The same. Its version is recorded, and it imports like v2.1 |
-| A collection plus one or more environment exports, in one archive (`.zip`, `.tar.gz`) | One catalog item. The environments supply the values of the collection's variables; the collection's own value wins |
+| A collection plus one or more environment exports, in one archive (`.zip`, `.tar.gz`) | One library item. The environments supply the values of the collection's variables; the collection's own value wins |
 
 To export from Postman, open the collection's **⋯** menu, choose **Export** and pick **Collection
 v2.1**. Collection v1 is not supported: export it again as v2.1.
 
 ## Import it
 
-- **In the app:** in **Import to catalog**, upload the file on **File Upload** (or paste it) and let
+- **In the app:** in **Import to API Library**, upload the file on **File Upload** (or paste it) and let
   Apiome detect it as **Postman**.
 - **From the CLI:** `apiome import postman ./orders.postman_collection.json`, or an archive that holds
   the collection and its environments. Add `--dry-run` to preview without saving.
@@ -37,12 +37,12 @@ v2.1**. Collection v1 is not supported: export it again as v2.1.
 **As a project instead.** `POST /v1/import/{tenant}/postman/openapi` (see
 [Import sources](../reference/rest/import-sources.md)) converts a collection to OpenAPI 3.1, which you
 can then import with the [import wizard](./import-wizard.mdx) as a publishable project rather than a
-catalog item. The conversion runs through the same importer, so the project gets the inferred schemas
+library item. The conversion runs through the same importer, so the project gets the inferred schemas
 and the credentials are removed; set a base URL to fill in the OpenAPI server.
 
 ## What each part becomes
 
-| Postman | In the catalog item |
+| Postman | In the library item |
 | --- | --- |
 | A request | An **operation**, keyed by its method and path (`GET /orders/{orderId}`). Requests to the same method and path become one operation whose schemas cover all of them; the first request names it |
 | A folder | An **operation group**: each operation is tagged with its folder path, such as `Orders / Admin` |
@@ -58,7 +58,7 @@ and the credentials are removed; set a base URL to fill in the OpenAPI server.
 ## Credentials are never kept
 
 - **Auth is read as a scheme only.** Token, password and key values are never read.
-- **Every other value is scrubbed** before it reaches the catalog item: URLs, query and header values,
+- **Every other value is scrubbed** before it reaches the library item: URLs, query and header values,
   bodies and variable values. A header or parameter whose name says it holds a secret
   (`Authorization`, `X-Api-Key`, `access_token` …) is redacted whatever its value looks like.
 - **Secret variables are listed by name only.** A variable whose name says it holds a credential, or
@@ -81,7 +81,7 @@ Apiome records these in the import's coverage ledger instead of guessing:
 
 ## Exporting back to Postman
 
-A catalog item can be exported as a Postman collection: see [Export to an API
+A library item can be exported as a Postman collection: see [Export to an API
 client](../ship/export-to-an-api-client.md). A collection imported from Postman is written back with its
 own folders, headers, bodies and example responses.
 

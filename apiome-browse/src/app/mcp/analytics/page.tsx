@@ -4,7 +4,7 @@ import { CatalogAnalyticsClient } from '../CatalogAnalyticsClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'MCP Catalog Analytics — Apiome',
+  title: 'MCP Library Analytics — Apiome',
   description:
     'How the published, public Model Context Protocol servers in the directory break down by category, transport, and quality grade.',
 };

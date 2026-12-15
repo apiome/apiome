@@ -103,7 +103,7 @@ class AgentUsageAgent(_Metrics):
         name: Its name, or ``None`` when the key row no longer exists.
         key_prefix: Its lookup prefix, or ``None`` when the key row no longer exists.
         revoked: Whether the key has been revoked since.
-        agent_slug: The catalog agent that uses the key, when one does (CDG-5.2).
+        agent_slug: The API Library agent that uses the key, when one does (CDG-5.2).
     """
 
     key_id: str = Field(serialization_alias="keyId")
@@ -113,7 +113,7 @@ class AgentUsageAgent(_Metrics):
     agent_slug: Optional[str] = Field(
         default=None,
         serialization_alias="agentSlug",
-        description="The catalog agent using the key (CDG-5.2), when one does.",
+        description="The API Library agent using the key (CDG-5.2), when one does.",
     )
 
 

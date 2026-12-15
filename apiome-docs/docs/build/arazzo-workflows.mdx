@@ -2,10 +2,10 @@
 title: Arazzo workflows
 description: Read an Arazzo workflow's steps and paths, then run it against a target.
 sidebar_position: 1.35
-tags: [arazzo, workflows, catalog, projects]
+tags: [arazzo, workflows, api-library, projects]
 ---
 
-<Route path="/ade/dashboard/catalog/[id]?tab=workflows" />
+<Route path="/ade/dashboard/api-library/[id]?tab=workflows" />
 
 An [Arazzo](https://spec.openapis.org/arazzo/latest.html) document describes **workflows**:
 ordered steps, each calling an operation of an API (or another workflow), with the inputs the
@@ -16,7 +16,7 @@ and running workflows fit together is on [Arazzo in Apiome](./arazzo.mdx).
 
 ## Where the tab appears
 
-- **A catalog item imported from an Arazzo document.** **Open the item** from **Catalog** and
+- **A library item imported from an Arazzo document.** **Open the item** from **API Library** and
   **select the “Workflows” tab**, the last tab on the item's page. Its count is the number of
   workflows in the item's latest revision. The address is `?tab=workflows`, so you can send it to a
   teammate.
@@ -38,7 +38,7 @@ The tab reads nothing until you select it.
 
    | Status | Meaning |
    | --- | --- |
-   | **Resolved** | The import found the description — **from fileset** (in the same upload, archive or repository selection), **from catalog** (a spec you had already imported) or **from remote** (fetched from its URL) |
+   | **Resolved** | The import found the description — **from fileset** (in the same upload, archive or repository selection), **from API Library** (a spec you had already imported) or **from remote** (fetched from its URL) |
    | **Missing** | No source was found. The reason code beside it — such as `not-in-fileset` or `resolution-disabled` — says why; hover it for the detail. See [Import an Arazzo workflow with its API files](../bring-in/import-a-spec.md#import-an-arazzo-workflow-with-its-api-files) |
    | **Not recorded** | The revision was imported before Apiome recorded where sources came from. Re-import it to find out |
 
@@ -75,8 +75,8 @@ workflow sits above the row — **select it** to show that workflow — and so d
 open its drawer:
 
 - **Operation** — for a resolved step, the operation it calls: method and route, summary,
-  description, `operationId`, the project or catalog item that holds it, its **Parameters** and its
-  **Responses**. **“Open project”** (or **“Open catalog item”**) at the bottom goes there. A step
+  description, `operationId`, the project or library item that holds it, its **Parameters** and its
+  **Responses**. **“Open project”** (or **“Open library item”**) at the bottom goes there. A step
   whose reference was not resolved says why instead, and shows the reference as written; a step
   that calls a workflow offers **“Show workflow”**.
 - **Step parameters**, **Request body**, **Success criteria**, **On success**, **On failure** and
@@ -114,7 +114,7 @@ targets up as described in [Check a live deployment](../ship/contract-testing-an
    ```
 
    Use `--catalog <item-uuid>` (with `--revision <version-uuid>` for an older revision) instead of
-   `--project` and `--version` for a catalog item. Pass each workflow input as `--input NAME=VALUE`
+   `--project` and `--version` for a library item. Pass each workflow input as `--input NAME=VALUE`
    — a JSON value keeps its type, so `count=3` is a number — or put them all in a JSON or YAML file
    with `--inputs ./inputs.yaml`. A missing input takes the `default` of the workflow's `inputs`
    schema; inputs the schema rejects stop the run before anything is sent.
@@ -170,7 +170,7 @@ verification evidence, one record per step, whatever its outcome.
 
 ## With the API or the CLI
 
-- `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` — the workflows of a catalog item's latest
+- `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` — the workflows of a library item's latest
   revision; add `/revisions/{version_id}` for another revision.
 - `GET /v1/workflows/{tenant_slug}/versions/{version_id}` — the workflows of any revision; add
   `/workflows/{workflow_id}` for one workflow, then `/steps` or `/steps/{step_id}` for its steps.
@@ -190,5 +190,5 @@ reference and [`apiome arazzo`](../reference/cli/arazzo.md) in the CLI reference
 ## Where next
 
 - [Import an Arazzo workflow with its API files](../bring-in/import-a-spec.md#import-an-arazzo-workflow-with-its-api-files)
-- [Catalog](../bring-in/catalog.mdx#an-items-page)
+- [API Library](../bring-in/api-library.mdx#an-items-page)
 - [Versions](./versions.mdx)

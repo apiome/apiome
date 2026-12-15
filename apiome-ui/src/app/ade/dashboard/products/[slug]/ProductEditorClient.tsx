@@ -487,7 +487,7 @@ function AddMemberForm({ product, onAdded }: { product: ApiProduct; onAdded: (pr
           </SelectContent>
         </Select>
       </FormField>
-      <FormField label={kind === 'mcp_server' ? 'MCP server' : kind === 'catalog_item' ? 'Catalog item' : 'Project'} required htmlFor="member-ref">
+      <FormField label={kind === 'mcp_server' ? 'MCP server' : kind === 'catalog_item' ? 'Library item' : 'Project'} required htmlFor="member-ref">
         <Input id="member-ref" className="mono" value={ref} placeholder="slug or id" onChange={(event) => setRef(event.target.value)} />
       </FormField>
       {kind === 'project_version' ? (
@@ -561,7 +561,7 @@ function DeleteSection({ product }: { product: ApiProduct }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete {product.name}?</DialogTitle>
-            <DialogDescription>Consumers lose this bundle; its members stay in the catalog.</DialogDescription>
+            <DialogDescription>Consumers lose this bundle; its members stay in the API Library.</DialogDescription>
           </DialogHeader>
           {error ? (
             <p className="apx-error" role="alert">

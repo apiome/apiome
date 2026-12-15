@@ -42,7 +42,7 @@ A Swagger 2.0 export (`--export-type swagger`) works too.
 Import the file like any other specification: in the [import wizard](./import-wizard.mdx), with
 `apiome import`, or through the REST API (see [Import a specification](./import-a-spec.md)). Apiome
 recognises the export by its extensions and picks the **AWS API Gateway** importer
-(`aws-apigateway`). The API lands in the [Catalog](./catalog.mdx). To make it a Project,
+(`aws-apigateway`). The API lands in the [API Library](./api-library.mdx). To make it a Project,
 [convert it to OpenAPI](./convert-to-openapi.md).
 
 A document with **no** AWS extensions is imported as plain OpenAPI, as before.
@@ -54,7 +54,7 @@ API, so the two files import as one API.
 ## What Apiome reads
 
 The paths, parameters, request and response bodies and schemas import exactly as they would from
-OpenAPI. On top of that, each extension maps to a part of the catalog item, labelled **declared**
+OpenAPI. On top of that, each extension maps to a part of the library item, labelled **declared**
 because the export states it:
 
 | Extension | Becomes |

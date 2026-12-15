@@ -22,7 +22,7 @@ function report(overrides: Partial<PreflightReport> = {}): PreflightReport {
     routing: {
       target: 'catalog',
       publishable: false,
-      reason: 'GraphQL imports are stored in the catalog unconverted.',
+      reason: 'GraphQL imports are stored in the API Library unconverted.',
     },
     paradigm: 'graphql',
     format: 'graphql',
@@ -125,8 +125,8 @@ describe('predictCatalogImport', () => {
     expect(prediction.ok).toBe(true);
     expect(prediction.formatLabel).toBe('GraphQL');
     expect(prediction.destination).toBe('catalog');
-    expect(prediction.destinationLabel).toMatch(/Catalog item/);
-    expect(prediction.reason).toMatch(/stored in the catalog/);
+    expect(prediction.destinationLabel).toMatch(/Library item/);
+    expect(prediction.reason).toMatch(/stored in the API Library/);
     expect(prediction.routesElsewhere).toBe(false);
     expect(prediction.identity).toEqual(IDENTITY);
     expect(prediction.counts).toEqual({ services: 1, operations: 4, types: 12, channels: 0 });

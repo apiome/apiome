@@ -5,13 +5,13 @@ description: URL Import reads a SOAP service from ?singleWsdl first, then ?wsdl.
 authors: [apiome]
 ---
 
-**URL Import** in the catalog import wizard now takes a SOAP service's `?wsdl` URL or its bare WCF
+**URL Import** in the API Library import wizard now takes a SOAP service's `?wsdl` URL or its bare WCF
 or ASMX endpoint. [How it works](/bring-in/wsdl-import#in-the-import-wizard).
 
 {/* truncate */}
 
 - **`?singleWsdl` first.** The wizard asks for the whole description, every import inlined, and
-  falls back to `?wsdl` when the service does not offer it. The catalog item records the URL that
+  falls back to `?wsdl` when the service does not offer it. The library item records the URL that
   answered.
 - **Same rules as the CLI.** The URLs are tried in the order `apiome import wsdl --discover` tries
   them. A `.wsdl` URL is fetched as entered.

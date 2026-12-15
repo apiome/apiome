@@ -97,7 +97,7 @@ class _DbLike(Protocol):
 
 
 class ScopedPage(NamedTuple):
-    """One bounded slice of a version's catalog.
+    """One bounded slice of a version's API Library.
 
     Attributes:
         items: The hydrated rows, in the module's stable order.

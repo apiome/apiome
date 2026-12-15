@@ -506,7 +506,7 @@ def _read(files: Mapping[str, str], root: str, *, source_label: Optional[str]) -
     if not any(declaration.get("exported") for declaration in declarations):
         raise TsParseError(
             f"The TypeScript module exports no interface, type alias or enum{where}, so there is "
-            "no schema to import. Export the types the catalog should hold.",
+            "no schema to import. Export the types the API Library should hold.",
             code="INPUT_SEMANTIC_INVALID",
         )
     _raise_for_unresolved(declarations, imports, where=where)

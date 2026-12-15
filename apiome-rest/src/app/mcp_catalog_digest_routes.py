@@ -107,7 +107,7 @@ def get_mcp_digest_config(
     tenant_slug: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpDigestConfigResponse:
-    """Read the calling tenant's scheduled catalog digest configuration (MCAT-19.5).
+    """Read the calling tenant's scheduled MCP library digest configuration (MCAT-19.5).
 
     Returns the default disabled configuration when the tenant has never opted in (never a 404).
 
@@ -163,10 +163,10 @@ def preview_mcp_digest(
 ) -> Dict[str, Any]:
     """Compile and return the tenant's digest for the current window without sending it (MCAT-19.5).
 
-    A dry run over real catalog data: the window ends now and spans one effective cadence back (the
+    A dry run over real MCP library data: the window ends now and spans one effective cadence back (the
     per-tenant override, or the global default). Nothing is delivered and the anchor is not advanced,
     so an operator can preview exactly what the next scheduled digest would contain. Respects tenant
-    scoping — only the caller's own catalog is read.
+    scoping — only the caller's own MCP library is read.
 
     Args:
         tenant_slug: The tenant URL slug (validated by the auth dependency; also used as the digest's

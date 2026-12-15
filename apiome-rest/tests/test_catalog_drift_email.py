@@ -38,7 +38,7 @@ def _payload(item_id: str = "item-a", name: str = "Orders", severity: str = "bre
             {"severity": "safe", "key": "Query.orders", "ruleId": "r2", "rationale": None},
         ],
         "summary": f"{name} drifted: 1 {severity} change.",
-        "link": f"/ade/dashboard/catalog/{item_id}?tab=versions&drift=e-{item_id}",
+        "link": f"/ade/dashboard/api-library/{item_id}?tab=versions&drift=e-{item_id}",
         **extra,
     }
 
@@ -54,7 +54,7 @@ def test_the_event_email_says_what_drifted_and_links_to_it():
     assert "Changes: 1 breaking, 2 safe" in message.text
     assert "- [breaking] Order.total: Removing a field breaks <clients>" in message.text
     assert "- [safe] Query.orders\n" in message.text
-    link = "https://app.apiome.example/ade/dashboard/catalog/item-a?tab=versions&drift=e-item-a"
+    link = "https://app.apiome.example/ade/dashboard/api-library/item-a?tab=versions&drift=e-item-a"
     assert message.text.endswith(f"See what changed: {link}")
     assert "&lt;clients&gt;" in message.html and "<clients>" not in message.html
     assert f'href="{link.replace("&", "&amp;")}"' in message.html
@@ -63,19 +63,19 @@ def test_the_event_email_says_what_drifted_and_links_to_it():
 def test_an_event_without_findings_or_name_still_reads():
     bare = {**_payload(), "artifact": {"id": "x"}, "topFindings": [], "counts": {}}
     message = email.event_message(bare, base_url=_BASE)
-    assert message.subject == "[Apiome] Breaking drift in A catalog item"
+    assert message.subject == "[Apiome] Breaking drift in A library item"
     assert "Top findings" not in message.text and "Changes: no graded changes" in message.text
 
 
 def test_the_digest_email_lists_each_drift():
     message = email.digest_message([_payload("a", "Orders"), _payload("b", "Billing", "safe")], base_url=_BASE)
-    assert message.subject == "[Apiome] Daily drift digest: 2 catalog drifts"
+    assert message.subject == "[Apiome] Daily drift digest: 2 API Library drifts"
     assert "- Orders drifted: 1 breaking change. (1.0.0 → 2026-10-28T12:00Z) https://app.apiome.example/" in (
         message.text
     )
     assert "Billing drifted: 1 safe change." in message.text
     assert message.html.count("<li>") == 2
-    assert email.digest_message([_payload()], base_url=_BASE).subject.endswith("1 catalog drift")
+    assert email.digest_message([_payload()], base_url=_BASE).subject.endswith("1 API Library drift")
 
 
 def test_links_use_the_public_ui_address_by_default(monkeypatch):
@@ -164,7 +164,7 @@ def test_a_digest_is_one_email_per_recipient_with_only_their_items(owners):
     assert "Orders" in by_to["one@team.example"]["text"] and "Billing" in by_to["one@team.example"]["text"]
     assert "Orders" not in by_to["two@team.example"]["text"] and "Billing" in by_to["two@team.example"]["text"]
     assert all("Unowned" not in m["text"] for m in outbox.sent)
-    assert by_to["one@team.example"]["subject"].endswith("2 catalog drifts")
+    assert by_to["one@team.example"]["subject"].endswith("2 API Library drifts")
 
 
 def test_without_a_mailer_nothing_is_looked_up_or_sent(owners, monkeypatch):

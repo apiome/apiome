@@ -63,7 +63,7 @@ const ALL = '__all__';
 function itemHref(target: { projectId: string; kind: string }): string {
   return target.kind === 'project'
     ? `/ade/dashboard/projects/${encodeURIComponent(target.projectId)}`
-    : `/ade/dashboard/catalog/${encodeURIComponent(target.projectId)}`;
+    : `/ade/dashboard/api-library/${encodeURIComponent(target.projectId)}`;
 }
 
 /**
@@ -106,7 +106,7 @@ export default function ShadowApisClient({ initialConnector }: { initialConnecto
         return;
       }
       const run = result.body as { status?: string; errorMessage?: string | null } | undefined;
-      if (run?.status === 'succeeded') toast.success(`${item.name ?? 'The API'} was imported into the catalog.`);
+      if (run?.status === 'succeeded') toast.success(`${item.name ?? 'The API'} was imported into the API Library.`);
       else toast.error(run?.errorMessage ?? 'The import ran but did not succeed. Open the runs of the API source for details.');
     },
     [act]
@@ -129,7 +129,7 @@ export default function ShadowApisClient({ initialConnector }: { initialConnecto
       <PageHeader
         breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Shadow APIs' }]}
         title="Shadow APIs"
-        description="What your connected gateways serve that the catalog does not describe."
+        description="What your connected gateways serve that the API Library does not describe."
         actions={
           <Button variant="ghost" size="sm" onClick={() => void refresh()} data-testid="shadow-refresh">
             <RefreshCw aria-hidden />
@@ -221,7 +221,7 @@ export default function ShadowApisClient({ initialConnector }: { initialConnecto
             <p className="shd-empty__title">Connect a gateway to see what it serves</p>
             <p className="shd-empty__body">
               Register an API source for Kong, AWS API Gateway or Azure API Management, then sync it. Its APIs
-              are compared with the catalog here.
+              are compared with the API Library here.
             </p>
           </div>
         ) : null}
@@ -339,7 +339,7 @@ function ItemTable({
               ) : null}
               {section === 'drift' ? (
                 <td className="shd-mono">
-                  {item.deployedRevision ?? '—'} → catalog {item.catalogRevision ?? item.catalogVersionLabel ?? '—'}
+                  {item.deployedRevision ?? '—'} → API Library {item.catalogRevision ?? item.catalogVersionLabel ?? '—'}
                 </td>
               ) : null}
               {section === 'ignored' ? <td>{item.ignored?.reason ?? '—'}</td> : null}
@@ -424,7 +424,7 @@ function UndeployedTable({ rows }: { rows: ShadowUndeployed[] }) {
                   {entry.name ?? entry.projectId}
                 </Link>
                 <span className="hive-meta">
-                  {entry.kind === 'project' ? 'Project' : 'Catalog item'}
+                  {entry.kind === 'project' ? 'Project' : 'Library item'}
                   {entry.versionLabel ? ` · ${entry.versionLabel}` : ''}
                 </span>
               </td>
@@ -458,7 +458,7 @@ function IgnoreDialog({
 
   const submit = async () => {
     if (!reason.trim()) {
-      setProblem('Say why this API is not in the catalog.');
+      setProblem('Say why this API is not in the API Library.');
       return;
     }
     setSaving(true);
@@ -533,13 +533,13 @@ function LinkDialog({
     <Dialog open={item !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent data-testid="shadow-link-dialog">
         <DialogHeader>
-          <DialogTitle>Link {item?.name ?? 'this API'} to a catalog item</DialogTitle>
+          <DialogTitle>Link {item?.name ?? 'this API'} to a library item</DialogTitle>
           <DialogDescription>
             Served at {item ? servedAt(item) : ''}. Choose the item it really is; the suggestion is only a guess.
           </DialogDescription>
         </DialogHeader>
         <fieldset className="shd-candidates">
-          <legend className="sr-only">Catalog item</legend>
+          <legend className="sr-only">Library item</legend>
           {candidates.map((candidate) => (
             <label key={candidate.target.projectId} className="shd-candidate">
               <input

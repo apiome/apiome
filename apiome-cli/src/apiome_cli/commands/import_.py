@@ -519,7 +519,7 @@ def import_preflight(
         None,
         "--target",
         help=(
-            "Destination a commit would request: catalog, types, or project. "
+            "Destination a commit would request: catalog (the API Library), types, or project. "
             "Consulted only for JSON Schema, exactly as on the import job."
         ),
     ),
@@ -1135,7 +1135,7 @@ def _run_arazzo_import(
     An archive or a directory is a *fileset*: the workflow plus the description files its
     ``sourceDescriptions`` name. It goes through the registry's Arazzo adapter (the same
     async job as ``apiome import <format>``), which resolves each source from the fileset,
-    then the catalog, then — when the import opts in — a guarded remote fetch, and the
+    then the API Library, then — when the import opts in — a guarded remote fetch, and the
     summary lists every source it could not resolve (COA-1.2). A single document still has
     no ``/v1`` import route.
 
@@ -2528,7 +2528,7 @@ def import_agents_manifest(
     Exactly one of INPUT, ``--file``, ``--url`` or ``--discover`` names the document. With
     ``--discover`` the site's well-known manifest paths are tried in order and the first one that
     serves a manifest is imported through the registered ``agents-manifest`` adapter (MFI-18.3).
-    The catalog item lists the A2A, ACP and MCP descriptors the manifest points at as discovery
+    The library item lists the A2A, ACP and MCP descriptors the manifest points at as discovery
     seeds; import each with ``apiome import a2a --discover`` / ``apiome import acp --discover``.
     """
     if discover is not None:

@@ -277,7 +277,7 @@ class ExportJobItemRef(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    artifact: str = Field(description="The artifact (catalog item or project) id to export.")
+    artifact: str = Field(description="The artifact (library item or project) id to export.")
     version: Optional[str] = Field(
         default=None,
         description="Revision UUID or version label; null exports the artifact's latest revision.",

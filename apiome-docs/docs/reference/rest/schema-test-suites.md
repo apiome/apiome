@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-test-suites` · 11 operations
 
@@ -17,7 +17,7 @@ Tag: `schema-test-suites` · 11 operations
 
 **List saved schema test suites**
 
-Suites for the authenticated tenant, newest first, each carrying its newest run summary — including the ``regression`` flag the version and catalog detail surfaces badge on. ``ref`` narrows to the suites attached to one artifact (``{kind}/{artifact}`` — a version or type segment is tolerated and ignored).
+Suites for the authenticated tenant, newest first, each carrying its newest run summary — including the ``regression`` flag the version and API Library detail surfaces badge on. ``ref`` narrows to the suites attached to one artifact (``{kind}/{artifact}`` — a version or type segment is tolerated and ignored).
 
 At most ``limit`` suites (1,000 at most). The `X-Has-More` response header says whether another page exists, and `X-Next-Cursor` carries the `cursor` that reads it.
 

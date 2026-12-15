@@ -1,6 +1,6 @@
 """AGX-2.1 acceptance over streamable HTTP (#4533).
 
-The real HTTP app (:func:`apiome_mcp.http_app.build_http_app`) — a stand-in catalog at ``/mcp`` and
+The real HTTP app (:func:`apiome_mcp.http_app.build_http_app`) — a stand-in API Library at ``/mcp`` and
 the real agent runtime (:func:`apiome_mcp.agent_server.build_agent_server`) at ``/agent/mcp`` — is
 served by Uvicorn. A FastMCP client presents an agent key over ``Authorization: Bearer``. The agent
 key resolves through a stub (the resolver itself is AGX-3.1's, tested there); the toolset, its
@@ -99,7 +99,7 @@ def _agent_app() -> FastMCP:
 
 
 def _catalog_app() -> FastMCP:
-    catalog = FastMCP("Catalog stand-in")
+    catalog = FastMCP("API Library stand-in")
 
     @catalog.tool(name="spec.list")
     def spec_list() -> list[str]:
@@ -114,7 +114,7 @@ def _catalog_app() -> FastMCP:
 
 @pytest.fixture(scope="module")
 def base_url() -> Generator[str, None, None]:
-    """Serve catalog + agent runtime on a free port for this module; yield the server root."""
+    """Serve API Library + agent runtime on a free port for this module; yield the server root."""
     with serve_http_app(build_http_app(_catalog_app(), _agent_app())) as url:
         yield url
 

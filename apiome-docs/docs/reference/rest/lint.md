@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `lint` · 18 operations
 
@@ -21,7 +21,7 @@ Import a Spectral ruleset (GOV-1.5, #4431).
 
 Accepts a `.spectral.yaml` document (`content` — a paste or an uploaded file's text) or a
 `url` to fetch one from, and translates it into Apiome governance state: `extends:
-spectral:oas` resolves onto the built-in rule catalog (GOV-1.2), custom rule definitions are
+spectral:oas` resolves onto the built-in rule list (GOV-1.2), custom rule definitions are
 translated into the custom-rule DSL (GOV-1.3), and everything the subset cannot express is
 listed in `entries` with a machine-readable `reason`. Lossy-but-successful translations
 carry `notes`, so coverage is transparent rather than silently partial.
@@ -216,7 +216,7 @@ List every registered built-in lint rule (GOV-1.2, #4428).
 Returns the full rule-catalog registry: each rule's stable id (the exact string lint
 findings carry in their ``rule`` field), its pack, category, default severity, one-line
 rationale, and a docs anchor into the rule reference page. Sorted by rule id, so the
-payload is deterministic. The catalog is the same for every tenant — style guides
+payload is deterministic. The API Library is the same for every tenant — style guides
 (GOV-1.1/GOV-1.4) layer per-tenant enable/disable and severity overrides on top of it.
 
 Every rule also publishes the OWASP API Security Top 10 categories it cites (``owasp``)
@@ -259,7 +259,7 @@ the rule id, its `@role` the severity, its text the message, and its `@context` 
 
 Assertions about *shape* — a child or attribute must (or must not) be declared, a value must
 come from a fixed set — are imported as evaluable rules scored against the canonical model,
-so an imported Peppol-shaped profile re-scores any XSD- or UBL-derived catalog item.
+so an imported Peppol-shaped profile re-scores any XSD- or UBL-derived library item.
 Assertions that need a document in hand (arithmetic, computed variables, string lengths, an
 instance-selecting context predicate) are imported as **declared-but-unevaluable** rules
 carrying a machine-readable `reason` — they are never dropped, and `entries` says exactly
@@ -689,7 +689,7 @@ Response envelope for GET …/lint/axes (CLX-1.2, #4849).
 
 ### `LintEvidenceResponse` {#schema-lintevidenceresponse}
 
-All lint evidence for one catalog revision or MCP endpoint version (CLX-1.1, #4848).
+All lint evidence for one API Library revision or MCP endpoint version (CLX-1.1, #4848).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -831,7 +831,7 @@ Server-computed quality score + itemized findings for one project version (#3609
 
 ### `LintRuleCatalogResponse` {#schema-lintrulecatalogresponse}
 
-The full built-in lint-rule catalog (GOV-1.2, #4428), sorted by rule id.
+The full built-in lint-rule list (GOV-1.2, #4428), sorted by rule id.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

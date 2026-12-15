@@ -2,10 +2,10 @@
 
 One process, one port, two MCP apps that never share a ``tools/list`` (``docs/AGX_COORDINATION.md``):
 
-* ``/mcp`` — the catalog server (:data:`apiome_mcp.server.mcp`), plus ``GET /health``;
+* ``/mcp`` — the API Library server (:data:`apiome_mcp.server.mcp`), plus ``GET /health``;
 * ``/agent/mcp`` — the AGX-2.1 agent runtime (:func:`apiome_mcp.agent_server.build_agent_server`).
 
-Each app keeps its own lifespan (pool, and for the catalog the AGX-3.3 usage sweep); this module only
+Each app keeps its own lifespan (pool, and for the API Library the AGX-3.3 usage sweep); this module only
 mounts them side by side and runs both lifespans.
 
 The agent app alone carries the AAU-4.1 protocol-version gate
@@ -31,11 +31,11 @@ MCP_PATH = "/mcp"
 
 
 def build_http_app(catalog: FastMCP, agent: FastMCP | None) -> Starlette:
-    """Mount the catalog app at ``/`` and, when given, the agent app at ``/agent``.
+    """Mount the API Library app at ``/`` and, when given, the agent app at ``/agent``.
 
     Args:
-        catalog: The catalog FastMCP server.
-        agent: The agent runtime, or ``None`` to serve the catalog only.
+        catalog: The API Library FastMCP server.
+        agent: The agent runtime, or ``None`` to serve the API Library only.
 
     Returns:
         The ASGI app to run with Uvicorn (``lifespan="on"``).

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `tenant-repositories` · 32 operations
 
@@ -867,16 +867,16 @@ Operation id: `export_tenant_repository_audit_v1_tenants__tenant_slug__repositor
 
 ## `GET /v1/tenants/{tenant_slug}/repository-files` {#list-tenant-repository-spec-catalog-v1-tenants-tenant-slug-repository-files-get}
 
-**List Tenant Repository Spec Catalog**
+**List Tenant Repository Spec List**
 
-Tenant-wide catalog of every discovered spec across all repositories (REPO-6.4).
+Tenant-wide list of every discovered spec across all repositories (REPO-6.4).
 
 The per-repository Files listing answers "what is in this repo"; this answers "where does
 this spec live" across the whole tenant. Search, filtering, ordering and pagination are all
 evaluated in SQL so the response carries only the requested page.
 
 Pages by ``cursor``: pass the previous page's ``next_cursor`` (with the same ``sort``) until
-``has_more`` is false. ``catalog_total`` and ``match_count`` scan the whole catalog, so they
+``has_more`` is false. ``catalog_total`` and ``match_count`` scan the whole API Library, so they
 are returned only when ``include_total`` is set.
 
 Args:
@@ -894,12 +894,12 @@ Args:
     limit: Page size (1..200).
     cursor: Where the page starts (``next_cursor`` of the previous page, read with the
         same ``sort``).
-    include_total: Also count the catalog and the matches.
+    include_total: Also count the API Library and the matches.
     offset: Rows to skip (deprecated).
     include_facets: Whether to compute filter options.
 
 Returns:
-    One page of catalog rows, whether another follows, and the total and matched counts
+    One page of API Library rows, whether another follows, and the total and matched counts
     when asked for.
 
 Raises:
@@ -917,7 +917,7 @@ Operation id: `list_tenant_repository_spec_catalog_v1_tenants__tenant_slug__repo
 | `format` | query | string or null | no | Format family key, or `all`. |
 | `repository_id` | query | string (uuid) or null | no | Connected repository identifier. |
 | `project_id` | query | string (uuid) or null | no | Project identifier that scopes the request. |
-| `status` | query | string or null | no | Catalog status key, or `all`. |
+| `status` | query | string or null | no | Spec status key, or `all`. |
 | `importable_only` | query | boolean | no | Restrict to files classified as an importable spec type. |
 | `all_branches` | query | boolean | no | List every tracked branch. Off by default so each spec appears once, on its repository's default branch. |
 | `sort` | query | string or null | no | `repository` (default), `path`, `format`, `status`, `recent`. |
@@ -933,7 +933,7 @@ Operation id: `list_tenant_repository_spec_catalog_v1_tenants__tenant_slug__repo
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list tenant repository spec catalog. | `application/json` [`SpecCatalogResponse`](#schema-speccatalogresponse) |
+| 200 | Successful response for list tenant repository spec list. | `application/json` [`SpecCatalogResponse`](#schema-speccatalogresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/repository-imports/{import_id}/spec` {#read-repository-import-spec-v1-tenants-tenant-slug-repository-imports-import-id-spec-get}
@@ -1709,12 +1709,12 @@ Webhook subscription + recent deliveries for one repository (REPO-4.3, #2781).
 
 ### `SpecCatalogResponse` {#schema-speccatalogresponse}
 
-A server-paginated page of the tenant-wide discovered-specs catalog.
+A server-paginated page of the tenant-wide discovered-specs list.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `success` | boolean | no | Success. |
-| `catalog_total` | integer or null | no | Specs in the catalog before any search or filter is applied. Present only when the request set `include_total`. |
+| `catalog_total` | integer or null | no | Specs in the API Library before any search or filter is applied. Present only when the request set `include_total`. |
 | `match_count` | integer or null | no | Specs matching the current search and filters. Present only when the request set `include_total`. |
 | `limit` | integer | yes | Limit. |
 | `offset` | integer | yes | The offset used (deprecated; `0` when paging by cursor). |

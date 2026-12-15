@@ -1,6 +1,6 @@
 ---
 title: "Import a Smithy model"
-description: "Catalog a Smithy model: one file, a JSON AST, or a multi-file set."
+description: "Import a Smithy model: one file, a JSON AST, or a multi-file set."
 sidebar_position: 41
 tags: [import, smithy, json-ast, multi-file, rpc]
 ---
@@ -14,34 +14,34 @@ Smithy is a **beta** format: it works, but its round-trip fidelity is not tested
 <!-- format-maturity:beta:end -->
 
 The **Smithy** importer (`smithy`) reads a [Smithy](https://smithy.io/2.0/) model into the
-[Catalog](./catalog.mdx). Structures, unions, enums, lists and maps become types, and each service's
+[API Library](./api-library.mdx). Structures, unions, enums, lists and maps become types, and each service's
 operations become operations. You can then search, version, diff and convert it like any other
-catalog item.
+library item.
 
 ## When to use it
 
 Use the Smithy importer for a Smithy 2.0 model: `.smithy` IDL files or the equivalent JSON AST, one
 file or a model split across many. On a server with the Smithy CLI, Apiome assembles, validates and
-compares the model with Smithy's own tools, so what you see in the catalog matches your Smithy
+compares the model with Smithy's own tools, so what you see in the API Library matches your Smithy
 build.
 
 ## At a glance
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** a `.smithy` file or a JSON AST | **Import to catalog** → **Smithy**, or `apiome import smithy` | [Import it](#import-it) |
+| **Import** a `.smithy` file or a JSON AST | **Import to API Library** → **Smithy**, or `apiome import smithy` | [Import it](#import-it) |
 | **Import** a model split across files | Upload a `.zip`, `.tar.gz` or `.tar`, or `apiome import smithy ./folder/` | [Multi-file models](#multi-file-models) |
-| **See** what the model became: shapes, traits, resources, errors | The catalog item | [What the catalog item holds](#what-the-catalog-item-holds) |
+| **See** what the model became: shapes, traits, resources, errors | The library item | [What the library item holds](#what-the-library-item-holds) |
 | **Lint** it with Smithy validation and `smithy-linters` | Automatic on every import; events show in lint | [Lint: Smithy validation and smithy-linters](#lint-smithy-validation-and-smithy-linters) |
-| **Compare** two versions with `smithy diff` | Tick two versions on the catalog item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
+| **Compare** two versions with `smithy diff` | Tick two versions on the library item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
 | **Fix** a refused model | The error code the import returns | [When the import refuses a model](#when-the-import-refuses-a-model) |
-| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the catalog item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
-| **Export** back to Smithy | **Export** on the catalog item | [Smithy from any source](../ship/export-a-spec.md#smithy-from-any-source) |
+| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the library item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
+| **Export** back to Smithy | **Export** on the library item | [Smithy from any source](../ship/export-a-spec.md#smithy-from-any-source) |
 
 ## Import it
 
-Import the model like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **Smithy**), over the REST API (see
+Import the model like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **Smithy**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or [from the CLI](#from-the-cli).
 
 You can bring the model in three ways:
@@ -52,11 +52,11 @@ You can bring the model in three ways:
 | One JSON AST file (`.json`) | Read as is. A JSON AST already holds every shape by its absolute id. |
 | Several model files (a `.zip`, `.tar.gz` or `.tar`) | Assembled by the **Smithy CLI** into one JSON AST, then read. |
 
-## What the catalog item holds
+## What the library item holds
 
 A model read from its JSON AST (with the Smithy CLI, or uploaded as a JSON AST) keeps its traits:
 
-| Smithy | Catalog item |
+| Smithy | Library item |
 | --- | --- |
 | `@http(method: "GET", uri: "/cities/{cityId}", code: 200)` | The operation's method and path, and the binding **Convert to OpenAPI** uses; the code in `smithy_http_code` |
 | `@httpLabel`, `@httpQuery("pageSize")`, `@httpHeader("X-Request-Id")` on an input member | A path, query or header parameter, named as the request names it |
@@ -73,7 +73,7 @@ A model read from its JSON AST (with the Smithy CLI, or uploaded as a JSON AST) 
 
 Each shape of the JSON AST is also hashed on its own: `smithy_shape_hashes` maps every absolute
 shape id (`example.weather#City`) to a SHA-256 of that shape, so a tool can see which shapes
-changed between two imports. The hashes do not decide whether a new catalog version is created.
+changed between two imports. The hashes do not decide whether a new API Library version is created.
 
 The built-in Smithy reader, used for a single `.smithy` file when the server has no Smithy CLI,
 reads shape names, members and their trait names only, none of the above.
@@ -102,14 +102,14 @@ combined model and assembles it into one JSON AST:
   dependencies.
 - **Namespaces stay apart.** Shapes in the model's main namespace (the namespace of its first
   service) keep their plain names. A shape from another namespace keeps its absolute id, such as
-  `example.common#Money`, and its catalog type is keyed under that namespace.
+  `example.common#Money`, and its API Library type is keyed under that namespace.
 - **Resources bring their operations.** A service's operations include the ones bound to its
   resources (`read`, `create`, `list`, `operations` and so on).
 - **Simple shapes resolve.** A member that targets `CityId` (a `string` shape) is typed `String`.
 - **Unknown traits are kept.** Traits from packages the server does not bundle, such as
   `aws.protocols#restJson1`, do not fail the import.
 
-The catalog item records the model's identity:
+The library item records the model's identity:
 
 | Field | What it holds |
 | --- | --- |
@@ -156,13 +156,13 @@ smithy.linter  smithy:model.smithy:13:1  MissingPaginatedTrait: The verb of this
 | [`smithy.validation-note`](../build/lint-rules.md#smithy-validation-note) | info | `NOTE` events. |
 
 Suppressions in the model (`@suppress`, `metadata suppressions`) are honored. The events are listed
-on the catalog item (`smithy_validation_events`, up to 50, with `smithy_validation_event_count`).
+on the library item (`smithy_validation_events`, up to 50, with `smithy_validation_event_count`).
 Without the Smithy CLI the model imports the same way, with no Smithy lint findings. The linters
 ship with the server, so validation never fetches anything from the network.
 
 ## Breaking changes between versions
 
-When you compare two versions of a Smithy catalog item, Apiome runs Smithy's own compatibility
+When you compare two versions of a Smithy library item, Apiome runs Smithy's own compatibility
 checker, `smithy diff`, over the two models. It maps each finding's Smithy severity onto Apiome's:
 
 | Smithy severity | Apiome severity | Typical findings |
@@ -213,4 +213,4 @@ to choose the file kept as the item's source text; otherwise the server picks on
 
 - [Import a specification](./import-a-spec.md): the import paths every format shares
 - [Supported formats](./supported-formats.md): Smithy's coverage and export support
-- [Convert to OpenAPI](./convert-to-openapi.md): turn a Smithy catalog item into an OpenAPI project
+- [Convert to OpenAPI](./convert-to-openapi.md): turn a Smithy library item into an OpenAPI project

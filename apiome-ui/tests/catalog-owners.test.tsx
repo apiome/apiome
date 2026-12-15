@@ -35,7 +35,7 @@ jest.mock('@lib/auth/session-client', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
   useSearchParams: () => searchParams,
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
 }));
 
 jest.mock('@/app/components/providers/DialogProvider', () => ({
@@ -65,7 +65,7 @@ jest.mock('@/app/ade/dashboard/primitives/PrimitiveImportDialog', () => ({
   default: () => null,
 }));
 
-import CatalogClient from '../src/app/ade/dashboard/catalog/CatalogClient';
+import CatalogClient from '../src/app/ade/dashboard/api-library/CatalogClient';
 import { writeA11yFixture } from './helpers/a11y-fixture-dump';
 
 const PAYMENTS = { id: 't-1', slug: 'payments', name: 'Payments' };

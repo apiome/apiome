@@ -22,7 +22,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 - Repository: specs that reference schemas on external hosts are now governed by a per-tenant policy — `block` (the default; nothing is fetched and the file is flagged with exactly which references are missing), `inline` (permitted references are fetched once and snapshotted into the scanned spec), or `proxy-fetch` (the same, restricted to an allowlist of hostnames, wildcards like `*.acme.com` included). Every fetch is recorded in the audit trail
 - Repository: registered repositories now accept signed webhook deliveries, so a push to a branch you import from makes the repository due for a refresh immediately instead of at the end of its polling interval. Pull-request events can additionally index the PR's head branch so you can inspect the specs a review touches before it merges. Each repository gets its own signing secret, and the delivery history — including anything that failed to verify — is visible per repository
 - Repository: a repository's webhook signing secret can now be rotated without a break in service — the new secret is installed at the provider, the old one keeps working for a grace window (24 hours by default) so deliveries already in flight still arrive, and it then expires on its own. If the provider could not be updated, the repository says so, and how long is left before deliveries start failing
-- Repository: a new **Spec catalog** (Repositories → Spec catalog) lists every discovered spec across *all* your repositories in one searchable table. Search by path, format, repository or project; filter by format, repository, project, or status (needs attention / imported / mapped / discovered); sort by any of them. Each row links straight to that spec's detail view on its own repository, and the whole view lives in the URL, so a filtered catalog is a link you can paste to a colleague. Paging is server-side and stays fast on workspaces with tens of thousands of files
+- Repository: a new **Spec list** (Repositories → Spec list) lists every discovered spec across *all* your repositories in one searchable table. Search by path, format, repository or project; filter by format, repository, project, or status (needs attention / imported / mapped / discovered); sort by any of them. Each row links straight to that spec's detail view on its own repository, and the whole view lives in the URL, so a filtered API Library is a link you can paste to a colleague. Paging is server-side and stays fast on workspaces with tens of thousands of files
 - Repository: every repository now carries a **health badge** — healthy, warnings or error — on the repositories list and on the repository detail header. It rolls up how many scans succeeded over the last 30 days, how many discovered specs failed to parse, and whether the linked account's access token is still good. Hover it and the tooltip leads with the most recent thing that went wrong, so you can see *what changed* without opening the repository. A credential problem never shows as healthy, however clean everything else is
 - Repository: your webhook channels are now told when a repository needs attention — when auto-refresh pauses itself after repeated failures, when a sync introduces a breaking change, and when a repository has been failing for a while but has not paused yet. Each repository can opt out of each of those individually, and any one of them is sent at most once an hour per repository, so a repository stuck in a failure loop cannot flood the channel. A channel pointed at a Slack incoming webhook receives a proper Slack message rather than raw JSON
 - Repository: repository polling now has a per-tenant hourly ceiling (60 by default, 600 on the elevated plan), so one busy workspace can no longer crowd everyone else out of the refresh scheduler. Repositories over the ceiling are simply picked up on a later pass — they are never marked as failed, never backed off, and never paused — and manual "Refresh Now" is never limited
@@ -139,7 +139,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   `category` working exactly as before — the classic property dialogs are unaffected
   and keep working until private-suite's DWX-8.3 retires their callers. Asking any one
   of the five switches the response to the paged envelope. The two shapes list the
-  same catalog: the same visibility scope (`is_system` ∪ the caller's own rows) and
+  same API Library: the same visibility scope (`is_system` ∪ the caller's own rows) and
   the same `(namespace, name)` deduplication, so a primitive is never reachable
   through one and not the other.
 
@@ -257,7 +257,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 
   Five decisions are load-bearing:
 
-  - **A reference is a `$ref` anywhere in a payload.** The catalog stores an
+  - **A reference is a `$ref` anywhere in a payload.** The API Library stores an
     operation's schemas as a `class_id` column, an inline schema or a legacy `data`
     blob, and a class's own references as `$ref`, `items.$ref`,
     `allOf`/`anyOf`/`oneOf`, or any of those nested inside another. Enumerating the
@@ -274,7 +274,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
     edges, so the walk runs once per class and is memoized — walking per operation
     would be the client-side derivation moved to the server and multiplied by the
     operation count. Breadth-first makes `via` the *shortest* parent chain, and
-    ties break on class name, so "nested via X" is a property of the catalog rather
+    ties break on class name, so "nested via X" is a property of the API Library rather
     than of row order. Cycles terminate by construction: the visited set includes
     the root, so a self-referencing class and a mutual pair are each walked once
     and the root is never nested under itself. Depth is capped at 6 hops
@@ -305,7 +305,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   both members it connects. Unresolvable path or class ids come back in
   `missing_ids` rather than being silently absent, and the two id selectors share
   the DUW-1.2 cap of 200 per request. Verified against a seeded 218-path /
-  250-class catalog under `pg_virtualenv`: the mockup's
+  250-class API Library under `pg_virtualenv`: the mockup's
   Customer/Address/ContactMethod × 4 operations reproduced edge for edge including
   `nested via parent` and the status bar's six path↔class pairs, a self-referencing
   class and a mutual pair terminating on stored rows, seven statements whatever the
@@ -321,7 +321,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   `customers/ 3·4`, `billing/ 5·9`, `shared/ 8` — and each lens badges the same
   folder with a different number (`3 classes` in the schemas lens, `4 ops` in the
   paths lens). Deriving any of that in the browser would mean fetching the whole
-  catalog first, which is the read DUW-1.2 exists to eliminate.
+  API Library first, which is the read DUW-1.2 exists to eliminate.
   `GET /v1/workspace/{tenant}/version/{version_id}/summary` answers it in one
   round trip: every folder with `class_count`, `path_count`, `op_count` and
   `enum_count`, plus shallow member lists — class rows (id, name, kind, version
@@ -344,14 +344,14 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   consulting the envelope.
 
   The cost is four statements whatever the version holds: a window function
-  carries each domain's totals onto its own member rows, so a 40-folder catalog
-  costs what a one-folder catalog does. A per-domain count query would be exactly
+  carries each domain's totals onto its own member rows, so a 40-folder API Library
+  costs what a one-folder API Library does. A per-domain count query would be exactly
   the N+1 this endpoint exists to prevent, and would pass every functional test.
   The `shared/` bucket is joined with `IS NOT DISTINCT FROM`, because `NULL =
-  NULL` would silently drop the largest folder in most catalogs, and empty
+  NULL` would silently drop the largest folder in most API Libraries, and empty
   folders are listed with zeroes so a newly created one cannot look like a failed
   write. Reads commit, matching the scoped reads: psycopg2 opens a transaction
-  for a bare SELECT too. Verified against a seeded 218-path / 250-class catalog
+  for a bare SELECT too. Verified against a seeded 218-path / 250-class API Library
   under `pg_virtualenv` — every badge checked against its own `SELECT COUNT(*)`,
   the mockup's numbers reproduced, and p95 ≈ 3.5 ms against the ticket's 300 ms
   budget. No migration: V242's `domain_id` indexes and the existing `version_id`
@@ -364,10 +364,10 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 - **Selection-scoped class and path reads (DUW-1.2, private-suite#2569)** — The
   only way to read a version's classes with their properties and tags was
   `GET /v1/classes/{tenant}/version/{version_id}/with-properties-tags`, three
-  queries with no LIMIT that return the whole catalog. Twelve designer call
+  queries with no LIMIT that return the whole API Library. Twelve designer call
   sites use it, `/editor` fires it twice on mount and again after every
   single-class edit, and that is the direct cause of the browser choking on a
-  large catalog. `/v1/workspace/{tenant}/version/{version_id}/classes` and
+  large API Library. `/v1/workspace/{tenant}/version/{version_id}/classes` and
   `…/paths` answer the question the canvas actually asks: *these items*, or
   *this folder*, never *this version*. A selection is mandatory — omitting both
   `class_ids` and `domain_id` is a 400 rather than a convenience default,
@@ -381,13 +381,13 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   and documented in the OpenAPI parameter descriptions, so a client never has to
   trigger a 400 to discover them. A bounded read is still a bulk read: three
   statements hydrate a page of classes and two hydrate a page of paths, whatever
-  the page size, so cost tracks the selection rather than the catalog. Ids that
+  the page size, so cost tracks the selection rather than the API Library. Ids that
   no longer resolve — a class deleted since the selection was made, one
   belonging to another version, one that is not a UUID at all — come back in
   `missing_ids` rather than as a silently short response that would leave an
   unexplained hole on the canvas. Every query is scoped by `version_id` even in
   id mode, which is the tenancy boundary: the version is resolved against the
-  caller's tenant first, so an id from another tenant's catalog matches nothing.
+  caller's tenant first, so an id from another tenant's API Library matches nothing.
   `total` is the size of the whole selection rather than of the page, which is
   what the workspace sizes its node budget against, and pagination reuses the
   same opaque cursor format the export and import manifest surfaces already
@@ -404,7 +404,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 
 #### Added
 - **Domain folders for schemas and paths (DUW-1.1, private-suite#2568)** — The
-  unified workspace organizes a catalog into domain folders and scopes the canvas
+  unified workspace organizes an API Library into domain folders and scopes the canvas
   to one of them, but classes and paths had no hierarchy at all: two flat lists
   read with `ORDER BY name ASC`. Tags and canvas groups are not that hierarchy —
   tags are project-scoped, many-to-many and for filtering; canvas groups are
@@ -424,11 +424,11 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   trigger, not a service-layer check, rejects a domain assignment that crosses
   versions or targets a deleted domain, because a foreign key can constrain
   `domain_id` but knows nothing about `version_id` on either side. Existing
-  catalogs are backfilled: paths seed domains from their first *meaningful* path
+  API Libraries are backfilled: paths seed domains from their first *meaningful* path
   segment — skipping templated segments (`/{customerId}` names an instance) and
   API version prefixes (`/v1/` is on every path, so it partitions nothing) — and
   classes follow a project tag whose name slugifies to a seeded domain. Anything
-  unmatched stays in `shared/`, which is the honest outcome for a catalog with no
+  unmatched stays in `shared/`, which is the honest outcome for an API Library with no
   path structure and no tags. Per-domain counts for the tree badges are DUW-1.2 /
   DUW-1.3, not this release.
 
@@ -510,7 +510,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 - **Corpus ladder** — Full six-rung WIT corpus (minimal, typical calculator,
   world composition, type-system stress, WASI-style key-value real-world, and a
   multi-file package set), a five-class negative tier, golden snapshots,
-  round-trip matrix rows, and the lint capability matrix / catalog format
+  round-trip matrix rows, and the lint capability matrix / API Library format
   registry entries.
 
 ### 1.250.0 — 2026-08-02
@@ -528,7 +528,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   `openid-connect`) and are preserved as unmapped hints otherwise; Gateway API
   filters are preserved verbatim in extras.
 - **Schema absence as a capability limit** — Gateway configs carry no
-  request/response schemas, so both formats route to the catalog as
+  request/response schemas, so both formats route to the API Library as
   non-publishable with the reason stated (supply schemas and convert to
   promote), and the import preview coverage ledger reports the missing schemas
   as `inferred` / `source_incomplete` — a capability limit of the source
@@ -697,7 +697,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
     previous completed run, whatever revision it targeted. `passed → failed` flags the
     result and the run; `passed → error` deliberately does not (no verdict was produced),
     staying visible via `previous_status`. Listings carry each suite's newest run summary
-    so the catalog and version detail surfaces can badge regressions from one query.
+    so the API Library and version detail surfaces can badge regressions from one query.
   - **Corpus round trip**: `GET …/{id}/export` produces an IXH-1.1 corpus manifest plus
     payload files, directly consumable by `apiome schema test --suite` once materialized;
     `POST …/schema-suites/import` reads the same envelope back losslessly.
@@ -952,7 +952,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   revision they ran against, and governance changes land in the tenant's audit ledger.
   - **A revision per edit, and only per edit.** `apiome.style_guide_revisions` (migration V236)
     is append-only and write-once (the shared V128 UPDATE-forbid trigger). Creating a guide,
-    renaming it, saving the rule catalog, saving the custom-rules YAML, or changing policy gates
+    renaming it, saving the rule list, saving the custom-rules YAML, or changing policy gates
     each append one row carrying the guide's whole state — name, description, external lint
     profile, every rule row (enable flag, severity, custom definition) and the draft gates —
     plus a `changeKind` and the actor. A save that changed nothing appends nothing: the two
@@ -994,7 +994,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
   are exactly what `PUT …/rules` accepts.
   - **Three outcomes, no silent loss.** Every `rules.<id>` entry of the source lands in exactly
     one outcome, so the report accounts for the whole document: `builtin` (resolved onto the
-    GOV-1.2 rule catalog via the `extends: spectral:oas` map — `info-description`,
+    GOV-1.2 rule list via the `extends: spectral:oas` map — `info-description`,
     `operation-description`, and the four `valid-*-example` rules), `custom` (translated into
     the GOV-1.3 DSL and validated *by* that module, so anything emitted is guaranteed storable
     and evaluable), or `unsupported`.
@@ -1302,7 +1302,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 ### 1.227.0 — 2026-07-31
 
 #### Added
-- **Cross-repository discovered-specs catalog (REPO-6.4, #2797)** — the repository surface could
+- **Cross-repository discovered-specs list (REPO-6.4, #2797)** — the repository surface could
   only answer "what specs are in *this* repo on *this* branch" (REPO-6.2). An operator running
   more than a handful of repositories had no way to ask "where does this spec live", short of
   opening each repository in turn.
@@ -1319,18 +1319,18 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
     value it cannot be filtered by.
   - **Project and version context per row.** Each spec carries the project it is mapped to (or
     was last imported into) and the version its most recent import produced, resolved through a
-    lateral join so a file imported fifty times still contributes one catalog row.
+    lateral join so a file imported fifty times still contributes one API Library row.
   - **Opt-in facets.** `include_facets=true` returns the filter dropdown options — formats,
-    statuses, repositories and projects, each with a catalog-wide count. Facets are computed
-    over the whole catalog rather than the filtered page, so picking one filter never hides the
-    others. The catalog page requests them once on mount.
+    statuses, repositories and projects, each with a library-wide count. Facets are computed
+    over the whole API Library rather than the filtered page, so picking one filter never hides the
+    others. The API Library page requests them once on mount.
   - **Scoped for signal, not volume.** Vendored trees (`node_modules`, `vendor`, `.git`) and
     dot-directories are always excluded; only each repository's default branch is listed unless
     `all_branches=true`; only classified spec types unless `importable_only=false`.
   - **Indexes for the 10k-file bar (V230).** A `pg_trgm` GIN index makes the substring search
     indexable, and a `(repository_id, branch, path, created_at DESC)` index answers the
     latest-import lookup with one backwards scan. The trigram block degrades to a notice where
-    the migration role cannot install contrib extensions — the catalog stays correct, just
+    the migration role cannot install contrib extensions — the API Library stays correct, just
     sequential.
 
 ### 1.222.0 — 2026-07-31
@@ -1339,7 +1339,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
 - **Arazzo 1.x workflow importer (REPO-3.4, #2773)** — Arazzo describes orchestrated multi-step
   API workflows and is a sibling specification to OpenAPI, but Apiome could only *read* one
   (detect → parse → normalize → lint → emit → diff, MFI-30.2). An imported Arazzo document landed
-  as a store-raw catalog item and its orchestration was invisible. It is now a first-class entity.
+  as a store-raw library item and its orchestration was invisible. It is now a first-class entity.
   - **Workflow + WorkflowStep entities (V225).** `apiome.api_workflows` and
     `apiome.api_workflow_steps` hang off the version's `api_artifacts` row like every other
     canonical child, so a re-import replaces the previous orchestration instead of accumulating
@@ -1357,7 +1357,7 @@ From the in-app **What's new** for *Apiome 07-2026 RC4*.
     `no-operation-target`, …) plus a human-readable warning. A step that calls a sibling workflow
     is `not_applicable` rather than "unknown"; a step that cannot be read at all is isolated as
     `parse_error` and its siblings still import. Workflow persistence is an enrichment over the
-    catalog item, so a failure there never fails an import whose source bytes are already stored.
+    library item, so a failure there never fails an import whose source bytes are already stored.
   - **Verbatim step payloads.** `parameters`, `successCriteria`, `onFailure`, `outputs` and
     `dependsOn` are stored exactly as written — Arazzo's runtime-expression grammar
     (`$response.body#/id`, `$steps.foo.outputs.bar`) is never re-parsed, which keeps round-trip

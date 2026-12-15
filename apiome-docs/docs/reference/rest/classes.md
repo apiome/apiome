@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `classes` · 11 operations
 
@@ -111,7 +111,7 @@ Request body for create class.
 Get the classes of a version with their properties and tags, one page at a time.
 
 Deprecated for canvas hydration (DUW-1.2, private-suite#2569): it returns whole classes with
-every property and every tag, which is why a large catalog makes the designer canvas choke.
+every property and every tag, which is why a large API Library makes the designer canvas choke.
 Surfaces that need a *selection* — the unified workspace and anything else hydrating what a
 user picked — must use ``GET /v1/workspace/{tenant_slug}/version/{version_id}/classes`` with
 ``class_ids`` or ``domain_id`` instead. It stays for the surfaces that genuinely do need the

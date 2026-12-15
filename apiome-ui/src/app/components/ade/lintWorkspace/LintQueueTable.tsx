@@ -512,7 +512,7 @@ export default function LintQueueTable({
           {onApplyFix ? (
             <DataTableBulkAction
               disabled={bulkBusy}
-              title="Apply deterministic fixes as new revisions. Catalog revisions only — MCP endpoint findings have no document to fix."
+              title="Apply deterministic fixes as new revisions. API Library revisions only — MCP endpoint findings have no document to fix."
               data-testid="bulk-apply-fix"
               onClick={onApplyFix}
             >

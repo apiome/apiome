@@ -216,7 +216,7 @@ describe('catalog-import-formats', () => {
   test('routes adapter-backed formats to catalog', () => {
     expect(decideCatalogImportRouting('graphql')).toMatchObject({
       destination: 'catalog',
-      label: 'Catalog',
+      label: 'API Library',
       adapter: { sourceKind: 'graphql' },
     });
     expect(decideCatalogImportRouting('protobuf')).toMatchObject({

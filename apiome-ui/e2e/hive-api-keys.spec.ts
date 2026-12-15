@@ -156,7 +156,7 @@ const ROWS: readonly RowFixture[] = [
   {
     id: 'akey-row-disabled',
     name: 'Nightly lint',
-    description: 'Cron reads catalog + MCP lint gates every night at 02:00 UTC.',
+    description: 'Cron reads API Library + MCP lint gates every night at 02:00 UTC.',
     prefix: 'sk_2ab7e0Zz…',
     scopes: ['lint:read'],
     tint: 'disabled',
@@ -348,7 +348,7 @@ const PAGE_MARKUP = `
             <tbody>
               <tr><td><span class="${BADGE} mono font-medium bg-neutral-soft text-neutral-fg">*</span></td><td class="akey-scope-table__allows">All REST operations for this tenant. Must stand alone.</td><td class="akey-scope-table__count mono">1</td></tr>
               <tr><td><span class="${BADGE} mono font-medium bg-accent-soft text-accent-fg">diff:read</span></td><td class="akey-scope-table__allows">POST /v1/diff/…/classified only — contract gates.</td><td class="akey-scope-table__count mono">2</td></tr>
-              <tr><td><span class="${BADGE} mono font-medium bg-accent-soft text-accent-fg">lint:read</span></td><td class="akey-scope-table__allows">GET …/lint and …/lint/gate (catalog + MCP).</td><td class="akey-scope-table__count mono">2</td></tr>
+              <tr><td><span class="${BADGE} mono font-medium bg-accent-soft text-accent-fg">lint:read</span></td><td class="akey-scope-table__allows">GET …/lint and …/lint/gate (API Library + MCP).</td><td class="akey-scope-table__count mono">2</td></tr>
             </tbody>
           </table>
         </div>

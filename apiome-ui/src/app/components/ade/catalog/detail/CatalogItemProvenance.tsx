@@ -187,7 +187,7 @@ export function CatalogItemProvenance({
             <ScanSearch aria-hidden />
             Provenance
           </CardTitle>
-          <p className="cid-note">How this item reached the catalog</p>
+          <p className="cid-note">How this item reached the API Library</p>
         </div>
       </CardHeader>
       <CardBody className="cid-prov">

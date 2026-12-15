@@ -31,7 +31,7 @@ import { CATALOG_SURFACE_TILES } from '../src/app/components/ade/catalog/detail/
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -117,7 +117,7 @@ describe('CatalogCardGridSkeleton', () => {
     const region = screen.getByTestId('catalog-cards-loading');
     expect(region).toHaveAttribute('role', 'status');
     expect(region).toHaveAttribute('aria-busy', 'true');
-    expect(region).toHaveTextContent('Loading catalog…');
+    expect(region).toHaveTextContent('Loading API Library…');
     expect(region.querySelector('.cat-grid')).not.toBeNull();
     expect(within(region).getAllByTestId('catalog-card-skeleton')).toHaveLength(
       CATALOG_CARD_SKELETON_COUNT
@@ -148,7 +148,7 @@ describe('CatalogDetailSkeleton', () => {
     const { container } = render(<CatalogDetailSkeleton />);
     const region = screen.getByTestId('catalog-detail-loading');
     expect(region).toHaveAttribute('role', 'status');
-    expect(region).toHaveTextContent('Loading catalog item…');
+    expect(region).toHaveTextContent('Loading library item…');
     expectNoSpinner(container);
   });
 });

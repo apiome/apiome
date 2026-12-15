@@ -352,7 +352,7 @@ class GovernorPolicy:
         enabled: The global kill switch. When ``False`` *no* active probe runs for *any* tenant,
             regardless of consent — the single flag an operator flips to stop the feature dead during
             an incident. Passive runs are unaffected (they send nothing), which is what lets the
-            catalog keep classifying observed behaviour while active probing is frozen.
+            API Library keep classifying observed behaviour while active probing is frozen.
         max_concurrent_per_tenant: The most active runs one tenant may have in flight at once.
         max_runs_per_hour_per_tenant: The most active runs one tenant may start per rolling hour.
         subject_kind: Which subject the policy governs; picks the kill-switch flag a refusal names.

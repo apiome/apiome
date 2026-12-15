@@ -25,7 +25,7 @@ of its job and how long to wait before asking again. Every background job is rea
 - **CLI.** [`apiome jobs`](/reference/cli/jobs) `show [--wait]`, `list` and `cancel`. Import commands
   take a finished import from the first answer, and `--no-wait` asks for an immediate `202`. Polling
   follows `Retry-After`. An import that times out names the job to keep waiting on.
-- **App.** The catalog import wizard uses the one shared poller, which takes a finished answer
+- **App.** The API Library import wizard uses the one shared poller, which takes a finished answer
   without polling.
 - **Operators.** Three settings — `APIOME_JOB_SUBMIT_WAIT_SECONDS`,
   `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS` and `APIOME_JOB_POLL_RETRY_AFTER_SECONDS` — on

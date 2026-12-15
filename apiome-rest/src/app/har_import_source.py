@@ -58,7 +58,7 @@ class HarImportSource(ImportSource, register=True):
     description = (
         "Import a HAR capture saved from browser devtools or a debugging proxy: repeated calls become "
         "parameterized operations with request and response schemas inferred from the traffic. Page "
-        "assets and analytics are left out, each host becomes its own catalog item, and cookies and "
+        "assets and analytics are left out, each host becomes its own library item, and cookies and "
         "credentials are never kept."
     )
     icon = "activity"

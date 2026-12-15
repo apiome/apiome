@@ -80,7 +80,7 @@ async def build_export_targets_response(
 
     Args:
         auth_ctx: The authenticated MCP key.
-        artifact: The artifact (project / catalog item) id.
+        artifact: The artifact (project / library item) id.
         version: A revision id or version label; the latest revision when omitted.
         settings: Overrides the process settings (tests).
         transport: An ``httpx`` transport (tests).

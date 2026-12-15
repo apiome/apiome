@@ -230,7 +230,7 @@ function paint(name: string, appearance: unknown, backdrop: Rgb): Rgb {
  */
 const SECTION = (() => {
   const start = css.indexOf('MCP SERVERS CATALOG  (HIVE-7.7, #5324)');
-  if (start < 0) throw new Error('globals.css has no MCP servers catalog section');
+  if (start < 0) throw new Error('globals.css has no MCP servers MCP library section');
   const bannerStart = css.lastIndexOf('/* =', start);
   const next = css.indexOf('/* =', start + 1);
   return css.slice(bannerStart < 0 ? start : bannerStart, next < 0 ? css.length : next);

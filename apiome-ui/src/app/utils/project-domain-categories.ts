@@ -35,12 +35,12 @@ export const PROJECT_DOMAIN_CATEGORIES: readonly ProjectDomainCategory[] = [
   {
     id: 'media',
     label: 'Media & entertainment',
-    hint: 'Content catalogs, rights, playback, and editorial metadata.',
+    hint: 'Content libraries, rights, playback, and editorial metadata.',
   },
   {
     id: 'ecommerce',
     label: 'E-commerce (Product, Cart, Order, Payment, Shipping)',
-    hint: 'Catalogs, carts, checkout, payments, and fulfillment models.',
+    hint: 'Product listings, carts, checkout, payments, and fulfillment models.',
   },
   {
     id: 'healthcare',

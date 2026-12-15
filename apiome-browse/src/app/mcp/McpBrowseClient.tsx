@@ -35,7 +35,7 @@ export function McpBrowseClient({ index }: { index: McpPublicIndexPage }) {
   return (
     <AppShell containerSize="wide">
       <header className="border-b border-zinc-200 py-8 dark:border-zinc-800">
-        <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">MCP Catalog</p>
+        <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">MCP Library</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
           Browse public MCP servers
         </h1>
@@ -48,7 +48,7 @@ export function McpBrowseClient({ index }: { index: McpPublicIndexPage }) {
           href="/mcp/analytics"
           className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-[var(--brand)] hover:underline"
         >
-          View catalog analytics →
+          View MCP library analytics →
         </Link>
 
         <form onSubmit={handleSearch} className="relative mt-5 max-w-2xl">
@@ -83,7 +83,7 @@ export function McpBrowseClient({ index }: { index: McpPublicIndexPage }) {
         <div className="my-10 rounded-xl border border-dashed border-zinc-300 bg-white/50 p-10 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">No more servers</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600 dark:text-zinc-400">
-            This page is past the end of the catalog.{' '}
+            This page is past the end of the MCP library.{' '}
             <Link href="/mcp" className="font-medium text-[var(--brand)] hover:underline">
               Back to the first page
             </Link>
@@ -131,7 +131,7 @@ export function McpBrowseClient({ index }: { index: McpPublicIndexPage }) {
             </section>
           ))}
           {paged && (
-            <nav aria-label="MCP catalog pages" className="flex items-center justify-between gap-3">
+            <nav aria-label="MCP library pages" className="flex items-center justify-between gap-3">
               {page > 1 ? (
                 <Link href={pageHref(page - 1)} className="mcp-page-link" data-testid="mcp-index-previous">
                   ← Previous

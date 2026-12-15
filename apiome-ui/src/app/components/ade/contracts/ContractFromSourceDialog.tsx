@@ -371,7 +371,7 @@ export function ContractFromSourceDialog({
                 helperText={
                   suites !== null && suites.length === 0
                     ? 'This workspace has no Test bench suites.'
-                    : 'A suite on another project, a Catalog item or a registry type cannot be brought. The review says so.'
+                    : 'A suite on another project, a Library item or a registry type cannot be brought. The review says so.'
                 }
               >
                 <Select value={suite} onValueChange={setSuite} disabled={busy || !suites?.length}>

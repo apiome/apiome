@@ -1,6 +1,6 @@
 ---
 title: "Import an Apache Thrift API"
-description: "Catalog Thrift IDL, including multi-file sets joined by include."
+description: "Import Thrift IDL, including multi-file sets joined by include."
 sidebar_position: 40
 tags: [import, thrift, rpc, include, breaking-changes, lint]
 ---
@@ -14,14 +14,14 @@ Thrift is a **beta** format: it works, but its round-trip fidelity is not tested
 <!-- format-maturity:beta:end -->
 
 The **Thrift** importer (`thrift`) reads Apache Thrift IDL (`.thrift`) into the
-[Catalog](./catalog.mdx). Structs, unions, exceptions and enums become types, and each service
+[API Library](./api-library.mdx). Structs, unions, exceptions and enums become types, and each service
 method becomes an operation. You can then search, version, diff, lint and convert it like any other
-catalog item.
+library item.
 
 ## Import it
 
-Import the IDL like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **Thrift**), over the REST API (see
+Import the IDL like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **Thrift**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI:
 
 ```bash
@@ -49,16 +49,16 @@ service OrderService extends shared.BaseService {
 
 When you import a set, Apiome reads the root and every file it includes, at any depth:
 
-- **Included types.** Each file's types join the catalog item under that file's own `namespace`.
+- **Included types.** Each file's types join the library item under that file's own `namespace`.
   An included file that declares no namespace uses its file name instead, such as `common.Money`.
 - **Qualified names.** A field, parameter, return type or exception written `shared.Money` links to
   the `Money` that `shared.thrift` defines. A `typedef` in an included file, such as `shared.Amount`,
   resolves to its underlying type.
-- **Every service.** Services from included files are cataloged too. A service that `extends`
+- **Every service.** Services from included files are imported too. A service that `extends`
   another records the base service in `thrift_extends`.
 - **Where files are found.** An `include` path is read relative to the file that includes it, and
   then relative to the root's folder, as the Thrift compiler's `-I` search path does.
-- **Source files.** The catalog item lists the files it was built from in `thrift_source_files`.
+- **Source files.** The library item lists the files it was built from in `thrift_source_files`.
 
 A single file that includes others still imports on its own, but the included definitions are
 missing and `shared.Money` stays an unresolved name. Upload the set as an archive to resolve them.
@@ -75,7 +75,7 @@ missing and `shared.Money` stays an unresolved name. Upload the set as an archiv
 ## Breaking changes between versions
 
 Thrift identifies a field on the wire by its **field id**, not its name, so a new version of a
-Thrift catalog item is compared by field id:
+Thrift library item is compared by field id:
 
 | Change | Severity | Rule |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ rules.
 
 ## Lint rules
 
-On top of the common rules, every Thrift catalog item is checked by the `thrift` pack:
+On top of the common rules, every Thrift library item is checked by the `thrift` pack:
 
 | Rule | Severity | Checks |
 | --- | --- | --- |

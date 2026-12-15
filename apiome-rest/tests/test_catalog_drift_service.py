@@ -109,7 +109,7 @@ def test_breaking_sweep_drift_raises_a_webhook_and_an_owner_finding_at_once(rec)
         _ITEM["id"],
         "owner_breaking_change",
     )
-    assert finding.link == f"/ade/dashboard/catalog/{_ITEM['id']}?tab=versions&drift=e-1"
+    assert finding.link == f"/ade/dashboard/api-library/{_ITEM['id']}?tab=versions&drift=e-1"
     assert finding.actor_id == "u-saver" and finding.version_id == "v-2"
 
 

@@ -380,7 +380,7 @@ def build_service_inventory(
                 "routeName": route.get("name"),
                 "paths": list(route.get("paths") or []),
                 "message": (
-                    "Route belongs to no service on this control plane, so it has no catalog item "
+                    "Route belongs to no service on this control plane, so it has no library item "
                     "to land in; attach it to a service in Kong to import it."
                 ),
             }

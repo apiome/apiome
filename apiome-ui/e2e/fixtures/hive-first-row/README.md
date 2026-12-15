@@ -1,6 +1,6 @@
 # Frozen first-row fixtures (HIVE-13.3, #5616)
 
-Unlike the other `hive-*` folders, nothing re-dumps these files. They are copies of the Catalog
+Unlike the other `hive-*` folders, nothing re-dumps these files. They are copies of the API Library
 table fixture (`hive-catalog/table.html`) at two points in history, kept so
 `e2e/visual/first-row.spec.ts` can prove the first-row budget tells them apart:
 

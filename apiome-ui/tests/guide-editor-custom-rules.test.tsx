@@ -188,7 +188,7 @@ afterEach(() => {
 
 async function openCustomRulesTab() {
   render(<GuideEditorClient guideId={GUIDE_ID} />);
-  await screen.findByText('Rule catalog');
+  await screen.findByText('Rule list');
   fireEvent.click(screen.getByRole('tab', { name: 'Custom rules' }));
   await screen.findByLabelText('Custom rules YAML');
 }

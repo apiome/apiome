@@ -2,15 +2,15 @@
 title: Dependency graph
 description: How Apiome records which APIs, consumers and sources depend on each other.
 sidebar_position: 1.5
-tags: [governance, catalog, consumers, api]
+tags: [governance, api-library, consumers, api]
 ---
 
 The **dependency graph** records how the things in your workspace relate: which consumers depend
-on which fields of an API, which catalog item a Project was converted from, which gateway serves an
+on which fields of an API, which library item a Project was converted from, which gateway serves an
 API, which repository a draft lives in. Each relationship is an **edge** between two **nodes**.
 
 You see it in three places: the **Dependency graph** page, a **Dependencies** tab on every project,
-catalog item and MCP server, and the **Blast radius** drawer. The REST API reads the same edges (see
+library item and MCP server, and the **Blast radius** drawer. The REST API reads the same edges (see
 [Reading edges](#reading-edges)).
 
 ## The Dependency graph page
@@ -22,12 +22,12 @@ connected first, with its owner team and two counts: **Depended on by** (edges p
 **Depends on** (edges leaving it). An entity with stale edges says how many.
 
 - **Search** by name or slug.
-- Narrow the list with the kind chips (**Project**, **Catalog item**, **Consumer**, **API source**,
+- Narrow the list with the kind chips (**Project**, **Library item**, **Consumer**, **API source**,
   **MCP server**, **Repository**), the **Owner** team, and the provenance chips (**Declared**,
   **Derived**, **Runtime**).
 - **Click “Show”** on a row to open its dependencies below the list. The address changes to
   `?entity=<kind>:<id>`, so you can send it to a teammate.
-- **Click “Blast radius”** on a project or catalog item to open the [Blast radius](#the-blast-radius-drawer) drawer.
+- **Click “Blast radius”** on a project or library item to open the [Blast radius](#the-blast-radius-drawer) drawer.
 
 The page shows at most 2,000 entities. When more match, it says **Showing 2,000 of N**; search or
 filter to see the rest.
@@ -36,7 +36,7 @@ filter to see the rest.
 
 ## The Dependencies tab
 
-Every project (**Build → Projects**, the project's versions page), catalog item and MCP server has a
+Every project (**Build → Projects**, the project's versions page), library item and MCP server has a
 **Dependencies** tab. It shows a list first, then a drawing:
 
 - **The list** groups the entity's edges by direction and kind (**Depends on**, **Consumed by**,
@@ -44,7 +44,7 @@ Every project (**Build → Projects**, the project's versions page), catalog ite
   there is one, the provenance (**Declared**, **Derived** or **Runtime**) and the other end's owner
   team. A **Stale** edge is dimmed and says when it was **Last seen**.
 - **The drawing** puts the entity in the middle, what depends on it to the left and what it depends
-  on to the right. A letter in each node says its kind (**P** project, **C** catalog item, **U**
+  on to the right. A letter in each node says its kind (**P** project, **C** library item, **U**
   consumer, **R** repository…), and a dashed node or line is stale. **Press +** beside a node to draw
   its own dependencies one step further out. Every node is a link. A column shows at most ten
   nodes and says how many more are in the list.
@@ -53,7 +53,7 @@ Every project (**Build → Projects**, the project's versions page), catalog ite
 
 When the entity has [runtime edges](#runtime-edges), the list splits into two columns: **Declared
 and derived** on one side and **Observed at runtime** on the other. A runtime row also shows its
-call count and the last day it was seen. A project or catalog item then lists its
+call count and the last day it was seen. A project or library item then lists its
 [suggested consumers](#suggested-consumers).
 
 <Screenshot id="dependencies-tab" alt="A project's Dependencies tab: the edges grouped by kind with provenance and owner badges, a stale consumer, and the drawing centred on the project" />
@@ -64,15 +64,15 @@ An edge goes *from* one node *to* another and has a kind:
 
 | Edge kind | From → to | Where it comes from |
 | --- | --- | --- |
-| `consumes` | consumer → Project or catalog item | The consumer's current [contract](../reference/rest/consumer-contracts.md). One edge per field or operation the contract declares, carrying that JSON Pointer. |
-| `converted_from` | Project → catalog item | Converting a catalog item into a Project |
-| `identity_of` | Project or catalog item → identity group | Linking APIs that are the same API in different formats |
+| `consumes` | consumer → Project or library item | The consumer's current [contract](../reference/rest/consumer-contracts.md). One edge per field or operation the contract declares, carrying that JSON Pointer. |
+| `converted_from` | Project → library item | Converting a library item into a Project |
+| `identity_of` | Project or library item → identity group | Linking APIs that are the same API in different formats |
 | `built_from` | MCP endpoint → MCP source | Linking a source artifact to an MCP endpoint |
-| `deployed_on` | Project or catalog item → gateway config | An [API source](../bring-in/api-sources.mdx) sync that found the API in a gateway environment — see [Environments](../bring-in/api-sources.mdx#environments-gateway-configs) |
-| `served_by` | Project or catalog item → repository | A repository import, or a draft bound to a repository branch |
-| `depends_on` | Project or catalog item → what it depends on | A [declared dependency](#declare-dependencies). A Backstage `consumesApis` entry is a declared `consumes` edge. |
-| `runtime_calls` | consumer → Project or catalog item | Calls the [usage index](./runtime-usage.mdx) attributed to the consumer. One edge per operation it called. See [Runtime edges](#runtime-edges). |
-| `includes` | API product → Project, catalog item or MCP endpoint | A member of an [API product](../ship/api-products.mdx). One edge per member; deleting the product makes its edges stale. |
+| `deployed_on` | Project or library item → gateway config | An [API source](../bring-in/api-sources.mdx) sync that found the API in a gateway environment — see [Environments](../bring-in/api-sources.mdx#environments-gateway-configs) |
+| `served_by` | Project or library item → repository | A repository import, or a draft bound to a repository branch |
+| `depends_on` | Project or library item → what it depends on | A [declared dependency](#declare-dependencies). A Backstage `consumesApis` entry is a declared `consumes` edge. |
+| `runtime_calls` | consumer → Project or library item | Calls the [usage index](./runtime-usage.mdx) attributed to the consumer. One edge per operation it called. See [Runtime edges](#runtime-edges). |
+| `includes` | API product → Project, library item or MCP endpoint | A member of an [API product](../ship/api-products.mdx). One edge per member; deleting the product makes its edges stale. |
 
 Node kinds are `project`, `catalog_item`, `consumer`, `connector`, `mcp_endpoint`, `mcp_source`,
 `repository`, `identity_group`, `gateway_config` (one per API source environment) and `api_product`
@@ -150,7 +150,7 @@ consumers instead.
 ### Suggested consumers
 
 A **suggested consumer** is a client seen calling the API in the last 30 days that no binding
-recognises. A project's or catalog item's **Dependencies** tab lists them under **Suggested
+recognises. A project's or library item's **Dependencies** tab lists them under **Suggested
 consumers**, busiest first:
 
 - a **User agent** client is named by the first word of its user agent (`checkout-web` from
@@ -195,12 +195,12 @@ One source never changes another's list.
 
 **A reference that names nothing is kept, not dropped.** It is listed under **unresolved** with the
 reason `not-found` (or `self`, when an API names itself), so a typo or an API that is not in the
-catalog yet stays visible.
+API Library yet stays visible.
 
 ### In the spec: `x-apiome-depends-on`
 
 List what the API depends on at the root of the document. Each entry is
-`<slug>[#<pointer>]`: the slug of a project or catalog item, optionally followed by `#` and a JSON
+`<slug>[#<pointer>]`: the slug of a project or library item, optionally followed by `#` and a JSON
 pointer into it.
 
 ```yaml
@@ -244,11 +244,11 @@ X-API-Key: <your-api-key>
 }
 ```
 
-- **`to`** names the target: a project or catalog item by `slug`, or any entity by `kind` and `id`.
+- **`to`** names the target: a project or library item by `slug`, or any entity by `kind` and `id`.
 - **`pointer`** (optional) is a JSON pointer into the target. **`note`** (optional) is up to 500
   characters.
 - The list **replaces** the entity's `manual` dependencies. Send `[]` to clear them.
-- `{entity}` is the entity's id, or a project or catalog item's slug.
+- `{entity}` is the entity's id, or a project or library item's slug.
 - Reading needs the kind's `view` permission, changing it needs `edit`. Changes are audited as
   `graph.dependencies.update`.
 
@@ -272,7 +272,7 @@ changed project are listed with their owner team, and so is whatever depends on 
 
 ### The Blast radius drawer
 
-**Click “Blast radius”** on a project or catalog item's Dependencies tab, or on its row of the
+**Click “Blast radius”** on a project or library item's Dependencies tab, or on its row of the
 Dependency graph page.
 
 1. Under **What changes**, pick **An operation**, **A schema** or **The whole API**.
@@ -307,7 +307,7 @@ X-API-Key: <your-api-key>
 
 | Field | Meaning |
 | --- | --- |
-| `entity` | What changes: a `kind` and its `id` (a project or catalog item may be named by slug) |
+| `entity` | What changes: a `kind` and its `id` (a project or library item may be named by slug) |
 | `pointers` | JSON pointers into it that change, such as `/paths/~1pets~1{id}/get` or `/components/schemas/Pet`. Leave it out and the whole entity changes. |
 | `depth` | How many levels of dependents to follow, 1–5. Default 3. |
 | `provenance` | Which edges to follow: `declared`, `derived`, `runtime`. Default all three. |
@@ -335,7 +335,7 @@ in live traffic, send `provenance: ["runtime"]`. The answer covers at most 2,000
 
 ### Invalidated evidence
 
-For a project or catalog item, the answer also lists the evidence the change makes out of date, in
+For a project or library item, the answer also lists the evidence the change makes out of date, in
 the chosen version:
 
 | Evidence | What is listed |

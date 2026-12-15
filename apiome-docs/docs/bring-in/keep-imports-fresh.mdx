@@ -2,7 +2,7 @@
 title: Keep imports up to date
 description: How each import source stays current, and what you do when it cannot.
 sidebar_position: 1.14
-tags: [refresh, repositories, url-import, catalog, upload, webhook]
+tags: [refresh, repositories, url-import, api-library, upload, webhook]
 ---
 
 An import is a snapshot. Apiome can keep it current by checking the source again and adding a new
@@ -15,9 +15,9 @@ explains each source and links to the page with the steps.
 | --- | --- | --- | --- |
 | A **Git repository** | Apiome re-checks each imported file on the repository's **Scan cadence**, or on its branch's own cadence when a [branch rule](./repositories.mdx#branch-refresh-rules) sets one. A push webhook from GitHub or GitLab refreshes the changed file within seconds; **“Refresh now”** on the **Specs** tab re-reads them at once | With **Auto-refresh** under **Scan cadence** on the repository's **Settings** tab | [Refresh on push](./repositories.mdx#refresh-on-push) |
 | A **URL** (**URL Import**) | Apiome asks the URL every five minutes whether the document changed, using its `ETag` and `Last-Modified` | Automatically, for a URL with no credentials | [Keep a URL import up to date](./import-wizard.mdx#keep-a-url-import-up-to-date) |
-| A **URL**, into the catalog (**Import to catalog** → **URL Import**) | The workspace's **Catalog URLs** API source asks each item's URL whether the document changed, using its `ETag` and `Last-Modified`, on the API source cadence | Automatically, for every catalog item imported from an `http` or `https` URL | [Keep a URL catalog item up to date](./import-wizard.mdx#keep-a-url-catalog-item-up-to-date) |
-| A **live endpoint** in the catalog (GraphQL introspection, gRPC server reflection, FHIR `/metadata`) | **Live refresh** re-discovers the API on the cadence you choose | When you set it up on the item's **Provenance** tab | [Keep a catalog item fresh](./catalog-refresh.mdx#set-up-refresh) |
-| An **uploaded file** | Nothing can re-check it. Apiome flags the item once its upload is old enough to be stale, and you **re-upload** the current file | Always (the flag) | [Uploaded files](./catalog-refresh.mdx#uploaded-files) |
+| A **URL**, into the API Library (**Import to API Library** → **URL Import**) | The workspace's **API Library URLs** API source asks each item's URL whether the document changed, using its `ETag` and `Last-Modified`, on the API source cadence | Automatically, for every library item imported from an `http` or `https` URL | [Keep a URL library item up to date](./import-wizard.mdx#keep-a-url-library-item-up-to-date) |
+| A **live endpoint** in the API Library (GraphQL introspection, gRPC server reflection, FHIR `/metadata`) | **Live refresh** re-discovers the API on the cadence you choose | When you set it up on the item's **Provenance** tab | [Keep a library item fresh](./library-item-refresh.mdx#set-up-refresh) |
+| An **uploaded file** | Nothing can re-check it. Apiome flags the item once its upload is old enough to be stale, and you **re-upload** the current file | Always (the flag) | [Uploaded files](./library-item-refresh.mdx#uploaded-files) |
 | **Pasted text** | Never refreshed: there is no source to check | — | Import it again |
 
 ## Rules the refreshing sources share
@@ -33,7 +33,7 @@ explains each source and links to the page with the steps.
 - **A failed check changes nothing.** It is reported and retried later, waiting longer after each
   failure in a row.
 - **Credentials.** A URL imported with a token, key or password is not refreshed, because Apiome
-  never stores those credentials. Catalog live refresh encrypts the credential you give it for that
+  never stores those credentials. API Library live refresh encrypts the credential you give it for that
   item and never shows it again.
 
 ## Turn refresh off
@@ -46,28 +46,28 @@ explains each source and links to the page with the steps.
   off ([Branch refresh rules](./repositories.mdx#branch-refresh-rules)).
 - **One URL import:** `PATCH …/url-imports/{id}` with the REST API
   ([URL Import](./import-wizard.mdx#keep-a-url-import-up-to-date)).
-- **Catalog items imported from a URL:** pause the workspace's **Catalog URLs** API source with
+- **Library items imported from a URL:** pause the workspace's **API Library URLs** API source with
   `PATCH …/api-sources/{id}` and `{"status": "paused"}`
   ([REST reference](../reference/rest/api-sources.md#update-connector-v1-tenants-tenant-slug-api-sources-connector-id-patch));
   `apiome api-sources list` gives its id.
-- **One catalog item:** set **Cadence** to **Off** to pause, or **click “Turn off”** on its **Live
-  refresh** card to remove the setting ([Change or stop refresh](./catalog-refresh.mdx#change-or-stop-refresh)).
-- **The whole workspace:** an administrator can pause catalog live refresh with
+- **One library item:** set **Cadence** to **Off** to pause, or **click “Turn off”** on its **Live
+  refresh** card to remove the setting ([Change or stop refresh](./library-item-refresh.mdx#change-or-stop-refresh)).
+- **The whole workspace:** an administrator can pause API Library live refresh with
   `apiome catalog refresh-policy set --disabled`
-  ([Switch refresh off for the workspace](./catalog-refresh.mdx#switch-refresh-off-for-the-workspace)).
+  ([Switch refresh off for the workspace](./library-item-refresh.mdx#switch-refresh-off-for-the-workspace)).
 - **The whole deployment:** an operator stops every repository and URL refresh with
-  `APIOME_REFRESH_ENABLED=false`, and every catalog live refresh with
+  `APIOME_REFRESH_ENABLED=false`, and every API Library live refresh with
   `APIOME_CATALOG_REFRESH_ENABLED=false`.
 
 ## Not yet available
 
 These are planned and not in the product yet:
 
-- **Workspace refresh defaults for URL imports and catalog sources.** Repositories already start
+- **Workspace refresh defaults for URL imports and API Library sources.** Repositories already start
   from the workspace's [refresh defaults](./repositories.mdx#refresh-defaults).
 
 ## Where next
 
 - [Repositories](./repositories.mdx): add a repository and turn on **Auto-refresh**.
 - [Import a spec](./import-wizard.mdx): URL Import and the other import sources.
-- [Keep a catalog item fresh](./catalog-refresh.mdx): live refresh, drift and uploaded files.
+- [Keep a library item fresh](./library-item-refresh.mdx): live refresh, drift and uploaded files.

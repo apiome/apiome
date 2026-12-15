@@ -280,7 +280,7 @@ export default function McpServerCompareClient() {
               variant="outline"
               onClick={() => void loadCatalog()}
               disabled={!currentTenantId}
-              title="Reload the catalog"
+              title="Reload the MCP library"
               data-testid="mcp-compare-refresh"
             >
               <RefreshCw aria-hidden />

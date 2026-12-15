@@ -107,7 +107,7 @@ export default function RuleCatalogTab({ state, readOnlyReason }: RuleCatalogTab
     return (
       <Card className="gd-skeleton" data-testid="rule-catalog-loading">
         <span className="sr-only" role="status">
-          Loading the rule catalog…
+          Loading the rule list…
         </span>
         {Array.from({ length: SKELETON_ROWS }, (_, index) => (
           <Skeleton key={index} className="gd-skeleton__row" />
@@ -154,7 +154,7 @@ export default function RuleCatalogTab({ state, readOnlyReason }: RuleCatalogTab
           </DataTableFilterChip>
           <DataTableToolbarSpacer />
           <span className="hive-quiet">
-            Severity is per guide; the default pill shows the catalog baseline.
+            Severity is per guide; the default pill shows the rule list baseline.
           </span>
         </DataTableToolbar>
 

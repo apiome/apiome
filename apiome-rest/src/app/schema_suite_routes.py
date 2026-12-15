@@ -122,7 +122,7 @@ def create_schema_test_suite(
     summary="List saved schema test suites",
     description=(
         "Suites for the authenticated tenant, newest first, each carrying its newest run "
-        "summary — including the ``regression`` flag the version and catalog detail surfaces "
+        "summary — including the ``regression`` flag the version and API Library detail surfaces "
         "badge on. ``ref`` narrows to the suites attached to one artifact "
         "(``{kind}/{artifact}`` — a version or type segment is tolerated and ignored).\n\n"
         "At most ``limit`` suites (1,000 at most). The `X-Has-More` response header says whether "

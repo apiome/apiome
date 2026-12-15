@@ -5,8 +5,8 @@ description: "Search suggestions in milliseconds, a cached public directory, sto
 authors: [apiome]
 ---
 
-The browse site's search palette now answers in tens of milliseconds at any catalog size, and the
-public directory's counts and home page lists no longer recount the catalog on every page view.
+The browse site's search palette now answers in tens of milliseconds at any API Library size, and the
+public directory's counts and home page lists no longer recount the API Library on every page view.
 
 {/* truncate */}
 
@@ -33,7 +33,7 @@ published and public, 1,000,000 schemas, 3,100,000 properties and 1,200,000 oper
 - **New organizations:** from 37 ms to under 1 ms.
 - **`GET /v1/browse/tenants`:** each API instance reuses the directory statistics, the tenant list
   and the facet counts for 2 minutes, and the response carries `Cache-Control: public, max-age=120`.
-- **MCP catalog change feed:** from 51 ms to 5.5 ms for a tenant with 91,500 recorded changes. The
+- **MCP library change feed:** from 51 ms to 5.5 ms for a tenant with 91,500 recorded changes. The
   feed's content is unchanged.
 
 **Search results are not faster yet.** The full search on `/search` still reads every matching item

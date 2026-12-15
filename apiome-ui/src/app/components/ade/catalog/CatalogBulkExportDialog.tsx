@@ -58,7 +58,7 @@ export function CatalogBulkExportDialog({ open, items, onOpenChange }: CatalogBu
     ...Object.fromEntries(chosen.map((item) => [item.id, item.name])),
     ...Object.fromEntries(cards.map((card) => [card.key, card.entry.descriptor.label])),
   };
-  const noun = chosen.length === 1 ? 'catalog item' : 'catalog items';
+  const noun = chosen.length === 1 ? 'library item' : 'library items';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

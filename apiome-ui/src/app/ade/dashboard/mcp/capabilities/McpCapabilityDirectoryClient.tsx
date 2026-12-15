@@ -349,7 +349,7 @@ export default function McpCapabilityDirectoryClient() {
               Refresh
             </Button>
             <Button asChild data-testid="mcp-capabilities-add">
-              <Link href={CATALOG_ROUTE} title="Add an MCP server to the catalog">
+              <Link href={CATALOG_ROUTE} title="Add an MCP server to the MCP library">
                 <Plus aria-hidden />
                 Add MCP server
               </Link>

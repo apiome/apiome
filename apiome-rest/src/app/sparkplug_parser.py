@@ -336,7 +336,7 @@ def _payload_member(data: bytes, label: Optional[str]) -> PayloadMember:
 
 @dataclass(frozen=True)
 class CatalogueMetric:
-    """One metric of a namespace description's catalogue.
+    """One metric of a namespace description's list.
 
     Attributes:
         name: The metric name.
@@ -355,7 +355,7 @@ class CatalogueMetric:
 
 @dataclass(frozen=True)
 class NamespaceDevice:
-    """A device behind the edge node and its metric catalogue."""
+    """A device behind the edge node and its metric list."""
 
     device_id: str
     description: Optional[str]

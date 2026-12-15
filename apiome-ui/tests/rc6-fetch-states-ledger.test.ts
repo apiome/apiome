@@ -84,16 +84,16 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   // ---- Catalog list --------------------------------------------------------------------------
   {
     id: 'A1',
-    surface: 'Catalog list (cards and table)',
-    source: 'src/app/ade/dashboard/catalog/CatalogClient.tsx',
+    surface: 'API Library list (cards and table)',
+    source: 'src/app/ade/dashboard/api-library/CatalogClient.tsx',
     needle: '/api/catalog',
     pending: { file: 'catalog-hive-redesign.test.tsx', title: 'holds the cards view with card-shaped skeletons' },
     failed: { file: 'catalog-hive-redesign.test.tsx', title: 'says a failed read failed, instead of showing an empty catalog' },
   },
   {
     id: 'A1b',
-    surface: 'Catalog list, table view',
-    source: 'src/app/ade/dashboard/catalog/CatalogClient.tsx',
+    surface: 'API Library list, table view',
+    source: 'src/app/ade/dashboard/api-library/CatalogClient.tsx',
     needle: '/api/catalog',
     pending: { file: 'catalog-hive-redesign.test.tsx', title: 'holds the table with per-column skeleton rows while the first read is in flight' },
     failed: { file: 'catalog-hive-redesign.test.tsx', title: 'says a failed read failed in the table view too' },
@@ -116,7 +116,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'A4',
-    surface: 'Convert dialog → Projection graph; catalog item → Conversions',
+    surface: 'Convert dialog → Projection graph; library item → Conversions',
     source: 'src/app/utils/conversion-projection.ts',
     needle: '/projection',
     pending: { file: 'ConversionProjectionGraphPanel.test.tsx', title: 'holds the table’s place with placeholder rows' },
@@ -132,7 +132,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'A8',
-    surface: 'Import to catalog → format detection',
+    surface: 'Import to API Library → format detection',
     source: `${C}CatalogImportDialog.tsx`,
     needle: '/api/import/detect',
     pending: { file: 'catalog-import-read-states.test.tsx', title: 'says detection is running, and holds the paste button' },
@@ -140,7 +140,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'A9',
-    surface: 'Import to catalog → URL import',
+    surface: 'Import to API Library → URL import',
     source: `${C}CatalogImportDialog.tsx`,
     needle: 'await fetch(url)',
     pending: { file: 'catalog-import-read-states.test.tsx', title: 'says detection is running, and holds the paste button' },
@@ -148,7 +148,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'A10',
-    surface: 'Import to catalog → Git repository',
+    surface: 'Import to API Library → Git repository',
     source: `${C}CatalogImportDialog.tsx`,
     needle: '/api/catalog/import/git',
     pending: { file: 'catalog-import-read-states.test.tsx', title: 'says detection is running, and holds the paste button' },
@@ -156,7 +156,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'A12',
-    surface: 'Import to catalog → quality step',
+    surface: 'Import to API Library → quality step',
     source: 'src/app/utils/import-preflight.ts',
     needle: '/api/import/preflight',
     pending: { file: 'import-preview-a11y.test.tsx', title: 'scans clean in the loading state' },
@@ -180,7 +180,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'A15',
-    surface: 'Import to catalog → recent imports',
+    surface: 'Import to API Library → recent imports',
     source: 'src/app/components/ade/dashboard/asyncJobs/RecentAsyncJobsPanel.tsx',
     needle: 'recentAsyncJobsUrl(kind, pageLimit, {',
     pending: { file: 'RecentAsyncJobsPanel.test.tsx', title: 'skeletons the table while the first page is pending' },
@@ -189,15 +189,15 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   // ---- Catalog item ----------------------------------------------------------------------------
   {
     id: 'B1',
-    surface: 'Catalog item page',
-    source: 'src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient.tsx',
+    surface: 'Library item page',
+    source: 'src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient.tsx',
     needle: '/api/catalog/${encodeURIComponent(itemId)}',
     pending: { file: 'catalog-item-detail-hive.test.tsx', title: 'draws the header, tab strip and Overview as skeletons while loading' },
     failed: { file: 'catalog-item-detail-hive.test.tsx', title: 'offers a retry and a way back when the item cannot be read' },
   },
   {
     id: 'B2',
-    surface: 'Catalog item → Format details',
+    surface: 'Library item → Format details',
     source: 'src/app/utils/catalog-payload-analysis.ts',
     needle: '/analysis',
     pending: { file: 'catalog-format-detail-panel.test.tsx', title: 'still loads the record when the reader leaves the tab while it is in flight' },
@@ -205,7 +205,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B4',
-    surface: 'Catalog item → Source & code',
+    surface: 'Library item → Source & code',
     source: `${C}CatalogSourceViewer.tsx`,
     needle: 'await fetch(sourceHref)',
     pending: { file: 'catalog-source-viewer.test.tsx', title: 'holds the viewer with code-shaped placeholders while the source loads' },
@@ -213,7 +213,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B5',
-    surface: 'Catalog item → Conversions',
+    surface: 'Library item → Conversions',
     source: 'src/app/utils/conversion-provenance.ts',
     needle: '/conversions',
     pending: { file: 'CatalogConversionHistoryPanel.test.tsx', title: 'holds the tab with timeline placeholders while the history loads' },
@@ -221,7 +221,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B7',
-    surface: 'Catalog item → Lint & score',
+    surface: 'Library item → Lint & score',
     source: `${C}CatalogLintPanel.tsx`,
     needle: 'fetchCatalogLintReport',
     pending: { file: 'catalog-lint-panel.test.tsx', title: 'holds the summary tiles and findings with skeletons while loading' },
@@ -229,7 +229,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B9',
-    surface: 'Catalog item → Lint & score → source pane',
+    surface: 'Library item → Lint & score → source pane',
     source: `${C}CatalogLintPanel.tsx`,
     needle: 'await fetch(sourceHref)',
     pending: { file: 'catalog-lint-panel.test.tsx', title: 'holds the source pane with code placeholders while the source loads' },
@@ -237,7 +237,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B11',
-    surface: 'Catalog item → Versions',
+    surface: 'Library item → Versions',
     source: `${C}CatalogVersionsPanel.tsx`,
     needle: '/api/versions?',
     pending: { file: 'catalog-versions-panel.test.tsx', title: 'holds the timeline with skeleton rows, not a text line, while loading' },
@@ -245,7 +245,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B12',
-    surface: 'Catalog item → Versions → inline diff',
+    surface: 'Library item → Versions → inline diff',
     source: `${C}CatalogVersionsPanel.tsx`,
     needle: 'loadCatalogRevisionSpec(',
     pending: { file: 'catalog-versions-panel.test.tsx', title: 'holds the diff with code placeholders while the two revisions build' },
@@ -261,7 +261,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'B14',
-    surface: 'Catalog item / Versions → Test bench',
+    surface: 'Library item / Versions → Test bench',
     source: 'src/app/components/ade/dashboard/test-bench/SchemaTestBench.tsx',
     needle: '/api/schemas/targets',
     pending: { file: 'schema-test-bench.test.tsx', title: 'surfaces a targets addressing fault instead of an empty picker' },
@@ -470,21 +470,21 @@ export const HELD_BACK_READS: readonly HeldBackRead[] = [
 export const ENRICHMENT_READS: readonly EnrichmentRead[] = [
   {
     id: 'A6',
-    surface: 'How the catalog works → supported formats',
+    surface: 'How the API Library works → supported formats',
     source: `${C}useCatalogImportAvailability.ts`,
     needle: '/api/import/sources',
-    onFailure: 'The shipped list of formats; the dialog still explains the catalog.',
+    onFailure: 'The shipped list of formats; the dialog still explains the API Library.',
   },
   {
     id: 'A7',
-    surface: 'Import to catalog → source tiles',
+    surface: 'Import to API Library → source tiles',
     source: 'src/app/components/ade/dashboard/useImportSources.ts',
     needle: '/api/import/sources',
     onFailure: 'The built-in source tiles; every intake method still works.',
   },
   {
     id: 'A11',
-    surface: 'Import to catalog → "import them all" banner',
+    surface: 'Import to API Library → "import them all" banner',
     source: `${C}CatalogImportDialog.tsx`,
     needle: '/api/catalog/import/bulk/plan',
     onFailure: 'No bulk banner; the single-spec import goes on as before.',
@@ -522,7 +522,7 @@ export const ENRICHMENT_READS: readonly EnrichmentRead[] = [
     surface: 'Lint & score → rule descriptions',
     source: 'src/app/utils/lint-rule-catalog.ts',
     needle: '/api/lint/rules',
-    onFailure: 'Findings with their rule ids, without the catalog descriptions.',
+    onFailure: 'Findings with their rule ids, without the API Library descriptions.',
   },
   {
     id: 'C2',

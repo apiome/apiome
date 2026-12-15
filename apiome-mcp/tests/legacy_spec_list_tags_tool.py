@@ -2,7 +2,7 @@
 
 Test-only. ``tests/test_spec_tools_db.py`` runs it beside the rewritten tool on a seeded database
 and requires the same output, page for page. It reads ``apiome.mcp_v_public_specs`` and sorts the
-whole catalog per page; do not import it from product code.
+whole API Library per page; do not import it from product code.
 """
 
 from __future__ import annotations

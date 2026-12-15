@@ -2,7 +2,7 @@
 
 A process serving HTTP holds two pools, one per app (DBP-1.21, #7204):
 
-* ``catalog`` — the ``/mcp`` catalog server, sized by ``database_pool_min_size`` /
+* ``catalog`` — the ``/mcp`` API Library server, sized by ``database_pool_min_size`` /
   ``database_pool_max_size``;
 * ``agent`` — the ``/agent/mcp`` agent runtime, sized by ``agent_database_pool_min_size`` /
   ``agent_database_pool_max_size``.

@@ -148,7 +148,7 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
     const confirmed = await confirm({
       title: `Delete API source "${connector.name}"?`,
       message: 'Scheduled syncs stop and the stored credential is destroyed.',
-      consequence: 'The catalog items it imported stay in the catalog.',
+      consequence: 'The library items it imported stay in the API Library.',
       variant: 'danger',
       confirmLabel: 'Delete API source',
       perform: async () => {
@@ -243,7 +243,7 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
                       <th scope="col">Environment</th>
                       <th scope="col">Revision</th>
                       <th scope="col">Status</th>
-                      <th scope="col">{mcpInventory ? 'MCP server' : 'Catalog item'}</th>
+                      <th scope="col">{mcpInventory ? 'MCP server' : 'Library item'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -268,11 +268,11 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
                         <td>
                           {item.catalogItemId ? (
                             <Link
-                              href={`/ade/dashboard/catalog/${encodeURIComponent(item.catalogItemId)}`}
+                              href={`/ade/dashboard/api-library/${encodeURIComponent(item.catalogItemId)}`}
                               className="cnx-link"
                               data-testid={`connector-item-link-${item.id}`}
                             >
-                              Open in the catalog
+                              Open in the API Library
                             </Link>
                           ) : item.mcpEndpointId ? (
                             <Link
@@ -521,7 +521,7 @@ function ConnectorSettings({
 
       <section className="cnx-panel cnx-panel--danger">
         <h2 className="cnx-section-title">Delete</h2>
-        <p className="cnx-note">The catalog items this API source imported stay in the catalog.</p>
+        <p className="cnx-note">The library items this API source imported stay in the API Library.</p>
         <div className="cnx-panel__actions">
           <Button variant="danger" onClick={onDelete} data-testid="connector-settings-delete">
             Delete connector

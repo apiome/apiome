@@ -1408,7 +1408,7 @@ def list_tenant_repository_spec_catalog(
     ),
     repository_id: Optional[uuid.UUID] = Query(default=None),
     project_id: Optional[uuid.UUID] = Query(default=None),
-    status: Optional[str] = Query(default=None, description="Catalog status key, or `all`."),
+    status: Optional[str] = Query(default=None, description="Spec status key, or `all`."),
     importable_only: bool = Query(
         default=True,
         description="Restrict to files classified as an importable spec type.",
@@ -1435,14 +1435,14 @@ def list_tenant_repository_spec_catalog(
         ),
     ),
 ) -> SpecCatalogResponse:
-    """Tenant-wide catalog of every discovered spec across all repositories (REPO-6.4).
+    """Tenant-wide list of every discovered spec across all repositories (REPO-6.4).
 
     The per-repository Files listing answers "what is in this repo"; this answers "where does
     this spec live" across the whole tenant. Search, filtering, ordering and pagination are all
     evaluated in SQL so the response carries only the requested page.
 
     Pages by ``cursor``: pass the previous page's ``next_cursor`` (with the same ``sort``) until
-    ``has_more`` is false. ``catalog_total`` and ``match_count`` scan the whole catalog, so they
+    ``has_more`` is false. ``catalog_total`` and ``match_count`` scan the whole API Library, so they
     are returned only when ``include_total`` is set.
 
     Args:
@@ -1460,12 +1460,12 @@ def list_tenant_repository_spec_catalog(
         limit: Page size (1..200).
         cursor: Where the page starts (``next_cursor`` of the previous page, read with the
             same ``sort``).
-        include_total: Also count the catalog and the matches.
+        include_total: Also count the API Library and the matches.
         offset: Rows to skip (deprecated).
         include_facets: Whether to compute filter options.
 
     Returns:
-        One page of catalog rows, whether another follows, and the total and matched counts
+        One page of API Library rows, whether another follows, and the total and matched counts
         when asked for.
 
     Raises:

@@ -22,8 +22,8 @@ writes the Pact v4 document, which is checked and published like any other. See
 - **Checked against the provider's spec.** The path is matched against the latest revision of the
   provider's project. A path the spec does not have is flagged, never blocked. **Fill from the spec**
   takes the response's status, example and a matcher for every field.
-- **Provider states suggested** from the provider's state catalogue and its mock's scenarios; a
-  catalogue state fills in its parameters.
+- **Provider states suggested** from the provider's state list and its mock's scenarios; a
+  list state fills in its parameters.
 - **Nothing lost quietly.** **Edit in Write interactions** on the Paste tab opens an existing pact in
   the editor, and lists anything the editor does not write with the reason. **Download the pact**
   saves the file for `apiome pact publish pacts/` in CI.

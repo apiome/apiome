@@ -209,7 +209,7 @@ class CueImportSource(_TypedConfigImportSource, register=True):
     label = "CUE"
     description = (
         "Import the definitions of a CUE package — or a module of packages — with their "
-        "constraints, as a schemas-only catalog source. `cue export` evaluates it in a sandbox "
+        "constraints, as a schemas-only API Library source. `cue export` evaluates it in a sandbox "
         "with no network and a time limit."
     )
     icon = "braces"
@@ -232,7 +232,7 @@ class PklImportSource(_TypedConfigImportSource, register=True):
     label = "Pkl"
     description = (
         "Import the classes and type aliases of a Pkl module — or a set of modules that import "
-        "one another — with their type constraints, as a schemas-only catalog source. `pkl eval` "
+        "one another — with their type constraints, as a schemas-only API Library source. `pkl eval` "
         "reads it in a sandbox with no network, no resource reads and a time limit."
     )
     icon = "braces"
@@ -255,7 +255,7 @@ class DhallImportSource(_TypedConfigImportSource, register=True):
     label = "Dhall"
     description = (
         "Import the record and union types of a Dhall expression — or a package of files — as a "
-        "schemas-only catalog source. The Dhall interpreter resolves, type-checks and normalizes "
+        "schemas-only API Library source. The Dhall interpreter resolves, type-checks and normalizes "
         "it in a sandbox with no network and a time limit; imports from outside the upload are "
         "refused."
     )

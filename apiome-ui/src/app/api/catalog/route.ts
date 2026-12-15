@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
       headers,
     });
 
-    const { data, error, status } = await handleRestResponse(response, 'Failed to fetch catalog items');
+    const { data, error, status } = await handleRestResponse(response, 'Failed to fetch library items');
 
     if (error) {
       return NextResponse.json({ success: false, error }, { status });
@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, catalog: data });
   } catch (error) {
-    console.error('Error fetching catalog items:', error);
+    console.error('Error fetching library items:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json(
       { success: false, error: errorMessage },

@@ -116,7 +116,7 @@ describe('CatalogImportDialog — quality step (IXH-2.2)', () => {
 
     // The rail is the shared `ui/Stepper` since HIVE-7.1 (#5318) — the number is the step's
     // own marker, drawn beside the label rather than inside it.
-    const rail = screen.getByRole('list', { name: 'Catalog import progress' });
+    const rail = screen.getByRole('list', { name: 'API Library import progress' });
     expect(
       within(rail)
         .getAllByRole('listitem')
@@ -175,11 +175,11 @@ describe('CatalogImportDialog — quality step (IXH-2.2)', () => {
       expect(screen.queryByTestId('catalog-import-quality-step')).not.toBeInTheDocument(),
     );
     // Back on options: the routing decision the detect step made is still in force…
-    expect(screen.getByText(/Store in catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Store in API Library/i)).toBeInTheDocument();
     // …and Back again reaches the detect step with the detected format intact.
     fireEvent.click(screen.getByRole('button', { name: /back$/i }));
     expect(screen.getByText(/Auto-detected:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Routing decision → API Library/i)).toBeInTheDocument();
     expect(recordedCalls(fetchMock).some((c) => c.url === '/api/catalog/import')).toBe(false);
   });
 

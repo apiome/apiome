@@ -30,7 +30,7 @@ jest.mock('@lib/auth/session-client', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
 }));
 
 jest.mock('@/app/components/providers/DialogProvider', () => ({
@@ -53,7 +53,7 @@ jest.mock('@/app/components/ade/dashboard/catalog/ConversionPreviewDialog', () =
   ConversionPreviewDialog: () => null,
 }));
 
-import CatalogClient from '../src/app/ade/dashboard/catalog/CatalogClient';
+import CatalogClient from '../src/app/ade/dashboard/api-library/CatalogClient';
 import { ROLES, screenMismatches } from './helpers/permission-matrix';
 
 const LIVE = {

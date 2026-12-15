@@ -285,7 +285,7 @@ def _format_table(rows: Sequence[FormatRow]) -> List[str]:
                     f"`{_escape_cell(row.key)}`",
                     _maturity_cell(row),
                     row.direction,
-                    "Project" if row.publishable else "Catalog",
+                    "Project" if row.publishable else "API Library",
                     _code_list(row.input_kinds),
                     "Yes" if row.supports_live_discovery else _NONE,
                     _code_list(row.format_keys),
@@ -391,10 +391,10 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         "**Projects importer**, and its four format keys (`openapi-3.0`, `openapi-3.1`, "
         "`openapi-3.2`, `swagger-2.0`) are the set the older documentation described as the whole "
         "of Apiome's format support.",
-        f"- **The other {len(catalog)} formats become a catalog item.** Protobuf, GraphQL, "
+        f"- **The other {len(catalog)} formats become a library item.** Protobuf, GraphQL, "
         "AsyncAPI, Thrift, EDI X12, FHIR, HL7 v2 and the rest are imported by "
-        "the **Catalog importer** and stored with their own structure intact rather than being "
-        "forced into the OpenAPI shape. Catalog items are searchable, diffable and convertible; "
+        "the **API Library importer** and stored with their own structure intact rather than being "
+        "forced into the OpenAPI shape. Library items are searchable, diffable and convertible; "
         "they are not publishable until converted.",
         "",
         "The **Direction** column below says whether a format can be imported, exported, or both. "
@@ -430,8 +430,8 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         "| **Maturity** | `Stable` (round-trip tested in CI) or `Beta`. See "
         "[Stable and beta](#stable-and-beta). |",
         "| **Direction** | Whether the format can be imported, exported, or both. |",
-        "| **Publishable** | `Project` mints a publishable project; `Catalog` stores a "
-        "catalog item. Routing branches on the format a document *normalizes to*, not the "
+        "| **Publishable** | `Project` mints a publishable project; `API Library` stores a "
+        "library item. Routing branches on the format a document *normalizes to*, not the "
         "tool that read it — so a format that converts to OpenAPI first (TypeSpec, say) "
         "produces a Project on that path. |",
         "| **Input kinds** | How a document can reach the adapter: uploaded `file`, `url`, "
@@ -634,7 +634,7 @@ def render_supported_formats_page() -> str:
             "- [Import a specification](./import-a-spec.md)",
             "- [Format maturity](./format-maturity.md) — what stable and beta mean.",
             "- [Export a spec](../ship/export-a-spec.md)",
-            "- [Catalog format details](./catalog-format-details.md) — what a catalog item "
+            "- [Library item format details](./library-item-format-details.md) — what a library item "
             "records per format.",
             "- [Export fidelity](../ship/export-fidelity.md) — what survives a conversion between "
             "formats.",

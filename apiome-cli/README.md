@@ -249,7 +249,7 @@ apiome --base-url http://localhost:8000 --api-key obj_dev_key projects list
 
 One authoritative answer to *"what formats does this deployment support, in which directions, at
 which versions?"*. `apiome formats` prints `GET /v1/formats/matrix` — one row per format, with the
-direction, whether an import becomes a publishable Project or a catalog item, the accepted input
+direction, whether an import becomes a publishable Project or a library item, the accepted input
 kinds, the declared version coverage, the file extensions, and whether the format's toolchain is
 actually installed here:
 
@@ -339,7 +339,7 @@ source revision and ranks every export target by readiness before a job exists. 
 the API's report verbatim under the global `--json` flag, and a readable table without it.
 
 ```bash
-# Score a candidate document — no catalog item, project, version, or job is created:
+# Score a candidate document — no library item, project, version, or job is created:
 apiome import preflight ./payments.json
 apiome import preflight --url https://example.com/openapi.yaml --format openapi
 apiome --json import preflight ./payments.json > preflight.json
@@ -428,7 +428,7 @@ apiome import auto --bulk ./specs --dry-run
 apiome import auto --bulk ./specs --no-wait
 ```
 
-Each spec is reported as its own row — where it landed (Catalog or Projects), what it
+Each spec is reported as its own row — where it landed (API Library or Projects), what it
 created, or why it failed. **A failure never aborts the batch:** the specs that can
 import still do, and the exit code reflects the failures (`3` when the tenant's quality
 policy blocked one, `2` for a caller-fault failure such as an unparseable document, `1`
@@ -476,7 +476,7 @@ apiome import arazzo ./checkout.yaml --publish public
 apiome --json import arazzo ./checkout.yaml
 ```
 
-Import a workflow together with the OpenAPI/AsyncAPI files its `sourceDescriptions` name by passing a `.zip`/`.tar.gz` archive or a directory. The server picks the workflow as the root (use `--root` to name it), resolves each relative source from the set, then from the catalog, and lists every source it could not resolve with a reason code:
+Import a workflow together with the OpenAPI/AsyncAPI files its `sourceDescriptions` name by passing a `.zip`/`.tar.gz` archive or a directory. The server picks the workflow as the root (use `--root` to name it), resolves each relative source from the set, then from the API Library, and lists every source it could not resolve with a reason code:
 
 ```bash
 apiome import arazzo ./adopt-a-pet.zip --dry-run
@@ -894,7 +894,7 @@ versions differ, 0 when identical; under it, transport/5xx errors exit 2 so 1 is
 
 Run the Schema Test Bench's validation (IXH-5.1/5.2) from a pipeline, against the same
 path-shaped schema reference the bench and the REST API use: a Project revision
-(`project/{slug}/{version}/{type}`), a Catalog revision (`catalog/{item}/{version}/{type}`),
+(`project/{slug}/{version}/{type}`), an API Library revision (`catalog/{item}/{version}/{type}`),
 or a type-registry type (`registry/{namespace}/{name}`). The trailing `/{type}` segment is
 optional when the revision defines exactly one type; `{version}` is a version label, a
 revision id, or `latest`. Validation runs server-side — the CLI never re-implements it.
@@ -1025,9 +1025,9 @@ apiome import json-schema ./field.json --project-id <uuid> --link-project-proper
 
 **`$ref` resolution (MVP):** Only the schema document in the given file is imported. External or relative `$ref` targets are not resolved or inlined; bundle multi-file schemas before import if you need a self-contained definition.
 
-### Convert a catalog item to OpenAPI
+### Convert a library item to OpenAPI
 
-A *catalog item* is a non-OpenAPI import (gRPC, GraphQL, AsyncAPI, …) held in the catalog rather than
+A *library item* is a non-OpenAPI import (gRPC, GraphQL, AsyncAPI, …) held in the API Library rather than
 as a publishable Project. `convert` turns one into a publishable OpenAPI project, or previews how
 faithful that conversion would be:
 
@@ -1051,7 +1051,7 @@ apiome convert <artifact-id> --dry-run --projection-out projection.json
 apiome --json convert <artifact-id> --dry-run
 ```
 
-`<artifact-id>` is the catalog item id (its project id). `--to openapi` is the only target today (the
+`<artifact-id>` is the library item id (its project id). `--to openapi` is the only target today (the
 verb is target-generic for future emitters). The command prints the fidelity **grade + score + tier**,
 the mandatory warning, and the gaps OpenAPI favors but the conversion lacks.
 
@@ -1227,7 +1227,7 @@ apiome repository refresh <repository-uuid> --format json
 
 #### `repository refresh status`
 
-List per-file refresh state for a repository: each imported file lineage with its materialized status — `up-to-date`, `stale`, `refreshing`, `failed`, `diverged`, or `unknown` when no stored spec could be read. Reads the discovered-spec catalog for the repository and each lineage's stored import spec (`GET …/repository-imports/{id}/spec?path=`).
+List per-file refresh state for a repository: each imported file lineage with its materialized status — `up-to-date`, `stale`, `refreshing`, `failed`, `diverged`, or `unknown` when no stored spec could be read. Reads the discovered-spec list for the repository and each lineage's stored import spec (`GET …/repository-imports/{id}/spec?path=`).
 
 ```bash
 apiome repository refresh status acme/api
@@ -1237,11 +1237,11 @@ apiome repository refresh status acme/api --branch release --limit 200
 apiome repository refresh status acme/api --format json
 ```
 
-### MCP catalog
+### MCP library
 
-Register, list, and inspect external MCP servers in your tenant's catalog. These commands
+Register, list, and inspect external MCP servers in your tenant's MCP library. These commands
 require an API key and a tenant scope (`--tenant` or `APIOME_TENANT_ID`); the server
-re-scopes from the token, so you only ever see your own catalog.
+re-scopes from the token, so you only ever see your own MCP library.
 
 Register a server (`POST /v1/mcp/{tenant}/endpoints`). `--name` and `--url` are required;
 `--transport` defaults to `streamable_http` (`sse` and `stdio` are also accepted):
@@ -1262,7 +1262,7 @@ apiome mcp register --name "Weather MCP" --url https://mcp.example.com/sse --bea
 apiome mcp register --name "Weather MCP" --url https://mcp.example.com/sse --header "X-Api-Token: $MCP_TOKEN"
 ```
 
-List the catalog (`GET /v1/mcp/{tenant}/endpoints`) and show one endpoint by id
+List the MCP library (`GET /v1/mcp/{tenant}/endpoints`) and show one endpoint by id
 (`GET /v1/mcp/{tenant}/endpoints/{id}`). Both honour the global `--json` flag and a local
 `--output json`:
 
@@ -1329,7 +1329,7 @@ read from the JSON report, never inferred from the artifact); `--output json` (o
 Rules that require a captured protocol transcript are reported as **skipped, not passing** — the
 human report prints an explicit "NOT EVALUATED" note listing them.
 
-List the rule catalog, including the MCP specification version and source reference each rule
+List the rule list, including the MCP specification version and source reference each rule
 cites (`GET /v1/mcp/conformance/rules`):
 
 ```bash
@@ -1839,20 +1839,20 @@ apiome properties get <uuid>
 ### Publish and unpublish versions
 
 Requires an API key (Tier 2). Publishing records `published_on` and makes the
-version discoverable: `public` adds it to the public catalog, while `private`
+version discoverable: `public` adds it to the public MCP library, while `private`
 publishes it as tenant-protected (visible only within your tenant).
 
 Pass a version UUID directly, or use `--project` to publish by version slug or
 label. The default visibility is `public`.
 
 ```bash
-# Publish a version to the public catalog (by UUID)
+# Publish a version to the public API Library (by UUID)
 apiome versions publish <version-uuid>
 
 # Publish privately (tenant-protected), resolving by project + label
 apiome versions publish 1.0.0 --project payments-api --visibility private
 
-# Return a published version to draft (removes it from the catalog)
+# Return a published version to draft (removes it from the API Library)
 apiome versions unpublish 1.0.0 --project payments-api
 
 # Machine-readable result

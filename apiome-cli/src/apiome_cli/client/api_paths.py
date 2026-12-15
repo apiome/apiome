@@ -193,7 +193,7 @@ def import_bulk_plan(tenant_slug: str) -> str:
 
     Drives ``apiome import auto --bulk``: ``POST`` the payload and receive one row per
     independent spec — root document, members, detected adapter, predicted destination,
-    and a suggested catalog identity. Nothing is persisted.
+    and a suggested API Library identity. Nothing is persisted.
     """
     return f"{V1}/tenants/{tenant_slug}/import/bulk/plan"
 
@@ -238,7 +238,7 @@ def export_preflight(tenant_slug: str) -> str:
 
 
 def catalog_convert(tenant_slug: str, item_id: str, *, dry_run: bool) -> str:
-    """Catalog item → OpenAPI conversion (MFI-22.6).
+    """Library item → OpenAPI conversion (MFI-22.6).
 
     ``dryRun=true`` returns the fidelity report + would-be document with no side effects; ``false``
     commits the convert-to-project/version job. The query flag is authoritative for the side effect.
@@ -248,7 +248,7 @@ def catalog_convert(tenant_slug: str, item_id: str, *, dry_run: bool) -> str:
 
 
 def catalog_projection(tenant_slug: str, item_id: str) -> str:
-    """Catalog item conversion projection manifest, page by page (CPDO-1.3).
+    """Library item conversion projection manifest, page by page (CPDO-1.3).
 
     Read-only despite the POST verb: the body carries the gap-filling ``defaults``, which are folded
     into the snapshot hash, plus the page window (``scope`` / ``cursor`` / ``limit``).
@@ -257,22 +257,22 @@ def catalog_projection(tenant_slug: str, item_id: str) -> str:
 
 
 def catalog_refresh(tenant_slug: str, item_id: str) -> str:
-    """A catalog item's live-source refresh setting (MFI-31.1): GET / PUT / DELETE."""
+    """A library item's live-source refresh setting (MFI-31.1): GET / PUT / DELETE."""
     return f"{V1}/catalog/{tenant_slug}/{item_id}/refresh"
 
 
 def catalog_refresh_check(tenant_slug: str, item_id: str) -> str:
-    """Run one live check of a catalog item now (MFI-31.1): POST."""
+    """Run one live check of a library item now (MFI-31.1): POST."""
     return f"{V1}/catalog/{tenant_slug}/{item_id}/refresh/check"
 
 
 def catalog_drift_alerts(tenant_slug: str) -> str:
-    """The workspace's catalog drift alert settings (MFI-31.3): GET / PUT."""
+    """The workspace's API Library drift alert settings (MFI-31.3): GET / PUT."""
     return f"{V1}/catalog/{tenant_slug}/drift-notifications"
 
 
 def catalog_drift_events(tenant_slug: str, item_id: str) -> str:
-    """A catalog item's drift events (MFI-31.3): GET."""
+    """A library item's drift events (MFI-31.3): GET."""
     return f"{V1}/catalog/{tenant_slug}/{item_id}/drift"
 
 
@@ -282,7 +282,7 @@ def catalog_drift_dismiss(tenant_slug: str, item_id: str, event_id: str) -> str:
 
 
 def catalog_refresh_policy(tenant_slug: str) -> str:
-    """The workspace kill switch for catalog item refresh (MFI-31.1): GET / PUT."""
+    """The workspace kill switch for library item refresh (MFI-31.1): GET / PUT."""
     return f"{V1}/catalog/{tenant_slug}/refresh-policy"
 
 
@@ -334,7 +334,7 @@ def tenant_repository_refresh_history(tenant_slug: str, repository_id: str | UUI
 
 
 def tenant_repository_spec_catalog(tenant_slug: str) -> str:
-    """Tenant-wide catalog of discovered specs (REPO-6.4), filterable by repository."""
+    """Tenant-wide API Library of discovered specs (REPO-6.4), filterable by repository."""
     return f"{V1}/tenants/{tenant_slug}/repository-files"
 
 
@@ -369,22 +369,22 @@ def tenant_mcp_key_capabilities(tenant_slug: str, key_id: str | UUID) -> str:
 
 
 def mcp_endpoints(tenant_slug: str) -> str:
-    """MCP catalog endpoints collection (list / register)."""
+    """MCP library endpoints collection (list / register)."""
     return f"{V1}/mcp/{tenant_slug}/endpoints"
 
 
 def mcp_endpoint(tenant_slug: str, endpoint_id: str | UUID) -> str:
-    """A single MCP catalog endpoint by id (show)."""
+    """A single MCP library endpoint by id (show)."""
     return f"{mcp_endpoints(tenant_slug)}/{endpoint_id}"
 
 
 def mcp_endpoint_credentials(tenant_slug: str, endpoint_id: str | UUID) -> str:
-    """Outbound credential resource for one MCP catalog endpoint (set/clear)."""
+    """Outbound credential resource for one MCP library endpoint (set/clear)."""
     return f"{mcp_endpoint(tenant_slug, endpoint_id)}/credentials"
 
 
 def mcp_endpoint_discover(tenant_slug: str, endpoint_id: str | UUID) -> str:
-    """Trigger a discovery run for one MCP catalog endpoint (POST → job)."""
+    """Trigger a discovery run for one MCP library endpoint (POST → job)."""
     return f"{mcp_endpoint(tenant_slug, endpoint_id)}/discover"
 
 
@@ -430,7 +430,7 @@ def mcp_endpoint_version_conformance(
 
 
 def mcp_conformance_rules() -> str:
-    """Registry-level MCP conformance rule catalog (no tenant scope)."""
+    """Registry-level MCP conformance rule list (no tenant scope)."""
     return f"{V1}/mcp/conformance/rules"
 
 
@@ -471,12 +471,12 @@ def mcp_endpoint_version_trust_posture(
 
 
 def mcp_trust_posture_rules() -> str:
-    """Registry-level MCP trust-posture rule catalog (no tenant scope)."""
+    """Registry-level MCP trust-posture rule list (no tenant scope)."""
     return f"{V1}/mcp/trust-posture/rules"
 
 
 def mcp_probe_catalog() -> str:
-    """Registry-level MCP probe catalog: probes, profiles, classification tiers (CLX-3.3, #4857)."""
+    """Registry-level MCP probe list: probes, profiles, classification tiers (CLX-3.3, #4857)."""
     return f"{V1}/mcp/probes/catalog"
 
 
@@ -716,7 +716,7 @@ def version_lint_policy(
     project_id: str | UUID,
     version_id: str | UUID,
 ) -> str:
-    """Style-guide policy evaluation for a catalog revision (GET .../lint/policy)."""
+    """Style-guide policy evaluation for an API Library revision (GET .../lint/policy)."""
     return f"{version_record(tenant_slug, project_id, version_id)}/lint/policy"
 
 
@@ -966,7 +966,7 @@ def arazzo_export(tenant_slug: str, project_slug: str, version_slug: str) -> str
 
 
 def shadow_report(tenant_slug: str) -> str:
-    """GET the shadow-API report: gateway inventory against the catalog (CDG-1.6)."""
+    """GET the shadow-API report: gateway inventory against the API Library (CDG-1.6)."""
     return f"{V1}/tenants/{tenant_slug}/shadow-report"
 
 
@@ -1026,7 +1026,7 @@ def team_members(tenant_slug: str, team_slug: str) -> str:
 
 
 def entity_owner(tenant_slug: str, kind: str, entity_id: str) -> str:
-    """GET / PUT / DELETE the owner team of one catalog entity (CDG-2.2)."""
+    """GET / PUT / DELETE the owner team of one API Library entity (CDG-2.2)."""
     return (
         f"{V1}/tenants/{tenant_slug}/owners/{quote(kind, safe='')}/"
         f"{quote(entity_id, safe='')}"
@@ -1128,7 +1128,7 @@ def arazzo_version_workflow_run(
 def arazzo_catalog_workflows(
     tenant_slug: str, item_id: str | UUID, revision_id: str | UUID | None = None
 ) -> str:
-    """A catalog item's Arazzo workflows: its latest revision, or ``revision_id`` when given."""
+    """A library item's Arazzo workflows: its latest revision, or ``revision_id`` when given."""
     base = f"{V1}/workflows/{tenant_slug}/catalog/{item_id}"
     return base if revision_id is None else f"{base}/revisions/{revision_id}"
 

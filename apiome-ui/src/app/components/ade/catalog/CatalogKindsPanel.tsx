@@ -47,7 +47,7 @@ export function CatalogKindsPanel({ summary, selected, onSelect }: CatalogKindsP
   const tilesOverflowRef = useOverflowEdges<HTMLDivElement>();
 
   return (
-    <section className="cat-kinds" aria-label="Catalog kinds" data-testid="catalog-kinds">
+    <section className="cat-kinds" aria-label="API Library kinds" data-testid="catalog-kinds">
       <div
         ref={tilesOverflowRef}
         className="cat-kinds__tiles overflow-fade"

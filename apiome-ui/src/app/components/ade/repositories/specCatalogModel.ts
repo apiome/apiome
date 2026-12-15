@@ -387,10 +387,10 @@ export function splitSpecPath(path: string): { dir: string; file: string } {
 export const SPEC_CATALOG_LOADING = 'Loading discovered specs…';
 
 /** The heading a failed read gets. The message beside it is whatever the server said. */
-export const SPEC_CATALOG_ERROR_TITLE = 'Could not load the spec catalog';
+export const SPEC_CATALOG_ERROR_TITLE = 'Could not load the spec list';
 
 /** The fallback message when a failed read carried no explanation of its own. */
-export const SPEC_CATALOG_ERROR_FALLBACK = 'Could not load the spec catalog.';
+export const SPEC_CATALOG_ERROR_FALLBACK = 'Could not load the spec list.';
 
 /** Nothing has been discovered anywhere in the workspace. */
 export const SPEC_CATALOG_EMPTY_TITLE = 'No specs discovered yet';
@@ -404,11 +404,11 @@ export const SPEC_CATALOG_FILTERED_TITLE = 'No specs match these filters';
 
 /** …and what to do about that. */
 export const SPEC_CATALOG_FILTERED_DESC =
-  'Widen the search, or clear the filters to see the whole catalog.';
+  'Widen the search, or clear the filters to see the whole spec list.';
 
 /** The workspace gate: the catalog spans the repositories of exactly one tenant. */
 export const SPEC_CATALOG_NO_TENANT =
-  'The spec catalog spans the repositories of one tenant, so pick one to see what has been discovered.';
+  'The spec list spans the repositories of one tenant, so pick one to see what has been discovered.';
 
 /**
  * The note under the filter row.

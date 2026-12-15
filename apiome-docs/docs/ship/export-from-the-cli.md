@@ -14,7 +14,7 @@ in a terminal, or in a CI job that should fail when an export loses too much.
 
 - **In CI**, to publish a version in other formats on every release, and fail the build when an
   export is lossy or its lint grade falls below your bar.
-- **In a terminal**, to get one file quickly, or several formats or catalog items in one archive.
+- **In a terminal**, to get one file quickly, or several formats or library items in one archive.
 
 To export from the app instead, see [Export a spec](./export-a-spec.md).
 

@@ -308,7 +308,7 @@ def test_prompt_lists_categories_and_bounds_tools():
         [{"slug": "databases", "label": "Databases", "description": "SQL and NoSQL"}],
     )
     assert "- databases: Databases - SQL and NoSQL" in prompt
-    assert "Server name: Server" in prompt and "Catalog entry name: Entry" in prompt
+    assert "Server name: Server" in prompt and "MCP library entry name: Entry" in prompt
     assert "... and 10 more tools" in prompt
     assert "x" * 301 not in prompt
 

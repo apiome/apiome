@@ -129,7 +129,7 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Readonly<Record<NotificationType, s
   owner_verification_drift: 'When verification finds drift, or a contract verdict changes, on something your team owns.',
   owner_gate_blocked: 'When the deploy gate fails for a project your team owns.',
   owner_trust_drift: 'When an MCP endpoint your team owns drifts from its trust baseline.',
-  owner_shadow_api: 'When an API source your team owns finds APIs the catalog does not describe.',
+  owner_shadow_api: 'When an API source your team owns finds APIs the API Library does not describe.',
   owner_sync_failed: 'When an API source your team owns fails to sync.',
   document_store_unavailable:
     "When your workspace's own document bucket stops answering (workspace owners and administrators).",
@@ -402,7 +402,7 @@ const OWNER_FALLBACK_SENTENCES: Readonly<Record<OwnerNotificationType, string>> 
 /** How an owner finding names the kind of entity when it carries no name. */
 const ENTITY_KIND_LABELS: Readonly<Record<string, string>> = {
   project: 'Project',
-  catalog_item: 'Catalog item',
+  catalog_item: 'Library item',
   mcp_endpoint: 'MCP endpoint',
   consumer: 'Consumer',
   connector: 'API source',

@@ -17,7 +17,7 @@ What they prove, against the acceptance criteria:
   revision's rows rebuilds the document;
 * ``spec.list``, ``spec.list_my_specs``-style authenticated lists, ``project.list``,
   ``spec.list_tags`` and ``spec.search`` return, page for page, what the pre-DBP-1.22 tools
-  (``tests/legacy_*``) return for the same catalog and caller;
+  (``tests/legacy_*``) return for the same API Library and caller;
 * ``spec.search_semantic`` returns the exact query's top results, from the HNSW index.
 
 Each run seeds rows under a fresh label and deletes them afterwards.
@@ -119,7 +119,7 @@ class CountingPool:
 # ==================================================================================================
 @pytest.fixture(scope="module")
 def seeded() -> Iterator[dict[str, Any]]:
-    """Two specs (10 and 1,000 operations) and a catalog, committed; deleted after the module."""
+    """Two specs (10 and 1,000 operations) and an API Library, committed; deleted after the module."""
     assert DATABASE_URL
     label = "t" + uuid.uuid4().hex[:10]
     with psycopg.connect(DATABASE_URL) as conn:
@@ -368,7 +368,7 @@ def test_spec_list_matches_the_view_based_tool(
 
 
 def test_spec_list_fixture_exercises_every_rule(seeded: dict[str, Any], pool: CountingPool) -> None:
-    """The parity above is only worth something if the catalog lists some rows and hides others."""
+    """The parity above is only worth something if the API Library lists some rows and hides others."""
     catalog = seeded["catalog"]
     tenant_a, tenant_b = catalog["tenants"]
 
@@ -500,7 +500,7 @@ def test_semantic_search_statement_can_be_served_by_the_hnsw_index(seeded: dict[
     A test database is small enough that reading and sorting every row is cheapest, so sequential
     scans, bitmap scans and sorts are disabled here: what is checked is that the index *can*
     answer the statement (bare distance order, the index's predicate implied). That the planner
-    picks it at catalog size was measured on the scale database with embeddings seeded (the plan
+    picks it at API Library size was measured on the scale database with embeddings seeded (the plan
     is in the pull request of #7205; the scale seed has no embeddings to check it nightly).
     """
     from pgvector.psycopg import Vector, register_vector

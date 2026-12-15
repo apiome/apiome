@@ -16,7 +16,7 @@ export async function generateMetadata({
     return { title: 'Collection not found — Apiome' };
   }
   return {
-    title: `${collection.name} — MCP Catalog — Apiome`,
+    title: `${collection.name} — MCP Library — Apiome`,
     description:
       collection.description ??
       `Published curated collection of MCP servers from ${collection.tenant_name}.`,

@@ -75,7 +75,7 @@ for the whole document:
 
 ### `extends: spectral:oas`
 
-Spectral's bundled OpenAPI ruleset is mapped onto the [built-in rule catalog](../build/lint-rules.md).
+Spectral's bundled OpenAPI ruleset is mapped onto the [built-in rule list](../build/lint-rules.md).
 The rules with an Apiome equivalent:
 
 | `spectral:oas` rule | Apiome built-in rules |
@@ -139,5 +139,5 @@ what it dropped, per rule in `entries[].notes` and per document in `notes`:
 ## Related
 
 - [Custom lint rules](../build/custom-rules.md) — the DSL imported rules land in
-- [Built-in lint rules](../build/lint-rules.md) — the built-in rule catalog `extends` maps onto
+- [Built-in lint rules](../build/lint-rules.md) — the built-in rule list `extends` maps onto
 - [Lint and check quality](../build/lint-and-quality.md) — the lint/scoring surface style guides plug into

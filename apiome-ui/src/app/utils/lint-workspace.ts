@@ -1,5 +1,5 @@
 /**
- * Pure logic for the catalog-wide lint posture & remediation workspace (CLX-4.1, #4859).
+ * Pure logic for the workspace-wide lint posture & remediation workspace (CLX-4.1, #4859).
  *
  * Everything here is presentational-free and unit-testable: defensive payload parsers for the
  * three workspace endpoints, the URL <-> filter-state round-trip (also the saved-view `filters`

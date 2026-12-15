@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `slate-security` · 19 operations
 
@@ -262,7 +262,7 @@ Operation id: `remove_security_exception_v1_slate_environments__environment_id__
 
 **Set Security Managed Group**
 
-Move one managed WAF group off, or back onto, its catalog default.
+Move one managed WAF group off, or back onto, its API Library default.
 
 ``off`` and ``log`` are the directions that remove protection, so both require a stated
 reason — refused here as ``managed-off-without-reason`` and again by V188's
@@ -549,12 +549,12 @@ Request body for simulate security request.
 
 ## `GET /v1/slate/security/managed-groups` {#get-managed-group-catalog-v1-slate-security-managed-groups-get}
 
-**Get Managed Group Catalog**
+**Get Managed Group List**
 
-Return the curated WAF group catalog.
+Return the curated WAF group list.
 
 Each group states its false-positive risk and what it will break. A group that cannot say what
-it will break is a group nobody can safely enable, so the catalog is the answer rather than a
+it will break is a group nobody can safely enable, so the list is the answer rather than a
 list of names.
 
 Operation id: `get_managed_group_catalog_v1_slate_security_managed_groups_get`
@@ -571,7 +571,7 @@ Operation id: `get_managed_group_catalog_v1_slate_security_managed_groups_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get managed group catalog. | `application/json` [`ManagedGroupsResponse`](#schema-managedgroupsresponse) |
+| 200 | Successful response for get managed group list. | `application/json` [`ManagedGroupsResponse`](#schema-managedgroupsresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/slate/security/presets` {#get-security-presets-v1-slate-security-presets-get}
@@ -611,7 +611,7 @@ Open a scoped, expiring carve-out.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `subjectKind` | enum `"managed-group"`, `"rule"`, `"policy"` | yes | What the carve-out applies to. |
-| `subjectRef` | string | no | Group catalog id or rule id. |
+| `subjectRef` | string | no | Group list id or rule id. |
 | `matcherKind` | string | no | Matcher Kind. |
 | `matcherValue` | string | yes | The route pattern the exception covers. |
 | `expiresAt` | string | yes | When it lapses. An exception that cannot lapse is policy. |
@@ -651,11 +651,11 @@ Validation error response emitted when request data fails schema checks.
 
 ### `ManagedGroupsResponse` {#schema-managedgroupsresponse}
 
-The curated group catalog.
+The curated group list.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `groups` | array of `ManagedGroupBody` | yes | Every group, in catalog order. |
+| `groups` | array of `ManagedGroupBody` | yes | Every group, in list order. |
 
 ### `SecurityEventBody` {#schema-securityeventbody}
 
@@ -707,7 +707,7 @@ A lane's complete security policy, and what it actually enforces.
 | `edgeProvider` | string or null | no | Edge Provider. |
 | `enforcement` | `SlateSecurityEnforcementBody` | no | Whether the policy stops anything. |
 | `ddos` | `DdosBody` | no | DDoS status, or its absence. |
-| `groups` | array of `ManagedGroupBody` | yes | The catalog with this lane's overrides. |
+| `groups` | array of `ManagedGroupBody` | yes | The list with this lane's overrides. |
 | `rules` | array of `SecurityRuleBody` | yes | Custom rules, in precedence order. |
 | `exceptions` | array of `SecurityExceptionBody` | yes | Carve-outs, soonest first. |
 | `rulesDigest` | string | yes | Determinism receipt over the enabled ruleset. |
@@ -726,7 +726,7 @@ Every managed tier and safe preset this control plane offers.
 
 ### `SetManagedGroupRequest` {#schema-setmanagedgrouprequest}
 
-Move one managed group off, or back onto, its catalog default.
+Move one managed group off, or back onto, its API Library default.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

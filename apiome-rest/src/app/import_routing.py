@@ -100,9 +100,9 @@ class ImportTarget(str, Enum):
     """Where a finished import lands.
 
     ``PROJECT`` is the publishable artifact (the existing OpenAPI/Swagger path); ``CATALOG``
-    is the non-publishable catalog item (MFI-23.1); ``TYPES`` is a JSON Schema imported **as
+    is the non-publishable library item (MFI-23.1); ``TYPES`` is a JSON Schema imported **as
     current** into the type registry (Types/Projects), the destination the MFI-26.7 prompt
-    offers as the alternative to the catalog (MFI-26.8). The string values are stable so they
+    offers as the alternative to the API Library (MFI-26.8). The string values are stable so they
     can be persisted on the import summary and read by the UI.
     """
 
@@ -117,13 +117,13 @@ class ImportRoutingDecision:
 
     Frozen so a decision is an immutable record that can be stashed on the job
     summary and compared in tests. :attr:`reason` is human-readable and intended for
-    the UI to surface ("why is this a catalog item and not a project?").
+    the UI to surface ("why is this a library item and not a project?").
 
     Attributes:
         target: :class:`ImportTarget` — ``PROJECT``, ``CATALOG``, or ``TYPES`` (a JSON
             Schema imported as current into the type registry, MFI-26.8).
-        publishable: ``True`` for a Project, ``False`` for a catalog item or a ``TYPES``
-            (as-current) import. This is the value the catalog persistence hook passes to
+        publishable: ``True`` for a Project, ``False`` for a library item or a ``TYPES``
+            (as-current) import. This is the value the API Library persistence hook passes to
             ``db.create_project(publishable=...)``; the ``TYPES`` branch persists into the
             type registry instead and never mints a project.
         schemas_only: ``True`` when the source carries only data types (no operations
@@ -266,7 +266,7 @@ def decide_import_routing(
             schemas_only=True,
             reason=(
                 f"{fmt_label} imported as current type/schema "
-                f"(requested target {requested!r}) → Types/Projects, not a catalog item."
+                f"(requested target {requested!r}) → Types/Projects, not a library item."
             ),
             source=source,
             paradigm=paradigm.value,
@@ -291,7 +291,7 @@ def decide_import_routing(
             reason=(
                 f"{fmt_label} is a gateway routing surface ({operation_count} "
                 "operation(s)) with no request/response schemas — a capability limit "
-                "of the format, not a loss → non-publishable catalog item; supply "
+                "of the format, not a loss → non-publishable library item; supply "
                 "schemas and use the convert flow to promote."
             ),
             source=source,
@@ -316,19 +316,19 @@ def decide_import_routing(
     if schemas_only:
         reason = (
             f"{fmt_label} is a pure data-schema source "
-            f"({type_count} type(s), no operations) → schemas-only catalog item."
+            f"({type_count} type(s), no operations) → schemas-only library item."
         )
     elif operation_count > 0 or channel_count > 0:
         reason = (
             f"{fmt_label} is OpenAPI-worthy but not OpenAPI "
             f"({operation_count} operation(s), {type_count} type(s), "
-            f"{channel_count} channel(s)) → catalog item."
+            f"{channel_count} channel(s)) → library item."
         )
     else:
         # No callable surface and no types — nothing publishable to make a Project of.
         reason = (
             f"{fmt_label} carries no operations or types "
-            "→ catalog item (nothing publishable detected)."
+            "→ library item (nothing publishable detected)."
         )
 
     return ImportRoutingDecision(

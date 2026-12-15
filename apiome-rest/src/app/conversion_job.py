@@ -151,7 +151,7 @@ class ConversionSource(BaseModel):
     """The loaded source artifact a conversion job operates on.
 
     Bundles the canonical model to emit with the provenance coordinates the converted Project must
-    link back to. Building this from a catalog item (reconstructing the canonical model from the
+    link back to. Building this from a library item (reconstructing the canonical model from the
     stored/captured source) is the caller's concern — the job takes it ready-made so its logic stays
     pure and independent of how the source was loaded.
     """
@@ -159,7 +159,7 @@ class ConversionSource(BaseModel):
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
     api: CanonicalApi = Field(description="The source canonical model to convert.")
-    source_project_id: str = Field(description="Catalog item id (a project id, MFI-23.1) being converted.")
+    source_project_id: str = Field(description="Library item id (a project id, MFI-23.1) being converted.")
     source_version_id: Optional[str] = Field(
         default=None, description="The source revision (``versions.id``) that was converted."
     )
@@ -167,15 +167,15 @@ class ConversionSource(BaseModel):
         default=None, description="Source format key (e.g. ``grpc``); defaults to the model's format."
     )
     source_name: Optional[str] = Field(
-        default=None, description="The catalog item's name; names the converted Project's description."
+        default=None, description="The library item's name; names the converted Project's description."
     )
     source_slug: Optional[str] = Field(
         default=None,
-        description="The catalog item's slug; the converted Project's slug is this plus ``-openapi``.",
+        description="The library item's slug; the converted Project's slug is this plus ``-openapi``.",
     )
     source_description: Optional[str] = Field(
         default=None,
-        description="The catalog item's own description, reused for the converted Project when set.",
+        description="The library item's own description, reused for the converted Project when set.",
     )
     source_protocol: Optional[str] = Field(
         default=None, description="Source protocol; defaults to the model's protocol."
@@ -806,7 +806,7 @@ class SpecImportCommitter:
             ),
             version=SpecImportVersionTarget(
                 version_id=version_label,
-                description="Catalog → OpenAPI conversion (MFI-22.5).",
+                description="API Library → OpenAPI conversion (MFI-22.5).",
             ),
             existing_project_id=target_project_id,
             options=SpecImportOptions(skip_duplicate_versions=False),
@@ -1051,7 +1051,7 @@ def _converted_project_identity(source: ConversionSource) -> tuple[str, str, str
         description = own
     else:
         label = _format_label(source.source_format or source.api.format)
-        description = f"Converted from the {label} catalog item \u201c{item_name}\u201d."
+        description = f"Converted from the {label} library item \u201c{item_name}\u201d."
     return name, slug, description
 
 

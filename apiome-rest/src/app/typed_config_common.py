@@ -179,7 +179,7 @@ class TypedConfigDocument:
         limits: ``(construct, location)`` for every construct declared rather than modelled.
         instances: The names of the concrete values the upload defines, which the tool
             validated against the schema but which are data, not schema.
-        identity: The name the catalog item takes (the root's main definition).
+        identity: The name the library item takes (the root's main definition).
         sources: File name → source text, kept for the fidelity bag.
     """
 

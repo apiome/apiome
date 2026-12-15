@@ -159,7 +159,7 @@ class McpManifestTransport:
     (:mod:`app.mcp_manifest_attach`).
 
     Attributes:
-        kind: The catalog transport (``streamable_http`` / ``sse`` / ``stdio``), or
+        kind: The MCP library transport (``streamable_http`` / ``sse`` / ``stdio``), or
             ``None`` when the manifest declared no usable ``transport`` block.
         url: The server URL, for an HTTP-family transport.
         command: The executable, for a ``stdio`` transport.
@@ -946,7 +946,7 @@ def _validate_surface(
     if not any(arrays[attribute] for _, attribute in _CAPABILITY_ARRAYS):
         raise McpManifestParseError(
             f"MCP server manifest{where} declares no tools, resources, resource templates "
-            "or prompts, so it describes no surface to catalog",
+            "or prompts, so it describes no surface to MCP library",
             code="INPUT_SEMANTIC_INVALID",
         )
 

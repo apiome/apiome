@@ -107,7 +107,7 @@ def resolve_conversion_adapter(source_format: Optional[str], raw: str) -> Import
 
     hint = f" {source_format!r}" if source_format else ""
     raise ConversionError(
-        f"No import source adapter can convert this catalog item's{hint} source format.",
+        f"No import source adapter can convert this library item's{hint} source format.",
         status_code=400,
     )
 
@@ -211,14 +211,14 @@ def build_conversion_source(
     withheld = _source_withheld(item)
     if withheld is not None and (payload is None or payload.get("mode") != "content"):
         raise ConversionError(
-            f"This catalog item's source was deliberately not stored ({withheld}), so there is no "
+            f"This library item's source was deliberately not stored ({withheld}), so there is no "
             "source material to convert.",
             status_code=422,
             code=SOURCE_WITHHELD,
         )
     if payload is None or payload.get("mode") != "content":
         raise ConversionError(
-            "This catalog item has no captured source material to convert; re-import it with its "
+            "This library item has no captured source material to convert; re-import it with its "
             "source document to enable conversion.",
             status_code=422,
             code=SOURCE_NOT_CAPTURED,

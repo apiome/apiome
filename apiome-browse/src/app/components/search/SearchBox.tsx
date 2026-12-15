@@ -53,7 +53,7 @@ export const SearchBox = forwardRef<HTMLInputElement, SearchBoxProps>(function S
     busy = false,
     autoFocus = false,
     shortcutHint = true,
-    label = 'Search the public catalog',
+    label = 'Search the public API Library',
     primary = false,
     id,
     ariaControls,

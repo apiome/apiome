@@ -4,7 +4,7 @@ The command joins three committed REST surfaces — it invents no routes:
 
 * ``POST /v1/tenants/{slug}/repositories/{id}/refresh`` — the RAR-5.2 one-shot
   manual refresh (spec-faithful, freshness-gated, divergence-safe).
-* ``GET /v1/tenants/{slug}/repository-files`` — the REPO-6.4 spec catalog, filtered
+* ``GET /v1/tenants/{slug}/repository-files`` — the REPO-6.4 spec list, filtered
   to one repository, to enumerate the imported file lineages.
 * ``GET /v1/tenants/{slug}/repository-imports/{id}/spec?path=`` — the RAR-1.5 stored
   spec read, which materializes each lineage's refresh status (RAR-2.3).
@@ -159,7 +159,7 @@ def fetch_status_rows(
 ) -> tuple[list[dict[str, Any]], int]:
     """Read per-file refresh state for a repository.
 
-    Enumerates the repository's imported file lineages from the spec catalog and
+    Enumerates the repository's imported file lineages from the spec list and
     reads each one's stored import spec, whose ``refresh_status`` is the RAR-2.3
     materialized state.
 
@@ -173,7 +173,7 @@ def fetch_status_rows(
         limit: Maximum number of lineages to read (1..500).
 
     Returns:
-        ``(rows, match_count)`` — the normalized status rows and the catalog's total
+        ``(rows, match_count)`` — the normalized status rows and the API Library's total
         match count, so the caller can report a truncated page.
     """
     page_limit = max(1, min(int(limit), MAX_STATUS_LIMIT))
@@ -230,7 +230,7 @@ def _read_import_spec(
 ) -> dict[str, Any] | None:
     """Read one lineage's stored import spec (RAR-1.5), or ``None`` when absent.
 
-    A 404 is expected for a catalog row whose spec row was never written (an import
+    A 404 is expected for an API Library row whose spec row was never written (an import
     that predates spec capture and was not backfilled), so it degrades to an
     ``unknown`` status rather than failing the whole listing.
     """

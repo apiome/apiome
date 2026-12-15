@@ -1,19 +1,19 @@
 ---
-title: "Serve your catalog as an xRegistry"
+title: "Serve your API Library as an xRegistry"
 description: "Point xRegistry and CloudEvents tools at Apiome's read-only xRegistry API."
 sidebar_position: 5.7
 tags: [xregistry, cloudevents, schema registry, browse, export]
 ---
 
 Apiome serves your organization's **published** APIs as a read-only
-[xRegistry](https://xregistry.io), the CloudEvents project's catalog API. Point an xRegistry client,
+[xRegistry](https://xregistry.io), the CloudEvents project's API Library API. Point an xRegistry client,
 a CloudEvents code generator or any tool that reads xRegistry at it, and it lists and fetches your
 schemas and CloudEvents message definitions directly, with nothing to download or keep in sync. To
 hand someone a file instead, [export an xRegistry document](./export-a-spec.md#xregistry-from-any-source).
 
 ## When to use it
 
-- **A tool should read your event catalog live.** It follows the registry's own links, and a newly
+- **A tool should read your event registry live.** It follows the registry's own links, and a newly
   published version appears within five minutes.
 - **Share your public events with anyone.** The public registry needs no account.
 - **Read private APIs from your own tooling.** Members of the organization use the private registry
@@ -87,5 +87,5 @@ curl -s -H "X-API-Key: $APIOME_API_KEY" https://api.example.com/v1/xregistry/acm
 
 - [xRegistry from any source](./export-a-spec.md#xregistry-from-any-source): the same projection as a
   downloadable document.
-- [Import a CNCF xRegistry](../bring-in/xregistry-import.md): read an xRegistry into the catalog.
+- [Import a CNCF xRegistry](../bring-in/xregistry-import.md): read an xRegistry into the API Library.
 - [Browse published specs](./browse-published-specs.md): what is published and public.

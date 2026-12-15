@@ -45,7 +45,7 @@ class _CamelModel(BaseModel):
 
 
 class ShadowMatchTarget(_CamelModel):
-    """The catalog item or Project a row may be."""
+    """The library item or Project a row may be."""
 
     project_id: str
     name: Optional[str] = None
@@ -93,7 +93,7 @@ class ShadowItem(_CamelModel):
     ignored: Optional[ShadowIgnored] = None
     match: Optional[ShadowMatch] = Field(default=None, description="Possible matches: the best candidate.")
     alternatives: List[ShadowMatch] = Field(default_factory=list)
-    catalog_item_id: Optional[str] = Field(default=None, description="Drift: the linked catalog item or Project.")
+    catalog_item_id: Optional[str] = Field(default=None, description="Drift: the linked library item or Project.")
     deployed_revision: Optional[str] = None
     deployed_updated_at: Optional[str] = None
     catalog_revision: Optional[str] = None
@@ -102,7 +102,7 @@ class ShadowItem(_CamelModel):
 
 
 class ShadowUndeployed(_CamelModel):
-    """A catalog item or published Project with HTTP servers that no connected gateway serves."""
+    """A library item or published Project with HTTP servers that no connected gateway serves."""
 
     project_id: str
     name: Optional[str] = None
@@ -183,11 +183,11 @@ def get_shadow_report(
 ) -> Dict[str, Any]:
     """The shadow-API report (``imports:view``).
 
-    **Shadow** lists gateway APIs with no catalog item and no plausible match; **possibleMatches**
-    lists those that look like a catalog item or published Project, with the match tier and
+    **Shadow** lists gateway APIs with no library item and no plausible match; **possibleMatches**
+    lists those that look like a library item or published Project, with the match tier and
     confidence (link one with ``POST …/connectors/{id}/items/{itemId}/link``); **undeployed** lists
     described APIs with HTTP servers that no connected gateway serves; **drift** lists linked APIs
-    whose deployed revision the catalog does not have; **ignored** lists ignored rows with their
+    whose deployed revision the API Library does not have; **ignored** lists ignored rows with their
     reasons. An unknown connector id is a 404.
 
     The report is computed over the connector inventory (its first 20,000 rows); each section

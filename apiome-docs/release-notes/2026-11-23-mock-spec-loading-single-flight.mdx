@@ -11,7 +11,7 @@ every time the cache expires. It no longer holds a database connection while com
 {/* truncate */}
 
 - **Batched loader.** A REST spec loads in 12 statements whatever its size. The loader is the one
-  the MCP catalog tools use, and it also reads component pins.
+  the MCP library tools use, and it also reads component pins.
 - **One load for a burst.** When many requests arrive for a version that is not cached, one of them
   loads it and the others wait for that load. This holds for REST, GraphQL, gRPC, SSE, WebSocket
   and Kafka mocks.

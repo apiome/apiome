@@ -54,7 +54,7 @@ export async function GET(
 
     return NextResponse.json({ success: true, record: data });
   } catch (error) {
-    console.error('Error fetching catalog payload analysis:', error);
+    console.error('Error fetching API Library payload analysis:', error);
     const message = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

@@ -302,7 +302,7 @@ class ConnectorItemOut(BaseModel):
     linked_at: Optional[str] = Field(
         default=None,
         serialization_alias="linkedAt",
-        description="When a person linked the item to a catalog item or Project; null for a sync import.",
+        description="When a person linked the item to a library item or Project; null for a sync import.",
     )
     mcp_endpoint_id: Optional[str] = Field(
         default=None,
@@ -416,7 +416,7 @@ class ConnectorItemIgnore(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    reason: str = Field(min_length=1, max_length=1000, description="Why this API is not described in the catalog.")
+    reason: str = Field(min_length=1, max_length=1000, description="Why this API is not described in the API Library.")
 
 
 class ConnectorItemLink(BaseModel):
@@ -425,7 +425,7 @@ class ConnectorItemLink(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     catalog_item_id: UUID = Field(
-        alias="catalogItemId", description="The catalog item or Project this API is (a project id of the tenant)."
+        alias="catalogItemId", description="The library item or Project this API is (a project id of the tenant)."
     )
 
 

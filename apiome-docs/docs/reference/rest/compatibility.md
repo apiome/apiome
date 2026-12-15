@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `compatibility` · 4 operations
 
@@ -187,7 +187,7 @@ Run independent oasdiff compatibility evidence for two revisions (CLX-2.3).
 
 ### `CompatibilityRuleCatalogueOut` {#schema-compatibilityrulecatalogueout}
 
-The rule catalogue, optionally narrowed to one format.
+The rule list, optionally narrowed to one format.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

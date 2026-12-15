@@ -9,15 +9,15 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog-upload` · 4 operations
 
 ## `GET /v1/catalog/{tenant_slug}/upload-policy` {#get-catalog-upload-policy-v1-catalog-tenant-slug-upload-policy-get}
 
-**Get Catalog Upload Policy**
+**Get API Library Upload Policy**
 
-Read the tenant's staleness threshold for uploaded catalog items (``projects:view``).
+Read the tenant's staleness threshold for uploaded library items (``projects:view``).
 
 Operation id: `get_catalog_upload_policy_v1_catalog__tenant_slug__upload_policy_get`
 
@@ -33,12 +33,12 @@ Operation id: `get_catalog_upload_policy_v1_catalog__tenant_slug__upload_policy_
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog upload policy. | `application/json` [`CatalogUploadPolicy`](#schema-cataloguploadpolicy) |
+| 200 | Successful response for get API Library upload policy. | `application/json` [`CatalogUploadPolicy`](#schema-cataloguploadpolicy) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/catalog/{tenant_slug}/upload-policy` {#set-catalog-upload-policy-v1-catalog-tenant-slug-upload-policy-put}
 
-**Set Catalog Upload Policy**
+**Set API Library Upload Policy**
 
 Change how many days old an uploaded item's newest version is before it may be stale (``imports:edit``).
 
@@ -54,7 +54,7 @@ Operation id: `set_catalog_upload_policy_v1_catalog__tenant_slug__upload_policy_
 
 **Request body** (required)
 
-Request body for set catalog upload policy.
+Request body for set API Library upload policy.
 
 - `application/json` — [`CatalogUploadPolicy`](#schema-cataloguploadpolicy)
 
@@ -62,12 +62,12 @@ Request body for set catalog upload policy.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for set catalog upload policy. | `application/json` [`CatalogUploadPolicy`](#schema-cataloguploadpolicy) |
+| 200 | Successful response for set API Library upload policy. | `application/json` [`CatalogUploadPolicy`](#schema-cataloguploadpolicy) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/catalog/{tenant_slug}/{item_id}/reupload` {#reupload-catalog-item-v1-catalog-tenant-slug-item-id-reupload-post}
 
-**Reupload Catalog Item**
+**Reupload Library Item**
 
 Re-import a new copy of the item's uploaded file with the import spec it recorded.
 
@@ -77,7 +77,7 @@ current version writes nothing (``unchanged``); a changed one adds a date/time-l
 with a change report against the version it supersedes (``changed``).
 
 Raises:
-    HTTPException: 404 when the item is not a catalog item in the tenant; 409 ``not-an-upload``
+    HTTPException: 404 when the item is not a library item in the tenant; 409 ``not-an-upload``
         when its newest version did not come from an upload; 409 ``QUALITY_POLICY_BLOCKED``;
         413 when the file is over the intake limit; 422 when the file is not valid base64 or
         cannot be imported.
@@ -89,13 +89,13 @@ Operation id: `reupload_catalog_item_v1_catalog__tenant_slug___item_id__reupload
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
 **Request body** (required)
 
-Request body for reupload catalog item.
+Request body for reupload library item.
 
 - `application/json` — [`CatalogReuploadRequest`](#schema-catalogreuploadrequest)
 
@@ -103,12 +103,12 @@ Request body for reupload catalog item.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for reupload catalog item. | `application/json` [`CatalogReuploadOut`](#schema-catalogreuploadout) |
+| 200 | Successful response for reupload library item. | `application/json` [`CatalogReuploadOut`](#schema-catalogreuploadout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/upload` {#get-catalog-item-upload-v1-catalog-tenant-slug-item-id-upload-get}
 
-**Get Catalog Item Upload**
+**Get Library Item Upload**
 
 Whether the item came from an upload, how old it is and whether it may be stale (``projects:view``).
 
@@ -119,7 +119,7 @@ Operation id: `get_catalog_item_upload_v1_catalog__tenant_slug___item_id__upload
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -127,7 +127,7 @@ Operation id: `get_catalog_item_upload_v1_catalog__tenant_slug___item_id__upload
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog item upload. | `application/json` [`CatalogUploadOut`](#schema-cataloguploadout) |
+| 200 | Successful response for get library item upload. | `application/json` [`CatalogUploadOut`](#schema-cataloguploadout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}
@@ -173,7 +173,7 @@ Whether an item's current version came from an upload and whether it may be stal
 
 ### `CatalogUploadPolicy` {#schema-cataloguploadpolicy}
 
-The tenant's staleness threshold for uploaded catalog items.
+The tenant's staleness threshold for uploaded library items.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -384,7 +384,7 @@ def list_tenant_product_members(
     summary="Add a member to an API product",
     description=(
         "Include a Project (`project_latest`, or `project_version` with a `version` label or a "
-        "`2.x` range), an MCP server (`mcp_server`) or a catalog item (`catalog_item`), by id or "
+        "`2.x` range), an MCP server (`mcp_server`) or a library item (`catalog_item`), by id or "
         "slug, optionally in one `environment`. Adding an unpublished member to a `portal` product "
         "is refused (422, with `blockers`).\n\n"
         "Audited as `api_product.member.add`. Requires `projects:edit`."

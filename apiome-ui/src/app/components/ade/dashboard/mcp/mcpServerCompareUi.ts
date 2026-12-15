@@ -532,16 +532,16 @@ export const MCP_COMPARE_PICKER_EMPTY_TITLE = 'No discovered MCP servers to comp
 
 /** Its body copy. */
 export const MCP_COMPARE_PICKER_EMPTY_DESC =
-  'Discover servers in the catalog first; a server needs a version to compare.';
+  'Discover servers in the MCP library first; a server needs a version to compare.';
 
 /** Shown while the catalog behind the picker is in flight. */
-export const MCP_COMPARE_CATALOG_LOADING = 'Loading the MCP catalog…';
+export const MCP_COMPARE_CATALOG_LOADING = 'Loading the MCP library…';
 
 /** The catalog read's error heading. */
-export const MCP_COMPARE_CATALOG_ERROR_TITLE = 'Could not load the MCP catalog';
+export const MCP_COMPARE_CATALOG_ERROR_TITLE = 'Could not load the MCP library';
 
 /** Used when that read carries no message of its own. */
-export const MCP_COMPARE_CATALOG_ERROR_FALLBACK = 'Could not load the MCP catalog.';
+export const MCP_COMPARE_CATALOG_ERROR_FALLBACK = 'Could not load the MCP library.';
 
 /** Shown while the three per-endpoint reads behind a comparison are in flight. */
 export const MCP_COMPARE_RUNNING = 'Comparing servers…';

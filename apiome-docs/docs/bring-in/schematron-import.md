@@ -142,11 +142,11 @@ Two narrowings are imported with a `notes` entry rather than refused:
 When an assertion is both out of phase *and* unprojectable, the projection reason wins — it is
 the more useful fact.
 
-## Scoring a catalog item
+## Scoring a library item
 
 Store `yaml` on a style guide, assign the guide to the tenant or project, and the next canonical
 lint re-scores under it. The rules imported from a Schematron are evaluated against the canonical
-model, so a Peppol-shaped profile scores any XSD- or UBL-derived catalog item.
+model, so a Peppol-shaped profile scores any XSD- or UBL-derived library item.
 
 Rules of a guide that were written against a *document* (hand-authored rules, and everything
 [imported from Spectral](./spectral-import.md)) are untouched by this: each rule declares the model

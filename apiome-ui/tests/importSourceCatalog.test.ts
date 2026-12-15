@@ -443,7 +443,7 @@ const XREGISTRY_DESCRIPTOR: ImportSourceDescriptor = {
   label: 'CNCF xRegistry',
   description:
     'Import a CNCF xRegistry document — CloudEvents schema groups, message definitions and ' +
-    'endpoints over MQTT, AMQP, Kafka, NATS or HTTP — as one event catalog entry.',
+    'endpoints over MQTT, AMQP, Kafka, NATS or HTTP — as one event registry entry.',
   icon: 'cloud',
   paradigm: 'event',
   input_kinds: ['file', 'url', 'paste', 'fileset'],
@@ -674,7 +674,7 @@ describe('OData source card (MFI-11.6)', () => {
 const AVRO_DESCRIPTOR: ImportSourceDescriptor = {
   key: 'avro',
   label: 'Avro',
-  description: 'Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as a catalog source.',
+  description: 'Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as an API Library source.',
   icon: 'binary',
   paradigm: 'data_schema',
   input_kinds: ['file', 'url', 'paste', 'fileset'],

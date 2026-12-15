@@ -58,7 +58,7 @@ class McpImportSource(ImportSource, register=True):
     label = "MCP Server Manifest"
     description = (
         "Import a static Model Context Protocol server descriptor — its tools, resources, "
-        "resource templates and prompts with their JSON Schemas — and catalog the server "
+        "resource templates and prompts with their JSON Schemas — and import the server "
         "without probing it. The declared surface is normalized and fingerprinted exactly "
         "as a live discovery would be, so a manifest import and a probe of the same server "
         "are recognisably the same server."

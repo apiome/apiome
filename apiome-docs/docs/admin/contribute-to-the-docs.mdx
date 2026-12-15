@@ -55,7 +55,7 @@ The site is four guides, each with its own sidebar: the **User guide** (`getting
    `tags`.
    A per-format import guide in `bring-in/` is named `<format>-import.md`: the sidebar files every
    page with that name under **Bring in › API formats** instead of listing it in **Bring in** itself.
-3. Write steps with bold UI nouns (“**click Import to catalog**”) and quote buttons as they read in
+3. Write steps with bold UI nouns (“**click Import to API Library**”) and quote buttons as they read in
    the product.
 
 A diagram goes in a ` ```mermaid ` fence, in a `.md` or `.mdx` page; it renders as an SVG that
@@ -66,7 +66,7 @@ groups, the components and the generated pages in full.
 
 Some pages are **generated** and say so in their front matter (`generated:`): the REST, CLI and MCP
 references under [Reference](/reference), the CI action pages, the supported-formats table and the
-lint-rule catalogs. Change the code they come from and rerun the generator named on
+lint-rule lists. Change the code they come from and rerun the generator named on
 [Reference](/reference) — a hand edit is overwritten, and CI fails until the page matches its source.
 
 ### Withdraw a page for an unreleased feature
@@ -151,7 +151,7 @@ by a script in a light and a dark theme, and retaken every week.
    ```json
    {
      "id": "catalog",
-     "route": "/ade/dashboard/catalog",
+     "route": "/ade/dashboard/api-library",
      "waitFor": "[data-testid=\"page-header\"]",
      "mask": ["time"],
      "data": "golden-path",
@@ -164,12 +164,12 @@ by a script in a light and a dark theme, and retaken every week.
 3. **Place it** on an `.mdx` page:
 
    ```mdx
-   <Screenshot id="catalog" alt="The Catalog page listing four imported items" />
+   <Screenshot id="catalog" alt="The API Library page listing four imported items" />
    ```
 
 The result looks like this — switch the site theme to see the dark capture:
 
-<Screenshot id="catalog" alt="The Catalog page: four imported items in a table with format, protocol, quality and status columns" caption="The catalog, captured from the committed fixture." />
+<Screenshot id="catalog" alt="The API Library page: four imported items in a table with format, protocol, quality and status columns" caption="The API Library, captured from the committed fixture." />
 
 ### Manifest fields
 
@@ -257,7 +257,7 @@ Apiome manages **APIs**. Pages and release notes may not describe it as a data p
 - **data pipeline** {/* scope-wording:allow lists the banned phrases */}
 - **ETL** and **CDC** {/* scope-wording:allow lists the banned phrases */}
 
-A score is always **API quality**, never "quality" alone, and the Catalog is the **API Library**.
+A score is always **API quality**, never "quality" alone, and the API Library is the **API Library**.
 
 Ordinary words stay (*connect a repository*, *diff two versions*). A third-party name or a quoted
 standard, such as Debezium's change data capture, is allowed: add its pattern to `ALLOWED` in

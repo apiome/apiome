@@ -46,7 +46,7 @@ router = APIRouter(prefix="/v1/formats", tags=["formats"])
         "Return one row per format Apiome reads or writes (FMT-1.5) — the single machine-readable "
         "answer to \"what do you support?\". Each row carries the registry key, label and "
         "paradigm; the import half (accepted input kinds, live-discovery capability, remote "
-        "``$ref`` support, and whether an import mints a publishable Project or a catalog item); "
+        "``$ref`` support, and whether an import mints a publishable Project or a library item); "
         "the export half (the emitter's target key, output format, multi-file flag and capability "
         "profile); the declared version coverage (every format key the adapter emits, so a "
         "specific version can be requested); the advisory file extensions; the external toolchain "

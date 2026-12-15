@@ -50,7 +50,7 @@ function HighlightMatches({ text, query }: { text: string; query: string }) {
 function ProvenanceBadge({ source, title }: { source: 'catalog' | 'registry'; title?: string }) {
   return (
     <span className={`provenance-badge provenance-badge-${source}`} title={title}>
-      {source === 'catalog' ? 'Catalog' : 'MCP Registry'}
+      {source === 'catalog' ? 'MCP Library' : 'MCP Registry'}
     </span>
   );
 }
@@ -102,7 +102,7 @@ function FederationNotice({ result }: { result: McpFederatedRegistryResult }) {
   if (result.error) {
     return (
       <p className="federation-notice mb-3" role="status">
-        {result.error} Showing catalog results only.
+        {result.error} Showing MCP library results only.
       </p>
     );
   }
@@ -110,7 +110,7 @@ function FederationNotice({ result }: { result: McpFederatedRegistryResult }) {
     <p className="federation-notice mb-3" role="status">
       {result.entries.length} more from the MCP Registry
       {result.duplicates > 0
-        ? ` · ${result.duplicates} registry match${result.duplicates === 1 ? ' is' : 'es are'} already in the catalog and shown once`
+        ? ` · ${result.duplicates} registry match${result.duplicates === 1 ? ' is' : 'es are'} already in the MCP library and shown once`
         : ''}
       .
     </p>
@@ -223,7 +223,7 @@ export function McpSearchClient({
           >
             <Spinner className="h-7 w-7" />
             <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
-              Searching the MCP catalog
+              Searching the MCP library
               {query.trim() && (
                 <>
                   {' for '}
@@ -235,7 +235,7 @@ export function McpSearchClient({
           </div>
         ) : !initialQuery ? (
           <div className="rounded-xl border border-dashed border-zinc-300 bg-white/50 p-10 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
-            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Search the MCP catalog</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Search the MCP library</h2>
             <p className="mx-auto mt-2 max-w-lg text-[14px] text-zinc-600 dark:text-zinc-400">
               Match tool, resource, and prompt names and descriptions across every published public
               server. Or{' '}
@@ -296,7 +296,7 @@ export function McpSearchClient({
                   .
                 </p>
                 <Link href="/mcp" className="mt-4 inline-block text-sm font-medium text-sky-600 dark:text-sky-400">
-                  Browse the catalog
+                  Browse the MCP library
                 </Link>
               </div>
             ) : (

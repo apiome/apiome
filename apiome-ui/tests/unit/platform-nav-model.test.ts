@@ -107,7 +107,7 @@ describe('platform-nav model — shape', () => {
       'Home',
       'Projects',
       'Primitives & types',
-      'Catalog',
+      'API Library',
       'Repositories',
       'API Sources',
       'MCP servers',
@@ -162,7 +162,7 @@ describe('platform-nav model — shape', () => {
   });
 
   it('finds a destination by id, and reports an unknown id as undefined', () => {
-    expect(item('catalog').href).toBe('/ade/dashboard/catalog');
+    expect(item('catalog').href).toBe('/ade/dashboard/api-library');
     expect(findPlatformNavItem('nope')).toBeUndefined();
   });
 });
@@ -200,8 +200,8 @@ describe('platform-nav model — active-state resolution', () => {
     [PLATFORM_NAV_SUNSET_TIMELINE_HREF, 'sunset-timeline'],
     ['/ade/dashboard/primitives', 'primitives'],
     ['/ade/dashboard/primitives/p-1', 'primitives'],
-    ['/ade/dashboard/catalog', 'catalog'],
-    ['/ade/dashboard/catalog/c-1', 'catalog'],
+    ['/ade/dashboard/api-library', 'catalog'],
+    ['/ade/dashboard/api-library/c-1', 'catalog'],
     ['/ade/dashboard/repositories', 'repositories'],
     ['/ade/dashboard/repositories/new', 'repositories'],
     ['/ade/dashboard/repositories/r-1/preview', 'repositories'],
@@ -274,7 +274,7 @@ describe('platform-nav model — active-state resolution', () => {
   });
 
   it('never matches a sibling route that merely shares a prefix', () => {
-    expect(isPlatformNavHrefActive(item('catalog').href, '/ade/dashboard/catalog-archive')).toBe(
+    expect(isPlatformNavHrefActive(item('catalog').href, '/ade/dashboard/api-library-archive')).toBe(
       false
     );
     expect(isPlatformNavHrefActive(item('mcp').href, '/ade/dashboard/mcpx')).toBe(false);
@@ -368,7 +368,7 @@ describe('platform-nav model — workspace gating', () => {
       .find((navItem) => navItem.id === 'projects');
 
     expect(projects?.disabledReason).toBe('Select a workspace to use Projects.');
-    expect(platformNavGatedReason('Catalog')).toBe('Select a workspace to use Catalog.');
+    expect(platformNavGatedReason('API Library')).toBe('Select a workspace to use API Library.');
   });
 
   it('treats an empty tenant id as no tenant', () => {

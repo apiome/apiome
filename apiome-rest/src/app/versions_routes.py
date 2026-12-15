@@ -2247,7 +2247,7 @@ def publish_version(
         raise HTTPException(
             status_code=409,
             detail=(
-                "This is a catalog item (a non-OpenAPI import) and cannot be published — catalog "
+                "This is a library item (a non-OpenAPI import) and cannot be published — API Library "
                 "items are not publish candidates because they may be incomplete. Use the "
                 "convert-to-OpenAPI flow to mint a publishable OpenAPI project from this source, "
                 "then publish that project."
@@ -3436,7 +3436,7 @@ def get_version_mock_operations(
     version_record_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> VersionMockOperationsResponse:
-    """Return the mock-authoring catalogue for this version (#5529, MSC-1.3).
+    """Return the mock-authoring list for this version (#5529, MSC-1.3).
 
     The editor that configures response correlation needs three things the stored settings do not
     contain: the operations this version actually has (with their path, query and header
@@ -3462,7 +3462,7 @@ def get_version_mock_operations(
         auth_data: Authentication context; requires ``versions:view``.
 
     Returns:
-        The operations catalogue and the fixture names templates can read on this version.
+        The operations list and the fixture names templates can read on this version.
 
     Raises:
         HTTPException: 404 when the version does not exist in the project.

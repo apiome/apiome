@@ -29,12 +29,12 @@ export function relatedArtifactHref(artifact: RelatedArtifact): string {
   if (artifact.publishable) {
     return `/ade/dashboard/versions?projectId=${encodeURIComponent(artifact.projectId)}`;
   }
-  return `/ade/dashboard/catalog/${encodeURIComponent(artifact.projectId)}`;
+  return `/ade/dashboard/api-library/${encodeURIComponent(artifact.projectId)}`;
 }
 
 /** Browse facet: all representations in the same identity group. */
 export function allRepresentationsHref(identityGroupId: string): string {
-  return `/ade/dashboard/catalog?identityGroupId=${encodeURIComponent(identityGroupId)}`;
+  return `/ade/dashboard/api-library?identityGroupId=${encodeURIComponent(identityGroupId)}`;
 }
 
 export function linkSourceLabel(linkSource?: string | null): string {

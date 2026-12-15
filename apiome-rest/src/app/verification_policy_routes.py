@@ -405,7 +405,7 @@ def list_verification_policy_evaluations_route(
     version_record_id: Optional[str] = Query(
         None,
         alias="versionRecordId",
-        description="Optional catalog revision filter.",
+        description="Optional API Library revision filter.",
     ),
     limit: int = Query(50, ge=1, le=200),
     auth_data: Dict[str, Any] = Depends(validate_authentication),

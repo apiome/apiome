@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `api-products` · 14 operations
 
@@ -189,7 +189,7 @@ Operation id: `list_tenant_product_members_v1_tenants__tenant_slug__products__pr
 
 **Add a member to an API product**
 
-Include a Project (`project_latest`, or `project_version` with a `version` label or a `2.x` range), an MCP server (`mcp_server`) or a catalog item (`catalog_item`), by id or slug, optionally in one `environment`. Adding an unpublished member to a `portal` product is refused (422, with `blockers`).
+Include a Project (`project_latest`, or `project_version` with a `version` label or a `2.x` range), an MCP server (`mcp_server`) or a library item (`catalog_item`), by id or slug, optionally in one `environment`. Adding an unpublished member to a `portal` product is refused (422, with `blockers`).
 
 Audited as `api_product.member.add`. Requires `projects:edit`.
 
@@ -626,7 +626,7 @@ One member to add.
 
 Attributes:
     kind: The member kind.
-    ref: The member's id, or its slug (a Project, catalog item or MCP server slug).
+    ref: The member's id, or its slug (a Project, library item or MCP server slug).
     version: For ``project_version`` only: a version label or a ``2.x`` range.
     environment: Narrows the member to one environment (``production``); empty for all.
 

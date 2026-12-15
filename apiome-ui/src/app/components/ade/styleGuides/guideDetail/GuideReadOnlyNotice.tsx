@@ -34,7 +34,7 @@ const COPY: Record<GuideReadOnlySurface, Record<'builtin' | 'member', string>> =
       'The built-in “Apiome Recommended” guide is read-only. Duplicate it from the Style ' +
       'Guides list to customize its rules.',
     member:
-      'Only tenant administrators can change style guide rules. You can browse the catalog.',
+      'Only tenant administrators can change style guide rules. You can browse the rule list.',
   },
   'custom-rules': {
     builtin:

@@ -39,7 +39,7 @@ export const LEGACY_GUIDE_ROUTES: Readonly<Record<string, string>> = {
   README: '',
   'import-a-spec': 'bring-in/import-a-spec',
   'supported-formats': 'bring-in/supported-formats',
-  'catalog-format-details': 'bring-in/catalog-format-details',
+  'catalog-format-details': 'bring-in/library-item-format-details',
   'convert-to-openapi': 'bring-in/convert-to-openapi',
   'spectral-import': 'bring-in/spectral-import',
   'schematron-import': 'bring-in/schematron-import',

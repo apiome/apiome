@@ -255,7 +255,7 @@ class GatewayLoss(_CamelModel):
 
 
 class GatewayPushBack(_CamelModel):
-    """Whether a catalog item can be pushed back to this gateway's format."""
+    """Whether a library item can be pushed back to this gateway's format."""
 
     target: Optional[str] = Field(default=None, description="The export target (`kong`), or `null`.")
     reason: Optional[str] = Field(
@@ -275,7 +275,7 @@ class GatewayServedApi(_CamelModel):
     project_id: Optional[str] = None
     project_name: Optional[str] = None
     publishable: Optional[bool] = Field(
-        default=None, description="`true` for a Project (`api`), `false` for a catalog item."
+        default=None, description="`true` for a Project (`api`), `false` for a library item."
     )
     last_seen_at: Optional[datetime] = None
 

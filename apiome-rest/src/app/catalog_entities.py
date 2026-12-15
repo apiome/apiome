@@ -48,7 +48,7 @@ class EntityKindError(ValueError):
 
 @dataclass(frozen=True)
 class EntityKind:
-    """One kind of catalog entity.
+    """One kind of API Library entity.
 
     Every SQL expression is written against the alias ``e`` for :attr:`table`.
 
@@ -101,8 +101,8 @@ REGISTRY: Tuple[EntityKind, ...] = (
     ),
     EntityKind(
         key="spec",
-        label="Catalog item",
-        plural_label="Catalog items",
+        label="Library item",
+        plural_label="Library items",
         table="apiome.projects",
         live_where="NOT e.publishable AND e.deleted_at IS NULL",
         slug_sql="e.slug",
@@ -110,8 +110,8 @@ REGISTRY: Tuple[EntityKind, ...] = (
         owner_kind="catalog_item",
         graph_kind="catalog_item",
         resource=Resource.PROJECTS,
-        detail_route="/ade/dashboard/catalog/{id}",
-        list_route="/ade/dashboard/catalog",
+        detail_route="/ade/dashboard/api-library/{id}",
+        list_route="/ade/dashboard/api-library",
     ),
     EntityKind(
         key="mcp_server",
@@ -167,7 +167,7 @@ REGISTRY: Tuple[EntityKind, ...] = (
         # In the graph an agent is the consumer it is in each project (CDG-5.2), not a node of its own.
         graph_kind=None,
         resource=Resource.CONSUMER_CONTRACTS,
-        detail_route="/ade/dashboard/catalog/agents/{slug}",
+        detail_route="/ade/dashboard/api-library/agents/{slug}",
         list_route=None,
     ),
     EntityKind(
@@ -181,7 +181,7 @@ REGISTRY: Tuple[EntityKind, ...] = (
         owner_kind="model",
         graph_kind=None,
         resource=Resource.CONSUMER_CONTRACTS,
-        detail_route="/ade/dashboard/catalog/models/{slug}",
+        detail_route="/ade/dashboard/api-library/models/{slug}",
         list_route=None,
     ),
     EntityKind(
@@ -210,7 +210,7 @@ REGISTRY: Tuple[EntityKind, ...] = (
         owner_kind="component",
         graph_kind="component",
         resource=Resource.IMPORTS,
-        detail_route="/ade/dashboard/catalog/components/{slug}",
+        detail_route="/ade/dashboard/api-library/components/{slug}",
         list_route=None,
     ),
     # APX-1.1 (V387): an API product — a bundle of projects, versions, MCP servers and catalog items.

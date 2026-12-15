@@ -1,12 +1,12 @@
 ---
 slug: azure-api-management-connector
-title: Sync Azure API Management into the catalog
-description: An azure-apim connector keeps every APIM API, policies included, in the catalog.
+title: Sync Azure API Management into the API Library
+description: An azure-apim connector keeps every APIM API, policies included, in the API Library.
 authors: [apiome]
 ---
 
 [Azure API Management connectors](/reference/rest/api-sources) now sync. Point one at
-an APIM instance and every API's current revision becomes a catalog item, with its OpenAPI
+an APIM instance and every API's current revision becomes a library item, with its OpenAPI
 definition **and** its policies.
 
 {/* truncate */}
@@ -17,8 +17,8 @@ definition **and** its policies.
   recorded on each operation, exactly as an [imported APIM API](/bring-in/azure-api-management-import)
   records them.
 - **Revisions and products.** Non-current revisions are listed as discovered (import them with
-  `includeNonCurrentRevisions`), and each API's products become tags on its catalog item.
+  `includeNonCurrentRevisions`), and each API's products become tags on its library item.
 - **Clear failures.** An expired client secret fails the run with Entra ID's error code, such as
   `AADSTS7000222`.
-- **Archive imports rebuild.** Catalog items imported from an archive now show their parsed model and
+- **Archive imports rebuild.** Library items imported from an archive now show their parsed model and
   can be converted.

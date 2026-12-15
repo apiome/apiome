@@ -53,7 +53,7 @@ FEATURE_SOURCE_TENANT_OVERRIDE = "tenant-override"
 
 
 class LicensePlanSchema(BaseModel):
-    """The tenant's attached license plan (V097 catalog via V182 attachment)."""
+    """The tenant's attached license plan (V097 plan list via V182 attachment)."""
 
     name: str = Field(..., description="Plan display name, e.g. 'Free'.")
     type: str = Field(..., description="Billing classification: free, paid, or sponsor.")

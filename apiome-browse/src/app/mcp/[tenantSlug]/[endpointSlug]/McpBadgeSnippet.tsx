@@ -80,7 +80,7 @@ export function McpBadgeSnippet({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Status badge</h2>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Embed this endpoint&apos;s catalog assessment in a README.
+            Embed this endpoint&apos;s MCP library assessment in a README.
           </p>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element -- external SVG badge, no Next loader */}

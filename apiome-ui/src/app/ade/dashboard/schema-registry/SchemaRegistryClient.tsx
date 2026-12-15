@@ -329,7 +329,7 @@ function SubjectsTable({ subjects }: { subjects: readonly SchemaSubject[] }) {
                     {subject.projectId ? (
                       <Link
                         className="sr-name mono"
-                        href={`/ade/dashboard/catalog/${encodeURIComponent(subject.projectId)}?tab=subjects`}
+                        href={`/ade/dashboard/api-library/${encodeURIComponent(subject.projectId)}?tab=subjects`}
                       >
                         {subject.name}
                       </Link>

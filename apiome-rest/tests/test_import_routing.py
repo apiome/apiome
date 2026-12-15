@@ -263,7 +263,7 @@ def test_avro_schema_only_flagged() -> None:
     assert decision.target is ImportTarget.CATALOG
     assert decision.publishable is False
     assert decision.schemas_only is True
-    assert "schemas-only catalog item" in decision.reason
+    assert "schemas-only library item" in decision.reason
     assert "5 type(s)" in decision.reason
 
 
@@ -719,7 +719,7 @@ async def test_pipeline_routes_a_connector_openapi_import_to_the_catalog() -> No
     assert final.state == "completed"
     assert final.summary["routing"]["target"] == "catalog"
     assert final.summary["routing"]["publishable"] is False
-    assert "catalog connector" in final.summary["routing"]["reason"]
+    assert "API Library connector" in final.summary["routing"]["reason"]
 
 
 async def test_pipeline_ignores_a_connector_key_that_is_not_an_object() -> None:

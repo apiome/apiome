@@ -36,7 +36,7 @@
               "auth.example.io/oauth/token",
               "auth.example.io/userinfo"
             ],
-            "note": "API calls to another host were left out: each host becomes its own catalog item. Import the same capture again with the `har_hosts` option to catalog another host."
+            "note": "API calls to another host were left out: each host becomes its own library item. Import the same capture again with the `har_hosts` option to import another host."
           },
           {
             "construct": "har.auth_credential",
@@ -1552,7 +1552,7 @@
     "confidence": 0.97,
     "format": "har"
   },
-  "fingerprint": "sha256:0e5e5739dcf40dfbc4053cf7467ecb83450788bba7aaa106b2d9023a14f6abb0",
+  "fingerprint": "sha256:96af41bb2d463f96e926bd8432468845c9be6eecea6d570839531d9d480366fb",
   "lint": {
     "findings": 38,
     "grade": "F",

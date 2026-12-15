@@ -240,7 +240,7 @@ export const PARITY_ROUTES: readonly ParityRoute[] = [
     // line, header ghost link, one card for the list. The table fixture is a returning reader's page,
     // so the mockup is switched to its own Table view before it is measured.
     mockup: 'sources/catalog.html',
-    route: '/ade/dashboard/catalog',
+    route: '/ade/dashboard/api-library',
     subject: { kind: 'fixture', dir: 'hive-catalog', file: 'table.html' },
     mockupView: '[data-tabs="views"] [data-target="table"]',
     roadmapRef: 'HIVE-11.6',
@@ -249,7 +249,7 @@ export const PARITY_ROUTES: readonly ParityRoute[] = [
   {
     id: 'catalog-item',
     mockup: 'sources/catalog-item.html',
-    route: '/ade/dashboard/catalog/[id]',
+    route: '/ade/dashboard/api-library/[id]',
     subject: { kind: 'fixture', dir: 'hive-catalog-item', file: 'overview.html' },
     roadmapRef: 'HIVE-7.2',
     // The overview pane is the record's content; the converted banner and related card precede it.

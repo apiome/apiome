@@ -1,4 +1,4 @@
-"""Seed data for the DBP-1.22 (#7205) database tests: a spec of any size, and a small catalog.
+"""Seed data for the DBP-1.22 (#7205) database tests: a spec of any size, and a small API Library.
 
 :func:`seed_catalog` writes two tenants' projects and revisions covering every listing rule
 (public and private, drafts, disabled and deleted rows, tags, embeddings).
@@ -193,7 +193,7 @@ def cluster_vector(cluster: int, member: int) -> list[float]:
 
 
 def seed_catalog(conn: Any, *, label: str, projects_per_tenant: int = 12) -> dict[str, Any]:
-    """Insert a small catalog that exercises every listing rule, and return its ids.
+    """Insert a small import that exercises every listing rule, and return its ids.
 
     Two tenants, ``projects_per_tenant`` projects each, six revisions per project:
 
@@ -248,7 +248,7 @@ def seed_catalog(conn: Any, *, label: str, projects_per_tenant: int = 12) -> dic
                         project,
                         tenant,
                         user,
-                        f"Catalog {label} {['payments', 'orders', 'billing'][ordinal % 3]} {ordinal}",
+                        f"API Library {label} {['payments', 'orders', 'billing'][ordinal % 3]} {ordinal}",
                         f"p-{label}-{ordinal}",
                         ordinal % 6 != 2,
                         ordinal % 6 == 5,

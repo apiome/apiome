@@ -2,13 +2,13 @@
 title: "REST hypermedia conventions"
 description: "How Apiome tags and lints JSON:API, HAL, HAL-FORMS, JSON-LD and Hydra APIs."
 sidebar_position: 46
-tags: [import, openapi, rest, jsonapi, hal, hydra, json-ld, lint, catalog]
+tags: [import, openapi, rest, jsonapi, hal, hydra, json-ld, lint, api-library]
 ---
 
 JSON:API, HAL, HAL-FORMS, JSON-LD and Hydra are conventions for REST APIs: media types and
 document shapes, not schema languages. An API that follows one is still described by an OpenAPI,
 Swagger or RAML document. When you import that document, Apiome notices which conventions it
-declares, tags the catalog item with them, and checks each body against its convention.
+declares, tags the library item with them, and checks each body against its convention.
 
 ## What is recognized
 
@@ -22,14 +22,14 @@ A convention is recognized from the media type of a request or response body:
 | **JSON-LD** | `application/ld+json` | Types (the values of `@type`) |
 | **Hydra** | JSON-LD that uses Hydra terms (`hydra:member`, a Hydra `@context`), or a Hydra `profile` | Types |
 
-The catalog item lists its conventions, the operations that use each, and the details above. An
+The library item lists its conventions, the operations that use each, and the details above. An
 API that uses only `application/json` has no convention.
 
-## Filter the catalog by convention
+## Filter the API Library by convention
 
-On **Bring in → Catalog**, **choose a convention** in the filter row (**All conventions**):
+On **Bring in → API Library**, **choose a convention** in the filter row (**All conventions**):
 **JSON:API**, **HAL**, **HAL-FORMS**, **JSON-LD** or **Hydra**, or **No convention** for items that
-declare none. The menu appears once an item in your catalog declares a convention, and lists only
+declare none. The menu appears once an item in your API Library declares a convention, and lists only
 the conventions in use. Over the REST API, pass `convention` to
 `GET /v1/catalog/{tenant}`; it can be repeated, and `GET /v1/catalog/{tenant}/facets` counts each
 value.

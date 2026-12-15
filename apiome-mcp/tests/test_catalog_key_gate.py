@@ -1,4 +1,4 @@
-"""Catalog key gate — every catalog request needs an MCP API key."""
+"""API Library key gate — every API Library request needs an MCP API key."""
 
 from __future__ import annotations
 

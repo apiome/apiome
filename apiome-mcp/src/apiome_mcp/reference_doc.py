@@ -1,7 +1,7 @@
 """The generated MCP reference pages of the documentation site (DOCS-1.11, #5628).
 
 ``scripts/generate_mcp_reference_docs.py`` writes the pages under
-``apiome-docs/docs/reference/mcp/`` from the registry of the catalog server
+``apiome-docs/docs/reference/mcp/`` from the registry of the API Library server
 (:data:`apiome_mcp.server.mcp`): one page for the tools, one for the resources, one for the
 prompts, and an index — plus the agent runtime's page, from the pinned protocol-version table
 (:mod:`apiome_mcp.protocol_versions`, AAU-4.1). ``tests/test_mcp_reference_docs.py`` renders them in memory and compares
@@ -219,7 +219,7 @@ def load_registry(server: FastMCP | None = None) -> McpRegistry:
     """Synchronous wrapper around :func:`collect_registry`.
 
     Args:
-        server: The instance to read; defaults to the catalog server, :data:`apiome_mcp.server.mcp`.
+        server: The instance to read; defaults to the API Library server, :data:`apiome_mcp.server.mcp`.
 
     Returns:
         The registry.
@@ -443,7 +443,7 @@ def render_tools_page(registry: McpRegistry) -> str:
     """
     lines = [
         _front_matter("MCP tools", "Every tool the Apiome MCP server exposes, with its arguments and results.", 2),
-        f"The **{escape_prose(registry.server_name)}** catalog server registers "
+        f"The **{escape_prose(registry.server_name)}** API Library server registers "
         f"**{len(registry.tools)}** tools. Call them with `tools/call` over stdio or streamable HTTP "
         f"(`{CATALOG_HTTP_PATH}`); see the [MCP quick-start](../mcp-quickstart.md) to connect a host.",
         "",
@@ -487,7 +487,7 @@ def render_resources_page(registry: McpRegistry) -> str:
     lines = [_front_matter("MCP resources", "The resources the Apiome MCP server registers for `resources/read`.", 3)]
     if not registry.resources:
         lines += [
-            f"The **{escape_prose(registry.server_name)}** catalog server registers **no resources** and no "
+            f"The **{escape_prose(registry.server_name)}** API Library server registers **no resources** and no "
             "resource templates. Specifications are read through [tools](./tools.md) such as "
             "`spec.get_openapi` instead.",
             "",
@@ -517,7 +517,7 @@ def render_prompts_page(registry: McpRegistry) -> str:
     lines = [_front_matter("MCP prompts", "The prompts the Apiome MCP server registers for `prompts/get`.", 4)]
     if not registry.prompts:
         lines += [
-            f"The **{escape_prose(registry.server_name)}** catalog server registers **no prompts**.",
+            f"The **{escape_prose(registry.server_name)}** API Library server registers **no prompts**.",
             "",
         ]
     for prompt in registry.prompts:
@@ -556,13 +556,13 @@ def render_index_page(registry: McpRegistry) -> str:
     return "\n".join(
         [
             header,
-            f"The **{name}** MCP server (`apiome-mcp`) serves the published-spec catalog to MCP hosts. "
+            f"The **{name}** MCP server (`apiome-mcp`) serves the published-spec list to MCP hosts. "
             "Run it with `apiome-mcp serve --transport stdio` for a desktop host, or "
             f"`apiome-mcp serve --transport http` for streamable HTTP (port {DEFAULT_HTTP_PORT} by default).",
             "",
             "| Endpoint | Serves |",
             "| --- | --- |",
-            f"| `{CATALOG_HTTP_PATH}` | The catalog server documented here |",
+            f"| `{CATALOG_HTTP_PATH}` | The API Library server documented here |",
             f"| `{AGENT_HTTP_PATH}` | The agent runtime: each agent toolset's compiled tools |",
             "| `/health` | Liveness probe (HTTP 200; does not query Postgres) |",
             "",
@@ -576,7 +576,7 @@ def render_index_page(registry: McpRegistry) -> str:
             "tools are not listed here — see [Agent access](../../bring-in/agent-access.mdx). The protocol "
             "versions the agent runtime serves are on [Agent runtime](./agent-runtime.md).",
             "",
-            "## Rule catalogs",
+            "## Rule lists",
             "",
             "Apiome also lints MCP servers you import:",
             "",

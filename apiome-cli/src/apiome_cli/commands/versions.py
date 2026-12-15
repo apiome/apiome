@@ -480,7 +480,7 @@ def publish_version(
         "public",
         "--visibility",
         "-v",
-        help="Publish visibility: 'public' (catalog) or 'private' (tenant-protected).",
+        help="Publish visibility: 'public' (API Library) or 'private' (tenant-protected).",
     ),
 ) -> None:
     """Publish a version (POST …/{version_record_id}/publish)."""

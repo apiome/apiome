@@ -36,7 +36,7 @@ Envoy xDS v3 resources are read in full; xDS v2 resources are read through the s
 
 Import the file like any other specification: in the [import wizard](./import-wizard.mdx), with
 `apiome import`, or through the REST API (see [Import a specification](./import-a-spec.md)). Apiome
-recognises the file and picks the importer. The API lands in the [Catalog](./catalog.mdx) as a
+recognises the file and picks the importer. The API lands in the [API Library](./api-library.mdx) as a
 non-publishable item, because a route table has no request or response schemas. To make it a Project,
 add schemas and [convert it to OpenAPI](./convert-to-openapi.md).
 
@@ -95,7 +95,7 @@ ledger instead of dropping it silently:
 
 ## What is inferred
 
-On the catalog item, every service, route and parameter is **inferred**: a route table is evidence of an API, not a declaration of one. Those entities carry a badge with the evidence, and the
+On the library item, every service, route and parameter is **inferred**: a route table is evidence of an API, not a declaration of one. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 

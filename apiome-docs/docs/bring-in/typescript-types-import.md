@@ -1,6 +1,6 @@
 ---
 title: "Import TypeScript types"
-description: "Catalog the interfaces, type aliases and enums a TypeScript module exports."
+description: "Import the interfaces, type aliases and enums a TypeScript module exports."
 sidebar_position: 8.5
 tags: [import, typescript, schema]
 ---
@@ -14,8 +14,8 @@ TypeScript types is a **beta** format: it works, but its round-trip fidelity is 
 <!-- format-maturity:beta:end -->
 
 Many teams describe their data in a `types.ts` and nowhere else. Apiome reads the exported
-`interface`, `type` and `enum` declarations of a TypeScript module and catalogs them as **schema
-types**, the same way it catalogs a JSON Schema or an Avro file. The module is read by the
+`interface`, `type` and `enum` declarations of a TypeScript module and imports them as **schema
+types**, the same way it imports a JSON Schema or an Avro file. The module is read by the
 TypeScript compiler itself, so a type means what `tsc` says it means.
 
 ## What you can import
@@ -26,7 +26,7 @@ TypeScript compiler itself, so a type means what `tsc` says it means.
 | Modules that `import type` from one another, with an index that re-exports them | One archive with all the modules; the index is the root |
 | A published package's declaration file (`index.d.ts`) | One file |
 
-Only what the root module **exports** becomes part of the catalog item. A declaration that is not
+Only what the root module **exports** becomes part of the library item. A declaration that is not
 exported appears only when an exported type refers to it.
 
 ## Import it
@@ -37,7 +37,7 @@ recognises a module of exported type declarations and picks **TypeScript types**
 (`typescript-types`). For a set of modules, upload one archive; the root is the module the others
 are re-exported from (usually `index.ts`).
 
-The types land in the [Catalog](./catalog.mdx) as a schemas-only item. The item is named after the
+The types land in the [API Library](./api-library.mdx) as a schemas-only item. The item is named after the
 root module's first exported interface, so the same module pasted or uploaded becomes the same
 item.
 
@@ -69,7 +69,7 @@ that is never used with concrete arguments is not modelled; it is listed as a pa
 ## What is declared, not imported
 
 Some TypeScript describes computation or behaviour rather than data. Apiome never turns these into
-`any`. It leaves the declaration (or the single property) out of the catalog item and lists it in
+`any`. It leaves the declaration (or the single property) out of the library item and lists it in
 the import's coverage ledger, under the declaration's name:
 
 - conditional types (`T extends U ? X : Y`), mapped types (`{ [K in keyof T]: … }`) and
@@ -97,7 +97,7 @@ ledger.
 
 ## What is inferred
 
-On the catalog item, a type Apiome names (an anonymous object, union or map, or a generic instantiation) is **synthesized**. Those entities carry a badge with the evidence, and the
+On the library item, a type Apiome names (an anonymous object, union or map, or a generic instantiation) is **synthesized**. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 
@@ -105,7 +105,7 @@ On the catalog item, a type Apiome names (an anonymous object, union or map, or 
 
 - [Supported formats](./supported-formats.md#format-typescript-types): what this importer reads,
   and the TypeScript version it uses.
-- [Read a catalog item's format details](./catalog-format-details.md): where the coverage ledger
+- [Read a library item's format details](./library-item-format-details.md): where the coverage ledger
   lists what was declared.
-- [Convert a catalog item to OpenAPI](./convert-to-openapi.md): turn the imported types into a
+- [Convert a library item to OpenAPI](./convert-to-openapi.md): turn the imported types into a
   Project's schemas.

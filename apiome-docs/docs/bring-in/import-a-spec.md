@@ -1,6 +1,6 @@
 ---
 title: "Import a specification"
-description: "Turn an existing API description into a project or catalog item."
+description: "Turn an existing API description into a project or library item."
 sidebar_position: 2
 tags: [import]
 ---
@@ -40,24 +40,24 @@ Which importer handles a document is decided by the server, from the format it n
 - **The Projects importer** takes **OpenAPI 3.x** and **Swagger 2.0**. These normalize onto the
   editable class/property/path model, so an import becomes a **publishable Project** you can
   version, lint and publish. This is the path the rest of this page describes.
-- **The Catalog importer** takes **everything else** — Protobuf/gRPC, GraphQL, AsyncAPI, Arazzo,
+- **The API Library importer** takes **everything else** — Protobuf/gRPC, GraphQL, AsyncAPI, Arazzo,
   JSON Schema, Thrift, Smithy, TypeSpec, WSDL, XSD, OData, EDI X12, UN/EDIFACT, SAP IDoc, SWIFT MT, HL7 v2, FHIR,
-  FIX, ISO 20022/8583 and the rest. A catalog import keeps the format's **own** structure rather
-  than forcing it into the OpenAPI shape, so what you get back is what you put in. Catalog items
+  FIX, ISO 20022/8583 and the rest. An API Library import keeps the format's **own** structure rather
+  than forcing it into the OpenAPI shape, so what you get back is what you put in. Library items
   are searchable, diffable and convertible; they are not publishable until converted.
 
-Start in the wrong place and you are not stuck: when **Import to catalog** detects OpenAPI or
+Start in the wrong place and you are not stuck: when **Import to API Library** detects OpenAPI or
 Swagger in a source you pasted, uploaded or fetched from a URL, **click “Continue in Projects”**
 and the Projects importer opens on **Analyze** with that source already loaded. See [An OpenAPI
-source in Import to catalog](./import-wizard.mdx#an-openapi-source-in-import-to-catalog).
+source in Import to API Library](./import-wizard.mdx#an-openapi-source-in-import-to-api-library).
 
 Both importers read the same import-source registry, so a format is offered as soon as its adapter
 is registered — the file pickers derive their `accept` lists from it rather than hard-coding one.
 An unrecognized file extension is **not** rejected: the bytes are sent to content detection, and
 the detector's verdict is what you are shown.
 
-> Converting a catalog item into a publishable Project is a separate step — see
-> [Convert a catalog item to OpenAPI](./convert-to-openapi.md) and [Understand export fidelity](../ship/export-fidelity.md) for
+> Converting a library item into a publishable Project is a separate step — see
+> [Convert a library item to OpenAPI](./convert-to-openapi.md) and [Understand export fidelity](../ship/export-fidelity.md) for
 > what survives the conversion.
 
 ## Formats that need a bundled tool
@@ -169,7 +169,7 @@ X-API-Key: <your-api-key>
 ```
 
 Returns **200** with the detected format and confidence, where the import would land
-(project / catalog / types), the entity counts, the lint **score and grade**, and the findings
+(project / API Library / types), the entity counts, the lint **score and grade**, and the findings
 ranked worst-first — each with its rule id, severity, location, and how to fix it. Omit
 `source_kind` to auto-detect, or set it to force a specific importer.
 
@@ -178,13 +178,13 @@ stable code (for example `INPUT_MALFORMED`, `FORMAT_UNRECOGNIZED`, `INPUT_TOO_LA
 remediation text — key your automation off the code, not the message. Pre-flighting the same bytes
 twice is served from cache and says so in `cache.hit`.
 
-### In the catalog import wizard
+### In the API Library import wizard
 
 The wizard runs this for you. Its steps are **Source → Detect & route → Options → Quality →
 Import**: the **Quality** step shows the grade orb and score, the error/warning/info tally, the
 ranked findings (each names its line in the source pane beside the list, and selecting it scrolls
 that pane to the line), and the style guide
-that scored them. Nothing is written to the catalog until you confirm there — **Cancel** and
+that scored them. Nothing is written to the API Library until you confirm there — **Cancel** and
 **Back** leave no trace.
 
 When a quality policy blocks the document, **Import** is disabled with the reason stated; if the
@@ -244,8 +244,8 @@ check is server-side, so a client cannot grant itself one.
 
 OpenAPI 3.2 describes a streamed body with `itemSchema`: the schema of **each element** of the
 stream, not of the whole body. The Projects importer reads `itemSchema` wherever it would read
-`schema`, in request bodies and responses. The catalog reads it too, with the same stream kinds;
-see [The same result in the catalog](#the-same-result-in-the-catalog):
+`schema`, in request bodies and responses. The API Library reads it too, with the same stream kinds;
+see [The same result in the API Library](#the-same-result-in-the-api-library):
 
 ```yaml
 responses:
@@ -297,7 +297,7 @@ paths:
         responses: { "207": { description: Report } }
 ```
 
-The Projects importer and the catalog walk both, the same way they walk the fixed verbs:
+The Projects importer and the API Library walk both, the same way they walk the fixed verbs:
 
 - **Every operation imports.** A `query` operation imports as **QUERY**. Each
   `additionalOperations` entry imports under its method, such as **REPORT**. Their parameters,
@@ -330,8 +330,8 @@ tags:
     parent: billing
 ```
 
-The Projects importer keeps the whole taxonomy (the catalog builds the same tree; see
-[The same result in the catalog](#the-same-result-in-the-catalog)):
+The Projects importer keeps the whole taxonomy (the API Library builds the same tree; see
+[The same result in the API Library](#the-same-result-in-the-api-library)):
 
 - **Every tag field is kept.** `name`, `summary`, `description`, `parent`, `kind` and
   `externalDocs` are stored on the project's metadata under `x-apiome-tag-taxonomy`. A later
@@ -376,7 +376,7 @@ components:
           $ref: ./orders.yaml#/components/schemas/Address
 ```
 
-What the Projects importer does (the catalog does the same):
+What the Projects importer does (the API Library does the same):
 
 - **Same-document references resolve.** A `$ref` that resolves against `$self` to the same
   document imports as a local reference, the same as `#/components/schemas/Customer`. Both
@@ -470,7 +470,7 @@ field is described in [Arazzo workflow records](../reference/arazzo-workflow-rec
 ## Import an Arazzo workflow with its API files
 
 To bring in a workflow and the OpenAPI or AsyncAPI files it calls in one import, ship them
-together. This uses the catalog Arazzo importer (registry key `arazzo`).
+together. This uses the API Library Arazzo importer (registry key `arazzo`).
 
 1. **Put the files in one archive.** Zip (or tar) the workflow and every description its
    `sourceDescriptions` point at, keeping the relative paths the `url`s use. For example,
@@ -507,42 +507,42 @@ operation the API does not have is reported by the `arazzo.dangling-operation-id
 
 In an Arazzo 1.1 workflow, a step can wait on an event channel instead of calling an operation. It
 names the channel with `channelPath`, for example
-`$sourceDescriptions.account-events#/channels/customerSignedUp`. The catalog importer takes that as
+`$sourceDescriptions.account-events#/channels/customerSignedUp`. The API Library importer takes that as
 the step's target and records the step as asynchronous. It keeps the step's `action`,
 `correlationId` and `timeout`, and the workflow's `parameters` and the document's `$self`, so the
 workflow exports back unchanged.
 
 **Nothing is dropped silently.** Every source no tier resolves is listed in
 `arazzo_sources.unresolved_sources` with a reason code. It is also raised as an
-`ARAZZO_SOURCES_UNRESOLVED` warning on the job and stored on the catalog item's
+`ARAZZO_SOURCES_UNRESOLVED` warning on the job and stored on the library item's
 `format_metadata.arazzoSources`.
 
 | Reason | Meaning |
 | --- | --- |
-| `not-in-fileset` | A relative `url` names no file in the archive and no catalog spec. |
-| `relative-without-fileset` | A single-file import has a relative `url` and no catalog spec. Upload the archive instead. |
+| `not-in-fileset` | A relative `url` names no file in the archive and no API Library spec. |
+| `relative-without-fileset` | A single-file import has a relative `url` and no API Library spec. Upload the archive instead. |
 | `unparseable-member` | The file the `url` names is in the archive but is not valid JSON or YAML. |
 | `invalid-source-description` | The entry has no `name` or no `url`. |
-| `resolution-disabled` | An absolute URL, not in the catalog, and remote resolution is off for this import. |
+| `resolution-disabled` | An absolute URL, not in the API Library, and remote resolution is off for this import. |
 | `blocked-by-ssrf-guard` | The URL points at a private address or uses a refused scheme such as `file:`. |
 | `fetch-failed` | The fetch failed (timeout, connection error, or an error status). |
 | `unparseable-document` | The fetched document is not valid JSON or YAML. |
 | `budget-exhausted-refs`, `budget-exhausted-bytes`, `budget-exhausted-time` | The import's remote-fetch budget ran out. |
 
-## The same result in the catalog
+## The same result in the API Library
 
-An OpenAPI or Arazzo document can also land in the **catalog**: an API source sync, an Arazzo
-fileset import, or an OpenAPI item you later convert with **“Convert to Project”**. The catalog
+An OpenAPI or Arazzo document can also land in the **API Library**: an API source sync, an Arazzo
+fileset import, or an OpenAPI item you later convert with **“Convert to Project”**. The API Library
 reads the document with the server's importer instead of the Projects importer. Both read the
 OpenAPI 3.2 and Arazzo constructs on this page the same way:
 
-| Construct | Projects and catalog both… | How each stores it |
+| Construct | Projects and API Library both… | How each stores it |
 | --- | --- | --- |
-| Streaming `itemSchema` | Read the element of each streamed media type, with the same stream kind (`jsonl`, `json-seq`, `sse`, `sequential`). A media type with only a `schema` is a regular body on both. | Projects turns an inline object element into a class named after the operation, such as `ImportLogsRequestStreamItem`, and tags element classes with `x-apiome-stream-kind`. The catalog keeps an inline element inline, on the request or response. |
+| Streaming `itemSchema` | Read the element of each streamed media type, with the same stream kind (`jsonl`, `json-seq`, `sse`, `sequential`). A media type with only a `schema` is a regular body on both. | Projects turns an inline object element into a class named after the operation, such as `ImportLogsRequestStreamItem`, and tags element classes with `x-apiome-stream-kind`. The API Library keeps an inline element inline, on the request or response. |
 | `query` and `additionalOperations` | Import every operation once, under the same method (**QUERY**, **REPORT**). A method declared twice keeps its first declaration and is reported. A token written in mixed case, such as `Purge`, is kept as written. | The same on both. |
-| Tag hierarchy | Keep a tag's first declaration and its `summary`, `kind` and `parent`. Make a tag whose `parent` is not declared, or that is on a `parent` cycle, a top-level tag. Report each repair. | Projects stores every tag field in the project's `x-apiome-tag-taxonomy` and lists a schema's `x-tags` on its class. The catalog keeps `externalDocs` and a schema's `x-tags` in the stored source, and writes them back on export. |
-| `$self` and `$ref` overrides | Resolve same-document references against `$self`. Keep a reference to another document as written, without linking it to a schema of the same name. Use a sibling `description` as the property's description. | Projects keeps a sibling `summary` on the property. The catalog keeps it in the stored source and writes it back on export. |
-| Arazzo sources and steps | Resolve a step's `operationId` (in every spelling) and `operationPath` to the same operation, and report the same sources and steps as unresolved. | Projects resolves only against the files imported with the workflow. The catalog also looks in the catalog and, when allowed, fetches a remote URL (see [Import an Arazzo workflow with its API files](#import-an-arazzo-workflow-with-its-api-files)), and links an AsyncAPI step to its channel. |
+| Tag hierarchy | Keep a tag's first declaration and its `summary`, `kind` and `parent`. Make a tag whose `parent` is not declared, or that is on a `parent` cycle, a top-level tag. Report each repair. | Projects stores every tag field in the project's `x-apiome-tag-taxonomy` and lists a schema's `x-tags` on its class. The API Library keeps `externalDocs` and a schema's `x-tags` in the stored source, and writes them back on export. |
+| `$self` and `$ref` overrides | Resolve same-document references against `$self`. Keep a reference to another document as written, without linking it to a schema of the same name. Use a sibling `description` as the property's description. | Projects keeps a sibling `summary` on the property. The API Library keeps it in the stored source and writes it back on export. |
+| Arazzo sources and steps | Resolve a step's `operationId` (in every spelling) and `operationPath` to the same operation, and report the same sources and steps as unresolved. | Projects resolves only against the files imported with the workflow. The API Library also looks in the API Library and, when allowed, fetches a remote URL (see [Import an Arazzo workflow with its API files](#import-an-arazzo-workflow-with-its-api-files)), and links an AsyncAPI step to its channel. |
 
 Tests import the same set of documents both ways and compare the results. A difference that is
 not in the **How each stores it** column fails the build.
@@ -562,7 +562,7 @@ not in the **How each stores it** column fails the build.
 - [Import an Apigee proxy bundle](./apigee-proxy-bundle-import.md) — what a bundle's flows, targets and policies become
 - [Import Envoy and Istio routes](./envoy-istio-route-import.md) — service-mesh route tables as inferred operations
 - [Import reverse-proxy routes](./reverse-proxy-route-import.md) — Traefik, nginx, HAProxy, Consul and Tyk routing as inferred operations
-- [Import TypeScript types](./typescript-types-import.md) — a module's exported interfaces, type aliases and enums as catalog schema types
+- [Import TypeScript types](./typescript-types-import.md) — a module's exported interfaces, type aliases and enums as API Library schema types
 - [Import Zod schemas](./zod-schema-import.md) — a Zod module's exported schemas, with their validation constraints
 - [Import a tRPC router](./trpc-router-import.md) — a router's procedures as query, mutation and subscription operations
 - [Import Pydantic models](./pydantic-model-import.md) — a Python module's models and their constraints, read without running it
@@ -572,12 +572,12 @@ not in the **How each stores it** column fails the build.
 - [Import ROS 2 interfaces](./ros2-import.md) — `.msg`, `.srv` and `.action` files or a whole interface package, as records, request/response operations and action feedback channels
 - [Import LwM2M and Matter device models](./device-model-import.md) — LwM2M / IPSO object definitions as data schemas and Matter clusters and device types as RPC APIs, with units, ranges, access modes and defaults
 - [Import MQTT Sparkplug B payloads](./sparkplug-import.md) — Sparkplug B topics as MQTT channels and metrics as the message schema, from payloads or a topic-namespace description
-- [Import an A2A Agent Card](./a2a-agent-card-import.md) — catalog an agent's skills, tags and security, from a file or its well-known URI
-- [Import ACP agent manifests](./acp-agent-manifest-import.md) — catalog an ACP server's agents and capabilities, from a file or its `/agents` listing
-- [Import agentic-web site manifests](./agents-manifest-import.md) — catalog a site's agents.json, agent.json, agents.txt or llms.txt and the agent descriptors it points at
-- [Import a CNCF xRegistry](./xregistry-import.md) — catalog CloudEvents schemas, message definitions and endpoints from an xRegistry document or a live registry
-- [Import a FIX Orchestra repository](./fix-orchestra-import.md) — catalog the declared FIX schema: messages, code sets, components, groups and presence
-- [Read a catalog item's format details](./catalog-format-details.md) — what a catalog item records per format
-- [Convert a catalog item to OpenAPI](./convert-to-openapi.md) — promote a catalog item to a publishable Project
+- [Import an A2A Agent Card](./a2a-agent-card-import.md) — import an agent's skills, tags and security, from a file or its well-known URI
+- [Import ACP agent manifests](./acp-agent-manifest-import.md) — import an ACP server's agents and capabilities, from a file or its `/agents` listing
+- [Import agentic-web site manifests](./agents-manifest-import.md) — import a site's agents.json, agent.json, agents.txt or llms.txt and the agent descriptors it points at
+- [Import a CNCF xRegistry](./xregistry-import.md) — import CloudEvents schemas, message definitions and endpoints from an xRegistry document or a live registry
+- [Import a FIX Orchestra repository](./fix-orchestra-import.md) — import the declared FIX schema: messages, code sets, components, groups and presence
+- [Read a library item's format details](./library-item-format-details.md) — what a library item records per format
+- [Convert a library item to OpenAPI](./convert-to-openapi.md) — promote a library item to a publishable Project
 - [Edit classes and properties](../build/edit-classes-and-properties.md) — refine what you imported
 - [Edit paths and operations](../build/edit-paths.md) — refine the imported paths/operations

@@ -25,7 +25,7 @@ export const ADD_MCP_SERVER_STEPS: ReadonlyArray<{ id: AddMcpServerStep; label: 
 export const ADD_MCP_SERVER_COPY = {
   title: 'Add an MCP server',
   description:
-    'Connect to a Model Context Protocol server. Apiome discovers its tools, resources and prompts, lints and grades them, and catalogs the server as version 1.',
+    'Connect to a Model Context Protocol server. Apiome discovers its tools, resources and prompts, lints and grades them, and imports the server as version 1.',
   stepsLabel: 'Add MCP server progress',
 } as const;
 

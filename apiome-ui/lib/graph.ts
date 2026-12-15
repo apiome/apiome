@@ -52,7 +52,7 @@ export type GraphProvenance = (typeof GRAPH_PROVENANCES)[number];
 /** A node kind's singular name. */
 export const NODE_KIND_LABELS: Readonly<Record<GraphNodeKind, string>> = {
   project: 'Project',
-  catalog_item: 'Catalog item',
+  catalog_item: 'Library item',
   consumer: 'Consumer',
   connector: 'API source',
   mcp_endpoint: 'MCP server',

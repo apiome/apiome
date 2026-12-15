@@ -166,7 +166,7 @@ LIMIT_DETAILS: Dict[str, str] = {
         "it is a node or a device message is unknown."
     ),
     "sparkplug.device_without_catalogue": (
-        "A device topic whose device has no metric catalogue in the description has no payload schema to bind."
+        "A device topic whose device has no metric list in the description has no payload schema to bind."
     ),
     "sparkplug.unknown_fields": (
         "Fields outside the Sparkplug B schema (protobuf extensions) were skipped and not read."

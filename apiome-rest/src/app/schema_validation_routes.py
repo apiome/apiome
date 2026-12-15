@@ -49,7 +49,7 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
         "**Addressing.** ``schema_ref`` is a path-shaped reference naming one of three "
         "sources:\n\n"
         "* ``project/{project_slug}/{version}[/{type}]`` — a publishable Project's revision;\n"
-        "* ``catalog/{item}/{version}[/{type}]`` — a Catalog item's revision, by slug or id;\n"
+        "* ``catalog/{item}/{version}[/{type}]`` — a Library item's revision, by slug or id;\n"
         "* ``registry/{namespace}/{name}`` — a type-registry type, addressed by the same path "
         "a relative ``$ref`` inside the registry would use.\n\n"
         "``{version}`` is a source-declared version label (``1.0.0``), a revision id, or "

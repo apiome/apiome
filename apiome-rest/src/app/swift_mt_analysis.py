@@ -437,7 +437,7 @@ def _field_warnings(document: SwiftMtFile) -> List[AnalysisWarning]:
                 code=WARNING_FIELD_NOT_IN_CATALOGUE,
                 severity=SEVERITY_INFO,
                 message=(
-                    f"{', '.join(sorted(set(unknown)))} are not in the field catalogue, so their "
+                    f"{', '.join(sorted(set(unknown)))} are not in the field list, so their "
                     "content is kept as lines."
                 ),
             )

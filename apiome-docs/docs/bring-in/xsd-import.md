@@ -1,6 +1,6 @@
 ---
 title: "Import an XML Schema (XSD)"
-description: "Catalog an XSD schema, or a schema split across files, as data types."
+description: "Import an XSD schema, or a schema split across files, as data types."
 sidebar_position: 44
 tags: [import, xsd, xml-schema, c14n]
 ---
@@ -13,17 +13,17 @@ XSD is a **beta** format: it works, but its round-trip fidelity is not tested in
 :::
 <!-- format-maturity:beta:end -->
 
-The **XSD** importer (`xsd`) reads a W3C XML Schema into the [Catalog](./catalog.mdx) as a
+The **XSD** importer (`xsd`) reads a W3C XML Schema into the [API Library](./api-library.mdx) as a
 schemas-only item. Its named complex and simple types become types, and its global elements are
 listed with the type each one uses. You can then search, version, diff and convert it like any other
-catalog item. A schema inside a SOAP description is read by the
+library item. A schema inside a SOAP description is read by the
 [WSDL importer](./wsdl-import.md) instead.
 
 ## Import it
 
 | What you have | How to bring it in |
 | --- | --- |
-| One `.xsd` file | Upload, paste or link it in the [import wizard](./import-wizard.mdx) (**Import to catalog** → **XSD**), or `apiome import xsd ./invoice.xsd`. |
+| One `.xsd` file | Upload, paste or link it in the [import wizard](./import-wizard.mdx) (**Import to API Library** → **XSD**), or `apiome import xsd ./invoice.xsd`. |
 | A schema that imports or includes other files | Upload them together as a `.zip`, `.tar.gz` or `.tar`, or `apiome import xsd ./schemas/`. |
 
 ## A schema split across files
@@ -41,7 +41,7 @@ root's:
 A single `.xsd` uploaded on its own is read alone, as before: the files it imports are not part of
 the upload, so their types are not in the item.
 
-## What the catalog item keeps about its files
+## What the library item keeps about its files
 
 The XSD importer records the same keys as the WSDL importer:
 
@@ -50,7 +50,7 @@ The XSD importer records the same keys as the WSDL importer:
   attribute order and namespace prefixes, and changes on any other edit to any file.
 - `xsd_version`, which is `1.1` for an XSD 1.1 schema.
 
-See [What the catalog item keeps about its files](./wsdl-import.md#what-the-catalog-item-keeps-about-its-files)
+See [What the library item keeps about its files](./wsdl-import.md#what-the-library-item-keeps-about-its-files)
 for each key and what XSD 1.1 support covers.
 
 ## UBL and Peppol document schemas

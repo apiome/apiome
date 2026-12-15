@@ -1,6 +1,6 @@
 ---
 title: "Import CORBA IDL (OMG IDL) definitions"
-description: "Catalog CORBA interfaces, operations and types, with lint and GIOP-aware diff rules."
+description: "Import CORBA interfaces, operations and types, with lint and GIOP-aware diff rules."
 sidebar_position: 23.3
 tags: [import, corba, corbaidl, omg-idl, idl, rpc, legacy, lint]
 ---
@@ -18,8 +18,8 @@ the OMG. It still runs inside telecom, defense and finance back-ends. Its contra
 in **OMG IDL**: `module`s hold `interface`s (remote objects) with operations and attributes,
 plus the `struct`, `exception`, `enum` and `typedef` declarations they exchange. On the wire,
 CORBA's GIOP protocol invokes an operation by name and encodes its values positionally in CDR.
-The **CORBA IDL** importer (`corbaidl`) reads an `.idl` file into the [Catalog](./catalog.mdx),
-so the interfaces can be searched, versioned, diffed and linted like any other catalog item.
+The **CORBA IDL** importer (`corbaidl`) reads an `.idl` file into the [API Library](./api-library.mdx),
+so the interfaces can be searched, versioned, diffed and linted like any other library item.
 
 ## What you can import
 
@@ -69,12 +69,12 @@ the file, or remove the `#include` line, before importing.
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the `.idl` file (try
    `apiome-ui/examples/corba-idl/06-cosnaming.idl`), or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: CORBA IDL** (`corbaidl`) and routes
-   it to the Catalog.
+   it to the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the file to the import endpoints with the source kind `corbaidl`; see

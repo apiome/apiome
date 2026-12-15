@@ -197,7 +197,7 @@ const HOME_MARKUP = `
           <ul class="home-menu">
             ${[
               ['Import a spec', '/ade/dashboard/projects?open=import-spec'],
-              ['Browse the catalog', '/ade/dashboard/catalog'],
+              ['Browse the API Library', '/ade/dashboard/api-library'],
               ['Create an API key', '/ade/dashboard/api-keys?open=new-api-key'],
               ['Invite a teammate', '/ade/dashboard/members'],
               ['Register an MCP server', '/ade/dashboard/mcp'],

@@ -1,13 +1,13 @@
 ---
 title: MCP servers
-description: Catalog the MCP servers your teams use, grade them, and compare their capabilities.
+description: Import the MCP servers your teams use, grade them, and compare their capabilities.
 sidebar_position: 1.5
 tags: [mcp]
 ---
 
 <Route path="/ade/dashboard/mcp" />
 
-**MCP servers** catalogs the Model Context Protocol servers your workspace uses: Apiome discovers
+**MCP servers** lists the Model Context Protocol servers your workspace uses: Apiome discovers
 each server's tools, resources and prompts, lints them and grades the server. **Go to Bring in → MCP
 servers.** Its tabs are **Servers**, **Analytics** (*Preview*), **Capabilities**, **Compare** and
 **Agent access**; the middle three appear once you have a server.
@@ -26,13 +26,13 @@ last discovered, capabilities or health, and switch between **Grid** and **Dense
 ### Saved searches
 
 A saved search keeps the view, not the result: the search text, the filters and the sort. Running
-it puts those back and filters the catalog as it is now, so a server added since shows up.
+it puts those back and filters the API Library as it is now, so a server added since shows up.
 
 1. Set the search, **Filters** and sort you want to keep.
-2. **Click “Save search”**, enter a **Name** (`Public A/B servers`) and check **Pin as catalog
+2. **Click “Save search”**, enter a **Name** (`Public A/B servers`) and check **Pin as API Library
    view** to keep it on the strip. The dialog shows what it will save. **Click “Save”.**
 3. A pinned search is a chip next to **Saved searches**. **Click the chip** to run it. It is
-   filled while the catalog shows that view and goes back to an outline when you change a filter,
+   filled while the API Library shows that view and goes back to an outline when you change a filter,
    the search or the sort.
 4. **Click “Saved (n)”** to list every saved search with what it restores, and to **Run**,
    **Pin** / **Unpin** or **Delete** one.
@@ -54,7 +54,7 @@ the local stack, use Apiome's own MCP server.
    [Servers on the older SSE transport](#servers-on-the-older-sse-transport).
 4. Choose the **Auth type**: **None (anonymous)**, **Bearer token**, **Custom header** or **OAuth
    2.1 access token**. Secrets are stored encrypted and never shown again.
-5. **Click “Discover →”.** When it finishes, the dialog says the server is cataloged — **click “View
+5. **Click “Discover →”.** When it finishes, the dialog says the server is imported — **click “View
    endpoint”**.
 
 :::note Local and private servers
@@ -128,7 +128,7 @@ How credentials are kept:
 
 ### Manage credentials
 
-A server's **Credentials** tab sets, replaces and clears its credential after it is cataloged, and
+A server's **Credentials** tab sets, replaces and clears its credential after it is imported, and
 shows what is stored without ever showing the secret.
 
 1. **Open the server's page** and **click the “Credentials” tab**.
@@ -328,7 +328,7 @@ discovered, linted and graded. The dialog then shows:
 | `remote-refused` | Its URL resolves to a private address |
 | `remote-unreachable` | Its remote did not answer; the next sync tries again |
 | `name-not-namespaced` | Its name has no reverse-DNS namespace, such as `io.github.acme/weather` |
-| `duplicate-name` | A server with this name is already in your catalog from another registry |
+| `duplicate-name` | A server with this name is already in your API Library from another registry |
 | `registry-deleted` | The registry marks the server deleted; see [Registry status](#registry-status) |
 
 A registry URL that resolves to a private address, or a registry that refuses the request, imports
@@ -355,7 +355,7 @@ the API source's **Runs** tab. Change its cadence, or sync it again, over the [R
 
 <Screenshot id="mcp-endpoint-capabilities" alt="An MCP endpoint's Capabilities tab: grade, current version, server and its tools" />
 
-### Publish to the public catalog
+### Publish to the public API Library
 
 **Publish** makes a server published and **Public**. People outside your workspace can then find it
 in public browse, in the [Registry API](#registry-api) and through its badge and change feed. Before
@@ -364,18 +364,18 @@ check that failed:
 
 | Check | Passes when |
 | --- | --- |
-| **No credentials** | Nothing the public catalog shows looks like a credential. Apiome checks the name, slug, category, description and host, and the current version's server name, title, instructions and each tool, resource and prompt's name, title and description |
+| **No credentials** | Nothing the public API Library shows looks like a credential. Apiome checks the name, slug, category, description and host, and the current version's server name, title, instructions and each tool, resource and prompt's name, title and description |
 | **Minimum grade** | The current version's [grade](#how-servers-are-graded) is **C** or better. A server that has not been graded yet fails |
 | **Reachable** | The server is enabled, has been discovered, its last discovery worked, it is not paused after repeated failures, and its latest [uptime check](#uptime-and-latency) in the last 24 hours (if any) answered |
 
-The public catalog never shows the server's URL, only its host, so a token in the URL is never
+The public API Library never shows the server's URL, only its host, so a token in the URL is never
 published. A credential stored for the server is never shown either.
 
 To fix a failed check, edit the field it names on the **Settings** tab, or **“Re-discover”** the
 server, then **Publish** again. While a server is public, an edit to its name, description or
 category is checked for credentials too.
 
-**Unpublish** takes the server out of the public catalog straight away. It becomes unpublished and
+**Unpublish** takes the server out of the public API Library straight away. It becomes unpublished and
 **Private**.
 
 Operators set the minimum grade with `APIOME_MCP_PUBLISH_MIN_GRADE` (`A`–`F`, default `C`). `off`
@@ -581,21 +581,21 @@ returns an error status only when the call is not sent:
 
 <Route path="/ade/dashboard/mcp/analytics" />
 
-**Catalog analytics** (*Preview*) breaks the catalog down by category, transport, protocol version,
+**API Library analytics** (*Preview*) breaks the API Library down by category, transport, protocol version,
 grade and health, with tool counts and change frequency. **“Export CSV”** downloads it.
 
 The numbers are refreshed every 30 seconds. After a discovery, or after you publish or delete a
 server, give **Analytics** up to half a minute to show it; the **Servers** grid and its filter
 counts show it at once.
 
-<Screenshot id="mcp-analytics" alt="Catalog analytics: endpoints, published and scored counts, and charts by category, transport and grade" />
+<Screenshot id="mcp-analytics" alt="API Library analytics: endpoints, published and scored counts, and charts by category, transport and grade" />
 
 ## Capabilities
 
 <Route path="/ade/dashboard/mcp/capabilities" />
 
 The **Capability directory** answers *what can be done here?* — every tool, resource and prompt
-across the catalog. Start from a preset (**Tools**, **Resources**, **Prompts**, **Public surface**)
+across the API Library. Start from a preset (**Tools**, **Resources**, **Prompts**, **Public surface**)
 and filter by name, type, host or visibility.
 
 <Screenshot id="mcp-capabilities" alt="The Capability directory: presets and every capability with its type, server and host" />
@@ -616,7 +616,7 @@ latency. Pick the servers and **click “Compare”**.
 
 An [MCP registry API source](/reference/rest/api-sources) keeps servers from an upstream
 registry — the official registry, Azure API Center, a Kong registry or another Apiome workspace — in
-your catalog. [Import from a registry](#import-from-a-registry) creates one for you; manage it over the
+your API Library. [Import from a registry](#import-from-a-registry) creates one for you; manage it over the
 [REST API](../reference/rest/api-sources.md#create-connector-v1-tenants-tenant-slug-api-sources-post)
 with the `mcp-registry` kind.
 
@@ -655,7 +655,7 @@ A registry names each server with a reverse-DNS namespace: the owner's domain wr
 a `/`, then the server — `io.github.acme/weather`, `com.example/orders`. That name is the server's
 identity in your workspace:
 
-- **One name, one server.** A name already in your catalog is never added twice. A second API source
+- **One name, one server.** A name already in your API Library is never added twice. A second API source
   on the same registry (another search, say) refreshes the server the first one added. The same name
   from a different registry stays **discovered** with `duplicate-name`, and the reason names the
   registry that has it.
@@ -699,9 +699,9 @@ the same API as the official registry (`https://registry.modelcontextprotocol.io
 - **Registry URL.** A **Registry URL** that ends in `/v0.1` or `/v0.1/servers` still works. Apiome
   uses the root.
 
-### Search your catalog and the registry together
+### Search your API Library and the registry together
 
-`GET /v1/mcp/{tenant}/search?q=…&include_registry=true` searches your catalog as usual and also asks
+`GET /v1/mcp/{tenant}/search?q=…&include_registry=true` searches your API Library as usual and also asks
 the MCP registry for servers whose names match. The registry is the official one unless an operator
 sets `APIOME_MCP_REGISTRY_SEARCH_URL` (see
 [Operating Apiome](../admin/operating-apiome.mdx#mcp-registry-search)).
@@ -726,8 +726,8 @@ The public browse app has the same search with an **Include MCP Registry** toggl
 
 ## Categories and tags
 
-Every server can have one **category** and up to 32 **tags**. The browse, faceted search and catalog
-search APIs filter on both, so you can narrow the catalog to, say, every **Databases** server tagged
+Every server can have one **category** and up to 32 **tags**. The browse, faceted search and API Library
+search APIs filter on both, so you can narrow the API Library to, say, every **Databases** server tagged
 `prod`. You set and filter them over the API for now. In the app, **Filters** narrows by category,
 and tags aren't shown yet.
 
@@ -849,7 +849,7 @@ reserved.
 
 ## Who can do what
 
-Changes to the catalog are guarded by the **MCP catalog** resource (`mcp_catalog`) of your
+Changes to the API Library are guarded by the **MCP library** resource (`mcp_catalog`) of your
 [role](../workspace/roles.mdx). A role that lacks the permission gets `403` from the REST API.
 
 | Action | Needs | Viewer | Editor | Admin | Owner |
@@ -862,12 +862,12 @@ Changes to the catalog are guarded by the **MCP catalog** resource (`mcp_catalog
 | Enroll a probe target, run a probe, approve a trust baseline, regenerate insights | `mcp_catalog:edit` | — | ✓ | ✓ | ✓ |
 | Test a tool, resource or prompt that is not flagged destructive | `mcp_catalog:edit` | — | ✓ | ✓ | ✓ |
 | Delete a server, a category or a collection; retire a source or a probe target | `mcp_catalog:delete` | — | — | ✓ | ✓ |
-| Publish a server to the public catalog, or unpublish it | `mcp_catalog:publish` | — | — | ✓ | ✓ |
+| Publish a server to the public API Library, or unpublish it | `mcp_catalog:publish` | — | — | ✓ | ✓ |
 | Store or clear a server's credential; connect it with OAuth | `mcp_catalog:publish` | — | — | ✓ | ✓ |
 | Test a tool flagged destructive or open-world (`confirm`) | `mcp_catalog:edit` and `mcp_catalog:publish` | — | — | ✓ | ✓ |
 
 A member with no role assigned has the **Editor** permissions. A custom role holds none of these
-until an administrator ticks the **MCP catalog** row on **Settings → Roles**. An API key acts with
+until an administrator ticks the **MCP library** row on **Settings → Roles**. An API key acts with
 the permissions of the member it belongs to.
 
 ## With the CLI or the API
@@ -919,7 +919,7 @@ Add `--json` before `mcp` to print the REST response unchanged, for scripts. Exi
 
 - REST: `GET` / `POST /v1/mcp/{tenant}/endpoints`, `POST …/endpoints/{endpoint}/discover`,
   `POST …/endpoints/{endpoint}/publish` / `…/unpublish` (see
-  [Publish to the public catalog](#publish-to-the-public-catalog)),
+  [Publish to the public API Library](#publish-to-the-public-api-library)),
   `POST …/endpoints/{endpoint}/test`, `POST …/endpoints/{endpoint}/oauth/authorize`,
   `POST /v1/mcp/{tenant}/oauth/callback`,
   `GET …/endpoints/{endpoint}/versions`, `GET …/endpoints/{endpoint}/uptime`,
@@ -927,14 +927,14 @@ Add `--json` before `mcp` to print the REST response unchanged, for scripts. Exi
   `GET …/versions/{version}/lint/evidence`, `GET /v1/mcp/{tenant}/browse`,
   `GET` / `POST /v1/mcp/{tenant}/categories`, `GET` / `PUT` / `POST …/endpoints/{endpoint}/tags`,
   `GET /v1/mcp/{tenant}/search` (add `include_registry=true` to [search the registry
-  too](#search-your-catalog-and-the-registry-together)),
+  too](#search-your-api-library-and-the-registry-together)),
   `GET /v1/mcp/{tenant}/capabilities`, `GET /v1/mcp/lint/rules` — see the [API
   reference](../reference/api-reference.md).
 
 ## Registry API
 
 Gateways and MCP hosts that discover servers through the official MCP Registry API can read your
-catalog directly. Point them at your tenant's registry base URL (the full guide is
+API Library directly. Point them at your tenant's registry base URL (the full guide is
 [MCP registry endpoint](../ship/mcp-registry.mdx)):
 
 ```text
@@ -944,7 +944,7 @@ https://<your-apiome-host>/registry/mcp/<tenant>/v0.1/servers
 The same routes also answer under `/v1/tenants/<tenant>/mcp-registry/v0.1/servers`.
 
 - **Publish lists it.** **Publish** a server (it becomes **Public** too, once its
-  [checks](#publish-to-the-public-catalog) pass) and it is listed in the registry endpoint for
+  [checks](#publish-to-the-public-api-library) pass) and it is listed in the registry endpoint for
   anyone. Send an MCP API key (`Authorization: Bearer …`), a workspace API key
   (`X-API-Key`) or a signed-in session of the same tenant to list private and unpublished servers
   too. A credential that is wrong or belongs to another tenant is refused (`401` / `403`). It never

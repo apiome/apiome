@@ -199,7 +199,7 @@ export function CatalogBulkImportPanel({
           return;
         }
       }
-      throw new Error('The bulk import is taking longer than expected. Check the catalog shortly.');
+      throw new Error('The bulk import is taking longer than expected. Check the API Library shortly.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to run the bulk import.');
     } finally {

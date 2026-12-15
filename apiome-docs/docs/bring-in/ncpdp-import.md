@@ -1,6 +1,6 @@
 ---
 title: "Import NCPDP SCRIPT and Telecom messages"
-description: "Catalog NCPDP e-prescriptions and Telecommunication D.0 pharmacy claims."
+description: "Import NCPDP e-prescriptions and Telecommunication D.0 pharmacy claims."
 sidebar_position: 22
 tags: [import, ncpdp, script, telecom, pharmacy, healthcare]
 ---
@@ -16,28 +16,28 @@ NCPDP SCRIPT / Telecom is a **beta** format: it works, but its round-trip fideli
 **NCPDP** publishes the two standards US pharmacies run on: **SCRIPT**, the XML messages that carry
 e-prescriptions between prescribers and pharmacies, and **Telecommunication D.0**, the delimited
 format pharmacies bill claims in. Apiome reads both with one importer, `ncpdp`, and turns the
-message into a schema in the [Catalog](./catalog.mdx). Every message's **transaction type** —
+message into a schema in the [API Library](./api-library.mdx). Every message's **transaction type** —
 `NewRx`, `RxFill`, `B1` billing — is detected and recorded.
 
 ## What you can import
 
 | You have | Sub-format | What Apiome makes of it |
 | --- | --- | --- |
-| A SCRIPT `Message` (`.xml`) — `NewRx`, `RxChangeRequest`, `RxFill`, `CancelRx`, `Status`, `Error`… | SCRIPT | One catalog item |
-| A `Messages` batch of several SCRIPT messages | SCRIPT | One catalog item; the transaction type is recorded per message |
-| A Telecom D.0 request (`.dat`) — `B1` billing, `B2` reversal, `B3` rebill, `E1` eligibility… | Telecom D.0 | One catalog item |
-| An archive (`.zip`, `.tar.gz`) of a SCRIPT message and its responses | SCRIPT | One catalog item read from the root plus every SCRIPT file beside it |
+| A SCRIPT `Message` (`.xml`) — `NewRx`, `RxChangeRequest`, `RxFill`, `CancelRx`, `Status`, `Error`… | SCRIPT | One library item |
+| A `Messages` batch of several SCRIPT messages | SCRIPT | One library item; the transaction type is recorded per message |
+| A Telecom D.0 request (`.dat`) — `B1` billing, `B2` reversal, `B3` rebill, `E1` eligibility… | Telecom D.0 | One library item |
+| An archive (`.zip`, `.tar.gz`) of a SCRIPT message and its responses | SCRIPT | One library item read from the root plus every SCRIPT file beside it |
 
 ## Import a message
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the file — try
    `apiome-ui/examples/ncpdp/02-typical-newrx.xml` for SCRIPT or
    `apiome-ui/examples/ncpdp/05-real-world-telecom-b1-claim.dat` for a Telecom claim — or choose
    **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: NCPDP SCRIPT / Telecom** (`ncpdp`) and
-   routes it to the Catalog.
+   routes it to the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the file to the import endpoints with the source kind `ncpdp`; see
@@ -121,7 +121,7 @@ The **capability panel** for NCPDP lists these versions too.
 - **Telecom response transmissions are not read**, only requests.
 - **No payload value enters the schema.** Patient names, dates of birth, drug codes, quantities and
   amounts live only in the native analysis on the item's **Format details** tab, where the
-  value-visibility policy governs them ([the NCPDP analysis](./catalog-format-details.md#the-ncpdp-analysis)).
+  value-visibility policy governs them ([the NCPDP analysis](./library-item-format-details.md#the-ncpdp-analysis)).
   By default a value's length is kept and the value itself withheld.
 
 ## When an import is refused

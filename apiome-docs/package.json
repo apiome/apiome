@@ -1,6 +1,6 @@
 {
   "name": "apiome-docs",
-  "version": "0.730.0",
+  "version": "0.731.0",
   "private": true,
   "description": "The Apiome documentation site (Docusaurus).",
   "scripts": {
@@ -21,6 +21,7 @@
   "dependencies": {
     "@docusaurus/core": "3.10.2",
     "@docusaurus/faster": "3.10.2",
+    "@docusaurus/plugin-client-redirects": "3.10.2",
     "@docusaurus/plugin-content-docs": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@docusaurus/theme-common": "3.10.2",

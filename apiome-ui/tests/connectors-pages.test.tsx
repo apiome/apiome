@@ -512,7 +512,7 @@ describe('Connector detail', () => {
   it('lists the inventory with a link to each catalog item', async () => {
     render(<ConnectorDetailClient connectorId="c1" />);
     const link = await screen.findByTestId('connector-item-link-i1');
-    expect(link).toHaveAttribute('href', '/ade/dashboard/catalog/cat-1');
+    expect(link).toHaveAttribute('href', '/ade/dashboard/api-library/cat-1');
     expect(screen.queryByTestId('connector-item-link-i2')).not.toBeInTheDocument();
     writeA11yFixture('connector-detail', document.body.innerHTML);
   });

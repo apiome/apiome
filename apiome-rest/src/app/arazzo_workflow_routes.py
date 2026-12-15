@@ -286,13 +286,13 @@ def list_catalog_item_workflows(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> ArazzoWorkflowsResponse:
     """
-    List the Arazzo workflows of a catalog item's latest revision.
+    List the Arazzo workflows of a library item's latest revision.
 
     Supports authentication via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item UUID.
+        item_id: The library item UUID.
         auth_data: Authentication data (injected by dependency).
 
     Returns:
@@ -300,13 +300,13 @@ def list_catalog_item_workflows(
         item has no revisions yet.
 
     Raises:
-        HTTPException: 400 for a malformed id; 404 when the id is not a catalog item in this
+        HTTPException: 400 for a malformed id; 404 when the id is not a library item in this
             tenant (a publishable Project is read through the versions route instead).
     """
     item_id = _require_uuid("item_id", item_id)
     tenant_id = auth_data["tenant_id"]
     if not db.get_catalog_item_by_id(item_id, tenant_id):
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
     version_id = db.get_latest_revision_id_for_project(item_id, tenant_id)
     if not version_id:
         return ArazzoWorkflowsResponse(version_id=None, project_id=item_id)
@@ -321,13 +321,13 @@ def list_catalog_revision_workflows(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> ArazzoWorkflowsResponse:
     """
-    List the Arazzo workflows of one revision of a catalog item.
+    List the Arazzo workflows of one revision of a library item.
 
     Supports authentication via JWT token or API key.
 
     Args:
         tenant_slug: The tenant slug.
-        item_id: The catalog item UUID.
+        item_id: The library item UUID.
         version_id: The revision (``versions.id``) UUID; it must belong to ``item_id``.
         auth_data: Authentication data (injected by dependency).
 
@@ -335,19 +335,19 @@ def list_catalog_revision_workflows(
         That revision's workflows, shaped like the latest-revision read.
 
     Raises:
-        HTTPException: 400 for a malformed id; 404 when the id is not a catalog item in this
+        HTTPException: 400 for a malformed id; 404 when the id is not a library item in this
             tenant, or the revision is not one of its revisions.
     """
     item_id = _require_uuid("item_id", item_id)
     version_id = _require_uuid("version_id", version_id)
     tenant_id = auth_data["tenant_id"]
     if not db.get_catalog_item_by_id(item_id, tenant_id):
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
     version = db.get_version_for_tenant(tenant_id, version_id)
     if not version or str(version["project_id"]) != item_id:
         raise HTTPException(
             status_code=404,
-            detail=f"Revision {version_id} not found for catalog item {item_id}",
+            detail=f"Revision {version_id} not found for library item {item_id}",
         )
     return _workflows_for_version(tenant_id, version_id, item_id)
 

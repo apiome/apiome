@@ -158,7 +158,7 @@ class FhirCapabilityStatement:
     """A FHIR server's description of its own API (``GET <base>/metadata``) — MFI-20.1.
 
     Only ``rest`` entries in ``server`` mode are read; a client-mode statement describes what a
-    client calls, not an API to catalog.
+    client calls, not an API to import.
     """
 
     name: str

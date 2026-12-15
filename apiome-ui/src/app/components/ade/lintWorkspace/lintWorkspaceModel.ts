@@ -124,7 +124,7 @@ export const SORT_LABELS: Readonly<Record<WorkspaceSort, string>> = {
 /** The two subject scopes the queue can be narrowed to, plus "all". */
 export const SUBJECT_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: '', label: 'All subjects' },
-  { value: 'catalog_revision', label: 'Catalog revisions' },
+  { value: 'catalog_revision', label: 'API Library revisions' },
   { value: 'mcp_endpoint_version', label: 'MCP servers' },
 ];
 

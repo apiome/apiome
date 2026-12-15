@@ -233,7 +233,7 @@ def test_an_item_deleted_after_submit_answers_404():
     payload = {"tenant_slug": "acme", "tenant_id": _TENANT_ID, "item_id": "gone"}
     for handler in (run_convert_preview_job, run_convert_commit_job):
         value = handler(payload, {"attempt": 1})
-        assert value == {"http_status": 404, "body": {"detail": "Catalog item not found: gone"}}
+        assert value == {"http_status": 404, "body": {"detail": "Library item not found: gone"}}
 
 
 def test_a_preview_answers_with_the_dry_run_body():

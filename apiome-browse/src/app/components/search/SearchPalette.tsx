@@ -42,7 +42,7 @@ const QUICK_LINKS: { label: string; hint: string; href: string }[] = [
   { label: 'All operations', hint: 'Every operation across the latest versions', href: '/search?type=operation' },
   { label: 'All schemas', hint: 'Every schema across the latest versions', href: '/search?type=schema' },
   { label: 'Recently published', hint: 'Newest versions first', href: '/search?scope=catalog&type=version&all=1' },
-  { label: 'MCP catalog', hint: 'Public Model Context Protocol servers', href: '/mcp' },
+  { label: 'MCP library', hint: 'Public Model Context Protocol servers', href: '/mcp' },
 ];
 
 const DEBOUNCE_MS = 160;
@@ -237,7 +237,7 @@ export function SearchPalette() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Search the catalog"
+        aria-label="Search the API Library"
         className="animate-fade-in absolute left-1/2 top-[10vh] w-[min(720px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-950"
       >
         <div className="flex items-center gap-3 border-b border-zinc-200 px-4 dark:border-zinc-800">
@@ -317,7 +317,7 @@ export function SearchPalette() {
                     <>
                       <span aria-hidden="true" className="text-[var(--brand)]">↵</span>
                       <span className="min-w-0 flex-1 truncate">
-                        Search the catalog for <span className="font-mono font-medium">&ldquo;{item.label}&rdquo;</span>
+                        Search the API Library for <span className="font-mono font-medium">&ldquo;{item.label}&rdquo;</span>
                       </span>
                       {result && !loading && (
                         <span className="shrink-0 text-[11px] tabular-nums text-zinc-400">

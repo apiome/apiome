@@ -101,7 +101,7 @@ export interface TenantMcpSettingsPanelProps {
 }
 
 const LIST_VS_CALL_HELP =
-  'Every MCP request needs a key. tools/list returns the full catalog; ceiling and defaults gate tools/call.';
+  'Every MCP request needs a key. tools/list returns the full tool list; ceiling and defaults gate tools/call.';
 
 const ADMIN_ONLY_COPY = 'Only tenant administrators can change MCP options.';
 
@@ -391,7 +391,7 @@ export default function TenantMcpSettingsPanel({
 
               {toolsetGroups.length === 0 ? (
                 <p className="py-2 text-sm text-fg-muted">
-                  No MCP tools in the registry catalog.
+                  No MCP tools in the registry.
                 </p>
               ) : (
                 <div className="space-y-3">

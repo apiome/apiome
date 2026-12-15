@@ -70,9 +70,9 @@ measurement mistake.
 | --- | --- |
 | `parity.spec.ts` | the gate — one test per route map entry, in light and dark: the parity score, and the first-row budget where the route declares one |
 | `self-test.spec.ts` | that the gate can fail: 20 px of extra padding on a passing page must fall through it, and must cost at least five points |
-| `first-row.spec.ts` | that the first-row budget can fail: the pre-quiet-pass Catalog must fail it and the HIVE-11.6 Catalog must pass it |
+| `first-row.spec.ts` | that the first-row budget can fail: the pre-quiet-pass API Library must fail it and the HIVE-11.6 API Library must pass it |
 | `theme-swap.spec.ts` | that a theme is a token swap — every page's chrome lands on the same pixel in dark as in light |
-| `at-size.spec.ts` | that the Catalog (1,000 items) and the versions table (300 revisions) still meet their first-row budgets at size (RC6-H6) — fixtures in `e2e/fixtures/hive-at-size/`, written by `AT_SIZE_FIXTURE_DUMP=1 npx jest tests/rc6-list-budgets -t fixture` |
+| `at-size.spec.ts` | that the API Library (1,000 items) and the versions table (300 revisions) still meet their first-row budgets at size (RC6-H6) — fixtures in `e2e/fixtures/hive-at-size/`, written by `AT_SIZE_FIXTURE_DUMP=1 npx jest tests/rc6-list-budgets -t fixture` |
 
 ## Coverage is a ledger
 
@@ -150,12 +150,12 @@ firstRow: firstRowBudget('list', FIRST_DATA_ROW, {
 
 An allowance is a ratchet. The row may not go past the ceiling, and once the page is back within
 budget the check **fails** with "delete the allowance", so a stale allowance can never excuse
-the next regression. The list only shrinks. Today it holds Versions, Catalog, MCP servers,
+the next regression. The list only shrinks. Today it holds Versions, API Library, MCP servers,
 MCP endpoint and MCP capabilities.
 
-### The frozen Catalog fixtures
+### The frozen API Library fixtures
 
-`e2e/fixtures/hive-first-row/` holds two copies of the Catalog table dump that nothing re-dumps:
+`e2e/fixtures/hive-first-row/` holds two copies of the API Library table dump that nothing re-dumps:
 one from before HIVE-11.6 (≈ 609 px) and one as HIVE-11.6 merged (≈ 344 px). `first-row.spec.ts`
 holds both to the plain list budget with no allowance, which proves the budget can tell a
 cluttered page from a quiet one.

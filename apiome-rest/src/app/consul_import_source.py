@@ -44,7 +44,7 @@ class ConsulImportSource(ProxyRouteImportSource, register=True):
         "configuration entries, in JSON or HCL. Router path, method, header and query matches "
         "become operations; a registered HTTP service with no router becomes one catch-all "
         "operation (or one per urlprefix- tag). There are no request/response schemas, so the "
-        "import lands in the catalog as non-publishable and every operation is labelled "
+        "import lands in the API Library as non-publishable and every operation is labelled "
         "inferred."
     )
     icon = "route"

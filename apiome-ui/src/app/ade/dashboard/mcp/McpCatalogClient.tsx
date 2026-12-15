@@ -357,7 +357,7 @@ export default function McpCatalogClient() {
               type="button"
               variant="outline"
               onClick={() => void load()}
-              title="Reload the catalog"
+              title="Reload the MCP library"
               data-testid="mcp-catalog-refresh"
             >
               <RefreshCw aria-hidden />
@@ -367,7 +367,7 @@ export default function McpCatalogClient() {
               type="button"
               onClick={() => setImportOpen(true)}
               disabled={!currentTenantId}
-              title="Add an MCP server to the catalog"
+              title="Add an MCP server to the MCP library"
               data-testid="mcp-catalog-add"
             >
               <Plus aria-hidden />

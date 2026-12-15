@@ -172,7 +172,7 @@ describe('RolesClient (#3611)', () => {
       'Teams',
       'Pacts',
       'Contracts',
-      'MCP catalog',
+      'MCP library',
       'Mocks',
     ]) {
       // Scoped to the matrix: "Members" is also the header's link to the roster.

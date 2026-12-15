@@ -1,13 +1,13 @@
 ---
 title: Teams
-description: Named groups of members with owner links, the owners of catalog entities.
+description: Named groups of members with owner links, the owners of API Library entities.
 sidebar_position: 2.5
 tags: [workspace, teams, ownership, permissions]
 ---
 
 A **team** is a named group of workspace members — *Payments*, *Platform*, *Identity* — and the
 links people use to reach it: a contact e-mail, a chat channel, an on-call schedule and its
-documentation. Teams are the [owners](#ownership) of projects, catalog items, MCP endpoints,
+documentation. Teams are the [owners](#ownership) of projects, library items, MCP endpoints,
 consumers and API sources. A team is the only kind of group in a workspace.
 
 **Go to Workspace → Teams** to see them. Teams are created and changed with the
@@ -26,7 +26,7 @@ A team's page shows, top to bottom:
   this team, the same ones your bell counts; click it to open your notifications. **Owned**,
   **Suggested** and **Members** count the rest, and the team's links sit beside them.
 - **Members**, leads first.
-- **What it owns**, grouped by kind — projects, catalog items, MCP servers, consumers and
+- **What it owns**, grouped by kind — projects, library items, MCP servers, consumers and
   API sources — each with how it became the owner (*Assigned*, *Gateway tag*, *CODEOWNERS*, …).
 - **Findings routed in the last 30 days**, newest first, one row per finding however many members
   it reached.
@@ -68,7 +68,7 @@ deleted.
 
 ## Ownership
 
-Every project, catalog item, MCP endpoint, consumer, API source and Pact Broker pacticipant can have an
+Every project, library item, MCP endpoint, consumer, API source and Pact Broker pacticipant can have an
 **owner**: a team.
 An owner is either:
 
@@ -83,9 +83,9 @@ A suggestion only becomes the owner when someone confirms it, and the access aud
 
 | Source | Evidence | Becomes a suggestion for |
 | --- | --- | --- |
-| `gateway_tag` | A Kong tag `owner:payments`, or an AWS API Gateway tag `apiome:owner` = `payments` (see [API sources](/reference/rest/api-sources)) | The catalog item the API source synced |
-| `codeowners` | A CODEOWNERS rule naming `@your-org/payments` for the spec's path — the file in `.github/`, the repository root or `docs/`, last matching rule wins | The project or catalog item imported from that path |
-| `spec_extension` | `x-apiome-owner: payments` at the root of the document, or `info.contact.name: payments` | The project or catalog item the import wrote |
+| `gateway_tag` | A Kong tag `owner:payments`, or an AWS API Gateway tag `apiome:owner` = `payments` (see [API sources](/reference/rest/api-sources)) | The library item the API source synced |
+| `codeowners` | A CODEOWNERS rule naming `@your-org/payments` for the spec's path — the file in `.github/`, the repository root or `docs/`, last matching rule wins | The project or library item imported from that path |
+| `spec_extension` | `x-apiome-owner: payments` at the root of the document, or `info.contact.name: payments` | The project or library item the import wrote |
 
 Only team slugs count. A suggestion naming a team that does not exist is not stored. An API source
 says so in its run's findings — *unknown team `ghost` in tag* — so you can create the team or fix the
@@ -95,14 +95,14 @@ does the suggestion.
 
 ### Confirm or assign an owner
 
-On **Catalog**, **Projects**, **MCP servers**, **Published** and a project's **Consumers**:
+On **API Library**, **Projects**, **MCP servers**, **Published** and a project's **Consumers**:
 
 - the **Owner** column (or, on cards, the line under the summary) shows each entity's owner, and a
   suggestion's **Suggested** badge says where it came from;
 - **click “Confirm”** next to a suggestion to make it the owner — the row updates without reloading;
 - **Owner** in the toolbar narrows the list to one team; the choice is kept in the address
   (`?team=payments`), so a filtered list can be shared;
-- on **Catalog** and **Projects**, tick rows and use **Assign owner** in the bar at the bottom of
+- on **API Library** and **Projects**, tick rows and use **Assign owner** in the bar at the bottom of
   the page: choose a team and **click “Assign owner”** to make it the owner of every selected item.
 
 From the command line, `apiome teams assign <kind> <id> --team <slug>` assigns one owner; an unknown
@@ -121,7 +121,7 @@ team is refused with a non-zero exit. Over the API:
 
 `kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer`, `connector` or `pacticipant` (the
 API also accepts `agent`, `model`, `gateway_config` and `component`). Who may change an owner is
-whoever may edit the entity: `projects:edit` for projects, catalog items and MCP endpoints,
+whoever may edit the entity: `projects:edit` for projects, library items and MCP endpoints,
 `consumer_contracts:edit` for consumers, `imports:edit` for API sources and `pacts:edit` for
 pacticipants. Reading needs the matching `view`. A pacticipant's owner can also be set on
 [its page](../ship/pact-broker/pacticipants.mdx#give-a-pacticipant-an-owner). Every change is in the access audit as `owner.assign`, `owner.confirm`, `owner.remove`,
@@ -165,14 +165,14 @@ adding members, or confirming the suggestion.
 ### Ownership facts
 
 `GET /v1/tenants/{tenant}/owners/{kind}/{id}` returns two facts about the entity, the ones
-scorecard ladders read (all of an entity's facts are on [Scorecards](../govern/scorecards.mdx#catalog-facts)):
+scorecard ladders read (all of an entity's facts are on [Scorecards](../govern/scorecards.mdx#api-library-facts)):
 
 | Fact | True when |
 | --- | --- |
 | `owner.present` | The entity has a confirmed owner team that has not been deleted |
 | `owner.contactable` | That team has an on-call link or a chat link |
 
-The catalog, project, MCP endpoint and consumer lists show each entity's owner as
+The API Library, project, MCP endpoint and consumer lists show each entity's owner as
 `owner: {team, status, source}`: the confirmed owner, or else its first suggestion with
 `status: "suggested"`. See the [Owners API reference](../reference/rest/owners.md).
 

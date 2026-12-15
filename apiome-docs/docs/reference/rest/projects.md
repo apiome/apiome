@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `projects` · 21 operations
 
@@ -438,7 +438,7 @@ Operation id: `delete_project_v1_projects__tenant_slug___project_id__delete`
 Return the conversion-provenance rows that produced this Project, newest first (CPDO-3.3).
 
 The converted-project side of the conversion history: each entry links a target revision of this
-Project back to the catalog item + source revision it was converted from, with the fidelity
+Project back to the library item + source revision it was converted from, with the fidelity
 outcome, the content-addressed evidence snapshot id, and whether that snapshot is replayable.
 Empty for projects that were never a conversion target. Requires authentication + tenant
 scoping only, like every other project read.
@@ -485,8 +485,8 @@ Operation id: `get_project_conversion_history_v1_projects__tenant_slug___project
 
 Return one page of the exact evidence graph a conversion of this Project was approved with.
 
-The project-side twin of the catalog evidence read, and deliberately reachable even when the
-source catalog item has been deleted (``source_project_id`` is ``SET NULL`` on the ledger): the
+The project-side twin of the API Library evidence read, and deliberately reachable even when the
+source library item has been deleted (``source_project_id`` is ``SET NULL`` on the ledger): the
 converted artifact must keep its approved evidence readable regardless of what happened to the
 source. Served from the content-addressed snapshot store (CPDO-3.3, V215), never rebuilt; an
 unservable snapshot degrades to an explicit HTTP 200 state, never an error.
@@ -783,7 +783,7 @@ source or the converter changed since. ``summary``/``page`` are ``null`` exactly
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `provenanceId` | string | yes | The conversion_provenance row served. |
-| `itemId` | string or null | no | Catalog item id, on the catalog surface. |
+| `itemId` | string or null | no | Library item id, on the API Library surface. |
 | `projectId` | string or null | no | Target Project id, on the project surface. |
 | `manifestHash` | string or null | no | Content-addressed snapshot id, or null. |
 | `sourceHash` | string or null | no | Digest of the source text converted, or null. |

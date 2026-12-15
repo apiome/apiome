@@ -25,6 +25,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, Mapping, MutableMapping, Optional, Set
 
+from .openapi_wording import apply_product_wording
+
 _SCALAR_TYPES = frozenset({"string", "number", "integer", "boolean"})
 _DEFAULT_ARRAY_MAX_ITEMS = 1000
 _LIST_ARRAY_MAX_ITEMS = 100
@@ -166,7 +168,7 @@ PARAMETER_DESCRIPTIONS: Dict[str, str] = {
     "path_id": "Path identifier within the version.",
     "operation_id": "Operation identifier within the path.",
     "record_id": "Data record identifier.",
-    "item_id": "Catalog item identifier.",
+    "item_id": "Library item identifier.",
     "job_id": "Asynchronous job identifier.",
     "endpoint_id": "MCP endpoint identifier.",
     "guide_id": "Style guide identifier.",
@@ -213,7 +215,7 @@ PARAMETER_DESCRIPTIONS: Dict[str, str] = {
     "credential": "Stored MCP credential metadata (never includes secret material).",
     "job": "Asynchronous discovery job status payload.",
     "latency": "Observed latency measurements for the endpoint.",
-    "endpoint": "MCP endpoint catalog record.",
+    "endpoint": "MCP library endpoint record.",
     "version": "Endpoint or API version metadata.",
     "type_counts": "Counts grouped by entity type.",
     "change_counts": "Counts grouped by change category.",
@@ -226,8 +228,8 @@ PARAMETER_DESCRIPTIONS: Dict[str, str] = {
     "health": "Health signal summary.",
     "tools": "Tool surface metrics for the endpoint.",
     "metrics": "Computed surface metrics for the endpoint.",
-    "conversion": "Catalog conversion provenance when the item was converted to OpenAPI.",
-    "relatedArtifacts": "Related artifacts linked to the catalog item.",
+    "conversion": "API Library conversion provenance when the item was converted to OpenAPI.",
+    "relatedArtifacts": "Related artifacts linked to the library item.",
 }
 
 # Property examples keyed like PROPERTY_DESCRIPTIONS.
@@ -323,6 +325,8 @@ def enrich_openapi_spec(spec: Mapping[str, Any]) -> Dict[str, Any]:
     _enrich_info(enriched)
     _enrich_component_schemas(enriched)
     _enrich_paths(enriched)
+    # SCP-2 (#8021): identifiers keep "catalog"; the text a reader sees says "API Library".
+    apply_product_wording(enriched)
     return enriched
 
 
@@ -419,7 +423,7 @@ def _enrich_info(spec: MutableMapping[str, Any]) -> None:
     if not _nonempty_str(info.get("description")):
         info["description"] = (
             "Apiome REST API for managing tenants, projects, versions, primitives, classes, "
-            "paths, operations, catalogs, imports, exports, governance, and MCP catalog surfaces. "
+            "paths, operations, library items, imports, exports, governance, and MCP library surfaces. "
             "All tenant-scoped routes require JWT bearer authentication or an ``X-API-Key`` header."
         )
     info.setdefault(

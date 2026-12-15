@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `agent-access` · 26 operations
 
@@ -17,7 +17,7 @@ Tag: `agent-access` · 26 operations
 
 **Export the tenant's agent runtime as server.json**
 
-Every enabled agent toolset of the tenant as one `server.json`: one remote (the runtime; an agent key selects the toolset) with one entry per toolset under `_meta["dev.apiome/agent-runtime"].toolsets` — server name, coordinates, tool names and digest, ordered by toolset id. A toolset that cannot be compiled is listed under `unavailable` instead of failing the export. `version` is `1.0.0+<digest prefix>`. `remotes[]` names the agent runtime's public `streamable-http` URL (`/agent/mcp`). The auth hint (`_meta["dev.apiome/agent-runtime"].auth`) is OAuth with the Protected Resource Metadata URL when one is configured, else an agent key sent as `Authorization: Bearer`. `digest` is the catalog surface fingerprint of the served tools: it changes when curation changes and not otherwise. No timestamps are included, so the document is byte-stable.
+Every enabled agent toolset of the tenant as one `server.json`: one remote (the runtime; an agent key selects the toolset) with one entry per toolset under `_meta["dev.apiome/agent-runtime"].toolsets` — server name, coordinates, tool names and digest, ordered by toolset id. A toolset that cannot be compiled is listed under `unavailable` instead of failing the export. `version` is `1.0.0+<digest prefix>`. `remotes[]` names the agent runtime's public `streamable-http` URL (`/agent/mcp`). The auth hint (`_meta["dev.apiome/agent-runtime"].auth`) is OAuth with the Protected Resource Metadata URL when one is configured, else an agent key sent as `Authorization: Bearer`. `digest` is the API Library surface fingerprint of the served tools: it changes when curation changes and not otherwise. No timestamps are included, so the document is byte-stable.
 
 Requires `api_keys:view`.
 
@@ -565,7 +565,7 @@ Request body for accept or reject a description proposal.
 
 **Export an agent toolset as server.json**
 
-The toolset in the MCP Registry `server.json` shape, built from the compiled toolset. The toolset's MCP manifest is embedded under `_meta["dev.apiome/agent-runtime"].manifest`, so importing the document through the MCP manifest importer yields the same tools. `remotes[]` names the agent runtime's public `streamable-http` URL (`/agent/mcp`). The auth hint (`_meta["dev.apiome/agent-runtime"].auth`) is OAuth with the Protected Resource Metadata URL when one is configured, else an agent key sent as `Authorization: Bearer`. `digest` is the catalog surface fingerprint of the served tools: it changes when curation changes and not otherwise. No timestamps are included, so the document is byte-stable.
+The toolset in the MCP Registry `server.json` shape, built from the compiled toolset. The toolset's MCP manifest is embedded under `_meta["dev.apiome/agent-runtime"].manifest`, so importing the document through the MCP manifest importer yields the same tools. `remotes[]` names the agent runtime's public `streamable-http` URL (`/agent/mcp`). The auth hint (`_meta["dev.apiome/agent-runtime"].auth`) is OAuth with the Protected Resource Metadata URL when one is configured, else an agent key sent as `Authorization: Bearer`. `digest` is the API Library surface fingerprint of the served tools: it changes when curation changes and not otherwise. No timestamps are included, so the document is byte-stable.
 
 Requires `api_keys:view`.
 

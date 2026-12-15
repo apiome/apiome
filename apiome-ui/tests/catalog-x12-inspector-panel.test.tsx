@@ -71,7 +71,7 @@ async function renderPane(record: AnalysisRecord = x12ScannedRecord()) {
       active
       sourceAvailable
       onViewSourceLine={onViewSourceLine}
-      nodeHref={(nodeId) => `/ade/dashboard/catalog/${ITEM_ID}?tab=format&node=${nodeId}`}
+      nodeHref={(nodeId) => `/ade/dashboard/api-library/${ITEM_ID}?tab=format&node=${nodeId}`}
     />,
   );
   await waitFor(() => expect(screen.getByRole('tree')).toBeInTheDocument());

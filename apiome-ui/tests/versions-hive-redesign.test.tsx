@@ -1032,7 +1032,7 @@ describe('the status strip and the overview', () => {
     expect(facts).toHaveTextContent('payments-api');
     expect(facts).toHaveTextContent('v2.4.0 · 9d3f7a21');
     expect(facts).toHaveTextContent('v2.3.1');
-    expect(facts).toHaveTextContent('Yes (not a catalog item)');
+    expect(facts).toHaveTextContent('Yes (not a library item)');
     expect(within(facts).getByRole('link', { name: 'Published surface' })).toHaveAttribute('href', '/ade/dashboard/published');
     // The studio is released (RC7), so the facts card links to it.
     expect(within(facts).getByRole('link', { name: 'Export studio' })).toBeInTheDocument();

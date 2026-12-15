@@ -462,7 +462,7 @@ class ConversionManifestSource(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     project_id: Optional[str] = Field(
-        default=None, description="Catalog item id (a project id) that was converted."
+        default=None, description="Library item id (a project id) that was converted."
     )
     version_record_id: Optional[str] = Field(
         default=None, description="Source revision row id (``versions.id``) that was converted."

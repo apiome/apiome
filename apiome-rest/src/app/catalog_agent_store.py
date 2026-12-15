@@ -780,7 +780,7 @@ def sync_agent_consumers(tenant_id: str, agent_id: str, *, actor: ConsumerActor)
             slug=agent["slug"],
             name=agent["name"],
             actor=actor,
-            description="An agent registered in the catalog (CDG-5.2).",
+            description="An agent registered in the API Library (CDG-5.2).",
             metadata={"agent_id": agent_id},
         )
         if linked.get(project_id) != consumer.id and not _link_consumer(tenant_id, agent_id, project_id, consumer.id):

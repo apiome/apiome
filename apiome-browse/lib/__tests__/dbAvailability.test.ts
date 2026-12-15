@@ -128,7 +128,7 @@ describe('dbQuery', () => {
   it('never puts the database error text in the message a visitor could see', async () => {
     query.mockRejectedValue(new Error('password authentication failed for user "apiome"'));
     const failure = await dbQuery('scope', 'SELECT 1').catch((err) => err);
-    expect(failure.message).toBe('The catalog database is temporarily unavailable.');
+    expect(failure.message).toBe('The API Library database is temporarily unavailable.');
   });
 });
 
@@ -148,7 +148,7 @@ describe('the 503 responses', () => {
       expect(response.headers.get('cache-control')).toBe('no-store');
     }
     expect(await unavailableProblem().json()).toEqual({
-      detail: 'The catalog is temporarily unavailable. Try again shortly.',
+      detail: 'The API Library is temporarily unavailable. Try again shortly.',
     });
     expect(unavailableResponse().headers.get('content-type')).toContain('text/plain');
   });

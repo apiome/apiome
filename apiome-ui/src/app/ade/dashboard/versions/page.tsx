@@ -1682,7 +1682,7 @@ const Versions = () => {
     // Catalog items (non-publishable projects, MFI-23.1) are never publish candidates (MFI-23.8,
     // #4017): never open the publish dialog for one, even if reached defensively.
     if (!isVersionPublishable(ver)) {
-      toast.warning('Catalog items cannot be published. Convert to OpenAPI to create a publishable project.');
+      toast.warning('Library items cannot be published. Convert to OpenAPI to create a publishable project.');
       return;
     }
     if (ver.creator_id !== currentUserId && !effectiveIsAdmin) return;
@@ -2742,7 +2742,7 @@ const Versions = () => {
         break;
       case 'publish':
         if (!isVersionPublishable(version)) {
-          toast.warning('Catalog items cannot be published. Convert to OpenAPI to create a publishable project.');
+          toast.warning('Library items cannot be published. Convert to OpenAPI to create a publishable project.');
         } else if (canPub) {
           handlePublishClick(version.id);
         } else {
@@ -3749,7 +3749,7 @@ const Versions = () => {
           aria-selected={effectiveMainTab === 'conversion'}
           data-testid="versions-tab-conversion"
           className={tabTriggerClass({ active: effectiveMainTab === 'conversion' })}
-          title="Only when the project was produced by a catalog conversion"
+          title="Only when the project was produced by an API Library conversion"
           onClick={() => setVersionsMainTab('conversion')}
         >
           <History className="ver-tab-glyph" aria-hidden />

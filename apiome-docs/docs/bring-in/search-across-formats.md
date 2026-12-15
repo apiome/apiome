@@ -2,7 +2,7 @@
 title: "Search across formats"
 description: "Find operations, types and messages in every API, whatever its format."
 sidebar_position: 1.2
-tags: [catalog, search, rest, grpc, graphql, asyncapi, openapi]
+tags: [api-library, search, rest, grpc, graphql, asyncapi, openapi]
 ---
 
 Search across formats answers questions like *"which of our APIs has a `createOrder`
@@ -31,7 +31,7 @@ Each hit names:
 - where it sits — `parent` is the service of an operation, the namespace of a type, or the
   operation of a message;
 - the **API** — `project_name` / `project_slug`, `publishable` (`true` for a Project, `false` for a
-  catalog item) and the revision searched (`version_label`);
+  library item) and the revision searched (`version_label`);
 - the API's `paradigm`, `format` (with `format_label`) and `quality_grade`.
 
 Hits are ranked by relevance, best first.
@@ -88,14 +88,14 @@ that value. Values you selected are always listed (`selected: true`), even at 0.
 Every import records its normalized model, so APIs you import are searchable straight away.
 OpenAPI Projects are searched through their operations and schemas.
 
-Catalog items imported before search across formats shipped become searchable once an
+Library items imported before search across formats shipped become searchable once an
 administrator re-indexes them, from `apiome-rest`:
 
 ```bash
 uv run python scripts/backfill_canonical_models.py
 ```
 
-The script rebuilds each catalog item's model from the source stored with it and prints a
+The script rebuilds each library item's model from the source stored with it and prints a
 summary. An item whose source was not stored (it was withheld at import) is listed under
 `skips`; re-import it to make it searchable. Running the script again only processes items it has
 not indexed yet.
@@ -103,6 +103,6 @@ not indexed yet.
 ## Related
 
 - [Find APIs across formats](./find-apis-across-formats.md) — every way to find an API by protocol, format, domain and tag
-- [Catalog](./catalog.mdx) — browse and filter catalog items
+- [API Library](./api-library.mdx) — browse and filter library items
 - [Supported formats](./supported-formats.md)
 - [Search reference](../reference/rest/search.md)

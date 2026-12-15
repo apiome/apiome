@@ -14,7 +14,7 @@ has to click through each version and format again.
 | You want to… | Use | In the app | From the CLI or API |
 | --- | --- | --- | --- |
 | Export one version to **several formats** | A multi-target job: one archive, a folder per format | **Several targets** in the [Export dialog](./export-dialog.mdx#several-targets-and-presets) or [Export studio](./export-studio.mdx) | `apiome export <format> --targets …`; `"targets"` on the job |
-| Export **several catalog items** | A batch: a folder per item, failures per item | **Export *n*…** on the [Catalog](./export-catalog-items.mdx#export-several-items-at-once) | `apiome export <format> --items …`; `"items"` |
+| Export **several library items** | A batch: a folder per item, failures per item | **Export *n*…** on the [API Library](./export-library-items.mdx#export-several-items-at-once) | `apiome export <format> --items …`; `"items"` |
 | Export **every version** of a project | A batch over versions: a folder per version × format | **Export all versions…** on a [version's Export panel](./export-dialog.mdx#the-versions-export-panel) | `"all_versions": true` or a `"versions"` list |
 | Run the **same formats and options** again | An [export preset](./export-presets.mdx) | **Apply a preset** / **Save as preset**, and the **Presets** tab in Export studio | `apiome export --preset NAME …`; `"preset"` |
 | Export and deliver **every new version** | [Auto-export on publish](./auto-export-on-publish.mdx) | **Auto-export** on the Presets tab, or the version's Export panel | `apiome export auto …`; `/auto-exports` |
@@ -50,7 +50,7 @@ on [How an export runs](./export-jobs.mdx).
 ## Where next
 
 - [The Export dialog](./export-dialog.mdx) — several targets and presets on a single source
-- [Export catalog items](./export-catalog-items.mdx) — the dialog, the studio and bulk export side by side
+- [Export library items](./export-library-items.mdx) — the dialog, the studio and bulk export side by side
 - [Save an export as a preset](./export-presets.mdx)
 - [Export automatically on every publish](./auto-export-on-publish.mdx)
 - [Deliver an export](./deliver-an-export.mdx) — where a finished export goes

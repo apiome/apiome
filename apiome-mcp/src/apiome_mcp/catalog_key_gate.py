@@ -1,9 +1,9 @@
-"""Catalog key gate — no MCP API key, no access.
+"""API Library key gate — no MCP API key, no access.
 
-Every request to the catalog server (:data:`apiome_mcp.server.mcp`) must present a valid MCP
+Every request to the API Library server (:data:`apiome_mcp.server.mcp`) must present a valid MCP
 API key: ``tools/list`` and every ``tools/call``, on HTTP and on stdio alike. Only the
 ``initialize`` handshake and the protocol ``ping`` pass without one — a host has to connect
-before it can send a key, and neither returns catalog data.
+before it can send a key, and neither returns API Library data.
 
 A direct in-process call (``await mcp.list_tools()`` from server code or tests) is not a client
 request — it has no MCP request context and no HTTP request — and is not gated. An HTTP request is
@@ -76,7 +76,7 @@ class McpKeyRequiredError(McpError):
 
 
 class McpKeyRequiredMiddleware(Middleware):
-    """Refuse every catalog request but ``initialize`` / ``ping`` without a valid MCP API key."""
+    """Refuse every API Library request but ``initialize`` / ``ping`` without a valid MCP API key."""
 
     async def on_request(
         self,

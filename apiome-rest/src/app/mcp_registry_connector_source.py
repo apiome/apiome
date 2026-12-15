@@ -516,7 +516,7 @@ def _default_discover(endpoint: Mapping[str, Any]) -> Optional[str]:
 
 
 class McpRegistrySource(ConnectorRefreshSource):
-    """``mcp-registry``: the servers of an upstream MCP registry, synced into the MCP server catalog.
+    """``mcp-registry``: the servers of an upstream MCP registry, synced into the MCP server MCP library.
 
     Args:
         connector: The connector row.
@@ -708,7 +708,7 @@ class McpRegistrySource(ConnectorRefreshSource):
         if other == self.registry_url:
             return str(existing["id"]), None
         return None, (
-            f"{REASON_DUPLICATE_NAME}: {entry.name} is already in the catalog from {other or 'another registry'} "
+            f"{REASON_DUPLICATE_NAME}: {entry.name} is already in the MCP library from {other or 'another registry'} "
             f"(MCP server {existing.get('slug') or existing['id']}); one name is one MCP server."
         )
 

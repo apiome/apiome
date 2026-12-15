@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `api-sources` · 30 operations
 
@@ -17,7 +17,7 @@ Tag: `api-sources` · 30 operations
 
 **List Connectors**
 
-List the tenant's catalog connectors (``imports:view``).
+List the tenant's API Library connectors (``imports:view``).
 
 Also returns every connector kind and the kinds this deployment can sync. By name, at most
 1,000 a page: pass the previous page's ``nextCursor`` as ``cursor`` until ``hasMore`` is false;
@@ -46,7 +46,7 @@ Operation id: `list_connectors_v1_tenants__tenant_slug__api_sources_get`
 
 **Create Connector**
 
-Register a catalog connector (``imports:create``).
+Register an API Library connector (``imports:create``).
 
 The base URL, when given, must pass the SSRF rule: a private-range URL is a 422 with
 ``detail.reason = "private-address"`` unless the operator allowlisted the range. Credentials
@@ -175,7 +175,7 @@ Request body for update connector.
 Delete a connector (``imports:delete``).
 
 The connector stops syncing and its credential is destroyed. Its inventory, its runs and the
-catalog items it imported are kept.
+library items it imported are kept.
 
 Operation id: `delete_connector_v1_tenants__tenant_slug__api_sources__connector_id__delete`
 
@@ -235,7 +235,7 @@ Request body for put connector credentials.
 
 List the remote APIs a connector has seen (``imports:view``).
 
-``catalogItemId`` links an imported API to its catalog item. An API that left the inventory
+``catalogItemId`` links an imported API to its library item. An API that left the inventory
 is ``missing``; it is never deleted.
 
 Pages by ``cursor``: pass the previous page's ``nextCursor`` until ``hasMore`` is false. The
@@ -282,7 +282,7 @@ Operation id: `ignore_connector_item_v1_tenants__tenant_slug__api_sources__conne
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -318,7 +318,7 @@ Operation id: `import_connector_item_v1_tenants__tenant_slug__api_sources__conne
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -333,10 +333,10 @@ Operation id: `import_connector_item_v1_tenants__tenant_slug__api_sources__conne
 
 **Link Connector Item**
 
-Link an inventory row to a catalog item or Project (``imports:edit``).
+Link an inventory row to a library item or Project (``imports:edit``).
 
 The row becomes ``imported``, and the gateway's current revision becomes its freshness anchor,
-so drift is measured from now. The target must be a live catalog item or Project of the tenant
+so drift is measured from now. The target must be a live library item or Project of the tenant
 (404 otherwise). Linking is always a person's decision: the shadow-API report only suggests.
 
 Operation id: `link_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__link_post`
@@ -347,7 +347,7 @@ Operation id: `link_connector_item_v1_tenants__tenant_slug__api_sources__connect
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -378,7 +378,7 @@ Operation id: `unignore_connector_item_v1_tenants__tenant_slug__api_sources__con
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -458,7 +458,7 @@ Operation id: `sync_connector_v1_tenants__tenant_slug__api_sources__connector_id
 
 **Deprecated.**
 
-List the tenant's catalog connectors (``imports:view``).
+List the tenant's API Library connectors (``imports:view``).
 
 Also returns every connector kind and the kinds this deployment can sync. By name, at most
 1,000 a page: pass the previous page's ``nextCursor`` as ``cursor`` until ``hasMore`` is false;
@@ -489,7 +489,7 @@ Operation id: `list_connectors_v1_tenants__tenant_slug__connectors_get`
 
 **Deprecated.**
 
-Register a catalog connector (``imports:create``).
+Register an API Library connector (``imports:create``).
 
 The base URL, when given, must pass the SSRF rule: a private-range URL is a 422 with
 ``detail.reason = "private-address"`` unless the operator allowlisted the range. Credentials
@@ -626,7 +626,7 @@ Request body for update connector.
 Delete a connector (``imports:delete``).
 
 The connector stops syncing and its credential is destroyed. Its inventory, its runs and the
-catalog items it imported are kept.
+library items it imported are kept.
 
 Operation id: `delete_connector_v1_tenants__tenant_slug__connectors__connector_id__delete`
 
@@ -690,7 +690,7 @@ Request body for put connector credentials.
 
 List the remote APIs a connector has seen (``imports:view``).
 
-``catalogItemId`` links an imported API to its catalog item. An API that left the inventory
+``catalogItemId`` links an imported API to its library item. An API that left the inventory
 is ``missing``; it is never deleted.
 
 Pages by ``cursor``: pass the previous page's ``nextCursor`` until ``hasMore`` is false. The
@@ -739,7 +739,7 @@ Operation id: `ignore_connector_item_v1_tenants__tenant_slug__connectors__connec
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -777,7 +777,7 @@ Operation id: `import_connector_item_v1_tenants__tenant_slug__connectors__connec
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -794,10 +794,10 @@ Operation id: `import_connector_item_v1_tenants__tenant_slug__connectors__connec
 
 **Deprecated.**
 
-Link an inventory row to a catalog item or Project (``imports:edit``).
+Link an inventory row to a library item or Project (``imports:edit``).
 
 The row becomes ``imported``, and the gateway's current revision becomes its freshness anchor,
-so drift is measured from now. The target must be a live catalog item or Project of the tenant
+so drift is measured from now. The target must be a live library item or Project of the tenant
 (404 otherwise). Linking is always a person's decision: the shadow-API report only suggests.
 
 Operation id: `link_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__link_post`
@@ -808,7 +808,7 @@ Operation id: `link_connector_item_v1_tenants__tenant_slug__connectors__connecto
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -841,7 +841,7 @@ Operation id: `unignore_connector_item_v1_tenants__tenant_slug__connectors__conn
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
-| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `item_id` | path | string (uuid) | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -961,11 +961,11 @@ Operation id: `list_refresh_runs_v1_tenants__tenant_slug__refresh_runs_get`
 
 The shadow-API report (``imports:view``).
 
-**Shadow** lists gateway APIs with no catalog item and no plausible match; **possibleMatches**
-lists those that look like a catalog item or published Project, with the match tier and
+**Shadow** lists gateway APIs with no library item and no plausible match; **possibleMatches**
+lists those that look like a library item or published Project, with the match tier and
 confidence (link one with ``POST …/connectors/{id}/items/{itemId}/link``); **undeployed** lists
 described APIs with HTTP servers that no connected gateway serves; **drift** lists linked APIs
-whose deployed revision the catalog does not have; **ignored** lists ignored rows with their
+whose deployed revision the API Library does not have; **ignored** lists ignored rows with their
 reasons. An unknown connector id is a 404.
 
 The report is computed over the connector inventory (its first 20,000 rows); each section
@@ -1055,7 +1055,7 @@ The dry run's answer: how many APIs the connector would sync, and a sample of th
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `reason` | string | yes | Why this API is not described in the catalog. |
+| `reason` | string | yes | Why this API is not described in the API Library. |
 
 ### `ConnectorItemLink` {#schema-connectoritemlink}
 
@@ -1063,7 +1063,7 @@ The dry run's answer: how many APIs the connector would sync, and a sample of th
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `catalogItemId` | string (uuid) | yes | The catalog item or Project this API is (a project id of the tenant). |
+| `catalogItemId` | string (uuid) | yes | The library item or Project this API is (a project id of the tenant). |
 
 ### `ConnectorItemOut` {#schema-connectoritemout}
 
@@ -1081,13 +1081,13 @@ One remote API in a connector's inventory.
 | `remoteUpdatedAt` | string or null | no | Remote Updated At. |
 | `importedRevision` | string or null | no | Imported Revision. |
 | `status` | string | yes | Status. |
-| `catalogItemId` | string or null | no | Catalog Item ID. |
+| `catalogItemId` | string or null | no | Library Item ID. |
 | `firstSeenAt` | string or null | no | First Seen At. |
 | `lastSeenAt` | string or null | no | Last Seen At. |
 | `deployment` | object | no | Where and how the provider serves this API, as the latest sync saw it. Kong connectors record `controlPlaneId`, `controlPlaneName`, `tags`, `enabled`, `protocols`, `hosts`, `paths`, `updatedAt` and `suggestedOwners` (from `owner:<team-slug>` tags; suggestions only, never confirmed owners). |
 | `ignoredReason` | string or null | no | Why the item was ignored in the shadow-API report (CDG-1.6). |
 | `ignoredAt` | string or null | no | Ignored At. |
-| `linkedAt` | string or null | no | When a person linked the item to a catalog item or Project; null for a sync import. |
+| `linkedAt` | string or null | no | When a person linked the item to a library item or Project; null for a sync import. |
 | `mcpEndpointId` | string or null | no | `mcp-registry` only: the MCP server this registry entry created or refreshed (CDG-4.4). |
 | `discoveredReason` | string or null | no | `mcp-registry` and `schema-registry` only: why the entry is still `discovered` — for an MCP registry `no-remote`, `remote-templated`, `remote-refused` or `remote-unreachable` (CDG-4.4); for a schema registry `subject-name-taken`, `references-unsupported` or `schema-type-unavailable` (MFI-12.3) — then the explanation. |
 

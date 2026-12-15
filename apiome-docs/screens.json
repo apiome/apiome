@@ -145,7 +145,7 @@
     },
     {
       "id": "import-wizard-source",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#imp-source-heading",
       "data": "fixture:hive-import-wizard/source.html",
       "sources": [
@@ -155,7 +155,7 @@
     },
     {
       "id": "import-wizard-formats",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": ".cat-imp-guide__list",
       "data": "fixture:hive-rc6-dialogs/catalog-import-source.html",
       "scrollTo": ".cat-imp-guide__list",
@@ -178,7 +178,7 @@
     },
     {
       "id": "catalog",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"page-header\"]",
       "mask": [
         "time"
@@ -575,7 +575,7 @@
     },
     {
       "id": "export-dialog-missing-source",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"export-missing-source\"]",
       "data": "fixture:hive-rc6-dialogs/export-missing-source.html",
       "sources": [
@@ -613,13 +613,13 @@
     },
     {
       "id": "catalog-cards",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/cards.html"
     },
     {
       "id": "catalog-how-it-works",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/about.html",
       "sources": [
@@ -628,14 +628,14 @@
     },
     {
       "id": "catalog-bulk-selection",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/bulk-selection.html",
       "scrollTo": "[data-testid=\"catalog-cards-bulk-bar\"]"
     },
     {
       "id": "catalog-bulk-convert",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/bulk-convert.html",
       "sources": [
@@ -644,7 +644,7 @@
     },
     {
       "id": "catalog-categorize",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/categorize.html",
       "sources": [
@@ -653,7 +653,7 @@
     },
     {
       "id": "catalog-drift-badge",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/drift.html",
       "scrollTo": "[data-testid=\"catalog-drift-badge\"]",
@@ -664,7 +664,7 @@
     },
     {
       "id": "catalog-drift-alerts",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog/drift-alerts.html",
       "sources": [
@@ -673,13 +673,13 @@
     },
     {
       "id": "catalog-item",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/overview.html"
     },
     {
       "id": "catalog-item-inference-provenance",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/overview-provenance.html",
       "scrollTo": "[data-provenance=\"synthesized\"]",
@@ -690,20 +690,20 @@
     },
     {
       "id": "catalog-item-provenance",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/provenance.html"
     },
     {
       "id": "catalog-item-provenance-secret-scrub",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/provenance-secret-scrub.html",
       "scrollTo": "[data-testid=\"catalog-detail-secret-scrub\"]"
     },
     {
       "id": "catalog-item-refresh",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/provenance-refresh.html",
       "scrollTo": "[data-testid=\"catalog-detail-refresh\"]",
@@ -714,7 +714,7 @@
     },
     {
       "id": "catalog-item-refresh-dialog",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/refresh-dialog.html",
       "sources": [
@@ -723,7 +723,7 @@
     },
     {
       "id": "catalog-item-drift-banner",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/drift-banner.html",
       "sources": [
@@ -733,7 +733,7 @@
     },
     {
       "id": "catalog-item-drift-changes",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-versions-drift.html",
       "scrollTo": "[data-testid=\"catalog-drift-panel\"]",
@@ -744,7 +744,7 @@
     },
     {
       "id": "catalog-item-stale-upload",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/stale-upload-banner.html",
       "sources": [
@@ -754,7 +754,7 @@
     },
     {
       "id": "catalog-item-upload",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/provenance-upload.html",
       "scrollTo": "[data-testid=\"catalog-detail-upload\"]",
@@ -765,7 +765,7 @@
     },
     {
       "id": "catalog-item-reupload-dialog",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/reupload-dialog.html",
       "sources": [
@@ -775,55 +775,55 @@
     },
     {
       "id": "catalog-item-x12",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/inspector-x12.html"
     },
     {
       "id": "catalog-format-unsupported",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "[data-testid=\"catalog-format-unsupported\"]",
       "data": "fixture:hive-catalog-item/format-unsupported.html",
       "sources": [
-        "apiome-ui/src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient.tsx",
+        "apiome-ui/src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient.tsx",
         "apiome-ui/src/app/utils/catalog-item-format-supported.ts"
       ]
     },
     {
       "id": "arazzo-workflows",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-workflows.html",
       "scrollTo": "#awf-sources-title",
       "sources": [
         "apiome-ui/src/app/components/ade/workflows",
-        "apiome-ui/src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient.tsx"
+        "apiome-ui/src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient.tsx"
       ]
     },
     {
       "id": "arazzo-workflow-graph",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-workflows.html",
       "scrollTo": "#awf-graph-heading",
       "sources": [
         "apiome-ui/src/app/components/ade/workflows",
-        "apiome-ui/src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient.tsx"
+        "apiome-ui/src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient.tsx"
       ]
     },
     {
       "id": "arazzo-workflow-step",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-workflows-step.html",
       "sources": [
         "apiome-ui/src/app/components/ade/workflows",
-        "apiome-ui/src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient.tsx"
+        "apiome-ui/src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient.tsx"
       ]
     },
     {
       "id": "import-wizard-intake",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-import-wizard/intake.html",
       "sources": [
@@ -853,7 +853,7 @@
     },
     {
       "id": "catalog-import-dry-run",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"catalog-import-dry-run\"]",
       "data": "fixture:hive-import-wizard/catalog-dry-run.html",
       "sources": [
@@ -863,7 +863,7 @@
     },
     {
       "id": "catalog-import-detect-beta",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"format-maturity-badge\"]",
       "data": "fixture:hive-import-wizard/catalog-detect-beta.html",
       "sources": [
@@ -873,7 +873,7 @@
     },
     {
       "id": "catalog-import-routing-projects",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"catalog-import-routing-handoff\"]",
       "data": "fixture:hive-import-wizard/catalog-routing-projects.html",
       "sources": [
@@ -883,13 +883,13 @@
     },
     {
       "id": "import-wizard-running",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-import-wizard/import-running.html"
     },
     {
       "id": "import-wizard-failed",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-import-wizard/import-failed.html"
     },
@@ -1056,7 +1056,7 @@
     },
     {
       "id": "catalog-item-source",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-source.html",
       "clip": {
@@ -1068,31 +1068,31 @@
     },
     {
       "id": "catalog-item-conversions",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-conversions.html"
     },
     {
       "id": "catalog-item-lint",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-lint.html"
     },
     {
       "id": "catalog-item-test-bench",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-test-bench.html"
     },
     {
       "id": "catalog-item-versions",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-versions.html"
     },
     {
       "id": "catalog-item-versions-identical",
-      "route": "/ade/dashboard/catalog/[id]",
+      "route": "/ade/dashboard/api-library/[id]",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-catalog-item/tab-versions-identical.html",
       "sources": [
@@ -2292,7 +2292,7 @@
     },
     {
       "id": "catalog-bulk-export",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-export-studio/bulk-export.html",
       "sources": [
@@ -2312,7 +2312,7 @@
     },
     {
       "id": "import-wizard-mcp",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-import-wizard/mcp.html",
       "sources": [
@@ -2322,7 +2322,7 @@
     },
     {
       "id": "mcp-servers-import-registry",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "#a11y-mount > *",
       "data": "fixture:hive-import-wizard/mcp-registry.html",
       "sources": [
@@ -2794,33 +2794,33 @@
     },
     {
       "id": "agent-entity",
-      "route": "/ade/dashboard/catalog/agents/support-bot",
+      "route": "/ade/dashboard/api-library/agents/support-bot",
       "waitFor": "[data-testid=\"agent-detail\"]",
       "data": "fixture:hive-a11y/agent-entity.html",
       "sources": [
-        "apiome-ui/src/app/ade/dashboard/catalog/agents",
+        "apiome-ui/src/app/ade/dashboard/api-library/agents",
         "apiome-ui/src/app/components/ade/catalogAgents/EntityOwnerSection.tsx",
         "apiome-ui/lib/catalog-agents.ts"
       ]
     },
     {
       "id": "model-entity",
-      "route": "/ade/dashboard/catalog/models/claude-3",
+      "route": "/ade/dashboard/api-library/models/claude-3",
       "waitFor": "[data-testid=\"model-detail\"]",
       "data": "fixture:hive-a11y/model-entity.html",
       "sources": [
-        "apiome-ui/src/app/ade/dashboard/catalog/models",
+        "apiome-ui/src/app/ade/dashboard/api-library/models",
         "apiome-ui/src/app/components/ade/catalogAgents/EntityOwnerSection.tsx",
         "apiome-ui/lib/catalog-agents.ts"
       ]
     },
     {
       "id": "backstage-import-report",
-      "route": "/ade/dashboard/catalog/imports/11111111-1111-4111-8111-111111111111",
+      "route": "/ade/dashboard/api-library/imports/11111111-1111-4111-8111-111111111111",
       "waitFor": "[data-testid=\"migration-report\"]",
       "data": "fixture:hive-a11y/backstage-import-report.html",
       "sources": [
-        "apiome-ui/src/app/ade/dashboard/catalog/imports",
+        "apiome-ui/src/app/ade/dashboard/api-library/imports",
         "apiome-ui/src/app/components/ade/catalogMigrations",
         "apiome-ui/lib/catalog-migrations.ts"
       ]
@@ -2846,7 +2846,7 @@
     },
     {
       "id": "catalog-owner-filter",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"catalog-table\"]",
       "data": "fixture:hive-a11y/catalog-owner-filter.html",
       "sources": [
@@ -2856,7 +2856,7 @@
     },
     {
       "id": "catalog-kinds",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"catalog-kinds\"]",
       "data": "fixture:hive-a11y/catalog-kinds.html",
       "sources": [
@@ -2867,7 +2867,7 @@
     },
     {
       "id": "import-wizard-compass",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"migration-report\"]",
       "data": "fixture:hive-a11y/import-wizard-compass.html",
       "sources": [
@@ -2887,7 +2887,7 @@
     },
     {
       "id": "entity-facts",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"catalog-facts\"]",
       "data": "fixture:hive-a11y/entity-facts.html",
       "sources": [

@@ -1,6 +1,6 @@
 ---
 title: "Import DICOM metadata"
-description: "Catalog DICOM SOP classes, attributes and Structured Report trees — never pixel data."
+description: "Import DICOM SOP classes, attributes and Structured Report trees — never pixel data."
 sidebar_position: 21
 tags: [import, dicom, healthcare, imaging]
 ---
@@ -15,7 +15,7 @@ DICOM is a **beta** format: it works, but its round-trip fidelity is not tested 
 
 **DICOM** is the imaging half of healthcare, beside **FHIR** and **HL7**. Its information model —
 SOP classes, modules, and attributes with tags and value representations (VRs) — is a real schema.
-Apiome imports that schema into the [Catalog](./catalog.mdx). It reads the **metadata layer only**:
+Apiome imports that schema into the [API Library](./api-library.mdx). It reads the **metadata layer only**:
 the file meta information, the attribute structure and Structured Report content trees.
 
 :::info Pixel data is never read
@@ -43,13 +43,13 @@ sent as `dicom` it is refused (`FORMAT_MISMATCH`).
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the file — try
    `apiome-ui/examples/dicom/04-stress-part10-sequences-and-pixeldata.dcm` — or choose **Paste** and
    paste DICOM JSON, such as `apiome-ui/examples/dicom/03-composition-structured-report-json.json`.
 3. On **Detect & route**, Apiome reports **Auto-detected: DICOM** (`dicom`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 To import a study set, upload the DICOM JSON documents together as an archive, with the
@@ -109,14 +109,14 @@ A DICOM file is patient data. Apiome keeps it out of what it stores:
   Only values that describe structure are recorded beside it — the SOP class, transfer syntax,
   modality, character set, and an SR content item's value type and concept name.
 - **The analysis follows the value-visibility policy.** The **Format details** tab lists every
-  attribute (see [the DICOM analysis](./catalog-format-details.md#the-dicom-analysis)). At the
+  attribute (see [the DICOM analysis](./library-item-format-details.md#the-dicom-analysis)). At the
   default policy it keeps only whether each value was present and how long it was, so no
   patient-identifying value is stored.
 - **Identifying attributes are marked.** Attributes that DICOM's de-identification profile (PS3.15
   Annex E) lists, and every private attribute, carry `dicom_patient_identifying` on their field.
 - **The uploaded file is not kept.** Other formats store the original upload so it can be converted
   later. A DICOM import does not: the version records that its source was withheld
-  (`sourceWithheld: dicom-patient-and-pixel-data`). The catalog item has no source to download or
+  (`sourceWithheld: dicom-patient-and-pixel-data`). The library item has no source to download or
   convert.
 
 The capability panel (**"DICOM — what apiome records"** on the **Format details** tab) states the
@@ -149,5 +149,5 @@ pixel-data boundary and this value policy.
 ## Related
 
 - [Import HL7 v3 / CDA documents](./hl7v3-cda-import.md)
-- [Catalog format details](./catalog-format-details.md)
+- [API Library format details](./library-item-format-details.md)
 - [Supported formats](./supported-formats.md)

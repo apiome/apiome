@@ -1,6 +1,6 @@
 ---
 title: "Import ONC RPC (XDR) definitions"
-description: "Catalog rpcgen .x files: programs, procedures and XDR types, with lint and diff rules."
+description: "Import rpcgen .x files: programs, procedures and XDR types, with lint and diff rules."
 sidebar_position: 23.1
 tags: [import, oncrpc, sunrpc, xdr, rpcgen, rpc, legacy, lint, migrate]
 ---
@@ -18,8 +18,8 @@ generation of in-house Unix services, and **XDR** (RFC 4506) is its wire encodin
 written in the RPC language and processed by `rpcgen`: an `.x` file declares the XDR data types
 (`struct`, `enum`, `typedef`, `union … switch`) and one or more `program` blocks, each with
 numbered `version`s and numbered procedures. The **ONC RPC** importer (`oncrpc`) reads the `.x`
-file into the [Catalog](./catalog.mdx) so the contract can be searched, versioned, diffed and
-linted like any other catalog item, and records how it would be rewritten as a gRPC service.
+file into the [API Library](./api-library.mdx) so the contract can be searched, versioned, diffed and
+linted like any other library item, and records how it would be rewritten as a gRPC service.
 
 ## What you can import
 
@@ -57,12 +57,12 @@ pointer `*`, and the `unsigned` qualifier. `#include` directives are not followe
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the `.x` file — try
    `apiome-ui/examples/onc-rpc/01-key-value-store.x` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: ONC RPC** (`oncrpc`) and routes it to
-   the Catalog. A file whose `struct` declarations outrank the `program` block may detect as
+   the API Library. A file whose `struct` declarations outrank the `program` block may detect as
    FlatBuffers; pick **ONC RPC** from the format list.
 4. On **Quality**, review the lint findings and **click "Import"**.
 

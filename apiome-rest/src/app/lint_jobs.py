@@ -199,7 +199,7 @@ async def lint_revision_outcome(payload: Mapping[str, Any]) -> Dict[str, Any]:
     if item_id:
         catalog_item = db.get_catalog_item_by_id(item_id, tenant_id)
         if not catalog_item:
-            raise NonRetryableJobError(f"catalog item {item_id} no longer exists")
+            raise NonRetryableJobError(f"library item {item_id} no longer exists")
 
     report = await build_lint_report(
         dict(version),

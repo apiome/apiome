@@ -59,7 +59,7 @@ class EnvoyXdsImportSource(ImportSource, register=True):
         "DiscoveryResponse, or a filesystem-xDS set — and infer canonical operations from "
         "each virtual host's routes: prefix, exact, segment-prefix and regex path matchers, "
         "header and query-parameter matches, clusters and traffic policy. Route tables carry "
-        "no request/response schemas, so the import lands in the catalog as non-publishable "
+        "no request/response schemas, so the import lands in the API Library as non-publishable "
         "and every operation is labelled inferred; supply schemas and convert to promote."
     )
     icon = "route"

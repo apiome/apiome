@@ -233,20 +233,20 @@ def _check_message_catalog(text: str, emit_result: EmitResult) -> List[Dict[str,
     try:
         manifest = json.loads(text)
     except ValueError as exc:
-        return [_problem(rule, f"The message catalog is not JSON: {exc}", MESSAGE_CATALOG_PATH)]
+        return [_problem(rule, f"The message list is not JSON: {exc}", MESSAGE_CATALOG_PATH)]
     messages = manifest.get("messages") if isinstance(manifest, dict) else None
     if not isinstance(messages, list) or len(messages) != 1 or not isinstance(messages[0], dict):
-        return [_problem(rule, "The message catalog must list exactly one message.", MESSAGE_CATALOG_PATH)]
+        return [_problem(rule, "The message list must list exactly one message.", MESSAGE_CATALOG_PATH)]
     message, main = messages[0], emit_result.files[0] if emit_result.files else None
     if main is None or message.get("schema") != main.path:
-        return [_problem(rule, f"The message catalog names schema {message.get('schema')!r}, which the export "
+        return [_problem(rule, f"The message list names schema {message.get('schema')!r}, which the export "
                          "does not hold.", MESSAGE_CATALOG_PATH)]
     try:
         target = parse_xml(str(main.content), source_label=main.path).get("targetNamespace")
     except SecureXmlError:
         return []  # the schema check reports it
     if message.get("namespace") != target:
-        return [_problem(rule, f"The message catalog names namespace {message.get('namespace')!r}; the schema's "
+        return [_problem(rule, f"The message list names namespace {message.get('namespace')!r}; the schema's "
                          f"targetNamespace is {target!r}.", MESSAGE_CATALOG_PATH)]
     return []
 

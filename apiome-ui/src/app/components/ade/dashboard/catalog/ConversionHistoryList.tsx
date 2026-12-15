@@ -146,14 +146,14 @@ export function ConversionHistoryList({
                   {row.sourceProjectId ? (
                     <Link
                       data-testid="conversion-history-open-catalog"
-                      href={`/ade/dashboard/catalog/${encodeURIComponent(row.sourceProjectId)}?tab=conversions`}
+                      href={`/ade/dashboard/api-library/${encodeURIComponent(row.sourceProjectId)}?tab=conversions`}
                       className="text-xs font-medium text-accent-fg hover:underline"
                     >
-                      Open catalog item{row.sourceProjectName ? `: ${row.sourceProjectName}` : ''}
+                      Open library item{row.sourceProjectName ? `: ${row.sourceProjectName}` : ''}
                     </Link>
                   ) : (
                     <span className="text-xs text-fg-muted">
-                      Source catalog item no longer exists
+                      Source library item no longer exists
                     </span>
                   )}
                   {row.targetVersionRecordId && onOpenVersion ? (

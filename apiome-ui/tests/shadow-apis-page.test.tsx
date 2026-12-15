@@ -152,7 +152,7 @@ describe('Shadow APIs page', () => {
     await user.click(within(await screen.findByTestId('shadow-row-billing')).getByTestId('shadow-ignore-billing'));
     const dialog = await screen.findByTestId('shadow-ignore-dialog');
     await user.click(within(dialog).getByTestId('shadow-ignore-confirm'));
-    expect(await within(dialog).findByText('Say why this API is not in the catalog.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Say why this API is not in the API Library.')).toBeInTheDocument();
     expect(posts).toEqual([]);
 
     await user.type(within(dialog).getByTestId('shadow-ignore-reason'), 'Internal health check');
@@ -169,7 +169,7 @@ describe('Shadow APIs page', () => {
     render(<ShadowApisClient initialConnector={null} />);
     await user.click(within(await screen.findByTestId('shadow-row-metrics')).getByTestId('shadow-import-metrics'));
     await waitFor(() => expect(posts).toEqual([{ url: '/api/connectors/c1/items/metrics/import', body: undefined }]));
-    await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith('Service metrics was imported into the catalog.'));
+    await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith('Service metrics was imported into the API Library.'));
   });
 
   it('says the inventory is stale rather than showing a clean empty list', async () => {
@@ -228,7 +228,7 @@ describe('Shadow APIs page', () => {
     render(<ShadowApisClient initialConnector={null} />);
     await user.click(await screen.findByTestId('shadow-section-undeployed'));
     const row = await screen.findByTestId('shadow-undeployed-p-idle');
-    expect(within(row).getByRole('link', { name: 'Idle API' })).toHaveAttribute('href', '/ade/dashboard/catalog/p-idle');
+    expect(within(row).getByRole('link', { name: 'Idle API' })).toHaveAttribute('href', '/ade/dashboard/api-library/p-idle');
     expect(row).toHaveTextContent('https://idle.example.com');
   });
 

@@ -266,7 +266,7 @@ export function McpSavedSearchesPanel({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      title={search.isPinned ? 'Unpin view' : 'Pin as catalog view'}
+                      title={search.isPinned ? 'Unpin view' : 'Pin as MCP library view'}
                       onClick={() => void handleTogglePin(search)}
                     >
                       {search.isPinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
@@ -296,7 +296,7 @@ export function McpSavedSearchesPanel({
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>Save catalog search</DialogTitle>
+            <DialogTitle>Save MCP library search</DialogTitle>
             <DialogDescription>
               Save the current filters, search text, and sort so you can re-run them later.
             </DialogDescription>
@@ -320,7 +320,7 @@ export function McpSavedSearchesPanel({
                 checked={savePinned}
                 onCheckedChange={(next) => setSavePinned(next === true)}
               />
-              <Label htmlFor="saved-search-pin">Pin as catalog view</Label>
+              <Label htmlFor="saved-search-pin">Pin as MCP library view</Label>
             </div>
           </div>
           <DialogFooter>

@@ -1,9 +1,9 @@
 """List-always invariant — MTG-2.1 (#4770) + AGX coordination — MTG-5.5 (#4789).
 
-Catalog MCP ``tools/list`` must return every live registry tool even when the
+Import MCP ``tools/list`` must return every live registry tool even when the
 caller's effective enable-set is empty or a proper subset. Enable-set applies
 to ``tools/call`` only (MTG-2.2). Contrast AGX-3.1 (#4537), which filters list.
-Shared AGX allowlist / toolset filtering must never land on catalog
+Shared AGX allowlist / toolset filtering must never land on API Library
 ``on_list_tools`` — see ``docs/AGX_COORDINATION.md``.
 """
 
@@ -175,7 +175,7 @@ def test_catalog_on_list_tools_is_pure_passthrough_source(
     forbidden = names & _AGX_LIST_FILTER_NAMES
     assert not forbidden, (
         f"{class_name}.on_list_tools references AGX/MTG filter symbols {forbidden}; "
-        "catalog list must stay unfiltered (see docs/AGX_COORDINATION.md)"
+        "API Library list must stay unfiltered (see docs/AGX_COORDINATION.md)"
     )
 
 

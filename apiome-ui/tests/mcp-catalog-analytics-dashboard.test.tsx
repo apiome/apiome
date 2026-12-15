@@ -68,18 +68,18 @@ const EMPTY: McpCatalogInsight = mcpCatalogInsightFromPayload({
 describe('CatalogAnalyticsDashboard', () => {
   it('shows the loading state while first loading', () => {
     render(<CatalogAnalyticsDashboard data={null} loading error={null} />);
-    expect(screen.getByText(/loading catalog analytics/i)).toBeInTheDocument();
+    expect(screen.getByText(/loading MCP library analytics/i)).toBeInTheDocument();
   });
 
   it('shows the error state with the message', () => {
     render(<CatalogAnalyticsDashboard data={null} loading={false} error="boom" />);
-    expect(screen.getByText(/catalog analytics unavailable/i)).toBeInTheDocument();
+    expect(screen.getByText(/MCP library analytics unavailable/i)).toBeInTheDocument();
     expect(screen.getByText('boom — try again.')).toBeInTheDocument();
   });
 
   it('shows the empty-catalog first-run state', () => {
     render(<CatalogAnalyticsDashboard data={EMPTY} loading={false} error={null} />);
-    expect(screen.getByText(/no servers in the catalog yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/no servers in the MCP library yet/i)).toBeInTheDocument();
   });
 
   it('renders the headline stat row from real aggregates', () => {

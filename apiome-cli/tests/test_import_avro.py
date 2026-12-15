@@ -40,7 +40,7 @@ _JOB_URL = f"http://localhost:8000/v1/tenants/acme-corp/imports/{_JOB_ID}"
 _AVRO = {
     "key": "avro",
     "label": "Avro",
-    "description": "Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as a catalog source.",
+    "description": "Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as an API Library source.",
     "icon": "binary",
     "paradigm": "data_schema",
     "input_kinds": ["file", "url", "paste", "fileset"],

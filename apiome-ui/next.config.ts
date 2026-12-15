@@ -50,6 +50,8 @@ const nextConfig: NextConfig = {
   /**
    * Permanent redirects for renamed screens. ENF-1.3 (#7989): Connectors became API Sources, so
    * bookmarks and links to `/ade/dashboard/connectors…` land on the matching `/ade/dashboard/api-sources…` page.
+   * SCP-2 (#8021): Catalog became API Library, so `/ade/dashboard/catalog…` lands on
+   * `/ade/dashboard/api-library…` the same way (query strings are kept).
    *
    * @returns The redirect rules Next applies before routing.
    */
@@ -57,6 +59,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/ade/dashboard/connectors", destination: "/ade/dashboard/api-sources", permanent: true },
       { source: "/ade/dashboard/connectors/:path*", destination: "/ade/dashboard/api-sources/:path*", permanent: true },
+      { source: "/ade/dashboard/catalog", destination: "/ade/dashboard/api-library", permanent: true },
+      { source: "/ade/dashboard/catalog/:path*", destination: "/ade/dashboard/api-library/:path*", permanent: true },
     ];
   },
 };

@@ -316,7 +316,7 @@ class ItemSyncOutcome:
         mcp_endpoint_id: The MCP server created or refreshed for the candidate, if any.
         discovered_reason: Why the candidate stays ``discovered`` (no reachable remote, a refused
             address, discovery could not reach it), or ``None`` when it was imported.
-        project_id: The catalog item the candidate backs, if any (MFI-12.3: a mirrored subject's item).
+        project_id: The library item the candidate backs, if any (MFI-12.3: a mirrored subject's item).
         pulls: Documents the hook fetched from the remote; ``None`` counts one pull when an MCP
             server was created or refreshed, none otherwise.
     """

@@ -75,11 +75,11 @@ export async function fetchLintRuleCatalog(options?: { signal?: AbortSignal }): 
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
     const message =
-      (data && (data.error || data.detail)) || `Failed to load lint rule catalog (HTTP ${response.status})`;
-    throw new Error(typeof message === 'string' ? message : 'Failed to load lint rule catalog');
+      (data && (data.error || data.detail)) || `Failed to load lint rule list (HTTP ${response.status})`;
+    throw new Error(typeof message === 'string' ? message : 'Failed to load lint rule list');
   }
   const catalog = lintRuleCatalogFromPayload(data);
-  if (!catalog) throw new Error('Malformed lint rule catalog response');
+  if (!catalog) throw new Error('Malformed lint rule list response');
   return catalog;
 }
 

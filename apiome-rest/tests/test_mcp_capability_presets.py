@@ -42,8 +42,8 @@ def test_named_presets_match_documented_matrix():
         "document",
         "structure",
     )
-    assert presets["catalog_only"].label == "Catalog only"
-    assert presets["search_catalog"].label == "Search + catalog"
+    assert presets["catalog_only"].label == "API Library only"
+    assert presets["search_catalog"].label == "Search + API Library"
     assert presets["full_read"].label == "Full read"
 
 

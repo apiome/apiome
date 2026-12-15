@@ -277,7 +277,7 @@ def emit_adapter_import_summary(
         typer.echo(line)
 
     if payload.get("persisted") is False:
-        typer.echo("  Note: preview only — no catalog version was written.")
+        typer.echo("  Note: preview only — no API Library version was written.")
 
     if elapsed_seconds is not None:
         typer.echo(f"  Elapsed: {elapsed_seconds:.1f}s")

@@ -1,6 +1,6 @@
 ---
 title: "Import a UN/EDIFACT interchange"
-description: "Catalog UN/EDIFACT interchanges — ORDERS, INVOIC, DESADV — beside EDI X12."
+description: "Import UN/EDIFACT interchanges — ORDERS, INVOIC, DESADV — beside EDI X12."
 sidebar_position: 15
 tags: [import, edifact, edi, b2b]
 ---
@@ -14,7 +14,7 @@ UN/EDIFACT is a **beta** format: it works, but its round-trip fidelity is not te
 <!-- format-maturity:beta:end -->
 
 **UN/EDIFACT** (ISO 9735) is the rest of the world's EDI standard — the twin of the North American
-**ANSI X12**. Apiome imports an EDIFACT interchange into the [Catalog](./catalog.mdx) the same way it
+**ANSI X12**. Apiome imports an EDIFACT interchange into the [API Library](./api-library.mdx) the same way it
 imports an X12 one: the messages become a schema you can search, diff and convert, and the whole
 interchange — every group, message, segment and element — is kept as a native analysis on the
 item's **Format details** tab.
@@ -23,9 +23,9 @@ item's **Format details** tab.
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One interchange file (`.edi`, `.edifact`) — `UNB` … `UNZ`, optionally after a `UNA` | One catalog item |
-| An interchange with functional groups (`UNG` … `UNE`) | One catalog item; every group is in the analysis |
-| An archive (`.zip`, `.tar.gz`) of an interchange and its companions (a `CONTRL` acknowledgement) | One catalog item read from the root interchange |
+| One interchange file (`.edi`, `.edifact`) — `UNB` … `UNZ`, optionally after a `UNA` | One library item |
+| An interchange with functional groups (`UNG` … `UNE`) | One library item; every group is in the analysis |
+| An archive (`.zip`, `.tar.gz`) of an interchange and its companions (a `CONTRL` acknowledgement) | One library item read from the root interchange |
 | The interchange on your clipboard | A paste |
 
 An **X12** interchange (`ISA` / `GS` / `ST`) shares the `.edi` extension but is a different syntax:
@@ -34,12 +34,12 @@ segments inside its own envelope, and is detected as [TRADACOMS](./tradacoms-imp
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the interchange — try
    `apiome-ui/examples/edifact/02-typical-invoic-d96a.edi` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: UN/EDIFACT** (`edifact`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the interchange to the import endpoints with the source kind `edifact`; see
@@ -109,7 +109,7 @@ and nowhere else.
 The **Format details** tab renders the interchange in EDIFACT's own terms — **interchange →
 functional group → message → segment → element**, with composite components under their element
 and syntax-4 repetitions under the element they repeat. See
-[Read a catalog item's format details](./catalog-format-details.md#the-edifact-analysis) for how to
+[Read a library item's format details](./library-item-format-details.md#the-edifact-analysis) for how to
 read it:
 
 - **Control counts, declared and observed.** The counts `UNT`, `UNE` and `UNZ` declare are shown

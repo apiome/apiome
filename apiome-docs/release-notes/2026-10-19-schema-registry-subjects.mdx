@@ -7,7 +7,7 @@ authors: [apiome]
 
 Apiome now has a schema registry model: Avro, JSON Schema and Protobuf schemas can be registered
 under named **subjects**, each version getting an integer **schema id** — and every version is a
-catalog item revision, so schemas still live in one catalog.
+library item revision, so schemas still live in one API Library.
 
 {/* truncate */}
 
@@ -16,7 +16,7 @@ catalog item revision, so schemas still live in one catalog.
 - **Strategies, levels and modes.** Each subject records its naming strategy (`topic`, `record`,
   `topic_record`), a compatibility level (or the tenant default) and a `READWRITE` / `READONLY`
   mode. Compatibility checks come later.
-- **Attach what you already imported.** An existing Avro, JSON Schema or Protobuf catalog item can
+- **Attach what you already imported.** An existing Avro, JSON Schema or Protobuf library item can
   back a subject: its latest revision becomes version 1 and its history stays as it is.
 - **Deletes keep ids working.** A deleted subject leaves every list, but its schema ids still
   resolve.

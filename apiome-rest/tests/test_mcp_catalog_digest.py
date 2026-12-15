@@ -112,7 +112,7 @@ def _compile(**kwargs):
 def test_empty_window_is_empty():
     digest = _compile()
     assert digest_is_empty(digest)
-    assert "No catalog changes" in render_digest_summary(digest)
+    assert "No MCP library changes" in render_digest_summary(digest)
     payload = build_digest_payload(digest)
     assert payload["empty"] is True
     assert payload["event"] == EVENT_TYPE_DIGEST

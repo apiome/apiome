@@ -92,7 +92,7 @@ export const CATALOG_CALLOUTS: readonly CalloutDefinition[] = [
   {
     key: 'shadow',
     label: 'Shadow',
-    description: 'Gateway APIs with no catalog entry',
+    description: 'Gateway APIs with no API Library entry',
     href: '/ade/dashboard/api-sources/shadow',
   },
 ];

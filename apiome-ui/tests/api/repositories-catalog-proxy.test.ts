@@ -229,7 +229,7 @@ describe('responses', () => {
     const res = await GET(request());
 
     expect(res.status).toBe(500);
-    expect((await res.json()).error).toContain('Spec catalog API error');
+    expect((await res.json()).error).toContain('Spec list API error');
   });
 
   test('an unreachable REST spine reports 503 rather than crashing the page', async () => {

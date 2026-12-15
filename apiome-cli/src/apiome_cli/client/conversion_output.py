@@ -1,4 +1,4 @@
-"""Render catalog → OpenAPI conversion results for the ``convert`` command (MFI-22.6).
+"""Render API Library → OpenAPI conversion results for the ``convert`` command (MFI-22.6).
 
 Pure, stream-agnostic formatting helpers (no HTTP, no ``typer``) so the fidelity summary + warning
 the ``convert`` command prints are unit-testable in isolation. The authoritative fidelity report is

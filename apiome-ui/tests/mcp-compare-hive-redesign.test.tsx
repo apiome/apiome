@@ -546,11 +546,11 @@ describe('the states', () => {
 
   test('a failed catalog read is an error with a retry', async () => {
     const user = userEvent.setup();
-    browse = { status: 502, body: { error: 'catalog unavailable' } };
+    browse = { status: 502, body: { error: 'MCP library unavailable' } };
     render(<McpServerCompareClient />);
 
     expect(await screen.findByText(MCP_COMPARE_CATALOG_ERROR_TITLE)).toBeInTheDocument();
-    expect(screen.getByText('catalog unavailable')).toBeInTheDocument();
+    expect(screen.getByText('MCP library unavailable')).toBeInTheDocument();
 
     browse = { body: BROWSE };
     await user.click(screen.getByRole('button', { name: /try again/i }));

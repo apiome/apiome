@@ -15,10 +15,10 @@ terminal or a CI job.
   `GET /v1/workflows/{tenant}/versions/{version_id}/workflows/{workflow_id}`, `…/steps` and
   `…/steps/{step_id}`. Each step carries its `operationRef` / `operationId` resolution state, and
   each workflow counts its steps by state (`step_resolution`).
-- **Any catalog revision:** `GET /v1/workflows/{tenant}/catalog/{item_id}/revisions/{version_id}`
+- **Any API Library revision:** `GET /v1/workflows/{tenant}/catalog/{item_id}/revisions/{version_id}`
   reads a revision other than the latest.
 - **`apiome arazzo list` and `show`:** the workflows of a project's revision (`--project`,
-  `--version`) or a catalog item (`--catalog`, `--revision`), with each step's target, resolution
+  `--version`) or a library item (`--catalog`, `--revision`), with each step's target, resolution
   state and operation.
 - **`apiome arazzo validate`:** checks a local Arazzo document against the schema for the version
   it declares. Given a revision instead, it exits 7 when a stored step did not resolve or a source

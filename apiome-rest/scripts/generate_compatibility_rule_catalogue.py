@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate the compatibility rule catalogue section of the Compatibility modes docs page (XPC-4.5).
+Generate the compatibility rule list section of the Compatibility modes docs page (XPC-4.5).
 
 Rewrites the block between the ``compatibility-rule-catalogue:start`` / ``:end`` markers in
 apiome-docs/docs/govern/compatibility-modes.md from :mod:`app.compatibility_rule_catalogue` — the

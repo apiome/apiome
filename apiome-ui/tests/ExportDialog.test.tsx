@@ -923,7 +923,7 @@ describe('ExportDialog — a source with nothing captured (E1-6, #6221)', () => 
         ok: false,
         status,
         json: () =>
-          Promise.resolve({ success: false, error: 'This catalog item has no captured source material.', code }),
+          Promise.resolve({ success: false, error: 'This library item has no captured source material.', code }),
       }),
     ) as unknown as typeof fetch;
   }
@@ -935,7 +935,7 @@ describe('ExportDialog — a source with nothing captured (E1-6, #6221)', () => 
     expect(notice).toHaveTextContent("Pet Store API can't be exported: its source file wasn't kept");
     expect(screen.getByTestId('export-missing-source-reimport')).toHaveAttribute(
       'href',
-      '/ade/dashboard/catalog?open=import-catalog',
+      '/ade/dashboard/api-library?open=import-catalog',
     );
     expect(screen.queryByTestId('export-dialog-targets-error')).not.toBeInTheDocument();
     expect(screen.getByTestId('export-dialog-choose-target')).toBeDisabled();

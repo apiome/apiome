@@ -1,6 +1,6 @@
 ---
 title: "Import an OPC UA NodeSet2 model"
-description: "Catalog an OPC UA information model's types, methods and references."
+description: "Import an OPC UA information model's types, methods and references."
 sidebar_position: 24
 tags: [import, opcua, nodeset2, industrial, iot]
 ---
@@ -17,15 +17,15 @@ An **OPC UA NodeSet2** file is the information model of an industrial automation
 types, variable types, data types and methods its machines expose, joined by a graph of references.
 Companion specifications (for robotics, machine tools and packaging, for example) ship as NodeSet2
 files, and so do vendors' own models. The **OPC UA NodeSet2** importer (`opcua-nodeset`) reads one
-into the [Catalog](./catalog.mdx) as an RPC API you can search, version and diff.
+into the [API Library](./api-library.mdx) as an RPC API you can search, version and diff.
 
 ## What you can import
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| A NodeSet2 file (`.xml`, usually `*.NodeSet2.xml`) | One catalog item with the file's types and methods |
-| A model and the companion models it requires, in one archive (`.zip`, `.tar.gz`) | One catalog item. The model is the root, and the required models resolve against the other files |
-| A nodeset that holds only an address space (objects and variables, no types) | One catalog item with no types. The address space appears under **Format details** |
+| A NodeSet2 file (`.xml`, usually `*.NodeSet2.xml`) | One library item with the file's types and methods |
+| A model and the companion models it requires, in one archive (`.zip`, `.tar.gz`) | One library item. The model is the root, and the required models resolve against the other files |
+| A nodeset that holds only an address space (objects and variables, no types) | One library item with no types. The address space appears under **Format details** |
 | An XML Schema (`.xsd`) or any XML whose root is not `UANodeSet` | Not this importer |
 
 Apiome recognises a nodeset by its root element: `UANodeSet`, normally in the
@@ -42,12 +42,12 @@ For a model that builds on a companion specification, **put both NodeSet2 files 
 choose the model as the root. Each file numbers its namespaces in its own table; Apiome matches them
 by namespace URI, so a subtype or data type defined in the companion model resolves.
 
-The catalog item is named after the model's URI (`http://example.com/UA/Machine/` becomes
+The library item is named after the model's URI (`http://example.com/UA/Machine/` becomes
 **Machine**), and its version is the model's `Version`.
 
 ## What each part becomes
 
-| NodeSet2 | In the catalog item |
+| NodeSet2 | In the library item |
 | --- | --- |
 | `UAObjectType` | A **record**. Its fields are the variables and objects the type declares (its *instance declarations*). A supertype in the file contributes its fields first |
 | `Mandatory` / `Optional` modelling rule | A required field / an optional field. A declaration with no rule is optional |
@@ -94,7 +94,7 @@ Open the item's **Format details** tab to see the whole nodeset in OPC UA's own 
 
 The tab keeps at most 5000 nodes. A large plant model keeps every node and drops references first,
 and the record says it is **partial** (see
-[Bounds: when the tree is cut](./catalog-format-details.md#bounds-when-the-tree-is-cut)).
+[Bounds: when the tree is cut](./library-item-format-details.md#bounds-when-the-tree-is-cut)).
 
 ## When an import is refused
 
@@ -111,9 +111,9 @@ and the record says it is **partial** (see
 ## Related
 
 - [Supported formats](./supported-formats.md#format-opcua-nodeset): what this importer reads.
-- [Read a catalog item's format details](./catalog-format-details.md#the-opc-ua-nodeset2-analysis):
+- [Read a library item's format details](./library-item-format-details.md#the-opc-ua-nodeset2-analysis):
   the address space and the reference graph.
 - [Declared, inferred and synthesized](./inference-provenance.mdx): why method argument records are
   labelled synthesized.
-- [Convert a catalog item to OpenAPI](./convert-to-openapi.md): turn the methods into an API
+- [Convert a library item to OpenAPI](./convert-to-openapi.md): turn the methods into an API
   description.

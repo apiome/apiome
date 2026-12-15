@@ -122,7 +122,7 @@ Each document holds:
 The document never holds a key: the header value is the placeholder `Bearer {agent_key}`.
 
 **Import it back** the same way as any MCP server manifest (**MCP servers → Import**, or
-`POST /v1/mcp/{tenant}/manifests`). A one-toolset export gives a catalog entry with the same tools,
+`POST /v1/mcp/{tenant}/manifests`). A one-toolset export gives an API Library entry with the same tools,
 and its manifest digest matches the export's `digest`. The tenant-wide export holds no tools of its
 own, so it cannot be imported.
 

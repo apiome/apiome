@@ -1,12 +1,12 @@
 ---
 slug: one-openapi-document-everywhere
 title: "One OpenAPI document everywhere in the app"
-description: "View spec, Compare, the catalog diff and review specs read the REST server's stored document."
+description: "View spec, Compare, the API Library diff and review specs read the REST server's stored document."
 authors: [apiome]
 ---
 
 Until now the screens people open most built a version's OpenAPI document themselves, in the web
-server, every time: **View spec**, **Compare**, a catalog item's **Versions** diff and the **Spec**
+server, every time: **View spec**, **Compare**, a library item's **Versions** diff and the **Spec**
 and **Plain diff** of a review or merge request. The REST server had its own generator, and the two
 could disagree about the same version. There is now one generator. Every screen reads
 [the document the REST server keeps](/build/versions#the-versions-document).
@@ -18,7 +18,7 @@ could disagree about the same version. There is now one generator. Every screen 
 - **Faster second opens.** The document is rendered once per change of a version and then read from
   the [document store](/admin/document-store#rendered-documents). Opening **View spec** or
   **Compare** again downloads nothing when the version has not changed.
-- **Identical documents.** When two versions have the same document, **Compare**, the catalog
+- **Identical documents.** When two versions have the same document, **Compare**, the API Library
   **Versions** diff and **Plain diff** say so and compute no diff.
 - **Rendered / Original.** In **Compare**, the **Originals** tab is now a **Rendered / Original**
   switch at the top of **Diff View**. See [Compare two versions](/build/versions#compare-two-versions).

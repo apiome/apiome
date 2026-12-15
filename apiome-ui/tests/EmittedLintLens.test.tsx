@@ -145,7 +145,7 @@ describe('EmittedLintLens — distinguishes emitted lint from the source catalog
     render(<EmittedLintLens targetLabel="gRPC / Protobuf" lint={report([{ severity: 'warning', rule: 'r', message: 'm' }])} />);
     const note = screen.getByTestId('verify-lint-source-note');
     expect(note).toHaveTextContent(/emitted gRPC \/ Protobuf/i);
-    expect(note).toHaveTextContent(/not the source's catalog lint/i);
+    expect(note).toHaveTextContent(/not the source's API Library lint/i);
     // No source report supplied → no link.
     expect(screen.queryByTestId('verify-lint-source-link')).not.toBeInTheDocument();
   });
@@ -155,11 +155,11 @@ describe('EmittedLintLens — distinguishes emitted lint from the source catalog
       <EmittedLintLens
         targetLabel="gRPC / Protobuf"
         lint={report([{ severity: 'warning', rule: 'r', message: 'm' }])}
-        sourceReport={{ href: '/ade/dashboard/catalog/item-7', label: 'Pet Store' }}
+        sourceReport={{ href: '/ade/dashboard/api-library/item-7', label: 'Pet Store' }}
       />,
     );
     const link = screen.getByTestId('verify-lint-source-link');
-    expect(link).toHaveAttribute('href', '/ade/dashboard/catalog/item-7');
+    expect(link).toHaveAttribute('href', '/ade/dashboard/api-library/item-7');
     expect(link).toHaveTextContent(/Pet Store/);
   });
 });

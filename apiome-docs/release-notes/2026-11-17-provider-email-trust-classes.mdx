@@ -7,7 +7,7 @@ authors: [apiome]
 
 Apiome lets a provider sign-in join an existing account, or create one, only when the provider
 proves the email address is verified. That rule is now written down in one place, with a class for
-every provider, and the database is ready for the rest of the sign-in provider catalog.
+every provider, and the database is ready for the rest of the sign-in provider list.
 
 {/* truncate */}
 
@@ -27,4 +27,4 @@ every provider, and the database is ready for the rest of the sign-in provider c
   own release adds it. The migration changes no existing row and is safe to run twice.
 - **For developers.** A new provider needs no migration. Its trust class is recorded in
   `apiome-ui/lib/auth/provider-trust-classes.ts`, and `apiome-ui/docs/AUTH_PROVIDER_SETUP.md`
-  lists the class of every provider in the catalog.
+  lists the class of every provider in the API Library.

@@ -285,13 +285,13 @@ def is_jsonschema(content: str) -> bool:
 
 
 class JsonSchemaImportSource(ImportSource, register=True):
-    """Adapter for JSON Schema 2020-12 (and variants) → a schemas-only catalog item."""
+    """Adapter for JSON Schema 2020-12 (and variants) → a schemas-only library item."""
 
     key = "json-schema"
     maturity = FormatMaturity.STABLE
     label = "JSON Schema"
     description = (
-        "Import a JSON Schema (2020-12 and variants) into the catalog as a schemas-only "
+        "Import a JSON Schema (2020-12 and variants) into the API Library as a schemas-only "
         "source, kept verbatim for later conversion."
     )
     icon = "braces"

@@ -125,7 +125,7 @@ export async function attachSubject(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(strategy ? { projectId, strategy } : { projectId }),
   });
-  return readJson<SubjectVersion>(response, 'Could not attach the catalog item');
+  return readJson<SubjectVersion>(response, 'Could not attach the library item');
 }
 
 /**

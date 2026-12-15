@@ -91,10 +91,10 @@ export function CatalogAnalyticsClient({ insight }: { insight: McpPublicCatalogI
     <AppShell containerSize="wide">
       <header className="border-b border-zinc-200 py-8 dark:border-zinc-800">
         <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">
-          MCP Catalog
+          MCP Library
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Catalog analytics
+          MCP library analytics
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           How the published, public MCP servers in this directory break down by category, transport,
@@ -104,7 +104,7 @@ export function CatalogAnalyticsClient({ insight }: { insight: McpPublicCatalogI
           href="/mcp"
           className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--brand)] hover:underline"
         >
-          ← Back to the catalog
+          ← Back to the MCP library
         </Link>
       </header>
 
@@ -114,7 +114,7 @@ export function CatalogAnalyticsClient({ insight }: { insight: McpPublicCatalogI
             No public MCP servers yet
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600 dark:text-zinc-400">
-            Once servers are published publicly, catalog-wide analytics — category and transport mix
+            Once servers are published publicly, library-wide analytics — category and transport mix
             and the grade distribution — appear here.
           </p>
         </div>

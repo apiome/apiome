@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -17,6 +20,15 @@ type PresetDocsOptions = Exclude<NonNullable<Preset.Options['docs']>, false>;
  */
 const SITE_URL = process.env.DOCS_URL ?? 'https://docs.apiome.dev';
 const BASE_URL = process.env.DOCS_BASE_URL ?? '/';
+
+/**
+ * Pages that moved: each old URL (`from`) answers with a redirect to the page's new one (`to`).
+ * SCP-2 (#8021) renamed the Catalog pages to API Library. Add an entry whenever a page's slug
+ * changes; `test/redirects.test.mjs` checks every entry.
+ */
+const REDIRECTS: Array<{from: string; to: string}> = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'redirects.json'), 'utf8'),
+).redirects;
 
 /** The CLI's pages, which the CLI guide shows and Reference therefore leaves out. */
 const CLI_DOC_IDS = new Set(['reference/cli-quickstart', 'reference/cli/index']);
@@ -147,6 +159,8 @@ const config: Config = {
       } satisfies Preset.Options,
     ],
   ],
+
+  plugins: [['@docusaurus/plugin-client-redirects', {redirects: REDIRECTS}]],
 
   themes: [
     '@docusaurus/theme-mermaid',

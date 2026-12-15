@@ -1,6 +1,6 @@
 ---
 title: "Import a FIX Orchestra repository"
-description: "Catalog the declared FIX schema from an Orchestra repository."
+description: "Import the declared FIX schema from an Orchestra repository."
 sidebar_position: 23
 tags: [import, fix, orchestra, finance, trading]
 ---
@@ -17,16 +17,16 @@ FIX Orchestra is a **beta** format: it works, but its round-trip fidelity is not
 "rules of engagement" as XML. Where the **FIX** importer reads `tag=value` messages and *infers* the
 fields they use, the **FIX Orchestra** importer (`fix-orchestra`) reads the repository that
 *declares* them: message definitions, field types, code sets, components, repeating groups, and
-whether each field is required. The result is a schema in the [Catalog](./catalog.mdx) you can
+whether each field is required. The result is a schema in the [API Library](./api-library.mdx) you can
 version and diff.
 
 ## What you can import
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| An Orchestra repository (`.xml`) | One catalog item with every message, component, group and code set |
+| An Orchestra repository (`.xml`) | One library item with every message, component, group and code set |
 | A repository with several scenarios of a message (`scenario="dark"`) | One record type per scenario |
-| An archive (`.zip`, `.tar.gz`) of a repository and the files it pulls in with `xi:include` | One catalog item read from the repository with its includes resolved |
+| An archive (`.zip`, `.tar.gz`) of a repository and the files it pulls in with `xi:include` | One library item read from the repository with its includes resolved |
 | A FIX `tag=value` message log (`8=FIX.4.4…`) | Not this importer — it imports as **FIX** |
 
 Apiome recognises a repository by its root element: `repository` in the
@@ -35,14 +35,14 @@ namespace).
 
 ## Import a repository
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the repository — try
    `apiome-ui/examples/fix-orchestra/04-stress-presence-and-rules.xml` — or choose **Paste** and
    paste it. For a repository split across files, drop an archive of the folder (for example
    `apiome-ui/examples/fix-orchestra/07-modular-set/` zipped).
 3. On **Detect & route**, Apiome reports **Auto-detected: FIX Orchestra** (`fix-orchestra`) and
-   routes it to the Catalog.
+   routes it to the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the file to the import endpoints with the source kind `fix-orchestra`; see
@@ -98,7 +98,7 @@ Try it with `apiome-ui/examples/fix-orchestra/02-typical-order-repository.xml` a
 ## Compare dialects and versions
 
 A repository is a dialect: a venue's or a firm's rules of engagement. Import the next release of a
-repository into the same catalog item, or two venues' repositories as two versions of one item, and
+repository into the same library item, or two venues' repositories as two versions of one item, and
 the comparison grades every change with FIX semantics — by **tag**, by **presence**, by **code set**
 and by **msgType** — rather than by field name alone:
 

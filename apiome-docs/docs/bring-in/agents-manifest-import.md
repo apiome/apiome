@@ -1,6 +1,6 @@
 ---
 title: "Import agentic-web site manifests"
-description: "Catalog a site's agents.json, agent.json, agents.txt or llms.txt and its discovery seeds."
+description: "Import a site's agents.json, agent.json, agents.txt or llms.txt and its discovery seeds."
 sidebar_position: 13
 tags: [import, agents, discovery]
 ---
@@ -16,7 +16,7 @@ Agentic-web Site Manifest is a **beta** format: it works, but its round-trip fid
 A site that works with AI agents can publish a small **site manifest**, the agentic web's
 `robots.txt`. It names the agent protocols the site speaks (A2A, MCP, ACP …), where their
 descriptors live, and which payment layers (x402, AP2 …) it accepts. Apiome imports these manifests
-into the [Catalog](./catalog.mdx). Each one also lists the [A2A Agent Cards](./a2a-agent-card-import.md),
+into the [API Library](./api-library.mdx). Each one also lists the [A2A Agent Cards](./a2a-agent-card-import.md),
 [ACP servers](./acp-agent-manifest-import.md) and MCP servers it points at as **discovery seeds**:
 the descriptors to import next.
 
@@ -34,14 +34,14 @@ the descriptors to import next.
 
 **In the app:**
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the manifest. To try it, use
    `apiome-ui/examples/agents-manifest/03-composition-contoso-agent.json`. Or choose **URL**, enter
    the manifest as the **Document URL** (for example `https://example.com/agents.json`) and
    **click "Fetch and detect"**.
 3. On **Detect & route**, Apiome reports **Auto-detected: Agentic-web Site Manifest**
-   (`agents-manifest`) and routes it to the Catalog.
+   (`agents-manifest`) and routes it to the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Your browser fetches the URL, so the site must allow cross-origin requests. When it does not, save
@@ -93,7 +93,7 @@ you.
 
 ## Browse the manifest
 
-Open the item from **Bring in → Catalog**. The **Overview** tab shows these groups:
+Open the item from **Bring in → API Library**. The **Overview** tab shows these groups:
 
 - **Endpoints**: one entry per declared address, with its protocol next to its name.
 - **Actions**: AWP actions with their method, endpoint and routing.

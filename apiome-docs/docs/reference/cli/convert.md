@@ -1,6 +1,6 @@
 ---
 title: "apiome convert"
-description: "Convert a catalog item to OpenAPI; print the fidelity summary + warning."
+description: "Convert a library item to OpenAPI; print the fidelity summary + warning."
 sidebar_position: 12
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,7 +12,7 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome convert {#convert}
 
-Convert a catalog item to OpenAPI (``POST .../convert``); print the fidelity summary + warning.
+Convert a library item to OpenAPI (``POST .../convert``); print the fidelity summary + warning.
 
 A commit (the default) creates a publishable Project/version from the converted OpenAPI document; ``--dry-run`` returns the fidelity report only. ``--projection-out`` additionally writes the machine-readable projection manifest (CPDO-1.3). Exits non-zero on a low-fidelity tier unless ``--force`` — a hint that the converted spec is substantially incomplete.
 
@@ -24,7 +24,7 @@ apiome convert [OPTIONS] ARTIFACT
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ARTIFACT` | text | yes | Catalog item id (the non-OpenAPI import) to convert. |
+| `ARTIFACT` | text | yes | Library item id (the non-OpenAPI import) to convert. |
 
 **Options**
 

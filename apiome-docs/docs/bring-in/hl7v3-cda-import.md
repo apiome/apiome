@@ -1,6 +1,6 @@
 ---
 title: "Import HL7 v3 / CDA documents"
-description: "Catalog CCDs, discharge summaries and other C-CDA clinical documents."
+description: "Import CCDs, discharge summaries and other C-CDA clinical documents."
 sidebar_position: 18
 tags: [import, hl7, cda, healthcare]
 ---
@@ -16,7 +16,7 @@ HL7 v3 / CDA is a **beta** format: it works, but its round-trip fidelity is not 
 **HL7 v3 Clinical Document Architecture (CDA)** is the XML standard for clinical documents — the
 Continuity of Care Document (CCD), discharge summaries, referral notes and the other C-CDA document
 types that national health programmes require. Apiome imports CDA documents into the
-[Catalog](./catalog.mdx) beside the **HL7 v2** messages and **FHIR** resources it already reads. It
+[API Library](./api-library.mdx) beside the **HL7 v2** messages and **FHIR** resources it already reads. It
 infers the document's schema, keeps the header and the section hierarchy, and records every
 `templateId` as a conformance **claim** the document makes. Apiome does not check those claims.
 
@@ -32,13 +32,13 @@ document (a patient registry message, for example) is refused.
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the document — try
    `apiome-ui/examples/hl7v3/02-typical-ccd.xml` — or choose **Paste** and paste it. For a wrapper
    and its payload, upload both files together as a `.zip` archive.
 3. On **Detect & route**, Apiome reports **Auto-detected: HL7 v3 / CDA** (`hl7v3`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `hl7v3` (aliases `cda`,

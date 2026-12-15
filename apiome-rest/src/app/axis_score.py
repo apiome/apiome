@@ -125,7 +125,7 @@ REASON_SUPPORTABILITY = "No supportability scanner evidence yet"
 REASON_SECURITY_CATALOG = (
     "No security rule pack evaluated this revision (none ran, or its style guide disables the pack)"
 )
-REASON_COMPAT_MCP = "Compatibility axis applies to catalog revisions"
+REASON_COMPAT_MCP = "Compatibility axis applies to API Library revisions"
 REASON_COMPAT_NO_BASE = "No base-revision compatibility evidence"
 REASON_QUALITY_MISSING = "No quality score has been captured for this subject yet"
 

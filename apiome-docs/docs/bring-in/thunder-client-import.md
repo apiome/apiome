@@ -1,6 +1,6 @@
 ---
 title: "Import a Thunder Client collection"
-description: "Catalog a Thunder Client collection and its environments as one inferred REST API."
+description: "Import a Thunder Client collection and its environments as one inferred REST API."
 sidebar_position: 30
 tags: [import, thunder-client, collection, requests, environment]
 ---
@@ -15,8 +15,8 @@ Thunder Client collection is a **beta** format: it works, but its round-trip fid
 
 **Thunder Client** is the API client built into VS Code. The **Thunder Client collection** importer
 (`thunder-client`) reads a collection export, together with the environment exports its variables
-come from, into the [Catalog](./catalog.mdx) as one **REST** API. You can then search, version, diff
-and convert it like any other catalog item, and
+come from, into the [API Library](./api-library.mdx) as one **REST** API. You can then search, version, diff
+and convert it like any other library item, and
 [export it back to Thunder Client](../ship/export-to-an-api-client.md) (or to Hoppscotch).
 
 A collection lists the requests you saved. It is not a specification, so Apiome **infers** the API
@@ -28,9 +28,9 @@ builds **inferred** (see [Declared, inferred and synthesized](./inference-proven
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One collection export (`thunder-collection_<name>.json`) | One catalog item, named after the collection |
-| A collection plus one or more environment exports (`thunder-environment_<name>.json`), in one archive (`.zip`, `.tar.gz`) | One catalog item. The environments supply the values of the collection's `{{variables}}` |
-| Several collection exports in one archive | One catalog item, named after all of them (`Payments · Reporting`) |
+| One collection export (`thunder-collection_<name>.json`) | One library item, named after the collection |
+| A collection plus one or more environment exports (`thunder-environment_<name>.json`), in one archive (`.zip`, `.tar.gz`) | One library item. The environments supply the values of the collection's `{{variables}}` |
+| Several collection exports in one archive | One library item, named after all of them (`Payments · Reporting`) |
 
 In VS Code, open **Thunder Client**, then use the **⋯** menu of a collection in **Collections** and
 choose **Export**. Export each environment the same way from **Env**.
@@ -54,7 +54,7 @@ Thunder Client wins.
 
 ## What each part becomes
 
-| Thunder Client | In the catalog item |
+| Thunder Client | In the library item |
 | --- | --- |
 | A request | An **operation**, keyed by its method and path (`GET /v2/orders/{orderId}`). Requests to the same method and path become one operation |
 | A folder | An **operation group**: each operation is tagged with the folder path it sits in, such as `Tenant A / Read`. Thunder Client stores folders as a flat list linked by `containerId`; Apiome rebuilds the tree from those links |
@@ -78,7 +78,7 @@ of them:
 
 - **Auth is read as a scheme only.** The bearer token, the basic-auth password and the OAuth 2
   client secret fields are never read; for OAuth 2, only the grant type, token URL and scopes are.
-- **Every other value is scrubbed** before it reaches the catalog item: URLs, query and header
+- **Every other value is scrubbed** before it reaches the library item: URLs, query and header
   values, bodies and environment values. A header, parameter or form field whose name says it
   holds a secret (`Authorization`, `Cookie`, `X-Api-Key`, `client_secret` …) is redacted whatever
   its value looks like.

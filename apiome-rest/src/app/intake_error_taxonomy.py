@@ -317,8 +317,8 @@ INTAKE_ERROR_TAXONOMY: Dict[str, IntakeErrorDescriptor] = {
             "TARGET_NOT_PUBLISHABLE",
             IntakeErrorCategory.POLICY,
             False,
-            "The target is a catalog item, which keeps its source verbatim and cannot "
-            "take an imported API version. Run 'Convert to OpenAPI' on the catalog item "
+            "The target is a library item, which keeps its source verbatim and cannot "
+            "take an imported API version. Run 'Convert to OpenAPI' on the library item "
             "first and import into the Project that conversion creates, or omit the "
             "project id to create a new project from this document.",
         ),

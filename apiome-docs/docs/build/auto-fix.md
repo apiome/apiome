@@ -11,7 +11,7 @@ For these, a lint rule can carry a **fix**: a small, deterministic edit computed
 document alone. No AI model is involved, and the same document always gets the same fix.
 
 This page explains which rules are fixable, what kind of edit each fix makes, and where the line
-is drawn. The rule catalog shows the same information for every rule; see
+is drawn. The rule list shows the same information for every rule; see
 [Built-in lint rules](./lint-rules.md).
 
 ## At a glance
@@ -40,7 +40,7 @@ You can ask for fixes in four places:
 
 :::note What ships today
 
-The first thirteen OpenAPI rules and three [Arazzo rules](#fixable-arazzo-rules) carry a fix; the rule catalog (`GET /v1/lint/rules`) publishes
+The first thirteen OpenAPI rules and three [Arazzo rules](#fixable-arazzo-rules) carry a fix; the rule list (`GET /v1/lint/rules`) publishes
 every rule's fix capability. Fixing a **local file** in place with `apiome lint <file> --fix`
 arrives with local-file lint (see [Local files](#local-files)); until then, plan a file with the
 REST API or `apiome lint suggest`. Nothing in a lint report, score or grade changes because these
@@ -52,9 +52,9 @@ rules exist: the new rules below are evaluated only when a fix plan is asked for
 
 A fix is a list of [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operations (`add`,
 `remove`, `replace`, `move`) against the document the finding was reported on. Every fixable rule
-declares four things, and the catalog publishes them:
+declares four things, and the rule list publishes them:
 
-| Catalog field | Meaning |
+| Rule list field | Meaning |
 | --- | --- |
 | `fixClass` | What kind of edit the fix makes: `structural`, `removal`, `fill-in` or `rename` |
 | `wireVisible` | Whether the fix changes what clients see on the wire or in generated code |
@@ -79,7 +79,7 @@ every operation, and refuses the whole fix if one reaches outside. A fix for a f
 `components.schemas.Pet` cannot edit `components.schemas.Owner`.
 
 One fix needs more room. Renaming a schema moves it to a new key and rewrites every `$ref` that
-points to it, anywhere in the document. That rule declares `fixScope: document`, and the catalog
+points to it, anywhere in the document. That rule declares `fixScope: document`, and the rule list
 says so. Every other fix has `fixScope: finding`.
 
 ## The fixable rules
@@ -213,7 +213,7 @@ A fix never invents meaning. These are never fixable, whatever the rule:
 - **Examples.** A missing or non-conforming example needs a real value.
 - **Security schemes and requirements.** Guessing these is a risk, not a repair.
 
-The catalog marks who repairs each rule's findings in `fixOwner`:
+The rule list marks who repairs each rule's findings in `fixOwner`:
 
 | `fixOwner` | Meaning |
 | --- | --- |
@@ -382,7 +382,7 @@ Both UI surfaces call the same apply endpoint, with a reason:
 
 - **Versions → lint report:** a **Fix** chip on each fixable finding and **Apply N deterministic
   fixes** for all ready ones. See [Version dialogs → Lint report](./version-dialogs.mdx#lint-report).
-- **Lint posture:** **Apply fix** in a finding's drawer and in the bulk bar, for findings on catalog
+- **Lint posture:** **Apply fix** in a finding's drawer and in the bulk bar, for findings on API Library
   revisions. The finding moves to **Fixed** only once the new revision's lint report no longer lists
   it. See [Lint posture → Apply a fix](../govern/lint-posture.mdx#apply-a-fix).
 
@@ -548,7 +548,7 @@ For a rule that is not fixable, `fixable` is `false` and the other fix fields ar
 
 - [Built-in lint rules](./lint-rules.md) — every rule, with its fix owner and fix
 - [How linting works](./how-linting-works.md) — rule packs, the score and the grade
-- [Lint and check quality](./lint-and-quality.md) — read the lint report and the rule catalog
+- [Lint and check quality](./lint-and-quality.md) — read the lint report and the rule list
 - [Upgrade a spec](./upgrade-a-spec.mdx) — move a whole document from OpenAPI 3.0 to 3.1 or 3.2
 - [Lint REST reference](/reference/rest/lint) — the plan and apply endpoints
 - [`apiome lint` CLI reference](/reference/cli/lint) — `--fix`, `--dry-run`, `suggest` and the other options

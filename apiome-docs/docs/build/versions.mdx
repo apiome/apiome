@@ -10,7 +10,7 @@ tags: [versions]
 **Versions** is one project's history: every version, its status, its mock, and what changed. Open
 it by **clicking a project** on [Projects](./projects.mdx). To move to another project, **click the
 project's name** at the end of the breadcrumb: type in **Jump to project** to filter, then **click a
-project**. **All projects** at the bottom goes back to Projects. Catalog items are not listed;
+project**. **All projects** at the bottom goes back to Projects. Library items are not listed;
 convert one to OpenAPI first.
 
 The header holds **“Compare”** (needs two versions), **“Import”**, **More actions** (`⋯`) and
@@ -112,7 +112,7 @@ The row's quick buttons are **Publish** (or **Unpublish**) and **Edit** or **Sch
 (EOL)**. Buttons and menu items your role can't use are not shown: a **Viewer** sees no **New
 version**, **Import**, **Edit** or **Publish**, and an **Editor** sees no **Publish** or
 **Unpublish**. Publishing also needs you to be the version's creator or a workspace administrator —
-see [Roles](../workspace/roles.mdx#what-each-role-can-do-in-catalog-projects-and-versions). Its
+see [Roles](../workspace/roles.mdx#what-each-role-can-do-in-api-library-projects-and-versions). Its
 **Actions** menu holds:
 
 | Item | Does |
@@ -204,7 +204,7 @@ finding's place** (for example *at /total*) to show it in the editor, where each
 marked. Saved payloads become a test suite.
 
 A schema that is not from an OpenAPI or Swagger document is judged the same way: a registry type,
-and a Catalog item's JSON Schema, Avro, Protobuf, XSD or GraphQL type. Where part of such a schema
+and a Library item's JSON Schema, Avro, Protobuf, XSD or GraphQL type. Where part of such a schema
 constrains nothing, the result is **Unchecked** and names that part. See
 [Schemas that are not OpenAPI](../ship/contracts/contracts-other-protocols.mdx#schemas-that-are-not-openapi).
 
@@ -358,7 +358,7 @@ step calls. `?tab=workflows` opens it. Projects without workflows do not have th
 
 ## Conversion
 
-When the project was created by [converting a catalog item](../bring-in/convert-to-openapi.md), a
+When the project was created by [converting a library item](../bring-in/convert-to-openapi.md), a
 **Conversion** tab shows its conversion history — every projection and the evidence behind it. Other
 projects do not have this tab.
 

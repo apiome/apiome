@@ -43,7 +43,7 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
         "mutants that each violate exactly one constraint. Nothing is persisted.\n\n"
         "**Addressing** is identical to the validate endpoint — ``schema_ref`` is a "
         "path-shaped reference naming a Project revision "
-        "(``project/{project_slug}/{version}[/{type}]``), a Catalog revision "
+        "(``project/{project_slug}/{version}[/{type}]``), an API Library revision "
         "(``catalog/{item}/{version}[/{type}]``), or a type-registry type "
         "(``registry/{namespace}/{name}``) — so a payload can be generated and then validated "
         "against the very same reference.\n\n"

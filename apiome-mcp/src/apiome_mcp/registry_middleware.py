@@ -8,7 +8,7 @@ Tenant / key enable-set gating uses MTG-1.4 (``app.mcp_effective_policy``) via
 List-always (MTG-2.1 / #4770)
 -----------------------------
 
-This middleware must **not** filter ``tools/list``. Catalog MCP always
+This middleware must **not** filter ``tools/list``. API Library MCP always
 exposes every registered live tool for discovery, even when the caller's
 enable-set is empty or a subset. Call-time denial belongs on ``tools/call``
 only. **Contrast AGX-3.1 (#4537)**, which filters ``tools/list`` to permitted

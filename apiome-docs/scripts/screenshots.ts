@@ -20,7 +20,7 @@
  *
  *   yarn docs:screenshots                         # every entry, against a running apiome-ui
  *   yarn docs:screenshots -- --id catalog         # one entry (repeat or comma-separate --id)
- *   yarn docs:screenshots -- --route /ade/dashboard/catalog
+ *   yarn docs:screenshots -- --route /ade/dashboard/api-library
  *   yarn docs:screenshots -- --start-ui           # start an apiome-ui dev server for the run
  *   yarn docs:screenshots -- --start-ui --boot    # …and bring up and seed the golden-path stack first
  *   yarn docs:screenshots -- --fixtures-only      # ignore the stack even when it is up

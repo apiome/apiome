@@ -147,7 +147,7 @@ describe('McpCatalogToolbar', () => {
 
   it('renders the search box and updates on typing', () => {
     render(<Harness />);
-    const input = screen.getByLabelText('Search the catalog') as HTMLInputElement;
+    const input = screen.getByLabelText('Search the MCP library') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'weather' } });
     expect(input.value).toBe('weather');
   });

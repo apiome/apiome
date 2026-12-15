@@ -247,7 +247,7 @@ const CATALOG_MARKUP = `
         ${PENCIL}Modified only <span class="tabular-nums text-fg-muted">2</span>
       </button>
       <span aria-hidden class="flex-1"></span>
-      <span class="hive-quiet">Severity is per guide; the default pill shows the catalog baseline.</span>
+      <span class="hive-quiet">Severity is per guide; the default pill shows the rule list baseline.</span>
     </div>
     ${ruleGroup('naming', 2, NAMING)}
     ${ruleGroup('security', 2, SECURITY)}
@@ -660,7 +660,7 @@ test.describe('the unsaved bar', () => {
 
 test.describe('axe finds nothing serious', () => {
   for (const [name, markup] of [
-    ['rule catalog', CATALOG_MARKUP],
+    ['rule list', CATALOG_MARKUP],
     ['custom rules', EDITOR_MARKUP],
     ['policy', POLICY_MARKUP],
   ] as const) {

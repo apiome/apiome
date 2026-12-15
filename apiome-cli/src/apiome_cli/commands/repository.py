@@ -135,7 +135,7 @@ def _json_output(ctx: typer.Context, output_format: str | None) -> bool:
 
 
 def _validate_limit(limit: int) -> int:
-    """Clamp-check ``--limit`` against the catalog page bounds."""
+    """Clamp-check ``--limit`` against the API Library page bounds."""
     if limit < 1 or limit > MAX_STATUS_LIMIT:
         msg = f"--limit must be between 1 and {MAX_STATUS_LIMIT}."
         raise typer.BadParameter(msg)
@@ -190,7 +190,7 @@ def refresh_status(
     emit_refresh_status(rows, json_mode=json_mode, repository=record)
     if not json_mode and match_count > page_limit:
         typer.echo(
-            f"Showing the first {page_limit} of {match_count} catalog rows; "
+            f"Showing the first {page_limit} of {match_count} API Library rows; "
             "raise --limit to see more.",
             err=True,
         )

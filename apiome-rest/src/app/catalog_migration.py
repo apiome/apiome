@@ -179,7 +179,7 @@ class StagedComponent:
     """A component, system or domain, as it would be registered.
 
     Attributes:
-        external_ref: Its reference in its own catalog (``component:default/payments``, a Compass ARI).
+        external_ref: Its reference in its own API Library (``component:default/payments``, a Compass ARI).
         name: Display name.
         slug: Suggested slug.
         category: ``component``, ``system`` or ``domain``.
@@ -231,7 +231,7 @@ class StagedTeam:
     """A team, as it would be created.
 
     Attributes:
-        external_ref: Its reference in its own catalog (``group:default/payments``, a team ARI).
+        external_ref: Its reference in its own API Library (``group:default/payments``, a team ARI).
         name: Display name.
         slug: Suggested slug.
         description: Description, or ``None``.

@@ -443,7 +443,7 @@ def revision_fingerprint(
     if not payload or payload.get("mode") != "content":
         raise SchemaRegistryError(
             "item-has-no-source",
-            "This catalog item's latest revision has no captured schema to fingerprint.",
+            "This library item's latest revision has no captured schema to fingerprint.",
         )
     return fingerprint_schema(schema_type, payload["content"], subject).fingerprint
 
@@ -485,12 +485,12 @@ def attach_catalog_item(
 
     revision = store.get_latest_live_revision(db, tenant_id, project_id)
     if revision is None:
-        raise SchemaRegistryError("item-not-found", "Catalog item not found.", status_code=404)
+        raise SchemaRegistryError("item-not-found", "Library item not found.", status_code=404)
     schema_type = schema_type_for_format(revision.get("source_format"))
     if schema_type is None:
         raise SchemaRegistryError(
             "item-not-a-schema",
-            "Only Avro, JSON Schema and Protobuf catalog items can be attached to a subject "
+            "Only Avro, JSON Schema and Protobuf library items can be attached to a subject "
             f"(this item is {revision.get('source_format') or 'of unknown format'}).",
         )
     fingerprint = revision_fingerprint(revision, schema_type, subject, db=db, tenant_id=tenant_id)

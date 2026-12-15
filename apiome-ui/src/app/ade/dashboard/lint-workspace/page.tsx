@@ -391,7 +391,7 @@ function LintWorkspacePageInner() {
     const { supported, skipped } = partitionFixableFindings(findings);
     if (supported.length === 0) {
       toast.warning('No fixes to apply', {
-        description: skipped[0]?.reason ?? 'Select findings on catalog revisions.',
+        description: skipped[0]?.reason ?? 'Select findings on API Library revisions.',
       });
       return;
     }
@@ -520,10 +520,10 @@ function LintWorkspacePageInner() {
           breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Govern' }, { label: 'Lint posture' }]}
           title="Lint posture"
           badge={<Badge status="preview">Preview</Badge>}
-          description="Catalog-wide lint findings with ownership, waiver review and remediation trends."
+          description="Workspace-wide lint findings with ownership, waiver review and remediation trends."
         />
         <PageBody>
-          <GatedState description="Select a tenant to review its catalog-wide lint posture." />
+          <GatedState description="Select a tenant to review its workspace-wide lint posture." />
         </PageBody>
       </Page>
     );
@@ -535,7 +535,7 @@ function LintWorkspacePageInner() {
         breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Govern' }, { label: 'Lint posture' }]}
         title="Lint posture"
         badge={<Badge status="preview">Preview</Badge>}
-        description="Catalog-wide lint findings with ownership, waiver review and remediation trends."
+        description="Workspace-wide lint findings with ownership, waiver review and remediation trends."
         actions={
           <>
             <Button

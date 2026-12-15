@@ -86,7 +86,7 @@ describe('import done step', () => {
   });
 
   it('links the item by its encoded id', () => {
-    expect(catalogItemHrefForId('a b/c')).toBe('/ade/dashboard/catalog/a%20b%2Fc');
+    expect(catalogItemHrefForId('a b/c')).toBe('/ade/dashboard/api-library/a%20b%2Fc');
   });
 
   const base: CatalogImportFooterState = {

@@ -54,7 +54,7 @@ API10_UNSAFE_CONSUMPTION_OF_APIS = "API10"
 
 @dataclass(frozen=True)
 class OwaspApiRisk:
-    """One category of the OWASP API Security Top 10, as this catalog reads it.
+    """One category of the OWASP API Security Top 10, as this API Library reads it.
 
     Attributes:
         risk_id: Stable id (``API1`` … ``API10``). Never renamed once shipped.
@@ -172,9 +172,9 @@ _ORDER: Mapping[str, int] = {risk_id: index for index, risk_id in enumerate(RISK
 
 
 class UnknownRiskError(ValueError):
-    """A rule cites an OWASP API category id that is not in the catalog.
+    """A rule cites an OWASP API category id that is not in the API Library.
 
-    Raised when the rule catalog is built rather than when a finding is scored: a rule pack
+    Raised when the rule list is built rather than when a finding is scored: a rule pack
     citing a category that does not exist is a bug in the pack, and failing early beats
     publishing a sub-score whose category resolves to nothing.
     """

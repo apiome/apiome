@@ -58,7 +58,7 @@ class AvroImportSource(ImportSource, register=True):
     maturity = FormatMaturity.STABLE
     label = "Avro"
     description = (
-        "Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as a catalog source."
+        "Import an Apache Avro schema (.avsc) or Avro IDL protocol (.avdl) as an API Library source."
     )
     icon = "binary"
     paradigm = ApiParadigm.DATA_SCHEMA

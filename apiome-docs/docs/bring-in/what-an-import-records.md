@@ -2,7 +2,7 @@
 title: "What an import records"
 description: "The format, protocol, toolchain and source details stored with every imported version."
 sidebar_position: 1.13
-tags: [catalog, import]
+tags: [api-library, import]
 ---
 
 Every import stores more than the API itself. With each new version, Apiome records **what kind
@@ -20,7 +20,7 @@ its source, converted, re-imported or refreshed later — whatever format it cam
 
 | **Original document** | The file the import read, after the secret scrub, kept in the document store | See [The original document](#the-original-document) |
 
-Format and protocol are what the [Catalog's filters](./find-apis-across-formats.md), search
+Format and protocol are what the [API Library's filters](./find-apis-across-formats.md), search
 across formats and the browse app's **Paradigm** and **Format** chips read.
 
 ### Format metadata
@@ -77,29 +77,29 @@ to the version directly, beside the import snapshot that the source workspace re
 Where the document text is also kept in the database depends on the server. With the default
 `db` document store, the database still holds the text (`sourceContent`). With an `s3` or
 `filesystem` store, it holds the `sourceDocument` pointer only. Either way, the REST API no
-longer returns `sourceContent` in a catalog item's `format_metadata`. Download the document
+longer returns `sourceContent` in a library item's `format_metadata`. Download the document
 with `GET /v1/catalog/{tenant}/{item}/source`, or **click "Download raw source"** on the item's
 **Source & Code** tab.
 :::
 
 ## Where you see it
 
-On a catalog item's **Provenance** tab, the four import steps show the records:
+On a library item's **Provenance** tab, the four import steps show the records:
 
 | Step | Shows | When nothing was recorded |
 | --- | --- | --- |
 | **Source intake** | Where the imported document came from | *Not recorded* |
 | **Format detection** | The format and protocol, as pills | *No detected format or protocol was recorded.* |
 | **Normalization** | A chip per tool and its version | *Tool versions were not recorded for this import.* |
-| **Catalog record** | The import job that created the item, and who ran it when | *Not recorded* |
+| **API Library record** | The import job that created the item, and who ran it when | *Not recorded* |
 
 Beside them, **Toolchain & routing** shows the **Fingerprint**, **Publishable**, **Secret scrub**
-and **Routing**. See [Catalog](./catalog.mdx) for the whole item page.
+and **Routing**. See [API Library](./api-library.mdx) for the whole item page.
 
 <Screenshot id="catalog-item-provenance" alt="The Provenance tab: the four import steps on the left, and Fingerprint, Publishable false and the routing reason on the right" />
 
-Over the REST API, a catalog item carries its latest revision's `sourceFormat`, `protocol`,
-`formatMetadata` and `toolVersions`; see the [Catalog REST reference](/reference/rest/catalog).
+Over the REST API, a library item carries its latest revision's `sourceFormat`, `protocol`,
+`formatMetadata` and `toolVersions`; see the [API Library REST reference](/reference/rest/catalog).
 
 ## Versions from before these records
 
@@ -119,6 +119,6 @@ recorded for this import.*
 ## Related
 
 - [Find APIs across formats](./find-apis-across-formats.md) — filter and search by format and protocol
-- [Catalog](./catalog.mdx) — the item page and its **Provenance** tab
+- [API Library](./api-library.mdx) — the item page and its **Provenance** tab
 - [Supported formats](./supported-formats.md) — every format and its protocol
-- [Read a catalog item's format details](./catalog-format-details.md) — the native structure of a payload
+- [Read a library item's format details](./library-item-format-details.md) — the native structure of a payload

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `graph` · 6 operations
 
@@ -79,7 +79,7 @@ Operation id: `get_graph_entities_v1_graph__tenant_slug__entities_get`
 
 **List an entity's graph edges**
 
-The entity's edges in the catalog dependency graph. `direction` is `out` (edges from the entity, the default) or `in` (edges to it); `kind` and `provenance` filter and may repeat. `limit` is 1–500 (default 100); `truncated` is true when more edges match. Stale edges come last with `stale: true`.
+The entity's edges in the API Library dependency graph. `direction` is `out` (edges from the entity, the default) or `in` (edges to it); `kind` and `provenance` filter and may repeat. `limit` is 1–500 (default 100); `truncated` is true when more edges match. Stale edges come last with `stale: true`.
 
 Pages by `cursor`: pass the previous page's `next_cursor` until `has_more` is false. The `total` is counted only when `include_total` is set.
 
@@ -118,7 +118,7 @@ Operation id: `get_entity_edges_v1_graph__tenant_slug__entities__kind___entity_i
 
 Every `declared` edge the entity has — written here (`source_ref: manual`), read from its spec's `x-apiome-depends-on` (`spec`) or from a Backstage `catalog-info.yaml` in its repository (`backstage:<path>`) — and the references that resolved to nothing (`unresolved`).
 
-`kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer` or `connector`; a project or catalog item may be named by slug instead of id. Reading needs the kind's `view` and changing needs its `edit` (`projects` for projects, catalog items and MCP endpoints, `consumer_contracts` for consumers, `imports` for connectors).
+`kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer` or `connector`; a project or library item may be named by slug instead of id. Reading needs the kind's `view` and changing needs its `edit` (`projects` for projects, library items and MCP endpoints, `consumer_contracts` for consumers, `imports` for connectors).
 
 Operation id: `get_entity_dependencies_v1_graph__tenant_slug__entities__kind___entity__dependencies_get`
 
@@ -145,7 +145,7 @@ Operation id: `get_entity_dependencies_v1_graph__tenant_slug__entities__kind___e
 
 Replace the entity's `manual` dependencies with `dependencies` — each `{to: {kind, id} | {slug}, pointer?, note?}` — as `depends_on` edges with provenance `declared`. An empty list clears them; spec and Backstage declarations are left alone. A target that does not exist is kept under `unresolved`, not refused. At most 200 entries. Audited as `graph.dependencies.update`.
 
-`kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer` or `connector`; a project or catalog item may be named by slug instead of id. Reading needs the kind's `view` and changing needs its `edit` (`projects` for projects, catalog items and MCP endpoints, `consumer_contracts` for consumers, `imports` for connectors).
+`kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer` or `connector`; a project or library item may be named by slug instead of id. Reading needs the kind's `view` and changing needs its `edit` (`projects` for projects, library items and MCP endpoints, `consumer_contracts` for consumers, `imports` for connectors).
 
 Operation id: `put_entity_dependencies_v1_graph__tenant_slug__entities__kind___entity__dependencies_put`
 

@@ -521,7 +521,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
           ? 'The payload changed since it was checked. Check it again.'
           : (checkedBody?.problem ?? null);
   const saveReason = catalog
-    ? 'A contract belongs to a project. A Catalog item can be checked, not saved as a case.'
+    ? 'A contract belongs to a project. A Library item can be checked, not saved as a case.'
     : onSchema
       ? schemaSaveReason
       : !report

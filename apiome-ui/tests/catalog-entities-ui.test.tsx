@@ -35,7 +35,7 @@ jest.mock('next/link', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
   useSearchParams: () => searchParams,
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
 }));
 
 jest.mock('@lib/auth/session-client', () => ({
@@ -57,7 +57,7 @@ jest.mock('@/app/components/ade/dashboard/catalog/CatalogImportDialog', () => ({
 
 import { CatalogKindsPanel } from '../src/app/components/ade/catalog/CatalogKindsPanel';
 import { CatalogEntityList } from '../src/app/components/ade/catalog/CatalogEntityList';
-import CatalogClient from '../src/app/ade/dashboard/catalog/CatalogClient';
+import CatalogClient from '../src/app/ade/dashboard/api-library/CatalogClient';
 import {
   catalogKindParam,
   entityQuery,
@@ -72,7 +72,7 @@ const AXE_OPTIONS = { rules: { 'color-contrast': { enabled: false }, region: { e
 const SUMMARY: CatalogEntitySummary = {
   kinds: [
     { kind: 'api', label: 'Project', pluralLabel: 'Projects', count: 12, ownerSupport: true, graphKind: 'project', listHref: '/ade/dashboard/projects' },
-    { kind: 'spec', label: 'Catalog item', pluralLabel: 'Catalog items', count: 48, ownerSupport: true, graphKind: 'catalog_item', listHref: '/ade/dashboard/catalog' },
+    { kind: 'spec', label: 'Library item', pluralLabel: 'Library items', count: 48, ownerSupport: true, graphKind: 'catalog_item', listHref: '/ade/dashboard/api-library' },
     { kind: 'mcp_server', label: 'MCP server', pluralLabel: 'MCP servers', count: 5, ownerSupport: true, graphKind: 'mcp_endpoint', listHref: '/ade/dashboard/mcp' },
     { kind: 'consumer', label: 'Consumer', pluralLabel: 'Consumers', count: 9, ownerSupport: true, graphKind: 'consumer', listHref: null },
     { kind: 'connector', label: 'Connector', pluralLabel: 'Connectors', count: 3, ownerSupport: true, graphKind: 'connector', listHref: '/ade/dashboard/api-sources' },
@@ -166,7 +166,7 @@ describe('the kinds panel', () => {
     render(<CatalogKindsPanel summary={SUMMARY} selected="spec" onSelect={jest.fn()} />);
     const tiles = within(screen.getByRole('group', { name: 'Kind' })).getAllByRole('button');
     expect(tiles.map((tile) => tile.textContent)).toEqual([
-      '81All kinds', '12Projects', '48Catalog items', '5MCP servers', '9Consumers', '3Connectors', '4Teams',
+      '81All kinds', '12Projects', '48Library items', '5MCP servers', '9Consumers', '3Connectors', '4Teams',
     ]);
     expect(screen.getByTestId('catalog-kind-spec')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('catalog-kind-all')).toHaveAttribute('aria-pressed', 'false');

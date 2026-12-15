@@ -19,8 +19,8 @@ now; private versions for readers are coming next.
 ## In the UI
 
 - Open [Published](./published.mdx) at `/ade/dashboard/published` to see your tenant's published versions.
-- The dedicated `apiome-browse` app renders the catalog and each spec's rendered OpenAPI, and
-  searches across every published public specification (see [Search the public catalog](#search-the-public-catalog)).
+- The dedicated `apiome-browse` app renders the API Library and each spec's rendered OpenAPI, and
+  searches across every published public specification (see [Search the public API Library](#search-the-public-api-library)).
 
 ## How current the directory is {#how-current-the-directory-is}
 
@@ -29,7 +29,7 @@ directory, and its home page lists organizations, **Recently published** version
 projects and **New organizations**. These are refreshed **every 2 minutes**, not on every page
 view. So after you publish a version:
 
-- its own page, its project's page and [search](#search-the-public-catalog) show it at once;
+- its own page, its project's page and [search](#search-the-public-api-library) show it at once;
 - the counts in the top bar and the home page's lists can take up to 2 minutes to include it.
 
 The same applies when you unpublish or delete: the item's page is gone at once, and the counts
@@ -102,7 +102,7 @@ group** and **Since version** filters and a Markdown copy. Open it with **Change
 project's **Version history**, or **See the whole changelog →** on a version's **Changes** tab. See
 [API changelog](./api-changelog.mdx).
 
-## Search the public catalog
+## Search the public API Library
 
 The browse app's **Search** page (`/search`) searches the normalized model of every published public
 version, not only names and descriptions: organizations, API products on the portal, projects,
@@ -137,7 +137,7 @@ The palette answers on every keystroke, so it looks only at **names**:
 
 It does not look at descriptions or notes, and it does not suggest tags, parameters, request
 bodies, responses, version notes or changelog entries. **Press <kbd>↵</kbd> on the first row**
-(**Search the catalog for "…"**) to run the full search, which covers all of them.
+(**Search the API Library for "…"**) to run the full search, which covers all of them.
 
 - **A name typed exactly comes first.** `Pet` puts the schema called *Pet* ahead of *PetStore* and
   *CarpetOrder*.
@@ -197,7 +197,7 @@ them were tagged once, so the `format:` and `paradigm:` filters find them too:
 ### Results page
 
 - **Scope tabs** — *All*, *Operations*, *Schemas*, *Projects & orgs* and *MCP servers* (the public
-  MCP catalog, searched with the same words). Each API tab shows its count; **MCP servers** shows
+  MCP library, searched with the same words). Each API tab shows its count; **MCP servers** shows
   its count once you open it. A count ending in **+** means a kind of result has more than 1,000
   matches: narrow the search to see the rest.
 - **Filters rail** — latest versions only or every published version, kind, HTTP method, change
@@ -283,7 +283,7 @@ it answers as you type.
    one); the jump wraps around. **Press <kbd>Esc</kbd>** or **click Clear find** (×) to show the whole
    version again.
 
-The box reads the same query language as the catalog search:
+The box reads the same query language as the API Library search:
 
 | Write | To find |
 |---|---|
@@ -294,7 +294,7 @@ The box reads the same query language as the catalog search:
 | `path:{petId}` | Operations whose path contains the text |
 | `type:schema` | One kind — `operation` or `schema` (aliases such as `endpoint` and `model` work), or `workflow` on the Arazzo view |
 
-Catalog-only filters (`org:`, `project:`, `version:`, …) are ignored here, because everything on the
+API Library-only filters (`org:`, `project:`, `version:`, …) are ignored here, because everything on the
 page is already in that organization, project and version.
 
 When nothing matches, the page says *Nothing in this version matches …* with a **Clear search**
@@ -308,32 +308,32 @@ page opens already narrowed and scrolled to that operation.
 
 ### Search MCP servers, including the MCP Registry {#search-mcp-servers}
 
-**Browse to `/mcp/search`** in the browse app (the **MCP Catalog** link in the navbar, then the
+**Browse to `/mcp/search`** in the browse app (the **MCP Library** link in the navbar, then the
 search box) to search the tools, resources and prompts of every published public MCP server. Results
 are sorted by relevance while you search; choose **Top graded** under **Sort** to lead with the
 best-graded servers.
 
 To add servers from the [MCP Registry](https://registry.modelcontextprotocol.io), **tick Include MCP
 Registry** next to **Sort**. The page then searches the registry for servers whose names match your
-words and lists them after the catalog results:
+words and lists them after the API Library results:
 
-- **Provenance badges.** Each result is labelled **Catalog** (a server published in Apiome) or
+- **Provenance badges.** Each result is labelled **API Library** (a server published in Apiome) or
   **MCP Registry** (a server listed only in the registry). A registry server that is no longer active
   also shows its status, such as **deprecated**. Registry results show the server name
   (`io.github.acme/weather`), its host, version and transport, and open the server's website when it
   has one.
-- **No duplicates.** A registry server that is already published in the catalog is shown once, as the
-  catalog result, with an **In MCP Registry** badge. A server counts as the same when its registry
+- **No duplicates.** A registry server that is already published in the API Library is shown once, as the
+  API Library result, with an **In MCP Registry** badge. A server counts as the same when its registry
   name matches the one it was imported with, or when one of its remote URLs is the published
   server's URL (ignoring credentials, the query string and a trailing `/`). The note above the results
-  says how many registry servers there are and how many were already in the catalog.
-- **When the registry is down.** The catalog results still show. The note says the registry could
+  says how many registry servers there are and how many were already in the API Library.
+- **When the registry is down.** The API Library results still show. The note says the registry could
   not be reached.
 - **Share.** The toggle is carried in the URL as `registry=1`.
 
 Operators point the browse app at another registry with `MCP_REGISTRY_SEARCH_URL`, or set it to an
 empty value to turn registry search off. Workspaces can run the same federated search over the REST
-API — see [Search MCP servers with the registry](../bring-in/mcp-servers.mdx#search-your-catalog-and-the-registry-together).
+API — see [Search MCP servers with the registry](../bring-in/mcp-servers.mdx#search-your-api-library-and-the-registry-together).
 
 ## Try It {#try-it}
 

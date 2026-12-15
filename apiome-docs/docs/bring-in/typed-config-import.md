@@ -1,6 +1,6 @@
 ---
 title: "Import CUE, Pkl and Dhall schemas"
-description: "Catalog typed configuration schemas, evaluated by each language's own tool."
+description: "Import typed configuration schemas, evaluated by each language's own tool."
 sidebar_position: 8.9
 tags: [import, cue, pkl, dhall, configuration, schema]
 ---
@@ -15,7 +15,7 @@ CUE, Pkl and Dhall are **beta** formats: they work, but their round-trip fidelit
 
 CUE, Pkl and Dhall are typed configuration languages: platform teams use them to write the
 contract a configuration must meet — which fields exist, their types, and the constraints on them.
-Apiome imports those contracts as **schema types** in the catalog, with the constraints attached.
+Apiome imports those contracts as **schema types** in the API Library, with the constraints attached.
 
 ## Each language reads itself
 
@@ -51,7 +51,7 @@ Import the file like any other specification: in the [import wizard](./import-wi
 recognises each language from its source and picks **CUE** (`cue`), **Pkl** (`pkl`) or **Dhall**
 (`dhall`).
 
-The types land in the [Catalog](./catalog.mdx) as a schemas-only item, named after the root's main
+The types land in the [API Library](./api-library.mdx) as a schemas-only item, named after the root's main
 record.
 
 ## What each part becomes
@@ -114,7 +114,7 @@ ledger rather than approximating them:
 
 ## What is inferred
 
-On the catalog item, a type Apiome names (an anonymous record or list item) is **synthesized**. Those entities carry a badge with the evidence, and the
+On the library item, a type Apiome names (an anonymous record or list item) is **synthesized**. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 
@@ -124,5 +124,5 @@ On the catalog item, a type Apiome names (an anonymous record or list item) is *
   [Pkl](./supported-formats.md#format-pkl) and [Dhall](./supported-formats.md#format-dhall).
 - [Import Pydantic models](./pydantic-model-import.md) and [Import Zod schemas](./zod-schema-import.md):
   other code-first schema sources, modelled the same way.
-- [Read a catalog item's format details](./catalog-format-details.md): where the coverage ledger
+- [Read a library item's format details](./library-item-format-details.md): where the coverage ledger
   lists what was declared.

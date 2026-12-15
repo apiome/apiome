@@ -40,7 +40,7 @@ it; the editor says so above the description.
 Rows are resources — **Projects**, **Versions**, **Classes**, **Properties**, **Paths**,
 **Primitives / Types**, **Imports**, **Members**, **API keys**, **Billing**, **Lint findings**,
 **Verification targets**, **Verification evidence**, **Consumer contracts**, **Teams**, **Pacts**,
-**Contracts**, **Agreements**, **MCP catalog**, **Mocks** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
+**Contracts**, **Agreements**, **MCP library**, **Mocks** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
 Columns are the actions: **View**, **Create**, **Edit**, **Delete**, **Publish** and **Manage**.
 **Manage** applies to **Document storage** only, which has no other action; a cell that is not a
 permission shows a dash. Each cell is a
@@ -95,12 +95,12 @@ and **Admin** roles hold all of it; **Editor** can view, create and edit but not
 can only view. Custom roles do not get it automatically. Every change it allows is recorded in the
 [Access audit](../govern/access-audit.mdx#agreements-events).
 
-**MCP catalog** (`mcp_catalog`) controls [MCP servers](../bring-in/mcp-servers.mdx#who-can-do-what):
+**MCP library** (`mcp_catalog`) controls [MCP servers](../bring-in/mcp-servers.mdx#who-can-do-what):
 the catalogued servers, their sources, tags, categories, collections, probes and the digest
 settings. Adding a server, importing a manifest and creating a category or a collection need
 **Create**; changing them, running discovery or a probe and testing a tool need **Edit**; deleting a
 server, a category or a collection needs **Delete**. **Publish** is the elevated permission:
-publishing a server to the public catalog, storing or clearing its credential, connecting it with
+publishing a server to the public API Library, storing or clearing its credential, connecting it with
 OAuth, and running a tool that is flagged destructive. The built-in **Owner** and **Admin** roles
 hold all of it; **Editor** can view, create and edit; **Viewer** can only view. Custom roles do not
 get it automatically. Saved searches, notes and the recently-viewed marker need no permission.
@@ -117,7 +117,7 @@ workspace's documents are kept — see
 have it; **Editor** and **Viewer** do not. Grant it on a custom role only for people who may handle
 the workspace's storage credentials.
 
-## What each role can do in Catalog, Projects and Versions
+## What each role can do in API Library, Projects and Versions
 
 The built-in roles, action by action. A button or menu item appears only for a role that can use
 it, and the REST API refuses the same action with `403` for a role that cannot. **Owner** here
@@ -125,17 +125,17 @@ means a tenant administrator; **Admin** has the same rights in these areas.
 
 | Area | Action | Needs | Viewer | Editor | Owner |
 | --- | --- | --- | --- | --- | --- |
-| Catalog | Import to catalog | `imports:create` | — | ✓ | ✓ |
-| Catalog | Cancel an import | `imports:delete` | — | ✓ | ✓ |
-| Catalog | Categorize | `projects:edit` | — | ✓ | ✓ |
-| Catalog | Set up live refresh | `projects:edit` | — | ✓ | ✓ |
-| Catalog | Dismiss drift | `projects:edit` | — | ✓ | ✓ |
-| Catalog | Set drift alerts | `imports:edit` | — | ✓ | ✓ |
-| Catalog | Convert to project | `projects:create` | — | ✓ | ✓ |
-| Catalog | Delete item | `projects:delete` | — | ✓ | ✓ |
-| Catalog | Undelete item | `projects:edit` | — | ✓ | ✓ |
-| Catalog | Permanently delete item | `projects:delete` | — | ✓ | ✓ |
-| Catalog | Export an item | any member | ✓ | ✓ | ✓ |
+| API Library | Import to API Library | `imports:create` | — | ✓ | ✓ |
+| API Library | Cancel an import | `imports:delete` | — | ✓ | ✓ |
+| API Library | Categorize | `projects:edit` | — | ✓ | ✓ |
+| API Library | Set up live refresh | `projects:edit` | — | ✓ | ✓ |
+| API Library | Dismiss drift | `projects:edit` | — | ✓ | ✓ |
+| API Library | Set drift alerts | `imports:edit` | — | ✓ | ✓ |
+| API Library | Convert to project | `projects:create` | — | ✓ | ✓ |
+| API Library | Delete item | `projects:delete` | — | ✓ | ✓ |
+| API Library | Undelete item | `projects:edit` | — | ✓ | ✓ |
+| API Library | Permanently delete item | `projects:delete` | — | ✓ | ✓ |
+| API Library | Export an item | any member | ✓ | ✓ | ✓ |
 | Projects | New project | `projects:create` | — | ✓ | ✓ |
 | Projects | Edit project | `projects:edit` | — | ✓ | ✓ |
 | Projects | Delete project | `projects:delete` | — | ✓ | ✓ |
@@ -147,7 +147,7 @@ means a tenant administrator; **Admin** has the same rights in these areas.
 | Versions | Unpublish | `versions:publish` | — | — | ✓ |
 | Versions | Export a version | any member | ✓ | ✓ | ✓ |
 | Export studio | Preview, verify and generate an export | any member | ✓ | ✓ | ✓ |
-| Export studio | Export several catalog items at once | any member | ✓ | ✓ | ✓ |
+| Export studio | Export several library items at once | any member | ✓ | ✓ | ✓ |
 | Export studio | See, download or cancel any member's export job | any member | ✓ | ✓ | ✓ |
 | Export studio | Test-drive an export on a mock server | any member | ✓ | ✓ | ✓ |
 

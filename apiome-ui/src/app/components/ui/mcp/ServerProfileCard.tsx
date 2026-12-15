@@ -208,7 +208,7 @@ export const ServerProfileCard = React.forwardRef<HTMLElement, ServerProfileCard
             <span className="font-medium text-fg-muted">Provenance</span>
             <McpBadge
               tone={mcpProvenanceAddedViaBadge(profile.addedVia).tone}
-              title="How this endpoint entered the catalog"
+              title="How this endpoint entered the MCP library"
             >
               {mcpProvenanceAddedViaBadge(profile.addedVia).label}
             </McpBadge>

@@ -128,7 +128,7 @@ describe('ConversionPreviewDialog', () => {
 
   it('labels the confirm button "Convert & create Project" on a first conversion (MFI-27.1)', async () => {
     global.fetch = okFetch(HIGH_TIER) as unknown as typeof fetch;
-    render(<ConversionPreviewDialog itemId="cat-1" itemName="Catalog" open onOpenChange={() => {}} />);
+    render(<ConversionPreviewDialog itemId="cat-1" itemName="API Library" open onOpenChange={() => {}} />);
 
     await waitFor(() => expect(screen.getByTestId('conversion-convert-btn')).toBeInTheDocument());
     expect(screen.getByTestId('conversion-convert-btn')).toHaveTextContent(/^Convert & create Project$/);
@@ -157,7 +157,7 @@ describe('ConversionPreviewDialog', () => {
 
   it('does not gate Convert on high tier (warning shown, no acknowledgement)', async () => {
     global.fetch = okFetch(HIGH_TIER) as unknown as typeof fetch;
-    render(<ConversionPreviewDialog itemId="cat-1" itemName="Catalog" open onOpenChange={() => {}} />);
+    render(<ConversionPreviewDialog itemId="cat-1" itemName="API Library" open onOpenChange={() => {}} />);
 
     await waitFor(() => expect(screen.getByTestId('conversion-convert-btn')).toBeInTheDocument());
     expect(screen.getByTestId('conversion-warning-banner')).toHaveAttribute('data-severity', 'info');
@@ -176,7 +176,7 @@ describe('ConversionPreviewDialog', () => {
     render(
       <ConversionPreviewDialog
         itemId="cat-1"
-        itemName="Catalog"
+        itemName="API Library"
         open
         onOpenChange={onOpenChange}
         onConverted={onConverted}
@@ -208,7 +208,7 @@ describe('ConversionPreviewDialog', () => {
     const onConverted = jest.fn();
     const onOpenChange = jest.fn();
     render(
-      <ConversionPreviewDialog itemId="cat-1" itemName="Catalog" open onOpenChange={onOpenChange} onConverted={onConverted} />
+      <ConversionPreviewDialog itemId="cat-1" itemName="API Library" open onOpenChange={onOpenChange} onConverted={onConverted} />
     );
 
     await waitFor(() => expect(screen.getByText('Cancel')).toBeInTheDocument());
@@ -226,7 +226,7 @@ describe('ConversionPreviewDialog', () => {
       .mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({ success: false, error: 'boom' }) })
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(HIGH_TIER) });
     global.fetch = fetchMock as unknown as typeof fetch;
-    render(<ConversionPreviewDialog itemId="cat-1" itemName="Catalog" open onOpenChange={() => {}} />);
+    render(<ConversionPreviewDialog itemId="cat-1" itemName="API Library" open onOpenChange={() => {}} />);
 
     await waitFor(() => expect(screen.getByTestId('conversion-preview-error')).toBeInTheDocument());
     expect(screen.getByText('boom')).toBeInTheDocument();

@@ -131,7 +131,7 @@ export function StateRows({ idPrefix, states, suggestions, onChange }: StateRows
               <p className="ppub-hint" data-testid="ppub-state-known">
                 {known.source === 'mock'
                   ? `A scenario of the provider’s mock${known.description ? `: ${known.description}` : ''}.`
-                  : `In the provider’s state catalogue${known.parameters.length ? ` — takes ${known.parameters.map((p) => `${p.name}${p.required ? ' (required)' : ''}`).join(', ')}` : ''}.`}
+                  : `In the provider’s state list${known.parameters.length ? ` — takes ${known.parameters.map((p) => `${p.name}${p.required ? ' (required)' : ''}`).join(', ')}` : ''}.`}
               </p>
             ) : null}
           </div>

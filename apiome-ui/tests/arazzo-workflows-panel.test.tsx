@@ -88,13 +88,13 @@ describe('loading', () => {
       workflows: () => {
         calls += 1;
         return calls === 1
-          ? res({ success: false, error: 'Catalog item not found' }, 404)
+          ? res({ success: false, error: 'Library item not found' }, 404)
           : res({ success: true, workflows: WORKFLOWS_RESPONSE });
       },
     });
     render(<ArazzoWorkflowsPanel endpoint={ENDPOINT} active />);
     expect(await screen.findByText("Couldn't load the workflows.")).toBeInTheDocument();
-    expect(screen.getByText('Catalog item not found')).toBeInTheDocument();
+    expect(screen.getByText('Library item not found')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }));
     expect(await screen.findByTestId('awf-panel')).toBeInTheDocument();
     expect(calls).toBe(2);

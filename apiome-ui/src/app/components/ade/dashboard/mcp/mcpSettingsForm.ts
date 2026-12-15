@@ -19,7 +19,7 @@ export type McpVisibility = 'private' | 'public';
 /** Option list for the visibility select (value + human label). */
 export const MCP_VISIBILITY_OPTIONS: { value: McpVisibility; label: string }[] = [
   { value: 'private', label: 'Private (only your tenant)' },
-  { value: 'public', label: 'Public (listed in the public catalog)' },
+  { value: 'public', label: 'Public (listed in the public MCP library)' },
 ];
 
 // --- Discovery cadence ----------------------------------------------------------------------

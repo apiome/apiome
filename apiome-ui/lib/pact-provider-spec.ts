@@ -544,7 +544,7 @@ export async function loadProviderSpec(provider: string, urls: SpecUrls, fetchJs
   }
   if (!catalogue || catalogue.status >= 400) {
     if (catalogue?.status !== 404) {
-      spec.problems.push(`The provider-state catalogue could not be read: ${errorText(catalogue?.body, 'apiome-rest not reachable')}.`);
+      spec.problems.push(`The provider-state list could not be read: ${errorText(catalogue?.body, 'apiome-rest not reachable')}.`);
     }
   }
   spec.states = stateSuggestions(catalogue && catalogue.status < 400 ? catalogue.body : null, scenarios);

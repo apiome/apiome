@@ -151,7 +151,7 @@ const CONTROL_PANEL: LauncherApp = {
 const BROWSER: LauncherApp = {
   id: 'browser',
   name: 'Browser',
-  tagline: 'Public catalog',
+  tagline: 'Public API Library',
   description: 'Discover and compare published specifications from every organization.',
   href: BROWSE_APP_URL,
   enabled: true,

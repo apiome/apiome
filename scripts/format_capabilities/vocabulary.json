@@ -105,7 +105,7 @@
       "category": "analyzer_failed",
       "category_label": "Analysis failed",
       "summary_template": "The analyzer failed on this revision, so {construct} was never described. The import itself completed.",
-      "remediation": "Re-import to retry the analysis; the catalog item is unaffected.",
+      "remediation": "Re-import to retry the analysis; the library item is unaffected.",
       "source_missing": false
     },
     {

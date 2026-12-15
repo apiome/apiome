@@ -24,7 +24,7 @@ const DIR = 'hive-at-size';
 const CARDS_TOLERANCE_PX = 4;
 
 const TABLES: Array<{ name: string; route: string; file: string }> = [
-  { name: 'the Catalog table with 1,000 items', route: 'catalog', file: 'catalog-table-1000.html' },
+  { name: 'the API Library table with 1,000 items', route: 'catalog', file: 'catalog-table-1000.html' },
   { name: 'the versions table with 300 revisions', route: 'versions', file: 'versions-300.html' },
 ];
 
@@ -51,7 +51,7 @@ for (const { name, route, file } of TABLES) {
  */
 test('the Catalog cards with 1,000 items keep their first card where three items put it', async ({ page }) => {
   const entry = parityRoute('catalog');
-  if (!entry.firstRow) throw new Error('visual-parity: route "catalog" carries no first-row budget');
+  if (!entry.firstRow) throw new Error('visual-parity: route "API Library" carries no first-row budget');
   await openMockup(page, entry.mockup, { theme: null, mockupView: entry.mockupView });
   const width = (await collectSide(page, 'mockup')).scope.width;
   const budget: FirstRowBudget = { ...entry.firstRow, selector: '.page-body [data-testid="catalog-card"]' };

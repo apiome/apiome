@@ -204,14 +204,14 @@ def _tenant_id(auth_data: Mapping[str, Any]) -> str:
     """The authenticated tenant id, or a 403."""
     tenant_id = auth_data.get("tenant_id")
     if not tenant_id:
-        raise HTTPException(status_code=403, detail="No tenant context for the catalog.")
+        raise HTTPException(status_code=403, detail="No tenant context for the API Library.")
     return str(tenant_id)
 
 
 def _require_item(tenant_id: str, item_id: str) -> None:
     """404 unless ``item_id`` is a live catalog item in the tenant."""
     if not db.get_catalog_item_by_id(item_id, tenant_id):
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
 
 def _audit(
@@ -245,7 +245,7 @@ def get_catalog_drift_settings(
     tenant_slug: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogDriftSettingsOut:
-    """Read the tenant's catalog drift alert settings (``projects:view``)."""
+    """Read the tenant's API Library drift alert settings (``projects:view``)."""
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     enforce_permission(db, auth_data, Resource.PROJECTS, Action.VIEW, target="catalog:drift-notifications")
@@ -258,7 +258,7 @@ def put_catalog_drift_settings(
     body: CatalogDriftSettings,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogDriftSettingsOut:
-    """Replace the tenant's catalog drift alert settings (``imports:edit``).
+    """Replace the tenant's API Library drift alert settings (``imports:edit``).
 
     Which severities are announced (the rest only badge), immediate or daily-digest delivery,
     whether breaking drift skips the digest, and the stored email opt-in. Announcements go to the

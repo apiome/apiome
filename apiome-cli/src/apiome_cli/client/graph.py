@@ -1,7 +1,7 @@
 """Pure helpers for ``apiome graph`` — CDG-3.2 (#5967).
 
 The ``--depends-on`` grammar is the one ``x-apiome-depends-on`` uses in a spec:
-``<slug>[#<pointer>]`` names a project or catalog item by slug, with an optional JSON pointer into
+``<slug>[#<pointer>]`` names a project or library item by slug, with an optional JSON pointer into
 it. ``<kind>:<id>[#<pointer>]`` names any entity by id.
 """
 

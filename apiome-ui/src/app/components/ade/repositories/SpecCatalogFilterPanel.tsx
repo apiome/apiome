@@ -162,7 +162,7 @@ export function SpecCatalogFilterPanel({
   ];
 
   return (
-    <Card className="spec-filters" aria-label="Catalog filters" data-testid="spec-catalog-filters">
+    <Card className="spec-filters" aria-label="Spec list filters" data-testid="spec-catalog-filters">
       <div className="spec-filters__row">
         <div className="input-wrap spec-filters__search">
           <Search aria-hidden />
