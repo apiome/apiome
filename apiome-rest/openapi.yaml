@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.789.0
+  version: 1.790.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -125892,8 +125892,14 @@ paths:
       tags:
       - ops
       summary: Ops Status
-      description: Combined metrics + backup status — one call backing the dashboard.
-        Platform-admin only.
+      description: 'Combined metrics, backup status and job queue — one call backing
+        the dashboard. Platform-admin only.
+
+
+        ``jobs`` is the snapshot of ``GET /v1/ops/jobs`` without the per-tenant rows;
+        it is
+
+        ``{"status": "unavailable"}`` when the job table cannot be read.'
       operationId: ops_status_v1_ops_status_get
       parameters:
       - name: tenant_slug
@@ -125943,6 +125949,89 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for ops statusresponse422.
+  /v1/ops/jobs:
+    get:
+      tags:
+      - ops
+      summary: Ops Jobs
+      description: "The shared job queue: metrics per kind, tenant and schedule, and\
+        \ its alerts (JOB-1.9). Platform-admin only.\n\nRead from the job table, so\
+        \ the numbers are the whole installation's, not this replica's:\n\n* ``kinds``\
+        \ — every job kind, with ``queued``, ``queued_due``, ``running``,\n  ``oldest_queued_seconds``\
+        \ (how long the oldest due job has waited) and, over the last\n  ``window_seconds``,\
+        \ ``succeeded``, ``failed``, ``cancelled``, ``attempts``, ``retried``,\n \
+        \ ``lease_expiries`` and ``duration_seconds`` (``p50``, ``p95``, ``p99``,\
+        \ ``max``), plus the\n  state of its ``queue_age``, ``lease_expiries`` and\
+        \ ``no_worker`` alerts;\n* ``tenants`` — the same numbers per kind and tenant,\
+        \ busiest first (``tenant_id`` is ``null``\n  for installation-wide work),\
+        \ with ``tenants_total`` and ``tenants_truncated``;\n* ``schedules`` — each\
+        \ schedule's ``enabled``, ``next_run_at``, ``last_run_at``, ``lag_seconds``\n\
+        \  and the state of its ``scheduler_lag`` alert;\n* ``alerts`` — the alerts\
+        \ firing now; ``status`` is ``firing`` when there is one, else ``ok``;\n*\
+        \ ``thresholds`` — the settings the alerts use.\n\nEach alert that starts\
+        \ or stops firing logs one ``job.queue_alert`` line."
+      operationId: ops_jobs_v1_ops_jobs_get
+      parameters:
+      - name: tenant_limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 0
+          description: Most (kind, tenant) rows to return, busiest first. 0 returns
+            none.
+          default: 50
+          title: Tenant Limit
+        description: Most (kind, tenant) rows to return, busiest first. 0 returns
+          none.
+      - name: tenant_slug
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Jobsauthorization schema.
+          - type: 'null'
+            description: Ops Jobsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ops Jobs Xapikey schema.
+          - type: 'null'
+            description: Ops Jobs Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for ops jobs.
+          content:
+            application/json:
+              schema:
+                description: Response payload for ops jobsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for ops jobsresponse422.
   /v1/ops/mcp-discovery-sweep:
     get:
       tags:

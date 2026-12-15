@@ -451,6 +451,11 @@ each pool's slots in use and how many jobs succeeded, failed, were cancelled, hi
 were killed for memory or were handed back; see
 [Process roles](./operating-apiome.mdx#process-roles).
 
+The queue as a whole — jobs waiting and running per kind and tenant, the oldest wait, failures,
+run-time percentiles, lease expiries and each schedule's lag — is on the ops dashboard and
+`GET /v1/ops/jobs`, with alerts for every kind and schedule. See
+[Watch and run the job queue](./watch-the-job-queue.mdx).
+
 ## On-demand jobs
 
 Work a request starts — an import, an export, a lint — is **submitted**, not run, by the API. The
