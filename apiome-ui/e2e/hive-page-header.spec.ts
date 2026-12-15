@@ -233,7 +233,7 @@ test.describe('page chrome', () => {
       await page
         .getByTestId('specimen-detail')
         .getByRole('navigation', { name: 'Breadcrumb' })
-        .getByRole('link', { name: 'Catalog' })
+        .getByRole('link', { name: 'API Library' })
         .click();
 
       await expect(page).toHaveURL(/\/design-system\/page-header$/);

@@ -144,7 +144,7 @@ def test_formats_renders_a_readable_table(api_key_env: None, httpx_mock: Any) ->
     assert "openapi" in result.stdout
     assert "grpc" in result.stdout
     assert "Project" in result.stdout
-    assert "Catalog" in result.stdout
+    assert "API Library" in result.stdout
 
 
 def test_table_reports_the_missing_toolchain_rather_than_hiding_the_format(

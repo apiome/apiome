@@ -129,13 +129,13 @@ def routing_label(row: dict[str, Any]) -> str:
         row: A matrix row.
 
     Returns:
-        ``Project``, ``Catalog``, or an empty cell for an export-only destination, which is never
+        ``Project``, ``API Library``, or an empty cell for an export-only destination, which is never
         imported and so is routed nowhere.
     """
     support = row.get("import_support")
     if not isinstance(support, dict) or not support.get("supported"):
         return ""
-    return "Project" if support.get("publishable") else "Catalog"
+    return "Project" if support.get("publishable") else "API Library"
 
 
 def runtime_label(row: dict[str, Any]) -> str:
