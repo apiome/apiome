@@ -185,6 +185,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['search', 'filter', 'protocol', 'domain', 'tag', 'browse', 'catalog', 'facet'],
   },
   {
+    id: 'format-maturity',
+    title: 'Format maturity',
+    summary: 'What stable and beta formats mean, and how a format becomes stable.',
+    page: 'apiome-docs/docs/bring-in/format-maturity.md',
+    section: 'reference',
+    keywords: ['stable', 'beta', 'badge', 'promotion', 'support level'],
+  },
+  {
     id: 'what-an-import-records',
     title: 'What an import records',
     summary: 'The format, protocol, toolchain and source details stored with every imported version.',
@@ -2779,6 +2787,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     page: 'apiome-docs/docs/admin/add-a-job-kind.mdx',
     section: 'reference',
     keywords: ['contributor', 'queue', 'idempotency', 'handler', 'worker'],
+  },
+  {
+    id: 'data-retention',
+    title: 'Data retention',
+    summary: 'What Apiome deletes on a schedule, how long rows are kept, and the settings.',
+    page: 'apiome-docs/docs/admin/data-retention.mdx',
+    section: 'reference',
+    keywords: ['purge', 'cleanup', 'expiry', 'batch', 'webhook payload', 'export runs', 'signup'],
   },
   {
     id: 'document-store',

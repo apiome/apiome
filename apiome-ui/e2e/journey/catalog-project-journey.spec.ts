@@ -174,7 +174,7 @@ test.describe('RC6-H1 — Catalog → Project journey', () => {
     await page.getByTestId('catalog-search').fill(TITLE);
     await page.getByText(TITLE, { exact: true }).first().click();
 
-    await page.waitForURL(/\/ade\/dashboard\/catalog\/[^/?]+/, { timeout: 60_000 });
+    await page.waitForURL(/\/ade\/dashboard\/api-library\/[^/?]+/, { timeout: 60_000 });
     itemId = new URL(page.url()).pathname.split('/').at(-1) ?? null;
     expect(itemId).toBeTruthy();
     await expect(page.getByTestId('catalog-detail-convert')).toBeVisible({ timeout: 60_000 });
