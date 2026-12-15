@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.787.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `internal-mcp-export` · 2 operations
 
@@ -142,6 +142,8 @@ Attributes:
 | `contentInline` | boolean | no | Content Inline. |
 | `downloadPath` | string or null | no | Download Path. |
 | `error` | object or null | no | Error. |
+| `maturity` | string or null | no | Maturity of the format exported (FMT-3, #8019): `stable` or `beta`. |
+| `warnings` | array of string | no | Non-fatal notes (FMT-3, #8019): a beta format adds one entry saying its round-trip fidelity is not tested in CI. |
 
 ### `McpExportTargetsRequest` {#schema-mcpexporttargetsrequest}
 

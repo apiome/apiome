@@ -44,6 +44,7 @@ from apiome_cli.client.http import RestClient
 from apiome_cli.client.project_version_resolve import resolve_project_uuid
 from apiome_cli.config import require_api_key
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_USAGE
+from apiome_cli.maturity import maturity_notice_lines
 from apiome_cli.export_output import (
     enforce_export_fidelity_gate,
     format_export_fidelity_summary,
@@ -423,6 +424,8 @@ def run_generic_export(
         for line in format_export_fidelity_summary(fidelity, target=target_key):
             typer.echo(line, err=True)
         for line in format_overlay_summary(result.get("overlay")):
+            typer.echo(line, err=True)
+        for line in maturity_notice_lines(result):
             typer.echo(line, err=True)
     report_job_deliveries(client, tenant_slug, job_id, expected=len(profile_ids), poll_interval=poll_interval,
                           timeout=export_timeout)

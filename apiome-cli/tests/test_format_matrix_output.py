@@ -250,6 +250,7 @@ def test_table_rows_tolerate_a_row_missing_its_import_block() -> None:
             "key": "x",
             "label": "X",
             "paradigm": "",
+            "maturity": "",
             "direction": "",
             "routing": "",
             "input_kinds": [],

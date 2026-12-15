@@ -834,3 +834,14 @@ async def test_db_lint_scorer_missing_version_returns_none(monkeypatch: pytest.M
     monkeypatch.setattr(database.db, "get_version_by_id", lambda vid, tid: None)
     lint = await DbLintScorer().score(tenant_slug="acme", tenant_id="t", version_record_id="v-1")
     assert lint is None
+
+
+def test_preview_carries_source_format_maturity() -> None:
+    """FMT-3 (#8019): a conversion reports the maturity of its source format, and warns on beta."""
+    from app.format_maturity_result import maturity_and_warnings
+
+    preview = preview_conversion(_source())
+    expected, warnings = maturity_and_warnings("odata")
+    assert preview.maturity == expected
+    assert preview.warnings == warnings
+    assert (preview.maturity == "beta") == bool(preview.warnings)

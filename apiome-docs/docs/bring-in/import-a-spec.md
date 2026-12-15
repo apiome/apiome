@@ -27,6 +27,7 @@ The same answer is machine-readable at `GET /v1/formats/matrix` and printed by `
 ```bash
 apiome formats                              # every format, as a table
 apiome formats --direction import           # only what Apiome can read
+apiome formats --stable                     # only the stable formats
 apiome formats --paradigm event --json      # one paradigm, machine-readable
 ```
 

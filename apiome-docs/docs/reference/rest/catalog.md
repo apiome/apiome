@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.787.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog` · 12 operations
 
@@ -914,6 +914,8 @@ would emit, for the collapsible raw preview and the CLI ``--out`` write-out.
 | `conversionMode` | string | no | How the document was produced: passthrough (OpenAPI/Swagger), typespec_native, or lossy (MFI-22.7). |
 | `projection` | object | no | The bounded projection-manifest summary for this conversion (CPDO-1.3): the snapshot hash, the converter tool versions, and the per-status/reason/scope tallies. The node/edge graph itself is paged from POST .../projection using this hash. |
 | `conversionPack` | object or null | no | The per-format conversion pack that shaped this conversion (MFI-22.8): its key and label, whether the document came from the native projection or an installed external converter (and why not, when not), the refinements it made, its documented losses and expected tiers. Null on the passthrough/native paths and for a format with no pack. |
+| `maturity` | string or null | no | Maturity of the source format being converted (FMT-3, #8019): ``stable`` or ``beta``. |
+| `warnings` | array of string | no | Non-fatal notes (FMT-3, #8019): a beta source format adds one entry saying its round-trip fidelity is not tested in CI. |
 
 ### `HTTPValidationError` {#schema-httpvalidationerror}
 

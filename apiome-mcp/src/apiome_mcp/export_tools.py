@@ -4,7 +4,8 @@ Two **generic** export tools: any emitter registered in apiome-rest is exportabl
 per-format tool code (the per-format tools of #2866/#2867 are not needed).
 
 * ``export.targets`` — for an artifact version, every registered export target with its per-source
-  fidelity tier, options schema and defaults (the answer of ``GET /v1/export/{tenant}/targets``).
+  fidelity tier, options schema, defaults and format ``maturity`` (``stable`` or ``beta``; the answer of
+  ``GET /v1/export/{tenant}/targets``).
 * ``version.export`` — runs an export job for a target key and options, and returns the emitted files
   (inline when small, otherwise a REST download reference) together with the structured fidelity report:
   the tier, the per-construct ``LossinessReport`` and the advisory, plus the transcoding guard. A job still
@@ -14,6 +15,8 @@ per-format tool code (the per-format tools of #2866/#2867 are not needed).
   A conversion that loses fidelity needs ``allow_lossy=true`` (MFX-40.2, #4340; the CLI ``--force``):
   without it the tool answers ``state: blocked`` with the report and the advisory and emits nothing.
   ``advisory`` is the canonical MFX-2.4 advisory string — the words the UI, browse and the CLI show.
+  The result also carries ``maturity`` (``stable`` or ``beta``) and ``warnings`` (FMT-3, #8019): a beta
+  format adds one entry saying its round-trip fidelity is not tested in CI.
 
 Both require an MCP API key. They export within the key's own tenant, and only an artifact the key's
 scope allows. The emitter registry and the export job engine live in apiome-rest; these tools call its
@@ -129,7 +132,8 @@ async def build_version_export_response(
         transport: An ``httpx`` transport (tests).
 
     Returns:
-        ``{jobId, state (blocked / queued / running / completed / failed / canceled), advisory,
+        ``{jobId, state (blocked / queued / running / completed / failed / canceled), advisory, maturity,
+        warnings,
         fidelity: {summary, report, advisory, …}, guard, files: [{path, mediaType,
         sizeBytes, content?}], contentInline, downloadPath, error}``.
 

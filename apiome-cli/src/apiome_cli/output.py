@@ -11,6 +11,7 @@ import typer
 from rich.table import Table
 
 from apiome_cli.cli_context import json_mode_from_context
+from apiome_cli.maturity import maturity_label
 from apiome_cli.terminal import make_console
 
 __all__ = [
@@ -44,7 +45,9 @@ def emit_json(payload: Any) -> None:
 
 
 def _import_message_dict(item: Any) -> dict[str, str] | None:
-    """Normalize one REST ``ImportMessage`` or coercion warning for display."""
+    """Normalize one REST ``ImportMessage``, coercion warning or plain-string note for display."""
+    if isinstance(item, str):
+        return {"message": item} if item else None
     if isinstance(item, dict):
         message = item.get("message")
         if not isinstance(message, str):
@@ -250,6 +253,9 @@ def emit_import_result(
     )
     typer.echo(f"  Project: {project_label} — {project_id}")
     typer.echo(f"  Version: {version_full} — {version_ref}")
+    maturity = maturity_label(payload.get("maturity"))
+    if maturity:
+        typer.echo(f"  Format maturity: {maturity}")
 
     counts_heading = "Planned entities" if dry_run else "Created entities"
     _emit_created_counts_table(payload.get("created"), heading=counts_heading)

@@ -2126,6 +2126,16 @@ class SpecImportJobStatus(BaseModel):
         "matches the X-Request-ID of the submitting request and every log line the "
         "job emitted.",
     )
+    maturity: Optional[str] = Field(
+        None,
+        description="Maturity of the format this import read (FMT-3, #8019): ``stable`` "
+        "(round-trip tested in CI) or ``beta``. Null until the adapter is resolved.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes about the import (FMT-3, #8019). A beta format adds one "
+        "entry saying its round-trip fidelity is not tested in CI.",
+    )
 
 
 class SpecImportJobListItem(BaseModel):
@@ -3234,6 +3244,16 @@ class ConvertDryRunResponse(BaseModel):
         "losses and expected tiers. Null on the passthrough/native paths and for a format "
         "with no pack.",
     )
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of the source format being converted (FMT-3, #8019): ``stable`` "
+        "or ``beta``.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes (FMT-3, #8019): a beta source format adds one entry saying "
+        "its round-trip fidelity is not tested in CI.",
+    )
 
 
 class ConvertCommitResponse(BaseModel):
@@ -3275,6 +3295,16 @@ class ConvertCommitResponse(BaseModel):
         default_factory=dict,
         description="The bounded projection-manifest summary persisted with the provenance row "
         "(CPDO-1.3), so a committed conversion names the snapshot it was made under.",
+    )
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of the source format being converted (FMT-3, #8019): ``stable`` "
+        "or ``beta``.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes (FMT-3, #8019): a beta source format adds one entry saying "
+        "its round-trip fidelity is not tested in CI.",
     )
 
 

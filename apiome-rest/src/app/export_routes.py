@@ -128,6 +128,7 @@ from .export_fidelity_jobs import fidelity_jobs
 from .export_targets_cache import build_targets_cache_key, targets_cache
 from .export_validation import validate_emitted_artifact
 from .export_validation_gate import EmittedValidationReport, build_validation_report
+from .format_maturity_result import format_maturity_for
 from .job_api import JobAccepted, prefer_header, submit_responses
 from .lossiness import LossinessSeverity
 from .projection_manifest_cache import build_manifest_cache_key, manifest_cache
@@ -173,6 +174,11 @@ class ExportTargetFidelity(BaseModel):
     fidelity: Optional[TargetFidelity] = Field(
         description="Cheap tier + preserved-% badge for exporting the requested source here. "
         "Null only in a ``fidelity=deferred`` response whose scores are still pending.",
+    )
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of this target's format (FMT-3, #8019): ``stable`` (round-trip "
+        "tested in CI) or ``beta``. An export-only destination is always ``beta``.",
     )
 
 
@@ -629,6 +635,7 @@ def _entry(target: Any, descriptor: EmitterDescriptor, fidelity: Optional[Target
         options_schema=target.options_schema,
         default_options=target.default_options,
         fidelity=fidelity,
+        maturity=format_maturity_for(descriptor.key).value,
     )
 
 

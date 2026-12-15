@@ -259,6 +259,7 @@ apiome formats --direction import       # only what Apiome can read (round-trips
 apiome formats --direction export       # only what it can write
 apiome formats --direction both         # only the formats that round-trip
 apiome formats --paradigm event         # rest | rpc | event | graph | data_schema | agent
+apiome formats --stable                 # only the formats round-trip tested in CI (hide beta)
 apiome formats --json                   # the endpoint's response, verbatim, for scripting
 ```
 
@@ -269,6 +270,10 @@ the documentation, the API and this command cannot disagree.
 
 `--json` prints the response unchanged, so a script piping it receives exactly what a partner
 calling the endpoint receives.
+
+The `Maturity` column says whether a format is **stable** (round-trip tested in CI) or **beta**.
+An import, an export or a conversion in a beta format prints `Format maturity: beta` and a
+`Warning:` line; `--json` carries `maturity` and `warnings` in the result.
 
 ### Import sources (registry dispatch)
 

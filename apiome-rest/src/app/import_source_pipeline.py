@@ -76,6 +76,7 @@ from .canonical_model import CanonicalApi
 from .catalog_upload_reconcile import is_upload_revision, upload_spec_metadata
 from .config import settings
 from .fileset import IntakeFileset
+from .format_maturity_result import maturity_and_warnings
 from .import_ingestion import IngestionError, parse_document
 from .import_routing import (
     ImportRoutingDecision,
@@ -271,6 +272,9 @@ class _AdapterRunState:
         self.job_id = job_id
         self._events: List[SpecImportEvent] = []
         self._seq = 0
+        #: Maturity and warnings of the adapter's format (FMT-3, #8019), set once it is resolved.
+        self.maturity: Optional[str] = None
+        self.warnings: List[str] = []
 
     def event(
         self,
@@ -316,6 +320,8 @@ class _AdapterRunState:
             summary=summary,
             result=result,
             error=error,
+            maturity=self.maturity,
+            warnings=list(self.warnings),
         )
 
 
@@ -2044,6 +2050,7 @@ async def run_adapter_import_job(
     options = metadata.get("options") or {}
     source_label = payload.get("filename")
     state = _AdapterRunState(job_id)
+    state.maturity, state.warnings = maturity_and_warnings(adapter.key)
     if artifacts is not None:
         artifacts.adapter_key = adapter.key
 

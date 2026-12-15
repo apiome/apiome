@@ -50,6 +50,7 @@ from .export_job_engine import (
 from .export_routes import ExportTargetsResponse, build_target_fidelity_entries
 from .export_service import ExportError
 from .export_source import ExportSourceError, load_export_source
+from .format_maturity_result import maturity_and_warnings
 
 router = APIRouter(prefix="/v1/internal/mcp/export", tags=["internal-mcp-export"],
                    dependencies=[Depends(require_internal_service)])
@@ -137,6 +138,15 @@ class McpExportRunResponse(BaseModel):
     content_inline: bool = Field(default=False, serialization_alias="contentInline")
     download_path: Optional[str] = Field(default=None, serialization_alias="downloadPath")
     error: Optional[Dict[str, Any]] = None
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of the format exported (FMT-3, #8019): `stable` or `beta`.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes (FMT-3, #8019): a beta format adds one entry saying its "
+        "round-trip fidelity is not tested in CI.",
+    )
 
 
 def _tenant_slug(tenant_id: str) -> str:
@@ -221,10 +231,11 @@ def lossy_preflight(tenant_id: str, body: McpExportRunRequest) -> Optional[McpEx
     if dry.fidelity.summary.tier == ExportFidelityTier.LOSSLESS:
         return None
     fidelity = _dump(dry.fidelity)
+    maturity, warnings = maturity_and_warnings(dry.target)
     return McpExportRunResponse(
         state="blocked", artifact=dry.artifact, target=dry.target, version_record_id=dry.version_record_id,
         version_label=dry.version_label, advisory=_advisory_message(fidelity), fidelity=fidelity,
-        guard=_dump(dry.guard),
+        guard=_dump(dry.guard), maturity=maturity, warnings=warnings,
         error={"code": "mcp-export-lossy-not-allowed",
                "message": "This conversion loses fidelity; nothing was emitted. Read the advisory and the "
                           "report, then call again with allow_lossy: true to export anyway."},
@@ -255,6 +266,7 @@ def run_response(tenant_slug: str, job_id: str, status: Any) -> McpExportRunResp
         "validation": _dump(getattr(result, "validation", None)), "delivery": _dump(getattr(result, "delivery", None)),
         "media_type": result.media_type, "files": files, "content_inline": inline,
         "download_path": result.download_path,
+        "maturity": result.maturity, "warnings": list(result.warnings),
     })
 
 

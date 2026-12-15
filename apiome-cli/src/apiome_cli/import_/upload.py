@@ -209,6 +209,14 @@ def _completed_payload(final_job: dict[str, Any], job_id: str) -> dict[str, Any]
     else:
         payload = {"job_id": job_id, "state": final_job.get("state")}
     payload.setdefault("job_id", job_id)
+    # FMT-3 (#8019): the format's maturity and its beta warning sit on the job status, not its result.
+    maturity = final_job.get("maturity")
+    if isinstance(maturity, str) and maturity:
+        payload["maturity"] = maturity
+    notes = [note for note in final_job.get("warnings") or [] if isinstance(note, str)]
+    if notes:
+        existing = payload.get("warnings")
+        payload["warnings"] = [*(existing if isinstance(existing, list) else []), *notes]
     return payload
 
 

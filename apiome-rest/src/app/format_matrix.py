@@ -480,6 +480,11 @@ class FormatMatrixFilters(BaseModel):
         default=None,
         description="The direction filter applied, or ``null`` when every direction was returned.",
     )
+    maturity: Optional[FormatMaturity] = Field(
+        default=None,
+        description="The maturity filter applied (FMT-3, #8019), or ``null`` when stable and beta "
+        "formats were both returned.",
+    )
 
 
 class FormatMatrixResponse(BaseModel):
@@ -785,6 +790,7 @@ def _matches(
     *,
     paradigm: Optional[ApiParadigm],
     direction: Optional[DirectionFilter],
+    maturity: Optional[FormatMaturity] = None,
 ) -> bool:
     """Whether ``row`` survives the requested filters.
 
@@ -792,10 +798,13 @@ def _matches(
         row: The candidate row.
         paradigm: Keep only this paradigm, or ``None`` for every paradigm.
         direction: Keep only rows with this capability, or ``None`` for every direction.
+        maturity: Keep only rows with this maturity, or ``None`` for both (FMT-3, #8019).
 
     Returns:
         ``True`` when the row should be returned.
     """
+    if maturity is not None and row.maturity is not maturity:
+        return False
     if paradigm is not None and row.paradigm is not paradigm:
         return False
     if direction is DirectionFilter.IMPORT:
@@ -811,6 +820,7 @@ def build_format_matrix(
     *,
     paradigm: Optional[ApiParadigm] = None,
     direction: Optional[DirectionFilter] = None,
+    maturity: Optional[FormatMaturity] = None,
 ) -> FormatMatrixResponse:
     """Build the format matrix, optionally filtered.
 
@@ -823,6 +833,8 @@ def build_format_matrix(
         direction: Return only formats with this capability — ``import`` for everything Apiome can
             read, ``export`` for everything it can write, ``both`` for the formats that round-trip.
             ``None`` returns every direction.
+        maturity: Return only formats with this maturity (``stable`` / ``beta``); ``None``
+            returns both (FMT-3, #8019).
 
     Returns:
         The matrix, with counts computed over the rows actually returned and the filters echoed
@@ -831,12 +843,12 @@ def build_format_matrix(
     rows = [
         row
         for row in collect_matrix_rows()
-        if _matches(row, paradigm=paradigm, direction=direction)
+        if _matches(row, paradigm=paradigm, direction=direction, maturity=maturity)
     ]
     return FormatMatrixResponse(
         version=FORMAT_MATRIX_VERSION,
         capability_registry_version=REGISTRY_VERSION,
-        filters=FormatMatrixFilters(paradigm=paradigm, direction=direction),
+        filters=FormatMatrixFilters(paradigm=paradigm, direction=direction, maturity=maturity),
         counts=_counts(rows),
         formats=rows,
     )
@@ -847,6 +859,7 @@ def filter_format_matrix(
     *,
     paradigm: Optional[ApiParadigm] = None,
     direction: Optional[DirectionFilter] = None,
+    maturity: Optional[FormatMaturity] = None,
 ) -> FormatMatrixResponse:
     """Re-filter an already-built matrix, recomputing its counts and filter echo.
 
@@ -857,6 +870,7 @@ def filter_format_matrix(
         matrix: A previously built matrix.
         paradigm: Keep only this paradigm, or ``None`` for every paradigm.
         direction: Keep only rows with this capability, or ``None`` for every direction.
+        maturity: Keep only rows with this maturity, or ``None`` for both (FMT-3, #8019).
 
     Returns:
         A new response carrying the surviving rows, their counts, and the applied filters.
@@ -864,12 +878,12 @@ def filter_format_matrix(
     rows = [
         row
         for row in matrix.formats
-        if _matches(row, paradigm=paradigm, direction=direction)
+        if _matches(row, paradigm=paradigm, direction=direction, maturity=maturity)
     ]
     return FormatMatrixResponse(
         version=matrix.version,
         capability_registry_version=matrix.capability_registry_version,
-        filters=FormatMatrixFilters(paradigm=paradigm, direction=direction),
+        filters=FormatMatrixFilters(paradigm=paradigm, direction=direction, maturity=maturity),
         counts=_counts(rows),
         formats=rows,
     )

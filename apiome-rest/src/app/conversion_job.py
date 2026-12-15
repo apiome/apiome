@@ -68,6 +68,7 @@ from .conversion_packs import (
 from .emitter import EmitResult
 from .export_service import ExportError, emit_canonical, resolve_emit_format
 from .fidelity import FidelityReport, analyze_fidelity
+from .format_maturity_result import maturity_and_warnings
 from .payload_analysis import PayloadAnalysisDocument, source_digest
 
 logger = logging.getLogger(__name__)
@@ -248,6 +249,16 @@ class ConversionPreview(BaseModel):
         description="The per-format conversion pack that shaped this conversion (MFI-22.8); "
         "``None`` on the passthrough/native paths and for a format with no pack.",
     )
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of the source format being converted (FMT-3, #8019): ``stable`` "
+        "or ``beta``.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes (FMT-3, #8019): a beta source format adds one entry saying "
+        "its round-trip fidelity is not tested in CI.",
+    )
 
 
 class ConversionResult(BaseModel):
@@ -275,6 +286,16 @@ class ConversionResult(BaseModel):
     projection: ConversionManifestSummary = Field(
         description="The bounded projection-manifest summary persisted with the provenance row "
         "(CPDO-1.3): the snapshot hash, the tool versions that produced it, and the tallies.",
+    )
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of the source format being converted (FMT-3, #8019): ``stable`` "
+        "or ``beta``.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes (FMT-3, #8019): a beta source format adds one entry saying "
+        "its round-trip fidelity is not tested in CI.",
     )
 
 
@@ -425,6 +446,19 @@ def _next_version_label(prior: Optional[Dict[str, Any]]) -> str:
 # ===========================================================================
 
 
+def _maturity_fields(source: ConversionSource) -> Dict[str, Any]:
+    """The ``maturity`` and ``warnings`` a conversion result carries (FMT-3, #8019).
+
+    Args:
+        source: The source being converted; its format decides the maturity.
+
+    Returns:
+        Keyword arguments for :class:`ConversionPreview` / :class:`ConversionResult`.
+    """
+    maturity, warnings = maturity_and_warnings(source.source_format or source.api.format)
+    return {"maturity": maturity, "warnings": warnings}
+
+
 def preview_conversion(
     source: ConversionSource,
     defaults: Optional[ConversionDefaults] = None,
@@ -476,6 +510,7 @@ def preview_conversion(
         # canonical model, so there is no per-pointer provenance trail; the manifest is built
         # without one, where a resolvable pointer is faithful by construction.
         return ConversionPreview(
+            **_maturity_fields(source),
             fidelity=report,
             document=document,
             target_format=resolved_format,
@@ -517,6 +552,7 @@ def preview_conversion(
         else emit_result.document
     )
     return ConversionPreview(
+        **_maturity_fields(source),
         fidelity=report,
         document=document,
         target_format=resolved_format,
@@ -696,6 +732,7 @@ async def run_conversion(
         pass  # source project missing — provenance row still valid
 
     return ConversionResult(
+        **_maturity_fields(source),
         project_id=commit.project_id,
         project_slug=commit.project_slug,
         version_id=commit.version_id,

@@ -3,7 +3,8 @@
 Prints ``GET /v1/formats/matrix``: one row per format this deployment reads or writes, with the
 direction, whether an import mints a publishable Project or a catalog item, the accepted input
 kinds, the declared version coverage, the advisory file extensions, and whether the format's
-toolchain is actually installed here.
+toolchain is actually installed here — and its maturity (``stable`` or ``beta``; ``--stable``
+hides the beta formats).
 
 It is a *listing* command, so it stays a thin renderer: the filters are query parameters, not a
 client-side pass over the rows, and ``--json`` prints the response unchanged. That is the whole
@@ -62,6 +63,16 @@ def formats(
             ),
         ),
     ] = None,
+    stable: Annotated[
+        bool,
+        typer.Option(
+            "--stable",
+            help=(
+                "Show only stable formats: those round-trip tested in CI. Everything else is "
+                "beta and is hidden."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """List the formats this deployment supports, in which directions and at which versions.
 
@@ -73,6 +84,8 @@ def formats(
         paradigm: Optional paradigm filter, validated and applied server-side.
         direction: Optional capability filter (``import`` / ``export`` / ``both``), validated here
             so a typo is a usage error rather than a 422 from the API.
+        stable: Show only formats whose ``maturity`` is ``stable`` (FMT-3, #8019), applied
+            server-side so the counts beneath the table agree with the rows.
 
     Raises:
         typer.Exit: With :data:`~apiome_cli.exit_codes.EXIT_USAGE` when ``--direction`` is not one
@@ -96,5 +109,6 @@ def formats(
         client,
         paradigm=normalized_paradigm,
         direction=normalized_direction,
+        stable=stable,
     )
     emit_format_matrix(payload, json_mode=json_output or json_mode_from_context(ctx))

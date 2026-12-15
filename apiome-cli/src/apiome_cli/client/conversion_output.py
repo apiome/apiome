@@ -25,6 +25,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping
 
+from apiome_cli.maturity import maturity_notice_lines
+
 #: Hard cap on cursor hops when assembling a full manifest, so a server that keeps handing back a
 #: cursor cannot spin the CLI forever. The server bounds a manifest at 2000 construct edges, so at
 #: the maximum page size this is far more headroom than any real manifest needs.
@@ -126,6 +128,7 @@ def format_conversion_summary(
     lines: list[str] = []
     headline = f"Conversion to {target}: fidelity {grade} ({score}/100), tier {tier}."
     lines.append(headline)
+    lines.extend(maturity_notice_lines(response))
     lines.append(CONVERSION_WARNING_SENTENCE)
 
     gaps = _gap_items(report)

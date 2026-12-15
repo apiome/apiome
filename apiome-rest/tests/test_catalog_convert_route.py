@@ -168,6 +168,9 @@ def test_convert_dry_run_returns_report_and_document():
         assert pack["expected_tiers"] == ["medium"]
         assert pack["external_converter"]["tool"] == "sofa-openapi"
         assert pack["external_converter"]["used"] is False
+        # FMT-3 (#8019): the source format's maturity travels with the result; beta adds a warning.
+        assert body["maturity"] in {"stable", "beta"}
+        assert (body["maturity"] == "beta") == (len(body["warnings"]) == 1)
         # No commit side effect.
         mock_run.assert_not_called()
     finally:
