@@ -1,0 +1,136 @@
+---
+title: Data retention
+description: "What Apiome deletes on a schedule, how long rows are kept, and the settings."
+sidebar_position: 2.8
+tags: [admin, operations, retention]
+---
+
+Apiome deletes rows that have outlived their purpose: finished jobs, old verification evidence,
+captured mock traffic, export delivery records, expired sign-in links. This page lists what is
+deleted, how long each kind of row is kept, and the setting that changes it.
+
+The deletes run as [scheduled jobs](./background-jobs.mdx#scheduled-jobs-and-worker-loops) on the
+worker. Nothing here runs in the API process, and no cron entry is needed.
+
+## How a purge runs
+
+Each purge is one schedule in `apiome.job_schedule`, named `retention_<name>`, that runs once a
+day. A run:
+
+- calls one database function, which deletes at most one **batch** of rows, oldest first, and
+  commits;
+- repeats the call until a batch comes back short, up to 50 batches a run. A larger backlog is
+  finished by the next runs;
+- never runs side by side with another purge: they share one lane and go one after another.
+
+A retention of `0` or less counts as `1` day, in the worker and again inside each database
+function. No value deletes everything.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_RETENTION_PURGE_INTERVAL_SECONDS` | `86400` | Default interval of every purge schedule. `0` creates the schedules turned off |
+| `APIOME_RETENTION_PURGE_BATCH_SIZE` | `10000` | Rows one statement deletes (1 to 100,000). A run takes up to 50 batches |
+
+The interval is read when a schedule row is first created. Afterwards, edit the row:
+
+```sql
+-- Hold one purge back.
+UPDATE apiome.job_schedule SET enabled = false WHERE name = 'retention_export_auto_runs';
+-- Run one now instead of waiting for its slot.
+UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'retention_export_auto_runs';
+```
+
+## What is kept for how long
+
+"Kept for" counts from the time in the third column.
+
+| Schedule | Rows | Counted from | Kept for | Setting |
+| --- | --- | --- | --- | --- |
+| `retention_verification_evidence` | Verification runs, with their operations, assertions and artifact references | Created | `365` days | `APIOME_VERIFICATION_EVIDENCE_RETENTION_DAYS` |
+| `retention_verification_target_audit` | Verification-target audit entries | Created | `365` days | `APIOME_VERIFICATION_TARGET_AUDIT_RETENTION_DAYS` |
+| `retention_provider_verification_reports` | Provider verification reports | Created | `365` days | `APIOME_PROVIDER_VERIFICATION_REPORT_RETENTION_DAYS` |
+| `retention_verification_schedule_runs` | Verification schedule runs | Created | `365` days | `APIOME_VERIFICATION_SCHEDULE_RUN_RETENTION_DAYS` |
+| `retention_security_probe_reports` | Security probe reports | Created | `365` days | `APIOME_SECURITY_PROBE_REPORT_RETENTION_DAYS` |
+| `retention_payload_analysis` | Payload analyses that a newer analysis replaced, or whose revision was deleted. The current analysis of a live revision is never deleted | Created | `90` days | `APIOME_PAYLOAD_ANALYSIS_RETENTION_DAYS` |
+| `retention_conversion_evidence_snapshots` | Conversion evidence snapshots that no conversion refers to | Created | `90` days | `APIOME_CONVERSION_EVIDENCE_SNAPSHOT_RETENTION_DAYS` |
+| `retention_preservation_claims` | Preservation claims that a re-import replaced | Replaced | `30` days | `APIOME_PRESERVATION_CLAIM_RETENTION_DAYS` |
+| `retention_mock_capture_exchanges` | Captured mock traffic | Its own expiry | Until it expires | Set per capture |
+| `retention_export_git_delivery_runs` | Records of exports delivered to a Git repository | Started | `90` days | `APIOME_EXPORT_RUN_RETENTION_DAYS` |
+| `retention_export_webhook_delivery_runs` | Records of exports delivered to a webhook | Started | `90` days | `APIOME_EXPORT_RUN_RETENTION_DAYS` |
+| `retention_export_object_storage_delivery_runs` | Records of exports delivered to object storage | Started | `90` days | `APIOME_EXPORT_RUN_RETENTION_DAYS` |
+| `retention_export_auto_runs` | Auto-export runs (export on publish) | Queued | `90` days | `APIOME_EXPORT_RUN_RETENTION_DAYS` |
+| `retention_portal_magic_links` | Browse sign-in links, used or not | Expired | `7` days | `APIOME_PORTAL_MAGIC_LINK_RETENTION_DAYS` |
+| `retention_portal_reader_sessions` | Browse reader sessions, revoked or not | Expired | `30` days | `APIOME_PORTAL_READER_SESSION_RETENTION_DAYS` |
+| `retention_email_verification_tokens` | E-mail verification links, with the password an unfinished sign-up chose | Expired | `7` days | `APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS` |
+
+The four export schedules share one setting, which matches the 90 days the export history is
+kept. An export run is deleted by its start time whatever its status.
+
+A verification link is valid for 24 hours. A person who did not finish signing up within the
+retention after that signs up again.
+
+### Finished webhook deliveries keep no body and no token
+
+An export delivered to a webhook stores the signed request body (up to 1 MiB) so that a retry
+sends the same bytes. Once a delivery is **delivered** or **failed** it is never sent again, so
+Apiome then:
+
+- clears the stored body. Its SHA-256 and its signature stay, so the record still says what was
+  sent;
+- replaces the query string of the receiver URL with `?redacted`. A webhook URL often carries its
+  token there.
+
+New deliveries are cleared as they finish. The schedule `retention_export_webhook_payloads` clears
+the deliveries that finished before this release, in batches. It has no retention setting.
+
+## Retention that is set elsewhere
+
+| Rows | Where |
+| --- | --- |
+| Finished background jobs and the job history | [Background jobs](./background-jobs.mdx#retention): `APIOME_JOB_RETENTION_HOURS`, `APIOME_JOB_HISTORY_RETENTION_DAYS` |
+| Import and export jobs, their artifacts and the export history | [Operating Apiome](./operating-apiome.mdx#background-sweeps-queues-and-retention): the `APIOME_ASYNC_JOB_RETENTION_*` settings |
+| Finished MCP discovery jobs and Slate request data | [Retention of operational rows](./operating-apiome.mdx#retention-of-operational-rows) |
+| Agent invocations, usage rollups and the MCP audit tables | [Agent usage and MCP audit retention](./operating-apiome.mdx#agent-usage-and-mcp-audit-retention) |
+| Stored documents nothing refers to | [Document store](./document-store.mdx#retention-and-integrity) |
+
+## Upgrading to this release
+
+Migration `V500` of `apiome-db` changes four things.
+
+**The purge functions delete in batches.** Each takes the batch size as a second argument. A call
+with only the retention, such as `SELECT apiome.purge_payload_analysis(90)`, still works and
+deletes up to 10,000 rows.
+
+**New indexes.** The migration adds one index to each table a purge reads by age, 13 in all. Each
+build blocks writes to its table while it runs. On a large database create them first with
+`CREATE INDEX CONCURRENTLY IF NOT EXISTS`; the names and definitions are in the migration's
+header, and the migration then finds them in place.
+
+**The first runs delete what has built up.** Export delivery records, auto-export runs, Browse
+sign-in links and sessions, and e-mail verification links had no retention before. A day after the
+scheduler first starts on this release, each purge starts deleting everything older than its
+retention. To keep more, raise the setting **before** you upgrade, or turn the schedule off.
+
+**The retired sign-up request queue is dropped.** The tables `apiome.signup` and
+`apiome.legacy_signup_invitation` held "request an account" submissions from before self-service
+sign-up: names, e-mail addresses and password hashes of requests that never became accounts.
+Nothing has read them since the queue was retired. They are dropped with their rows. To keep a
+copy, export it before you upgrade:
+
+```sql
+\copy (SELECT name, email_address, signup_source, signup_date FROM apiome.signup) TO 'signup.tsv'
+\copy (SELECT * FROM apiome.legacy_signup_invitation) TO 'legacy_signup_invitation.tsv'
+```
+
+## Known limits
+
+- **Verification purges can fail on linked rows.** Verification reports and schedule runs are
+  write-once. When a purge deletes a report that a newer schedule run still points at, the
+  database refuses the change and the job fails; it is tried again the next day and succeeds once
+  the schedule run is old enough to be deleted first. The failed job is in the worker's log and in
+  `apiome.job_history`, with its error.
+- **No table is partitioned.** Every purge deletes rows in batches. Heavy deletes leave dead rows
+  behind, so check that autovacuum keeps up on the tables you write most (`n_dead_tup` in
+  `pg_stat_user_tables`).
+- **A running delivery's URL is stored whole** until the delivery finishes, because a retry needs
+  it.

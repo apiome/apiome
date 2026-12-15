@@ -41546,7 +41546,9 @@ class Database:
         """Record one attempt of an export webhook delivery and the run's new state (MFX-38.2).
 
         Appends ``attempt`` to ``attempts``, counts it, and closes the run (``finished_at``) when the
-        new status is ``delivered`` or ``failed``.
+        new status is ``delivered`` or ``failed``. A closed run is never sent again, so closing it
+        also clears its signed body (``payload``) and redacts the query string of ``target_url``,
+        which may carry a token (``apiome.export_webhook_scrubbed_url``, V500, #7787).
 
         Args:
             run_id: The run.
@@ -41572,7 +41574,11 @@ class Database:
                 error_code = %s,
                 error_message = %s,
                 updated_at = CURRENT_TIMESTAMP,
-                finished_at = CASE WHEN %s IN ('delivered', 'failed') THEN CURRENT_TIMESTAMP END
+                finished_at = CASE WHEN %s IN ('delivered', 'failed') THEN CURRENT_TIMESTAMP END,
+                payload = CASE WHEN %s IN ('delivered', 'failed') THEN NULL ELSE payload END,
+                target_url = CASE WHEN %s IN ('delivered', 'failed')
+                                  THEN apiome.export_webhook_scrubbed_url(target_url)
+                                  ELSE target_url END
             WHERE id = %s::uuid
             RETURNING {self._EXPORT_WEBHOOK_DELIVERY_RUN_COLUMNS}
         """
@@ -41583,6 +41589,8 @@ class Database:
             http_status,
             error_code,
             error_message,
+            status,
+            status,
             status,
             run_id,
         )

@@ -373,14 +373,47 @@ class Settings(BaseSettings):
     )
     # Retention purges (#7787): database purge functions that nothing called until JOB-1.4. Each
     # is a daily scheduled job (``retention_<name>``). Days are clamped to at least 1 before the
-    # call, so no value can delete everything.
+    # call and again inside each function, so no value can delete everything.
     #
     # retention_purge_interval_seconds  Default interval of every purge schedule (one day); 0
     #                                   creates them disabled.
+    # retention_purge_batch_size        Rows one purge statement deletes; a run repeats full
+    #                                   batches, up to 50 of them.
     retention_purge_interval_seconds: int = Field(
         default=86400,
         validation_alias=AliasChoices(
             "APIOME_RETENTION_PURGE_INTERVAL_SECONDS", "retention_purge_interval_seconds"
+        ),
+    )
+    retention_purge_batch_size: int = Field(
+        default=10000,
+        ge=1,
+        le=100000,
+        validation_alias=AliasChoices("APIOME_RETENTION_PURGE_BATCH_SIZE", "retention_purge_batch_size"),
+    )
+    # Export delivery runs (git, webhook, object storage) and auto-export runs, by start time.
+    export_run_retention_days: int = Field(
+        default=90,
+        validation_alias=AliasChoices("APIOME_EXPORT_RUN_RETENTION_DAYS", "export_run_retention_days"),
+    )
+    # Portal sign-in links, portal reader sessions and e-mail verification links: days kept after
+    # the row's own expiry.
+    portal_magic_link_retention_days: int = Field(
+        default=7,
+        validation_alias=AliasChoices(
+            "APIOME_PORTAL_MAGIC_LINK_RETENTION_DAYS", "portal_magic_link_retention_days"
+        ),
+    )
+    portal_reader_session_retention_days: int = Field(
+        default=30,
+        validation_alias=AliasChoices(
+            "APIOME_PORTAL_READER_SESSION_RETENTION_DAYS", "portal_reader_session_retention_days"
+        ),
+    )
+    email_verification_token_retention_days: int = Field(
+        default=7,
+        validation_alias=AliasChoices(
+            "APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS", "email_verification_token_retention_days"
         ),
     )
     verification_evidence_retention_days: int = Field(

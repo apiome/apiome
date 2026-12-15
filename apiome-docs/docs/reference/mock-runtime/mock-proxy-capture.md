@@ -230,8 +230,10 @@ stored grant can make that deployment record.
 ## Retention and audit
 
 Recorded traffic is the one thing here that should never accumulate. Every capture is stored with
-an `expires_at`, and `apiome.purge_mock_capture_exchanges()` deletes anything past it; expired rows
-are invisible to the API even before they are physically removed. An owner can discard them sooner
+an `expires_at`, and the daily scheduled job `retention_mock_capture_exchanges` deletes anything
+past it, in batches (`apiome.purge_mock_capture_exchanges()`; see
+[Data retention](../../admin/data-retention.mdx)). Expired rows are invisible to the API even before
+they are physically removed. An owner can discard them sooner
 with `DELETE .../mock/captures?state=rejected` (or with no filter, for all of them).
 
 Every stored capture also appends an unsampled `mock.capture` row to the tenant's hash-chained

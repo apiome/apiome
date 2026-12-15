@@ -13,7 +13,8 @@ One slot is one installation-wide job (no tenant): the sweep's own due-selection
 tenants and rows the pass touches. Per-tenant jobs come when each engine moves (JOB-1.6, #7904).
 
 The module also holds the retention jobs of #7787 — purge functions that shipped as "run from cron"
-and that nothing called — and the retention of the job table itself.
+and that nothing called, and the purges V500 added for tables that had no retention — and the
+retention of the job table itself. Every purge deletes in batches (:func:`_purge`).
 
 **Missed slots.** Every schedule follows one rule, :data:`MISSED_RUN_ONCE`: a slot that comes due
 late (the scheduler was down) is enqueued once, and the next slot is one interval after that; and a
@@ -33,6 +34,7 @@ from .job_contract import PRIORITY_BACKGROUND, JobKind, JobKindRegistry
 __all__ = [
     "MISSED_RUN_ONCE",
     "RETENTION_LANE",
+    "RETENTION_PURGE_MAX_BATCHES",
     "SCHEDULED_JOBS",
     "ScheduledJob",
     "clamp_retention_days",
@@ -403,29 +405,50 @@ def _job_retention(db: Any) -> Dict[str, int]:
     return {"jobs_deleted": deleted, "history_pruned": pruned}
 
 
+#: Most batches one run of a purge takes (each up to ``retention_purge_batch_size`` rows). A
+#: backlog larger than that is finished by the next runs.
+RETENTION_PURGE_MAX_BATCHES = 50
+
+
 def _purge(function: str, days_setting: Optional[str], default_days: int) -> Callable[[Any], Dict[str, int]]:
-    """Build the handler that calls one ``apiome.purge_*`` function.
+    """Build the handler that calls one batched ``apiome.purge_*`` function (V500).
+
+    Each call deletes at most one batch and commits; the handler repeats it until a call comes
+    back short or :data:`RETENTION_PURGE_MAX_BATCHES` were taken, so no purge holds one long
+    transaction.
 
     Args:
         function: The SQL function's name without schema (a fixed name from this module).
-        days_setting: The setting holding its retention days; ``None`` for a function without an
-            argument (it deletes by the rows' own expiry).
+        days_setting: The setting holding its retention days; ``None`` for a function without a
+            retention argument (it works by the rows' own expiry or state).
         default_days: The function's own default, used when the setting is unreadable.
 
     Returns:
-        A handler returning ``{"purged": n}``.
+        A handler returning ``{"purged": n, "batches": b}``.
     """
 
     def handler(db: Any) -> Dict[str, int]:
+        try:
+            batch = max(1, int(getattr(settings, "retention_purge_batch_size", 10000)))
+        except (TypeError, ValueError):
+            batch = 10000
         if days_setting is None:
-            rows = db.execute_query(f"SELECT apiome.{function}() AS purged")
+            query, params = f"SELECT apiome.{function}(%s) AS purged", (batch,)
         else:
             days = clamp_retention_days(getattr(settings, days_setting, default_days), default_days)
-            rows = db.execute_query(f"SELECT apiome.{function}(%s) AS purged", (days,))
-        return {"purged": int((rows[0].get("purged") if rows else 0) or 0)}
+            query, params = f"SELECT apiome.{function}(%s, %s) AS purged", (days, batch)
+        purged = batches = 0
+        for _ in range(RETENTION_PURGE_MAX_BATCHES):
+            rows = db.execute_query(query, params)
+            step = int((rows[0].get("purged") if rows else 0) or 0)
+            purged += step
+            batches += 1
+            if step < batch:
+                break
+        return {"purged": purged, "batches": batches}
 
     handler.__name__ = function
-    handler.__doc__ = f"Call ``apiome.{function}`` (#7787)."
+    handler.__doc__ = f"Call ``apiome.{function}`` in batches (#7787)."
     return handler
 
 
@@ -714,6 +737,62 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "security_probe_report_retention_days",
         365,
         "Delete security probe reports older than the retention",
+    ),
+    _purge_job(
+        "export_git_delivery_runs",
+        "purge_export_git_delivery_runs",
+        "export_run_retention_days",
+        90,
+        "Delete export git delivery runs older than the retention",
+    ),
+    _purge_job(
+        "export_webhook_delivery_runs",
+        "purge_export_webhook_delivery_runs",
+        "export_run_retention_days",
+        90,
+        "Delete export webhook delivery runs older than the retention",
+    ),
+    _purge_job(
+        "export_object_storage_delivery_runs",
+        "purge_export_object_storage_delivery_runs",
+        "export_run_retention_days",
+        90,
+        "Delete export object-storage delivery runs older than the retention",
+    ),
+    _purge_job(
+        "export_auto_runs",
+        "purge_export_auto_runs",
+        "export_run_retention_days",
+        90,
+        "Delete auto-export runs older than the retention",
+    ),
+    _purge_job(
+        "export_webhook_payloads",
+        "scrub_export_webhook_delivery_runs",
+        None,
+        0,
+        "Clear the body and URL token of finished export webhook deliveries",
+    ),
+    _purge_job(
+        "portal_magic_links",
+        "purge_portal_magic_links",
+        "portal_magic_link_retention_days",
+        7,
+        "Delete portal sign-in links that expired longer ago than the retention",
+    ),
+    _purge_job(
+        "portal_reader_sessions",
+        "purge_portal_reader_sessions",
+        "portal_reader_session_retention_days",
+        30,
+        "Delete portal reader sessions that expired longer ago than the retention",
+    ),
+    _purge_job(
+        "email_verification_tokens",
+        "purge_email_verification_tokens",
+        "email_verification_token_retention_days",
+        7,
+        "Delete e-mail verification links that expired longer ago than the retention",
     ),
 ]
 
