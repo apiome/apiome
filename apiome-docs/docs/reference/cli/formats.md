@@ -23,6 +23,8 @@ json_output: Print the endpoint's response verbatim. Accepted here as well as on
 paradigm: Optional paradigm filter, validated and applied server-side.
 direction: Optional capability filter (``import`` / ``export`` / ``both``), validated here
     so a typo is a usage error rather than a 422 from the API.
+stable: Show only formats whose ``maturity`` is ``stable`` (FMT-3, #8019), applied
+    server-side so the counts beneath the table agree with the rows.
 ```
 
 ```text
@@ -42,3 +44,4 @@ apiome formats [OPTIONS]
 | `--json` | flag |  |  | Emit the raw matrix JSON on stdout (machine-readable). |
 | `--paradigm` | text |  |  | Show only formats in this paradigm: rest, rpc, event, graph, data_schema, agent. |
 | `--direction` | text |  |  | Show only formats with this capability: import (everything Apiome can read), export (everything it can write), or both (formats that round-trip). |
+| `--stable` | flag |  |  | Show only stable formats: those round-trip tested in CI. Everything else is beta and is hidden. |

@@ -19,7 +19,7 @@ The **Apiome** catalog server registers **27** tools. Call them with `tools/call
 | [`contract_run_start`](#contract-run-start) | WRITE: start a run of a saved contract - check every enabled case of its current revision against the version its policy names (or version) and store the run. |
 | [`contract_schema_check`](#contract-schema-check) | Prove a payload fits a schema before suggesting it: check one JSON (or XML) payload, with no request or response around it, against one schema and get a verdict (passed / failed / unchecked) with findings. |
 | [`contract_trace_check`](#contract-trace-check) | Check a recorded run of an Arazzo workflow, step by step, against the spec: each step's request and response, the order, and what flows between steps. |
-| [`export.targets`](#export-targets) | List every registered export target for an artifact version (MFX-40.1): each target's descriptor (key, format, label), its fidelity tier and preserved share for this source, its options schema and defaults. |
+| [`export.targets`](#export-targets) | List every registered export target for an artifact version (MFX-40.1): each target's descriptor (key, format, label), its fidelity tier and preserved share for this source, its options schema and defaults, and its format's maturity (stable, or beta: round-trip fidelity not tested in CI). |
 | [`pact.can_i_deploy`](#pact-can-i-deploy) | Can this pacticipant version be deployed? |
 | [`pact.list`](#pact-list) | List the latest pact of every consumer -&gt; provider integration in the key's workspace (PFX-4.5): consumer, provider, consumerVersion, sha, specificationVersion, interactionCount, publishedAt and the pact's latestVerification (success, verifiedAt, providerVersion, kind) or null. |
 | [`pact.matrix`](#pact-matrix) | Pact Broker matrix query (PFX-4.5; what pact-broker can-i-deploy asks). |
@@ -176,7 +176,7 @@ Check a recorded run of an Arazzo workflow, step by step, against the spec: each
 
 ## `export.targets` {#export-targets}
 
-List every registered export target for an artifact version (MFX-40.1): each target's descriptor (key, format, label), its fidelity tier and preserved share for this source, its options schema and defaults. Requires an API key; exports within the key's tenant and scope. Pass a target key to version.export. artifact: the artifact / project id; version: a revision id or label (latest when omitted).
+List every registered export target for an artifact version (MFX-40.1): each target's descriptor (key, format, label), its fidelity tier and preserved share for this source, its options schema and defaults, and its format's maturity (stable, or beta: round-trip fidelity not tested in CI). Requires an API key; exports within the key's tenant and scope. Pass a target key to version.export. artifact: the artifact / project id; version: a revision id or label (latest when omitted).
 
 **Arguments:**
 
@@ -448,7 +448,7 @@ Semantic search over published **public** specs that have **mcp_public_embedding
 
 ## `version.export` {#version-export}
 
-Export an artifact version to any registered target (MFX-40.1) — the same pipeline as the Export dialog and `apiome export`. Returns the job's state, the structured fidelity report (fidelity.summary tier/preserved share, fidelity.report: the per-construct LossinessReport, fidelity.advisory), the transcoding guard, and the files: inline `content` when small (contentInline), otherwise a REST downloadPath. `advisory` is the canonical fidelity advisory — the same words the UI and CLI show. A conversion that loses fidelity (tier other than lossless) emits nothing unless allow_lossy=true: it answers state=blocked with the report and the advisory, so read them first (MFX-40.2). A severe conversion also fails unless confirm=true. When the job outlives the wait it answers state=running with jobId: call again with job_id to collect it. Requires an API key.
+Export an artifact version to any registered target (MFX-40.1) — the same pipeline as the Export dialog and `apiome export`. Returns the job's state, the structured fidelity report (fidelity.summary tier/preserved share, fidelity.report: the per-construct LossinessReport, fidelity.advisory), the transcoding guard, and the files: inline `content` when small (contentInline), otherwise a REST downloadPath. `advisory` is the canonical fidelity advisory — the same words the UI and CLI show. A conversion that loses fidelity (tier other than lossless) emits nothing unless allow_lossy=true: it answers state=blocked with the report and the advisory, so read them first (MFX-40.2). A severe conversion also fails unless confirm=true. The result carries `maturity` (stable or beta) and `warnings`: a beta format adds a warning that its round-trip fidelity is not tested in CI, so check the output. When the job outlives the wait it answers state=running with jobId: call again with job_id to collect it. Requires an API key.
 
 **Arguments:**
 

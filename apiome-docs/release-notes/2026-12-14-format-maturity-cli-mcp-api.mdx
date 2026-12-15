@@ -1,0 +1,22 @@
+---
+slug: format-maturity-cli-mcp-api
+title: "Beta formats are labelled in the CLI, MCP tools and API results"
+description: "A Maturity column, a --stable filter, and maturity plus a beta warning on job results."
+authors: [apiome]
+---
+
+The signal the app gives for a beta format now reaches the command line, the MCP server and the
+REST API.
+
+{/* truncate */}
+
+- **CLI.** `apiome formats` has a **Maturity** column and a `--stable` flag that lists only stable
+  formats. An import, an export or a conversion in a beta format prints `Format maturity: beta` and
+  a warning that its round-trip fidelity is not tested in CI.
+- **API.** Import job status, export job results and conversion results include `maturity`
+  (`stable` or `beta`) and `warnings`. `GET /v1/formats/matrix` accepts `maturity=stable` or
+  `maturity=beta`.
+- **MCP.** `export.targets` lists each target's `maturity`. `version.export` returns `maturity` and
+  `warnings`. Both tool descriptions say what beta means.
+
+See [Format maturity](/bring-in/format-maturity).

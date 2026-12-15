@@ -291,6 +291,8 @@ def run_convert_preview_job(payload: Mapping[str, Any], info: Mapping[str, Any])
         conversion_mode=preview.conversion_mode,
         projection=summarize_conversion_manifest(preview.manifest).model_dump(mode="json"),
         conversion_pack=preview.pack.model_dump(mode="json") if preview.pack is not None else None,
+        maturity=preview.maturity,
+        warnings=preview.warnings,
     )
     return store_job_result(tenant_id, body.model_dump(mode="json", by_alias=True))
 
@@ -347,6 +349,8 @@ def run_convert_commit_job(payload: Mapping[str, Any], info: Mapping[str, Any]) 
         report=result.fidelity.model_dump(mode="json"),
         conversion_mode=result.conversion_mode,
         projection=result.projection.model_dump(mode="json"),
+        maturity=result.maturity,
+        warnings=result.warnings,
     )
     return store_job_result(tenant_id, body.model_dump(mode="json", by_alias=True))
 

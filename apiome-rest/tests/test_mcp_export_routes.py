@@ -95,6 +95,8 @@ def test_targets_lists_what_the_public_targets_route_lists() -> None:
     assert keys == {entry.descriptor.key for entry in build_target_fidelity_entries(_source().api)}
     assert len(keys) > 40
     assert all("tier" in entry["fidelity"] for entry in body["targets"])
+    # FMT-3 (#8019): every target names its format's maturity.
+    assert {entry["maturity"] for entry in body["targets"]} <= {"stable", "beta"}
 
 
 def test_targets_refuses_an_unknown_source_or_tenant() -> None:
@@ -122,6 +124,9 @@ def test_any_registered_target_exports_with_its_fidelity_report(target: str) -> 
     assert body["contentInline"] is True
     assert body["files"] and all(f["content"] for f in body["files"])
     assert body["downloadPath"].endswith(f"/jobs/{body['jobId']}/download")
+    # FMT-3 (#8019): the result carries the maturity, and a beta format its warning.
+    assert body["maturity"] in ("stable", "beta")
+    assert (body["maturity"] == "beta") == (len(body["warnings"]) == 1)
 
 
 def test_large_output_is_a_download_reference(monkeypatch) -> None:
@@ -175,6 +180,8 @@ def test_a_lossy_conversion_without_allow_lossy_is_blocked_with_the_report_and_a
     assert body["fidelity"]["report"]["items"]
     assert body["advisory"] == body["fidelity"]["advisory"]["message"] == _canonical_message("asyncapi")
     assert body["error"]["code"] == "mcp-export-lossy-not-allowed"
+    assert body["maturity"] in ("stable", "beta")
+    assert (body["maturity"] == "beta") == bool(body["warnings"])
     assert body["guard"]["verdict"]
     assert _jobs == {}  # nothing was scheduled, nothing emitted
 

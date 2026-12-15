@@ -123,7 +123,7 @@ def test_envelope_carries_versions_and_empty_filters(matrix: Dict[str, Any]) -> 
     """A response is cacheable by ``version`` and states which slice it is."""
     assert matrix["version"] == FORMAT_MATRIX_VERSION
     assert matrix["capability_registry_version"] == REGISTRY_VERSION
-    assert matrix["filters"] == {"paradigm": None, "direction": None}
+    assert matrix["filters"] == {"paradigm": None, "direction": None, "maturity": None}
     assert matrix["counts"]["total"] == len(_rows(matrix))
 
 

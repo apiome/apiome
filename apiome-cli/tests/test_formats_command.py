@@ -26,7 +26,7 @@ _MATRIX_URL = f"{_BASE}/v1/formats/matrix"
 _PAYLOAD: dict[str, Any] = {
     "version": "1",
     "capability_registry_version": "3",
-    "filters": {"paradigm": None, "direction": None},
+    "filters": {"paradigm": None, "direction": None, "maturity": None},
     "counts": {
         "total": 2,
         "importable": 2,
@@ -38,10 +38,13 @@ _PAYLOAD: dict[str, Any] = {
         "publishable": 1,
         "toolchain_gated": 1,
         "unavailable_here": 1,
+        "stable": 1,
+        "beta": 1,
     },
     "formats": [
         {
             "key": "grpc",
+            "maturity": "beta",
             "label": "gRPC / Protobuf",
             "description": "Protocol buffer service definitions.",
             "icon": "boxes",
@@ -79,6 +82,7 @@ _PAYLOAD: dict[str, Any] = {
         },
         {
             "key": "openapi",
+            "maturity": "stable",
             "label": "OpenAPI / Swagger",
             "description": "REST API description.",
             "icon": "file-json",
@@ -299,5 +303,36 @@ def test_formats_is_listed_in_the_command_directory() -> None:
 def test_formats_help_documents_every_flag() -> None:
     result = runner.invoke(app, ["formats", "--help"])
     assert result.exit_code == EXIT_SUCCESS
-    for flag in ("--json", "--paradigm", "--direction"):
+    for flag in ("--json", "--paradigm", "--direction", "--stable"):
         assert flag in strip_ansi(result.stdout)
+
+
+# ===========================================================================
+# Maturity (FMT-3, #8019)
+# ===========================================================================
+
+
+def test_table_has_a_maturity_column_and_counts(api_key_env: None, httpx_mock: Any) -> None:
+    httpx_mock.add_response(url=_MATRIX_URL, json=_PAYLOAD)
+    result = runner.invoke(app, ["formats"])
+    out = strip_ansi(result.stdout)
+    assert "Maturity" in out
+    assert "Beta" in out
+    assert "Stable" in out
+    assert "1 stable (round-trip tested in CI), 1 beta." in out
+
+
+def test_stable_flag_is_sent_as_a_query_parameter(api_key_env: None, httpx_mock: Any) -> None:
+    url = f"{_MATRIX_URL}?maturity=stable"
+    httpx_mock.add_response(url=url, json=_PAYLOAD)
+    result = runner.invoke(app, ["formats", "--stable"])
+    assert result.exit_code == EXIT_SUCCESS
+    assert str(httpx_mock.get_requests()[0].url) == url
+
+
+def test_stable_travels_with_the_other_filters(api_key_env: None, httpx_mock: Any) -> None:
+    url = f"{_MATRIX_URL}?paradigm=rest&maturity=stable"
+    httpx_mock.add_response(url=url, json=_PAYLOAD)
+    result = runner.invoke(app, ["formats", "--paradigm", "rest", "--stable"])
+    assert result.exit_code == EXIT_SUCCESS
+    assert str(httpx_mock.get_requests()[0].url) == url

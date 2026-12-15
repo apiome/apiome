@@ -274,3 +274,35 @@ async def test_the_tools_are_live_and_registered() -> None:
     names = {tool.name for tool in await mcp.list_tools()}
     assert {"export.targets", "version.export"} <= names
     assert is_registered_mcp_tool("export.targets") and is_registered_mcp_tool("version.export")
+
+
+@_sync
+async def test_the_result_passes_maturity_and_warnings_through() -> None:
+    """FMT-3 (#8019): REST's ``maturity`` / ``warnings`` reach the agent untouched."""
+    payload = {
+        "jobId": "job-1",
+        "state": "completed",
+        "maturity": "beta",
+        "warnings": ["brand-new-format is a beta format: its round-trip fidelity is not tested in CI."],
+    }
+    result = await build_version_export_response(
+        auth_ctx=_auth(),
+        artifact=PROJECT,
+        target="brand-new-format",
+        settings=_settings(),
+        transport=httpx.MockTransport(_Rest(payload=payload)),
+    )
+    assert result["maturity"] == "beta"
+    assert "beta format" in result["warnings"][0]
+
+
+@_sync
+async def test_the_tool_descriptions_say_beta() -> None:
+    """FMT-3 (#8019): both tools tell an agent what ``beta`` means and where to see it."""
+    from apiome_mcp.server import mcp
+
+    tools = {tool.name: tool for tool in await mcp.list_tools()}
+    assert "beta" in (tools["export.targets"].description or "")
+    assert "maturity" in (tools["export.targets"].description or "")
+    description = tools["version.export"].description or ""
+    assert "beta" in description and "`maturity`" in description and "`warnings`" in description

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.787.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `spec-import` · 16 operations
 
@@ -843,6 +843,8 @@ Poll payload for an import job.
 | `result` | `SpecImportJobResult` or null | no | Result. |
 | `error` | `SpecImportJobError` or null | no | Populated when state is failed: the stable taxonomy code and remediation for the terminal failure. |
 | `correlation_id` | string or null | no | Correlation id of the request that started the job (IXH-6.6); matches the X-Request-ID of the submitting request and every log line the job emitted. |
+| `maturity` | string or null | no | Maturity of the format this import read (FMT-3, #8019): ``stable`` (round-trip tested in CI) or ``beta``. Null until the adapter is resolved. |
+| `warnings` | array of string | no | Non-fatal notes about the import (FMT-3, #8019). A beta format adds one entry saying its round-trip fidelity is not tested in CI. |
 
 ### `SpecImportMultipartUploadBody` {#schema-specimportmultipartuploadbody}
 

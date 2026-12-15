@@ -87,6 +87,7 @@ from .config import settings
 from .db_timeouts import long_statements
 from .delivery_error_taxonomy import delivery_error_fields
 from .emitter import EmitResult
+from .format_maturity_result import maturity_and_warnings, worst_maturity
 from .export_delivery_gate import (
     DeliveryDimension,
     DeliveryGateReport,
@@ -783,6 +784,33 @@ class ExportJobResult(BaseModel):
         "row per changed leaf (plus a truncation row at the 500-row cap) and one finding per action "
         "that could not be applied (``overlay.unmatched-target``, …). Null without overlays.",
     )
+    maturity: Optional[str] = Field(
+        default=None,
+        description="Maturity of the format this job wrote (FMT-3, #8019): ``stable`` or ``beta``. "
+        "A multi-target job reports the least mature of its targets; null for a batch export.",
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Non-fatal notes (FMT-3, #8019): one entry per beta target saying its "
+        "round-trip fidelity is not tested in CI. Empty for stable formats.",
+    )
+
+    @model_validator(mode="after")
+    def _fill_maturity(self) -> "ExportJobResult":
+        """Derive ``maturity`` and ``warnings`` from the target(s) unless the caller set them."""
+        if self.maturity is not None:
+            return self
+        keys = [item.target for item in self.targets] if self.targets else [self.target]
+        keys = [key for key in keys if key]
+        if not keys:
+            return self
+        values: List[str] = []
+        for key in keys:
+            value, notes = maturity_and_warnings(key)
+            values.append(value)
+            self.warnings.extend(note for note in notes if note not in self.warnings)
+        self.maturity = worst_maturity(values)
+        return self
 
 
 class ExportJobError(BaseModel):

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.975.0] - 2026-12-14
+
+### Added
+- **Maturity on job results (FMT-3, #8019).** OpenAPI 1.788.0.
+  - Import job status (`SpecImportJobStatus`) and export job results (`ExportJobResult`) gain `maturity` (`stable` or
+    `beta`) and `warnings`; a beta format adds one entry saying its round-trip fidelity is not tested in CI. Conversion
+    previews and results carry the same two fields for the source format.
+  - `GET /v1/formats/matrix` accepts `maturity=stable|beta`, echoed back in `filters.maturity`.
+
 ## [1.973.0] - 2026-12-14
 
 ### Removed

@@ -377,7 +377,7 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         f"{len(rows) - len(stable)} are beta. See [Stable and beta](#stable-and-beta).",
         "",
         "The same answer is machine-readable at `GET /v1/formats/matrix` and printed by "
-        "`apiome formats` (`--json`, `--paradigm`, `--direction`). This page is *rendered from "
+        "`apiome formats` (`--json`, `--paradigm`, `--direction`, `--stable`). This page is *rendered from "
         "that response*, so the documentation, the API and the CLI cannot disagree: there is one "
         "traversal of the registries behind all three.",
         "",

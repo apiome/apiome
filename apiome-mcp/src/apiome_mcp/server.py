@@ -182,7 +182,8 @@ async def project_list(
     description=(
         "List every registered export target for an artifact version (MFX-40.1): each target's descriptor "
         "(key, format, label), its fidelity tier and preserved share for this source, its options schema and "
-        "defaults. Requires an API key; exports within the key's tenant and scope. Pass a target key to "
+        "defaults, and its format's maturity (stable, or beta: round-trip fidelity not tested in CI). "
+        "Requires an API key; exports within the key's tenant and scope. Pass a target key to "
         "version.export. artifact: the artifact / project id; version: a revision id or label (latest when omitted)."
     ),
 )
@@ -205,7 +206,9 @@ async def export_targets(
         "downloadPath. `advisory` is the canonical fidelity advisory — the same words the UI and CLI show. A "
         "conversion that loses fidelity (tier other than lossless) emits nothing unless allow_lossy=true: it answers "
         "state=blocked with the report and the advisory, so read them first (MFX-40.2). A severe conversion also "
-        "fails unless confirm=true. When the job outlives the wait it answers state=running with jobId: call again "
+        "fails unless confirm=true. The result carries `maturity` (stable or beta) and `warnings`: a beta "
+        "format adds a warning that its round-trip fidelity is not tested in CI, so check the output. "
+        "When the job outlives the wait it answers state=running with jobId: call again "
         "with job_id to collect it. Requires an API key."
     ),
 )

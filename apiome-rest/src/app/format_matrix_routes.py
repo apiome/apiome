@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, Query
 from .auth import validate_session_credentials
 from .canonical_model import ApiParadigm
 from .format_matrix import DirectionFilter, FormatMatrixResponse, build_format_matrix
+from .format_maturity import FormatMaturity
 
 router = APIRouter(prefix="/v1/formats", tags=["formats"])
 
@@ -51,7 +52,7 @@ router = APIRouter(prefix="/v1/formats", tags=["formats"])
         "specific version can be requested); the advisory file extensions; the external toolchain "
         "the format hard-requires and whether **this** deployment has it; and the source-format "
         "capability registry's boundary summary. "
-        "Optional ``paradigm`` and ``direction`` filters narrow the result and are echoed back in "
+        "Optional ``paradigm``, ``direction`` and ``maturity`` filters narrow the result and are echoed back in "
         "``filters``, with ``counts`` computed over the rows actually returned, so a filtered "
         "table is never mistaken for the whole surface. "
         "This is the same payload the generated supported-formats documentation page is rendered "
@@ -71,6 +72,11 @@ def get_format_matrix(
         "can read, ``export`` for everything it can write, ``both`` for the formats that "
         "round-trip. Omit for every direction.",
     ),
+    maturity: Optional[FormatMaturity] = Query(
+        default=None,
+        description="Return only formats with this maturity (FMT-3): ``stable`` for the formats "
+        "round-trip tested in CI, ``beta`` for the rest. Omit for both.",
+    ),
     auth_data: Dict[str, Any] = Depends(validate_session_credentials),
 ) -> FormatMatrixResponse:
     """Return the format support matrix, optionally filtered.
@@ -79,6 +85,7 @@ def get_format_matrix(
         paradigm: Restrict the rows to one canonical paradigm, or ``None`` for all of them.
         direction: Restrict the rows to one capability — readable, writable, or round-tripping —
             or ``None`` for all of them.
+        maturity: Restrict the rows to one maturity, or ``None`` for both.
         auth_data: Authenticated session context. The matrix is tenant-independent, so the value
             is not read; the dependency is present because every endpoint on this API requires
             credentials.
@@ -87,4 +94,4 @@ def get_format_matrix(
         The :class:`~app.format_matrix.FormatMatrixResponse` for the requested slice.
     """
     _ = auth_data
-    return build_format_matrix(paradigm=paradigm, direction=direction)
+    return build_format_matrix(paradigm=paradigm, direction=direction, maturity=maturity)

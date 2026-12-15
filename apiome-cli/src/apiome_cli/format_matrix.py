@@ -28,6 +28,7 @@ import typer
 
 from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
+from apiome_cli.maturity import STABLE, maturity_label
 from apiome_cli.output import ListColumn, emit_json, emit_list_table, join_list
 
 #: The direction values ``--direction`` accepts, in help-text order. They are *capability*
@@ -53,6 +54,7 @@ def fetch_format_matrix(
     *,
     paradigm: str | None = None,
     direction: str | None = None,
+    stable: bool = False,
 ) -> dict[str, Any]:
     """Fetch the format matrix (``GET /v1/formats/matrix``).
 
@@ -62,6 +64,8 @@ def fetch_format_matrix(
             ``data_schema``, ``agent``), applied server-side.
         direction: Optional direction filter (``import``, ``export``, ``both``), applied
             server-side.
+        stable: When ``True``, ask for only the stable formats (``maturity=stable``), applied
+            server-side (FMT-3, #8019).
 
     Returns:
         The decoded response body, or an empty payload shape when the response is not the expected
@@ -73,6 +77,8 @@ def fetch_format_matrix(
         params["paradigm"] = paradigm
     if direction:
         params["direction"] = direction
+    if stable:
+        params["maturity"] = STABLE
     path = api_paths.format_matrix()
     if params:
         path = f"{path}?{urlencode(params)}"
@@ -160,6 +166,7 @@ MATRIX_COLUMNS: tuple[ListColumn, ...] = (
     ("Format", "key", None),
     ("Label", "label", None),
     ("Paradigm", "paradigm", None),
+    ("Maturity", "maturity", None),
     ("Direction", "direction", None),
     ("Routing", "routing", None),
     ("Inputs", "input_kinds", join_list),
@@ -196,6 +203,7 @@ def table_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "key": row.get("key", ""),
                 "label": row.get("label", ""),
                 "paradigm": row.get("paradigm", ""),
+                "maturity": maturity_label(row.get("maturity")),
                 "direction": direction_label(row),
                 "routing": routing_label(row),
                 "input_kinds": import_support.get("input_kinds", []),
@@ -236,6 +244,10 @@ def summary_lines(payload: dict[str, Any]) -> list[str]:
         f"{count('live_discovery')} with live discovery; "
         f"{count('publishable')} publishable as a Project — the rest import as catalog items.",
     ]
+    if "stable" in counts or "beta" in counts:
+        lines.append(
+            f"{count('stable')} stable (round-trip tested in CI), {count('beta')} beta."
+        )
     unavailable = count("unavailable_here")
     if unavailable:
         lines.append(

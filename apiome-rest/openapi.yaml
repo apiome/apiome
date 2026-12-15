@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.787.0
+  version: 1.788.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -107288,8 +107288,8 @@ paths:
         version coverage (every format key the adapter emits, so a specific version
         can be requested); the advisory file extensions; the external toolchain the
         format hard-requires and whether **this** deployment has it; and the source-format
-        capability registry's boundary summary. Optional ``paradigm`` and ``direction``
-        filters narrow the result and are echoed back in ``filters``, with ``counts``
+        capability registry's boundary summary. Optional ``paradigm``, ``direction`` and
+        ``maturity`` filters narrow the result and are echoed back in ``filters``, with ``counts``
         computed over the rows actually returned, so a filtered table is never mistaken
         for the whole surface. This is the same payload the generated supported-formats
         documentation page is rendered from and the ``apiome formats`` command prints,
@@ -107325,6 +107325,20 @@ paths:
         description: 'Return only formats with this capability: ``import`` for everything
           Apiome can read, ``export`` for everything it can write, ``both`` for the
           formats that round-trip. Omit for every direction.'
+      - name: maturity
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/FormatMaturity'
+          - type: 'null'
+            description: Gettheformatsupportmatrixmaturity schema.
+          description: 'Return only formats with this maturity (FMT-3): ``stable``
+            for the formats round-trip tested in CI, ``beta`` for the rest. Omit for
+            both.'
+          title: Maturity
+        description: 'Return only formats with this maturity (FMT-3): ``stable`` for
+          the formats round-trip tested in CI, ``beta`` for the rest. Omit for both.'
       - name: authorization
         in: header
         required: false
@@ -155391,6 +155405,23 @@ components:
             an installed external converter (and why not, when not), the refinements it
             made, its documented losses and expected tiers. Null on the passthrough/native
             paths and for a format with no pack.'
+        maturity:
+          anyOf:
+          - type: string
+            description: Response payload for convert dry run.
+          - type: 'null'
+            description: Response payload for convert dry run.
+          title: Maturity
+          description: 'Maturity of the source format being converted (FMT-3, #8019):
+            ``stable`` or ``beta``.'
+        warnings:
+          items:
+            type: string
+            description: Response payload for convert dry run.
+          type: array
+          title: Warnings
+          description: 'Non-fatal notes (FMT-3, #8019): a beta source format adds one
+            entry saying its round-trip fidelity is not tested in CI.'
       type: object
       required:
       - report
@@ -162520,6 +162551,24 @@ components:
             chain, one ledger row per changed leaf (plus a truncation row at the 500-row
             cap) and one finding per action that could not be applied (``overlay.unmatched-target``,
             …). Null without overlays.'
+        maturity:
+          anyOf:
+          - type: string
+            description: Export Job schema.
+          - type: 'null'
+            description: Export Job schema.
+          title: Maturity
+          description: 'Maturity of the format this job wrote (FMT-3, #8019): ``stable``
+            or ``beta``. A multi-target job reports the least mature of its targets;
+            null for a batch export.'
+        warnings:
+          items:
+            type: string
+            description: Export Job schema.
+          type: array
+          title: Warnings
+          description: 'Non-fatal notes (FMT-3, #8019): one entry per beta target saying
+            its round-trip fidelity is not tested in CI. Empty for stable formats.'
       additionalProperties: false
       type: object
       required:
@@ -165855,6 +165904,16 @@ components:
           description: Cheap tier + preserved-% badge for exporting the requested
             source here. Null only in a ``fidelity=deferred`` response whose scores
             are still pending.
+        maturity:
+          anyOf:
+          - type: string
+            description: Export Target Fidelity schema.
+          - type: 'null'
+            description: Export Target Fidelity schema.
+          title: Maturity
+          description: 'Maturity of this target''s format (FMT-3, #8019): ``stable``
+            (round-trip tested in CI) or ``beta``. An export-only destination is always
+            ``beta``.'
       additionalProperties: false
       type: object
       required:
@@ -168284,6 +168343,13 @@ components:
             description: Format Matrix Filters schema.
           description: The direction filter applied, or ``null`` when every direction
             was returned.
+        maturity:
+          anyOf:
+          - $ref: '#/components/schemas/FormatMaturity'
+          - type: 'null'
+            description: Format Matrix Filters schema.
+          description: 'The maturity filter applied (FMT-3, #8019), or ``null`` when
+            stable and beta formats were both returned.'
       additionalProperties: false
       type: object
       title: FormatMatrixFilters
@@ -183504,6 +183570,23 @@ components:
             description: Response payload for mcp export run.
           title: Error
           description: Error.
+        maturity:
+          anyOf:
+          - type: string
+            description: Response payload for mcp export run.
+          - type: 'null'
+            description: Response payload for mcp export run.
+          title: Maturity
+          description: 'Maturity of the format exported (FMT-3, #8019): `stable` or
+            `beta`.'
+        warnings:
+          items:
+            type: string
+            description: Response payload for mcp export run.
+          type: array
+          title: Warnings
+          description: 'Non-fatal notes (FMT-3, #8019): a beta format adds one entry
+            saying its round-trip fidelity is not tested in CI.'
       additionalProperties: false
       type: object
       required:
@@ -220053,6 +220136,23 @@ components:
           description: Correlation id of the request that started the job (IXH-6.6);
             matches the X-Request-ID of the submitting request and every log line
             the job emitted.
+        maturity:
+          anyOf:
+          - type: string
+            description: Spec Import Job schema.
+          - type: 'null'
+            description: Spec Import Job schema.
+          title: Maturity
+          description: 'Maturity of the format this import read (FMT-3, #8019): ``stable``
+            (round-trip tested in CI) or ``beta``. Null until the adapter is resolved.'
+        warnings:
+          items:
+            type: string
+            description: Spec Import Job schema.
+          type: array
+          title: Warnings
+          description: 'Non-fatal notes about the import (FMT-3, #8019). A beta format
+            adds one entry saying its round-trip fidelity is not tested in CI.'
       type: object
       required:
       - job_id

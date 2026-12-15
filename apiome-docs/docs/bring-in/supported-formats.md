@@ -16,7 +16,7 @@ Every format Apiome reads or writes, generated from the running registries — t
 - **11** can introspect a live endpoint rather than reading a file.
 - **8 are stable** — round-trip tested in CI; the other 84 are beta. See [Stable and beta](#stable-and-beta).
 
-The same answer is machine-readable at `GET /v1/formats/matrix` and printed by `apiome formats` (`--json`, `--paradigm`, `--direction`). This page is *rendered from that response*, so the documentation, the API and the CLI cannot disagree: there is one traversal of the registries behind all three.
+The same answer is machine-readable at `GET /v1/formats/matrix` and printed by `apiome formats` (`--json`, `--paradigm`, `--direction`, `--stable`). This page is *rendered from that response*, so the documentation, the API and the CLI cannot disagree: there is one traversal of the registries behind all three.
 
 ## Which importer handles which format
 

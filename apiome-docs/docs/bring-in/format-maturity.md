@@ -80,6 +80,14 @@ names a format whose adapter is not stable.
 - **App:** the **Beta** badge, the result notice and the **Stable formats only** filter. See
   [Import wizard](./import-wizard.mdx#beta-formats) and
   [Export dialog](../ship/export-dialog.mdx#beta-targets).
+- **CLI:** `apiome formats` has a **Maturity** column and `--stable` to list only stable formats.
+  An import, an export or a conversion that touches a beta format prints `Format maturity: beta`
+  and a `Warning:` line.
+- **Job results:** import job status, export job results and conversion results carry `maturity`
+  (`stable` or `beta`) and `warnings`; a beta format adds one warning. `GET /v1/formats/matrix`
+  accepts `maturity=stable` or `maturity=beta`.
+- **MCP:** `export.targets` lists each target's `maturity`, and `version.export` returns `maturity`
+  and `warnings`. Both tool descriptions say what beta means.
 - **Documentation:** the **Maturity** column on [Supported formats](./supported-formats.md) and
   the **Beta format** note on each beta format's import page.
 
