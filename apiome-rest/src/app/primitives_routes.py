@@ -695,10 +695,10 @@ def list_primitives(
     - **Any of ``q``, ``scope``, ``namespace``, ``limit`` or ``cursor``** — a
       :class:`~app.models.PrimitiveSearchPage`: at most ``limit`` rows, the four type-picker tab
       counts for the query, and a cursor to continue with. A tenant that has imported a standard
-      library has thousands of rows, and no surface in the unified workspace may read a catalog of
+      library has thousands of rows, and no surface in the unified workspace may read an API Library of
       that size; this is the shape that lets the type picker exist.
 
-    The two shapes list the same catalog — the same visibility scope, the same
+    The two shapes list the same API Library — the same visibility scope, the same
     ``(namespace, name)`` deduplication — so a primitive is never visible through one and not the
     other. See :mod:`app.primitives_search_store`.
 

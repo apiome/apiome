@@ -128,7 +128,7 @@ export const SUGGESTION_STATUS_LABELS: Readonly<Record<SuggestionStatus, string>
 export const COMPASS_MAX_BYTES = 5 * 1024 * 1024;
 
 /** The import reports page. */
-export const IMPORT_REPORTS_ROUTE = '/ade/dashboard/catalog/imports';
+export const IMPORT_REPORTS_ROUTE = '/ade/dashboard/api-library/imports';
 
 /** One report's page. */
 export function importReportHref(id: string): string {
@@ -137,7 +137,7 @@ export function importReportHref(id: string): string {
 
 /** One component's page. */
 export function componentHref(slug: string): string {
-  return `/ade/dashboard/catalog/components/${encodeURIComponent(slug)}`;
+  return `/ade/dashboard/api-library/components/${encodeURIComponent(slug)}`;
 }
 
 /** Where an accepted suggestion's entity lives, or `null`. */
@@ -152,7 +152,7 @@ export function suggestionEntityHref(suggestion: Pick<MigrationSuggestion, 'enti
     case 'project':
       return `/ade/dashboard/versions?projectId=${encodeURIComponent(entity.id)}`;
     case 'catalog_item':
-      return `/ade/dashboard/catalog/${encodeURIComponent(entity.id)}`;
+      return `/ade/dashboard/api-library/${encodeURIComponent(entity.id)}`;
     default:
       return null;
   }

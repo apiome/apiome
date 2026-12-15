@@ -53,7 +53,7 @@ _STATUS_BY_CODE = {
 
 
 class CatalogUploadPolicy(BaseModel):
-    """The tenant's staleness threshold for uploaded catalog items."""
+    """The tenant's staleness threshold for uploaded library items."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -138,14 +138,14 @@ def _tenant_id(auth_data: Mapping[str, Any]) -> str:
     """The authenticated tenant id, or a 403."""
     tenant_id = auth_data.get("tenant_id")
     if not tenant_id:
-        raise HTTPException(status_code=403, detail="No tenant context for this catalog item.")
+        raise HTTPException(status_code=403, detail="No tenant context for this library item.")
     return str(tenant_id)
 
 
 def _require_item(tenant_id: str, item_id: str) -> None:
     """404 unless ``item_id`` is a live catalog item in the tenant."""
     if not db.get_catalog_item_by_id(item_id, tenant_id):
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
 
 def _audit(tenant_id: str, action: str, actor_id: Optional[str], detail: Dict[str, Any]) -> None:
@@ -242,7 +242,7 @@ def get_catalog_upload_policy(
     tenant_slug: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogUploadPolicy:
-    """Read the tenant's staleness threshold for uploaded catalog items (``projects:view``)."""
+    """Read the tenant's staleness threshold for uploaded library items (``projects:view``)."""
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     enforce_permission(db, auth_data, Resource.PROJECTS, Action.VIEW, target="catalog:upload-policy")
@@ -298,7 +298,7 @@ async def reupload_catalog_item(
     with a change report against the version it supersedes (``changed``).
 
     Raises:
-        HTTPException: 404 when the item is not a catalog item in the tenant; 409 ``not-an-upload``
+        HTTPException: 404 when the item is not a library item in the tenant; 409 ``not-an-upload``
             when its newest version did not come from an upload; 409 ``QUALITY_POLICY_BLOCKED``;
             413 when the file is over the intake limit; 422 when the file is not valid base64 or
             cannot be imported.

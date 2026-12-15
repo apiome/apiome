@@ -61,7 +61,7 @@ def test_bare_apiome_prints_concise_help_and_exits_zero() -> None:
 
 
 def test_command_directory_lists_all_top_level_groups() -> None:
-    """The command catalog includes every Typer group registered on the root app."""
+    """The command API Library includes every Typer group registered on the root app."""
     catalog = build_command_directory()
     for name in (
         "auth",

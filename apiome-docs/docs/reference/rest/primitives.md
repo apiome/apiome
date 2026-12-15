@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `primitives` · 14 operations
 
@@ -57,10 +57,10 @@ Two shapes behind one path, and which one a caller gets is decided by the questi
 - **Any of ``q``, ``scope``, ``namespace``, ``limit`` or ``cursor``** — a
   :class:`~app.models.PrimitiveSearchPage`: at most ``limit`` rows, the four type-picker tab
   counts for the query, and a cursor to continue with. A tenant that has imported a standard
-  library has thousands of rows, and no surface in the unified workspace may read a catalog of
+  library has thousands of rows, and no surface in the unified workspace may read an API Library of
   that size; this is the shape that lets the type picker exist.
 
-The two shapes list the same catalog — the same visibility scope, the same
+The two shapes list the same API Library — the same visibility scope, the same
 ``(namespace, name)`` deduplication — so a primitive is never visible through one and not the
 other. See :mod:`app.primitives_search_store`.
 

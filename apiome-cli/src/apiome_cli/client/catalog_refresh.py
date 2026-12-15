@@ -1,4 +1,4 @@
-"""Catalog item refresh — request bodies and table rows for ``apiome catalog refresh`` (MFI-31.1).
+"""Library item refresh — request bodies and table rows for ``apiome catalog refresh`` (MFI-31.1).
 
 Pure helpers, so the command module only parses options, calls REST and prints. REST is the
 authority on every rule (refreshable adapters, the SSRF URL policy, credential shapes); these
@@ -112,5 +112,5 @@ def refresh_rows(refresh: dict[str, Any]) -> list[dict[str, str]]:
             rows.append({"field": "Last error", "value": str(refresh.get("lastError") or "")})
             rows.append({"field": "Failures in a row", "value": str(refresh.get("consecutiveFailures") or 0)})
     if refresh.get("tenantEnabled") is False:
-        rows.append({"field": "Workspace", "value": "catalog refresh is switched off"})
+        rows.append({"field": "Workspace", "value": "API Library refresh is switched off"})
     return rows

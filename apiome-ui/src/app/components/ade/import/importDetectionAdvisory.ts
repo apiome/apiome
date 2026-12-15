@@ -56,7 +56,7 @@ export function describeDetectionVerdict(
   if (detected?.importable) {
     return (
       `"${filename}" looks like ${format}, which this importer does not read — it handles ` +
-      `OpenAPI, Swagger and Arazzo. Import ${format} from the Catalog importer instead.` +
+      `OpenAPI, Swagger and Arazzo. Import ${format} from the API Library importer instead.` +
       ambiguity
     );
   }

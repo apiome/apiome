@@ -71,12 +71,12 @@ admin edit reaches the login path within a bounded wait instead of the 30s defau
 (alphabetically) and clears its `auth_provider_config` row before *and* after: that table is
 **global**, so a leaked row would change which credentials every other spec signs in with.
 
-## Catalog → Project journey (RC6-H1, #6208)
+## API Library → Project journey (RC6-H1, #6208)
 
 `catalog-project-journey.spec.ts` walks the path RC6 ships, one serial step per screen:
 
-1. a RAML spec from the examples corpus, retitled per run, is pasted into the Catalog import dialog;
-2. its catalog item is opened from the Catalog list;
+1. a RAML spec from the examples corpus, retitled per run, is pasted into the API Library import dialog;
+2. its library item is opened from the API Library list;
 3. **Convert to OpenAPI** creates a new project;
 4. the project's description is edited (and read back after a reload);
 5. a version is cut on the Versions page;
@@ -104,12 +104,12 @@ CI: `.github/workflows/e2e-catalog-journey.yml`, on every pull request that touc
 `apiome-rest` or `apiome-db`. It picks free host ports and a per-run compose project, so it can
 share the self-hosted runner.
 
-## Catalog Exporter journey (X2, #6223)
+## API Library Exporter journey (X2, #6223)
 
 `catalog-exporter-journey.spec.ts` walks the export path, one serial step per screen:
 
 1. the Export studio opens (the run previews nothing);
-2. three RAML specs (retitled per run) are imported into the Catalog;
+2. three RAML specs (retitled per run) are imported into the API Library;
 3. the first item is exported to Avro through the **Export** dialog, and **Download all files
    (.zip)** yields every `.avsc` plus `manifest.json`;
 4. **Export to another format…** opens the studio: Protobuf → verify → generate → **Download .zip**
@@ -135,8 +135,8 @@ CI: the `exporter` job of `.github/workflows/e2e-catalog-journey.yml`.
 
 - `oauth-onboarding-journey.spec.ts` — the eleven-step journey (serial): four OAuth providers,
   invariants, onboarding, license, switcher, credentials sign-in, and the 2FA legs.
-- `catalog-project-journey.spec.ts` — the RC6-H1 Catalog → Project journey (above), own config.
-- `catalog-exporter-journey.spec.ts` — the X2 Catalog Exporter journey (above), own config.
+- `catalog-project-journey.spec.ts` — the RC6-H1 API Library → Project journey (above), own config.
+- `catalog-exporter-journey.spec.ts` — the X2 API Library Exporter journey (above), own config.
 - `provider-config-precedence.spec.ts` — the OLO-8.9 DB-over-`.env` provider-config story (above).
 - `support/env.ts` — ports, URLs, and the app-under-test environment (the four provider mock
   overrides, plus the OLO-8.9 database-config-source variables).

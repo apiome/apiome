@@ -11,7 +11,7 @@ import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib
 import { catalogMigrationProxyBody, catalogMigrationProxyPath, type CatalogMigrationMethod } from '@lib/catalog-migrations';
 
 /** What the browser is told when apiome-rest cannot be reached. */
-const UNAVAILABLE = 'Catalog imports are unavailable (apiome-rest not reachable). Try again shortly.';
+const UNAVAILABLE = 'API Library imports are unavailable (apiome-rest not reachable). Try again shortly.';
 
 /**
  * Forward one allowed request.

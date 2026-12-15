@@ -227,31 +227,31 @@ export function mcpCatalogBars(
 // component so the page, the dashboard and the suites all read one definition of each.
 
 /** The page's `h1`. */
-export const MCP_ANALYTICS_TITLE = 'Catalog analytics';
+export const MCP_ANALYTICS_TITLE = 'MCP library analytics';
 
 /** The one line under it — DESIGN.md §5.3 asks for fourteen words or fewer. */
 export const MCP_ANALYTICS_DESCRIPTION =
   'How the workspace’s MCP servers break down — category, transport, protocol, grade, health, churn and reach.';
 
 /** Shown while the roll-up is in flight. */
-export const MCP_ANALYTICS_LOADING = 'Loading catalog analytics…';
+export const MCP_ANALYTICS_LOADING = 'Loading MCP library analytics…';
 
 /** The error state's heading; the message itself is whatever the read failed with. */
-export const MCP_ANALYTICS_ERROR_TITLE = 'Catalog analytics unavailable';
+export const MCP_ANALYTICS_ERROR_TITLE = 'MCP library analytics unavailable';
 
 /** Used when a failed read carries no message of its own. */
-export const MCP_ANALYTICS_ERROR_FALLBACK = 'Could not load catalog analytics.';
+export const MCP_ANALYTICS_ERROR_FALLBACK = 'Could not load MCP library analytics.';
 
 /** The first-run state: the catalog itself is empty, which is not an error. */
-export const MCP_ANALYTICS_EMPTY_TITLE = 'No servers in the catalog yet';
+export const MCP_ANALYTICS_EMPTY_TITLE = 'No servers in the MCP library yet';
 
 /** Its body copy. */
 export const MCP_ANALYTICS_EMPTY_DESC =
-  'Register and discover MCP servers to see catalog-wide analytics.';
+  'Register and discover MCP servers to see library-wide analytics.';
 
 /** Shown in place of the screen when the session has no workspace to read a catalog for. */
 export const MCP_ANALYTICS_NO_TENANT =
-  'Switch to a workspace to see how its MCP catalog breaks down.';
+  'Switch to a workspace to see how its MCP library breaks down.';
 
 /** A donut whose breakdown came back empty prints this in place of its legend. */
 export const MCP_ANALYTICS_NO_DATA = 'No data yet.';

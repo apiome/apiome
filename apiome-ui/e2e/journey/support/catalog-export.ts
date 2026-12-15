@@ -15,7 +15,7 @@ import { readZip, type ReadZipFile } from '../../../src/app/components/ade/dashb
  * @param source The spec text to paste.
  */
 export async function importIntoCatalog(page: Page, source: string): Promise<void> {
-  await page.goto('/ade/dashboard/catalog');
+  await page.goto('/ade/dashboard/api-library');
   await page.getByTestId('catalog-import').click();
 
   await page.getByTestId('catalog-import-source-paste').click();
@@ -32,7 +32,7 @@ export async function importIntoCatalog(page: Page, source: string): Promise<voi
   await expect(quality).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('import-quality-import').click();
 
-  await expect(page.getByText(/Stored in the catalog in its original format/)).toBeVisible({
+  await expect(page.getByText(/Stored in the API Library in its original format/)).toBeVisible({
     timeout: 120_000,
   });
   await page.keyboard.press('Escape');

@@ -210,7 +210,7 @@ class ClassGraph:
     """A version's classes and the references between them.
 
     Built once per request and shared by every operation, because the graph is a property of the
-    catalog rather than of any one operation. Reference *targets* are resolved by name against this
+    API Library rather than of any one operation. Reference *targets* are resolved by name against this
     version's classes only: a ``$ref`` naming something the version does not define — a dangling
     reference, or a primitive from another document — resolves to nothing and produces no edge,
     which is the same thing the designer's client-side derivation does with an unknown name.

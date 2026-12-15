@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `slate-functions` · 27 operations
 
@@ -782,7 +782,7 @@ Request body for add function version.
 
 **Get Function Capabilities**
 
-Return the runtime capability catalog, with what each grant opens and what it is unsafe for.
+Return the runtime capability list, with what each grant opens and what it is unsafe for.
 
 Deny-by-default is modelled as the absence of a row, so no table anywhere lists what the
 capabilities are. This endpoint is that list — versioned in code and reviewable in a diff
@@ -838,7 +838,7 @@ Operation id: `get_function_presets_v1_slate_functions_presets_get`
 
 **Get Function Runtimes**
 
-Return the execution runtime catalog.
+Return the execution runtime list.
 
 Each runtime states what its sandbox contains and what escaping it would cost. A runtime that
 cannot say that is a runtime nobody can safely choose.
@@ -894,7 +894,7 @@ The outcome of adding a version.
 
 ### `CapabilitiesResponse` {#schema-capabilitiesresponse}
 
-The runtime capability catalog.
+The runtime capability list.
 
 Deny-by-default is the absence of a grant row, so there is no table anywhere listing what the
 capabilities are. This is that list, versioned in code rather than seeded per tenant, which is
@@ -1000,7 +1000,7 @@ Grant one runtime capability to a function.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `capability` | string | yes | Which capability, from the catalog. |
+| `capability` | string | yes | Which capability, from the API Library. |
 | `reason` | string | yes | Why the function needs it. |
 | `expiresAt` | string or null | no | When the grant lapses. Required for the standing privileges. |
 | `expectedPolicyVersion` | integer | yes | The version the caller read. |
@@ -1053,7 +1053,7 @@ A lane's invocation records.
 
 ### `RuntimesResponse` {#schema-runtimesresponse}
 
-The execution runtime catalog.
+The execution runtime list.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -18,18 +18,18 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 
 ### Features/Improvements
 
-- **RC9 begins** — RC8 is complete, and its notes are kept in the **Apiome RC8** release notes. The version on the launcher, in the user menu and on **Help & docs** now names the new release candidate (`RC9`). RC9 is about **Projects** and **Catalog**, with OpenAPI 3.2 / 3.1 and Arazzo 1.1 first
+- **RC9 begins** — RC8 is complete, and its notes are kept in the **Apiome RC8** release notes. The version on the launcher, in the user menu and on **Help & docs** now names the new release candidate (`RC9`). RC9 is about **Projects** and **API Library**, with OpenAPI 3.2 / 3.1 and Arazzo 1.1 first
 - **Arazzo 1.1 everywhere** — The **Import** dialog accepts Arazzo 1.1 documents and their AsyncAPI sources, the CLI validates each document against the schema for the version it declares, and generated workflows can be written as Arazzo 1.1
 - **Arazzo workflows with their API files** — Import a `.zip` (or, with the CLI, a folder) holding an Arazzo workflow and the OpenAPI/AsyncAPI files it calls, and they come in as one workflow with every source resolved; any source that is not found is listed in the import report with the reason
-- **See an Arazzo workflow as a flow** — An Arazzo catalog item, and a project whose HEAD revision holds workflows, has a **Workflows** tab: each workflow's steps, inputs and outputs, a step graph of its success and failure paths, and whether each source it calls was found; click a step to open the operation it calls
-- **Arazzo changes graded by workflow rules** — `apiome diff`, the diff Action, the publish check and a catalog revision's change report now grade an Arazzo workflow by what its callers depend on: a newly required input, a removed output or source description is breaking; changed parameters, success criteria or `onSuccess` / `onFailure` actions are flagged for review, each with its rule and reason
+- **See an Arazzo workflow as a flow** — An Arazzo library item, and a project whose HEAD revision holds workflows, has a **Workflows** tab: each workflow's steps, inputs and outputs, a step graph of its success and failure paths, and whether each source it calls was found; click a step to open the operation it calls
+- **Arazzo changes graded by workflow rules** — `apiome diff`, the diff Action, the publish check and an API Library revision's change report now grade an Arazzo workflow by what its callers depend on: a newly required input, a removed output or source description is breaking; changed parameters, success criteria or `onSuccess` / `onFailure` actions are flagged for review, each with its rule and reason
 - **Arazzo exports that explain themselves** — An Arazzo 1.1 step that waits on an event channel (`channelPath`) now imports and exports back unchanged, and the fidelity report on the **Arazzo** card names every difference a round trip finds; Arazzo import and export are checked against official OpenAPI Initiative fixtures and files from Redocly, Spectral and Specmatic
-- **Arazzo workflows from the CLI and the API** — `apiome arazzo list` and `apiome arazzo show` read the workflows and steps an Arazzo import stores, with whether each step's operation was found; `apiome arazzo validate` checks a workflow file, or fails a CI job when a stored step did not resolve. The REST API reads one workflow, its steps, or any revision of a catalog item
+- **Arazzo workflows from the CLI and the API** — `apiome arazzo list` and `apiome arazzo show` read the workflows and steps an Arazzo import stores, with whether each step's operation was found; `apiome arazzo validate` checks a workflow file, or fails a CI job when a stored step did not resolve. The REST API reads one workflow, its steps, or any revision of a library item
 - **Run an Arazzo workflow against a target** — `apiome arazzo run` (and the REST API) runs a stored workflow step by step against a verification target or a mock: each step's request is built from the workflow inputs and earlier steps' outputs, every success criterion is reported with its expected and actual value, and `goto`, `retry` and `end` actions are followed. Only read-only steps run unless the target allows writes, the run opts in and a fixture names the operation
 - **Arazzo: complete, current and visible** — Arazzo 1.0 and 1.1 now work end to end: import a workflow with its API files, read it on the **Workflows** tab or from the CLI, validate it, compare revisions, export it back and run it against a mock or a deployment. **Help & docs** has a new **Arazzo in Apiome** page that shows how the pieces fit
 - **OpenAPI exports keep everything** — Export an item imported from OpenAPI 3.0, 3.1 or 3.2 to the same version and it comes back as it was read: callbacks, links, webhooks, `discriminator`, examples, `x-` extensions, `$self`, `itemSchema` and the other constructs are no longer dropped. Exporting to an older version lists each construct that version cannot hold in the loss report. The new **OpenAPI construct matrix** page in **Help & docs** shows the result for every construct and version
 - **Bundled, dereferenced or split OpenAPI** — An OpenAPI export's **$ref handling** option writes one bundled file (the default), one file with every `$ref` written out in full, or a `.zip` with one file per path and component that imports back as the same document. A schema that refers to itself is kept as a `$ref` and listed in the fidelity report, or stops the export if you choose **error**. Choose it on the **Options** step, or with `apiome export openapi --refs`
-- **Upgrade OpenAPI version** — A version's row menu (and an OpenAPI catalog item's header menu) has **Upgrade OpenAPI version…**: it plans the move from Swagger 2.0 or OpenAPI 3.0 / 3.1 to OpenAPI 3.0, 3.1 or 3.2, lists every change by hop with the ones to **Review** marked, and **Apply as new version** adds the upgraded document as a new version. Also `apiome upgrade` in the CLI.
+- **Upgrade OpenAPI version** — A version's row menu (and an OpenAPI library item's header menu) has **Upgrade OpenAPI version…**: it plans the move from Swagger 2.0 or OpenAPI 3.0 / 3.1 to OpenAPI 3.0, 3.1 or 3.2, lists every change by hop with the ones to **Review** marked, and **Apply as new version** adds the upgraded document as a new version. Also `apiome upgrade` in the CLI.
 - **OpenAPI 3.2 in Projects** — A project keeps QUERY and custom methods such as `REPORT`, its tag tree (`parent`, `summary`, `kind`), streaming media types (`itemSchema`) and `in: querystring` parameters. **View spec** now names the version the document declares and lists them under **OpenAPI 3.2.0 constructs**. A 3.1 document holds none of them
 - **Overlay manager in Versions** — The **Overlays** tab writes OpenAPI Overlays in the app (**Update**, **Remove**, **Copy** and reusable actions, or the whole document as JSON), previews them with a match count per action and every value before and after with the action that changed it, applies the chain as a new version with **Apply as version**, and opens Export studio with **Export with overlays**
 - **External references and cycles** — A **References** tab on **Versions** lists every external `$ref` a revision depends on, with where it is used, when it was last fetched and whether it changed. **Refresh** fetches them and lists what changed, **Pin** accepts a document so later changes stay reported, circular references are listed with their path, and administrators can change the workspace external reference policy (block, fetch, allowlisted hosts) right there
@@ -38,23 +38,23 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 - **Export reports name every loss** — Exporting an item to another format now lists what the conversion changes: the kind of API it reads back as, each operation or type written under another name, and the source details the target has no field for. GraphQL exports now write every type, ONC RPC exports write structs and number their procedures, and an OpenAPI export keeps a request body marked required
 - **Exact scalar types in IDL and schema exports** — ASN.1, Avro, OMG IDL, FlatBuffers, TypeSpec, WSDL and XSD exports now write every scalar as the target's own type, and an OpenAPI `integer` with `format: int64` stays 64-bit (Avro wrote it as `int`). Where a target has no type big enough — Avro's `long` for an unsigned 64-bit value, `double` for a decimal — the fidelity report says so
 - **Every export reads back** — AsyncAPI, Protobuf, Connect RPC and ONC RPC exports of an item from another format now import back into Apiome: no more AsyncAPI files that fail validation over another format's metadata or a missing scalar schema, and no more `.proto` files that do not compile. ASN.1, WADL, CDDL, FlatBuffers, XSD and RAML are greyed out, with the reason, for a source they cannot hold anything of, instead of exporting an empty file.
-- **OpenAPI 3.2 and Arazzo read the same in the catalog** — An OpenAPI 3.2 or Arazzo item in the **Catalog** (from a connector sync, an Arazzo `.zip` or an OpenAPI item before **Convert to Project**) now reads streaming `itemSchema` bodies, QUERY and custom methods, the tag tree and `$self` references exactly as a Project does. A method declared twice imports once, a broken tag `parent` is reported, and a `$ref` into another file is no longer mistaken for a schema of the same name
+- **OpenAPI 3.2 and Arazzo read the same in the API Library** — An OpenAPI 3.2 or Arazzo item in the **API Library** (from a connector sync, an Arazzo `.zip` or an OpenAPI item before **Convert to Project**) now reads streaming `itemSchema` bodies, QUERY and custom methods, the tag tree and `$self` references exactly as a Project does. A method declared twice imports once, a broken tag `parent` is reported, and a `$ref` into another file is no longer mistaken for a schema of the same name
 - **Every export is checked** — CloudEvents, XML-RPC, Connect RPC, Kafka Connect, MCP and A2A exports are now validated before you download them: CloudEvents against the CloudEvents 1.0 rules, XML-RPC with Python's own XML-RPC reader, Connect RPC with `buf build`, MCP and A2A against their schemas, and each file must import back. Where no check exists, the **Validation** tab and the verdict banner in **Export studio** say **Not validated** instead of reading as a pass
 - **Import and export fidelity** — Converting an item to another format is now honest end to end: the fidelity report names every loss, scalars are written as the target's own types, every exported file imports back or the target is greyed out with the reason, and every export is checked before download or says **Not validated**. **Help & docs** has a new **Import and export fidelity** page that shows how the pieces fit
-- **Catalog and Projects, walked end to end** — **New version** no longer opens on a *Couldn't load this project's branches* error. An OpenAPI file pasted into **Import to catalog** now says to use **Import** on the Projects page and links there, instead of leaving **Continue** disabled with no reason. The import quality step links each finding to its rule in the docs, **Edit project** shows its dates on one line, the **Convert** dialog names the source format ("RAML", not "raml"), and a catalog item no longer logs an error while it loads
-- **Catalog and Projects cleanup** — The Bring in, Build and Ship pages now match the code, an OpenAPI 3.2 or Arazzo document reads the same in the **Catalog** as in a Project, and the journey from import to export was walked end to end with seven defects fixed. **Help & docs** has a new **Catalog and Projects** page that shows where an import lands and how the two paths fit
+- **API Library and Projects, walked end to end** — **New version** no longer opens on a *Couldn't load this project's branches* error. An OpenAPI file pasted into **Import to API Library** now says to use **Import** on the Projects page and links there, instead of leaving **Continue** disabled with no reason. The import quality step links each finding to its rule in the docs, **Edit project** shows its dates on one line, the **Convert** dialog names the source format ("RAML", not "raml"), and a library item no longer logs an error while it loads
+- **API Library and Projects cleanup** — The Bring in, Build and Ship pages now match the code, an OpenAPI 3.2 or Arazzo document reads the same in the **API Library** as in a Project, and the journey from import to export was walked end to end with seven defects fixed. **Help & docs** has a new **API Library and Projects** page that shows where an import lands and how the two paths fit
 - **Arazzo and Overlay governance** — Arazzo workflows and OpenAPI Overlays are now linted, fixed, graded by a maturity ladder and exported like the APIs they sit beside. **Help & docs** has a new **Arazzo and Overlay governance** page that shows how the pieces fit
 - **Faster comparisons of large versions** — A merge request's or review's **Changes** tab, the merge compatibility check on **Versions** and a published version's changelog now read each version's stored OpenAPI document instead of building it again, so comparing two large versions a second time is quick. The first comparison of a version still builds it, and a long wait now says **Rendering the documents for the first time** instead of just spinning
-- **Download and compare the original file** — **Download original** in a version's spec viewer and on a catalog item saves the file the import read, under its original name. **Compare** has a new **Originals** tab: a line-by-line diff of the two imported files beside the semantic diff, quick even for very large files. From the CLI: `apiome versions original`
-- **One OpenAPI document everywhere** — **View spec**, **Compare**, a catalog item's **Versions** diff and the **Spec** and **Plain diff** of a review or merge request now show the document the REST server keeps for each version, instead of one built again by the page on every click. Opening a version a second time is quick, two versions with the same document say **Identical documents** without diffing, and a very long diff scrolls without freezing the tab. In **Compare**, the **Originals** tab is now a **Rendered / Original** switch on **Diff View**. The document's title now reads `<project slug> API` and its description is the project's; canvas notes are no longer written into it
+- **Download and compare the original file** — **Download original** in a version's spec viewer and on a library item saves the file the import read, under its original name. **Compare** has a new **Originals** tab: a line-by-line diff of the two imported files beside the semantic diff, quick even for very large files. From the CLI: `apiome versions original`
+- **One OpenAPI document everywhere** — **View spec**, **Compare**, a library item's **Versions** diff and the **Spec** and **Plain diff** of a review or merge request now show the document the REST server keeps for each version, instead of one built again by the page on every click. Opening a version a second time is quick, two versions with the same document say **Identical documents** without diffing, and a very long diff scrolls without freezing the tab. In **Compare**, the **Originals** tab is now a **Rendered / Original** switch on **Diff View**. The document's title now reads `<project slug> API` and its description is the project's; canvas notes are no longer written into it
 - **Document store status in the admin console** — The admin console has a **Document store** page: which store the REST server uses (database, S3-compatible bucket or directory) and its settings, whether it answers, how many objects it holds and when they were last verified. **Test connection** writes, reads back and deletes a probe file. Settings stay in the server's environment and credentials are never shown
 - **No more hangs on a stuck database session** — Saving a canvas with groups, moving several classes at once and marking a group's properties read-only each ran as a transaction spread across several database connections, which could leave one of them holding locks and stall every screen that touched the same rows; each now runs on a single connection. The web app and the REST API also stop waiting forever: a query blocked on a lock fails after 30 seconds, an abandoned transaction is ended by the database, and a request that cannot get a database connection fails after 10 seconds with an error instead of hanging. Administrators can tune the limits in **Operating Apiome → Database connections**
 - **Keep documents in your own bucket** — A workspace can now keep its imported originals and rendered documents in an S3-compatible bucket it owns. **Manage** a tenant and open **Document storage**: choose **Your own bucket**, pick or add a storage credential, name the bucket (with its folder, region, endpoint and SSE-S3 or SSE-KMS encryption if you need them), **Test bucket**, then **Save and move documents**. Existing documents move in the background and stay readable throughout; **Delete old copies…** removes what the move left behind. If the bucket stops answering, owners and administrators are notified and specs and diffs keep working. Needs the new **Document storage → Manage** permission (Owner and Admin have it), and a platform administrator has to turn it on first
 - **The document store** — Every import's original and every version's OpenAPI document are now stored once, in the database, a directory or an S3-compatible bucket, and read back instead of rebuilt on every request. Diffs and merge-request **Changes** are faster, **Download original** returns the file you imported, every screen shows the same document, and a workspace can keep its documents in its own bucket. Operators choose the store and watch it on the admin console's **Document store** page
-- **Projects, Catalog, OpenAPI and Arazzo** — RC9's core work is complete: the Catalog and Projects agree on every import, OpenAPI 3.2, 3.1, 3.0 and Swagger 2.0 and Arazzo 1.0 and 1.1 work end to end, workflows and overlays are governed like the APIs they sit beside, every export names what it loses, and documents are stored once and read back. **Help & docs** has a new **Projects, Catalog, OpenAPI and Arazzo** page that links the overview page for each part
+- **Projects, API Library, OpenAPI and Arazzo** — RC9's core work is complete: the API Library and Projects agree on every import, OpenAPI 3.2, 3.1, 3.0 and Swagger 2.0 and Arazzo 1.0 and 1.1 work end to end, workflows and overlays are governed like the APIs they sit beside, every export names what it loses, and documents are stored once and read back. **Help & docs** has a new **Projects, API Library, OpenAPI and Arazzo** page that links the overview page for each part
 - **New versions start from your latest** — **New version** now copies the project's head (or the default branch's tip) instead of starting blank, and **Publish** warns before you freeze a version with no operations and no schemas; an empty version's lint report says **Nothing to score** instead of A · 100
-- **OpenAPI in Import to catalog carries on into Projects** — When **Import to catalog** detects an OpenAPI or Swagger source you pasted, uploaded or fetched from a URL, **Continue in Projects** opens the Projects importer on **Analyze** with the source already loaded, so finishing there creates the project without pasting or uploading it again
-- **Catalog and Projects polish** — **Import to catalog** ends with a link to the new item and one **Done** button; quality findings open on #1 and name the line in your source; the catalog's kind tiles fit one row in a smaller window, and the Versions tabs fade where more are hidden; Convert no longer lists **Source OpenAPI version** as missing for a non-OpenAPI source
+- **OpenAPI in Import to API Library carries on into Projects** — When **Import to API Library** detects an OpenAPI or Swagger source you pasted, uploaded or fetched from a URL, **Continue in Projects** opens the Projects importer on **Analyze** with the source already loaded, so finishing there creates the project without pasting or uploading it again
+- **API Library and Projects polish** — **Import to API Library** ends with a link to the new item and one **Done** button; quality findings open on #1 and name the line in your source; the API Library's kind tiles fit one row in a smaller window, and the Versions tabs fade where more are hidden; Convert no longer lists **Source OpenAPI version** as missing for a non-OpenAPI source
 - **Large specs open the Export screen in seconds** — On a spec with thousands of schemas, the Export dialog and the Export Studio list every format at once and each badge reads **Scoring…** until Apiome has measured it, instead of the whole screen waiting (or giving up with “Could not load export targets”). Reopening it for the same version is quick, and a format that cannot be built from the spec is greyed out with the reason instead of breaking the list
 
 ## REST API
@@ -213,7 +213,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 - **The members' OpenAPI document, served from the document store — OpenAPI 1.630.0 (COA-5.13, #7089):**
   `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/document` (`versions:view`) returns a
   revision's OpenAPI document by record id, draft or published. It is the document the UI now shows in the
-  version view, the compare view, the catalog's version diff and the merge-request / review spec views, in
+  version view, the compare view, the API Library's version diff and the merge-request / review spec views, in
   place of the one the Next.js server used to generate. It declares OpenAPI 3.2 and keeps the operations
   marked `x-private` (each carrying `x-private: true`); the public `GET /v1/schema` is unchanged in both
   respects. Rendered once per change of the revision and then streamed from the store
@@ -356,7 +356,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
   original-unreadable`. A single document a pre-store import kept in a legacy column is served too.
   Permission `versions:view`. New `app/version_original.py` (resolve, materialize, `Range`/`ETag`
   helpers), `app/version_original_routes.py`, `Database.get_version_original_facts`.
-- Catalog item detail: `source.revisionId`, the latest revision whose original the UI downloads.
+- Library item detail: `source.revisionId`, the latest revision whose original the UI downloads.
 
 #### Changed
 - `DocumentStore.presign_get` accepts `content_disposition` and `content_type`; the S3 backend signs
@@ -472,17 +472,17 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 
 #### Changed
 - Every reader of a captured source goes through the helper: export and public export
-  (`export_source`), conversion (`catalog_conversion`), the catalog source download and detail
+  (`export_source`), conversion (`catalog_conversion`), the API Library source download and detail
   (`catalog_detail`), lint evidence (`format_adapter_evidence`), compatibility
   (`compatibility_modes.canonical_model_for_revision`), OpenAPI upgrade, source provenance, the
-  schema registry, catalog refresh and the catalog revision change report. With
+  schema registry, API Library refresh and the API Library revision change report. With
   `APIOME_DOCUMENT_STORE=s3` or `filesystem` these no longer answer `source-not-captured` for a
   revision whose source is in the store.
 - Version queries no longer select the source text. `format_metadata` comes back without
-  `sourceContent` from the catalog list and item (`GET /v1/catalog/{tenant}` and
+  `sourceContent` from the API Library list and item (`GET /v1/catalog/{tenant}` and
   `…/{item_id}`), `get_version_source_projection`, `get_public_version_source_projection`,
   `get_revision_source_row`, the identity profile and suggestion queries and the schema registry
-  lookups. Catalog rows gain `source_captured` and `latest_version_id`; the item's
+  lookups. API Library rows gain `source_captured` and `latest_version_id`; the item's
   `source.has_content` is unchanged. Download the document with
   `GET /v1/catalog/{tenant}/{item_id}/source`.
 - `Database.get_import_snapshot_lineage` no longer returns `source_text`.
@@ -502,10 +502,10 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
   as the `original`. Identical bytes reuse the object; a withheld source stores nothing and drops
   an earlier original of the revision.
   - Both import write points call it: `import_source_pipeline.persist_adapter_import` (every
-    in-process importer: catalog upload and re-upload, connectors, live refresh, schema registry,
+    in-process importer: API Library upload and re-upload, connectors, live refresh, schema registry,
     Backstage migration, lint-fix / upgrade / overlay revisions) and
     `spec_import_engine._record_worker_import_snapshot` (OpenAPI and Swagger through the
-    apiome-ui worker: URL refresh, bulk and git import, `apiome import`, catalog conversion).
+    apiome-ui worker: URL refresh, bulk and git import, `apiome import`, API Library conversion).
     The snapshot hook now also stores the original of an Arazzo document.
   - `POST /v1/tenants/{tenant_slug}/import-originals` (`imports:create`) records the original of
     an import that ran outside the REST import job (the apiome-ui import wizard and repository
@@ -585,7 +585,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 
 #### Added
 - **Fixable Arazzo rules — OpenAPI 1.618.0 (GVM-4.5, #5880):** three on-demand rules in
-  `app.arazzo_fix_rules`, registered in the rule catalogue (`GET /v1/lint/rules`) and never part of
+  `app.arazzo_fix_rules`, registered in the rule list (`GET /v1/lint/rules`) and never part of
   the default Arazzo lint: `arazzo.step-id-suffix` (`rename`, suffixes a repeated `stepId`),
   `arazzo.success-criteria-scaffold` (`fill-in`, off by default; adds
   `successCriteria: [{condition: "$statusCode == 200"}]` from the 2xx response of the step's
@@ -631,8 +631,8 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 ### 1.790.0 — 2026-11-20
 
 #### Changed
-- **Catalog ↔ Projects path parity for OpenAPI 3.2 and Arazzo — OpenAPI 1.616.0 (COA-4.2,
-  #7059):** no endpoint changes. The Catalog normalizer (`app.openapi_normalizer`) now reads the
+- **API Library ↔ Projects path parity for OpenAPI 3.2 and Arazzo — OpenAPI 1.616.0 (COA-4.2,
+  #7059):** no endpoint changes. The API Library normalizer (`app.openapi_normalizer`) now reads the
   OpenAPI 3.2 constructs RC7 §3.2 built on the Projects path the same way the Projects importer does:
   - **Streaming (OA3):** each Media Type Object with an `itemSchema` is recorded on the message's
     `extras.streams` with its stream kind (`jsonl`, `json-seq`, `sse`, `sequential`) and its
@@ -651,7 +651,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
     references as written.
   - **Arazzo (AZ2):** already resolved the same steps and sources; now asserted.
 - **Tests:** `tests/test_catalog_projects_path_parity.py` imports the fixtures in
-  `tests/golden/path_parity/` on the Catalog path and compares a language-neutral projection with
+  `tests/golden/path_parity/` on the API Library path and compares a language-neutral projection with
   `expected.json`; `apiome-ui/tests/catalog-projects-path-parity.test.ts` compares the Projects
   path with the same file. The storage differences left out of the projection are listed in it.
 
@@ -888,7 +888,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
     `LintRule.plan_fix` refuses any operation outside the finding's JSON Pointer subtree unless
     the rule declared the `document` scope (`app.lint_fix`).
   - Thirteen OpenAPI rules are fixable. Twelve are new and run **on demand only**: they are in
-    the catalog but not in the default lint, so no stored report, score, grade or report
+    the API Library but not in the default lint, so no stored report, score, grade or report
     fingerprint changes. They cover the 3.0 → 3.1 syntax moves (`nullable`, schema `example`,
     boolean `exclusiveMinimum` / `exclusiveMaximum`), server URL trailing slash and scheme case,
     unused components, `required: []`, duplicate tags, a missing `operationId` (from a template,
@@ -900,7 +900,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
 
 #### Changed
 - apiome-db **V399** re-seeds the built-in "Apiome Recommended" style guide with the twelve new
-  rule ids, so the seed matches the catalog.
+  rule ids, so the seed matches the API Library.
 
 ### 1.781.0 — 2026-11-20
 
@@ -964,14 +964,14 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
   OpenAPI 3.0 document had a downgrade path but no guided upgrade.
   - `POST /v1/openapi-upgrade/{tenant_slug}/plan` plans an upgrade to `3.0`, `3.1` or `3.2`
     without writing anything. The source is a pasted document (`document_text`, JSON or YAML) or
-    a project / catalog item version (`project_id` + `version`, default the latest; its
+    a project / library item version (`project_id` + `version`, default the latest; its
     captured source, or the rebuilt document of a decomposed OpenAPI import). The plan lists
     every change (hop, rule, pointer, before / after, a `review` flag where the meaning may
     change), a count per rule, the upgraded document and a `plan_digest`.
   - `POST /v1/openapi-upgrade/{tenant_slug}/apply` re-plans the version, refuses a changed
     source (409 `plan-stale`), a version already at the target (409 `nothing-to-upgrade`) and a
     taken label (409 `version-exists`), runs the tenant's import quality gate, and imports the
-    upgraded document as a new version of the same project or catalog item (an
+    upgraded document as a new version of the same project or library item (an
     `openapi.upgrade.applied` audit row).
   - Pure `app.openapi_upgrade` (+ `openapi_upgrade_rules`, `openapi_upgrade_swagger2`): 2.0 →
     3.0 (servers, components, `$ref`s, body / formData → `requestBody`, response `content` and
@@ -1087,7 +1087,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
   OpenAPI silently lost every construct the model has no field for — callbacks, links, webhooks,
   `discriminator`, `allOf`, examples, `x-` extensions, `externalDocs`, security requirements,
   non-schema components, path-item fields and `$ref`s, `$self`, `jsonSchemaDialect`,
-  `$dynamicRef`, `itemSchema`, `in: querystring` parameters — with no loss recorded. Catalog
+  `$dynamicRef`, `itemSchema`, `in: querystring` parameters — with no loss recorded. API Library
   export to an OpenAPI target took that path.
   - `app.openapi_source_preservation`: the OpenAPI normalizer now stores each source object
     verbatim in the owning entity's `extras["openapiSource"]` (document root and non-schema
@@ -1107,7 +1107,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
   - The bag is excluded from both canonical fingerprints, the canonical diff and the corpus
     snapshots (it is the same information as `raw`), so stored fingerprints do not change.
   - `app.openapi_document_walk` (structure-aware walk with kinds and RFC 6901 pointers) and
-    `app.openapi_construct_audit` (a 42-construct catalogue × 3.0 / 3.1 / 3.2, import → emit →
+    `app.openapi_construct_audit` (a 42-construct list × 3.0 / 3.1 / 3.2, import → emit →
     re-import → emit, each occurrence preserved / reported / silent). The corpus
     (`tests/fixtures/openapi_construct_corpus`) holds the OpenAPI Initiative's 3.1 and 3.2 schema
     test documents and learn.openapis.org examples, plus one Apiome document per version; zero
@@ -1157,7 +1157,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
     referenced-input changes as unattributed findings.
   - `BreakingChangeClassifier.grades_classified_diff`: Arazzo opts in, so
     `POST /v1/diff/{tenant_slug}/classified` (`apiome diff`, the diff Action), the breaking publish
-    guardrail and catalog revision change reports grade Arazzo revisions with these rules instead
+    guardrail and API Library revision change reports grade Arazzo revisions with these rules instead
     of their OpenAPI projection, with each change's `rationale`.
 
 ### 1.771.0 — 2026-11-19
@@ -1172,9 +1172,9 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
     `operationId` resolution state (`ArazzoWorkflowStepsResponse`), and `GET …/steps/{step_id}` —
     one step by `stepId` (`ArazzoWorkflowStepOut`). Unknown workflow or step ids are `404`.
   - `GET /v1/workflows/{tenant_slug}/catalog/{item_id}/revisions/{version_id}` — the workflows of a
-    named catalog revision; `404` when the revision belongs to another item.
+    named API Library revision; `404` when the revision belongs to another item.
   - `ArazzoWorkflowOut.step_resolution` — each workflow's steps counted by `resolution_status`
-    (additive; also on the existing version and catalog list routes).
+    (additive; also on the existing version and API Library list routes).
 
 ### 1.770.0 — 2026-11-19
 
@@ -1218,7 +1218,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
     `operationRef` / `operationId`, `resolution_status` / `resolution_reason`, parameters, success
     criteria, `on_success` / `on_failure` actions, outputs) and, for a resolved step, the
     `operation` it calls (method, route, owning project and revision, `project_publishable`).
-  - `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` — the same for a catalog item's latest
+  - `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` — the same for a library item's latest
     revision (`version_id: null` and no workflows when it has none).
   - `GET /v1/workflows/{tenant_slug}/operations/{path_operation_id}` — one operation a step
     calls, with its linked parameters and declared responses, for the step drawer.
@@ -1243,7 +1243,7 @@ From the in-app **What's new** for *Apiome 11-2026 RC9*.
     (`bulk_intake.member_references`, used by the BLK-1.5 ticked-files closure) follows the
     workflow's source URLs.
   - New `app.arazzo_source_resolution`: each source is resolved from the **fileset**, then the
-    tenant's **catalog** (`Database.find_arazzo_source_in_catalog`: the spec imported from the same
+    tenant's **API Library** (`Database.find_arazzo_source_in_catalog`: the spec imported from the same
     repository and branch at that path, or from exactly that URL), then **remote** through the new
     SSRF-guarded `remote_ref_resolver.fetch_remote_documents` (same guard, budgets and cache as
     remote `$ref`s; only under `options.resolve_remote_refs` and `remote_ref_resolution_allowed`).

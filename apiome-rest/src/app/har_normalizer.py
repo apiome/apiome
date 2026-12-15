@@ -76,8 +76,8 @@ _EXCLUSION_LIMITS: Dict[str, tuple] = {
     ),
     UNSELECTED_HOST: (
         "har.unselected_host",
-        "API calls to another host were left out: each host becomes its own catalog item. Import the "
-        "same capture again with the `har_hosts` option to catalog another host.",
+        "API calls to another host were left out: each host becomes its own library item. Import the "
+        "same capture again with the `har_hosts` option to import another host.",
     ),
 }
 

@@ -289,7 +289,7 @@ function AttachForm({
       await attachSubject(name, itemId, strategy);
       onAttached();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not attach the catalog item');
+      setError(caught instanceof Error ? caught.message : 'Could not attach the library item');
     } finally {
       setSaving(false);
     }

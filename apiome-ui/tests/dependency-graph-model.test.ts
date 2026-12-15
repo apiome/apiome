@@ -61,7 +61,7 @@ export function edge(over: Partial<GraphEdge> & { n: number }): GraphEdge {
 describe('links', () => {
   it('sends every node somewhere: its page, else the graph page centred on it', () => {
     expect(graphNodeHref('project', CENTRE)).toBe(`/ade/dashboard/versions?projectId=${CENTRE}`);
-    expect(graphNodeHref('catalog_item', CENTRE)).toBe(`/ade/dashboard/catalog/${CENTRE}`);
+    expect(graphNodeHref('catalog_item', CENTRE)).toBe(`/ade/dashboard/api-library/${CENTRE}`);
     expect(graphNodeHref('mcp_endpoint', CENTRE)).toBe(`/ade/dashboard/mcp/${CENTRE}`);
     expect(graphNodeHref('repository', CENTRE)).toBe(`/ade/dashboard/repositories/${CENTRE}`);
     expect(graphNodeHref('consumer', CENTRE)).toBe(graphPageHref('consumer', CENTRE));

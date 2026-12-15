@@ -174,7 +174,7 @@ def test_the_detected_payload_names_artifact_versions_severity_and_top_findings(
     assert payload["severity"] == "breaking" and payload["changeCount"] == 7
     assert len(payload["topFindings"]) == TOP_FINDINGS
     assert set(payload["topFindings"][0]) == {"severity", "key", "ruleId", "rationale"}
-    assert payload["link"] == "/ade/dashboard/catalog/item-1?tab=versions&drift=e-1"
+    assert payload["link"] == "/ade/dashboard/api-library/item-1?tab=versions&drift=e-1"
     assert payload["summary"] == "Orders drifted: 7 breaking changes."
     assert payload["detectedAt"] == _WHEN.isoformat()
 
@@ -184,7 +184,7 @@ def test_summary_is_singular_for_one_change():
 
 
 def test_the_link_escapes_the_item_id():
-    assert drift_link("a/b", "e") == "/ade/dashboard/catalog/a%2Fb?tab=versions&drift=e"
+    assert drift_link("a/b", "e") == "/ade/dashboard/api-library/a%2Fb?tab=versions&drift=e"
 
 
 def test_the_digest_totals_events_by_severity():

@@ -62,7 +62,7 @@ def reindex_catalog_canonical_models(
         try:
             item = db.get_catalog_item_by_id(project_id, tenant_id)
             if not item:
-                raise ConversionError("catalog item not found", status_code=404)
+                raise ConversionError("library item not found", status_code=404)
             source = build_conversion_source(item, source_version_id=version_id)
         except ConversionError as exc:
             # 422 = nothing to rebuild from (no captured or a withheld source): not a failure.

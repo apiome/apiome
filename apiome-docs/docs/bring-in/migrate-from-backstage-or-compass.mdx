@@ -2,10 +2,10 @@
 title: Migrate from Backstage or Compass
 description: Bring Backstage catalog-info files and Compass exports in as reviewed suggestions.
 sidebar_position: 1.45
-tags: [import, catalog]
+tags: [import, api-library]
 ---
 
-Moving off Backstage or Atlassian Compass? Apiome reads both catalogs: Backstage `catalog-info.yaml`
+Moving off Backstage or Atlassian Compass? Apiome reads both: Backstage `catalog-info.yaml`
 files in your [repositories](./repositories.mdx), and a Compass export you upload in the
 [import wizard](./import-wizard.mdx#compass-export). Everything they describe arrives as a
 **suggestion** with where it came from. **Nothing becomes a team, a component or a confirmed owner
@@ -17,7 +17,7 @@ Apiome could not map.
 | Source | How it arrives | What is read |
 | --- | --- | --- |
 | Backstage `catalog-info.yaml` or `catalog-info.yml`, at any depth | Every [repository scan](./repositories.mdx#backstage-files) of a GitHub branch | Entities of kind `Component`, `System`, `Domain`, `Group` and `API`; other kinds are listed as unmapped |
-| An Atlassian Compass export (`.json`, up to 5 MB) | **Import to catalog → Compass export** | `{"components": [...], "teams": [...]}`, a GraphQL `searchComponents` response, or a plain list of components |
+| An Atlassian Compass export (`.json`, up to 5 MB) | **Import to API Library → Compass export** | `{"components": [...], "teams": [...]}`, a GraphQL `searchComponents` response, or a plain list of components |
 
 A branch has one Backstage report, rewritten by every scan. Each Compass upload has its own report.
 
@@ -54,9 +54,9 @@ A minimal Compass export to try:
 | `metadata.links` | Links, sorted into chat, on-call, docs, repository, dashboard or other by their type, icon or title |
 | `spec.owner` | A suggested owner team. An owner that is a `user:` is listed as unmapped, because Apiome owners are teams |
 | `spec.dependsOn` · `spec.consumesApis` | Declared `depends_on` · `consumes` dependencies of the component |
-| `spec.providesApis` | Matches the component to the Project or catalog item with that slug (see [Matches](#matches)) |
+| `spec.providesApis` | Matches the component to the Project or library item with that slug (see [Matches](#matches)) |
 | `kind: Group` | A **team suggestion**: `spec.profile.displayName`, `spec.profile.email`, `metadata.description`, and one chat, on-call and docs link |
-| `kind: API` with `spec.definition` | **Imported straight away** as a catalog item, through the import pipeline. The definition can be inline or a `$text` / `$openapi` / `$json` / `$yaml` path next to the file. Its `spec.owner` becomes a suggested owner. URL definitions are not fetched |
+| `kind: API` with `spec.definition` | **Imported straight away** as a library item, through the import pipeline. The definition can be inline or a `$text` / `$openapi` / `$json` / `$yaml` path next to the file. Its `spec.owner` becomes a suggested owner. URL definitions are not fetched |
 
 An owner with no `Group` in the repository still becomes a team suggestion, named after the group.
 The scan also keeps writing the [declared dependencies](./repositories.mdx#backstage-files) of the
@@ -74,9 +74,9 @@ APIs imported from the branch.
 
 ## The import report
 
-<Route path="/ade/dashboard/catalog/imports" />
+<Route path="/ade/dashboard/api-library/imports" />
 
-1. **Open the Catalog** and **click “Import reports”**. Each report shows its **Source**, what it
+1. **Open the API Library** and **click “Import reports”**. Each report shows its **Source**, what it
    **Found** and how many suggestions are **Waiting**.
 2. **Click a report** to open it.
 
@@ -88,7 +88,7 @@ The report has three sections:
   email and links; **“Use team”** appears instead when a team already has its slug, and links that
   team.
 - **Components** — each component suggestion, with its type, owner, links and dependencies.
-  **“Register component”** adds it to the catalog; **“Apply to …”** appears for a [match](#matches).
+  **“Register component”** adds it to the API Library; **“Apply to …”** appears for a [match](#matches).
 - **Unmapped fields** — every field that has no Apiome equivalent: the entity, the field's path and
   why. Annotations, labels, tags and custom fields are listed key by key. **Values are never
   stored.**
@@ -106,21 +106,21 @@ dismissed. You need **imports: create** to decide, and **teams: create** to acce
 
 Accepting a team never makes it an owner on its own. Apiome adds it as a **suggested** owner of every
 API, Project and component the import says it owns. You confirm each one in that entity's
-[Owner](./catalog.mdx#owner) section. An owner whose team already exists is suggested as soon as the
+[Owner](./api-library.mdx#owner) section. An owner whose team already exists is suggested as soon as the
 import runs.
 
 ### Matches
 
-When a component's `providesApis` (Backstage) or its slug names an existing Project or catalog
+When a component's `providesApis` (Backstage) or its slug names an existing Project or library
 item, the suggestion shows **Matches …** and offers **“Apply to …”**. That applies the owner (and,
 for Compass, the dependencies) to the existing entity instead of creating a new one. To keep it
 separate, tick **Register it as a component of its own instead** in the dialog.
 
 ### Dependencies
 
-An accepted component's dependencies on a Project, catalog item or accepted component become
+An accepted component's dependencies on a Project, library item or accepted component become
 [declared edges](/reference/rest/graph). A dependency on something
-that is not in the catalog yet stays **unresolved**, and resolves on its own once you accept that
+that is not in the API Library yet stays **unresolved**, and resolves on its own once you accept that
 component.
 
 ### Re-scans and new uploads
@@ -134,12 +134,12 @@ component.
 
 ## Components
 
-<Route path="/ade/dashboard/catalog/components/[slug]" />
+<Route path="/ade/dashboard/api-library/components/[slug]" />
 
-An accepted component is a catalog entity of the kind **Components**: **Click the Components tile**
-on the [catalog home](./catalog.mdx#kinds). Its page shows the **Kind**, **Type**, **Lifecycle**,
+An accepted component is an API Library entity of the kind **Components**: **Click the Components tile**
+on the [API Library home](./api-library.mdx#kinds). Its page shows the **Kind**, **Type**, **Lifecycle**,
 what it is **Part of**, where it was **Imported from**, its **Links**, its **Owner** and its
-[facts](./catalog.mdx#facts). **“Open the dependency graph”** shows its dependencies.
+[facts](./api-library.mdx#facts). **“Open the dependency graph”** shows its dependencies.
 
 ## With the API
 

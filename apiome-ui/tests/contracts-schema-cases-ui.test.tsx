@@ -435,7 +435,7 @@ describe('Save as a contract case, for a schema check', () => {
     answers['/api/projects?include_catalog=true'] = () => ({ status: 200, body: { success: true, projects: [...checkFixture.projects, item] } });
     const save = await checked(benchFixture.payload, { ...ON_SCHEMA, project: 'legacy-api' });
     expect(save).toBeDisabled();
-    expect(save).toHaveAttribute('title', 'A contract belongs to a project. A Catalog item can be checked, not saved as a case.');
+    expect(save).toHaveAttribute('title', 'A contract belongs to a project. A Library item can be checked, not saved as a case.');
   });
 
   it('offers a read-only role no save', async () => {

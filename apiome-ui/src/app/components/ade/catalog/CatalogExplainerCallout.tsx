@@ -44,12 +44,12 @@ export function CatalogExplainerCallout({ onLearnMore }: CatalogExplainerCallout
     // empty box behind to take a gap in the page body's stack.
     <DismissibleCallout
       id={CATALOG_EXPLAINER_ID}
-      reopenFrom="How the catalog works (page header) and Import step 1"
+      reopenFrom="How the API Library works (page header) and Import step 1"
       onLearnMore={onLearnMore}
     >
-      <strong>Catalog items are non-publishable.</strong> They come from formats that don&apos;t
+      <strong>Library items are non-publishable.</strong> They come from formats that don&apos;t
       map 1:1 to OpenAPI (gRPC, GraphQL, AsyncAPI, OData, WSDL, Avro, RAML, Smithy, TypeSpec,
-      API&nbsp;Blueprint…). They are cataloged, versioned, diffed &amp; linted like Projects — but
+      API&nbsp;Blueprint…). They are imported, versioned, diffed &amp; linted like Projects — but
       the only path to a publishable spec is <strong>Convert&nbsp;to&nbsp;OpenAPI</strong> (with a
       fidelity preview). OpenAPI/Swagger imports still land in{' '}
       <Link href="/ade/dashboard/projects" className="cat-note__link">

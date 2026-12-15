@@ -43,7 +43,7 @@ export function ProjectConversionPanel({
           Conversion history
         </h3>
         <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
-          This project was produced by converting a catalog item. Each entry links a revision of
+          This project was produced by converting a library item. Each entry links a revision of
           this project to the conversion that created it.
         </p>
       </div>
@@ -76,7 +76,7 @@ export function ProjectConversionPanel({
       ) : null}
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Open the catalog item to replay a conversion&apos;s stored evidence graph.
+        Open the library item to replay a conversion&apos;s stored evidence graph.
       </p>
     </section>
   );

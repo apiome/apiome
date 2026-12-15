@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export-jobs` · 6 operations
 
@@ -53,7 +53,7 @@ Submit an export of one artifact/version to one target through the async job pip
 
 **Batch (MFX-39.2):** send ``versions`` (a list of revision ids or version labels) or ``all_versions: true`` instead of ``version`` to export several versions of the artifact to the target(s) in one job. The download is one zip (``export-batch.zip``) with a ``<version>/<target>/`` folder per completed item plus a root ``manifest.json`` listing every item. Failures are per item: ``result.batch.items[]`` carries each item's state and, for a failed one, its structured ``error``; the job only fails (``EXPORT_BATCH_FAILED``) when every item failed. At most 100 version × target items; ``acknowledged_snapshot`` is not accepted on a batch.
 
-**Several items (E1-3):** send ``items`` (a list of ``{artifact, version?}``; a missing ``version`` exports the item's latest) instead of ``artifact`` to export several artifacts — say catalog items picked together — to the target(s) in one batch job. Each item's files land under ``<item>/<target>/`` (``<item>`` is its slug, plus the version label when one was named) and ``manifest.json`` names each item's ``artifact``. ``items`` cannot be combined with ``version``, ``versions`` or ``all_versions``; entries must be distinct; at most 100 item × target pairs.
+**Several items (E1-3):** send ``items`` (a list of ``{artifact, version?}``; a missing ``version`` exports the item's latest) instead of ``artifact`` to export several artifacts — say library items picked together — to the target(s) in one batch job. Each item's files land under ``<item>/<target>/`` (``<item>`` is its slug, plus the version label when one was named) and ``manifest.json`` names each item's ``artifact``. ``items`` cannot be combined with ``version``, ``versions`` or ``all_versions``; entries must be distinct; at most 100 item × target pairs.
 
 **Overlays (GVM-4.2):** send ``overlays`` (a list of ``{name, document}``, 1–10 Overlay 1.0 / 1.1 / 1.2 documents, each at most 1 MiB) to apply them, in order, to the source's OpenAPI document before the export runs: fidelity, the emitter, validation and the export quality policy all judge the post-overlay document. ``result.overlay`` lists every changed leaf with the overlay that changed it (500 rows, then a truncation row) and every action that could not be applied — an action whose target matches nothing is an ``overlay.unmatched-target`` finding and changes nothing. A version not imported from OpenAPI fails with ``OVERLAY_SOURCE_UNSUPPORTED``; an unreadable overlay with ``OVERLAY_INVALID``. Overlays apply to one source, so they cannot be combined with a batch. Send the same ``overlays`` to ``POST …/verify`` so its snapshot matches the job's.
 

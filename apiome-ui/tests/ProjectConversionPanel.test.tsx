@@ -69,7 +69,7 @@ describe('ProjectConversionPanel', () => {
     const { onSelectVersion } = renderPanel();
 
     const backlink = screen.getByTestId('conversion-history-open-catalog');
-    expect(backlink).toHaveAttribute('href', '/ade/dashboard/catalog/ci-1?tab=conversions');
+    expect(backlink).toHaveAttribute('href', '/ade/dashboard/api-library/ci-1?tab=conversions');
     expect(backlink).toHaveTextContent('Ping API');
 
     fireEvent.click(screen.getByTestId('conversion-history-open-version'));
@@ -79,7 +79,7 @@ describe('ProjectConversionPanel', () => {
   it('hides the backlink truthfully when the source catalog item was deleted', () => {
     renderPanel({ rows: [row({ sourceProjectId: null, sourceProjectName: null })] });
     expect(screen.queryByTestId('conversion-history-open-catalog')).not.toBeInTheDocument();
-    expect(screen.getByText('Source catalog item no longer exists')).toBeInTheDocument();
+    expect(screen.getByText('Source library item no longer exists')).toBeInTheDocument();
   });
 
   it('carries the trust badges: snapshot chip and re-converted', () => {

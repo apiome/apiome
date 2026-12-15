@@ -6,7 +6,7 @@ authors: [apiome]
 ---
 
 A RAML API split across files now imports whole. Apiome parses RAML with AMF, so types pulled in
-with `!include` and the types of `uses` libraries become part of the catalog item.
+with `!include` and the types of `uses` libraries become part of the library item.
 [Import a RAML API](/bring-in/raml-import).
 
 {/* truncate */}
@@ -18,4 +18,4 @@ with `!include` and the types of `uses` libraries become part of the catalog ite
   refused, and the file is never read.
 - **Clear failures.** A missing file or unknown type names what is missing, and an invalid document
   lists each problem with its file and line.
-- **Provenance.** The catalog item records its source files and a hash of the resolved model.
+- **Provenance.** The library item records its source files and a hash of the resolved model.

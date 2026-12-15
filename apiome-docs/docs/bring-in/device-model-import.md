@@ -1,6 +1,6 @@
 ---
 title: "Import LwM2M and Matter device models"
-description: "Catalog LwM2M / IPSO objects and Matter clusters and device types."
+description: "Import LwM2M / IPSO objects and Matter clusters and device types."
 sidebar_position: 28
 tags: [import, lwm2m, ipso, matter, iot, device-model]
 ---
@@ -15,7 +15,7 @@ LwM2M / IPSO objects and Matter clusters and device types are **beta** formats: 
 
 IoT devices publish their interfaces as **device models**: OMA **LwM2M** object definitions
 (including the **IPSO** smart objects) and **Matter** cluster and device-type definitions. Both are
-XML registries. Apiome reads them into the [Catalog](./catalog.mdx) so you can search, version,
+XML registries. Apiome reads them into the [API Library](./api-library.mdx) so you can search, version,
 diff and convert a device's interface like any other API:
 
 - **LwM2M / IPSO objects** (`lwm2m`) become a **data schema**: objects as records, resources as
@@ -31,10 +31,10 @@ registries.
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One LwM2M object definition file (`3303.xml`) | One catalog item with one record per object in the file |
-| Several LwM2M object files in an archive (`.zip`, `.tar.gz`), one per object as the registry publishes them | One catalog item with every object. The item is named after the object in the root file |
-| One Matter cluster definition file | One catalog item with the cluster, its enums, bitmaps and structs |
-| A Matter device type in an archive beside the cluster files it includes | One catalog item named after the device type. The device type links to the clusters in the archive |
+| One LwM2M object definition file (`3303.xml`) | One library item with one record per object in the file |
+| Several LwM2M object files in an archive (`.zip`, `.tar.gz`), one per object as the registry publishes them | One library item with every object. The item is named after the object in the root file |
+| One Matter cluster definition file | One library item with the cluster, its enums, bitmaps and structs |
+| A Matter device type in an archive beside the cluster files it includes | One library item named after the device type. The device type links to the clusters in the archive |
 
 Apiome recognises an LwM2M file by its `<LWM2M>` root element with `<Object>` definitions, and a
 Matter file by its `<configurator>` root element with a `<cluster>` or `<deviceType>`. In an archive,
@@ -53,7 +53,7 @@ that is not in the archive is kept, and listed as unresolved.
 
 ## What each part becomes: LwM2M
 
-| LwM2M | In the catalog item |
+| LwM2M | In the library item |
 | --- | --- |
 | An `Object` (`Temperature`, id 3303) | A **record** `Temperature`. Names become identifiers: `Firmware Update` is `FirmwareUpdate`. The object id, URN, versions and instance rules are kept on the record |
 | A resource with `Operations` `R`, `W` or `RW` | A **field**, numbered by its resource id. The access mode is kept on the field as `read`, `write` or `read-write` |
@@ -72,7 +72,7 @@ On a multi-instance resource, the range applies to each instance.
 
 ## What each part becomes: Matter
 
-| Matter | In the catalog item |
+| Matter | In the library item |
 | --- | --- |
 | A `cluster` (`On/Off`, `0x0006`) | A **record** `OnOff` with one field per attribute, and a service `OnOffService` |
 | An `attribute` | A **field**, numbered by its attribute id. `writable` makes its access `read-write`, otherwise `read`; `access` privileges are kept beside it |

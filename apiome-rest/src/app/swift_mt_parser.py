@@ -115,7 +115,7 @@ class SwiftMtField:
         tag: The two-digit tag (``50``).
         option: The option letter (``K``), or ``None``.
         lines: The content lines as written.
-        reading: The field catalogue's reading of those lines.
+        reading: The field list reading of those lines.
         line: 1-based line of the ``:tag:``.
         offset: 0-based offset of the ``:tag:``.
         length: Characters the field occupies, line breaks inside it included.

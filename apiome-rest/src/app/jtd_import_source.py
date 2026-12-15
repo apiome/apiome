@@ -392,13 +392,13 @@ def _root_name(document: Dict[str, Any], source_label: Optional[str]) -> str:
 
 
 class JtdImportSource(ImportSource, register=True):
-    """Adapter for JSON Type Definition (RFC 8927) → a schemas-only catalog item."""
+    """Adapter for JSON Type Definition (RFC 8927) → a schemas-only library item."""
 
     key = "jtd"
     maturity = FormatMaturity.BETA
     label = "JSON Type Definition"
     description = (
-        "Import a JSON Type Definition (JTD, RFC 8927) schema into the catalog as a "
+        "Import a JSON Type Definition (JTD, RFC 8927) schema into the API Library as a "
         "schemas-only source, kept verbatim for later conversion."
     )
     icon = "braces"

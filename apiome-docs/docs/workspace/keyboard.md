@@ -44,7 +44,7 @@ The same reference is in the app: press **`?`** anywhere outside a text field, o
 
 ### Go to a section
 Press **`G`** then a letter, outside a text field: **`G then H`** Home, **`G then P`** Projects,
-**`G then C`** Catalog, **`G then L`** Lint posture, **`G then M`** Members. Or `Tab` into the
+**`G then C`** API Library, **`G then L`** Lint posture, **`G then M`** Members. Or `Tab` into the
 sidebar and press `↵` on a destination. **`⌘ \`** collapses or expands the sidebar.
 
 ### Switch workspace
@@ -64,7 +64,7 @@ On a project's **Versions** page:
    and is read with its reason. `Esc` closes the menu and returns focus to `⋯`.
 3. Press **`⌘ ⇧ C`** anywhere on the page, outside a text field, to copy a link to the project.
 
-### Browse, filter and act on a table (projects, catalog, repositories, versions…)
+### Browse, filter and act on a table (projects, API Library, repositories, versions…)
 1. `Tab` to the search box and type, or press **`/`**.
 2. `Tab` to the filter chips; `↵` or `Space` toggles one (its pressed state is announced).
 3. `Tab` into the table: **`↑ ↓`** move between rows, **`↵`** opens the focused row,
@@ -88,11 +88,11 @@ On a version, `Tab` to its actions and press `↵`. Dialogs keep focus inside un
 first, so a reflexive `↵` never deletes anything.
 
 ### Export to another format — the Export studio
-On a version or catalog item, open **Export studio** from its **⋯** menu with `↵`. In the studio,
+On a version or library item, open **Export studio** from its **⋯** menu with `↵`. In the studio,
 `Tab` to the step's main button at the foot (**“Choose target”**, **“Continue”**,
 **“Continue to review”**, **“Generate”**) and press `↵`; focus moves to the new step, read as
 *Step N of 5* and its name. Pick a target card with `↵`, tick boxes with `Space`, and use `←` `→`
-between the Verify result tabs. In the Catalog, the bulk bar's **Export *n*…** dialog takes `Space`
+between the Verify result tabs. In the API Library, the bulk bar's **Export *n*…** dialog takes `Space`
 to pick a target and `↵` on **“Generate”**; `Esc` closes it and returns focus to **Export *n*…**.
 The full path is on [Export studio](../ship/export-studio.mdx#with-the-keyboard).
 
@@ -124,7 +124,7 @@ is added there without a row here.
 | `Esc` | Close the pane, dialog or menu in front | Any overlay |
 | `G then H` | Home | Outside a text field |
 | `G then P` | Projects | Outside a text field |
-| `G then C` | Catalog | Outside a text field |
+| `G then C` | API Library | Outside a text field |
 | `G then L` | Lint posture | Outside a text field |
 | `G then M` | Members | Outside a text field |
 | `N` | New item | A list page |

@@ -52,7 +52,7 @@ _PROMPT_TOOL_LIMIT = 60
 _PROMPT_DESCRIPTION_LIMIT = 300
 
 _SYSTEM_PROMPT = (
-    "You file Model Context Protocol (MCP) servers into a catalog. Given a server's declared name, "
+    "You file Model Context Protocol (MCP) servers into an MCP library. Given a server's declared name, "
     "instructions and tools, choose the one category from the provided list that best describes what "
     "the server is for, and give a one-sentence reason that cites the tools. Choose \"other\" only when "
     "no listed category fits. The tool details describe the surface only - you must not attempt to "
@@ -110,7 +110,7 @@ def build_category_prompt(
     name = server.get("server_title") or server.get("server_name") or server.get("name") or "Unnamed"
     lines.append(f"Server name: {name}")
     if server.get("name") and server.get("name") != name:
-        lines.append(f"Catalog entry name: {server['name']}")
+        lines.append(f"MCP library entry name: {server['name']}")
     instructions = server.get("instructions")
     if isinstance(instructions, str) and instructions.strip():
         lines.append(f"Server-provided instructions: {instructions.strip()}")

@@ -620,7 +620,7 @@ export function CatalogImportPreviewPanel({
           >
             <SummaryFact label="Format" value={format ?? '—'} />
             <SummaryFact label="Paradigm" value={paradigm ?? '—'} />
-            <SummaryFact label="Routes to" value={routingTarget ?? '—'} />
+            <SummaryFact label="Routes to" value={routingTarget === 'catalog' ? 'API Library' : (routingTarget ?? '—')} />
             <span className="flex flex-wrap items-center gap-1.5" data-testid="import-preview-counts">
               {(
                 [

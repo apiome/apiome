@@ -2,7 +2,7 @@
 title: Agents and models
 description: Name your AI agents and the models they run on, as consumers.
 sidebar_position: 1.2
-tags: [catalog]
+tags: [api-library]
 ---
 
 Agents are the fastest-growing consumers of your APIs. Apiome already knows them through their
@@ -13,7 +13,7 @@ handles data — and when it is deprecated.
 
 ## Register an agent
 
-1. **Go to Bring in → Catalog** and **click the "Agents" tile**.
+1. **Go to Bring in → API Library** and **click the "Agents" tile**.
 2. **Click "Register agent"**.
 3. **Type a Name** — for example `Support bot` — and, if you like, its **Runtime** (`LangGraph on
    Cloud Run`), a **Model** and a **Description**.
@@ -38,7 +38,7 @@ HTTP operations (a GraphQL field, for example) are kept on the contract as unres
 
 ## The agent page
 
-<Route path="/ade/dashboard/catalog/agents/[slug]" />
+<Route path="/ade/dashboard/api-library/agents/[slug]" />
 
 <Screenshot id="agent-entity" alt="An agent's page: status, runtime and model, a red notice that its model is deprecated, the owner team, its agent key with prefix and toolset, and the API it consumes" />
 
@@ -53,13 +53,13 @@ HTTP operations (a GraphQL field, for example) are kept on the contract as unres
 
 ## Models
 
-1. **Click the "Models" tile** on the catalog home, then **"Add model"**.
+1. **Click the "Models" tile** on the API Library home, then **"Add model"**.
 2. **Type the Provider** (`Anthropic`) and **Model name** (`claude-3-sonnet`), and if you like the
    **Version**, **Hosting** (*Provider's API* or *Self-hosted*), **Data handling** (what the provider
    retains, where data is processed) and **Deprecated on**.
 3. **Click "Add model"**.
 
-<Route path="/ade/dashboard/catalog/models/[slug]" />
+<Route path="/ade/dashboard/api-library/models/[slug]" />
 
 <Screenshot id="model-entity" alt="A model's page: provider, model and version, hosting, a deprecation badge, data handling, owner, the deprecation date field and the agent that runs on it" />
 
@@ -77,12 +77,12 @@ every agent that runs on the model — as a warning before it, and as an error o
 | `GET` / `PATCH` / `DELETE …/catalog-models/{slug}` | Read, change (`deprecatedAt`) or delete a model |
 
 Reading needs **Consumer contracts — view**; changing needs **Consumer contracts — create, edit or
-delete**, and linking a key also **API keys — view**. See the [Catalog agents](../reference/rest/catalog-agents.md)
+delete**, and linking a key also **API keys — view**. See the [API Library agents](../reference/rest/catalog-agents.md)
 reference. Agents and models are also listed by `GET /v1/catalog/{tenant}/entities?kind=agent`
-(see [Kinds](./catalog.mdx#kinds)).
+(see [Kinds](./api-library.mdx#kinds)).
 
 ## Where next
 
-- [Catalog](./catalog.mdx)
+- [API Library](./api-library.mdx)
 - [API keys & agent keys](../workspace/api-keys.mdx#agent-keys)
 - [Dependency graph](/reference/rest/graph)

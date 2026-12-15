@@ -1,6 +1,6 @@
 ---
 title: "Import a TRADACOMS transmission"
-description: "Catalog UK retail TRADACOMS order, invoice and delivery files."
+description: "Import UK retail TRADACOMS order, invoice and delivery files."
 sidebar_position: 19
 tags: [import, tradacoms, edi, b2b, retail]
 ---
@@ -18,16 +18,16 @@ acknowledgments between suppliers and retailers. It writes the same segments, el
 characters as [UN/EDIFACT](./edifact-import.md), but inside an envelope of its own (`STX` … `END`).
 Apiome reads it as a **dialect profile on the EDIFACT engine**: EDIFACT's segment reader, with
 TRADACOMS' own transmission, file and message structure on top. The messages become a schema in the
-[Catalog](./catalog.mdx) that you can search, diff and convert, and every transmission, file and
+[API Library](./api-library.mdx) that you can search, diff and convert, and every transmission, file and
 message is kept as a native analysis on the item's **Format details** tab.
 
 ## What you can import
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One transmission file (`.edi`, `.tra`) — `STX` … `END` | One catalog item |
-| A file holding several transmissions back to back | One catalog item; every transmission is in the analysis |
-| An archive (`.zip`, `.tar.gz`) of a transmission and its companions (an acknowledgment) | One catalog item read from the root transmission |
+| One transmission file (`.edi`, `.tra`) — `STX` … `END` | One library item |
+| A file holding several transmissions back to back | One library item; every transmission is in the analysis |
+| An archive (`.zip`, `.tar.gz`) of a transmission and its companions (an acknowledgment) | One library item read from the root transmission |
 | The transmission on your clipboard | A paste |
 
 A TRADACOMS transmission and an EDIFACT interchange share the `.edi` extension. Apiome tells them
@@ -36,12 +36,12 @@ document sent to the wrong importer is refused as `FORMAT_MISMATCH`, never read 
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the transmission — try
    `apiome-ui/examples/tradacoms/03-typical-invoice-file.edi` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: TRADACOMS** (`tradacoms`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the transmission to the import endpoints with the source kind `tradacoms`; see

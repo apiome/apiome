@@ -712,7 +712,7 @@ message that holds secrets as JSON.
 
 A payload with no request or response around it is checked against **one schema**: see
 [Against a schema](check-a-payload.mdx#against-a-schema). The schema does not have to come from an
-OpenAPI document. Choose a type of a Catalog item, or a registry type, on the **Check** tab or in
+OpenAPI document. Choose a type of a Library item, or a registry type, on the **Check** tab or in
 the Test bench, or name it with `apiome schema test --schema`. The verdicts, the
 [strictness profiles and ignore rules](contract-findings.mdx) and the report formats are the same.
 The findings carry the [payload rules](contract-findings.mdx#payload-rules).
@@ -800,7 +800,7 @@ with `!` is required and may not.
 ### Check-only schemas
 
 **Save as a contract case** is for a schema of a project version's OpenAPI document. A registry
-type belongs to no version, and a Catalog item belongs to no project, so both can be checked and
+type belongs to no version, and a Library item belongs to no project, so both can be checked and
 not saved; the button says why. Avro and Protobuf payloads in their binary form are checked as
 [event messages](#payload-languages) and [gRPC calls](#grpc-calls).
 

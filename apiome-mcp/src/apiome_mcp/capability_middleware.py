@@ -5,7 +5,7 @@ Applies the MTG-1.4 effective policy resolver; denied calls raise
 denial audit row (MTG-2.4 / #4773).
 
 **Verification order (DBP-1.21 / #7204).** FastMCP runs the first-added middleware outermost, and
-``apiome_mcp.server`` adds this gate first, so on ``tools/call`` it runs *before* the catalog key
+``apiome_mcp.server`` adds this gate first, so on ``tools/call`` it runs *before* the API Library key
 gate's ``on_request``. It therefore verifies the key itself — with the called tool's name, so the
 same single statement also returns that tool's tenant policy — and records the verification for
 the rest of the request (:func:`~apiome_mcp.mcp_auth.bind_current_mcp_auth`). The key gate and the

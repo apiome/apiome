@@ -12,7 +12,7 @@ documents through Apiome and checking each construct.
 
 ## What is measured
 
-Each document in the corpus goes through the same steps a catalog import and export take:
+Each document in the corpus goes through the same steps an API Library import and export take:
 
 1. **Import** the document into Apiome's canonical model.
 2. **Export** it as OpenAPI, at the document's own version (a 3.0 document as 3.0, and so on).
@@ -126,7 +126,7 @@ The corpus is in `apiome-rest/tests/fixtures/openapi_construct_corpus`:
   [learn.openapis.org](https://learn.openapis.org);
 - one Apiome document per version that holds every construct in the matrix.
 
-To add a construct, add it to the catalogue in `apiome-rest/src/app/openapi_construct_audit.py`
+To add a construct, add it to the list in `apiome-rest/src/app/openapi_construct_audit.py`
 and to a corpus document, then regenerate this page:
 
 ```bash

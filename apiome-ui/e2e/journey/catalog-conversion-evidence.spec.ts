@@ -63,9 +63,9 @@ async function login(page: Page): Promise<void> {
 }
 
 async function gotoItem(page: Page, tab?: string): Promise<void> {
-  expect(itemId, 'a previous step must have imported the catalog item').not.toBeNull();
+  expect(itemId, 'a previous step must have imported the library item').not.toBeNull();
   const suffix = tab ? `?tab=${tab}` : '';
-  await page.goto(`/ade/dashboard/catalog/${itemId}${suffix}`);
+  await page.goto(`/ade/dashboard/api-library/${itemId}${suffix}`);
 }
 
 /** Read the full manifest hash off the projection panel's snapshot chip (title carries it). */
@@ -139,7 +139,7 @@ test.describe('CPDO-4.1 — detail → projection graph → committed evidence',
       .toBe('completed');
 
     itemId = result!.project_id ?? null;
-    expect(itemId, 'the completed import must name the catalog item it created').toBeTruthy();
+    expect(itemId, 'the completed import must name the library item it created').toBeTruthy();
   });
 
   test('format details tab shows the whole native interchange', async ({ page }) => {

@@ -454,7 +454,7 @@ export const JUMP_SHORTCUTS: readonly JumpShortcutDefinition[] = [
   {
     id: 'jump-catalog',
     scope: 'jump',
-    description: 'Catalog',
+    description: 'API Library',
     sequence: ['g', 'c'],
     navItemId: 'catalog',
   },

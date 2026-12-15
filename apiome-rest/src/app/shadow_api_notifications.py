@@ -57,7 +57,7 @@ def build_shadow_notification(connector: Mapping[str, Any], shadow_rows: Sequenc
     noun = "API" if count == 1 else "APIs"
     return {
         "event": SHADOW_EVENT_TYPE,
-        "summary": f"{count} new shadow {noun} on {name}: served by the gateway, described nowhere in the catalog.",
+        "summary": f"{count} new shadow {noun} on {name}: served by the gateway, described nowhere in the API Library.",
         "connectorId": str(connector["id"]),
         "connectorName": connector.get("name"),
         "connectorKind": connector.get("kind"),

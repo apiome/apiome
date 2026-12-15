@@ -29,7 +29,7 @@ apiome upgrade [OPTIONS] [FILE]
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | `--to` | text |  | yes | Target OpenAPI version: 3.0, 3.1 or 3.2. |
-| `--project` | text |  |  | Project or catalog item (id or slug) to upgrade. |
+| `--project` | text |  |  | Project or library item (id or slug) to upgrade. |
 | `--version` | text |  |  | Version to upgrade (id or label; default: latest). |
 | `--apply` | flag |  |  | Store the upgraded document as a new version (--project only). |
 | `--version-label` | text |  |  | Label of the new version (with --apply; default: a date/time label). |

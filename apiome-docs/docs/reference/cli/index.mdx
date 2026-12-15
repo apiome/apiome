@@ -48,17 +48,17 @@ Global options go before the command, e.g. `apiome --base-url http://localhost:8
 
 | Command | What it does |
 | --- | --- |
-| [`apiome api-sources`](./api-sources.md) | API sources: sync gateway APIs into the catalog and compare what they serve. |
+| [`apiome api-sources`](./api-sources.md) | API sources: sync gateway APIs into the API Library and compare what they serve. |
 | [`apiome arazzo`](./arazzo.md) | List, show, validate and run the Arazzo workflows a revision stores. |
 | [`apiome auth`](./auth.md) | Inspect signed-in identity and accessible tenants. |
 | [`apiome browse`](./browse.md) | Open published projects and versions in the browse app. |
-| [`apiome catalog`](./catalog.md) | Catalog items: keep an item fresh from its live source and watch its drift. |
+| [`apiome catalog`](./catalog.md) | Library items: keep an item fresh from its live source and watch its drift. |
 | [`apiome checks`](./checks.md) | Run and read the API change check suite (one verdict for a pull request). |
 | [`apiome classes`](./classes.md) | List a version's classes and create new ones. |
 | [`apiome compat`](./compat.md) | Compare two revisions: oasdiff evidence, or the native check graded by compatibility mode. |
 | [`apiome config`](./config.md) | Show or change saved defaults in the user config file. |
 | [`apiome contract`](./contract.md) | Check recorded exchanges or workflow traces against a version, run contract suites, manage saved contracts (list, show, push, pull, runs, delete, restore), and compile contract suites. |
-| [`apiome convert`](./convert.md) | Convert a catalog item to OpenAPI (``POST .../convert``); print the fidelity summary + warning. |
+| [`apiome convert`](./convert.md) | Convert a library item to OpenAPI (``POST .../convert``); print the fidelity summary + warning. |
 | [`apiome diff`](./diff.md) | Diff a local OpenAPI file against a published project version (CI gate). |
 | [`apiome doctor`](./doctor.md) | Quick connectivity check against the REST service (GET /health, no API key). |
 | [`apiome export`](./export.md) | Export a version to a target format via the emitter registry. |
@@ -71,7 +71,7 @@ Global options go before the command, e.g. `apiome --base-url http://localhost:8
 | [`apiome lint`](./lint.md) | Score schema quality, list lint findings, and run the CI lint gate. |
 | [`apiome login`](./login.md) | Sign the CLI in through the browser and save a 14-day API key. |
 | [`apiome logout`](./logout.md) | Revoke the key `apiome login` saved and remove it from the config file. |
-| [`apiome mcp`](./mcp.md) | MCP catalog endpoints and tenant governance (policy / key capabilities). |
+| [`apiome mcp`](./mcp.md) | MCP library endpoints and tenant governance (policy / key capabilities). |
 | [`apiome mock`](./mock.md) | Manage the hosted mock for published project versions. |
 | [`apiome operations`](./operations.md) | Inspect OpenAPI operations for a project version. |
 | [`apiome pact`](./pact.md) | Pact Broker: publish pacts, can-i-deploy, deployments, webhooks and verification, pact-broker compatible. |
@@ -87,7 +87,7 @@ Global options go before the command, e.g. `apiome --base-url http://localhost:8
 | [`apiome sdk`](./sdk.md) | Generated SDK evidence: what each generated artifact covers and leaves out. |
 | [`apiome spec`](./spec.md) | Export reconstructed OpenAPI/Arazzo specs. |
 | [`apiome tags`](./tags.md) | List, inspect, create, move and delete version tags (named pointers to versions). |
-| [`apiome teams`](./teams.md) | Teams: who owns catalog entities and is notified about their findings. |
+| [`apiome teams`](./teams.md) | Teams: who owns API Library entities and is notified about their findings. |
 | [`apiome types`](./types.md) | Browse tenant JSON Schema primitive types. |
 | [`apiome upgrade`](./upgrade.md) | Plan (and optionally apply) an upgrade to OpenAPI 3.0, 3.1 or 3.2, listing every change. |
 | [`apiome usage`](./usage.md) | Feed the runtime usage index: upload recorded traffic (HAR) as usage events. |

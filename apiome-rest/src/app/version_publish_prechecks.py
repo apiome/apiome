@@ -211,7 +211,7 @@ def enforce_publish_prechecks(
             status_code=422,
             detail=(
                 f"1 style-guide error violation under {guide_label!r} (rule "
-                f"{violation.rule!r}): this Project was converted from catalog item "
+                f"{violation.rule!r}): this Project was converted from library item "
                 f"{source_label!r}, and {violation.message} Import a declared source or "
                 "force-publish with a reason."
             ),

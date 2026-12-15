@@ -109,7 +109,7 @@ export function CatalogDriftAlertsDialog({ open, onOpenChange }: CatalogDriftAle
           <DialogTitle>Drift alerts</DialogTitle>
           <DialogDescription>
             When a scheduled live refresh finds an API changed, Apiome tells this workspace&rsquo;s webhooks and the
-            item&rsquo;s owner team. Every drift also shows a badge on the catalog card.
+            item&rsquo;s owner team. Every drift also shows a badge on the API Library card.
           </DialogDescription>
         </DialogHeader>
 

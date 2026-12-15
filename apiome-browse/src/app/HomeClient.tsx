@@ -223,7 +223,7 @@ export function HomeClient({
                 onChange={setQuery}
                 onSubmit={onSubmit}
                 placeholder="Search operations, schemas, projects, organizations…"
-                label="Search the public catalog"
+                label="Search the public API Library"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">

@@ -142,7 +142,7 @@ export function CatalogCardGridSkeleton({
 }) {
   return (
     <LoadingState
-      message="Loading catalog…"
+      message="Loading API Library…"
       data-testid="catalog-cards-loading"
       skeleton={
         <div className="cat-grid">
@@ -169,7 +169,7 @@ export function CatalogDetailSkeleton() {
     <Page>
       <PageHeader
         leading={<Skeleton className="size-18 shrink-0 rounded-lg" />}
-        breadcrumb={[{ label: 'Catalog', href: '/ade/dashboard/catalog' }]}
+        breadcrumb={[{ label: 'API Library', href: '/ade/dashboard/api-library' }]}
         title={<Skeleton as="span" className="h-7 w-64 max-w-full" />}
         description={<Skeleton as="span" className="h-3.5 w-96 max-w-full" />}
         meta={
@@ -195,7 +195,7 @@ export function CatalogDetailSkeleton() {
       />
       <PageBody>
         <LoadingState
-          message="Loading catalog item…"
+          message="Loading library item…"
           data-testid="catalog-detail-loading"
           skeleton={
             <div className="cid-overview">

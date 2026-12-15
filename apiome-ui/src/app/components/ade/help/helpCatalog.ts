@@ -74,7 +74,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'import-a-spec',
     title: 'Import a specification',
     summary:
-      `Import any of ${FORMAT_COUNTS.importable} formats — and which of the two importers, Projects or Catalog, handles yours.`,
+      `Import any of ${FORMAT_COUNTS.importable} formats — and which of the two importers, Projects or API Library, handles yours.`,
     page: 'apiome-docs/docs/bring-in/import-a-spec.md',
     section: 'spine',
     keywords: ['upload', 'swagger', 'openapi', 'arazzo', 'json schema', 'job', 'raml', 'postman'],
@@ -154,7 +154,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'axis-score',
     title: 'Axis score algorithm (clx-axis-v1)',
     summary:
-      'How catalog and MCP lint evidence rolls into a multi-axis evaluation, and what each band means.',
+      'How API Library and MCP lint evidence rolls into a multi-axis evaluation, and what each band means.',
     page: 'apiome-docs/docs/build/axis-score.md',
     section: 'spine',
     keywords: ['coverage', 'weighting', 'band', 'evidence', 'grade', 'rollup'],
@@ -179,7 +179,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'find-apis-across-formats',
     title: 'Find APIs across formats',
-    summary: 'Filter, categorize and search every API in the catalog by protocol, format, domain and tag.',
+    summary: 'Filter, categorize and search every API in the API Library by protocol, format, domain and tag.',
     page: 'apiome-docs/docs/bring-in/find-apis-across-formats.md',
     section: 'reference',
     keywords: ['search', 'filter', 'protocol', 'domain', 'tag', 'browse', 'catalog', 'facet'],
@@ -190,7 +190,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'The format, protocol, toolchain and source details stored with every imported version.',
     page: 'apiome-docs/docs/bring-in/what-an-import-records.md',
     section: 'reference',
-    keywords: ['provenance', 'toolchain', 'protocol', 'source format', 'metadata', 'catalog item', 'version'],
+    keywords: ['provenance', 'toolchain', 'protocol', 'source format', 'metadata', 'library item', 'version'],
   },
   {
     id: 'how-linting-works',
@@ -285,7 +285,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     id: 'serve-an-xregistry',
-    title: 'Serve your catalog as an xRegistry',
+    title: 'Serve your API Library as an xRegistry',
     summary:
       'A read-only xRegistry API over your published APIs: schemas and CloudEvents message definitions, public or for members.',
     page: 'apiome-docs/docs/ship/serve-an-xregistry.md',
@@ -318,11 +318,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['hoppscotch', 'thunder client', 'vs code', 'collection', 'environment', 'saved requests', 'migrate'],
   },
   {
-    id: 'export-catalog-items',
-    title: 'Export catalog items',
+    id: 'export-library-items',
+    title: 'Export library items',
     summary:
       'One item or many to another format: the dialog, the studio, bulk select and the CLI, with each target\'s fidelity tier.',
-    page: 'apiome-docs/docs/ship/export-catalog-items.mdx',
+    page: 'apiome-docs/docs/ship/export-library-items.mdx',
     section: 'spine',
     keywords: ['bulk', 'several', 'zip', 'tier', 'lossless', 'types-only', 'convert'],
   },
@@ -352,7 +352,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'export-to-any-format',
     title: 'Export to any format',
-    summary: 'Convert a version or catalog item into another format, seeing what survives first.',
+    summary: 'Convert a version or library item into another format, seeing what survives first.',
     page: 'apiome-docs/docs/ship/export-to-any-format.mdx',
     section: 'spine',
     keywords: [
@@ -503,11 +503,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     ],
   },
   {
-    id: 'catalog-format-details',
-    title: "Read a catalog item's format details",
+    id: 'library-item-format-details',
+    title: "Read a library item's format details",
     summary:
       'Payload analysis for an imported item: X12 and EDIFACT envelopes and segments, statuses and redaction.',
-    page: 'apiome-docs/docs/bring-in/catalog-format-details.md',
+    page: 'apiome-docs/docs/bring-in/library-item-format-details.md',
     section: 'spine',
     keywords: ['x12', 'edifact', 'edi', 'redaction', 'payload', 'analysis'],
   },
@@ -558,7 +558,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     id: 'import-any-format',
-    title: 'Import and catalog any format',
+    title: 'Import and import any format',
     summary: 'Bring in an API in any format and search, version, lint and convert it.',
     page: 'apiome-docs/docs/bring-in/import-any-format.mdx',
     section: 'spine',
@@ -568,23 +568,23 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'keep-imports-fresh',
     title: 'Keep imports up to date',
     summary:
-      'How repositories, URL imports, catalog live refresh and uploaded files stay current, and how to turn refresh off.',
+      'How repositories, URL imports, API Library live refresh and uploaded files stay current, and how to turn refresh off.',
     page: 'apiome-docs/docs/bring-in/keep-imports-fresh.mdx',
     section: 'spine',
     keywords: ['refresh', 'auto-refresh', 'repository', 'url', 'etag', 'webhook', 'upload', 'stale', 'cadence'],
   },
   {
-    id: 'catalog-refresh',
-    title: 'Keep a catalog item fresh',
+    id: 'library-item-refresh',
+    title: 'Keep a library item fresh',
     summary:
-      'Re-check a GraphQL or gRPC catalog item against its live endpoint hourly, daily or weekly, and see whether it changed.',
-    page: 'apiome-docs/docs/bring-in/catalog-refresh.mdx',
+      'Re-check a GraphQL or gRPC library item against its live endpoint hourly, daily or weekly, and see whether it changed.',
+    page: 'apiome-docs/docs/bring-in/library-item-refresh.mdx',
     section: 'spine',
     keywords: ['refresh', 'live', 'cadence', 'introspection', 'reflection', 'graphql', 'grpc', 'drift', 'schedule'],
   },
   {
     id: 'convert-to-openapi',
-    title: 'Convert a catalog item to OpenAPI',
+    title: 'Convert a library item to OpenAPI',
     summary:
       'The evidence-first conversion: a deterministic projection map and its reason codes before anything is created.',
     page: 'apiome-docs/docs/bring-in/convert-to-openapi.md',
@@ -693,10 +693,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['honey', 'brand colour', 'page header', 'banner', 'status strip', 'coming soon', 'first row', 'quiet pass'],
   },
   {
-    id: 'catalog-journey',
-    title: 'Catalog to project journey test',
-    summary: 'The end-to-end test that walks Catalog import through export on every pull request.',
-    page: 'apiome-docs/docs/reference/catalog-journey.md',
+    id: 'api-library-journey',
+    title: 'API Library to project journey test',
+    summary: 'The end-to-end test that walks API Library import through export on every pull request.',
+    page: 'apiome-docs/docs/reference/api-library-journey.md',
     section: 'reference',
     keywords: ['e2e', 'end to end', 'playwright', 'ci', 'regression', 'pull request'],
   },
@@ -722,7 +722,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'lint-rules',
     title: 'Built-in lint rules',
     summary:
-      'Reference for every rule in the catalog: stable ids, default severities and the rationale behind each one.',
+      'Reference for every rule in the API Library: stable ids, default severities and the rationale behind each one.',
     page: 'apiome-docs/docs/build/lint-rules.md',
     section: 'reference',
     keywords: ['rule id', 'severity', 'naming', 'catalog', 'registry'],
@@ -757,7 +757,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'mcp-conformance-rules',
     title: 'MCP conformance rules',
-    summary: 'The conformance catalog, each rule citing the MCP specification reference it enforces.',
+    summary: 'The conformance list, each rule citing the MCP specification reference it enforces.',
     page: 'apiome-docs/docs/govern/mcp-conformance-rules.md',
     section: 'reference',
     keywords: ['specification', 'blocking', 'model context protocol', 'compliance'],
@@ -1015,7 +1015,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'postman-import',
     title: 'Import a Postman collection',
-    summary: 'Catalog a Postman Collection v2.0 or v2.1 and its environments as one REST API.',
+    summary: 'Import a Postman Collection v2.0 or v2.1 and its environments as one REST API.',
     page: 'apiome-docs/docs/bring-in/postman-import.md',
     section: 'reference',
     keywords: ['v2.1', 'environments', 'requests', 'inferred schemas', 'openapi conversion'],
@@ -1069,10 +1069,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['workflow', 'lint', 'maturity ladder', 'fix', 'export'],
   },
   {
-    id: 'projects-catalog-openapi-arazzo',
-    title: 'Projects, Catalog, OpenAPI and Arazzo',
+    id: 'projects-api-library-openapi-arazzo',
+    title: 'Projects, API Library, OpenAPI and Arazzo',
     summary: 'The core of Apiome in RC9: where each part lives and its overview page.',
-    page: 'apiome-docs/docs/getting-started/projects-catalog-openapi-arazzo.mdx',
+    page: 'apiome-docs/docs/getting-started/projects-api-library-openapi-arazzo.mdx',
     section: 'reference',
     keywords: [
       'overview',
@@ -1086,20 +1086,20 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     ],
   },
   {
-    id: 'catalog-and-projects',
-    title: 'Catalog and Projects',
+    id: 'api-library-and-projects',
+    title: 'API Library and Projects',
     summary: 'Where an import lands, how the two paths agree, and the journey through both.',
-    page: 'apiome-docs/docs/bring-in/catalog-and-projects.mdx',
+    page: 'apiome-docs/docs/bring-in/api-library-and-projects.mdx',
     section: 'reference',
     keywords: ['overview', 'routing', 'path parity', 'convert', 'journey', 'projects importer'],
   },
   {
-    id: 'catalog',
-    title: 'Catalog',
+    id: 'api-library',
+    title: 'API Library',
     summary: 'Imports in formats other than OpenAPI: find items, read their tabs, convert one to OpenAPI.',
-    page: 'apiome-docs/docs/bring-in/catalog.mdx',
+    page: 'apiome-docs/docs/bring-in/api-library.mdx',
     section: 'reference',
-    keywords: ['graphql', 'asyncapi', 'grpc', 'catalog item', 'convert', 'fidelity'],
+    keywords: ['graphql', 'asyncapi', 'grpc', 'library item', 'convert', 'fidelity'],
   },
   {
     id: 'import-wizard',
@@ -1120,7 +1120,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'mcp-servers',
     title: 'MCP servers',
-    summary: 'Catalog MCP servers, discover their tools, grade them, and compare them.',
+    summary: 'Import MCP servers, discover their tools, grade them, and compare them.',
     page: 'apiome-docs/docs/bring-in/mcp-servers.mdx',
     section: 'reference',
     keywords: ['model context protocol', 'add mcp server', 'endpoint', 'capability directory', 'analytics'],
@@ -1411,7 +1411,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Check a request or response against a version in the app, the CLI or the API.',
     page: 'apiome-docs/docs/ship/contracts/check-a-payload.mdx',
     section: 'reference',
-    keywords: ['contract check', 'check tab', 'check against the spec', 'spec viewer', 'mock response', 'test bench', 'which to use', 'use contracts', 'catalog item', 'paste', 'upload', 'request and response', 'strictness', 'ignore a finding', 'save as a contract case', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget', 'body formats', 'XML', 'xml object', 'XSD', 'xmllint', 'text/plain', 'binary', 'contentMediaType', 'NDJSON', 'jsonl', 'server-sent events', 'text/event-stream', 'itemSchema', 'against a schema', 'bare payload', 'json pointer', 'targets', 'schema check', 'upload files', 'spec expects', 'required and missing', 'apiome schema test'],
+    keywords: ['contract check', 'check tab', 'check against the spec', 'spec viewer', 'mock response', 'test bench', 'which to use', 'use contracts', 'library item', 'paste', 'upload', 'request and response', 'strictness', 'ignore a finding', 'save as a contract case', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget', 'body formats', 'XML', 'xml object', 'XSD', 'xmllint', 'text/plain', 'binary', 'contentMediaType', 'NDJSON', 'jsonl', 'server-sent events', 'text/event-stream', 'itemSchema', 'against a schema', 'bare payload', 'json pointer', 'targets', 'schema check', 'upload files', 'spec expects', 'required and missing', 'apiome schema test'],
   },
   {
     id: 'contract-findings',
@@ -2075,7 +2075,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'typescript-types-import',
     title: 'Import TypeScript types',
-    summary: 'Catalog the interfaces, type aliases and enums a TypeScript module exports.',
+    summary: 'Import the interfaces, type aliases and enums a TypeScript module exports.',
     page: 'apiome-docs/docs/bring-in/typescript-types-import.md',
     section: 'reference',
     keywords: ['ts', 'd.ts', 'interface', 'type alias', 'enum', 'generics', 'declaration file'],
@@ -2083,7 +2083,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'zod-schema-import',
     title: 'Import Zod schemas',
-    summary: 'Catalog the schemas a Zod module exports, with their validation constraints.',
+    summary: 'Import the schemas a Zod module exports, with their validation constraints.',
     page: 'apiome-docs/docs/bring-in/zod-schema-import.md',
     section: 'reference',
     keywords: ['z.object', 'refine', 'transform', 'validation', 'constraints', 'sandbox', 'typescript'],
@@ -2091,7 +2091,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'inference-provenance',
     title: 'Declared, inferred and synthesized',
-    summary: 'See which parts of a catalog item Apiome read and which it inferred.',
+    summary: 'See which parts of a library item Apiome read and which it inferred.',
     page: 'apiome-docs/docs/bring-in/inference-provenance.mdx',
     section: 'reference',
     keywords: ['provenance', 'badge', 'evidence', 'postman', 'gateway', 'lint', 'style guide', 'publish'],
@@ -2099,7 +2099,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'opcua-nodeset-import',
     title: 'Import an OPC UA NodeSet2 model',
-    summary: "Catalog an OPC UA information model's types, methods and references.",
+    summary: "Import an OPC UA information model's types, methods and references.",
     page: 'apiome-docs/docs/bring-in/opcua-nodeset-import.md',
     section: 'reference',
     keywords: ['industrial', 'automation', 'companion specification', 'address space', 'iot', 'xml', 'namespace'],
@@ -2107,7 +2107,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'sparkplug-import',
     title: 'Import MQTT Sparkplug B payloads',
-    summary: 'Catalog Sparkplug B topics and metrics as an event-driven MQTT API.',
+    summary: 'Import Sparkplug B topics and metrics as an event-driven MQTT API.',
     page: 'apiome-docs/docs/bring-in/sparkplug-import.md',
     section: 'reference',
     keywords: ['industrial', 'iot', 'telemetry', 'topic', 'metric', 'alias', 'nbirth', 'ddata', 'edge node'],
@@ -2115,7 +2115,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'device-model-import',
     title: 'Import LwM2M and Matter device models',
-    summary: 'Catalog LwM2M / IPSO objects and Matter clusters and device types.',
+    summary: 'Import LwM2M / IPSO objects and Matter clusters and device types.',
     page: 'apiome-docs/docs/bring-in/device-model-import.md',
     section: 'reference',
     keywords: ['ipso', 'iot', 'cluster', 'device type', 'smart object', 'zap', 'oma', 'resource', 'smart home'],
@@ -2123,7 +2123,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'hoppscotch-import',
     title: 'Import a Hoppscotch collection',
-    summary: 'Catalog a Hoppscotch collection and its environments as one inferred REST API.',
+    summary: 'Import a Hoppscotch collection and its environments as one inferred REST API.',
     page: 'apiome-docs/docs/bring-in/hoppscotch-import.md',
     section: 'reference',
     keywords: ['postman alternative', 'client', 'requests', 'folders', 'environment', 'variables', 'migrate', 'api client'],
@@ -2131,7 +2131,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'thunder-client-import',
     title: 'Import a Thunder Client collection',
-    summary: 'Catalog a Thunder Client collection and its environments as one inferred REST API.',
+    summary: 'Import a Thunder Client collection and its environments as one inferred REST API.',
     page: 'apiome-docs/docs/bring-in/thunder-client-import.md',
     section: 'reference',
     keywords: ['vs code', 'vscode', 'requests', 'folders', 'environment', 'variables', 'migrate', 'api client'],
@@ -2139,7 +2139,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'bruno-import',
     title: 'Import a Bruno collection',
-    summary: 'Catalog a Bruno collection folder, from an archive or git, as one inferred REST API.',
+    summary: 'Import a Bruno collection folder, from an archive or git, as one inferred REST API.',
     page: 'apiome-docs/docs/bring-in/bruno-import.md',
     section: 'reference',
     keywords: ['git', 'repository', 'folders', 'environment', 'variables', 'migrate', 'api client', 'bru lang'],
@@ -2155,7 +2155,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'insomnia-import',
     title: 'Import an Insomnia collection',
-    summary: 'Catalog an Insomnia v4 or v5 export and its environments as one inferred REST API.',
+    summary: 'Import an Insomnia v4 or v5 export and its environments as one inferred REST API.',
     page: 'apiome-docs/docs/bring-in/insomnia-import.md',
     section: 'reference',
     keywords: ['kong', 'requests', 'folders', 'environment', 'variables', 'migrate', 'api client', 'yaml'],
@@ -2163,7 +2163,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'har-import',
     title: 'Import a HAR capture',
-    summary: 'Record traffic in devtools or a proxy and catalog the inferred REST API.',
+    summary: 'Record traffic in devtools or a proxy and import the inferred REST API.',
     page: 'apiome-docs/docs/bring-in/har-import.md',
     section: 'reference',
     keywords: ['http archive', 'devtools', 'network', 'traffic', 'proxy', 'recording', 'inferred', 'browser'],
@@ -2171,7 +2171,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'fhir-import',
     title: 'Import FHIR APIs and profiles',
-    summary: "Catalog a FHIR server's CapabilityStatement and its R4, R5 or R6 profiles.",
+    summary: "Import a FHIR server's CapabilityStatement and its R4, R5 or R6 profiles.",
     page: 'apiome-docs/docs/bring-in/fhir-import.md',
     section: 'reference',
     keywords: ['hl7', 'healthcare', 'capabilitystatement', 'metadata', 'structuredefinition', 'r4', 'r5', 'r6'],
@@ -2187,7 +2187,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'odata-import',
     title: 'Import an OData service',
-    summary: 'Catalog OData CSDL XML or JSON, validate it, or discover a live service.',
+    summary: 'Import OData CSDL XML or JSON, validate it, or discover a live service.',
     page: 'apiome-docs/docs/bring-in/odata-import.md',
     section: 'reference',
     keywords: ['edmx', 'metadata', '$metadata', 'oasis', 'validation', 'sap', 'entity set', 'v4', 'discover', 'service root', 'xsd', 'key', 'unresolved reference', 'breaking', 'schemaversion'],
@@ -2195,7 +2195,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'raml-import',
     title: 'Import a RAML API',
-    summary: 'Catalog a RAML 1.0 API with includes, libraries, resource types and traits resolved.',
+    summary: 'Import a RAML 1.0 API with includes, libraries, resource types and traits resolved.',
     page: 'apiome-docs/docs/bring-in/raml-import.md',
     section: 'reference',
     keywords: ['amf', 'include', 'uses', 'library', 'mulesoft', 'data types', 'file set', 'archive', 'trait', 'resource type', 'resourceTypes', 'shacl', 'validation', 'lint', 'securedBy', 'breaking', 'compatibility'],
@@ -2203,7 +2203,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'connect-rpc-import',
     title: 'Import a Connect-RPC service',
-    summary: "Catalog Connect services from their Protobuf contract, with each method's HTTP/JSON route.",
+    summary: "Import Connect services from their Protobuf contract, with each method's HTTP/JSON route.",
     page: 'apiome-docs/docs/bring-in/connect-rpc-import.md',
     section: 'reference',
     keywords: ['buf', 'buf.gen.yaml', 'protobuf', 'proto', 'grpc', 'http', 'json', 'route', 'binding', 'streaming', 'archive', 'file set', 'transcoding', 'detect'],
@@ -2211,7 +2211,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'thrift-import',
     title: 'Import an Apache Thrift API',
-    summary: 'Catalog Thrift IDL, including multi-file sets joined by include.',
+    summary: 'Import Thrift IDL, including multi-file sets joined by include.',
     page: 'apiome-docs/docs/bring-in/thrift-import.md',
     section: 'reference',
     keywords: ['idl', 'include', 'rpc', 'field id', 'breaking change', 'lint', 'file set', 'archive'],
@@ -2219,7 +2219,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'smithy-import',
     title: 'Import a Smithy model',
-    summary: 'Catalog a Smithy model: one file, a JSON AST, or a multi-file set.',
+    summary: 'Import a Smithy model: one file, a JSON AST, or a multi-file set.',
     page: 'apiome-docs/docs/bring-in/smithy-import.md',
     section: 'reference',
     keywords: ['json ast', 'namespace', 'aws', 'idl', 'multi-file', 'archive', 'smithy ast', 'resource', 'cli', 'folder', 'lint', 'smithy-linters', 'camelcase', 'paginated', 'validate', 'breaking', 'smithy diff', 'compatibility'],
@@ -2227,7 +2227,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'typespec-import',
     title: 'Import a TypeSpec API',
-    summary: 'Catalog a .tsp file or a TypeSpec project, compiled to OpenAPI.',
+    summary: 'Import a .tsp file or a TypeSpec project, compiled to OpenAPI.',
     page: 'apiome-docs/docs/bring-in/typespec-import.md',
     section: 'reference',
     keywords: ['tsp', 'compile', 'cadl', 'multi-file', 'archive', 'openapi3', 'emitter', 'microsoft', 'tspconfig', 'cli', 'folder', 'linter', 'warnings', 'diagnostics', 'deprecated', 'versioning', 'versioned', 'breaking'],
@@ -2235,7 +2235,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'openrpc-import',
     title: 'Import an OpenRPC / JSON-RPC API',
-    summary: 'Catalog an OpenRPC document or a live JSON-RPC service via rpc.discover.',
+    summary: 'Import an OpenRPC document or a live JSON-RPC service via rpc.discover.',
     page: 'apiome-docs/docs/bring-in/openrpc-import.md',
     section: 'reference',
     keywords: ['jsonrpc', 'rpc.discover', 'web3', 'ethereum', 'discover', 'endpoint', 'paramStructure'],
@@ -2243,7 +2243,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'avro-import',
     title: 'Import an Apache Avro schema',
-    summary: 'Catalog .avsc schemas and .avdl IDL, with fingerprints and compatibility checks.',
+    summary: 'API Library .avsc schemas and .avdl IDL, with fingerprints and compatibility checks.',
     page: 'apiome-docs/docs/bring-in/avro-import.md',
     section: 'reference',
     keywords: ['avsc', 'avdl', 'pcf', 'crc-64', 'fingerprint', 'semantic hash', 'kafka', 'backward', 'forward', 'transitive', 'breaking'],
@@ -2267,7 +2267,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'apiblueprint-import',
     title: 'Import an API Blueprint',
-    summary: 'Catalog an API Blueprint, checked and hashed by drafter, the reference parser.',
+    summary: 'Import an API Blueprint, checked and hashed by drafter, the reference parser.',
     page: 'apiome-docs/docs/bring-in/apiblueprint-import.md',
     section: 'reference',
     keywords: ['apib', 'drafter', 'refract', 'api elements', 'mson', 'apiary', 'legacy'],
@@ -2275,7 +2275,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'flatbuffers-capnproto-import',
     title: "Import a FlatBuffers or Cap'n Proto schema",
-    summary: "Catalog FlatBuffers and Cap'n Proto schemas, versioned by field id.",
+    summary: "Import FlatBuffers and Cap'n Proto schemas, versioned by field id.",
     page: 'apiome-docs/docs/bring-in/flatbuffers-capnproto-import.md',
     section: 'reference',
     keywords: ['fbs', 'capnp', 'flatc', 'zero-copy', 'ordinal', 'deprecated', 'root_type', 'breaking'],
@@ -2283,7 +2283,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'wsdl-import',
     title: 'Import a SOAP / WSDL service',
-    summary: 'Catalog a WSDL file, a WSDL split across files, or a live SOAP service.',
+    summary: 'Import a WSDL file, a WSDL split across files, or a live SOAP service.',
     page: 'apiome-docs/docs/bring-in/wsdl-import.md',
     section: 'reference',
     keywords: ['xsd', 'singlewsdl', 'wcf', 'discover', 'endpoint', 'xml schema', 'ws-i', 'basic profile', 'document/literal', 'soapaction', 'breaking', 'minoccurs', 'facet', 'fault', 'soap12', 'binding'],
@@ -2291,7 +2291,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'xsd-import',
     title: 'Import an XML Schema (XSD)',
-    summary: 'Catalog an XSD schema, or a schema split across files, as data types.',
+    summary: 'Import an XSD schema, or a schema split across files, as data types.',
     page: 'apiome-docs/docs/bring-in/xsd-import.md',
     section: 'reference',
     keywords: ['schemalocation', 'redefine', 'override', 'c14n', 'canonical xml', 'vc:minversion', 'ubl', 'peppol', 'e-invoicing', 'invoice', 'credit note'],
@@ -2299,7 +2299,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'soapui-import',
     title: 'Import a SoapUI or ReadyAPI project',
-    summary: 'Catalog a SoapUI or ReadyAPI project, its WSDLs and test suites, as one API.',
+    summary: 'Import a SoapUI or ReadyAPI project, its WSDLs and test suites, as one API.',
     page: 'apiome-docs/docs/bring-in/soapui-import.md',
     section: 'reference',
     keywords: ['smartbear', 'web services', 'wsdl', 'test suites', 'declared tests', 'migrate', 'api client'],
@@ -2307,7 +2307,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'linked-data-import',
     title: 'Import SHACL, OWL and JSON-LD',
-    summary: 'Catalog SHACL shapes, OWL / RDFS ontologies and JSON-LD contexts as data schemas.',
+    summary: 'Import SHACL shapes, OWL / RDFS ontologies and JSON-LD contexts as data schemas.',
     page: 'apiome-docs/docs/bring-in/linked-data-import.md',
     section: 'reference',
     keywords: ['rdfs', 'jsonld', 'linked data', 'rdf', 'turtle', 'ontology', 'shapes', 'context', 'semantic web', 'iri'],
@@ -2315,7 +2315,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'ros2-import',
     title: 'Import ROS 2 interfaces',
-    summary: 'Catalog ROS 2 messages, services and actions from .msg, .srv and .action files.',
+    summary: 'Import ROS 2 messages, services and actions from .msg, .srv and .action files.',
     page: 'apiome-docs/docs/bring-in/ros2-import.md',
     section: 'reference',
     keywords: ['robotics', 'robot', 'msg', 'srv', 'action', 'rosidl', 'package.xml', 'interface package', 'dds'],
@@ -2323,7 +2323,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'iso8583-import',
     title: 'Import ISO 8583 card messages',
-    summary: 'Catalog ISO 8583 message definitions with their MTI, bitmaps and data elements.',
+    summary: 'Import ISO 8583 message definitions with their MTI, bitmaps and data elements.',
     page: 'apiome-docs/docs/bring-in/iso8583-import.md',
     section: 'reference',
     keywords: ['atm', 'pos', 'authorization', 'payments', 'finance', 'field map', 'de', 'stan', 'response code', 'lint', 'breaking change'],
@@ -2331,7 +2331,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'iso20022-import',
     title: 'Import ISO 20022 messages and message definitions',
-    summary: 'Catalog ISO 20022 financial messages and the XSD message definitions behind them.',
+    summary: 'Import ISO 20022 financial messages and the XSD message definitions behind them.',
     page: 'apiome-docs/docs/bring-in/iso20022-import.md',
     section: 'reference',
     keywords: ['pain.001', 'pacs.008', 'camt.053', 'sepa', 'swift', 'mx', 'xsd', 'schema', 'payments', 'finance', 'choice', 'amount'],
@@ -2339,7 +2339,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'trpc-router-import',
     title: 'Import a tRPC router',
-    summary: 'Catalog a tRPC router\'s procedures as query, mutation and subscription operations.',
+    summary: 'Import a tRPC router\'s procedures as query, mutation and subscription operations.',
     page: 'apiome-docs/docs/bring-in/trpc-router-import.md',
     section: 'reference',
     keywords: ['procedure', 'query', 'mutation', 'subscription', 'approuter', 'zod', 'remote procedure call'],
@@ -2347,7 +2347,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'typed-config-import',
     title: 'Import CUE, Pkl and Dhall schemas',
-    summary: 'Catalog typed configuration schemas, evaluated by each language\'s own tool.',
+    summary: 'Import typed configuration schemas, evaluated by each language\'s own tool.',
     page: 'apiome-docs/docs/bring-in/typed-config-import.md',
     section: 'reference',
     keywords: ['typed configuration', 'cue export', 'pkl eval', 'dhall-to-json', 'constraints', 'sandbox', 'platform config'],
@@ -2355,7 +2355,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'pydantic-model-import',
     title: 'Import Pydantic models',
-    summary: 'Catalog the Pydantic models in a Python module, read without running it.',
+    summary: 'Import the Pydantic models in a Python module, read without running it.',
     page: 'apiome-docs/docs/bring-in/pydantic-model-import.md',
     section: 'reference',
     keywords: ['basemodel', 'field', 'python', 'fastapi', 'constraints', 'ast', 'static analysis'],
@@ -2363,7 +2363,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'a2a-agent-card-import',
     title: 'Import an A2A Agent Card',
-    summary: "Catalog an A2A agent's skills, tags, modes and security from its Agent Card.",
+    summary: "Import an A2A agent's skills, tags, modes and security from its Agent Card.",
     page: 'apiome-docs/docs/bring-in/a2a-agent-card-import.md',
     section: 'reference',
     keywords: ['agent2agent', 'well-known', 'skills', 'agent-card.json', 'discover'],
@@ -2371,7 +2371,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'acp-agent-manifest-import',
     title: 'Import ACP agent manifests',
-    summary: "Catalog an ACP server's agents, capabilities, content types and tags.",
+    summary: "Import an ACP server's agents, capabilities, content types and tags.",
     page: 'apiome-docs/docs/bring-in/acp-agent-manifest-import.md',
     section: 'reference',
     keywords: ['agent communication protocol', 'beeai', '/agents', 'capabilities', 'discover'],
@@ -2380,7 +2380,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'schema-registry-connector',
     title: 'Mirror a schema registry',
     summary:
-      "Sync a Confluent-compatible schema registry's subjects into the catalog, within a crawl budget that resumes where it stopped.",
+      "Sync a Confluent-compatible schema registry's subjects into the API Library, within a crawl budget that resumes where it stopped.",
     page: 'apiome-docs/docs/bring-in/schema-registry-connector.md',
     section: 'reference',
     keywords: ['confluent', 'karapace', 'apicurio', 'kafka', 'subjects', 'crawl budget', 'incremental', 'connector'],
@@ -2388,15 +2388,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'xregistry-import',
     title: 'Import a CNCF xRegistry',
-    summary: 'Catalog CloudEvents schemas, message definitions and endpoints from an xRegistry.',
+    summary: 'Import CloudEvents schemas, message definitions and endpoints from an xRegistry.',
     page: 'apiome-docs/docs/bring-in/xregistry-import.md',
     section: 'reference',
-    keywords: ['cloudevents', 'schemagroups', 'messagegroups', 'endpoints', 'event catalog'],
+    keywords: ['cloudevents', 'schemagroups', 'messagegroups', 'endpoints', 'event registry'],
   },
   {
     id: 'edifact-import',
     title: 'Import a UN/EDIFACT interchange',
-    summary: 'Catalog UN/EDIFACT interchanges — ORDERS, INVOIC, DESADV — beside EDI X12.',
+    summary: 'Import UN/EDIFACT interchanges — ORDERS, INVOIC, DESADV — beside EDI X12.',
     page: 'apiome-docs/docs/bring-in/edifact-import.md',
     section: 'reference',
     keywords: ['una', 'unb', 'orders', 'invoic', 'desadv', 'eancom', 'iso 9735', 'b2b', 'unt', 'control count', 'lint', 'diff'],
@@ -2404,7 +2404,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'x12-import',
     title: 'Import an EDI X12 interchange',
-    summary: 'Catalog ANSI X12 interchanges, lint their envelopes, and diff transaction sets.',
+    summary: 'Import ANSI X12 interchanges, lint their envelopes, and diff transaction sets.',
     page: 'apiome-docs/docs/bring-in/x12-import.md',
     section: 'reference',
     keywords: ['ansi', 'asc', 'isa', 'gs', 'st', '850', '810', '856', '837', '997', 'control number', 'b2b', 'lint', 'diff'],
@@ -2412,7 +2412,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'idoc-import',
     title: 'Import and export SAP IDocs',
-    summary: 'Catalog SAP IDocs from flat files or XML, and export IDoc XML.',
+    summary: 'Import SAP IDocs from flat files or XML, and export IDoc XML.',
     page: 'apiome-docs/docs/bring-in/idoc-import.md',
     section: 'reference',
     keywords: ['edi_dc40', 'orders05', 'invoic02', 'segment definition', 'we60', 'erp', 'b2b'],
@@ -2420,7 +2420,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'swift-mt-import',
     title: 'Import SWIFT MT messages',
-    summary: 'Catalog SWIFT MT103, MT202, MT940 and MT942 messages, with MX correspondence notes.',
+    summary: 'Import SWIFT MT103, MT202, MT940 and MT942 messages, with MX correspondence notes.',
     page: 'apiome-docs/docs/bring-in/swift-mt-import.md',
     section: 'reference',
     keywords: ['mt103', 'mt202', 'mt940', 'mx', 'pacs.008', 'camt.053', 'cbpr+', 'payments'],
@@ -2428,7 +2428,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'tradacoms-import',
     title: 'Import TRADACOMS transmissions',
-    summary: 'Catalog UK retail TRADACOMS order, invoice and delivery files, with the dialect profile recorded.',
+    summary: 'Import UK retail TRADACOMS order, invoice and delivery files, with the dialect profile recorded.',
     page: 'apiome-docs/docs/bring-in/tradacoms-import.md',
     section: 'reference',
     keywords: ['stx', 'ordhdr', 'invfil', 'uk retail', 'eancom', 'odette', 'edi'],
@@ -2436,7 +2436,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'ncpdp-import',
     title: 'Import NCPDP SCRIPT and Telecom messages',
-    summary: 'Catalog e-prescriptions (NewRx, RxFill, RxChangeRequest) and D.0 pharmacy claims with each transaction type recorded.',
+    summary: 'Import e-prescriptions (NewRx, RxFill, RxChangeRequest) and D.0 pharmacy claims with each transaction type recorded.',
     page: 'apiome-docs/docs/bring-in/ncpdp-import.md',
     section: 'reference',
     keywords: ['e-prescribing', 'newrx', 'rxfill', 'pharmacy', 'claim', 'd.0', 'b1', 'pharmacy claims'],
@@ -2444,7 +2444,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'fix-orchestra-import',
     title: 'Import a FIX Orchestra repository',
-    summary: 'Catalog the declared FIX schema: messages, code sets, components, groups and presence rules.',
+    summary: 'Import the declared FIX schema: messages, code sets, components, groups and presence rules.',
     page: 'apiome-docs/docs/bring-in/fix-orchestra-import.md',
     section: 'reference',
     keywords: ['rules of engagement', 'msgtype', 'code set', 'presence', 'trading', 'fixr', 'dialect', 'venue', 'breaking change', 'lint', 'tag'],
@@ -2452,7 +2452,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'dicom-import',
     title: 'Import DICOM metadata',
-    summary: 'Catalog SOP classes, attributes and Structured Report trees from Part 10 or DICOM JSON. Pixel data is never read.',
+    summary: 'Import SOP classes, attributes and Structured Report trees from Part 10 or DICOM JSON. Pixel data is never read.',
     page: 'apiome-docs/docs/bring-in/dicom-import.md',
     section: 'reference',
     keywords: ['dcm', 'part 10', 'sop class', 'structured report', 'value representation', 'pixel data', 'dicomweb', 'imaging'],
@@ -2460,7 +2460,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'nacha-sepa-import',
     title: 'Import NACHA ACH and SEPA payment files',
-    summary: 'Catalog ACH batches with declared versus observed control totals, and route SEPA files to ISO 20022.',
+    summary: 'Import ACH batches with declared versus observed control totals, and route SEPA files to ISO 20022.',
     page: 'apiome-docs/docs/bring-in/nacha-sepa-import.md',
     section: 'reference',
     keywords: ['ppd', 'ccd', 'pain.001', 'pain.008', 'pacs.008', 'entry hash', 'iso 20022', 'fixed-width'],
@@ -2468,7 +2468,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'hl7v2-import',
     title: 'Import HL7 v2 messages',
-    summary: 'Catalog HL7 v2 clinical messages, lint their MSH header, and plan a FHIR migration.',
+    summary: 'Import HL7 v2 clinical messages, lint their MSH header, and plan a FHIR migration.',
     page: 'apiome-docs/docs/bring-in/hl7v2-import.md',
     section: 'reference',
     keywords: ['adt', 'oru', 'orm', 'vxu', 'ack', 'segment', 'pipe', 'msh', 'fhir', 'healthcare', 'clinical', 'lint', 'migrate'],
@@ -2476,7 +2476,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'asn1-import',
     title: 'Import ASN.1 modules',
-    summary: 'Catalog ASN.1 modules with tags, constraints and extension markers, plus lint and encoding-aware diffs.',
+    summary: 'Import ASN.1 modules with tags, constraints and extension markers, plus lint and encoding-aware diffs.',
     page: 'apiome-docs/docs/bring-in/asn1-import.md',
     section: 'reference',
     keywords: ['x.680', 'x.509', 'certificate', 'pki', 'telecom', '5g', 'ber', 'der', 'per', 'sequence', 'choice', 'lint', 'breaking change'],
@@ -2484,7 +2484,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'corba-idl-import',
     title: 'Import CORBA IDL (OMG IDL) definitions',
-    summary: 'Catalog CORBA interfaces with inheritance, attributes and oneway, plus lint and GIOP-aware diff rules.',
+    summary: 'Import CORBA interfaces with inheritance, attributes and oneway, plus lint and GIOP-aware diff rules.',
     page: 'apiome-docs/docs/bring-in/corba-idl-import.md',
     section: 'reference',
     keywords: ['giop', 'iiop', 'cdr', 'oneway', 'raises', 'cosnaming', 'idlj', 'omniidl', 'lint', 'breaking change'],
@@ -2492,7 +2492,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'oncrpc-import',
     title: 'Import ONC RPC (XDR) definitions',
-    summary: 'Catalog rpcgen .x files: programs, versions, procedures and XDR types, with lint and diff rules.',
+    summary: 'Import rpcgen .x files: programs, versions, procedures and XDR types, with lint and diff rules.',
     page: 'apiome-docs/docs/bring-in/oncrpc-import.md',
     section: 'reference',
     keywords: ['sun rpc', 'sunrpc', 'rpcgen', 'rfc 4506', 'rfc 5531', 'program number', 'procedure', 'portmapper', 'nfs', 'grpc', 'lint', 'breaking change', 'migrate'],
@@ -2500,7 +2500,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'wadl-import',
     title: 'Import WADL descriptions',
-    summary: 'Catalog legacy WADL REST services with reuse resolved, lint and diff rules, then migrate to OpenAPI.',
+    summary: 'Import legacy WADL REST services with reuse resolved, lint and diff rules, then migrate to OpenAPI.',
     page: 'apiome-docs/docs/bring-in/wadl-import.md',
     section: 'reference',
     keywords: ['web application description language', 'jersey', 'jax-rs', 'application.wadl', 'resource_type', 'href', 'xsd', 'grammars', 'operationid', 'lint', 'breaking change', 'migrate'],
@@ -2508,7 +2508,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'xmlrpc-import',
     title: 'Import XML-RPC method descriptions',
-    summary: 'Catalog XML-RPC method calls, responses and faults, with lint and diff rules.',
+    summary: 'Import XML-RPC method calls, responses and faults, with lint and diff rules.',
     page: 'apiome-docs/docs/bring-in/xmlrpc-import.md',
     section: 'reference',
     keywords: ['methodcall', 'methodresponse', 'fault', 'multicall', 'wordpress', 'json-rpc', 'openrpc', 'lint', 'breaking change', 'migrate'],
@@ -2516,7 +2516,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'hl7v3-cda-import',
     title: 'Import HL7 v3 / CDA documents',
-    summary: 'Catalog CCDs, discharge summaries and other C-CDA clinical documents.',
+    summary: 'Import CCDs, discharge summaries and other C-CDA clinical documents.',
     page: 'apiome-docs/docs/bring-in/hl7v3-cda-import.md',
     section: 'reference',
     keywords: ['c-cda', 'ccd', 'clinical document', 'templateid', 'discharge summary', 'healthcare'],
@@ -2524,7 +2524,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'agents-manifest-import',
     title: 'Import agentic-web site manifests',
-    summary: "Catalog a site's agents.json, agent.json, agents.txt or llms.txt and its discovery seeds.",
+    summary: "Import a site's agents.json, agent.json, agents.txt or llms.txt and its discovery seeds.",
     page: 'apiome-docs/docs/bring-in/agents-manifest-import.md',
     section: 'reference',
     keywords: ['agents.json', 'agents.txt', 'llms.txt', 'agent web protocol', 'discovery seeds', 'x402'],
@@ -2629,7 +2629,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'compatibility-modes',
     title: 'Compatibility modes',
     summary:
-      'How BACKWARD, FORWARD, FULL and NONE grade schema changes, set per project or per request, transitively, with the rule catalogue.',
+      'How BACKWARD, FORWARD, FULL and NONE grade schema changes, set per project or per request, transitively, with the rule list.',
     page: 'apiome-docs/docs/govern/compatibility-modes.md',
     section: 'reference',
     keywords: [
@@ -2648,7 +2648,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       'transitive',
       'full_transitive',
       'evaluatedUnder',
-      'rule catalogue',
+      'rule list',
       'rule id',
     ],
   },
@@ -2864,7 +2864,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Every supported sign-in provider, and when to use providers, single sign-on or 2FA.',
     page: 'apiome-docs/docs/admin/sign-in-overview.mdx',
     section: 'reference',
-    keywords: ['provider catalog', 'sso', 'two-factor', 'oauth', 'oidc', 'regional', 'login'],
+    keywords: ['provider list', 'sso', 'two-factor', 'oauth', 'oidc', 'regional', 'login'],
   },
   {
     id: 'auth-providers',
@@ -2965,7 +2965,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Choose the rules specs are scored against, assign guides, and set quality and verification policies.',
     page: 'apiome-docs/docs/govern/style-guides.mdx',
     section: 'reference',
-    keywords: ['rule catalog', 'custom rules', 'tenant default', 'assign', 'quality policy', 'severity'],
+    keywords: ['rule list', 'custom rules', 'tenant default', 'assign', 'quality policy', 'severity'],
   },
   {
     id: 'access-audit',
@@ -2978,7 +2978,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'teams',
     title: 'Teams',
-    summary: 'Named groups of members with owner links, the owners of catalog entities.',
+    summary: 'Named groups of members with owner links, the owners of API Library entities.',
     page: 'apiome-docs/docs/workspace/teams.mdx',
     section: 'reference',
     keywords: ['owner', 'ownership', 'on-call', 'chat channel', 'lead', 'reassign', 'group'],
@@ -3002,7 +3002,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'scorecards',
     title: 'Scorecards',
-    summary: 'The catalog facts each entity carries for maturity scorecards, shown as a checklist.',
+    summary: 'The API Library facts each entity carries for maturity scorecards, shown as a checklist.',
     page: 'apiome-docs/docs/govern/scorecards.mdx',
     section: 'reference',
     keywords: ['facts', 'maturity', 'ladder', 'owner', 'freshness', 'deployment', 'checklist'],
@@ -3028,7 +3028,7 @@ export const UNRELEASED_GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'api-products',
     title: 'API products',
-    summary: 'Bundle projects, versions, MCP servers and catalog items into one thing consumers get access to.',
+    summary: 'Bundle projects, versions, MCP servers and library items into one thing consumers get access to.',
     page: 'apiome-docs/unreleased/docs/ship/api-products.mdx',
     section: 'reference',
     keywords: ['bundle', 'members', 'latest', 'portal', 'visibility', 'owner team', 'apx'],
@@ -3036,7 +3036,7 @@ export const UNRELEASED_GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'api-sources',
     title: 'API Sources',
-    summary: 'Register API gateways and registries whose APIs sync into the catalog.',
+    summary: 'Register API gateways and registries whose APIs sync into the API Library.',
     page: 'apiome-docs/unreleased/docs/bring-in/api-sources.mdx',
     section: 'reference',
     keywords: ['api sources', 'connectors', 'kong', 'aws', 'azure', 'api management', 'sync', 'inventory', 'credentials', 'environment', 'gateway config', 'push back'],
@@ -3044,7 +3044,7 @@ export const UNRELEASED_GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'shadow-apis',
     title: 'Shadow APIs',
-    summary: 'Find APIs your gateways serve that the catalog does not describe, and link, import or ignore them.',
+    summary: 'Find APIs your gateways serve that the API Library does not describe, and link, import or ignore them.',
     page: 'apiome-docs/unreleased/docs/govern/shadow-apis.mdx',
     section: 'reference',
     keywords: ['undeployed', 'drift', 'possible match', 'connector', 'gateway', 'ignore'],

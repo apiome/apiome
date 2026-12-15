@@ -230,7 +230,7 @@ class FormatImportSupport(BaseModel):
     publishable: bool = Field(
         default=False,
         description="Whether importing this format mints a publishable Project (``true``) or a "
-        "catalog item (``false``). This is the server's own routing rule, not a restatement of it.",
+        "library item (``false``). This is the server's own routing rule, not a restatement of it.",
     )
     available: bool = Field(
         default=False,
@@ -447,7 +447,7 @@ class FormatMatrixCounts(BaseModel):
         description="Rows whose adapter can introspect a live endpoint rather than read a file.",
     )
     publishable: int = Field(
-        description="Rows whose import mints a publishable Project rather than a catalog item.",
+        description="Rows whose import mints a publishable Project rather than a library item.",
     )
     toolchain_gated: int = Field(
         description="Rows that hard-require at least one external tool.",

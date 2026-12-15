@@ -62,7 +62,7 @@ _CLIENT_ERROR_STATUS = 422
 
 
 class McpManifestImportRequest(BaseModel):
-    """A static MCP server manifest to catalog."""
+    """A static MCP server manifest to MCP library."""
 
     manifest: str = Field(
         description=(
@@ -277,13 +277,13 @@ def _observed_surface(endpoint: Dict[str, Any]):
 @router.post(
     "/{tenant_slug}/endpoints/manifest-import",
     response_model=McpManifestImportResponse,
-    summary="Catalog an MCP server from a static manifest",
+    summary="Import an MCP server from a static manifest",
     description=(
         "Import a static MCP server descriptor — tools, resources, resource templates and "
         "prompts with their JSON Schemas — without probing the server (FMT-1.7). The declared "
         "surface is normalized and fingerprinted by the same code a live discovery uses, so it "
         "is directly comparable with an observed one.\n\n"
-        "**Never creates a duplicate.** When the manifest names a server the catalog already "
+        "**Never creates a duplicate.** When the manifest names a server the MCP library already "
         "holds — by normalized endpoint URL, or by an identical declared surface fingerprint — "
         "the declaration attaches to that endpoint. Only an unrecognised server registers a new "
         "one, stamped `added_via: import`.\n\n"

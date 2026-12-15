@@ -92,7 +92,7 @@ const DISABLED_WITHOUT_REASON_BASELINE = 277;
  */
 const REASON_REQUIRED_SCREENS: readonly (string | RegExp)[] = [
   'src/app/ade/dashboard/versions/',
-  'src/app/ade/dashboard/catalog/',
+  'src/app/ade/dashboard/api-library/',
   'src/app/ade/dashboard/projects/',
   'src/app/components/ade/versions/',
   'src/app/components/ade/version-dialogs/',

@@ -334,7 +334,7 @@ export default function WorkflowTraceClient({ query }: { query: TraceQuery }) {
   const saveReason = !report || !sent
     ? 'Check a trace first.'
     : !report.specProject
-      ? 'A contract tests a project’s versions; this trace was checked against a catalog item.'
+      ? 'A contract tests a project’s versions; this trace was checked against a library item.'
       : sent.kept.length > MAX_CASE_CALLS
         ? `A trace case holds at most ${count(MAX_CASE_CALLS, 'call')}.`
         : null;

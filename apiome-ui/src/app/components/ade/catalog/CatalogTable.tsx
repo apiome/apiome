@@ -324,7 +324,7 @@ export default function CatalogTable({
                 size="sm"
                 className="cat-restore px-1.5"
                 disabled={busy}
-                title="Undelete catalog item"
+                title="Undelete library item"
                 aria-label={`Undelete ${item.name}`}
                 data-testid={`catalog-restore-${item.id}`}
                 onClick={() => onRestore(item)}
@@ -379,10 +379,10 @@ export default function CatalogTable({
       rows={items}
       getRowId={(item) => item.id}
       getRowLabel={(item) => item.name}
-      caption="Catalog items in this workspace"
+      caption="Library items in this workspace"
       scrollX
       loading={loading}
-      loadingLabel="Loading catalog…"
+      loadingLabel="Loading API Library…"
       error={error}
       onRetry={onRetry}
       sort={sort}
@@ -390,7 +390,7 @@ export default function CatalogTable({
       selectedIds={selectedIds}
       onSelectionChange={onSelectionChange}
       bulkActions={bulkActions}
-      bulkNoun="catalog item"
+      bulkNoun="library item"
       onRowActivate={(item) => {
         if (!isCatalogItemOpenable(item)) return;
         onOpenDetail(item);
@@ -409,7 +409,7 @@ export default function CatalogTable({
               page={paging.page}
               pageCount={paging.pageCount}
               onPageChange={paging.onPageChange}
-              label="Catalog pages"
+              label="API Library pages"
               data-testid="catalog-pager"
             />
           ) : null}

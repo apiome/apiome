@@ -1,6 +1,6 @@
 ---
 title: "Import an EDI X12 interchange"
-description: "Catalog ANSI X12 interchanges, lint their envelopes, and diff transaction sets."
+description: "Import ANSI X12 interchanges, lint their envelopes, and diff transaction sets."
 sidebar_position: 14.8
 tags: [import, x12, edi, b2b, lint]
 ---
@@ -16,7 +16,7 @@ EDI X12 is a **beta** format: it works, but its round-trip fidelity is not teste
 **ANSI ASC X12** is the EDI standard North American supply chains, retailers and health plans run
 on: a purchase order (`850`), an invoice (`810`), a ship notice (`856`), a health care claim (`837`),
 a benefit enrollment (`834`) and the functional acknowledgement that answers them (`997`). Apiome
-imports an X12 interchange into the [Catalog](./catalog.mdx) beside its twin,
+imports an X12 interchange into the [API Library](./api-library.mdx) beside its twin,
 [UN/EDIFACT](./edifact-import.md). The transaction set becomes a schema you can search, version, diff
 and convert. Apiome lints the envelopes the way a trading partner's translator checks them, and keeps
 the whole interchange as a native analysis on the item's **Format details** tab.
@@ -25,9 +25,9 @@ the whole interchange as a native analysis on the item's **Format details** tab.
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One interchange file (`.edi`, `.x12`): `ISA` … `IEA`, with `GS` … `GE` groups and `ST` … `SE` transaction sets | One catalog item |
-| An interchange with several groups or transaction sets | One catalog item; every group and set is in the analysis |
-| An archive (`.zip`, `.tar.gz`) whose root member is an interchange | One catalog item read from the root interchange |
+| One interchange file (`.edi`, `.x12`): `ISA` … `IEA`, with `GS` … `GE` groups and `ST` … `SE` transaction sets | One library item |
+| An interchange with several groups or transaction sets | One library item; every group and set is in the analysis |
+| An archive (`.zip`, `.tar.gz`) whose root member is an interchange | One library item read from the root interchange |
 | The interchange on your clipboard | A paste |
 
 A **UN/EDIFACT** interchange (`UNB` / `UNH`) shares the `.edi` extension but is a different syntax:
@@ -35,12 +35,12 @@ Apiome detects it as [UN/EDIFACT](./edifact-import.md) instead.
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the interchange (try
    `apiome-ui/examples/edi-x12/01-850-purchase-order.edi`), or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: EDI X12** (`edix12`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the interchange to the import endpoints with the source kind `edix12` (aliases
@@ -64,7 +64,7 @@ groups, an 856 with an `HL` hierarchy, an 834 and an 837 with composite elements
 | `ISA`, `GS`, `ST` and their trailers | The item's envelope record (`x12_envelope`), the controls the lint pack checks (`x12_controls`) and the native analysis |
 
 When an interchange carries more than one transaction set, the analysis says which one the model came
-from. See [The X12 inspector](./catalog-format-details.md#the-x12-inspector) for how to read the
+from. See [The X12 inspector](./library-item-format-details.md#the-x12-inspector) for how to read the
 **Format details** tab.
 
 ## Lint rules
@@ -118,7 +118,7 @@ maximum use, which Apiome does not read, so a change in repetition is **dangerou
 ## Related
 
 - [Import a UN/EDIFACT interchange](./edifact-import.md)
-- [Read a catalog item's format details](./catalog-format-details.md#the-x12-inspector)
+- [Read a library item's format details](./library-item-format-details.md#the-x12-inspector)
 - [Import an XML Schema (XSD)](./xsd-import.md#ubl-and-peppol-document-schemas), for UBL 2.1 and
   Peppol e-invoicing
 - [Built-in lint rules](../build/lint-rules.md#pack-edix12)

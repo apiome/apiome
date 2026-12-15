@@ -104,14 +104,14 @@ class EntityKindSummary(_CamelModel):
 
 
 class CatalogCallouts(_CamelModel):
-    """The catalog home's three callouts; a count the caller may not see is `null`."""
+    """The API Library home's three callouts; a count the caller may not see is `null`."""
 
     unowned: Optional[int] = Field(default=None, description="Live entities with no confirmed owner team.")
     stale: Optional[int] = Field(
         default=None, description="Connectors and MCP servers not refreshed within twice their cadence."
     )
     shadow: Optional[int] = Field(
-        default=None, description="Gateway APIs with no catalog entry (the shadow-API report)."
+        default=None, description="Gateway APIs with no API Library entry (the shadow-API report)."
     )
 
 
@@ -126,7 +126,7 @@ def _tenant_id(auth_data: Mapping[str, Any]) -> str:
     """The authenticated tenant id, or a 403."""
     tenant_id = auth_data.get("tenant_id")
     if not tenant_id:
-        raise HTTPException(status_code=403, detail="No tenant context for the catalog.")
+        raise HTTPException(status_code=403, detail="No tenant context for the API Library.")
     return str(tenant_id)
 
 
@@ -180,7 +180,7 @@ def list_catalog_entities(
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="Page size."),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogEntityPage:
-    """List the catalog's entities across kinds, in one envelope with a `kind` discriminator.
+    """List the API Library's entities across kinds, in one envelope with a `kind` discriminator.
 
     Ordered by name (case-insensitive), then registry kind order, then id; page with `cursor`. One
     bounded read per kind, whatever the page holds. Kinds the caller may not view are left out; a
@@ -207,7 +207,7 @@ def summarize_catalog_entities(
     q: Optional[str] = Query(None, max_length=200, description="Count only entities matching this text."),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogEntitySummary:
-    """Count every kind the caller may view, and compute the catalog home's callouts.
+    """Count every kind the caller may view, and compute the API Library home's callouts.
 
     `unowned` counts live entities (of kinds that can have owners) with no confirmed owner team;
     `stale` counts connectors (not paused) and enabled MCP servers whose last successful refresh is

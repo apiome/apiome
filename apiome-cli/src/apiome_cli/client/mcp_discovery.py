@@ -71,7 +71,7 @@ def wait_for_discovery_job(
 
     Args:
         client: REST client configured with the desired HTTP read timeout.
-        tenant_slug: Catalog tenant slug for the endpoint scope.
+        tenant_slug: MCP library tenant slug for the endpoint scope.
         endpoint_id: MCP endpoint UUID the job belongs to.
         job_id: Discovery job UUID returned by the trigger ``POST``.
         poll_interval: Seconds between status polls.

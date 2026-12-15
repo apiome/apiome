@@ -1,6 +1,6 @@
 ---
 title: "Import a Hoppscotch collection"
-description: "Catalog a Hoppscotch collection and its environments as one inferred REST API."
+description: "Import a Hoppscotch collection and its environments as one inferred REST API."
 sidebar_position: 29
 tags: [import, hoppscotch, collection, requests, environment]
 ---
@@ -15,8 +15,8 @@ Hoppscotch collection is a **beta** format: it works, but its round-trip fidelit
 
 **Hoppscotch** is the open-source API client many teams move to from Postman. The **Hoppscotch
 collection** importer (`hoppscotch`) reads a collection export, together with the environment
-exports its variables come from, into the [Catalog](./catalog.mdx) as one **REST** API. You can
-then search, version, diff and convert it like any other catalog item, and
+exports its variables come from, into the [API Library](./api-library.mdx) as one **REST** API. You can
+then search, version, diff and convert it like any other library item, and
 [export it back to Hoppscotch](../ship/export-to-an-api-client.md) (or to Thunder Client).
 
 A collection lists the requests you saved. It is not a specification, so Apiome **infers** the API
@@ -28,9 +28,9 @@ cURL, `.http` and Postman imports, and labels everything it builds **inferred** 
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One collection export (`.json`) | One catalog item, named after the collection |
-| An export of several collections (one JSON array) | One catalog item, named after all of them (`Payments · Reporting`) |
-| A collection plus one or more environment exports, in one archive (`.zip`, `.tar.gz`) | One catalog item. The environments supply the values of the collection's `<<variables>>` |
+| One collection export (`.json`) | One library item, named after the collection |
+| An export of several collections (one JSON array) | One library item, named after all of them (`Payments · Reporting`) |
+| A collection plus one or more environment exports, in one archive (`.zip`, `.tar.gz`) | One library item. The environments supply the values of the collection's `<<variables>>` |
 
 In Hoppscotch, export the collection as JSON from its menu in **Collections**, and each
 environment as JSON from its menu in **Environments**.
@@ -53,7 +53,7 @@ value.
 
 ## What each part becomes
 
-| Hoppscotch | In the catalog item |
+| Hoppscotch | In the library item |
 | --- | --- |
 | A request | An **operation**, keyed by its method and path (`GET /v2/orders/{orderId}`). Requests to the same method and path become one operation |
 | A folder | An **operation group**: each operation is tagged with the folder path it sits in, such as `Catalogue / Products` |
@@ -78,7 +78,7 @@ keep any of them:
 
 - **Auth is read as a scheme and names only.** The token, password, API key value and client
   secret fields are never read.
-- **Every other value is scrubbed** before it reaches the catalog item: endpoints, query and
+- **Every other value is scrubbed** before it reaches the library item: endpoints, query and
   header values, bodies and environment values. A header, parameter or form field whose name says
   it holds a secret (`Authorization`, `Cookie`, `client_secret`, `api_key` …) is redacted
   whatever its value looks like.

@@ -100,7 +100,7 @@ class RelaxNgImportSource(ImportSource, register=True):
     label = "RELAX NG"
     description = (
         "Import a RELAX NG grammar — XML (.rng) or compact (.rnc) syntax — as a "
-        "schemas-only catalog source."
+        "schemas-only API Library source."
     )
     icon = "file-code"
     paradigm = ApiParadigm.DATA_SCHEMA

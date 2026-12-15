@@ -1,6 +1,6 @@
 ---
 title: "Mirror a schema registry"
-description: "Sync a Confluent-compatible schema registry's subjects into the catalog, within a crawl budget."
+description: "Sync a Confluent-compatible schema registry's subjects into the API Library, within a crawl budget."
 sidebar_position: 14.5
 tags: [import, schema registry, confluent, karapace, apicurio, kafka, connector]
 ---
@@ -8,7 +8,7 @@ tags: [import, schema registry, confluent, karapace, apicurio, kafka, connector]
 A **schema registry API source** keeps a copy of a Confluent-compatible schema registry in Apiome:
 Confluent Platform or Cloud, Karapace, or Apicurio Registry's compatibility API
 (`https://<apicurio>/apis/ccompat/v7`). Each upstream subject becomes a subject in Apiome's
-[schema registry](/reference/rest/schema-registry) and a catalog item with one revision per
+[schema registry](/reference/rest/schema-registry) and a library item with one revision per
 upstream version. A sync only reads: it never writes to the upstream registry. To register an
 Avro, JSON Schema or Protobuf export there, [push it through the API source](../ship/push-avro-to-a-schema-registry.md).
 
@@ -56,7 +56,7 @@ subject it finished.
 **A full pass** reads the registry's subject list, then each subject's versions and compatibility
 level, in name order. A pass over a large registry can take several syncs: each one picks up after
 the last subject the previous sync finished. A subject the registry no longer lists becomes
-**missing** in the API source's inventory. Its catalog item stays.
+**missing** in the API source's inventory. Its library item stays.
 
 **An incremental pass** runs between full passes. Every new schema in a Confluent registry gets a
 higher id than the last one. Apiome remembers the highest id it has seen, asks the registry which
@@ -103,6 +103,6 @@ the whole registry on each sync, without a checkpoint.
 ## Where next
 
 - [Import Avro](./avro-import.md) — what a mirrored Avro schema becomes, and Confluent-style compatibility
-- [Import a CNCF xRegistry](./xregistry-import.md) — the registry crawl for CloudEvents catalogs
+- [Import a CNCF xRegistry](./xregistry-import.md) — the registry crawl for CloudEvents API Libraries
 - [`apiome api-sources`](../reference/cli/api-sources.md) — add, update, sync and read runs
 - [Push to a schema registry](../ship/push-avro-to-a-schema-registry.md) — register an export's Avro, JSON Schema or Protobuf subjects through the API source

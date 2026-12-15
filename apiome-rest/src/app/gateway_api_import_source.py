@@ -50,7 +50,7 @@ class GatewayApiImportSource(ImportSource, register=True):
         "multi-document stream) and normalize each rule's matches to canonical "
         "operations — hostnames, path patterns, methods, header/query matches. "
         "HTTPRoutes carry no request/response schemas, so the import lands in "
-        "the catalog as non-publishable; supply schemas and convert to promote."
+        "the API Library as non-publishable; supply schemas and convert to promote."
     )
     icon = "route"
     paradigm = ApiParadigm.REST

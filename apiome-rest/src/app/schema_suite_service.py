@@ -388,7 +388,7 @@ def parse_suite_reference(raw: str) -> Tuple[str, str, Optional[str]]:
     if kind == KIND_REGISTRY:
         raise SchemaReferenceError(
             "A test suite tracks verdicts across revisions, and registry types have no "
-            "revisions. Attach the suite to the project or catalog artifact the type "
+            "revisions. Attach the suite to the project or API Library artifact the type "
             "belongs to instead.",
             status_code=400,
         )

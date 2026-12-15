@@ -92,7 +92,7 @@ def test_publish_refused_for_catalog_item():
 
     assert res.status_code == 409
     detail = res.json()["detail"]
-    assert "catalog item" in detail
+    assert "library item" in detail
     assert "convert-to-OpenAPI" in detail
     # The refusal happens before any attempt to persist a publish.
     shared.publish_version.assert_not_called()

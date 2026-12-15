@@ -1,7 +1,7 @@
 """Schema registry from the command line — CDG-4.5 (#5977).
 
 ``apiome registry subjects|versions|register|compat|config`` work with the tenant's schema subjects
-(CDG-4.2) through the same routes the catalog item's **Subjects** tab and the **Registry settings**
+(CDG-4.2) through the same routes the library item's **Subjects** tab and the **Registry settings**
 page use:
 
 * ``subjects`` lists live subjects; ``versions <subject>`` lists one subject's versions, or prints
@@ -77,7 +77,7 @@ _VERSION_FIELDS: tuple[RecordField, ...] = (
     ("Schema ID", "id", None),
     ("Type", "schemaType", None),
     ("Fingerprint", "fingerprint", None),
-    ("Catalog item", "projectId", None),
+    ("Library item", "projectId", None),
     ("Revision", "versionRecordId", None),
     ("Created", "createdAt", None),
 )
@@ -89,7 +89,7 @@ _SUBJECT_FIELDS: tuple[RecordField, ...] = (
     ("Effective compatibility", "effectiveCompatibilityLevel", None),
     ("Mode", "mode", None),
     ("Versions", "versionCount", None),
-    ("Catalog item", "projectId", lambda value: value or ""),
+    ("Library item", "projectId", lambda value: value or ""),
 )
 
 _CONFIG_FIELDS: tuple[RecordField, ...] = (

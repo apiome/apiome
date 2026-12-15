@@ -868,7 +868,7 @@ export function RepositoryFileDetail({
     if (importableVerdict.status === 'content_unavailable') {
       return importableVerdict.loadError ?? 'Content unavailable.';
     }
-    return 'Map & import is available only after the loaded file validates as OpenAPI 3.0 / 3.1 or another supported catalog format (AsyncAPI, Arazzo, JSON Schema, GraphQL SDL).';
+    return 'Map & import is available only after the loaded file validates as OpenAPI 3.0 / 3.1 or another supported API Library format (AsyncAPI, Arazzo, JSON Schema, GraphQL SDL).';
   }, [loading, error, payload, importableVerdict]);
 
   const sourceOnlyLayout = !loading && importableVerdict.status !== 'importable';
@@ -1103,7 +1103,7 @@ export function RepositoryFileDetail({
           <p className="font-semibold">Ready to import</p>
           {stagedImportSummary ? (
             <p className="repo-file-verdict__detail">
-              {stagedImportSummary}. Open Map &amp; import to run the catalog import.
+              {stagedImportSummary}. Open Map &amp; import to run the API Library import.
             </p>
           ) : null}
         </Alert>

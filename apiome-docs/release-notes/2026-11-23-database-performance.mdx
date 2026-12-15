@@ -5,7 +5,7 @@ description: "Fewer statements per request, bounded lists and indexed queries at
 authors: [apiome]
 ---
 
-Apiome stays fast on large workspaces and large catalogs. Requests run a small, fixed number of
+Apiome stays fast on large workspaces and large API Libraries. Requests run a small, fixed number of
 database statements, long lists load a page at a time, and queries use their indexes. This post
 sums up the 27 changes of the database performance work; each has its own entry with the full
 numbers.
@@ -26,8 +26,8 @@ Measured on the scale benchmark database (20,000 projects, 200,000 versions, 1,0
 | Deleting one version: the check on its 1,000,000-row `classes` table | 26.9 ms | 0.07 ms |
 | Finding a revision's history among 200,000 versions | 21.4 ms | 0.44 ms |
 | **Home** stat strip counts, 5,000 projects | about 1.6 s | about 0.4 s, then cached for a minute |
-| **MCP Catalog** **Servers** grid, 2,000 servers | 7.9 s | 45 ms |
-| MCP catalog tool call, 50 concurrent callers | 7 statements, 15.5 s p50 | 2 statements, 20 ms |
+| **MCP Library** **Servers** grid, 2,000 servers | 7.9 s | 45 ms |
+| MCP library tool call, 50 concurrent callers | 7 statements, 15.5 s p50 | 2 statements, 20 ms |
 | MCP `spec.get_openapi`, 600-operation spec | 2,705 statements, 141 ms | 10 statements, 30 ms |
 | Mock request for a cached spec | an access query and a usage write | no statement |
 | Browse search suggestions | 0.2–1.2 s a keystroke | 18–40 ms |
@@ -43,7 +43,7 @@ What else changed:
   row shows as `10,000+`. Some list limits changed; see the REST API changelog.
 - **Slow queries are easier to find.** Every REST request logs its statement count and time, and
   the Docker Compose `postgres` service loads `pg_stat_statements` and `auto_explain`.
-- **Some answers are cached for a short time:** the public directory, MCP catalog analytics and
+- **Some answers are cached for a short time:** the public directory, MCP library analytics and
   mock specs. A change can take up to the cache time to show.
 
 Upgrading adds indexes and rewrites a few tables. See

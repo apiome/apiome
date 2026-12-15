@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `mcp-registry` · 8 operations
 
@@ -47,7 +47,7 @@ Operation id: `get_registry_schema_version_registry_mcp__tenant_slug__v0_1_schem
 
 **List Registry Servers**
 
-List a tenant's cataloged MCP servers in the MCP Registry API v0.1 ``ServerList`` shape (AAU-5.3).
+List a tenant's imported MCP servers in the MCP Registry API v0.1 ``ServerList`` shape (AAU-5.3).
 
 Pages are keyset-ordered by endpoint slug, so a cursor stays valid while servers are added.
 Anonymous callers see only published, public endpoints; a credential of the tenant (session,
@@ -55,7 +55,7 @@ workspace API key, or MCP API key) also lists private and unpublished ones. An u
 is an empty list, so the route never confirms whether a tenant exists.
 
 Args:
-    tenant_slug: The tenant whose catalog to list.
+    tenant_slug: The tenant whose MCP library to list.
     cursor: The previous page's ``metadata.nextCursor``.
     limit: Page size, 1–100.
     search: Case-insensitive substring of the server's name or slug.
@@ -96,7 +96,7 @@ Operation id: `list_registry_servers_registry_mcp__tenant_slug__v0_1_servers_get
 List the served versions of one server — a ``ServerList`` holding its current version (AAU-5.3).
 
 Args:
-    tenant_slug: The tenant whose catalog to read.
+    tenant_slug: The tenant whose MCP library to read.
     server_name: The URL-encoded server name (``apiome.<tenant>%2F<endpoint>``).
     authorization: Optional session JWT or MCP API key (``Bearer``).
     x_api_key: Optional workspace or MCP API key.
@@ -129,7 +129,7 @@ Operation id: `list_registry_server_versions_registry_mcp__tenant_slug__v0_1_ser
 Return one server version as a registry ``ServerResponse``, with an ``ETag`` (AAU-5.3).
 
 Args:
-    tenant_slug: The tenant whose catalog to read.
+    tenant_slug: The tenant whose MCP library to read.
     server_name: The URL-encoded server name (``apiome.<tenant>%2F<endpoint>``).
     version: ``latest`` or the exact (URL-encoded) version string.
     authorization: Optional session JWT or MCP API key (``Bearer``).
@@ -195,7 +195,7 @@ Operation id: `get_registry_schema_version_v1_tenants__tenant_slug__mcp_registry
 
 **List Registry Servers**
 
-List a tenant's cataloged MCP servers in the MCP Registry API v0.1 ``ServerList`` shape (AAU-5.3).
+List a tenant's imported MCP servers in the MCP Registry API v0.1 ``ServerList`` shape (AAU-5.3).
 
 Pages are keyset-ordered by endpoint slug, so a cursor stays valid while servers are added.
 Anonymous callers see only published, public endpoints; a credential of the tenant (session,
@@ -203,7 +203,7 @@ workspace API key, or MCP API key) also lists private and unpublished ones. An u
 is an empty list, so the route never confirms whether a tenant exists.
 
 Args:
-    tenant_slug: The tenant whose catalog to list.
+    tenant_slug: The tenant whose MCP library to list.
     cursor: The previous page's ``metadata.nextCursor``.
     limit: Page size, 1–100.
     search: Case-insensitive substring of the server's name or slug.
@@ -244,7 +244,7 @@ Operation id: `list_registry_servers_v1_tenants__tenant_slug__mcp_registry_v0_1_
 List the served versions of one server — a ``ServerList`` holding its current version (AAU-5.3).
 
 Args:
-    tenant_slug: The tenant whose catalog to read.
+    tenant_slug: The tenant whose MCP library to read.
     server_name: The URL-encoded server name (``apiome.<tenant>%2F<endpoint>``).
     authorization: Optional session JWT or MCP API key (``Bearer``).
     x_api_key: Optional workspace or MCP API key.
@@ -277,7 +277,7 @@ Operation id: `list_registry_server_versions_v1_tenants__tenant_slug__mcp_regist
 Return one server version as a registry ``ServerResponse``, with an ``ETag`` (AAU-5.3).
 
 Args:
-    tenant_slug: The tenant whose catalog to read.
+    tenant_slug: The tenant whose MCP library to read.
     server_name: The URL-encoded server name (``apiome.<tenant>%2F<endpoint>``).
     version: ``latest`` or the exact (URL-encoded) version string.
     authorization: Optional session JWT or MCP API key (``Bearer``).

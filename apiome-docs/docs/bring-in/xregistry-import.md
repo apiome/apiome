@@ -1,6 +1,6 @@
 ---
 title: "Import a CNCF xRegistry"
-description: "Catalog CloudEvents schemas, message definitions and endpoints from an xRegistry."
+description: "Import CloudEvents schemas, message definitions and endpoints from an xRegistry."
 sidebar_position: 14
 tags: [import, xregistry, cloudevents, events]
 ---
@@ -13,20 +13,20 @@ CNCF xRegistry is a **beta** format: it works, but its round-trip fidelity is no
 :::
 <!-- format-maturity:beta:end -->
 
-**xRegistry** is the CNCF CloudEvents project's catalog model. One xRegistry document — or the same
+**xRegistry** is the CNCF CloudEvents project's API Library model. One xRegistry document — or the same
 model served over its REST API — holds three registries side by side: **schemas** (JSON Schema, Avro,
 Protobuf, XSD), **message definitions** (the CloudEvents envelope, its attributes and the payload
 schema) and **endpoints** (where the messages flow, over MQTT, AMQP, Kafka, NATS or HTTP). Apiome
-imports it into the [Catalog](./catalog.mdx) as an event-driven API, next to AsyncAPI and single
+imports it into the [API Library](./api-library.mdx) as an event-driven API, next to AsyncAPI and single
 CloudEvents.
 
 ## What you can import
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| An xRegistry document (a saved `.json`, often `.xreg.json`) | One catalog item with every schema, message and endpoint in it |
-| A document that holds only `schemagroups` | A catalog item of types, with no services |
-| A running xRegistry (`https://<host>/reg`) | A [registry crawl](/reference/rest/api-sources): each schema, message group and endpoint becomes its own catalog item, re-crawled on a schedule |
+| An xRegistry document (a saved `.json`, often `.xreg.json`) | One library item with every schema, message and endpoint in it |
+| A document that holds only `schemagroups` | A library item of types, with no services |
+| A running xRegistry (`https://<host>/reg`) | A [registry crawl](/reference/rest/api-sources): each schema, message group and endpoint becomes its own library item, re-crawled on a schedule |
 | The JSON on your clipboard | A paste |
 
 A single CloudEvent — `specversion`, `type`, `source` and `data` — is not an xRegistry document; it
@@ -36,13 +36,13 @@ imports as **CloudEvents**.
 
 **In the app:**
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the document — try
    `apiome-ui/examples/xregistry/02-typical-order-events.json` — or choose **URL**, enter the document's
    address as the **Document URL** and **click "Fetch and detect"**.
 3. On **Detect & route**, Apiome reports **Auto-detected: CNCF xRegistry** (`xregistry`) and routes it
-   to the Catalog.
+   to the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 **With the CLI:**
@@ -73,7 +73,7 @@ takes the crawl budget keys `requestsPerSecond`, `maxRequests`, `maxPages` and `
 | `datacontenttype`, `protocolbinding` | The payload's content type and the channel's bindings |
 | Each endpoint | A **service** whose operations are the messages of the groups it lists in `messagegroups` plus the messages it declares itself. A `producer` publishes them; a `consumer` or `subscriber` subscribes. |
 | An endpoint's `protocoloptions.endpoints[].uri` | The item's **servers** |
-| A message group that no endpoint lists | A service of its own, so every message is cataloged |
+| A message group that no endpoint lists | A service of its own, so every message is imported |
 
 The earlier draft names read the same way: `definitiongroups` and `definitions` for message groups
 and messages, `metadata` for `envelopemetadata`, and `schemaurl` / `dataschemaurl` for the `…uri`

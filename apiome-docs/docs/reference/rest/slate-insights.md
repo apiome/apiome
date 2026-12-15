@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `slate-insights` · 29 operations
 
@@ -1006,7 +1006,7 @@ A lane's structured logs.
 
 ### `MetricFamiliesResponse` {#schema-metricfamiliesresponse}
 
-The metric family catalog.
+The metric family list.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1064,7 +1064,7 @@ The outcome of opening a live tail session.
 
 ### `ResidencyStagesResponse` {#schema-residencystagesresponse}
 
-The residency stage catalog, and the postures a stage may take.
+The residency stage list, and the postures a stage may take.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1073,7 +1073,7 @@ The residency stage catalog, and the postures a stage may take.
 
 ### `ServicesResponse` {#schema-servicesresponse}
 
-The billable service catalog.
+The billable service list.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1288,7 +1288,7 @@ State where one processing stage happens, and what that promise does not cover.
 | --- | --- | --- | --- |
 | `residencyClass` | string | no | in-region-only, region-pinned or unrestricted. |
 | `regions` | array of string | no | Regions the stage is confined to. Required unless unrestricted. |
-| `uncoveredSentence` | string | no | What this promise does not cover. Falls back to the stage's catalog sentence. |
+| `uncoveredSentence` | string | no | What this promise does not cover. Falls back to the stage's list sentence. |
 | `residencyWaiverReason` | string or null | no | Required when the stage is unrestricted. |
 | `expectedPolicyVersion` | integer | yes | The version the caller read. |
 | `dryRun` | boolean | no | Run every gate and write nothing. |

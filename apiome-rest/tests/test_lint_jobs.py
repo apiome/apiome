@@ -231,7 +231,7 @@ def test_the_handler_fails_for_good_when_the_catalog_item_is_gone():
     with patch("app.database.db.get_version_by_id", return_value=_version_row()), patch(
         "app.database.db.get_catalog_item_by_id", return_value=None
     ):
-        with pytest.raises(NonRetryableJobError, match="catalog item"):
+        with pytest.raises(NonRetryableJobError, match="library item"):
             asyncio.run(lint_revision_outcome(_payload(catalog_item_id=PID)))
 
 

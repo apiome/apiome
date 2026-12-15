@@ -9,17 +9,17 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `mcp-manifest` · 3 operations
 
 ## `POST /v1/mcp/{tenant_slug}/endpoints/manifest-import` {#import-mcp-manifest-v1-mcp-tenant-slug-endpoints-manifest-import-post}
 
-**Catalog an MCP server from a static manifest**
+**Import an MCP server from a static manifest**
 
 Import a static MCP server descriptor — tools, resources, resource templates and prompts with their JSON Schemas — without probing the server (FMT-1.7). The declared surface is normalized and fingerprinted by the same code a live discovery uses, so it is directly comparable with an observed one.
 
-**Never creates a duplicate.** When the manifest names a server the catalog already holds — by normalized endpoint URL, or by an identical declared surface fingerprint — the declaration attaches to that endpoint. Only an unrecognised server registers a new one, stamped `added_via: import`.
+**Never creates a duplicate.** When the manifest names a server the MCP library already holds — by normalized endpoint URL, or by an identical declared surface fingerprint — the declaration attaches to that endpoint. Only an unrecognised server registers a new one, stamped `added_via: import`.
 
 A declaration is *not* a version snapshot: it never becomes `current_version_id` and never appears in the change feed. Where a manifest and a probe disagree, both values are kept and reported by the surface-provenance report.
 
@@ -35,7 +35,7 @@ Operation id: `import_mcp_manifest_v1_mcp__tenant_slug__endpoints_manifest_impor
 
 **Request body** (required)
 
-Request body for catalog an mcp server from a static manifest.
+Request body for import an mcp server from a static manifest.
 
 - `application/json` — [`McpManifestImportRequest`](#schema-mcpmanifestimportrequest)
 
@@ -43,7 +43,7 @@ Request body for catalog an mcp server from a static manifest.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for catalog an mcp server from a static manifest. | `application/json` [`McpManifestImportResponse`](#schema-mcpmanifestimportresponse) |
+| 200 | Successful response for import an mcp server from a static manifest. | `application/json` [`McpManifestImportResponse`](#schema-mcpmanifestimportresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/manifests` {#list-mcp-endpoint-manifests-v1-mcp-tenant-slug-endpoints-endpoint-id-manifests-get}
@@ -122,7 +122,7 @@ Every declaration attached to one endpoint.
 
 ### `McpManifestImportRequest` {#schema-mcpmanifestimportrequest}
 
-A static MCP server manifest to catalog.
+A static MCP server manifest to MCP library.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

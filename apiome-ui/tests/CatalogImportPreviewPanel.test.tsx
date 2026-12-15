@@ -197,7 +197,7 @@ describe('CatalogImportPreviewPanel — summary header', () => {
     const summary = screen.getByTestId('import-preview-summary');
     expect(summary).toHaveTextContent(/Format\s*graphql/);
     expect(summary).toHaveTextContent(/Paradigm\s*graphql/);
-    expect(summary).toHaveTextContent(/Routes to\s*catalog/);
+    expect(summary).toHaveTextContent(/Routes to\s*API Library/);
     expect(summary).toHaveTextContent('Grade B');
     expect(summary).toHaveTextContent('via GraphQL SDL');
     const counts = within(summary).getByTestId('import-preview-counts');

@@ -932,7 +932,7 @@ export function HiveGallery() {
               <Card variant="flat">
                 <ErrorState
                   variant="inline"
-                  title="Catalog analytics unavailable"
+                  title="API Library analytics unavailable"
                   description="The insight service returned 503 — try again in a moment."
                   onRetry={() => undefined}
                 />

@@ -28,7 +28,7 @@ jest.mock('@lib/auth/session-client', () => ({
 
 jest.mock('@monaco-editor/react', () => ({ __esModule: true, default: () => null }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { ROLES, screenMismatches } from './helpers/permission-matrix';
 
 const ITEM = {

@@ -3,7 +3,7 @@
 /**
  * One Backstage or Compass **import report** — CDG-5.5 (#5983).
  *
- * Shared by the report page (`/ade/dashboard/catalog/imports/[id]`) and the **Import to catalog**
+ * Shared by the report page (`/ade/dashboard/api-library/imports/[id]`) and the **Import to catalog**
  * wizard's Compass step. It lists what the import found — **Teams** and **Components**, each waiting
  * for a click — and **Unmapped fields**, every field that has no Apiome equivalent (its path and
  * why, never its value).
@@ -110,7 +110,7 @@ function AcceptDialog({
       ? 'The team is created with the imported description, email and links. It becomes a suggested owner of everything the import says it owns; confirm owners on each page.'
       : applying
         ? `The import's owner and dependencies are applied to ${suggestion.match?.name ?? 'the existing entity'} as suggestions.`
-        : 'The component is registered in the catalog with its links and declared dependencies.';
+        : 'The component is registered in the API Library with its links and declared dependencies.';
 
   return (
     <Dialog open={suggestion !== null} onOpenChange={(open) => !open && onClose()}>

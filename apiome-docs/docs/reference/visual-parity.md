@@ -31,9 +31,9 @@ pass and folded into those page mockups by HIVE-13.4 (#5617). They stay in the l
 ### When the mockup opens on another view
 
 Some mockups open on a different view from the one the route's fixture draws. `sources/catalog.html`
-opens on **Cards**, but the Catalog fixture is the table a returning reader sees. Comparing a table
+opens on **Cards**, but the API Library fixture is the table a returning reader sees. Comparing a table
 with cards would score the choice of view, not the page. So the route's `mockupView` names the
-mockup control to click first. Catalog uses `[data-tabs="views"] [data-target="table"]`, and the
+mockup control to click first. API Library uses `[data-tabs="views"] [data-target="table"]`, and the
 harness then measures the mockup's own Table view.
 
 ## The first-row budget
@@ -46,8 +46,8 @@ budget stops it from coming back. The harness mounts each page at 1440 × 900 (c
 
 | Page kind | Budget | Example |
 | --- | ---: | --- |
-| List page | **360 px** | Published (216 px), Catalog (352 px) |
-| Detail page | **560 px** | Repository detail (443 px), Catalog item |
+| List page | **360 px** | Published (216 px), API Library (352 px) |
+| Detail page | **560 px** | Repository detail (443 px), Library item |
 | Versions | **700 px** | Versions keeps its status strip and artifacts card |
 
 Analytics pages are **exempt**, because their figures and charts are the data. Forms and wizards
@@ -64,7 +64,7 @@ An allowance works like a ratchet:
 - when the page comes back within budget, the check **fails** until you delete the allowance.
   That way an old allowance cannot hide a new regression.
 
-Released pages carry no allowance. #6263 brought Catalog, Versions and Catalog item back within
+Released pages carry no allowance. #6263 brought API Library, Versions and Library item back within
 their budgets and deleted their allowances. Only three MCP pages still have one, until their quiet
 pass (#7064) lands:
 
@@ -109,12 +109,12 @@ When a redesigned page joins the harness, add a `firstRow` to its entry in
 
 ### At size
 
-The parity fixtures hold a handful of rows. A real workspace can have a thousand catalog items, and
+The parity fixtures hold a handful of rows. A real workspace can have a thousand library items, and
 a project can have hundreds of versions. RC6 checks both lists at that size:
 
-- **Offset.** `e2e/visual/at-size.spec.ts` mounts the Catalog table with 1,000 items and the
+- **Offset.** `e2e/visual/at-size.spec.ts` mounts the API Library table with 1,000 items and the
   versions table with 300 revisions. Each must meet its route's budget above, allowance included.
-  The Catalog cards with 1,000 items must put their first card within 4 px of where three items
+  The API Library cards with 1,000 items must put their first card within 4 px of where three items
   put it. The fixtures in `e2e/fixtures/hive-at-size/` are written by
   `AT_SIZE_FIXTURE_DUMP=1 npx jest tests/rc6-list-budgets -t fixture`.
 - **Time.** `tests/rc6-list-budgets-catalog.test.tsx` and `tests/rc6-list-budgets-versions.test.tsx`

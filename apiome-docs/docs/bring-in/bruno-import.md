@@ -1,6 +1,6 @@
 ---
 title: "Import a Bruno collection"
-description: "Catalog a Bruno collection folder, from an archive or git, as one REST API."
+description: "Import a Bruno collection folder, from an archive or git, as one REST API."
 sidebar_position: 38
 tags: [import, bruno, collection, requests, git, environment]
 ---
@@ -14,8 +14,8 @@ Bruno collection is a **beta** format: it works, but its round-trip fidelity is 
 <!-- format-maturity:beta:end -->
 
 **Bruno** is an API client that keeps collections as plain files in git. The **Bruno collection**
-importer (`bruno`) reads a collection folder into the [Catalog](./catalog.mdx) as one **REST** API.
-You can then search, version, diff and convert it like any other catalog item.
+importer (`bruno`) reads a collection folder into the [API Library](./api-library.mdx) as one **REST** API.
+You can then search, version, diff and convert it like any other library item.
 
 A collection lists the requests you saved. It is not a specification, so Apiome **infers** the API
 from those requests: path templates, parameters and body schemas. It uses the same engine as the
@@ -27,9 +27,9 @@ from those requests: path templates, parameters and body schemas. It uses the sa
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| A collection folder (`bruno.json`, its `.bru` files, `collection.bru`, `folder.bru` and `environments/`), zipped (`.zip`, `.tar.gz`) | One catalog item, named after the collection |
-| The same folder in a git repository | One catalog item, identical to the archive import — same operations, same fingerprint |
-| A single `.bru` request file (uploaded or pasted) | One catalog item with that one operation |
+| A collection folder (`bruno.json`, its `.bru` files, `collection.bru`, `folder.bru` and `environments/`), zipped (`.zip`, `.tar.gz`) | One library item, named after the collection |
+| The same folder in a git repository | One library item, identical to the archive import — same operations, same fingerprint |
+| A single `.bru` request file (uploaded or pasted) | One library item with that one operation |
 
 Apiome recognises a collection by its `bruno.json` (`"type": "collection"`), and a request file by its
 `meta { … }` block and a method block such as `get { … }`. `bruno.json` on its own, or an environment
@@ -41,12 +41,12 @@ or `folder.bru` file on its own, is refused, because it has no requests to impor
   archive in the [import wizard](./import-wizard.mdx), with `apiome import`, or through the REST API (see
   [Import a specification](./import-a-spec.md)). It does not matter whether the zip has the folder at its
   top level or the files directly.
-- **From git:** in **Import to catalog**, choose the **Git repository** source and select the collection
+- **From git:** in **Import to API Library**, choose the **Git repository** source and select the collection
   folder (for example `api/bruno/**`). See the [import wizard](./import-wizard.mdx).
 - **From the CLI:** `apiome import bruno ./my-collection.zip`. A single request imports the same way
   (`apiome import bruno ./get-order.bru`). Add `--dry-run` to preview without saving.
 
-In **Import to catalog**, the **Bruno collection** card takes the archive or a single `.bru` file.
+In **Import to API Library**, the **Bruno collection** card takes the archive or a single `.bru` file.
 
 Apiome picks **Bruno collection** (`bruno`). Paths inside the collection are read relative to
 `bruno.json`, which is why an archive and a git selection import the same API. Files `bruno.json`
@@ -54,7 +54,7 @@ lists under `ignore` (such as `node_modules`), and files outside the collection 
 
 ## What each part becomes
 
-| Bruno | In the catalog item |
+| Bruno | In the library item |
 | --- | --- |
 | A request `.bru` file | An **operation**, keyed by its method and path (`GET /v1/users/{id}`). Requests to the same method and path become one operation |
 | A folder | An **operation group**: each operation is tagged with its folder path, such as `Users / Admin`. A folder's `folder.bru` `meta` name is used when it has one |
@@ -76,7 +76,7 @@ A `.bru` file can hold a real token, password, client secret or API key. Apiome 
 
 - **Auth is read as a scheme only.** Token, password, client-secret and API-key value fields are never
   read.
-- **Every other value is scrubbed** before it reaches the catalog item: URLs, query and header values,
+- **Every other value is scrubbed** before it reaches the library item: URLs, query and header values,
   and bodies. A header, parameter or form field whose name says it holds a secret (`X-Api-Key`,
   `password` …) is redacted whatever its value looks like.
 - **Secret variables are listed by name only.** A variable an environment lists under `vars:secret`, or
@@ -103,7 +103,7 @@ Blocks Bruno adds in future versions are skipped without failing the import.
 
 ## Exporting back to Bruno
 
-Any HTTP catalog item or version exports as a Bruno collection (a `.zip` of the collection folder):
+Any HTTP library item or version exports as a Bruno collection (a `.zip` of the collection folder):
 pick the **Bruno** card in the export dialog, or run `apiome export bruno`. A collection imported
 from Bruno exports back to the same requests, folders, auth schemes and base URL; scripts, tests and
 environments other than the base one are not written back. See [Export to an API

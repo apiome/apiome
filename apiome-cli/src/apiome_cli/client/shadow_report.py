@@ -82,7 +82,7 @@ def table_rows(report: Mapping[str, Any]) -> list[dict[str, str]]:
                         "served_at": ", ".join(row.get("servers") or []) or "-",
                         "detail": "Project"
                         if row.get("kind") == "project"
-                        else "Catalog item",
+                        else "Library item",
                     }
                 )
                 continue
@@ -95,7 +95,7 @@ def table_rows(report: Mapping[str, Any]) -> list[dict[str, str]]:
                     f"{round(float(match.get('confidence') or 0) * 100)}%)"
                 )
             elif category == "drift":
-                detail = f"deployed {row.get('deployedRevision')} vs catalog {row.get('catalogRevision')}"
+                detail = f"deployed {row.get('deployedRevision')} vs API Library {row.get('catalogRevision')}"
             elif row.get("ignored"):
                 detail = str((row.get("ignored") or {}).get("reason") or "")
                 if (row.get("ignored") or {}).get("reappeared"):

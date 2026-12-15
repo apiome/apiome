@@ -1,4 +1,4 @@
-"""The catalog dependency graph from the command line — CDG-3.2 (#5967), CDG-3.3 (#5968), CDG-3.6 (#5971).
+"""The API Library dependency graph from the command line — CDG-3.2 (#5967), CDG-3.3 (#5968), CDG-3.6 (#5971).
 
 ``apiome graph impact --project <slug> --operation "GET /pets/{id}"`` asks what a change affects:
 the consumers and dependents it reaches, directly and transitively, and the evidence it
@@ -114,7 +114,7 @@ def _emit(body: dict[str, Any], fmt: str) -> None:
 def declare(
     ctx: typer.Context,
     kind: str = typer.Argument(..., help=f"Entity kind: {', '.join(ENTITY_KINDS)}."),
-    entity: str = typer.Argument(..., help="The entity's id, or a project or catalog item's slug."),
+    entity: str = typer.Argument(..., help="The entity's id, or a project or library item's slug."),
     depends_on: list[str] | None = typer.Option(
         None,
         "--depends-on",
@@ -165,7 +165,7 @@ def declare(
 def dependencies(
     ctx: typer.Context,
     kind: str = typer.Argument(..., help=f"Entity kind: {', '.join(ENTITY_KINDS)}."),
-    entity: str = typer.Argument(..., help="The entity's id, or a project or catalog item's slug."),
+    entity: str = typer.Argument(..., help="The entity's id, or a project or library item's slug."),
     output_format: str = _format_option(),
 ) -> None:
     """List what an entity declares it depends on, from every source (GET …/dependencies)."""
@@ -191,7 +191,7 @@ _EVIDENCE_COLUMNS = (("Evidence", "evidence", None), ("Count", "count", None))
 @app.command("impact")
 def impact(
     ctx: typer.Context,
-    project: str = typer.Option(..., "--project", help="The project or catalog item (slug or id) that changes."),
+    project: str = typer.Option(..., "--project", help="The project or library item (slug or id) that changes."),
     operation: list[str] | None = typer.Option(
         None, "--operation", help='An operation that changes, as METHOD /path, e.g. "GET /pets/{id}" (repeatable).'
     ),

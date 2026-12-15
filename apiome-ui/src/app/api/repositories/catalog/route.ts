@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
     const err =
       parsed && typeof parsed === 'object' && 'detail' in parsed
         ? String((parsed as { detail: unknown }).detail)
-        : `Spec catalog API error (${rest.status})`;
+        : `Spec list API error (${rest.status})`;
     return NextResponse.json(
       { success: false, error: err },
       { status: rest.status >= 400 ? rest.status : 502 }

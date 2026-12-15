@@ -60,7 +60,7 @@ class ReportCard:
     Every section is optional: a section is ``None`` when the endpoint has no data for it (never
     discovered → no ``version``/``surface``; never scored → no ``score``; first version → no
     ``change``). The renderers treat a ``None`` section as "not available yet" and still emit a
-    coherent document, so a partial catalog row exports as gracefully as a fully-assessed one.
+    coherent document, so a partial MCP library row exports as gracefully as a fully-assessed one.
 
     Attributes:
         generated_at: ISO-8601 timestamp the report was rendered (caller-supplied, so rendering
@@ -86,7 +86,7 @@ class ReportCard:
         trust: The five-axis composite trust profile or ``None`` when undiscovered.
         change: The change-since-previous summary (severity roll-up + itemized rows) or ``None``
             when the snapshot introduced no diff (the first version, or an unchanged re-discovery).
-        provenance: How the catalog knows the server (V2-MCP-34.5) — how the endpoint was added
+        provenance: How the MCP library knows the server (V2-MCP-34.5) — how the endpoint was added
             and which discovery runs produced its versions — or ``None`` when the route did not
             supply it. A never-discovered endpoint still has a section (its ``added_via`` is a
             fact even before any snapshot exists).
@@ -219,7 +219,7 @@ class ReportProvenance:
     """The discovery-provenance report (serializes the 20.5 assembly result).
 
     Mirrors :meth:`app.mcp_provenance.EndpointProvenance.as_dict`: how the endpoint entered
-    the catalog (``added_via`` + its label), when it was first/last discovered, the number of
+    the MCP library (``added_via`` + its label), when it was first/last discovered, the number of
     snapshots per origin (``origin_counts`` always carries every bucket, including
     ``unrecorded`` — an unattributed snapshot is stated, never hidden), the completed
     discovery runs per trigger (``run_counts``, including unchanged re-runs), the current
@@ -801,7 +801,7 @@ def render_report_markdown(card: ReportCard) -> str:
     # --- Provenance ---------------------------------------------------------------------------
     lines.append("## Provenance")
     lines.append("")
-    lines.append("_How the catalog knows this server — how the endpoint was added and which"
+    lines.append("_How the MCP library knows this server — how the endpoint was added and which"
                  " discovery runs produced its version snapshots._")
     lines.append("")
     if card.provenance is not None:
@@ -864,7 +864,7 @@ def render_report_markdown(card: ReportCard) -> str:
         lines.append("## Cataloger Commentary")
         lines.append("")
         lines.append(
-            "_Human notes authored by catalog users in Apiome — **not** reported by the MCP"
+            "_Human notes authored by MCP library users in Apiome — **not** reported by the MCP"
             " server._"
         )
         lines.append("")
@@ -1203,7 +1203,7 @@ def render_report_html(card: ReportCard) -> str:
     p.append('</head><body class="report">')
 
     p.append(f"<h1>MCP Server Report Card — {_e(ident.name)}</h1>")
-    p.append(f'<p class="subtitle">Generated {_e(card.generated_at)} · Apiome MCP catalog</p>')
+    p.append(f'<p class="subtitle">Generated {_e(card.generated_at)} · Apiome MCP library</p>')
 
     # --- Identity ---------------------------------------------------------------------------
     p.append("<h2>Identity</h2>")
@@ -1240,7 +1240,7 @@ def render_report_html(card: ReportCard) -> str:
 
     # --- Provenance ---------------------------------------------------------------------------
     p.append("<h2>Provenance</h2>")
-    p.append("<p class='note'>How the catalog knows this server — how the endpoint was added"
+    p.append("<p class='note'>How the MCP library knows this server — how the endpoint was added"
              " and which discovery runs produced its version snapshots.</p>")
     if card.provenance is not None:
         pv = card.provenance
@@ -1293,7 +1293,7 @@ def render_report_html(card: ReportCard) -> str:
     if card.cataloger_notes is not None:
         p.append("<h2>Cataloger Commentary</h2>")
         p.append(
-            "<p class='note cataloger'>Human notes authored by catalog users in Apiome"
+            "<p class='note cataloger'>Human notes authored by MCP library users in Apiome"
             " — <strong>not</strong> reported by the MCP server.</p>"
         )
         if card.cataloger_notes:

@@ -162,11 +162,11 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
     label: 'Specification URL',
     description:
       'A specification published at a URL, checked for changes on the cadence of the API source. Leave the base URL empty ' +
-      'to refresh every catalog item imported from a URL.',
+      'to refresh every library item imported from a URL.',
     baseUrl: 'optional',
     baseUrlHelp:
       'The specification URL, for example https://api.example.com/openapi.json. Leave it empty to cover every ' +
-      'catalog item imported from a URL in this workspace.',
+      'library item imported from a URL in this workspace.',
     scope: [],
     credentials: [],
   },
@@ -191,7 +191,7 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
   {
     kind: 'mcp-registry',
     label: 'MCP registry',
-    description: 'MCP servers listed in an MCP registry, added to the MCP server catalog.',
+    description: 'MCP servers listed in an MCP registry, added to the MCP library.',
     baseUrl: 'required',
     baseUrlHelp:
       'The registry root, for example https://registry.modelcontextprotocol.io, an Azure API Center or Kong ' +
@@ -222,7 +222,7 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
     kind: 'registry',
     label: 'Registry crawl',
     description:
-      'Every artifact of a registry (A2A agents, xRegistry schemas, message groups and endpoints, a FHIR server), each imported as its own catalog item.',
+      'Every artifact of a registry (A2A agents, xRegistry schemas, message groups and endpoints, a FHIR server), each imported as its own library item.',
     baseUrl: 'required',
     baseUrlHelp:
       'The registry root: an A2A agent registry listing, an xRegistry root (https://<host>/reg) or a FHIR server base.',

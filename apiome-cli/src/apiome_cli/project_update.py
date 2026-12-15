@@ -103,7 +103,7 @@ def metadata_with_domain(project: Mapping[str, Any], domain: str) -> dict[str, A
 
     Every other key is kept, because REST replaces ``metadata`` as a whole. A legacy free-text
     ``metadata.domain`` is removed: it would otherwise keep overriding the domain just chosen
-    (the same rule the catalog's Categorize write applies).
+    (the same rule the API Library's Categorize write applies).
     """
     metadata = _metadata(project)
     metadata.pop("domain", None)

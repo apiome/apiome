@@ -243,7 +243,7 @@ describe('loadProviderSpec', () => {
     expect(c.problems).toEqual([
       'The spec of revision 2.7.0 could not be read: Missing permission versions:view.',
       'The mock’s scenarios could not be read, so none are suggested as provider states: apiome-rest not reachable.',
-      'The provider-state catalogue could not be read: boom.',
+      'The provider-state list could not be read: boom.',
     ]);
   });
 });

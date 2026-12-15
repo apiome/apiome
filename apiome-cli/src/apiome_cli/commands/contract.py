@@ -169,7 +169,7 @@ def compile_suite(
     project: str = typer.Option(
         ...,
         "--project",
-        help="Project slug or UUID (or Catalog item slug/UUID with --kind catalog).",
+        help="Project slug or UUID (or Library item slug/UUID with --kind catalog).",
     ),
     version: str = typer.Option(
         ...,
@@ -179,7 +179,7 @@ def compile_suite(
     kind: str = typer.Option(
         "project",
         "--kind",
-        help="Which surface the artifact lives on: project (default) or catalog.",
+        help="Which surface the artifact lives on: project (default) or catalog (the API Library).",
     ),
     seed: int = typer.Option(
         0,
@@ -397,7 +397,7 @@ def check_exchanges(
         show_default=False,
     ),
     project: Optional[str] = typer.Option(None, "--project", help="Project slug or id to check against."),
-    catalog: Optional[str] = typer.Option(None, "--catalog", help="Catalog item slug or id to check against, instead of --project."),
+    catalog: Optional[str] = typer.Option(None, "--catalog", help="Library item slug or id to check against, instead of --project."),
     version: Optional[str] = typer.Option(
         None,
         "--version",
@@ -548,7 +548,7 @@ def check_trace(
         help="A trace document (apiome.contract.trace/v1) or a HAR capture. '-' reads stdin.",
     ),
     project: Optional[str] = typer.Option(None, "--project", help="Project whose version stores the workflow."),
-    catalog: Optional[str] = typer.Option(None, "--catalog", help="Catalog item that stores the workflow, instead of --project."),
+    catalog: Optional[str] = typer.Option(None, "--catalog", help="Library item that stores the workflow, instead of --project."),
     version: Optional[str] = typer.Option(
         None,
         "--version",

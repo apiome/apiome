@@ -7,7 +7,7 @@ tags: [mcp, publish]
 
 Apiome serves the MCP servers your tenant has imported in the **official MCP Registry API v0.1**
 shape. A host, gateway or registry client that already discovers servers from a registry can read
-your catalog with no Apiome-specific code.
+your API Library with no Apiome-specific code.
 
 ## Point a host or gateway at it
 
@@ -84,7 +84,7 @@ Each entry is a `server.json` document (`server`) plus registry metadata (`_meta
 | `lintGate` | The latest stored lint gate `verdict` (`pass`, `fail` or `not_evaluated`) and `evaluatedAt` |
 | `ownerTeam` | The owning team's `slug`, `name` and `status` (confirmed or suggested), or `null` |
 | `sources` | `linked` when any source is linked, `none` when none is |
-| `visibility`, `published`, `manifestDigest` | Catalog visibility, published flag and manifest digest |
+| `visibility`, `published`, `manifestDigest` | API Library visibility, published flag and manifest digest |
 
 ## Paging and keeping in sync
 

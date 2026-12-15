@@ -46,7 +46,7 @@ jest.mock('@lib/auth/session-client', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   useSearchParams: () => searchParams,
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
 }));
 
 jest.mock('@/app/components/providers/DialogProvider', () => ({
@@ -90,7 +90,7 @@ jest.mock('@/app/ade/dashboard/primitives/PrimitiveImportDialog', () => ({
   default: () => <div data-testid="primitive-import-dialog">types import</div>,
 }));
 
-import CatalogClient from '../src/app/ade/dashboard/catalog/CatalogClient';
+import CatalogClient from '../src/app/ade/dashboard/api-library/CatalogClient';
 import { CATALOG_VIEW_PREFS_STORAGE_KEY } from '../src/app/utils/catalog-view-preferences';
 
 // These suites cover the screen as an Owner; what each role is offered is
@@ -263,19 +263,19 @@ beforeEach(() => {
 describe('the page', () => {
   it('draws the header, the breadcrumb and the description with its ghost link', async () => {
     await renderCatalog();
-    expect(await screen.findByRole('heading', { name: 'Catalog', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'API Library', level: 1 })).toBeInTheDocument();
     const trail = screen.getByRole('navigation', { name: /breadcrumb/i });
     expect(trail).toHaveTextContent('Home');
     expect(trail).toHaveTextContent('Bring in');
     expect(
       screen.getByText(/Non-OpenAPI specs, stored as-is and converted only when you’re ready\./)
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'How the catalog works' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How the API Library works' })).toBeInTheDocument();
   });
 
   it('folds the stat strip into one facts line, every figure present', async () => {
     await renderCatalog();
-    const facts = await screen.findByRole('list', { name: 'Catalog summary' });
+    const facts = await screen.findByRole('list', { name: 'API Library summary' });
     await waitFor(() => expect(facts).toHaveTextContent('3 items'));
     // Three live items, three formats, the mean of 91 and 74, one conversion, one disabled.
     expect(facts).toHaveTextContent('3 formats');
@@ -299,14 +299,14 @@ describe('the page', () => {
   it('shows the explainer once, as a note, and keeps it reachable after Got it', async () => {
     await renderCatalog();
     const note = await screen.findByRole('note');
-    expect(note.textContent).toContain('Catalog items are non-publishable.');
+    expect(note.textContent).toContain('Library items are non-publishable.');
     fireEvent.click(within(note).getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(window.localStorage.getItem('hive.seen.catalog-explainer')).toBe('1');
 
     // The header link still opens the same explanation.
-    fireEvent.click(screen.getByRole('button', { name: 'How the catalog works' }));
-    const dialog = await screen.findByRole('dialog', { name: 'How the catalog works' });
+    fireEvent.click(screen.getByRole('button', { name: 'How the API Library works' }));
+    const dialog = await screen.findByRole('dialog', { name: 'How the API Library works' });
     expect(within(dialog).getByText('They are not publishable until converted')).toBeInTheDocument();
   });
 
@@ -314,7 +314,7 @@ describe('the page', () => {
     await renderCatalog();
     const note = await screen.findByRole('note');
     fireEvent.click(within(note).getByRole('button', { name: 'Learn more' }));
-    const dialog = await screen.findByRole('dialog', { name: 'How the catalog works' });
+    const dialog = await screen.findByRole('dialog', { name: 'How the API Library works' });
     expect(within(dialog).getByText('Supported import formats')).toBeInTheDocument();
     // The adapter the registry says cannot run here is not counted as importable.
     await waitFor(() =>
@@ -333,12 +333,12 @@ describe('the page', () => {
 
   it('reads "0 items" with no stats toggle on an empty catalog, so the empty state leads', async () => {
     await renderCatalog([]);
-    expect(await screen.findByText('Your catalog is empty')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Catalog summary' })).toHaveTextContent('0 items');
+    expect(await screen.findByText('Your API Library is empty')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'API Library summary' })).toHaveTextContent('0 items');
     expect(screen.queryByRole('button', { name: 'Show stats' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('catalog-stats-row')).not.toBeInTheDocument();
     // The empty state is drawn inside the list's one card.
-    expect(within(screen.getByTestId('catalog-cards')).getByText('Your catalog is empty')).toBeInTheDocument();
+    expect(within(screen.getByTestId('catalog-cards')).getByText('Your API Library is empty')).toBeInTheDocument();
   });
 
   it('puts the filters, the view switch, the chips and the list in one card', async () => {
@@ -447,7 +447,7 @@ describe('the card', () => {
     expect(card).not.toHaveAttribute('role');
     expect(card).not.toHaveAttribute('tabindex');
     const link = within(card).getByRole('link', { name: 'Ledger Graph' });
-    expect(link).toHaveAttribute('href', `/ade/dashboard/catalog/${LEDGER.id}`);
+    expect(link).toHaveAttribute('href', `/ade/dashboard/api-library/${LEDGER.id}`);
   });
 
   it('prints the identity, the provenance, the orbs and the revision count', async () => {
@@ -508,7 +508,7 @@ describe('narrowing', () => {
   it('names what the search box matches and keeps the / hint (MFI-27.2)', async () => {
     await renderCatalog();
     await screen.findByText('Ledger Graph');
-    const search = screen.getByLabelText('Filter catalog');
+    const search = screen.getByLabelText('Filter API Library');
     expect(search).toHaveAttribute('placeholder', 'Search name, slug, format, protocol…  ( / )');
   });
 
@@ -527,7 +527,7 @@ describe('narrowing', () => {
     expect(chip).toBeDisabled();
     expect(chip).toHaveAttribute('title', 'Turn on Show deleted to use this view');
 
-    fireEvent.click(screen.getByLabelText('Show soft-deleted catalog items in the list'));
+    fireEvent.click(screen.getByLabelText('Show soft-deleted library items in the list'));
     await screen.findByText('Legacy Graph');
     expect(screen.getByTestId('catalog-facet-deleted')).not.toBeDisabled();
   });
@@ -552,7 +552,7 @@ describe('narrowing', () => {
 
     // Narrow to nothing, then clear.
     fireEvent.click(screen.getByTestId('catalog-facet-active'));
-    const empty = await screen.findByText('No catalog items match your filters or search');
+    const empty = await screen.findByText('No library items match your filters or search');
     expect(empty).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('catalog-clear-filters'));
     await waitFor(() => expect(screen.getAllByTestId('catalog-card')).toHaveLength(3));
@@ -579,7 +579,7 @@ describe('narrowing', () => {
       .find((url) => url.startsWith('/api/catalog'));
     expect(catalogCall).toContain('identityGroupId=idg_7c21e9aa');
     fireEvent.click(chip);
-    expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/catalog');
+    expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/api-library');
   });
 });
 
@@ -624,7 +624,7 @@ describe('the three writes', () => {
     await waitFor(() => expect(mockDeleteProject).toHaveBeenCalledWith(LEDGER.id));
     expect(mockConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Delete catalog item "Ledger Graph"?',
+        title: 'Delete library item "Ledger Graph"?',
         typeToConfirm: undefined,
       })
     );
@@ -645,7 +645,7 @@ describe('the three writes', () => {
 
   it('undeletes from the deleted card’s own footer', async () => {
     await renderCatalog();
-    fireEvent.click(screen.getByLabelText('Show soft-deleted catalog items in the list'));
+    fireEvent.click(screen.getByLabelText('Show soft-deleted library items in the list'));
     await screen.findByText('Legacy Graph');
     const recovery = screen.getByTestId('catalog-card-recovery');
     fireEvent.click(within(recovery).getByRole('button', { name: 'Undelete' }));
@@ -720,7 +720,7 @@ describe('states', () => {
     render(<CatalogClient />);
     const region = await screen.findByTestId('catalog-cards-loading');
     expect(region).toHaveAttribute('role', 'status');
-    expect(region).toHaveTextContent('Loading catalog…');
+    expect(region).toHaveTextContent('Loading API Library…');
     expect(within(region).getAllByTestId('catalog-card-skeleton')).toHaveLength(3);
     // The toolbar is already in place above them, so nothing moves when the cards land.
     expect(screen.getByTestId('catalog-toolbar')).toBeInTheDocument();
@@ -740,8 +740,8 @@ describe('states', () => {
   it('says a failed read failed, instead of showing an empty catalog', async () => {
     await renderCatalog(ALL_ROWS, { fail: true });
     const error = await screen.findByTestId('catalog-cards-error');
-    expect(error).toHaveTextContent("Couldn't load the catalog");
-    expect(screen.queryByText('Your catalog is empty')).not.toBeInTheDocument();
+    expect(error).toHaveTextContent("Couldn't load the API Library");
+    expect(screen.queryByText('Your API Library is empty')).not.toBeInTheDocument();
     // RC6-H3 (#6210): the retry reads again and the cards come back.
     mockCatalog(ALL_ROWS);
     fireEvent.click(within(error).getByRole('button', { name: /try again/i }));
@@ -759,7 +759,7 @@ describe('states', () => {
 
   it('explains what the catalog is when it is empty, and points OpenAPI at Projects', async () => {
     await renderCatalog([]);
-    const empty = await screen.findByText('Your catalog is empty');
+    const empty = await screen.findByText('Your API Library is empty');
     expect(empty.parentElement?.textContent).toContain('OpenAPI-worthy non-OpenAPI imports');
     // Two links say the same thing on an empty catalog — the always-on note and the empty
     // state — and both have to point at Projects.
@@ -782,11 +782,11 @@ describe('bulk actions (MFI-28.5)', () => {
 
     fireEvent.click(within(cards[0]).getByRole('checkbox', { name: /^Select / }));
     const bar = await screen.findByTestId('catalog-cards-bulk-bar');
-    expect(bar).toHaveTextContent('1 catalog item selected');
+    expect(bar).toHaveTextContent('1 library item selected');
     expect(cards[0]).toHaveAttribute('data-selected', 'true');
 
     fireEvent.click(screen.getByRole('checkbox', { name: /^Select all \d+/ }));
-    expect(bar).toHaveTextContent(`${cards.length} catalog items selected`);
+    expect(bar).toHaveTextContent(`${cards.length} library items selected`);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Clear selection' }));
     expect(screen.queryByTestId('catalog-cards-bulk-bar')).not.toBeInTheDocument();
   });
@@ -796,7 +796,7 @@ describe('bulk actions (MFI-28.5)', () => {
     const card = (await screen.findAllByTestId('catalog-card'))[0];
     fireEvent.click(within(card).getByRole('checkbox', { name: /^Select / }));
     await showTable();
-    expect(screen.getByText('1 catalog item selected')).toBeInTheDocument();
+    expect(screen.getByText('1 library item selected')).toBeInTheDocument();
   });
 
   it('exposes bulk delete and bulk convert for the selected cards', async () => {
@@ -818,13 +818,13 @@ describe('bulk actions (MFI-28.5)', () => {
     fireEvent.click(boxes[2]);
     fireEvent.click(await screen.findByTestId('catalog-bulk-convert'));
     const dialog = await screen.findByTestId('catalog-bulk-convert-dialog');
-    expect(dialog).toHaveTextContent('Convert 2 catalog items to OpenAPI');
+    expect(dialog).toHaveTextContent('Convert 2 library items to OpenAPI');
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('offers no Convert for a selection of deleted items only', async () => {
     await renderCatalog();
-    fireEvent.click(screen.getByLabelText('Show soft-deleted catalog items in the list'));
+    fireEvent.click(screen.getByLabelText('Show soft-deleted library items in the list'));
     const deletedCard = (await screen.findAllByTestId('catalog-card')).find(
       (card) => card.getAttribute('data-catalog-id') === RETIRED.id
     ) as HTMLElement;
@@ -845,7 +845,7 @@ describe('bulk actions (MFI-28.5)', () => {
     fireEvent.click(await screen.findByTestId('catalog-bulk-delete'));
     await waitFor(() => expect(mockAlert).toHaveBeenCalledTimes(1));
     const options = mockAlert.mock.calls[0][0] as { title: string; message: React.ReactElement };
-    expect(options.title).toBe('1 catalog item could not be deleted');
+    expect(options.title).toBe('1 library item could not be deleted');
     render(options.message);
     const list = screen.getByTestId('catalog-bulk-failures');
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
@@ -1086,8 +1086,8 @@ describe('the browser fixtures', () => {
 
     // "How the catalog works" open over the page. Radix portals the dialog (and its scrim)
     // out of `.page`, so the portal is written after the page, as the browser would stack it.
-    fireEvent.click(screen.getByRole('button', { name: 'How the catalog works' }));
-    const about = await screen.findByRole('dialog', { name: 'How the catalog works' });
+    fireEvent.click(screen.getByRole('button', { name: 'How the API Library works' }));
+    const about = await screen.findByRole('dialog', { name: 'How the API Library works' });
     await waitFor(() =>
       expect(within(about).getByTestId('catalog-about-counts')).toHaveTextContent(/unavailable/)
     );
@@ -1100,7 +1100,7 @@ describe('the browser fixtures', () => {
     fireEvent.click(within(screen.getByRole('note')).getByRole('button', { name: 'Got it' }));
 
     // The deleted card's amber treatment and its two recovery verbs.
-    fireEvent.click(screen.getByLabelText('Show soft-deleted catalog items in the list'));
+    fireEvent.click(screen.getByLabelText('Show soft-deleted library items in the list'));
     await screen.findByText('Legacy Graph');
     write('deleted', page().outerHTML);
 
@@ -1174,7 +1174,7 @@ describe('the browser fixtures', () => {
       counts: { safe: 2, dangerous: 0, breaking: 1 },
       trigger: 'sweep',
       detectedAt: '2026-10-28T06:00:00Z',
-      link: `/ade/dashboard/catalog/${ORDERS.id}?tab=versions&drift=d1f7e000-0000-4000-8000-000000000001`,
+      link: `/ade/dashboard/api-library/${ORDERS.id}?tab=versions&drift=d1f7e000-0000-4000-8000-000000000001`,
     };
     await renderCatalog([LEDGER, { ...ORDERS, drift }, EVENTS]);
     await screen.findByText('Orders RPC');
@@ -1208,7 +1208,7 @@ describe('the browser fixtures', () => {
 
   it('writes the empty state', async () => {
     await renderCatalog([]);
-    await screen.findByText('Your catalog is empty');
+    await screen.findByText('Your API Library is empty');
     write('empty', page().outerHTML);
   });
 });

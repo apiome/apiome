@@ -123,19 +123,19 @@ def direction_label(row: dict[str, Any]) -> str:
 
 
 def routing_label(row: dict[str, Any]) -> str:
-    """Render where an import of this format lands: a publishable Project or a catalog item.
+    """Render where an import of this format lands: a publishable Project or a library item.
 
     Args:
         row: A matrix row.
 
     Returns:
-        ``Project``, ``Catalog``, or an empty cell for an export-only destination, which is never
+        ``Project``, ``API Library``, or an empty cell for an export-only destination, which is never
         imported and so is routed nowhere.
     """
     support = row.get("import_support")
     if not isinstance(support, dict) or not support.get("supported"):
         return ""
-    return "Project" if support.get("publishable") else "Catalog"
+    return "Project" if support.get("publishable") else "API Library"
 
 
 def runtime_label(row: dict[str, Any]) -> str:
@@ -242,7 +242,7 @@ def summary_lines(payload: dict[str, Any]) -> list[str]:
         f"{count('exportable')} exportable, "
         f"{count('round_trip')} round-trip.",
         f"{count('live_discovery')} with live discovery; "
-        f"{count('publishable')} publishable as a Project — the rest import as catalog items.",
+        f"{count('publishable')} publishable as a Project — the rest import as library items.",
     ]
     if "stable" in counts or "beta" in counts:
         lines.append(

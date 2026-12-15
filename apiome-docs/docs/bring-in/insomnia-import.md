@@ -1,6 +1,6 @@
 ---
 title: "Import an Insomnia collection"
-description: "Catalog an Insomnia v4 or v5 export and its environments as one REST API."
+description: "Import an Insomnia v4 or v5 export and its environments as one REST API."
 sidebar_position: 37
 tags: [import, insomnia, collection, requests, environment]
 ---
@@ -15,8 +15,8 @@ Insomnia collection is a **beta** format: it works, but its round-trip fidelity 
 
 **Insomnia** is a desktop API client. The **Insomnia collection** importer (`insomnia`) reads an
 Insomnia export, together with the environments its variables come from, into the
-[Catalog](./catalog.mdx) as one **REST** API. You can then search, version, diff and convert it like
-any other catalog item.
+[API Library](./api-library.mdx) as one **REST** API. You can then search, version, diff and convert it like
+any other library item.
 
 An export lists the requests you saved. It is not a specification, so Apiome **infers** the API from
 those requests: path templates, parameters and body schemas. It uses the same engine as the
@@ -28,10 +28,10 @@ those requests: path templates, parameters and body schemas. It uses the same en
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| A **v5** export (`.yaml`, Insomnia 10 and later) | One catalog item, named after the collection |
-| A **v4** export (`.json`, *Insomnia v4* export format) | One catalog item, named after the workspace |
-| A design document (`spec.insomnia.rest/5.0`) | One catalog item from its requests. Its API spec is not read here — import the spec as OpenAPI |
-| An export plus one or more environment exports, in one archive (`.zip`, `.tar.gz`) | One catalog item. The environments supply the values of the collection's variables |
+| A **v5** export (`.yaml`, Insomnia 10 and later) | One library item, named after the collection |
+| A **v4** export (`.json`, *Insomnia v4* export format) | One library item, named after the workspace |
+| A design document (`spec.insomnia.rest/5.0`) | One library item from its requests. Its API spec is not read here — import the spec as OpenAPI |
+| An export plus one or more environment exports, in one archive (`.zip`, `.tar.gz`) | One library item. The environments supply the values of the collection's variables |
 
 To export from Insomnia, open the collection, select its name at the top of the sidebar and choose
 **Export**. Pick **Insomnia v5** (YAML) or **Insomnia v4** (JSON); both import the same way.
@@ -46,14 +46,14 @@ Import the file or the archive like any other specification: in the
 [import wizard](./import-wizard.mdx), with `apiome import`, or through the REST API (see
 [Import a specification](./import-a-spec.md)). Apiome picks **Insomnia collection** (`insomnia`).
 
-- **In the app:** in **Import to catalog**, choose the **Insomnia collection** card, or upload the
+- **In the app:** in **Import to API Library**, choose the **Insomnia collection** card, or upload the
   file on **File Upload** and let Apiome detect it.
 - **From the CLI:** `apiome import insomnia ./collection.yaml` (or the `.json` v4 export, or an
   archive that holds the export and its environments). Add `--dry-run` to preview without saving.
 
 ## What each part becomes
 
-| Insomnia | In the catalog item |
+| Insomnia | In the library item |
 | --- | --- |
 | A request | An **operation**, keyed by its method and path (`GET /v1/users/{userId}`). Requests to the same method and path become one operation |
 | A folder | An **operation group**: each operation is tagged with its folder path, such as `Users / Admin`. A v4 export stores folders as a flat list linked by `parentId`; Apiome rebuilds the tree |
@@ -80,7 +80,7 @@ them:
 
 - **Auth is read as a scheme only.** Token, password, client-secret, access-token and API-key value
   fields are never read.
-- **Every other value is scrubbed** before it reaches the catalog item: URLs, query and header values,
+- **Every other value is scrubbed** before it reaches the library item: URLs, query and header values,
   bodies and environment values. A header, parameter or form field whose name says it holds a secret
   (`Authorization`, `X-Api-Key`, `password` …) is redacted whatever its value looks like.
 - **Secret variables are listed by name only.** A variable whose name says it holds a credential
@@ -108,7 +108,7 @@ Apiome records these in the import's coverage ledger instead of guessing:
 
 ## Exporting back to Insomnia
 
-Any HTTP catalog item or version exports as an Insomnia v4 export: pick the **Insomnia** card in the
+Any HTTP library item or version exports as an Insomnia v4 export: pick the **Insomnia** card in the
 export dialog, or run `apiome export insomnia`. A collection imported from Insomnia exports back to
 the same requests, folders, auth schemes and base URL; scripts, tests and environments other than
 the base one are not written back. See [Export to an API

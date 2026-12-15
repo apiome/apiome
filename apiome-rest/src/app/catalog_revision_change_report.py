@@ -218,7 +218,7 @@ def _generate(
     candidate = _revision_row(tenant_id, project_id, revision_version_id)
     baseline = _revision_row(tenant_id, project_id, parent_version_id)
     if candidate is None or baseline is None:
-        raise LookupError("revision not found in the catalog item")
+        raise LookupError("revision not found in the library item")
 
     baseline_api = _canonical_for_catalog_revision(project_id, baseline)
     candidate_api = _canonical_for_catalog_revision(project_id, candidate)

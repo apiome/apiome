@@ -54,7 +54,7 @@ class IstioImportSource(ImportSource, register=True):
         "DestinationRule resources they name, as one manifest, a multi-document stream or "
         "a GitOps directory — and infer canonical operations from each rule's uri, method, "
         "header and query matches, destinations, subsets and traffic policy. There are no "
-        "request/response schemas, so the import lands in the catalog as non-publishable "
+        "request/response schemas, so the import lands in the API Library as non-publishable "
         "and every operation is labelled inferred; supply schemas and convert to promote."
     )
     icon = "route"

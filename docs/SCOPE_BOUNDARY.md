@@ -25,7 +25,7 @@ convert or export those formats.
 Removal follows one pattern, decided on 2026-12-13: remove, not hide.
 
 - The adapters, emitters, tests and corpus examples are deleted.
-- An item already in the catalog stays listed, read-only, and its original source can still be
+- An item already in the API Library stays listed, read-only, and its original source can still be
   downloaded. Its detail reports `formatSupported: false`.
 - An import or an export of the format fails with the `FORMAT_REMOVED` error (HTTP 422), which
   names the format.

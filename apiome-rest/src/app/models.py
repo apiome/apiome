@@ -207,7 +207,7 @@ class WorkspaceSummaryPath(BaseModel):
 
     Operations are complete rather than capped: ``apiome.path_operation`` is unique on
     ``(version_path_id, operation)``, so their number is bounded by the HTTP method vocabulary
-    rather than by the catalog.
+    rather than by the API Library.
     """
     id: str
     pathname: str
@@ -610,7 +610,7 @@ class ConsumptionIndex(BaseModel):
 
 
 class ScopedCatalogPage(BaseModel):
-    """One bounded slice of a version's catalog (DUW-1.2).
+    """One bounded slice of a version's API Library (DUW-1.2).
 
     Shared by the scoped class and path reads, because a client pages both the same way and a
     second identically-shaped model would only invite the two to drift apart. ``items`` stays
@@ -1368,11 +1368,11 @@ class SpecImportProjectTarget(BaseModel):
     project_id: Optional[str] = Field(
         default=None,
         description=(
-            "Existing catalog project to append this revision to (BLK-1.1). When set, the "
+            "Existing API Library project to append this revision to (BLK-1.1). When set, the "
             "import creates a new version on that project — labelled by 'version.version_id' "
             "— instead of creating a project, and 'name'/'slug' may be omitted. The project "
             "must belong to the acting tenant (a foreign id is reported as 404) and must be "
-            "publishable: a non-publishable catalog item is refused with the "
+            "publishable: a non-publishable library item is refused with the "
             "TARGET_NOT_PUBLISHABLE taxonomy code, which names the convert-to-OpenAPI flow. "
             "A 'version.version_id' that already exists on it is refused with "
             "TARGET_VERSION_EXISTS before any write happens."
@@ -1405,7 +1405,7 @@ class SpecImportProjectTarget(BaseModel):
 
 
 class SpecImportVersionTarget(BaseModel):
-    """Target catalog revision for an import job."""
+    """Target list revision for an import job."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1418,7 +1418,7 @@ class SpecImportGitSource(BaseModel):
 
     Echoed verbatim from the ``/import/git/fileset`` response by the client that
     started the job, and recorded on the created revision's ``format_metadata`` so
-    the catalog can answer "which repo, which commit?" — and so a later
+    the API Library can answer "which repo, which commit?" — and so a later
     re-import-on-change comparison has an immutable commit to diff from.
     """
 
@@ -1456,7 +1456,7 @@ class SpecImportOptions(BaseModel):
     skip_duplicate_versions: bool = Field(
         False,
         description=(
-            "When true, if the target catalog version line already exists in the project, "
+            "When true, if the target list version line already exists in the project, "
             "complete successfully without re-importing (idempotent no-op)."
         ),
     )
@@ -1464,7 +1464,7 @@ class SpecImportOptions(BaseModel):
         None,
         description=(
             "How the source document reached the importer — file upload, a fetched URL, or "
-            "pasted text (MFI-26.2). Recorded verbatim on the catalog revision's format metadata "
+            "pasted text (MFI-26.2). Recorded verbatim on the API Library revision's format metadata "
             "as 'inputKind' so the source-material badge reflects the intake method; defaults to "
             "'file' when omitted."
         ),
@@ -1474,10 +1474,10 @@ class SpecImportOptions(BaseModel):
         description=(
             "Explicit destination for a JSON Schema import when the MFI-26.7 prompt asked the "
             "user (MFI-26.8): 'catalog' (the default) stores a non-publishable, schemas-only "
-            "catalog item kept verbatim for later conversion, while 'types'/'project' import the "
+            "library item kept verbatim for later conversion, while 'types'/'project' import the "
             "schema as a **current** type/schema into the type registry. Consulted only for JSON "
             "Schema sources — OpenAPI/Swagger/Arazzo always create publishable Projects and every "
-            "other format always routes to the catalog, regardless of this value."
+            "other format always routes to the API Library, regardless of this value."
         ),
     )
     archive_root: Optional[str] = Field(
@@ -1499,7 +1499,7 @@ class SpecImportOptions(BaseModel):
             "finding instead. Honored only by sources whose descriptor reports "
             "`supports_remote_refs` (AsyncAPI, JSON Schema). For an Arazzo workflow it also "
             "lets an absolute `sourceDescriptions[].url` that neither the fileset nor the "
-            "catalog holds be fetched the same way (COA-1.2); either way every unresolved "
+            "API Library holds be fetched the same way (COA-1.2); either way every unresolved "
             "source is listed in the job summary's `arazzo_sources` block."
         ),
     )
@@ -1516,7 +1516,7 @@ class SpecImportOptions(BaseModel):
         None,
         description=(
             "HAR imports only (MFI-32.2): the host(s) to import from a capture that called several "
-            "(`api.example.com`, or `host:port`). Each host is normally its own catalog item, so "
+            "(`api.example.com`, or `host:port`). Each host is normally its own library item, so "
             "import the same capture once per host. Omitted, the host with the most API calls is "
             "imported; a host the capture has no API calls to is refused with the list of hosts it has."
         ),
@@ -1924,7 +1924,7 @@ class SpecImportStoredSpec(BaseModel):
 class RepositoryRefreshProvenance(BaseModel):
     """Provenance for a version created by a repository auto-refresh (RAR-4.2, #3528).
 
-    A refresh re-imports a changed file and creates a NEW catalog version. That
+    A refresh re-imports a changed file and creates a NEW API Library version. That
     version must be traceable back to the prior version it supersedes
     (``parent_version_id``) and to the exact source commit that triggered the
     refresh (``source_commit_sha`` + ``source_committed_at``). The RAR-3.2 sweep
@@ -1976,8 +1976,8 @@ class SpecImportStartMetadata(BaseModel):
     existing_project_id: Optional[str] = Field(
         None,
         description=(
-            "When set, skip project creation and attach the job to this catalog project id. "
-            "Internal seam used by the catalog convert flow and repository auto-refresh, and "
+            "When set, skip project creation and attach the job to this API Library project id. "
+            "Internal seam used by the API Library convert flow and repository auto-refresh, and "
             "the field a caller's 'project.project_id' is normalized onto at schedule time "
             "(BLK-1.1); external callers should set 'project.project_id' instead, which is "
             "the shape the tenant/publishable/version-collision checks run against."
@@ -2615,12 +2615,12 @@ class ProjectSchema(BaseModel):
 
 
 class CatalogConversionRef(BaseModel):
-    """The latest catalog → OpenAPI conversion of a catalog item (MFI-23.11), or absent when it has
+    """The latest API Library → OpenAPI conversion of a library item (MFI-23.11), or absent when it has
     never been converted.
 
-    Projected from the ``apiome.conversion_provenance`` ledger (MFI-22.5): once a catalog item has been
+    Projected from the ``apiome.conversion_provenance`` ledger (MFI-22.5): once a library item has been
     converted it carries a back-link to the publishable **Project** the convert job produced, so the
-    Catalog card/detail can show **"Converted → {project}"**. ``reconverted`` is ``True`` when the
+    API Library card/detail can show **"Converted → {project}"**. ``reconverted`` is ``True`` when the
     latest conversion superseded a prior one (the source changed and was re-converted, appending a new
     version rather than minting a duplicate Project). ``projectName`` / ``projectSlug`` come from the
     target Project row (``None`` if it was since deleted, which ``projectDeleted`` flags), so the UI can
@@ -2660,7 +2660,7 @@ class CatalogConversionRef(BaseModel):
     provenance_id: Optional[str] = Field(
         None,
         serialization_alias="provenanceId",
-        description="Id of the latest conversion_provenance row, so catalog surfaces can link to "
+        description="Id of the latest conversion_provenance row, so API Library surfaces can link to "
         "its evidence history (CPDO-3.3).",
     )
     manifest_hash: Optional[str] = Field(
@@ -2737,7 +2737,7 @@ class UnlinkArtifactsRequest(BaseModel):
 
 
 class CatalogDriftBadge(BaseModel):
-    """An item's newest undismissed drift (MFI-31.3), as the catalog card badge and the item banner show it."""
+    """An item's newest undismissed drift (MFI-31.3), as the API Library card badge and the item banner show it."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -2753,15 +2753,15 @@ class CatalogDriftBadge(BaseModel):
 
 
 class CatalogItemSchema(BaseModel):
-    """A catalog item (MFI-23.1): an OpenAPI-worthy non-OpenAPI import that is *not* a publishable
+    """A library item (MFI-23.1): an OpenAPI-worthy non-OpenAPI import that is *not* a publishable
     Project.
 
-    A catalog item is a projection over the same ``projects`` + ``versions`` tables a Project uses —
-    it is simply the ``publishable = false`` slice — so the Catalog screen can clone the Projects
+    A library item is a projection over the same ``projects`` + ``versions`` tables a Project uses —
+    it is simply the ``publishable = false`` slice — so the API Library screen can clone the Projects
     dashboard. Alongside the project-compatible fields (id/name/slug/description/timestamps/creator/
     qualityScore/qualityGrade) it carries the format/protocol/provenance the import recorded onto its
     latest revision (MFI-7.1/7.2): ``sourceFormat``, ``protocol``, ``formatMetadata``, and
-    ``toolVersions``. ``publishable`` is always ``False`` for a catalog item, by construction.
+    ``toolVersions``. ``publishable`` is always ``False`` for a library item, by construction.
     """
 
     id: str
@@ -2872,7 +2872,7 @@ class CatalogCategoriesResponse(BaseModel):
 
 
 class CatalogFacetBucket(BaseModel):
-    """One value of one catalog facet, with how many items it would show (MFI-6.3)."""
+    """One value of one API Library facet, with how many items it would show (MFI-6.3)."""
 
     value: str = Field(description="The value to filter by ('uncategorized' = items with none).")
     label: str = Field(description="Display label.")
@@ -2881,7 +2881,7 @@ class CatalogFacetBucket(BaseModel):
 
 
 class CatalogFacets(BaseModel):
-    """The five catalog browse facets (MFI-6.3; convention MFI-19.6)."""
+    """The five API Library browse facets (MFI-6.3; convention MFI-19.6)."""
 
     protocols: List[CatalogFacetBucket] = Field(default_factory=list, description="Paradigm.")
     formats: List[CatalogFacetBucket] = Field(default_factory=list, description="Source format.")
@@ -2893,10 +2893,10 @@ class CatalogFacets(BaseModel):
 
 
 class CatalogFacetsResponse(BaseModel):
-    """``GET /v1/catalog/{tenant}/facets`` (MFI-6.3): facet counts for the catalog browse."""
+    """``GET /v1/catalog/{tenant}/facets`` (MFI-6.3): facet counts for the API Library browse."""
 
-    total: int = Field(description="Catalog items before any facet is applied.")
-    matched: int = Field(description="Catalog items the selected facets keep.")
+    total: int = Field(description="Library items before any facet is applied.")
+    matched: int = Field(description="Library items the selected facets keep.")
     facets: CatalogFacets
 
 
@@ -2927,16 +2927,16 @@ class ModelSearchHit(BaseModel):
         "Project's operations and schemas)."
     )
     rank: float = Field(description="Full-text relevance; results are ordered by it.")
-    project_id: str = Field(description="The catalog item or Project the element belongs to.")
+    project_id: str = Field(description="The library item or Project the element belongs to.")
     project_slug: Optional[str] = None
     project_name: Optional[str] = None
-    publishable: bool = Field(description="True for a Project, false for a catalog item.")
+    publishable: bool = Field(description="True for a Project, false for a library item.")
     version_record_id: str = Field(description="The revision searched (versions.id).")
     version_label: Optional[str] = Field(None, description="The revision's version label (1.0.0).")
 
 
 class ModelSearchFacets(BaseModel):
-    """The four cross-protocol search facets (MFI-6.2). Counts follow the catalog facet rule."""
+    """The four cross-protocol search facets (MFI-6.2). Counts follow the API Library facet rule."""
 
     kinds: List[CatalogFacetBucket] = Field(default_factory=list, description="operation / type / message.")
     protocols: List[CatalogFacetBucket] = Field(default_factory=list, description="Paradigm.")
@@ -2962,7 +2962,7 @@ class ModelSearchResponse(BaseModel):
 
 
 class CatalogNormalizedSummary(BaseModel):
-    """Normalized-content summary for a catalog item (MFI-23.9): how many services, operations,
+    """Normalized-content summary for a library item (MFI-23.9): how many services, operations,
     types and event channels the imported source normalized to.
 
     Each count is Optional — ``None`` means the import has not (yet) recorded that figure onto the
@@ -2980,10 +2980,10 @@ class CatalogNormalizedSummary(BaseModel):
 
 
 class CatalogConnectorSource(BaseModel):
-    """Where a connector-synced catalog revision came from (CDG-1.1, #5952).
+    """Where a connector-synced API Library revision came from (CDG-1.1, #5952).
 
     The connector that synced it, the remote API's id and name at the provider, and the remote
-    revision imported. Shown on the catalog Provenance tab.
+    revision imported. Shown on the API Library Provenance tab.
     """
 
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
@@ -2997,7 +2997,7 @@ class CatalogConnectorSource(BaseModel):
 
 
 class CatalogSourceDescriptor(BaseModel):
-    """The source-material descriptor for a catalog item (MFI-23.9): where the import came from.
+    """The source-material descriptor for a library item (MFI-23.9): where the import came from.
 
     Mirrors the UI's ``resolveCatalogSource`` — an input kind (file/url/paste/discovery/connector), a display
     label, an optional source URL, and whether a raw source is retrievable. ``downloadable`` is the
@@ -3022,7 +3022,7 @@ class CatalogSourceDescriptor(BaseModel):
     connector: Optional[CatalogConnectorSource] = Field(
         None,
         description=(
-            "Set when the revision was synced by a catalog connector (kind `connector`): the "
+            "Set when the revision was synced by an API Library connector (kind `connector`): the "
             "connector, the remote API and the remote revision (CDG-1.1)."
         ),
     )
@@ -3081,7 +3081,7 @@ class CatalogParsedEntity(BaseModel):
 
 
 class CatalogProvenanceSummary(BaseModel):
-    """How many of a catalog item's constructs fall in each FMT-8.6 provenance class.
+    """How many of a library item's constructs fall in each FMT-8.6 provenance class.
 
     Counts services, operations, parameters, messages, named types and channels of the item's
     canonical model (:func:`app.inference_provenance.summarize_provenance`). All zero when no
@@ -3120,7 +3120,7 @@ class CatalogParsedGroup(BaseModel):
 
 
 class CatalogItemDetailSchema(CatalogItemSchema):
-    """A catalog item with the MFI-23.9 detail enrichments layered onto the MFI-23.2 list shape.
+    """A library item with the MFI-23.9 detail enrichments layered onto the MFI-23.2 list shape.
 
     Returned by ``GET /v1/catalog/{tenant_slug}/{item_id}``: the same envelope as
     :class:`CatalogItemSchema` plus a normalized-content ``summary``, a ``source`` material
@@ -3161,7 +3161,7 @@ class CatalogItemDetailSchema(CatalogItemSchema):
 
 
 class ConversionDefaultsRequest(BaseModel):
-    """User-supplied defaults that close cheap gaps *before* a catalog → OpenAPI conversion commits
+    """User-supplied defaults that close cheap gaps *before* an API Library → OpenAPI conversion commits
     (MFI-22.6).
 
     All optional; each is applied to the emitted document only where the source model left the
@@ -3341,7 +3341,7 @@ class CatalogProjectionRequest(BaseModel):
 
 
 class CatalogProjectionResponse(BaseModel):
-    """One bounded page of a catalog item's conversion projection manifest (CPDO-1.3).
+    """One bounded page of a library item's conversion projection manifest (CPDO-1.3).
 
     Carries the snapshot ``summary`` (hash, tool versions, tallies) alongside the ``page`` of edges
     and the nodes they reference, so a caller can render a page without a second request and can
@@ -3350,7 +3350,7 @@ class CatalogProjectionResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    item_id: str = Field(serialization_alias="itemId", description="The catalog item id.")
+    item_id: str = Field(serialization_alias="itemId", description="The library item id.")
     version_record_id: Optional[str] = Field(
         default=None,
         serialization_alias="versionRecordId",
@@ -3366,7 +3366,7 @@ class ConversionProvenanceEntry(BaseModel):
 
     Projected from the append-only ``apiome.conversion_provenance`` ledger with the V215 history
     enrichment: whether the content-addressed evidence snapshot for this conversion actually exists
-    (``snapshotAvailable``), and the display coordinates of both the source catalog item and the
+    (``snapshotAvailable``), and the display coordinates of both the source library item and the
     target Project. Empty-string ledger sentinels (``projection_manifest_hash``, ``source_hash``)
     serialize as ``null`` — "recorded before snapshots existed" — rather than leaking storage
     defaults into the wire contract.
@@ -3394,10 +3394,10 @@ class ConversionProvenanceEntry(BaseModel):
     source_project_id: Optional[str] = Field(
         None,
         serialization_alias="sourceProjectId",
-        description="Catalog item id the conversion ran from; None when the item was hard-deleted.",
+        description="Library item id the conversion ran from; None when the item was hard-deleted.",
     )
     source_project_name: Optional[str] = Field(
-        None, serialization_alias="sourceProjectName", description="Display name of the source catalog item."
+        None, serialization_alias="sourceProjectName", description="Display name of the source library item."
     )
     source_format: Optional[str] = Field(
         None, serialization_alias="sourceFormat", description="Source format key (e.g. 'graphql')."
@@ -3476,7 +3476,7 @@ class ConversionProvenanceEntry(BaseModel):
 
 
 class CatalogConversionHistoryResponse(BaseModel):
-    """``GET /v1/catalog/{tenant_slug}/{item_id}/conversions`` — a catalog item's conversion
+    """``GET /v1/catalog/{tenant_slug}/{item_id}/conversions`` — a library item's conversion
     history, newest first (CPDO-3.3).
 
     ``currentSourceHash`` is the digest of the item's *currently captured* source, so a client can
@@ -3486,7 +3486,7 @@ class CatalogConversionHistoryResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    item_id: str = Field(serialization_alias="itemId", description="The catalog item id.")
+    item_id: str = Field(serialization_alias="itemId", description="The library item id.")
     current_source_hash: Optional[str] = Field(
         None,
         serialization_alias="currentSourceHash",
@@ -3559,7 +3559,7 @@ class ConversionEvidenceResponse(BaseModel):
         serialization_alias="provenanceId", description="The conversion_provenance row served."
     )
     item_id: Optional[str] = Field(
-        None, serialization_alias="itemId", description="Catalog item id, on the catalog surface."
+        None, serialization_alias="itemId", description="Library item id, on the API Library surface."
     )
     project_id: Optional[str] = Field(
         None, serialization_alias="projectId", description="Target Project id, on the project surface."
@@ -5278,7 +5278,7 @@ class MockAuthoringOperationSpec(BaseModel):
 
 
 class VersionMockOperationsResponse(BaseModel):
-    """The mock-authoring catalogue for one version (#5529 MSC-1.3).
+    """The mock-authoring list for one version (#5529 MSC-1.3).
 
     What an author needs to configure correlation without hand-writing JSON: the version's own
     operations and their parameters, the pointers a binding can target, the fixture names templates
@@ -6938,7 +6938,7 @@ class LintRuleOut(BaseModel):
         default=None,
         description=(
             "OWASP API Security Top 10 (2023) category ids this rule cites (API1 … API10), in "
-            "catalog order; null when the rule cites none."
+            "list order; null when the rule cites none."
         ),
     )
     fixable: bool = Field(
@@ -7005,7 +7005,7 @@ class LintRuleOut(BaseModel):
 
 
 class LintRuleCatalogResponse(BaseModel):
-    """The full built-in lint-rule catalog (GOV-1.2, #4428), sorted by rule id."""
+    """The full built-in lint-rule list (GOV-1.2, #4428), sorted by rule id."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -7059,7 +7059,7 @@ class FormatLintCapabilityOut(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    format: str = Field(description="Catalog / detection format key.")
+    format: str = Field(description="API Library / detection format key.")
     mode: str = Field(
         description="native | adapted | unsupported — primary coverage classification."
     )
@@ -7117,7 +7117,7 @@ class LintEvidenceFindingOut(BaseModel):
     rule_id: Optional[str] = Field(
         default=None,
         serialization_alias="ruleId",
-        description="Stable rule identifier from the producing scanner's catalog.",
+        description="Stable rule identifier from the producing scanner's API Library.",
     )
     message: Optional[str] = Field(default=None, description="Human-readable finding text.")
     severity: Optional[str] = Field(
@@ -7291,7 +7291,7 @@ class LintEvidenceCoverageOut(BaseModel):
 
 
 class LintEvidenceResponse(BaseModel):
-    """All lint evidence for one catalog revision or MCP endpoint version (CLX-1.1, #4848)."""
+    """All lint evidence for one API Library revision or MCP endpoint version (CLX-1.1, #4848)."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -8349,7 +8349,7 @@ class VerificationPolicyEvaluateRequest(BaseModel):
         None,
         validation_alias=AliasChoices("versionId", "version_id", "versionRecordId"),
         serialization_alias="versionId",
-        description="Catalog revision UUID (versions.id).",
+        description="API Library revision UUID (versions.id).",
     )
     version_slug: Optional[str] = Field(
         None,
@@ -9471,7 +9471,7 @@ class LintWorkspaceAxisSummaryOut(BaseModel):
         serialization_alias="bySubjectType",
         description=(
             "assessedCount / notAssessedCount of this axis split by subject type "
-            "(catalog_revision, mcp_endpoint_version) — ASP-1.3: how many catalog subjects "
+            "(catalog_revision, mcp_endpoint_version) — ASP-1.3: how many API Library subjects "
             "carry an assessed security axis."
         ),
     )
@@ -10632,10 +10632,10 @@ class StyleGuideRuleOut(BaseModel):
 
 
 class StyleGuideRulesResponse(BaseModel):
-    """A guide's full built-in rule catalog view (GOV-2.2, #4434), sorted by rule id.
+    """A guide's full built-in rule list view (GOV-2.2, #4434), sorted by rule id.
 
     Merges the GOV-1.2 registry with the guide's ``style_guide_rules`` overrides so the rule
-    catalog tab renders and saves from one payload. Custom rules (GOV-1.3 rows carrying a
+    list tab renders and saves from one payload. Custom rules (GOV-1.3 rows carrying a
     ``custom_def``) are not part of this view.
     """
 
@@ -13120,19 +13120,19 @@ class TenantRepositoryFileContentResponse(BaseModel):
 
 
 class SpecCatalogFacetOption(BaseModel):
-    """One selectable value in a catalog filter, with how many specs carry it."""
+    """One selectable value in an API Library filter, with how many specs carry it."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     value: str = Field(description="The value to send back as a filter query parameter.")
     label: str = Field(description="Human-readable name for the filter dropdown.")
-    count: int = Field(ge=0, description="Specs carrying this value across the whole catalog.")
+    count: int = Field(ge=0, description="Specs carrying this value across the whole API Library.")
 
 
 class SpecCatalogFacets(BaseModel):
-    """Filter dropdown options for the discovered-specs catalog.
+    """Filter dropdown options for the discovered-specs list.
 
-    Counts are always taken over the tenant's *entire* catalog, never over the currently
+    Counts are always taken over the tenant's *entire* API Library, never over the currently
     filtered result set: a facet list that shrank as filters were applied would strand an
     operator inside whichever filter they picked first.
     """
@@ -13146,7 +13146,7 @@ class SpecCatalogFacets(BaseModel):
 
 
 class SpecCatalogRow(BaseModel):
-    """One discovered spec in the tenant-wide catalog, with its repository and project context."""
+    """One discovered spec in the tenant-wide API Library, with its repository and project context."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -13202,7 +13202,7 @@ class SpecCatalogRow(BaseModel):
 
 
 class SpecCatalogResponse(BaseModel):
-    """A server-paginated page of the tenant-wide discovered-specs catalog."""
+    """A server-paginated page of the tenant-wide discovered-specs list."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -13211,7 +13211,7 @@ class SpecCatalogResponse(BaseModel):
         default=None,
         ge=0,
         description=(
-            "Specs in the catalog before any search or filter is applied. Present only when the "
+            "Specs in the API Library before any search or filter is applied. Present only when the "
             "request set `include_total`."
         ),
     )
@@ -13845,7 +13845,7 @@ def redact_sensitive_args(value: Any) -> Any:
 
 
 class McpEndpointCreate(BaseModel):
-    """Register an external MCP server in a tenant's catalog (MCAT-3.1).
+    """Register an external MCP server in a tenant's API Library (MCAT-3.1).
 
     ``name`` and ``endpoint_url`` are required; ``transport`` defaults to
     ``streamable_http`` (the most common HTTP transport). ``slug`` is optional —
@@ -13892,7 +13892,7 @@ class McpEndpointCreate(BaseModel):
 
 
 class McpEndpointUpdate(BaseModel):
-    """Patch mutable fields on a catalog endpoint (MCAT-3.1).
+    """Patch mutable fields on an API Library endpoint (MCAT-3.1).
 
     Every field is optional; only the keys present in the request body are
     applied. ``slug`` is intentionally not patchable here — it is derived on
@@ -13958,7 +13958,7 @@ class McpEndpointUpdate(BaseModel):
 
 
 class McpEndpointOut(BaseModel):
-    """Wire representation of one catalog endpoint (snake_case keys for UI/CLI).
+    """Wire representation of one API Library endpoint (snake_case keys for UI/CLI).
 
     ``endpoint_url`` is credential-redacted: any ``user:password@`` userinfo embedded in the
     stored URL is masked to ``***`` before it leaves the service (see
@@ -14055,7 +14055,7 @@ class McpServerBranding(BaseModel):
 class McpBrowseEndpointOut(BaseModel):
     """One endpoint as it appears in the private browse view (V2-MCP-23.1 / MCAT-9.1).
 
-    A browse-oriented projection of a catalog endpoint: identity, the ``host`` it is grouped
+    A browse-oriented projection of an API Library endpoint: identity, the ``host`` it is grouped
     under, its current snapshot's capability counts (``tool_count`` / ``resource_count`` /
     ``resource_template_count`` / ``prompt_count`` and their ``capability_count`` total), its
     quality ``score`` / ``grade`` (NULL until scored), and when it was ``last_discovered_at`` —
@@ -14283,7 +14283,7 @@ class McpSearchHit(BaseModel):
     (``tool`` / ``resource`` / ``resource_template`` / ``prompt``) and the ``item_*`` fields plus
     ``description`` describe the matched item; for an endpoint hit it is ``endpoint`` and the
     ``item_*`` fields are ``None`` while ``description`` is the endpoint's own description.
-    ``endpoint_url`` is credential-redacted like every other catalog projection, and ``relevance``
+    ``endpoint_url`` is credential-redacted like every other API Library projection, and ``relevance``
     is the full-text rank the ordering used.
 
     Provenance (V2-MCP-26.4 / MCAT-12.4): ``source`` is always ``local`` — the hit is one of the
@@ -14326,9 +14326,9 @@ class McpSearchHit(BaseModel):
 
 
 class McpRegistrySearchHit(BaseModel):
-    """One MCP registry entry a federated catalog search found (V2-MCP-26.4 / MCAT-12.4).
+    """One MCP registry entry a federated API Library search found (V2-MCP-26.4 / MCAT-12.4).
 
-    Registry hits are not catalog endpoints: they come from the upstream registry's
+    Registry hits are not API Library endpoints: they come from the upstream registry's
     ``GET /v0.1/servers?search=…`` listing and have no endpoint id, snapshot or grade. ``source`` is
     always ``registry``. An entry that matches one of the caller's own endpoints (same registry
     server name, or the same remote URL) is never a registry hit — the local hit carries it instead.
@@ -14382,7 +14382,7 @@ class McpRegistrySearchHit(BaseModel):
 
 
 class McpSearchResponse(BaseModel):
-    """Response envelope for a catalog search — ranked hits plus the echoed query/scope (MCAT-9.2).
+    """Response envelope for an API Library search — ranked hits plus the echoed query/scope (MCAT-9.2).
 
     A federated search (``include_registry=true``, V2-MCP-26.4) also carries the MCP registry's
     matches: ``registry_hits`` blends after the local ``hits`` (local first), ``registry_duplicates``
@@ -14458,7 +14458,7 @@ def mcp_search_hit_from_row(row: Dict[str, Any]) -> McpSearchHit:
 
 
 class McpEndpointDeleteResponse(BaseModel):
-    """Outcome of soft-deleting a catalog endpoint (V2-MCP-17.5 / MCAT-3.5).
+    """Outcome of soft-deleting an API Library endpoint (V2-MCP-17.5 / MCAT-3.5).
 
     The endpoint row is retired with a ``deleted_at`` stamp (so it disappears
     from browse but keeps its slug reserved), while its child data is purged:
@@ -14494,7 +14494,7 @@ class McpPublishGuardOut(BaseModel):
 
 
 class McpEndpointPublishResponse(BaseModel):
-    """Result of publishing an endpoint to the public catalog, or unpublishing it (#3695).
+    """Result of publishing an endpoint to the public API Library, or unpublishing it (#3695).
 
     On publish every guard passed; ``guards`` lists their verdicts. On unpublish ``guards`` is
     empty. ``endpoint`` is the updated, credential-redacted record.
@@ -15431,14 +15431,14 @@ class McpSurfaceLintRuleOut(BaseModel):
 
 
 class McpSurfaceLintRulesResponse(BaseModel):
-    """MCP surface-lint rule catalog (CLX-4.3, #4861)."""
+    """MCP surface-lint rule list (CLX-4.3, #4861)."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     success: bool = True
     transparency_revision: str = Field(
         serialization_alias="transparencyRevision",
-        description="Revision of the blocking-rule transparency catalog.",
+        description="Revision of the blocking-rule transparency API Library.",
     )
     docs_page: str = Field(
         serialization_alias="docsPage",
@@ -15460,7 +15460,7 @@ class McpConformanceProfileOut(BaseModel):
 
 
 class McpConformanceRulesResponse(BaseModel):
-    """The conformance rule catalog and the profiles that select from it (CLX-3.1, #4855).
+    """The conformance rule list and the profiles that select from it (CLX-3.1, #4855).
 
     Every rule cites the MCP specification version it derives from and a resolvable source
     reference, so a finding is always traceable to a normative statement rather than an opinion.
@@ -15744,7 +15744,7 @@ class McpPostureProfileOut(BaseModel):
 
 
 class McpOwaspRiskOut(BaseModel):
-    """One OWASP MCP Top 10 risk in the catalog (CLX-3.2, #4856)."""
+    """One OWASP MCP Top 10 risk in the API Library (CLX-3.2, #4856)."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -15755,7 +15755,7 @@ class McpOwaspRiskOut(BaseModel):
 
 
 class McpPostureRulesResponse(BaseModel):
-    """The trust-posture rule catalog, profiles, and OWASP risk catalog (CLX-3.2, #4856)."""
+    """The trust-posture rule list, profiles, and OWASP risk list (CLX-3.2, #4856)."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -15913,7 +15913,7 @@ def mcp_posture_report_from_report(
 class McpLintReportResponse(BaseModel):
     """Server-computed lint score + itemized findings for one MCP version snapshot (#3686).
 
-    The MCP catalog analogue of :class:`LintReportResponse`: the deterministic 0-100 ``score``,
+    The MCP library analogue of :class:`LintReportResponse`: the deterministic 0-100 ``score``,
     its A-F ``grade``, the per-rule/per-severity tallies, the stable ``report_fingerprint``, and
     every itemized finding for a discovery snapshot's normalized surface. ``source`` records
     whether the report was served from the persisted ``mcp_version_scores`` row (``stored``) or
@@ -17171,7 +17171,7 @@ class McpPeerAxisPercentileOut(BaseModel):
 
 
 class McpPeerPercentileOut(BaseModel):
-    """A server's peer ranking across the four axes within its catalog category (MCAT-18.3).
+    """A server's peer ranking across the four axes within its API Library category (MCAT-18.3).
 
     ``category`` is the cohort's category (``None`` for the uncategorized cohort); ``cohort_size`` is
     the total number of live endpoints in the category (including this one). ``axes`` are the four
@@ -17188,7 +17188,7 @@ class McpPeerPercentileOut(BaseModel):
 class McpInsightPercentileResponse(BaseModel):
     """Response envelope for an endpoint's peer percentile & category ranking (MCAT-18.3).
 
-    Ranks the endpoint against the other live endpoints in its catalog ``category`` on four axes
+    Ranks the endpoint against the other live endpoints in its API Library ``category`` on four axes
     (grade, safety, documentation, latency), so the UI can render "top 10% for documentation"-style
     badges — a *peer baseline*, not an absolute grade. A single-member category yields a coherent
     profile (the sole server is the category leader), and any axis the server has not measured is an
@@ -17244,7 +17244,7 @@ class McpSimilarServersResponse(BaseModel):
     """Response envelope for an endpoint's "similar servers" discovery (MCAT-18.4).
 
     Surfaces "servers like this one" from two independent signals, each ranked against the caller's own
-    live catalog: ``overlap`` — always present — ranks peers by capability-name Jaccard overlap;
+    live API Library: ``overlap`` — always present — ranks peers by capability-name Jaccard overlap;
     ``semantic`` ranks peers by cosine nearest-neighbour over a capability embedding, and is only
     populated when ``embeddings_enabled`` is true (the flag is on and both this endpoint and at least one
     peer have a backfilled embedding). When embeddings are disabled or unbackfilled, ``embeddings_enabled``
@@ -17345,10 +17345,10 @@ class McpServerDigestGenerateResponse(McpServerDigestResponse):
 
 
 class McpCatalogBucketOut(BaseModel):
-    """One labelled slice of a catalog composition breakdown — a bucket and its endpoint count.
+    """One labelled slice of an API Library composition breakdown — a bucket and its endpoint count.
 
     Backs the category, transport, protocol-version, tool-count, and discovery-health distributions
-    of the catalog analytics dashboard (18.1). ``label`` is always a display string: a NULL source
+    of the API Library analytics dashboard (18.1). ``label`` is always a display string: a NULL source
     value (uncategorized endpoint, undiscovered protocol, never-run discovery) is resolved to a
     friendly placeholder in the projection, never emitted as ``null``.
     """
@@ -17385,17 +17385,17 @@ class McpCatalogCapabilityOut(BaseModel):
 
 
 class McpInsightCatalogResponse(BaseModel):
-    """Response envelope for the tenant-wide catalog insight roll-up (feeds 18.1).
+    """Response envelope for the tenant-wide API Library insight roll-up (feeds 18.1).
 
     Spans every live endpoint the caller's tenant owns: how many there are, how many are published
     / discovered, the per-kind capability ``type_counts`` summed across every endpoint's current
     surface, the ``average_score`` over scored current versions, and the A-F ``grade_distribution``.
 
-    The composition breakdowns power the catalog analytics dashboard's tiles: ``category_distribution``
+    The composition breakdowns power the API Library analytics dashboard's tiles: ``category_distribution``
     / ``transport_distribution`` / ``protocol_version_distribution`` / ``discovery_health`` (labelled
     buckets, busiest first), ``tool_count_distribution`` (a fixed-bucket histogram of per-endpoint tool
     counts), ``change_leaders`` (the most-churned endpoints), and ``top_capabilities`` (the most widely
-    exposed capability names). All default to empty, so an empty catalog yields an all-empty — never a
+    exposed capability names). All default to empty, so an empty API Library yields an all-empty — never a
     500 — body.
     """
 
@@ -17547,7 +17547,7 @@ class McpCatalogFacetsOut(BaseModel):
 
 
 class McpFacetedSearchResponse(BaseModel):
-    """Response envelope of the faceted catalog search (MCAT-21.1).
+    """Response envelope of the faceted API Library search (MCAT-21.1).
 
     ``endpoints`` is the requested page of matches (browse-shaped rows, each carrying its facet
     fields), ``count`` its length, and ``total`` the full match count across pages. ``facets``
@@ -17950,7 +17950,7 @@ class McpDuplicateCrossTenantHint(BaseModel):
 
 
 class McpDuplicateReportResponse(BaseModel):
-    """Advisory duplicate review list for the caller's catalog."""
+    """Advisory duplicate review list for the caller's API Library."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -18016,7 +18016,7 @@ class McpFreshnessEndpointOut(BaseModel):
 
 
 class McpFreshnessReportResponse(BaseModel):
-    """Freshness report over the caller's catalog — only non-fresh endpoints are listed."""
+    """Freshness report over the caller's API Library — only non-fresh endpoints are listed."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -18037,7 +18037,7 @@ class McpFreshnessReportResponse(BaseModel):
 
 
 class McpSavedSearchFiltersOut(BaseModel):
-    """Composable catalog filter state persisted with a saved search."""
+    """Composable API Library filter state persisted with a saved search."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -18054,7 +18054,7 @@ class McpSavedSearchFiltersOut(BaseModel):
 
 
 class McpSavedSearchOut(BaseModel):
-    """One saved catalog search owned by the caller."""
+    """One saved API Library search owned by the caller."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -18563,10 +18563,10 @@ class ArazzoStepOperationOut(BaseModel):
     operation_id: Optional[str] = Field(None, description="The operation's `operationId`, if any")
     version_id: str = Field(..., description="Revision (`versions.id`) holding the operation")
     version_label: Optional[str] = Field(None, description="Display version string of that revision")
-    project_id: str = Field(..., description="Project or catalog item holding the operation")
+    project_id: str = Field(..., description="Project or library item holding the operation")
     project_name: Optional[str] = None
     project_publishable: bool = Field(
-        False, description="True for a Project, false for a catalog item"
+        False, description="True for a Project, false for a library item"
     )
 
 
@@ -18665,7 +18665,7 @@ class ArazzoWorkflowsResponse(BaseModel):
     """The Arazzo workflows persisted for one revision."""
 
     version_id: Optional[str] = Field(
-        None, description="The revision read; null for a catalog item with no revisions"
+        None, description="The revision read; null for a library item with no revisions"
     )
     project_id: Optional[str] = None
     sources: List[ArazzoSourceDescriptionOut] = Field(
@@ -18678,7 +18678,7 @@ class ArazzoWorkflowDetailResponse(BaseModel):
     """One persisted Arazzo workflow of a revision, with the revision it was read from."""
 
     version_id: str = Field(..., description="The revision read")
-    project_id: str = Field(..., description="Project or catalog item owning the revision")
+    project_id: str = Field(..., description="Project or library item owning the revision")
     sources: List[ArazzoSourceDescriptionOut] = Field(
         default_factory=list, description="Every source the document declares"
     )

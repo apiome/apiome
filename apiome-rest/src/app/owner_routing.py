@@ -229,7 +229,7 @@ def entity_link(kind: str, entity_id: str, *, tab: Optional[str] = None) -> Opti
         query = {"projectId": str(entity_id), **({"tab": tab} if tab else {})}
         return f"/ade/dashboard/versions?{urlencode(query)}"
     pages = {
-        "catalog_item": f"/ade/dashboard/catalog/{ident}",
+        "catalog_item": f"/ade/dashboard/api-library/{ident}",
         "mcp_endpoint": f"/ade/dashboard/mcp/{ident}",
         "connector": f"/ade/dashboard/connectors/{ident}",
     }

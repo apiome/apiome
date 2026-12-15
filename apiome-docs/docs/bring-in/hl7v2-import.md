@@ -1,6 +1,6 @@
 ---
 title: "Import HL7 v2 messages"
-description: "Catalog HL7 v2 clinical messages, lint their MSH header, and plan a FHIR migration."
+description: "Import HL7 v2 clinical messages, lint their MSH header, and plan a FHIR migration."
 sidebar_position: 18
 tags: [import, hl7, hl7v2, healthcare, lint, fhir]
 ---
@@ -16,7 +16,7 @@ HL7 v2 is a **beta** format: it works, but its round-trip fidelity is not tested
 **HL7 v2** is the pipe-and-hat messaging standard most hospital interfaces still run on: an
 admission (`ADT^A01`), a lab result (`ORU^R01`), an order (`ORM^O01`), an immunization (`VXU^V04`)
 and their acknowledgements (`ACK`). Apiome imports an HL7 v2 message into the
-[Catalog](./catalog.mdx) beside the **FHIR** resources and **HL7 v3 / CDA** documents it also reads,
+[API Library](./api-library.mdx) beside the **FHIR** resources and **HL7 v3 / CDA** documents it also reads,
 infers the message's segment schema, records the `MSH` envelope, lints it, and says which FHIR
 resource each segment maps to when the interface moves to FHIR. You can then search, version, diff
 and convert the item like any other.
@@ -34,12 +34,12 @@ for every 2.x release. A FHIR JSON document, or anything mentioning `hl7.org/fhi
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the message — try
    `apiome-ui/examples/hl7v2/01-adt-a01.hl7` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: HL7 v2** (`hl7v2`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the message to the import endpoints with the source kind `hl7v2` (aliases `hl7`,
@@ -90,7 +90,7 @@ change, not a rename.
 
 ## Migrate to FHIR
 
-HL7 v2 interfaces are being replaced by FHIR, and the catalog item carries the first step. As for
+HL7 v2 interfaces are being replaced by FHIR, and the library item carries the first step. As for
 RAML → OpenAPI, converting the item *is* the migration; there is no separate migrator:
 
 - **Where each segment lands.** `hl7v2_fhir_counterparts` names the FHIR resource each segment of the
@@ -106,7 +106,7 @@ RAML → OpenAPI, converting the item *is* the migration; there is no separate m
   ([HL7 v2 segment guide](../ship/export-a-spec.md#hl7-v2-segment-guide-from-any-source)) for the message and
   segment definitions an integration engine is configured from: its segments in order, and each field's data
   type, length, optionality, repetition and table.
-- **Keep both sides in the catalog.** Import the FHIR server's CapabilityStatement
+- **Keep both sides in the API Library.** Import the FHIR server's CapabilityStatement
   ([FHIR import](./fhir-import.md)) next to the HL7 v2 item, so the interface's two generations are
   searched, versioned and governed together.
 

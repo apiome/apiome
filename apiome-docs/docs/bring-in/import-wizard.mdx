@@ -10,7 +10,7 @@ Apiome has two import wizards, and which one you get depends on where you start:
 | Wizard | Opens from | Sources | Creates |
 | --- | --- | --- | --- |
 | **Import specification** | **Import** on Projects or Versions, **Import a spec** on Home (<Kbd keys="I"/>) | File Upload, URL Import, Clipboard Paste, Git Repository, SwaggerHub, Design with AI | A new [project](../build/projects.mdx) |
-| **Import to catalog** | **Import to catalog** on the [Catalog](./catalog.mdx) | File, URL, clipboard, Git repository, Compass export | A catalog item, in its original format (a Compass export becomes an [import report](./migrate-from-backstage-or-compass.mdx#the-import-report)) |
+| **Import to API Library** | **Import to API Library** on the [API Library](./api-library.mdx) | File, URL, clipboard, Git repository, Compass export | A library item, in its original format (a Compass export becomes an [import report](./migrate-from-backstage-or-compass.mdx#the-import-report)) |
 
 MCP servers are not imported with either wizard. **Add MCP server** on [MCP servers](./mcp-servers.mdx)
 opens a dialog of its own — see [Add an MCP server](./mcp-servers.mdx#add-an-mcp-server).
@@ -111,7 +111,7 @@ spec file itself is not changed. Untick a schema and its rows leave the list.
 When the **Slug** on Preview matches a project you already have, the import adds a new version to
 that project instead of creating one. Before it does, the wizard stops at **Changes** so you can see
 what the new version changes compared with the project's **latest** version. The step is skipped for a
-first-time import and for anything that lands in the [Catalog](./catalog.mdx).
+first-time import and for anything that lands in the [API Library](./api-library.mdx).
 
 <Screenshot id="import-wizard-changes" alt="The Changes step: Changes vs. Payments API v2.4.0 (latest), counts of 1 added, 2 changed, 1 removed and 2 breaking, a breaking-changes warning, and the change list with the removed DELETE /refunds/{id} operation first" caption="The Changes step for a new version of Payments API. Breaking changes come first." />
 
@@ -293,7 +293,7 @@ example `[{ "name": "key", "arguments": { "fields": "id" } }]`. An enum value's 
 `x-graphql-enum-value-directives` on the enum's class.
 
 To keep the schema in its own GraphQL form instead — queries, mutations and all — import it to the
-catalog (below).
+API Library (below).
 
 ### Protocol Buffers and Avro schemas
 
@@ -318,12 +318,12 @@ not know keeps its underlying type (a `long` stays a 64-bit integer) and its nam
 
 ### Postman Collection
 
-Import a Postman collection with **Import to catalog** — see [Postman](./postman-import.md). To turn one
+Import a Postman collection with **Import to API Library** — see [Postman](./postman-import.md). To turn one
 into a project, convert it to OpenAPI 3.1 over the REST API and import the result.
 
-## Import to catalog
+## Import to API Library
 
-**Click “Import to catalog”** on the [Catalog](./catalog.mdx). Steps: **Source → Detect & route →
+**Click “Import to API Library”** on the [API Library](./api-library.mdx). Steps: **Source → Detect & route →
 Options → Quality → Import**.
 
 1. **Source** — **File Upload** (drop a source file), **URL Import** (**Document URL**, then
@@ -333,28 +333,28 @@ Options → Quality → Import**.
    **Compass export** takes a different path; see [Compass export](#compass-export) below.
    Try `apiome-ui/examples/graphql/01-simple-user.graphql` or
    `apiome-ui/examples/asyncapi/01-user-events-2.6.yaml`. Not sure your format is supported?
-   **Click “Which formats can I import?”** to open [How the catalog
-   works](./catalog.mdx#how-the-catalog-works) over the wizard. A format that can be brought in
+   **Click “Which formats can I import?”** to open [How the API Library
+   works](./api-library.mdx#how-the-api-library-works) over the wizard. A format that can be brought in
    another way, such as reading a schema from a live endpoint, gets its own card here once Apiome
    can import it that way. No format has one yet: import a GraphQL schema or a `.proto` file
    through **File Upload**, **URL Import** or **Clipboard Paste**.
 
-   <Screenshot id="import-wizard-formats" alt="Import to catalog's Source step: the Destination guide listing the formats that stay in the catalog, such as WADL, CORBA IDL, ONC RPC and z/OS Connect" caption="The mainframe record-layout formats (COBOL copybook, IMS, Natural DDM, PL/I, VSAM, CICS BMS) are no longer listed." />
+   <Screenshot id="import-wizard-formats" alt="Import to API Library's Source step: the Destination guide listing the formats that stay in the API Library, such as WADL, CORBA IDL, ONC RPC and z/OS Connect" caption="The mainframe record-layout formats (COBOL copybook, IMS, Natural DDM, PL/I, VSAM, CICS BMS) are no longer listed." />
 
 2. **Detect & route** — Apiome names the format it detected (**Auto-detected: GraphQL**) and where
    it goes. Choose **Import as format** if the detection is ambiguous. OpenAPI and Swagger are
    routed to **Projects**: see [An OpenAPI source in Import to
-   catalog](#an-openapi-source-in-import-to-catalog) below. A **Beta** badge beside the format
+   API Library](#an-openapi-source-in-import-to-api-library) below. A **Beta** badge beside the format
    means it is a beta format (see [Beta formats](#beta-formats) below); **Import as format** marks
    beta choices with **· Beta**.
-3. **Options** — for JSON Schema, choose to keep it in the catalog for later conversion or to use it
+3. **Options** — for JSON Schema, choose to keep it in the API Library for later conversion or to use it
    as types. **Skip the quality step for clean imports** saves a step. **Click “Dry run”** to see
-   what **Import** would do without saving anything — see [Dry run a catalog
-   import](#dry-run-a-catalog-import).
+   what **Import** would do without saving anything — see [Dry run an API Library
+   import](#dry-run-an-api-library-import).
 4. **Quality** — a pre-flight lint. Finding **#1** is selected and shown first. Each finding names
    its **line** in the source beside the list; **select a finding** to jump the source to it.
    **“Import”** when it is clean, or **“Import anyway”**.
-5. **Import** — the item is stored in its original format. **Click “Open the catalog item”** to
+5. **Import** — the item is stored in its original format. **Click “Open the library item”** to
    go to its page, where **Convert to OpenAPI** waits when you are ready, or **click “Done”** to
    close the wizard.
 
@@ -371,15 +371,15 @@ for which is which.
   result. Conversion may leave out detail.”* Its **Format maturity** link opens the page that
   explains the two maturities.
 
-<Screenshot id="catalog-import-detect-beta" alt="Import to catalog's Detect and route step for a RAML file: Auto-detected raml with a Beta badge, and the RAML format pill with its Beta badge" caption="RAML is a beta format, so the detected format carries a Beta badge." />
+<Screenshot id="catalog-import-detect-beta" alt="Import to API Library's Detect and route step for a RAML file: Auto-detected raml with a Beta badge, and the RAML format pill with its Beta badge" caption="RAML is a beta format, so the detected format carries a Beta badge." />
 
-### An OpenAPI source in Import to catalog
+### An OpenAPI source in Import to API Library
 
-**Import to catalog** stores catalog items only, so it does not import OpenAPI or Swagger itself.
+**Import to API Library** stores library items only, so it does not import OpenAPI or Swagger itself.
 When the source you pasted, uploaded or fetched from a URL is OpenAPI or Swagger, the **Routing
 decision → Projects** card says so and the footer button reads **“Continue in Projects”**:
 
-1. **Click “Continue in Projects”.** The catalog dialog closes and the [Projects
+1. **Click “Continue in Projects”.** The API Library dialog closes and the [Projects
    importer](#import-specification) opens on its **Analyze** step with the same source already
    loaded — you do not paste or upload it again.
 2. **Click “Continue”** to **Preview**, choose the schemas, then **click “Import →”**. The import
@@ -393,22 +393,22 @@ A **Git Repository** selection or an archive has no single document to hand over
 **Continue** stays disabled and the routing card offers **“Open Projects”** instead; use
 **Import** there.
 
-<Screenshot id="catalog-import-routing-projects" alt="Import to catalog's Detect and route step for an OpenAPI file: Routing decision → Projects, the note that Continue in Projects opens the Projects importer with this source loaded, and the Continue in Projects button" />
+<Screenshot id="catalog-import-routing-projects" alt="Import to API Library's Detect and route step for an OpenAPI file: Routing decision → Projects, the note that Continue in Projects opens the Projects importer with this source loaded, and the Continue in Projects button" />
 
-### Keep a URL catalog item up to date
+### Keep a URL library item up to date
 
-A catalog item imported with **URL Import** keeps following its **Document URL**. The workspace's
-**Catalog URLs** API source checks every such item on the API source cadence — every five minutes by
+A library item imported with **URL Import** keeps following its **Document URL**. The workspace's
+**API Library URLs** API source checks every such item on the API source cadence — every five minutes by
 default — and adds a revision when the document changed:
 
 - **Nothing changed** — the server answers *not modified* to the `ETag` and `Last-Modified` it sent
   last time, or sends the same document again. The run counts the item as unchanged and adds nothing.
-- **The document changed** — Apiome imports it as a new revision of the same catalog item, labelled
+- **The document changed** — Apiome imports it as a new revision of the same library item, labelled
   with the date and time, and writes a change report against the revision before it.
 - **The check failed** — the URL answered an error, could not be reached, or sent more than 25 MB.
   The run reports the item as failed and changes nothing; the next run tries again.
 
-The first check of an item only records what the URL serves then; it adds no revision. A catalog
+The first check of an item only records what the URL serves then; it adds no revision. A library
 item you import from a URL later is picked up on the API source's next run. Only `http` and `https`
 URLs are checked, from Apiome's server, and addresses on a private network are refused, as for every
 URL Apiome fetches.
@@ -417,10 +417,10 @@ Each check is a run of the API source, so it shows with every other refresh run.
 `apiome api-sources runs <connector-id>` (`apiome api-sources list` gives the id), or check at once
 with `apiome api-sources sync <connector-id>` — see the [CLI reference](../reference/cli/api-sources.md).
 
-### Dry run a catalog import
+### Dry run an API Library import
 
 A dry run runs the same importer as **Import**, then stops before anything is written. It creates
-no catalog item, version or import job.
+no library item, version or import job.
 
 1. On **Options**, **click “Dry run”** beside **Continue**.
 2. Read the result under **Dry run complete. Nothing was saved.**:
@@ -428,9 +428,9 @@ no catalog item, version or import job.
    | Row | What it tells you |
    | --- | --- |
    | **Format** | The format the importer recognized, and its paradigm. |
-   | **Destination** | Where **Import** would put it: a **Catalog item**, a **Project** or **Types**. A warning says so when it would not be the catalog. |
+   | **Destination** | Where **Import** would put it: a **Library item**, a **Project** or **Types**. A warning says so when it would not be the API Library. |
    | **Why** | The importer's reason for that destination. |
-   | **Catalog item** | The name and slug **Import** would use. An existing item with that slug gets a new revision. |
+   | **Library item** | The name and slug **Import** would use. An existing item with that slug gets a new revision. |
    | **Contents** | The services, operations, types and channels it would hold. |
    | **Quality** | The lint score and grade. |
    | **Fingerprint** | The revision fingerprint **Import** would record. Hover for the full value. |
@@ -439,7 +439,7 @@ no catalog item, version or import job.
 3. **Click “Continue”** to go on to **Quality** and **Import** as usual, or **“← Back”** to change
    the source.
 
-<Screenshot id="catalog-import-dry-run" alt="The Options step after a dry run: Dry run complete. Nothing was saved., then Format GraphQL, Destination Catalog item, the catalog item's name and slug, its contents, quality and fingerprint, with Dry run and Continue in the footer" />
+<Screenshot id="catalog-import-dry-run" alt="The Options step after a dry run: Dry run complete. Nothing was saved., then Format GraphQL, Destination Library item, the library item's name and slug, its contents, quality and fingerprint, with Dry run and Continue in the footer" />
 
 The dry run is the import pre-flight. From the CLI, `apiome import preflight` gives the same answer.
 
@@ -449,14 +449,14 @@ Moving off Atlassian Compass? Upload its export, and its components and owners a
 suggestions to review. See [Migrate from Backstage or Compass](./migrate-from-backstage-or-compass.mdx)
 for how each field maps.
 
-1. **Click “Import to catalog”**, then **click “Compass export”**.
+1. **Click “Import to API Library”**, then **click “Compass export”**.
 2. **Click “Choose the Compass export (.json)”** and pick the JSON file (up to 5 MB).
 3. **Click “Import export”.** The wizard jumps to **Import** and shows the import report: **Teams**,
    **Components** and **Unmapped fields**.
 4. **Click “Create team”**, **“Register component”** or **“Apply to …”** on each suggestion you want,
-   or **“Dismiss”**. You can also come back later: **Import reports** on the Catalog lists the report.
+   or **“Dismiss”**. You can also come back later: **Import reports** on the API Library lists the report.
 
-<Screenshot id="import-wizard-compass" alt="Import to catalog on its Import step after a Compass upload: the report's counts, a team and components waiting, and the unmapped fields" />
+<Screenshot id="import-wizard-compass" alt="Import to API Library on its Import step after a Compass upload: the report's counts, a team and components waiting, and the unmapped fields" />
 
 ## With the CLI or the API
 

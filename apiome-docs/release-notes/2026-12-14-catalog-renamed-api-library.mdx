@@ -1,0 +1,44 @@
+---
+slug: catalog-renamed-api-library
+title: "The Catalog is now called the API Library"
+description: "The place Apiome keeps your API descriptions has a name that says what it holds."
+authors: [apiome]
+---
+
+The **Catalog** is now the **API Library**, and a catalog item is a **library item**. Nothing you
+have stored changes, and no REST path, CLI command or MCP tool was renamed. See the
+[API Library](/bring-in/api-library) page.
+
+{/* truncate */}
+
+- **Why.** "Catalog" is also the name of a kind of enterprise data product, which Apiome is not:
+  Apiome works on API descriptions and does not store the data those APIs carry. **API Library**
+  says what the area holds.
+- **In the app.** The area is **Bring in → API Library** and opens at `/ade/dashboard/api-library`.
+  Links and bookmarks to `/ade/dashboard/catalog…` redirect to the same page, item or import
+  report. Titles, breadcrumbs, buttons (**Import to API Library**, **Open in API Library**), empty
+  states, notifications and the in-app help use the new name. The MCP servers list is the **MCP
+  library**.
+- **Documentation.** Every page uses the new name, and these pages moved. The old addresses redirect:
+
+  | Old address | New address |
+  | --- | --- |
+  | `/bring-in/catalog` | [`/bring-in/api-library`](/bring-in/api-library) |
+  | `/bring-in/catalog-and-projects` | [`/bring-in/api-library-and-projects`](/bring-in/api-library-and-projects) |
+  | `/bring-in/catalog-format-details` | [`/bring-in/library-item-format-details`](/bring-in/library-item-format-details) |
+  | `/bring-in/catalog-refresh` | [`/bring-in/library-item-refresh`](/bring-in/library-item-refresh) |
+  | `/getting-started/projects-catalog-openapi-arazzo` | [`/getting-started/projects-api-library-openapi-arazzo`](/getting-started/projects-api-library-openapi-arazzo) |
+  | `/reference/catalog-journey` | [`/reference/api-library-journey`](/reference/api-library-journey) |
+  | `/ship/export-catalog-items` | [`/ship/export-library-items`](/ship/export-library-items) |
+
+- **REST API.** Summaries and descriptions in the OpenAPI document say **API Library** and
+  **library item**. Paths (`/v1/catalog/{tenant}…`), operation ids, tags, schema names and field
+  names such as `catalog_item_id` are unchanged.
+- **CLI.** Help text uses the new name. Commands and option values keep theirs: `apiome catalog
+  refresh`, `apiome catalog drift` and `--kind catalog` work as before.
+- **MCP.** Tool descriptions use the new name. Tool names, the `catalog` toolset and the
+  `spec.catalog` capability id are unchanged.
+- **What keeps its name.** The `spec` kind key, the `catalog` values in requests and responses,
+  screenshot ids, permission names and database names. Third-party names keep theirs too: a
+  Backstage or Compass catalog is still a catalog. Renaming the internal identifiers is planned for
+  after 1.0.

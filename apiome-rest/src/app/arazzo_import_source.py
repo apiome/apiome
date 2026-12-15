@@ -109,7 +109,7 @@ class SourcedArazzoDocument(dict):
             its parsed ``content`` (read with ``getattr(doc, "resolved_sources", None)``).
             The pipeline appends the documents the remote tier fetched (COA-1.2).
         pending_sources: One entry per source the set did not hold — ``name``, ``url``,
-            ``type`` and the fileset ``reason`` — for the pipeline's catalog and remote
+            ``type`` and the fileset ``reason`` — for the pipeline's API Library and remote
             tiers (:func:`app.arazzo_source_resolution.resolve_remaining_sources`).
         root_path: The workflow's member path inside the set.
     """

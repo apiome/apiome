@@ -52,7 +52,7 @@ MCP10_INSUFFICIENT_AUDIT = "MCP10"
 
 @dataclass(frozen=True)
 class OwaspRisk:
-    """One risk in the OWASP MCP Top 10, as this catalog reads it.
+    """One risk in the OWASP MCP Top 10, as this list reads it.
 
     Attributes:
         risk_id: Stable id (``MCP01`` … ``MCP10``). Never renamed once shipped.

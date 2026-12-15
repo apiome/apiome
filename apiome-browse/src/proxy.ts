@@ -22,7 +22,7 @@ import { RETRY_AFTER_SECONDS } from '../lib/db/errors';
 export function proxy(): NextResponse | undefined {
   const reason = shedReason();
   if (!reason) return undefined;
-  return new NextResponse('The catalog is temporarily unavailable. Try again shortly.', {
+  return new NextResponse('The API Library is temporarily unavailable. Try again shortly.', {
     status: 503,
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',

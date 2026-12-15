@@ -143,7 +143,7 @@ def _manual_reference(item: Mapping[str, Any]) -> DeclaredReference:
     if target_id and kind not in KINDS:
         raise DependencyValidationError("graph-invalid", f"a target by id needs a kind: one of {', '.join(KINDS)}")
     if slug and kind not in (None, "project", "catalog_item"):
-        raise DependencyValidationError("graph-invalid", "only a project or catalog item can be named by slug")
+        raise DependencyValidationError("graph-invalid", "only a project or library item can be named by slug")
     if pointer and not pointer.startswith("/"):
         raise DependencyValidationError(
             "graph-invalid", f"pointer '{pointer}' must be a JSON pointer starting with '/'"

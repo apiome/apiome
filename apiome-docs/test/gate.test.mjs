@@ -226,8 +226,8 @@ describe('stale screenshots', () => {
 
   it('defaults an entry’s sources to its route folder under apiome-ui/src/app, when it exists', () => {
     const repoRoot = path.join(SITE, '..');
-    assert.deepEqual(screenSources({route: '/ade/dashboard/catalog'}, repoRoot), ['apiome-ui/src/app/ade/dashboard/catalog']);
-    assert.deepEqual(screenSources({route: '/ade/dashboard/catalog?view=cards'}, repoRoot), ['apiome-ui/src/app/ade/dashboard/catalog']);
+    assert.deepEqual(screenSources({route: '/ade/dashboard/api-library'}, repoRoot), ['apiome-ui/src/app/ade/dashboard/api-library']);
+    assert.deepEqual(screenSources({route: '/ade/dashboard/api-library?view=cards'}, repoRoot), ['apiome-ui/src/app/ade/dashboard/api-library']);
     assert.deepEqual(screenSources({route: '/no/such/route'}, repoRoot), []);
     assert.deepEqual(screenSources({route: '/x', sources: ['a/b']}, repoRoot), ['a/b']);
   });

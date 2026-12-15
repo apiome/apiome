@@ -1,6 +1,6 @@
 ---
 title: "Import a tRPC router"
-description: "Catalog a tRPC router's procedures as query, mutation and subscription operations."
+description: "Import a tRPC router's procedures as query, mutation and subscription operations."
 sidebar_position: 8.7
 tags: [import, trpc, typescript, rpc, zod]
 ---
@@ -14,7 +14,7 @@ tRPC router is a **beta** format: it works, but its round-trip fidelity is not t
 <!-- format-maturity:beta:end -->
 
 tRPC has no IDL: the API contract exists only as the router in your TypeScript code. Apiome reads
-that router and catalogs every procedure as an **operation**, with its input and output schemas,
+that router and imports every procedure as an **operation**, with its input and output schemas,
 so a tRPC API can be searched, diffed and converted like any other.
 
 ## What you can import
@@ -33,7 +33,7 @@ Import the file like any other specification: in the [import wizard](./import-wi
 recognises a module that imports `@trpc/server` and builds a router, and picks **tRPC router**
 (`trpc`). A module of plain Zod schemas goes to [Zod schemas](./zod-schema-import.md) instead.
 
-The router lands in the [Catalog](./catalog.mdx) as an `rpc` item, named after the exported router.
+The router lands in the [API Library](./api-library.mdx) as an `rpc` item, named after the exported router.
 
 Like a Zod module, a router only exists once its code has run, so Apiome runs the module in the same
 sandbox as [Zod import](./zod-schema-import.md#how-the-module-is-read): no file access, no network,
@@ -84,7 +84,7 @@ Apiome lists these in the import's coverage ledger instead of guessing:
 
 ## What is inferred
 
-On the catalog item, the type that holds a procedure's inline input or output (`InvoiceListInput`) is **synthesized**. Those entities carry a badge with the evidence, and the
+On the library item, the type that holds a procedure's inline input or output (`InvoiceListInput`) is **synthesized**. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 
@@ -92,5 +92,5 @@ On the catalog item, the type that holds a procedure's inline input or output (`
 
 - [Import Zod schemas](./zod-schema-import.md): how procedure inputs and outputs are read.
 - [Supported formats](./supported-formats.md#format-trpc): what this importer reads.
-- [Read a catalog item's format details](./catalog-format-details.md): where the coverage ledger
+- [Read a library item's format details](./library-item-format-details.md): where the coverage ledger
   lists what was declared.

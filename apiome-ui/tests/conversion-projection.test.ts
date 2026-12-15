@@ -151,8 +151,8 @@ describe('fetchConversionProjection', () => {
   });
 
   it('throws the server message on HTTP failure and success:false', async () => {
-    mockFetch({ ok: false, status: 404, body: { success: false, error: 'Catalog item not found' } });
-    await expect(fetchConversionProjection('missing')).rejects.toThrow('Catalog item not found');
+    mockFetch({ ok: false, status: 404, body: { success: false, error: 'Library item not found' } });
+    await expect(fetchConversionProjection('missing')).rejects.toThrow('Library item not found');
 
     mockFetch({ ok: true, body: { success: false, detail: 'nope' } });
     await expect(fetchConversionProjection('item-1')).rejects.toThrow('nope');

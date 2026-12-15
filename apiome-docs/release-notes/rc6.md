@@ -19,7 +19,7 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
 ### Features/Improvements
 
 - Large lists:
-  - **Catalog** and the **Versions** table show 50 rows at a time, with *Showing 1–50 of 1000 items* and page buttons in the foot. A catalog of a thousand items now opens and filters as quickly as one of fifty
+  - **API Library** and the **Versions** table show 50 rows at a time, with *Showing 1–50 of 1000 items* and page buttons in the foot. An API Library of a thousand items now opens and filters as quickly as one of fifty
 - API Formats:
   - Hardening import functionality
   - Adds formats:
@@ -50,18 +50,18 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
     - tRPC router import — procedures as query, mutation and subscription operations, nested routers as operation groups, and Zod inputs and outputs with their constraints
     - Pydantic models import — models, `Field` constraints, enums and unions from a Python module, read as text so the module is never run; `create_model` and validators are listed in the coverage ledger
     - CUE, Pkl and Dhall import — typed configuration schemas with their constraints, evaluated by each language's own tool in a sandbox with no network; CUE comprehensions, Pkl late binding and Dhall functions are listed in the coverage ledger
-    - LwM2M / IPSO and Matter import — device models become catalog items: LwM2M objects as data schemas with units, ranges and read/write access on each resource, executable resources as operations; Matter clusters as attributes, commands and events, and a device type as the clusters it includes; object links, undeclared standard types and clusters outside the upload are listed in the coverage ledger
+    - LwM2M / IPSO and Matter import — device models become library items: LwM2M objects as data schemas with units, ranges and read/write access on each resource, executable resources as operations; Matter clusters as attributes, commands and events, and a device type as the clusters it includes; object links, undeclared standard types and clusters outside the upload are listed in the coverage ledger
     - SHACL, OWL / RDFS and JSON-LD import — shapes graphs, ontologies and JSON-LD contexts become data schemas: shapes and classes as records with inheritance, cardinality and datatype constraints, JSON-LD terms with their IRIs kept as provenance; OWL's open-world inference and SHACL shape cycles are listed in the coverage ledger, and imports outside the upload are refused, never fetched
     - ROS 2 interfaces import — `.msg`, `.srv` and `.action` files, or a whole interface package, become records, request/response operations and action feedback channels; bounded strings and arrays keep their limits, and references to packages outside the upload are listed in the coverage ledger
     - MQTT Sparkplug B import — payloads (NBIRTH, DBIRTH, DDATA …) or a topic-namespace description become MQTT channels with metrics as the message schema; DATA payloads imported beside their BIRTH get their metric names from its aliases, and payload-only imports are labelled inferred
     - OPC UA NodeSet2 import — an industrial information model's object, variable and data types, methods (as operations) and references, with its namespaces and model versions; a companion model imports beside the model that requires it, and the address space stays under Format details
-    - Declared, inferred and synthesized — every catalog item labels what its source stated and what Apiome inferred (from example bodies, sample requests or route tables) or synthesized (names for anonymous types); the Overview badges each inferred entity with its evidence, a Provenance filter narrows to one kind, and the `provenance.inferred-construct-ratio` lint rule reports the inferred share — set it to error in a style guide to keep inferred sources from being published
+    - Declared, inferred and synthesized — every library item labels what its source stated and what Apiome inferred (from example bodies, sample requests or route tables) or synthesized (names for anonymous types); the Overview badges each inferred entity with its evidence, a Provenance filter narrows to one kind, and the `provenance.inferred-construct-ratio` lint rule reports the inferred share — set it to error in a style guide to keep inferred sources from being published
     - Gateway export to Envoy xDS, Istio, Traefik, AWS API Gateway, Azure API Management and Apigee — six new Export Studio cards under REST & HTTP, each checked against its product's rules; **Push back** now works for AWS, Azure APIM and Apigee gateway configs
     - A2A Agent Card import (skills and tags, live discovery from `/.well-known/agent-card.json`)
     - ACP agent manifest import (agents and capabilities, live discovery from a server's `/agents`)
     - Agentic-web site manifest import (agents.json, agent.json, agents.txt, llms.txt): endpoints, actions, payment layers and the A2A / ACP / MCP descriptors to discover next
-    - Registry crawl connectors: point a connector at an A2A agent registry, a CNCF xRegistry or a FHIR server, and every artifact becomes its own catalog item, re-crawled incrementally
-    - CNCF xRegistry import: CloudEvents schema groups, message definitions and endpoints (MQTT, AMQP, Kafka, NATS, HTTP) as one event catalog entry; registry crawls now bring in message groups and endpoints too
+    - Registry crawl connectors: point a connector at an A2A agent registry, a CNCF xRegistry or a FHIR server, and every artifact becomes its own library item, re-crawled incrementally
+    - CNCF xRegistry import: CloudEvents schema groups, message definitions and endpoints (MQTT, AMQP, Kafka, NATS, HTTP) as one event registry entry; registry crawls now bring in message groups and endpoints too
     - Protobuf editions 2023/2024 normalization parity
     - RELAX NG import
     - DTD import
@@ -125,14 +125,14 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
   - Several mock services have been improved including mock rules and testing via UI and JSON rules
 - Design system:
   - New status strip: several statuses about one object in one row of chips, with one detail open at a time, instead of a stack of banners
-  - Catalog: an item's open tab is kept in the page address (`?tab=lint`), so you can link a teammate straight to it; the **⋯**, sort and format menus wrap with the arrow keys, and closing a dialog puts focus back on the button that opened it
-  - Catalog: give an item a **domain** and **tags** (**⋯ → Categorize…**, or **Categorize…** on its page) and filter the list by domain and tag, next to the paradigm the import detected
-  - Catalog: an item's **Provenance** tab is now two columns — the import's four steps, and **Toolchain & routing** with the revision fingerprint, **Publishable: false** and why the import put it in the catalog
-  - Catalog: tick several items (cards or table, with **Select all**) to convert, delete or undelete them together — bulk convert previews each item's fidelity and asks for each low-fidelity acknowledgement (or one for all), and any item that fails is listed with its reason
-  - Catalog: while the list, an item or one of its tabs loads, placeholders in the shape of the content hold its place, so nothing jumps when it arrives
-  - Catalog: the list starts near the top of the page — the explainer shows once (**Learn more** or **Got it**), the numbers fold into one line with **Show stats** for the full statistics, and **How the catalog works** in the page description (or **Which formats can I import?** in the import wizard) explains the catalog and lists the supported formats
-  - Catalog: an item synced by a connector says so on its **Provenance** tab — the connector, the remote API and the remote revision it came from — and the catalog's **Source** filter has **Catalog connector**
-  - Catalog: **Open in Designer** on an item's page (when your workspace has Designer) shows it in Studio read-only — its normalized model and raw source, with no edit, save or publish; convert it to edit it
+  - API Library: an item's open tab is kept in the page address (`?tab=lint`), so you can link a teammate straight to it; the **⋯**, sort and format menus wrap with the arrow keys, and closing a dialog puts focus back on the button that opened it
+  - API Library: give an item a **domain** and **tags** (**⋯ → Categorize…**, or **Categorize…** on its page) and filter the list by domain and tag, next to the paradigm the import detected
+  - API Library: an item's **Provenance** tab is now two columns — the import's four steps, and **Toolchain & routing** with the revision fingerprint, **Publishable: false** and why the import put it in the API Library
+  - API Library: tick several items (cards or table, with **Select all**) to convert, delete or undelete them together — bulk convert previews each item's fidelity and asks for each low-fidelity acknowledgement (or one for all), and any item that fails is listed with its reason
+  - API Library: while the list, an item or one of its tabs loads, placeholders in the shape of the content hold its place, so nothing jumps when it arrives
+  - API Library: the list starts near the top of the page — the explainer shows once (**Learn more** or **Got it**), the numbers fold into one line with **Show stats** for the full statistics, and **How the API Library works** in the page description (or **Which formats can I import?** in the import wizard) explains the API Library and lists the supported formats
+  - API Library: an item synced by a connector says so on its **Provenance** tab — the connector, the remote API and the remote revision it came from — and the API Library's **Source** filter has **API Library connector**
+  - API Library: **Open in Designer** on an item's page (when your workspace has Designer) shows it in Studio read-only — its normalized model and raw source, with no edit, save or publish; convert it to edit it
   - Versions: one toolbar on the version list — search, lifecycle, **Any time** (a date popover with Last 7 days, Last 30 days and This quarter), **All authors**, the state chips and sort — with **Clear filters (n)** while anything is filtered; the filters are kept in the page address, so a filtered list can be shared
   - Versions: switch project from the last breadcrumb step (type to filter), and find Merge branches, Sunset timeline, Published surface, Export studio and **Copy link** (⌘⇧C) under **⋯** — the header keeps Compare, Import and New version
   - Versions: import files from several repositories (one per service) into one project and they merge into one API — a class or path two repositories both define stops the import and names both files; the new **Sources** tab lists the contributing repositories and where every class and path came from
@@ -150,8 +150,8 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
   - Import wizard: it opens at wizard width and only as tall as the step needs, lists your three most recent imports under the source cards, and its forward button reads **Continue**; the **Profile** hero band is flat
   - Repositories and a repository's page open closer to the list: their stat cards become one summary line (**Show stats** opens them), Refresh activity becomes a *1 stale · 1 failed* chip that opens the panel in a drawer, and a repository's file filters sit behind **Filters** (the preset stays in the toolbar) and are kept in the page address
   - A repository's page has one **Branch** control, on the **Files** tab; the header keeps **Rescan**. Sources and sign-in providers that are not available yet are listed dimmed with **Coming soon** instead of as buttons that do nothing
-  - Accessibility on Catalog, Projects and Versions: closing a dialog (Import to catalog, Convert to OpenAPI, Publish, Export and the rest) returns focus to the button that opened it; “Good” scores and the B grade read in a darker ink that meets contrast in every theme, and the code panes have names a screen reader announces
-  - Catalog, Projects and Versions never go blank on a slow or failed request: each pane and dialog shows a placeholder while it loads, and a failed read says what failed with **Try again** — a failure no longer looks like “No projects yet” or “No versions yet”, and **View spec** no longer shows a placeholder document
+  - Accessibility on API Library, Projects and Versions: closing a dialog (Import to API Library, Convert to OpenAPI, Publish, Export and the rest) returns focus to the button that opened it; “Good” scores and the B grade read in a darker ink that meets contrast in every theme, and the code panes have names a screen reader announces
+  - API Library, Projects and Versions never go blank on a slow or failed request: each pane and dialog shows a placeholder while it loads, and a failed read says what failed with **Try again** — a failure no longer looks like “No projects yet” or “No versions yet”, and **View spec** no longer shows a placeholder document
   - Export: the **Export** dialog offers the 53 formats listed on *Export a spec*; a format that only writes back a source imported in that format (EDI X12, HL7 v2, SAP IDoc, …) is greyed out for any other source with the reason on its card, instead of failing after you click **Export**, and CloudEvents export works from REST sources
   - Members opens closer to the roster: the seat card becomes one summary line (members, active, pending, suspended, seats used and the plan, with a thin seat bar from 80 %), and the SSO and SCIM cards become one **Coming next** line that links to What's new
   - Lint posture and Sunset timeline open closer to the data: Lint posture's four tiles and grades card fold into one summary line with grade chips (**Show stats** opens them), and the Sunset timeline's warning banner becomes a **Where these warnings come from** link
@@ -168,10 +168,10 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
 
 ### Bug Fixes
 
-- Catalog, Projects and Versions:
+- API Library, Projects and Versions:
   - **Home** no longer offers **Import a spec**, **New project** or **Create an API key** to a role that can't use them
-  - The Catalog's **Source** filter no longer offers **Catalog connector**, which can't apply until connectors ship
-  - The **New version** dialog points at **Compare**, not the hidden **Merge branches**; the Catalog import guide no longer says Arazzo creates projects
+  - The API Library's **Source** filter no longer offers **API Library connector**, which can't apply until connectors ship
+  - The **New version** dialog points at **Compare**, not the hidden **Merge branches**; the API Library import guide no longer says Arazzo creates projects
 - Import:
   - Importing a spec larger than 1 MB from **Projects** or **Versions** no longer fails with *Body exceeded 1 MB limit*; the wizard now accepts specs up to 25 MB (set `APIOME_SERVER_ACTION_BODY_LIMIT` to change it)
   - Fixed upload to accept all file format extensions instead of just the 10 it had previously
@@ -195,35 +195,35 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
   - New accounts are offered two-factor as the last step of setting up their first organization — **Protect your account** sets up Authy or Google Authenticator there, or **Skip for now** and turn it on later from **Profile → Security**, which reminds you while it is off
   - Workspace owners can require two-factor for every member, with a grace period (7 days by default): **Tenants → Manage → Security**. Members without it see a reminder, then must set it up before using the app once the grace period ends; **Members** marks who is due or overdue
 - Governance:
-  - **Shadow APIs** (Govern): what your connected gateways serve that the catalog does not describe, with possible matches, drift and undeployed APIs — link, import or ignore each with a reason
+  - **Shadow APIs** (Govern): what your connected gateways serve that the API Library does not describe, with possible matches, drift and undeployed APIs — link, import or ignore each with a reason
   - **Connectors** (Bring in): add a gateway with a dry run that shows what it would sync before anything is saved, then see each connector's items, runs and settings; Git refreshes and connector runs share one **Recent runs** ledger
   - **Teams**: group workspace members into named teams with a contact e-mail, chat, on-call and documentation links, each member a lead or a member; **Roles** has a new **Teams** row (Owner and Admin manage teams, Editor and Viewer can view them)
   - **Owner findings**: lint regressions, breaking changes, verification drift, failing deploy gates, MCP trust drift, shadow APIs and failed connector syncs now reach the owner team in the notification centre (one switch per type in **Preferences → Notifications**) and its chat channel
-  - **Ownership in the lists**: Catalog, Projects, MCP servers, Published and Consumers show each entity's owner team, with a **Suggested** badge and one-click **Confirm**; filter any of them by team, assign one owner to many items from the Catalog and Projects bulk bar, and see each team's members, what it owns and its recent findings under **Workspace → Teams**
+  - **Ownership in the lists**: API Library, Projects, MCP servers, Published and Consumers show each entity's owner team, with a **Suggested** badge and one-click **Confirm**; filter any of them by team, assign one owner to many items from the API Library and Projects bulk bar, and see each team's members, what it owns and its recent findings under **Workspace → Teams**
   - **Ownership policy**: a catch-all team for findings nobody owns and an optional "require an owner to publish" gate, under the tenant's **Ownership** settings; the publish dialog shows the owner gate (off, met or blocked), and **Workspace → Teams** lists ownership drift — deleted or empty owner teams and suggestions never confirmed
   - **Dependency graph**: Apiome now records what depends on what — consumers on the fields they use, conversions, identity links, MCP sources, gateway deployments and repositories — keeping vanished dependencies visible as stale for 30 days; read it over REST (`/v1/graph/…/edges`)
   - **Declared dependencies**: say what an API depends on with `x-apiome-depends-on` in its spec, a Backstage `catalog-info.yaml` in its repository (`consumesApis`, `dependsOn`), the REST API or `apiome graph declare`; names that match nothing are listed as unresolved instead of being dropped
   - **Blast radius**: ask what a change to an operation or schema affects — direct and transitive consumers with their owner teams, plus the verification runs, contracts, deploy-gate results, SDK targets, agent tools, mock packs and deprecated-version consumers it invalidates — with `POST /v1/graph/…/blast-radius` or `apiome graph impact`
-  - **Dependency graph screens**: a **Dependencies** tab on every project, catalog item and MCP server (the edges grouped by kind with provenance, owners and stale edges, then a drawing you can expand node by node), a **Govern → Dependency graph** page to search and filter every connected entity, and a **Blast radius** drawer that lists who is affected and the evidence a change invalidates
+  - **Dependency graph screens**: a **Dependencies** tab on every project, library item and MCP server (the edges grouped by kind with provenance, owners and stale edges, then a drawing you can expand node by node), a **Govern → Dependency graph** page to search and filter every connected entity, and a **Blast radius** drawer that lists who is affected and the evidence a change invalidates
   - **Usage ingest**: traffic sources can send usage events to `POST /v1/tenants/{tenant}/usage/ingest` with a key from the new **Usage source** preset (`usage:ingest`, which allows nothing else); tokens, cookies, emails and query values are scrubbed before anything is counted, and calls are matched against published versions only
   - **Bindings and traffic** (Projects → Consumers): tell the usage index how to recognise a consumer — a header, API key or JWT claim value (hashed, never shown again) or a user-agent pattern — then compare what it declares with what it really calls, and add an undeclared operation to its contract in one click; unattributed calls are counted as anonymous
   - **Runtime edges and suggested consumers**: the Dependencies tab shows what consumers really call (with call counts and the last day seen) in an **Observed at runtime** column beside the declared edges, and lists clients seen in traffic that aren't registered — **Register consumer** adds one with its binding in a click; blast radius can follow runtime callers only
   - **Schema registry for Kafka**: point `confluent-kafka`, `kafka-avro-serializer` or Spring at `/registry/schema/{tenant}` to register and look up Avro, JSON Schema and Protobuf schemas with no client change; create its key with the new **Schema registry: read** or **read + write** preset (`registry:read`, `registry:write`). Until compatibility rules ship, a new version registers only under level `NONE`
   - **MCP registry connector**: add an MCP registry (the official registry, Azure API Center, a Kong registry or another Apiome workspace) under **Bring in → Connectors**; each server with a reachable remote joins your MCP servers with its repository and packages linked, then is discovered and graded, and the connector's **Items** tab says why any other server was not added
-  - **Schema registry in the app and CLI**: Avro, JSON Schema and Protobuf catalog items get a **Subjects** tab (versions, schema ids, compatibility level, attach and detach) and a **Registry** chip in the Catalog; **Workspace → Schema registry** sets the default level and mode and gives copy-paste serializer configuration for Python, Java and Spring with your registry URL; `apiome registry subjects|versions|register|compat|config` does the same from a terminal
-  - **Catalog home across kinds**: the Catalog counts Projects, catalog items, MCP servers, consumers, connectors and teams in tiles that filter one cross-kind list (with owners, search and **Load more**), and shows **Unowned**, **Stale** and **Shadow** callouts that open the pages dealing with them; `GET /v1/catalog/{tenant}/entities` lists every kind in one shape
-  - **Agents and models**: register the AI agents that call your APIs (runtime, model, agent keys) and the models they run on under **Bring in → Catalog**; an agent becomes a consumer of every API its keys can call — in impact, the blast radius and the dependency graph — its key revocations mark those edges stale, and a model's deprecation date shows on every agent that runs on it
-  - **Gateway environments as entities**: each connector environment is now a **gateway config** — a connector's new **Environments** tab opens its page with the APIs it serves, auth and rate-limit posture, the declared loss (no schemas), an owner and its graph; **Push back** exports a catalog item back to Kong with the fidelity report first (AWS, Azure APIM and Apigee follow with FMT-7.7); `deployed_on` edges now point at the environment
-  - **Catalog facts**: catalog items, Projects, MCP servers, connectors, gateway environments, agents and models show a **Facts** checklist — owner, consumers, dependencies, freshness, deployment, shadow APIs, registry level, trust baseline — each Met, Not met, Not applicable or Not assessed with its evidence; no score until maturity ladders arrive
-  - **Migrate from Backstage or Compass**: repository scans read `catalog-info.yaml` (`kind: API` definitions are imported; components, systems, domains, groups and owners become suggestions), and **Import to catalog** takes a **Compass export**; **Catalog → Import reports** lists what is waiting — **Create team**, **Register component** or **Apply to** an existing Project — and every unmapped field. Nothing becomes an owner or a component without a click; accepted components are a new catalog kind with links, an owner and declared dependencies
-  - **Schema registry connector**: add a Confluent, Karapace or Apicurio schema registry under **Bring in → Connectors** (basic auth, a bearer token or none); every subject is mirrored on a schedule as a schema subject with its versions, schema ids and compatibility level, each new version becomes a catalog revision, and the connector's **Items** tab says why a subject was not mirrored
+  - **Schema registry in the app and CLI**: Avro, JSON Schema and Protobuf library items get a **Subjects** tab (versions, schema ids, compatibility level, attach and detach) and a **Registry** chip in the API Library; **Workspace → Schema registry** sets the default level and mode and gives copy-paste serializer configuration for Python, Java and Spring with your registry URL; `apiome registry subjects|versions|register|compat|config` does the same from a terminal
+  - **API Library home across kinds**: the API Library counts Projects, library items, MCP servers, consumers, connectors and teams in tiles that filter one cross-kind list (with owners, search and **Load more**), and shows **Unowned**, **Stale** and **Shadow** callouts that open the pages dealing with them; `GET /v1/catalog/{tenant}/entities` lists every kind in one shape
+  - **Agents and models**: register the AI agents that call your APIs (runtime, model, agent keys) and the models they run on under **Bring in → API Library**; an agent becomes a consumer of every API its keys can call — in impact, the blast radius and the dependency graph — its key revocations mark those edges stale, and a model's deprecation date shows on every agent that runs on it
+  - **Gateway environments as entities**: each connector environment is now a **gateway config** — a connector's new **Environments** tab opens its page with the APIs it serves, auth and rate-limit posture, the declared loss (no schemas), an owner and its graph; **Push back** exports a library item back to Kong with the fidelity report first (AWS, Azure APIM and Apigee follow with FMT-7.7); `deployed_on` edges now point at the environment
+  - **API Library facts**: library items, Projects, MCP servers, connectors, gateway environments, agents and models show a **Facts** checklist — owner, consumers, dependencies, freshness, deployment, shadow APIs, registry level, trust baseline — each Met, Not met, Not applicable or Not assessed with its evidence; no score until maturity ladders arrive
+  - **Migrate from Backstage or Compass**: repository scans read `catalog-info.yaml` (`kind: API` definitions are imported; components, systems, domains, groups and owners become suggestions), and **Import to API Library** takes a **Compass export**; **API Library → Import reports** lists what is waiting — **Create team**, **Register component** or **Apply to** an existing Project — and every unmapped field. Nothing becomes an owner or a component without a click; accepted components are a new API Library kind with links, an owner and declared dependencies
+  - **Schema registry connector**: add a Confluent, Karapace or Apicurio schema registry under **Bring in → Connectors** (basic auth, a bearer token or none); every subject is mirrored on a schedule as a schema subject with its versions, schema ids and compatibility level, each new version becomes an API Library revision, and the connector's **Items** tab says why a subject was not mirrored
 - Security:
   - Confirming a new account now asks for the password you chose at sign-up, and makes it the account's only password: someone who signed up first with your address can no longer keep a way into the account you confirm
-  - **Catalog**, **Projects** and **Versions** show each button and menu item only to a role that can use it: a **Viewer** sees reads and **Export**, an **Editor** everything but **Publish** / **Unpublish**, an **Owner** everything. The table is on the Roles help page, and converting a catalog item now needs `projects:create` in the REST API too
+  - **API Library**, **Projects** and **Versions** show each button and menu item only to a role that can use it: a **Viewer** sees reads and **Export**, an **Editor** everything but **Publish** / **Unpublish**, an **Owner** everything. The table is on the Roles help page, and converting a library item now needs `projects:create` in the REST API too
   - Linked-account sign-in tokens and personal access tokens are now encrypted at rest
   - Sign-in redirects and the session cookie now follow the Public Suffix List, so an installation on a shared hosting domain (such as `*.vercel.app` or `*.co.uk`) no longer trusts its neighbours
   - Linking a sign-in provider and linking related APIs can now only be started from Apiome's own pages, and a sign-in during a database outage no longer trusts the remembered workspace
-  - Editing, deleting, restoring and permanently deleting a project from **Projects** or **Catalog** now checks that you are signed in, that the project is in your workspace and that your role allows it (`projects:edit` / `projects:delete`) — the same rule the REST API applies; creating a project is checked the same way and always lands in your current workspace
+  - Editing, deleting, restoring and permanently deleting a project from **Projects** or **API Library** now checks that you are signed in, that the project is in your workspace and that your role allows it (`projects:edit` / `projects:delete`) — the same rule the REST API applies; creating a project is checked the same way and always lands in your current workspace
   - Every change the app makes on your behalf now checks who you are first: your profile, password and linked accounts only accept your own account; workspace members and settings need a workspace administrator; API keys need `api_keys:create`, `api_keys:edit` or `api_keys:delete`; making a version public or private needs `versions:publish`; an import can only be started (`imports:create`) and followed by the person who started it; and the admin console needs the admin sign-in
 
 ## REST API
@@ -253,15 +253,15 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
 
 #### Fixed
 - **Export OpenAPI projects (#6277)** — the Export dialog (targets, preflight, fidelity, emit), SDK regeneration,
-  agent toolsets and gateway postures answered `422` "This catalog item has no captured source material…" for every
+  agent toolsets and gateway postures answered `422` "This library item has no captured source material…" for every
   OpenAPI project, which keeps no copy of the imported document. The document is now rebuilt from the project's
   classes and paths, as the spec viewer does. Non-OpenAPI revisions without source still answer `422`.
 
 ### 1.449.0 — 2026-10-24
 
 #### Changed
-- **Permission matrix for Catalog and Projects (RC6-H5, #6212)** — `docs/catalog-projects-permission-matrix.json`
-  tables every Catalog, Projects and Versions action, the permission it needs and its REST calls;
+- **Permission matrix for API Library and Projects (RC6-H5, #6212)** — `docs/catalog-projects-permission-matrix.json`
+  tables every API Library, Projects and Versions action, the permission it needs and its REST calls;
   `tests/test_permission_matrix.py` proves each call refuses Viewer / Editor / Owner exactly as the table says.
   - `POST /v1/catalog/{tenant_slug}/{item_id}/convert` with `dryRun=false` now needs `projects:create` (`403`
     otherwise): a commit creates a project, and the route had no permission check. The dry-run preview still needs
@@ -534,7 +534,7 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
 ### 1.438.0 — 2026-10-23
 
 #### Added
-- **VSAM catalog and CICS BMS map import (#5484, FMT-11.3)**: two import sources of the `mainframe-misc` family, both on
+- **VSAM API Library and CICS BMS map import (#5484, FMT-11.3)**: two import sources of the `mainframe-misc` family, both on
   the **data_schema** paradigm. Each is pinned to its sub-format, so each refuses the other's text as `FORMAT_MISMATCH`;
   they share `app.mainframe_misc_common` (taxonomy-coded `MainframeParseError`, encoding check, identifier helper),
   `app.mainframe_misc_normalizer` and `app.mainframe_misc_import_source`.
@@ -635,7 +635,7 @@ From the in-app **What's new** for *Apiome 10-2026 RC6*.
     is the property's value (never a secret-named one's); interface and environment endpoints become servers.
   - **Test suites are recorded as declared test intent**: a new format-neutral root extra `declared_tests`
     (`app.declared_test_intent`) holds suites → cases → steps (type, the canonical operation key a request step calls,
-    assertions with their scrubbed expectations). `app.catalog_parsed_model.derive_parsed_model` shows it on the catalog
+    assertions with their scrubbed expectations). `app.catalog_parsed_model.derive_parsed_model` shows it on the library
     item as a **Declared tests** group (one `TEST` entity per case). Groovy scripts are never read.
   - Credentials are never read (`credentials` blocks yield `authType` / `wssType` only); every other value passes the
     scrub gate. Declared limits (`soapui.test_case`, `soapui.groovy_script`, `soapui.auth_credential`,
@@ -841,7 +841,7 @@ The OpenAPI version moves to 1.295.0.
   - A fileset of payloads (a session) names alias-only DATA metrics through the BIRTH in the same set; alone, such a
     metric keeps the placeholder `alias:<n>` and a `sparkplug.alias_unresolved` limit.
   - A topic-namespace description (JSON, `"namespace": "spBv1.0"`) declares the topics and the edge node's and each
-    device's metric catalogue; topics contradicting the declared namespace, group, edge node or host application are
+    device's metric list; topics contradicting the declared namespace, group, edge node or host application are
     refused with `INPUT_SEMANTIC_INVALID`, every contradiction listed. Its broker becomes a server and its `qos` /
     `retained` each operation's MQTT binding.
   - A native analyzer (`sparkplug@1.0.0`) describes each payload and metric (values under the value-visibility
@@ -923,14 +923,14 @@ The OpenAPI version moves to 1.293.1.
     count as inferred), and EPIC-8 — `typescript-types`, `zod`, `trpc`, `pydantic`, `cue`, `pkl`, `dhall` stamp every
     type Apiome named (an anonymous object, union or map, a generic instantiation, a tRPC procedure's inline payload
     type) as synthesized with its evidence.
-  - **Catalog detail**: `GET /v1/catalog/{tenant_slug}/{item_id}` — each `parsed` entity carries `provenance` and
+  - **API Library detail**: `GET /v1/catalog/{tenant_slug}/{item_id}` — each `parsed` entity carries `provenance` and
     `provenanceEvidence`, and the detail carries `provenanceSummary` (`declared`, `inferred`, `synthesized`, `total`,
     `inferredRatio`), from the one reconstructed model.
   - **Lint**: a third unconditional pack, `provenance`, with `provenance.inferred-construct-ratio` (category
     `provenance`, `info`): one finding per artifact with any inferred construct, e.g. "62% of this item's constructs
     are inferred (13 of 21)." Seeded into *Apiome Recommended* by `V311__style_guide_builtin_reseed_provenance_pack_5467.sql`.
   - **Publish gate**: when the resolved style guide sets the rule to `error`, publishing a Project converted from a
-    catalog item with an inferred construct is refused (422) naming the source item, unless force-published. Never
+    library item with an inferred construct is refused (422) naming the source item, unless force-published. Never
     blocks under the default guide; best-effort on any fault.
   - The import preview ledger reads the class through the vocabulary and shows explicit evidence; the AsyncAPI emitter
     no longer copies the stamp keys into emitted objects.
@@ -944,7 +944,7 @@ The OpenAPI version moves to 1.293.1.
 
 #### Added
 - **CUE, Pkl and Dhall import (#5466, FMT-8.5)**: three new import sources — `cue`, `pkl` and `dhall` — read typed
-  configuration schemas as schemas-only catalog sources, each **evaluated by its own tool** in the sandboxed toolchain
+  configuration schemas as schemas-only API Library sources, each **evaluated by its own tool** in the sandboxed toolchain
   runner (network isolation forced on and strict, a private home and cache, a 20 s limit), projected to JSON Schema and
   modelled by the shared JSON Schema translator (`app.zod_normalizer.translate_schema`, now dialect-aware) and the
   FMT-8.1 model.
@@ -977,7 +977,7 @@ The OpenAPI version moves to 1.293.1.
 
 #### Added
 - **Pydantic model import (#5465, FMT-8.4)**: a new `pydantic` import source reads a module or package of Pydantic
-  models as a schemas-only catalog source — **statically, with `ast`; no user module is ever imported or executed**.
+  models as a schemas-only API Library source — **statically, with `ast`; no user module is ever imported or executed**.
   No toolchain is needed.
   - `BaseModel` subclasses (inheritance in pydantic's field order, generics instantiated by subclassing), `Enum`
     subclasses, `Literal`, `Optional` / `Union` / `X | Y`, containers, nested and self-referencing models, and
@@ -1022,7 +1022,7 @@ The OpenAPI version moves to 1.293.1.
 
 #### Added
 - **Zod schema import (#5463, FMT-8.2)**: a new `zod` import source reads the exported Zod schemas of a
-  TypeScript module (or a module set) — with their validation constraints — as a schemas-only catalog source.
+  TypeScript module (or a module set) — with their validation constraints — as a schemas-only API Library source.
   - The module is **evaluated**: `toolchain/zod-extract.mjs` transpiles it with the bundled TypeScript, runs it
     with the bundled Zod 3.25 and serializes every exported schema to JSON Schema from Zod's `_def` tree.
     `app.zod_normalizer` maps that onto canonical types through the FMT-8.1 projection, so Zod schemas and
@@ -1053,7 +1053,7 @@ The OpenAPI version moves to 1.293.1.
 #### Added
 - **TypeScript type declaration import (#5462, FMT-8.1)**: a new `typescript-types` import source reads the
   exported `interface`, `type` and `enum` declarations of a `.ts` / `.d.ts` module — or a set of modules that
-  `import type` from one another — as a schemas-only catalog source (`data_schema`).
+  `import type` from one another — as a schemas-only API Library source (`data_schema`).
   - The module is read by the TypeScript compiler itself: `toolchain/typescript-types-extract.mjs` runs the
     `typescript` compiler API in the Node toolchain sandbox and emits a neutral JSON AST that
     `app.typescript_types_normalizer` maps to canonical types.
@@ -1148,7 +1148,7 @@ The OpenAPI version moves to 1.293.1.
     per-path rules, auth flags, a policies file) and Tyk OAS definitions through the OpenAPI adapter
     with `x-tyk-api-gateway` middleware attached; the OpenAPI adapter steps down for such documents.
   - Every operation is `provenance: inferred` (`PROXY_ROUTE_FLAVORS` joins `INFERRED_ROUTE_FLAVORS` and
-    `POLICY_PLUGIN_FLAVORS`); classic imports are schemaless, non-publishable catalog items.
+    `POLICY_PLUGIN_FLAVORS`); classic imports are schemaless, non-publishable library items.
   - Reviewed capability-registry seeds for all five (registry version 24); the nginx entry lists the
     subset directive by directive. Version coverage, declared parser limits and ledger labels added;
     `traefik` and `tyk` join the always-scrubbed intake formats.
@@ -1169,7 +1169,7 @@ The OpenAPI version moves to 1.293.1.
     `path_separated_prefix` → `PathPrefix`, `safe_regex`/`regex` → `RegularExpression`), so the three
     formats normalize identically. Header, query-parameter and method matches become match conditions.
   - Every operation and service is stamped `provenance: inferred`; there are no request/response schemas,
-    so imports land in the catalog as non-publishable (same routing reason as Kong and Gateway API).
+    so imports land in the API Library as non-publishable (same routing reason as Kong and Gateway API).
   - Constructs with no canonical HTTP operation are declared on the coverage ledger, never flattened:
     Envoy `connect_matcher`, `runtime_fraction`/`grpc` qualifiers, inverted header matches, RDS/LDS/ADS
     sources; Istio `delegate`, `tls`/`tcp` blocks, `sourceLabels`/`withoutHeaders`, non-routing kinds.
@@ -1375,7 +1375,7 @@ The OpenAPI version moves to 1.293.1.
 - **A normalizer can ask for the verbatim upload not to be stored.** Canonical extras
   `source_retention: {"verbatim": false, "reason": ...}` make the import persist `format_metadata.sourceContent` as
   `null` with `sourceWithheld: <reason>` (`import_source_pipeline.source_retention_withheld`). DICOM uses it
-  (`dicom-patient-and-pixel-data`). Converting a catalog item whose source was withheld now explains why there is
+  (`dicom-patient-and-pixel-data`). Converting a library item whose source was withheld now explains why there is
   nothing to convert instead of asking for a re-import.
 
 ### 1.410.0 — 2026-10-20
@@ -1479,7 +1479,7 @@ The OpenAPI version moves to 1.293.1.
     sequence B (a second `{4:}` block, or the first field 50 of one). Refusals carry intake codes: an unterminated
     text block is `INPUT_TRUNCATED` when its last field is incomplete and `INPUT_MALFORMED` when only the `-}` is
     missing; no field 20, no block 2 or an unsupported type is `INPUT_SEMANTIC_INVALID`.
-  - `app/swift_mt_fields.py` — a stated field catalogue: option-letter party shapes (A/B/C/D/F/K), amounts,
+  - `app/swift_mt_fields.py` — a stated field list: option-letter party shapes (A/B/C/D/F/K), amounts,
     balances, statement lines with supplementary code words, narratives with `/CODE/` qualifiers. Content that does
     not match is kept as lines and flagged, never refused. The MT → MX table (`pacs.008`, `pacs.009`, `pacs.009`
     COV, `camt.053`, `camt.052`) and the disclaimer every note carries.
@@ -1530,7 +1530,7 @@ The OpenAPI version moves to 1.293.1.
 #### Added
 - **UN/EDIFACT import (#5445, FMT-6.1)**: the new **`edifact`** import source (formats `edifact`, `un-edifact`;
   `.edi` / `.edifact`; file / URL / paste / fileset) reads a UN/EDIFACT batch interchange (ISO 9735) into the
-  Catalog, beside EDI X12:
+  API Library, beside EDI X12:
   - `app/edifact_parser.py` — a hand-written reader of `UNA` service string advice (or the ISO 9735 defaults, or
     the level-B control characters), release characters, syntax-4 repetition, and the `UNB`/`UNZ`, `UNG`/`UNE`,
     `UNH`/`UNT` envelopes. Every segment keeps its exact offset, length, line and column. Refusals carry intake
@@ -1574,7 +1574,7 @@ The OpenAPI version moves to 1.293.1.
   and the round-trip matrix row.
 
 #### Changed
-- The `xregistry` registry crawl now also crawls the **message registry** (`messagegroups/<id>`, one catalog
+- The `xregistry` registry crawl now also crawls the **message registry** (`messagegroups/<id>`, one library
   item per group) and the **endpoint registry** (`endpoints/<id>`, one item per endpoint, holding the groups it
   references), both imported with the `xregistry` adapter and compared by content digest. A collection the
   registry answers `404` for is treated as absent (a root serving none of them fails the sync). Scope `groups`
@@ -1587,7 +1587,7 @@ The OpenAPI version moves to 1.293.1.
 - **Registry-as-source ingestion (#3978, MFI-18.5)**: an import adapter can declare a **registry crawl**
   (`ImportSource.registry_crawl`, exposed as `registry_crawl` on `GET /v1/import/sources`) — list → page → fetch
   each → normalize → version — that runs on the CDG-1.1 connector engine as the new **`registry`** connector kind
-  (scope `{"protocol": …}`). Each artifact is one inventory row and one catalog item. A changed artifact is a
+  (scope `{"protocol": …}`). Each artifact is one inventory row and one library item. A changed artifact is a
   new revision of the same item, with a change report. Re-crawl skips artifacts whose revision is unchanged,
   and those with no revision whose content is unchanged. Every revision records per-artifact provenance
   (`format_metadata.connector_source` gains `registryProtocol`). Cadence, the tenant pull quota, the run
@@ -1640,7 +1640,7 @@ The OpenAPI version moves to 1.293.1.
 ### 1.401.0 — 2026-10-20
 
 #### Added
-- **Agentic-web site manifest import source (#3976, MFI-18.3)**: the `agents-manifest` adapter catalogs a site's
+- **Agentic-web site manifest import source (#3976, MFI-18.3)**: the `agents-manifest` adapter imports a site's
   agentic-web manifest in four dialects — the agents.txt companion `agents.json` (`site`, `mcp` / `a2a` / `skills` /
   `ucp` / `webmcp` endpoint lists, `payments`), the Agent Web Protocol `/.well-known/agent.json` (`protocols`,
   `actions` with `via`, `auth`), `agents.txt` directives (`MCP:`, `A2A:`, `Skills:`, `UCP:`, `WebMCP:`, `X-…`,
@@ -1655,7 +1655,7 @@ The OpenAPI version moves to 1.293.1.
   `agents-manifest` lint pack (6 rules: `agents-manifest.broken-endpoint-ref`, `agents-manifest.undeclared-via`,
   `agents-manifest.insecure-endpoint`, `agents-manifest.duplicate-endpoint`, `agents-manifest.duplicate-action-id`,
   `agents-manifest.no-agent-endpoints`); the two blocking rules carry scanner transparency and evidence fixtures.
-  The catalog item detail renders **Endpoints**, **Actions**, **Discovery seeds** and **Payments** groups.
+  The library item detail renders **Endpoints**, **Actions**, **Discovery seeds** and **Payments** groups.
 - Corpus: six valid and five negative `apiome-ui/examples/agents-manifest/` fixtures covering four sites, with
   goldens; multi-file rung waived.
 - apiome-db V305 seeds the `agents-manifest.*` pack into the built-in style guide.
@@ -1663,7 +1663,7 @@ The OpenAPI version moves to 1.293.1.
 ### 1.400.0 — 2026-10-20
 
 #### Added
-- **ACP agent manifest import source (#3975, MFI-18.2)**: the `acp` adapter catalogs ACP (Agent Communication
+- **ACP agent manifest import source (#3975, MFI-18.2)**: the `acp` adapter API Libraries ACP (Agent Communication
   Protocol) agents from a single agent manifest or a server's `GET /agents` listing (`{"agents": [...]}`), as a
   file, URL, paste or fileset, or live from `<server>/agents` through the SSRF-guarded client
   (`AcpImportSource.introspect`; a `…/agents/<name>` URL imports one agent). Normalizes to the `agent` paradigm
@@ -1673,7 +1673,7 @@ The OpenAPI version moves to 1.293.1.
   `updated_at` are kept in `raw` only, so they never change the fingerprint. A live listing's URL becomes the
   model's server. New `acp` lint pack (9 rules: `acp.duplicate-agent-name`, `acp.invalid-agent-name`,
   `acp.agent-missing-description`, `acp.duplicate-capability-name`, `acp.capability-missing-description`,
-  `acp.no-capabilities`, `acp.untyped-content`, `acp.missing-tags`, `acp.missing-license`). The catalog item
+  `acp.no-capabilities`, `acp.untyped-content`, `acp.missing-tags`, `acp.missing-license`). The library item
   detail renders an ACP document as an **Agents** group.
 - Corpus: six valid and five negative `apiome-ui/examples/acp/` fixtures with goldens; multi-file rung waived.
 
@@ -1691,7 +1691,7 @@ The OpenAPI version moves to 1.293.1.
 ### 1.399.0 — 2026-10-20
 
 #### Added
-- **A2A Agent Card import source (#3974, MFI-18.1)**: the `a2a` adapter catalogs an A2A (Agent2Agent)
+- **A2A Agent Card import source (#3974, MFI-18.1)**: the `a2a` adapter imports an A2A (Agent2Agent)
   agent from its Agent Card, as a file, URL, paste or fileset, or live from the agent's
   `/.well-known/agent-card.json` (falling back to `/.well-known/agent.json`) through the SSRF-guarded client
   (`A2aImportSource.introspect`). The card normalizes to the `agent` paradigm: one service per agent (its
@@ -1704,7 +1704,7 @@ The OpenAPI version moves to 1.293.1.
   `a2a.insecure-endpoint`, `a2a.missing-required-field`, `a2a.skill-missing-description`,
   `a2a.skill-missing-tags`, `a2a.skill-without-modes`. `GET /v1/import/sources` lists the source with
   `supports_live_discovery: true`.
-- The catalog item detail `parsed` model renders an A2A card as a **Skills** group (tags in `meta`; id,
+- The library item detail `parsed` model renders an A2A card as a **Skills** group (tags in `meta`; id,
   description, modes, examples and security as rows).
 - Corpus: six valid and five negative `apiome-ui/examples/a2a/` fixtures with goldens; the multi-file rung is
   waived (a card is one self-contained document).
@@ -1776,7 +1776,7 @@ The OpenAPI version moves to 1.293.1.
 ### 1.395.0 — 2026-10-19
 
 #### Added
-- **Security axis and 0–100 security score for catalog revisions (#5921, ASP-1.3)**: `clx-axis-v1` moves to
+- **Security axis and 0–100 security score for API Library revisions (#5921, ASP-1.3)**: `clx-axis-v1` moves to
   implementation revision `3`. For an API-paradigm revision the `security` axis is now assessed from the newest
   native run's `security`-category findings — before, it was assessed for MCP servers only — under a published,
   deterministic formula: `100 − Σ_rule min(20, Σ_findings penalty(severity) × weight(rule))` with the house
@@ -1789,7 +1789,7 @@ The OpenAPI version moves to 1.293.1.
   algorithm id are unchanged; the security axis of an API revision is not comparable across the bump, every other
   axis and every MCP / data-contract subject is byte-identical.
   - **OWASP sub-scores.** The stored axis carries `ruleset`, `skipped_rules` and `owasp`: one entry per OWASP API
-    Security Top 10 (2023) category (`API1` … `API10`, new `app.owasp_api` catalog) with `score`,
+    Security Top 10 (2023) category (`API1` … `API10`, new `app.owasp_api` API Library) with `score`,
     `finding_count` and `coverage` — `full` when at least one rule citing the category evaluated, `none` when every
     such rule was skipped for the format or none cites it (rendered *not assessed*, never 100). The axis coverage
     is `partial` when the run skipped registered security rules. Served on `LintAxisOut` as `ruleset`, `owasp[]`
@@ -1800,7 +1800,7 @@ The OpenAPI version moves to 1.293.1.
     newest persisted `clx-axis-v1` evaluation (two lateral steps on V168's index: newest evaluation, then its
     security axis) — a 50-revision list issues zero lint requests. Null when the axis is not assessed.
   - **`GET /v1/lint/rules`** publishes `weight` (security rules; null otherwise) and `owasp` (the category ids a
-    rule cites, declared through the new `LintRule.owasp_ids` field and validated against the catalog when the
+    rule cites, declared through the new `LintRule.owasp_ids` field and validated against the API Library when the
     registry is built) on every entry.
   - **`GET /v1/lint/workspace/summary`** adds `bySubjectType` to every axis rollup — assessed / not-assessed
     counts split by `catalog_revision` and `mcp_endpoint_version`.
@@ -1874,7 +1874,7 @@ The OpenAPI version moves to 1.293.1.
   - **Mirroring.** Each subject is mirrored into the CDG-4.2 subject model: every upstream version not mirrored yet is
     read with `GET /subjects/{s}/versions/{v}` (`GET /schemas/ids/{id}` when the body has no schema text), deduplicated
     by upstream schema id (within the sync and across syncs), fingerprinted by its import source, and — only when the
-    workspace does not hold the content yet — imported as a new revision of the subject's catalog item, labelled with
+    workspace does not hold the content yet — imported as a new revision of the subject's library item, labelled with
     the upstream version and carrying the connector provenance. The upstream compatibility level is copied onto the
     subject; the naming strategy is inferred from the subject name and the record name when the subject states none.
     Versions the registry no longer lists are soft-deleted on the mirror (their revisions stay). Compatibility checks are
@@ -1886,7 +1886,7 @@ The OpenAPI version moves to 1.293.1.
     `schema_subject_versions.upstream_version` and `upstream_schema_id` (unique per subject). Exposed as `sourceRef` /
     `sourceConnectorId` on subjects and `upstreamVersion` / `upstreamSchemaId` on subject versions.
   - **Engine.** `ItemSyncOutcome` gains `project_id` and `pulls`, so a `sync_item` source can link its inventory row to a
-    catalog item and count several pulls; each version or schema read counts against the polling quota. Schema registry
+    library item and count several pulls; each version or schema read counts against the polling quota. Schema registry
     connectors raise no shadow-API notification and are left out of the shadow-API report.
 
 ### 1.391.0 — 2026-10-19
@@ -1895,7 +1895,7 @@ The OpenAPI version moves to 1.293.1.
 - **Backstage and Compass import (#5983, CDG-5.5)**: everything a Backstage or Atlassian Compass catalog describes
   arrives as a suggestion with its provenance. Nothing becomes a team, a component or a confirmed owner without a click.
   - **Backstage.** Repository scans read every `catalog-info.yaml`. A `kind: API` with `spec.definition` (inline, or a
-    `$text` / `$openapi` / `$json` / `$yaml` path beside the file) is imported through the import pipeline as a catalog
+    `$text` / `$openapi` / `$json` / `$yaml` path beside the file) is imported through the import pipeline as a library
     item; an unchanged definition is not imported again. `Component`, `System` and `Domain` entities become component
     suggestions (links, type, lifecycle, parent, owner, `dependsOn` / `consumesApis`). `Group` entities and every
     `spec.owner` become team suggestions.
@@ -1906,11 +1906,11 @@ The OpenAPI version moves to 1.293.1.
   - **Reports.** `GET …/catalog-migrations` and `…/catalog-migrations/{id}` return each import report: counts, the
     suggestions and every unmapped field (entity, path, reason; values are never stored).
   - **Decisions.** `POST …/catalog-migration-suggestions/{id}/accept` (`{name, slug, asComponent}`) creates a team
-    (or links the live team with its slug), registers a component, or applies a component to the Project or catalog
+    (or links the live team with its slug), registers a component, or applies a component to the Project or library
     item it matches. Imported owners are written only as `entity_owners` suggestions (sources `backstage` /
     `compass`). `…/dismiss` keeps a suggestion out of later runs. 409 `migration-suggestion-decided` /
     `migration-slug-taken`. Audited as `catalog.migration.*`.
-  - **Components.** A new `component` entity kind (apiome-db V299 `catalog_components`) in the catalog registry, the
+  - **Components.** A new `component` entity kind (apiome-db V299 `catalog_components`) in the API Library registry, the
     graph, owners and facts; `GET …/catalog-components/{slug}`. Declared references to a component resolve when it
     is accepted (`app.declared_dependencies.promote_unresolved`).
   - RBAC: `imports:view` to read, `imports:create` to upload and decide, plus `teams:create` to accept a team.
@@ -1919,13 +1919,13 @@ The OpenAPI version moves to 1.293.1.
 ### 1.390.0 — 2026-10-19
 
 #### Added
-- **Catalog facts for per-kind scorecards (#5982, CDG-5.4)**: `GET /v1/catalog/{tenant}/entities/{kind}/{id}/facts`
-  returns the typed facts a catalog entity carries, each with a status (`met`, `unmet`, `not_applicable`,
+- **API Library facts for per-kind scorecards (#5982, CDG-5.4)**: `GET /v1/catalog/{tenant}/entities/{kind}/{id}/facts`
+  returns the typed facts an API Library entity carries, each with a status (`met`, `unmet`, `not_applicable`,
   `not_assessed`), a value, a detail line and evidence links: `owner.present`, `owner.contactable`,
   `consumers.declared` (count), `dependencies.declared`, `refresh.fresh` (its repository, connector, MCP discovery or
   gateway sync last succeeded within twice its cadence; not applicable when nothing refreshes it), `deployment.known`
   (current `deployed_on` edges), `shadow.none` (the shadow report for the connector or environment; not assessed on a
-  stale inventory), `registry.level-set` (catalog items' schema subjects), `mcp.baseline-approved` and
+  stale inventory), `registry.level-set` (library items' schema subjects), `mcp.baseline-approved` and
   `agent.readiness` (always `not_assessed` until ATQ-2). Which facts apply depends on the kind (`app.catalog_facts`).
   `score` is always `null` until GVM-1.x maturity ladders consume the facts; a grade is never computed from partial
   facts. Needs `view` on the kind's resource; 422 for an unknown kind, 404 for an unknown entity. OpenAPI 1.254.0.
@@ -1942,8 +1942,8 @@ The OpenAPI version moves to 1.293.1.
   (`?connector=`) and `GET …/gateway-configs/{slug}` (with the APIs served), `imports:view`. `pushBack.target` names the
   export target that writes the gateway's format (`kong` for Kong connectors); AWS API Gateway, Azure APIM and Apigee
   report `pushBack.reason: fmt-7.7` until FMT-7.7 (#5461) ships their emit modes. **Changed:** `deployed_on` graph edges
-  now run from a Project or catalog item to the gateway config of the environment serving it (was: to the connector);
-  `gateway_config` is a graph node kind, a catalog entity kind and an owner kind. OpenAPI 1.253.0.
+  now run from a Project or library item to the gateway config of the environment serving it (was: to the connector);
+  `gateway_config` is a graph node kind, an API Library entity kind and an owner kind. OpenAPI 1.253.0.
 
 ### 1.388.0 — 2026-10-19
 
@@ -1959,20 +1959,20 @@ The OpenAPI version moves to 1.293.1.
   and a contract revision with the new source `agent`, so CTG impact, the blast radius and the `consumes` graph edges
   include it. Revoking or unlinking a key, narrowing its allowlist, or retiring the agent records a new revision and
   the dropped edges go stale. An agent shows its model's deprecation date; agent responses carry a key's name, prefix
-  and status, never its secret or hash. `agent` and `model` join the catalog entity registry and the owner kinds;
+  and status, never its secret or hash. `agent` and `model` join the API Library entity registry and the owner kinds;
   agent usage (`GET …/agent-usage`) names each key's `agentSlug`. OpenAPI 1.252.0.
 
 ### 1.387.0 — 2026-10-19
 
 #### Added
 - **Entity-kind registry and unified entity list (#5979, CDG-5.1)**: `app.catalog_entities` is one code registry of
-  catalog entity kinds — `api` (publishable Projects), `spec` (catalog items), `mcp_server`, `consumer`, `connector`
+  API Library entity kinds — `api` (publishable Projects), `spec` (library items), `mcp_server`, `consumer`, `connector`
   and `team` — each declaring its table, live predicate, slug / description columns, owner kind, graph node kind,
   RBAC view resource and UI routes. `GET /v1/catalog/{tenant}/entities?kind=&team=&q=&cursor=&limit=` returns one
   page across kinds in a common envelope (`kind`, `id`, `slug`, `name`, `description`, `owner`, `updatedAt`, `href`,
   `graphNode`), ordered by name, then kind, then id, with a keyset `pagination.nextCursor`; it issues one bounded
   read per kind whatever the page holds. `GET /v1/catalog/{tenant}/entities/summary` counts every kind (one
-  statement) and returns the catalog home callouts: `unowned` (no confirmed owner team), `stale` (connectors and MCP
+  statement) and returns the API Library home callouts: `unowned` (no confirmed owner team), `stale` (connectors and MCP
   servers not refreshed within twice their cadence) and `shadow` (the shadow-API report's count). Kinds the caller
   may not view are left out; a `team` filter leaves out kinds without owners; an unknown `kind` is a 422 and a
   malformed `cursor` a 400. The graph labeller (`graph_nodes.label_sql`) now derives its entity queries from the
@@ -1999,7 +1999,7 @@ The OpenAPI version moves to 1.293.1.
   `catalog_connector_items.mcp_endpoint_id` and `discovered_reason`). Run summaries count `discovered` entries and list
   up to 50 under `discoveredItems`.
 - The sync engine (`app.catalog_connector_sync`) gains a `sync_item(db, candidate, row, actor_id) -> ItemSyncOutcome`
-  source hook for sources that create their own catalog objects, and a `reports_shadow_apis` source flag.
+  source hook for sources that create their own API Library objects, and a `reports_shadow_apis` source flag.
 
 #### Changed
 - MCP registry connectors are excluded from the shadow-API report and raise no shadow-API notifications.
@@ -2041,9 +2041,9 @@ The OpenAPI version moves to 1.249.0.
 - **Schema subject model (#5974, CDG-4.2)**: apiome-db **V294** adds `schema_registry_config` (per-tenant default
   compatibility level and mode, plus `next_schema_id`, the per-tenant schema id counter), `schema_registry_schemas` (one
   row per distinct schema: `schema_id`, `schema_type` `AVRO|JSON|PROTOBUF`, `fingerprint` + `fingerprint_kind`
-  `canonical-model` — `avro-pcf` reserved for MFI-12.1 #3782 — and the catalog revision that first held it; UNIQUE
+  `canonical-model` — `avro-pcf` reserved for MFI-12.1 #3782 — and the API Library revision that first held it; UNIQUE
   (tenant, schema_id) and (tenant, type, kind, fingerprint)), `schema_subjects` (name unique among live subjects,
-  `strategy` `topic|record|topic_record`, nullable `compatibility_level` = tenant default, `mode`, backing catalog item,
+  `strategy` `topic|record|topic_record`, nullable `compatibility_level` = tenant default, `mode`, backing library item,
   soft delete) and `schema_subject_versions` (subject, version, schema_id, the holding `project_id` +
   `version_record_id`, `references`, soft delete; UNIQUE (subject, version) and (subject, schema_id)). Schema ids live
   in their own table so two subjects holding one schema share its id. `app.schema_registry` (rules, strategy mapping to
@@ -2051,7 +2051,7 @@ The OpenAPI version moves to 1.249.0.
   `app.schema_registry_store` (`record_version` creates the subject, finds or allocates the id and inserts the next
   version in one transaction) and `app.schema_registry_service` (register: an existing fingerprint returns its version,
   one held by another subject shares its id and revision, a new one is imported through `run_adapter_import_job` as a
-  revision of the subject's catalog item; attach: an existing Avro / JSON Schema / Protobuf catalog item's latest
+  revision of the subject's library item; attach: an existing Avro / JSON Schema / Protobuf library item's latest
   revision becomes version 1, history untouched). Routes under `/v1/tenants/{t}/schema-registry` (`schema-registry`
   tag): `GET|PUT /config`, `GET /subjects`, `GET|PUT|DELETE /subjects/{s}`, `GET|POST /subjects/{s}/versions`,
   `GET /subjects/{s}/versions/{n|latest}`, `POST /subjects/{s}/attach`, `GET /schemas/ids/{id}` (resolves after its
@@ -2063,7 +2063,7 @@ The OpenAPI version moves to 1.248.0.
 ### 1.383.0 — 2026-10-19
 
 #### Added
-- **MCP Registry API over the MCP server catalog (#5973, CDG-4.1)**: the registry routes are also mounted at
+- **MCP Registry API over the MCP server API Library (#5973, CDG-4.1)**: the registry routes are also mounted at
   `/registry/mcp/{tenant}/v0.1/…` (`app.mcp_registry_routes.registry_router`) — `GET …/servers`,
   `…/servers/{serverName}/versions` and `…/versions/{version}` — with the same handlers, visibility, cursors and
   ETags as `/v1/tenants/{t}/mcp-registry/v0.1/…`. New `GET …/v0.1/schema` (both mounts) returns the registry API
@@ -2082,8 +2082,8 @@ The OpenAPI version moves to 1.247.0.
 ### 1.382.0 — 2026-10-19
 
 #### Added
-- **MCP Registry API over the MCP server catalog (#5724, AAU-5.3)**: read-only router `app.mcp_registry_routes`
-  serves a tenant's cataloged MCP servers in the official MCP Registry API v0.1 shape —
+- **MCP Registry API over the MCP server API Library (#5724, AAU-5.3)**: read-only router `app.mcp_registry_routes`
+  serves a tenant's imported MCP servers in the official MCP Registry API v0.1 shape —
   `GET /v1/tenants/{t}/mcp-registry/v0.1/servers` (`cursor`, `limit` 1–100 default 30, `search`, `updated_since`,
   `version`), `GET …/servers/{serverName}/versions` and `GET …/servers/{serverName}/versions/{version}` (`latest` or
   exact; `ETag` + `If-None-Match` → `304`). Each entry is a `server.json` built by `app.mcp_registry` from the endpoint
@@ -2105,7 +2105,7 @@ The OpenAPI version moves to 1.246.0.
 
 #### Added
 - **Runtime-derived graph edges (#5970, CDG-3.5)**: `app.runtime_graph` materializes `runtime_calls` edges in
-  `catalog_edges` from `usage_daily` rows a RDG-1.8 binding attributed: consumer → project / catalog item, one per
+  `catalog_edges` from `usage_daily` rows a RDG-1.8 binding attributed: consumer → project / library item, one per
   operation pointer, provenance `runtime`, `source_ref` `usage:30d`, evidence `{calls, errors, last_seen_day,
   window_days, via, consumer_slug}`. Same life cycle as derived edges (upsert, stale when no call in the window, purged
   after 30 days stale), never merged with declared or derived ones. The usage sweep re-derives them after its rollup
@@ -2245,7 +2245,7 @@ The OpenAPI version moves to 1.239.0.
 
 #### Added
 - **Declared dependencies (#5967, CDG-3.2)**: `GET|PUT /v1/graph/{tenant}/entities/{kind}/{entity}/dependencies`
-  (the kind's own `view` / `edit`; `entity` is an id or a project/catalog-item slug). `PUT` replaces the entity's
+  (the kind's own `view` / `edit`; `entity` is an id or a project/library-item slug). `PUT` replaces the entity's
   `manual` declarations with `[{to: {kind, id} | {slug}, pointer?, note?}]` (at most 200) as `depends_on` edges with
   provenance `declared`, audited as `graph.dependencies.update`; `GET` returns every declared edge from every source and
   the `unresolved` references.
@@ -2263,7 +2263,7 @@ The OpenAPI version moves to 1.238.0.
 ### 1.373.0 — 2026-10-18
 
 #### Added
-- **Catalog graph edge store (#5966, CDG-3.1)**: apiome-db V288 adds `catalog_edges` — `from`/`to` nodes, `edge_kind`,
+- **API Library graph edge store (#5966, CDG-3.1)**: apiome-db V288 adds `catalog_edges` — `from`/`to` nodes, `edge_kind`,
   an optional JSON `pointer`, `provenance` (`declared`, `derived`, `runtime`), `source_ref`, `first_seen_at`,
   `last_seen_at`, `stale_since` and `evidence`, unique per `(tenant, from, to, edge_kind, pointer, provenance,
   source_ref)` and indexed both ways plus by pointer. `app.catalog_graph.materialize` derives edges idempotently from
@@ -2353,7 +2353,7 @@ The OpenAPI version moves to 1.234.0.
   `POST /v1/tenants/{tenant}/owners/{kind}/{id}/confirm` and bulk `POST /v1/tenants/{tenant}/owners:assign`
   (`{team, entities: [{kind, id}]}`, up to 200, all or nothing). `kind` is `project`, `catalog_item`,
   `mcp_endpoint`, `consumer` or `connector`; reads need the kind's `view` and changes its `edit` (`projects` for
-  projects, catalog items and MCP endpoints, `consumer_contracts` for consumers, `imports` for connectors). An
+  projects, library items and MCP endpoints, `consumer_contracts` for consumers, `imports` for connectors). An
   entity has at most one **confirmed** owner team and any number of **suggested** ones, each with its `source`
   (`manual`, `gateway_tag`, `codeowners`, `spec_extension`) and `source_ref`. Confirming keeps the source and
   records `confirmed_by` / `confirmed_at`; replacing or removing an owner that came from a suggestion turns it back
@@ -2361,7 +2361,7 @@ The OpenAPI version moves to 1.234.0.
   `404 owner-no-suggestion`. Audited as `owner.assign`, `owner.confirm`, `owner.remove`, `owner.bulk_assign` and
   (importer changes) `owner.suggestions`.
 - **Suggested owners from importers (#5961)**: connector syncs turn Kong `owner:<slug>` and AWS `apiome:owner`
-  tags into `gateway_tag` suggestions on the synced catalog item, and report a tag naming no team as an
+  tags into `gateway_tag` suggestions on the synced library item, and report a tag naming no team as an
   `owner-team-unknown` finding ("unknown team `x` in tag"); imports read an `x-apiome-owner` root extension (or an
   `info.contact.name` that is a team slug) as a `spec_extension` suggestion; repository scans match the branch's
   CODEOWNERS file (`.github/`, root, `docs/`) to spec paths, and an `@org/<team-slug>` owner becomes a `codeowners`
@@ -2422,14 +2422,14 @@ The OpenAPI version moves to 1.231.0.
   - Inventory: `GET https://apigee.googleapis.com/v1/organizations/{org}/apis`, `…/environments/{env}/deployments`
     and, for a proxy deployed nowhere, `…/apis/{api}/revisions`. Each environment a proxy is deployed to is an
     inventory row (environment, deployed revision as `remote_revision`, deployment start as the update time); all of a
-    proxy's rows share **one** catalog item, and a revision two environments run is imported once. A proxy deployed
+    proxy's rows share **one** library item, and a revision two environments run is imported once. A proxy deployed
     nowhere is `discovered` only.
   - Definitions: `…/apis/{api}/revisions/{rev}?format=bundle` is imported by the FMT-7.3 `apigee` adapter through
     archive intake, so a bundle's declared conditions are on the item.
   - Failures name the cause: a refused credential (`invalid_grant` …), a missing IAM permission
     (`Missing permission apigee.deployments.list`) or a token without the `cloud-platform` OAuth scope
     (`ACCESS_TOKEN_SCOPE_INSUFFICIENT`).
-- Sync engine: candidates with the same `deployment.catalogKey` share one catalog item, and the default importer links
+- Sync engine: candidates with the same `deployment.catalogKey` share one library item, and the default importer links
   a revision label the shared item already has instead of importing it again.
 - Dependency: `google-auth`.
 
@@ -2464,12 +2464,12 @@ The OpenAPI version moves to 1.229.0.
 
 #### Added
 - **Shadow-API report (#5957, CDG-1.6)**: `GET /v1/tenants/{t}/shadow-report?connector=&environment=` (`imports:view`)
-  compares connector inventory with the catalog (`app.shadow_api_report`):
-  - **shadow** — gateway APIs with no catalog item and no plausible match;
+  compares connector inventory with the API Library (`app.shadow_api_report`):
+  - **shadow** — gateway APIs with no library item and no plausible match;
   - **possibleMatches** — with the best match's `tier` (`remote-id` 1.0, `host` 0.9 with base path / 0.7 host only,
     `title` up to 0.5), `confidence`, `reason` and up to three alternatives; nothing is linked automatically;
-  - **undeployed** — catalog items and published Projects with an HTTP server that no connected gateway serves;
-  - **drift** — linked APIs whose deployed revision the catalog does not have (RAR-2.2 comparator; a gateway with no
+  - **undeployed** — library items and published Projects with an HTTP server that no connected gateway serves;
+  - **drift** — linked APIs whose deployed revision the API Library does not have (RAR-2.2 comparator; a gateway with no
     revision signal is never reported);
   - **ignored** — with their reasons. An ignored item whose hosts or base path change reappears with its reason.
   - A `failing` connector is listed under `stale` with the time of its last successful run.
@@ -2479,7 +2479,7 @@ The OpenAPI version moves to 1.229.0.
   `should_import` and newer-than gates, and returns the run). `ConnectorItemOut` gains `ignoredReason`, `ignoredAt`
   and `linkedAt`.
 - `catalog.connector.shadow_api_detected`: a sync that sees an API for the first time that matches nothing in the
-  catalog notifies the tenant's push-webhook channels (Slack-shaped for Slack), at most once per connector per hour.
+  API Library notifies the tenant's push-webhook channels (Slack-shaped for Slack), at most once per connector per hour.
   Owner-team routing follows with CDG-2.3.
 - V283: ignore/link columns on `catalog_connector_items` and `catalog_connector_notification_throttle`.
 
@@ -2494,14 +2494,14 @@ The OpenAPI version moves to 1.228.0.
   `authMethod: "federated"`, the deployment's workload-identity token (`AZURE_FEDERATED_TOKEN_FILE`) as a client
   assertion. Inventory over ARM (`api-version=2024-05-01`): the service (gateway URL), `/apis` + `/apis/{api}/revisions`,
   `/products` + `/products/{p}/apis`, `/namedValues` (names only) and `/backends`.
-  - The current revision of each API is one catalog item (environment: the APIM instance; hosts: the API's gateway
+  - The current revision of each API is one library item (environment: the APIM instance; hosts: the API's gateway
     URL). Non-current revisions are recorded as `discovered` items and imported only with
     `includeNonCurrentRevisions` (`summary.discovered` counts them).
   - Each fetch exports the definition (`?export=true&format=openapi+json-link`, downloaded without the ARM token),
     reads the API policy and every operation policy (`format=rawxml`), and imports them with a `service.json` of
     named-value names and backends as one archive through the FMT-7.2 `azure-apim` adapter — the same input as a
-    direct import of those files. The catalog revision label is `rev<n>-<digest>`; unchanged content is re-anchored.
-  - Products become tags on the catalog item (the project's tags); a tag the connector added for a product the API
+    direct import of those files. The API Library revision label is `rev<n>-<digest>`; unchanged content is re-anchored.
+  - Products become tags on the library item (the project's tags); a tag the connector added for a product the API
     left is removed.
   - An Entra ID refusal fails the run as `auth` with the `AADSTS` code in the message (`AADSTS7000222` for an
     expired client secret); an ARM refusal names ARM's code (`AuthorizationFailed`). WebSocket, GraphQL and gRPC
@@ -2511,7 +2511,7 @@ The OpenAPI version moves to 1.228.0.
   `summary.postImportFailed` and never fails the import.
 
 #### Fixed
-- A catalog item imported from an **archive** (`format_metadata.intakeKind: "archive"`) is now rebuilt from its
+- A library item imported from an **archive** (`format_metadata.intakeKind: "archive"`) is now rebuilt from its
   captured archive through the adapter's `parse_fileset`, so its parsed model, Format details and conversion work.
   Before, the base64 capture was parsed as text and the rebuild returned nothing.
 - Intake secret scrub: a quoted `true`/`false` XML attribute under a secret-named name (`<cors
@@ -2558,7 +2558,7 @@ The OpenAPI version moves to 1.226.0.
   - **Dry run on create and on scope change**: assume the role, `GetAccount`, list one REST and one HTTP API per
     region. A refusal is a 422 `connector-check-failed` whose `detail.reason` names the missing permission
     (`sts:AssumeRole on …`, `apigateway:GET on arn:aws:apigateway:<region>::/account`, …).
-  - Inventory from `GetRestApis` + `GetStages` and `GetApis` + `GetStages`; **one catalog item per deployed stage**:
+  - Inventory from `GetRestApis` + `GetStages` and `GetApis` + `GetStages`; **one library item per deployed stage**:
     `environment` = stage, invoke URL in `hosts`, `deploymentId` = remote revision. Definitions from `GetExport`
     (`oas30`, `extensions=apigateway`) and `ExportApi` (`OAS30`, `IncludeExtensions`), imported by the FMT-7.1
     `aws-apigateway` adapter unchanged.
@@ -2621,7 +2621,7 @@ The OpenAPI version moves to 1.224.0.
     the token can read. `kong-admin` reads `GET /services|routes|plugins|consumers` on the connector's base URL, with
     an optional `Kong-Admin-Token` and scope `{"workspace", "environment"}`. Both scopes are checked on create and
     update (422 `connector-invalid`).
-  - One catalog item per Kong service. Its document is the declarative file the `kong` adapter already parses
+  - One library item per Kong service. Its document is the declarative file the `kong` adapter already parses
     (the service with its routes and plugins nested, plus global plugins), so a synced service imports exactly
     like that file. Its revision is the document's digest, so changing one route imports one new revision.
   - Inventory items gain `deployment` (V282): control plane id and name (or workspace), tags, enabled, protocols,
@@ -2631,7 +2631,7 @@ The OpenAPI version moves to 1.224.0.
     `consumer-plugins-not-imported`, `consumers-not-imported`.
   - A revoked token fails the run with `errorClass: "auth"`, `httpStatus: 401` and Kong's error message. New error
     classes `invalid-configuration` (missing token or base URL) and `address-refused` (SSRF guard).
-- A connector sync that adds a revision to an existing catalog item writes a change report between the two
+- A connector sync that adds a revision to an existing library item writes a change report between the two
   revisions (shared change report plus the CTG-1.1 classified diff under `classifiedChanges`), audited as
   `catalog.connector.change_report.generated`.
 - The Kong import's coverage ledger lists every non-auth plugin as `partially-mapped`
@@ -2642,10 +2642,10 @@ The OpenAPI version moves to 1.223.0.
 ### 1.358.0 — 2026-10-17
 
 #### Added
-- **Catalog connectors and the refresh-source protocol (#5952, CDG-1.1)**: the repository auto-refresh engine now
+- **API Library connectors and the refresh-source protocol (#5952, CDG-1.1)**: the repository auto-refresh engine now
   syncs two kinds of source through one `app.refresh_source.RefreshSource` protocol (`list_candidates`, `fetch`,
   `freshness_key`, `describe`). Git branches are the first implementation, with no behaviour change (goldens on the
-  enqueued job and the RAR-4.1 executor output). Catalog connectors are the second:
+  enqueued job and the RAR-4.1 executor output). API Library connectors are the second:
   - `GET|POST /v1/tenants/{t}/connectors`, `GET|PATCH|DELETE …/connectors/{id}`, `POST …/connectors/{id}/sync`,
     `GET …/connectors/{id}/items`, `GET …/connectors/{id}/runs`, `PUT …/connectors/{id}/credentials`, on the
     existing `imports` permissions.
@@ -2656,7 +2656,7 @@ The OpenAPI version moves to 1.223.0.
     audited (503 `connector-encryption-unconfigured` without `APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS`).
   - Base URLs pass the SSRF rule: a private-range URL is a 422 `connector-base-url-refused` with
     `reason: "private-address"`, unless `APIOME_CONNECTOR_PRIVATE_NETWORK_ALLOWLIST` (CIDRs) covers it.
-  - A sync imports each new remote revision as a **catalog item** revision (OpenAPI included) with the source
+  - A sync imports each new remote revision as a **library item** revision (OpenAPI included) with the source
     descriptor `{inputKind: "connector", connectorId, remoteId, remoteRevision}` in its format metadata, marks APIs
     gone from the inventory `missing` (never deleted), and records a failed run with `errorClass` and `httpStatus`
     when nothing could be fetched.
@@ -2839,7 +2839,7 @@ The OpenAPI version moves to 1.210.0.
 ### 1.345.0 — 2026-10-16
 
 #### Added
-- **Catalog categorization (#3755, MFI-6.3)**: catalog items are categorized by **paradigm**
+- **API Library categorization (#3755, MFI-6.3)**: library items are categorized by **paradigm**
   (auto-derived — the latest revision's protocol), **domain** (manual — the project
   `metadata.domainCategory` allow-list) and free-form **tags** (manual — new V277
   `apiome.artifact_tags`, generic over artifact kind so MCP endpoints can use it for MCAT-9.3).
@@ -2853,14 +2853,14 @@ The OpenAPI version moves to 1.210.0.
   - `PUT /v1/catalog/{tenant}/{item}/categories` with `{ "domain", "tags" }` replaces the item's
     domain (null/`"none"` clears it) and tag set (lower-cased, de-duplicated, at most 20 of 1–64
     characters; `uncategorized` is reserved). Requires `projects:edit`; `422` for an unknown
-    domain or an invalid tag, `404` for an id that is not a live catalog item.
+    domain or an invalid tag, `404` for an id that is not a live library item.
 
 The OpenAPI version moves to 1.209.0.
 
 ### 1.344.0 — 2026-10-16
 
 #### Added
-- **Per-format conversion packs (#4009, MFI-22.8)**: catalog → OpenAPI conversion now runs each
+- **Per-format conversion packs (#4009, MFI-22.8)**: API Library → OpenAPI conversion now runs each
   source format through its own pack (`app.conversion_packs`) — OData, Smithy, gRPC/Protobuf,
   GraphQL, AsyncAPI, CloudEvents, WSDL, Avro, RAML, API Blueprint and WADL. The RAML (MFI-15.5),
   API Blueprint (MFI-16.4) and WADL (§9.3) migrate-to-OpenAPI notes resolve to their packs.
@@ -2890,15 +2890,15 @@ The OpenAPI version moves to 1.208.0.
 ### 1.343.0 — 2026-10-16
 
 #### Added
-- **Catalog provenance: fingerprint and routing reason (#4093, MFI-25.8)**: a non-dry-run adapter
-  import now records two more keys on the created revision's `format_metadata`, which the catalog
+- **API Library provenance: fingerprint and routing reason (#4093, MFI-25.8)**: a non-dry-run adapter
+  import now records two more keys on the created revision's `format_metadata`, which the library
   item detail (`GET /v1/catalog/{tenant}/{item}`) already returns under `formatMetadata`:
   - `fingerprint` — the adapter's revision fingerprint (the `VERSION_FINGERPRINT` phase), omitted
     when none was computed;
   - `routingReason` — the `routing_decision.reason` the import recorded when it routed the source
-    to the catalog rather than a Project.
+    to the API Library rather than a Project.
 
-  The catalog item's **Provenance** tab shows both. Items imported earlier carry neither: the tab
+  The library item's **Provenance** tab shows both. Items imported earlier carry neither: the tab
   shows the fingerprint as not recorded and derives the routing sentence from the format. No
   schema change (the bag is free-form); the OpenAPI version moves to 1.207.0.
 
@@ -2991,7 +2991,7 @@ The OpenAPI version moves to 1.208.0.
   returns now names a page of the Docusaurus site instead of the retired `docs/guide/` folder —
   e.g. `GET /v1/lint/rules` → `"docsPage": "apiome-docs/docs/build/lint-rules.md"`. The value is
   still a monorepo-relative source path; `apiome-ui` resolves it to
-  `https://apiome.github.io/apiome/build/lint-rules`. Affected fields: lint-rule catalog and
+  `https://apiome.github.io/apiome/build/lint-rules`. Affected fields: lint-rule list and
   style-guide `docsPage`, blocking-rule `docs_page` (schema → `build/lint-rules`, MCP →
   `govern/mcp-*-rules`), axis `algorithmDocsPage` (`build/axis-score`) and import-preflight rule
   links. Blocking schema-rule `reference` URLs now point at the site
@@ -4178,7 +4178,7 @@ The OpenAPI version moves to 1.208.0.
 ### 1.305.0 — 2026-08-28
 
 #### Added
-- **Mock authoring catalogue endpoint (#5529, MSC-1.3)** — `GET
+- **Mock authoring list endpoint (#5529, MSC-1.3)** — `GET
   /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/mock/operations` describes a version
   the way a mock editor needs it: every operation it has, with its path, query and header
   parameters (each carrying the ready-to-insert `{{request.*}}` expression), the JSON Pointers the

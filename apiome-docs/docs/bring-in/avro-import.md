@@ -1,15 +1,15 @@
 ---
 title: "Import an Apache Avro schema"
-description: "Catalog Avro schemas and IDL, with fingerprints and Confluent-style compatibility checks."
+description: "Import Avro schemas and IDL, with fingerprints and Confluent-style compatibility checks."
 sidebar_position: 45
 tags: [import, avro, avdl, schema-registry, fingerprint, pcf, compatibility, breaking-changes, logical-types]
 ---
 
-The **Avro** importer (`avro`) reads Apache Avro schemas into the [Catalog](./catalog.mdx). It
+The **Avro** importer (`avro`) reads Apache Avro schemas into the [API Library](./api-library.mdx). It
 accepts both of Avro's surfaces: the JSON schema (`.avsc`) and the Avro IDL source (`.avdl`).
 Records, enums and fixed types become types. An IDL `protocol` with messages becomes an RPC API with
 one operation per message. You can then search, version, diff, lint and convert it like any other
-catalog item.
+library item.
 
 ## When to use it
 
@@ -23,20 +23,20 @@ same rules a Confluent Schema Registry uses.
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** an `.avsc` or `.avdl` file, or a file set | **Import to catalog** → **Avro**, or `apiome import avro` | [Import it](#import-it) |
+| **Import** an `.avsc` or `.avdl` file, or a file set | **Import to API Library** → **Avro**, or `apiome import avro` | [Import it](#import-it) |
 | **Read** one schema from a schema registry | **URL Import** with a registry URL, or `apiome import avro --registry` | [Import from a schema registry](#import-from-a-schema-registry) |
 | **Mirror** a whole registry, every subject and version | A `schema-registry` API source | [Schema registry API source](./schema-registry-connector.md) |
-| **See** what the schema became: types, unions, logical types | The catalog item | [What the catalog item holds](#what-the-catalog-item-holds) |
+| **See** what the schema became: types, unions, logical types | The library item | [What the library item holds](#what-the-library-item-holds) |
 | **Fingerprint** each type by Parsing Canonical Form | Automatic on every import | [Fingerprints](#fingerprints) |
-| **Compare** two versions by the Avro schema resolution rules | Tick two versions on the catalog item's **Versions** tab, or `apiome registry compat` | [Compatibility between versions](#compatibility-between-versions) |
+| **Compare** two versions by the Avro schema resolution rules | Tick two versions on the library item's **Versions** tab, or `apiome registry compat` | [Compatibility between versions](#compatibility-between-versions) |
 | **Lint** defaults, unions, aliases and `doc`s | The `avro` lint pack | [Lint](#lint) |
-| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the catalog item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
-| **Export** back to Avro, or **push** it to a registry | **Export** on the catalog item; a push over the REST API | [Apache Avro from any source](../ship/export-a-spec.md#apache-avro-from-any-source), [Push to a schema registry](../ship/push-avro-to-a-schema-registry.md) |
+| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the library item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
+| **Export** back to Avro, or **push** it to a registry | **Export** on the library item; a push over the REST API | [Apache Avro from any source](../ship/export-a-spec.md#apache-avro-from-any-source), [Push to a schema registry](../ship/push-avro-to-a-schema-registry.md) |
 
 ## Import it
 
-Import the schema like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **Avro**), over the REST API (see
+Import the schema like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **Avro**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI:
 
 ```bash
@@ -65,13 +65,13 @@ A Confluent-compatible schema registry serves each schema it holds at a *raw-sch
 - `<registry>/subjects/<subject>/versions/<version>/schema`, for one version of a subject.
 - `<registry>/schemas/ids/<id>/schema`, for a schema by its global id.
 
-The wizard and the CLI both import the schema from that route, so the catalog item records it as
-its source. This imports one schema. To keep a whole registry in the catalog, with its credentials
+The wizard and the CLI both import the schema from that route, so the library item records it as
+its source. This imports one schema. To keep a whole registry in the API Library, with its credentials
 and every subject's history, [mirror the registry](./schema-registry-connector.md) instead.
 
 ### In the import wizard
 
-1. On the [Catalog](./catalog.mdx), **click “Import to catalog”** and choose **URL Import**.
+1. On the [API Library](./api-library.mdx), **click “Import to API Library”** and choose **URL Import**.
 2. Enter a registry URL as the **Document URL**:
    - `…/subjects/orders-value/versions/3`, for one version.
    - `…/subjects/orders-value/versions`, for the subject's latest version.
@@ -119,12 +119,12 @@ same names a mirrored registry records for each subject. `--registry` replaces t
 input: use one or the other. See the [CLI reference](../reference/cli/import.md#import-avro) for every
 option.
 
-## What the catalog item holds
+## What the library item holds
 
-Both surfaces map the same way. Each named type becomes a catalog type, keyed by its full name
+Both surfaces map the same way. Each named type becomes an API Library type, keyed by its full name
 (`com.example.User`).
 
-| Avro | Catalog item |
+| Avro | Library item |
 | --- | --- |
 | `record` (and IDL `error`) | A record type, one field per Avro field, in order |
 | A field's `default` | The field's default; an explicit `null` default counts as a default |
@@ -175,7 +175,7 @@ is still kept, so an export writes it back as it was.
 
 ## Fingerprints
 
-Every Avro catalog item records two hashes for each named type it declares. Each type is hashed
+Every Avro library item records two hashes for each named type it declares. Each type is hashed
 together with the named types it uses.
 
 - **Parsing Canonical Form (PCF).** This is
@@ -190,7 +190,7 @@ together with the named types it uses.
   `default`, `aliases`, `order`, `logicalType` and custom attributes. Defaults and aliases matter
   when a schema evolves, so this hash changes whenever anything in the schema does.
 
-| Change | PCF | Semantic hash | New catalog version |
+| Change | PCF | Semantic hash | New API Library version |
 | --- | --- | --- | --- |
 | A `doc` edited | Same | Changes | No |
 | Key order or whitespace | Same | Same | No |
@@ -200,10 +200,10 @@ together with the named types it uses.
 | A type renamed, an enum symbol added | Changes | Changes | Yes |
 
 A `doc`-only edit is not a change to the contract: it creates no new version, and a diff between
-the two shows nothing breaking. An `aliases` or `order` edit does create one, because the catalog
+the two shows nothing breaking. An `aliases` or `order` edit does create one, because the library
 item keeps them.
 
-The catalog item keeps the hashes under these keys:
+The library item keeps the hashes under these keys:
 
 | Key | Holds |
 | --- | --- |
@@ -215,7 +215,7 @@ The schema's own fingerprint is its root type's. An IDL `protocol` has no single
 a fingerprint per type only.
 
 :::note
-The [schema registry](../reference/rest/schema-registry.md) still matches schemas by the catalog's
+The [schema registry](../reference/rest/schema-registry.md) still matches schemas by the API Library's
 canonical fingerprint, not by PCF.
 :::
 
@@ -228,7 +228,7 @@ places.
 
 ### Breaking changes in a diff
 
-When you compare two versions of an Avro catalog item, each change is graded by which way the data
+When you compare two versions of an Avro library item, each change is graded by which way the data
 can still be read:
 
 | What the check finds | Severity | Confluent modes it breaks |

@@ -13,7 +13,7 @@ export function McpCollectionClient({
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <nav className="mb-6 text-sm text-zinc-500 dark:text-zinc-400">
         <Link href="/mcp" className="hover:text-[var(--brand)]">
-          MCP Catalog
+          MCP Library
         </Link>
         <span className="mx-2">/</span>
         <span className="text-zinc-700 dark:text-zinc-200">{collection.tenant_name}</span>

@@ -5,7 +5,7 @@ description: "Protobuf changes are graded under WIRE, WIRE_JSON, PACKAGE or FILE
 authors: [apiome]
 ---
 
-Comparing two versions of a Protobuf or gRPC catalog item now grades each change under one of
+Comparing two versions of a Protobuf or gRPC library item now grades each change under one of
 Buf's four breaking-change **categories**: `WIRE`, `WIRE_JSON`, `PACKAGE` or `FILE`. The default is
 `WIRE_JSON`, as before. Each explanation now starts with the category, such as `[WIRE_JSON]`, and
 says how the change grades under the other three. So you can see that renaming a field is safe on
@@ -26,5 +26,5 @@ the wire but breaks JSON clients.
 - **`buf` disagreements are reported.** When `buf breaking` runs, its findings are listed next to
   the grades, and an explanation says `disagreement:` when `buf` and these rules disagree.
 
-You see the new grades in drift (**What changed** on a catalog item's **Versions** tab) and when you
+You see the new grades in drift (**What changed** on a library item's **Versions** tab) and when you
 re-import a file over an existing item. Choosing the category in the API and CLI comes later.

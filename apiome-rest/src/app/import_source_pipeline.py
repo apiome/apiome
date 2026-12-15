@@ -2292,8 +2292,8 @@ async def run_adapter_import_job(
         routing = force_catalog_routing(
             routing,
             reason=(
-                f"{model.format or model.paradigm.value} synced by a catalog connector "
-                "→ non-publishable catalog item; convert it to make a Project."
+                f"{model.format or model.paradigm.value} synced by an API Library connector "
+                "→ non-publishable library item; convert it to make a Project."
             ),
         )
     # MFI-31.2: a live refresh adds a version to the catalog item it watches. Set only by
@@ -2302,8 +2302,8 @@ async def run_adapter_import_job(
         routing = force_catalog_routing(
             routing,
             reason=(
-                f"{model.format or model.paradigm.value} re-discovered by a catalog item's live refresh "
-                "→ non-publishable catalog item; convert it to make a Project."
+                f"{model.format or model.paradigm.value} re-discovered by a library item's live refresh "
+                "→ non-publishable library item; convert it to make a Project."
             ),
         )
     # CDG-5.5: a Backstage API read from a repository scan lands in the catalog too. Set only by
@@ -2313,7 +2313,7 @@ async def run_adapter_import_job(
             routing,
             reason=(
                 f"{model.format or model.paradigm.value} declared by a Backstage catalog-info file "
-                "→ non-publishable catalog item; convert it to make a Project."
+                "→ non-publishable library item; convert it to make a Project."
             ),
         )
     if artifacts is not None:
@@ -2450,7 +2450,7 @@ async def run_adapter_import_job(
             "PERSISTED",
             f"Imported JSON Schema as current type/schema: "
             f"{len(imported)} created, {len(overwritten)} overwritten, {len(renamed)} renamed "
-            "(no catalog item created).",
+            "(no library item created).",
             context={
                 "target": routing.target.value,
                 "imported": len(imported),
@@ -2587,7 +2587,7 @@ async def run_adapter_import_job(
     )
     if options.get("dry_run"):
         state.event("DRY_RUN", "Dry run: the normalized model was not persisted.")
-        state.event("IMPORT_COMPLETED", "Import-source pipeline completed (dry run; no catalog write).")
+        state.event("IMPORT_COMPLETED", "Import-source pipeline completed (dry run; no API Library write).")
     elif imports_as_types:
         state.event(
             "IMPORT_COMPLETED",
@@ -2596,7 +2596,7 @@ async def run_adapter_import_job(
     else:
         state.event(
             "IMPORT_COMPLETED",
-            "Import-source pipeline completed; the source was stored in the catalog unconverted.",
+            "Import-source pipeline completed; the source was stored in the API Library unconverted.",
         )
     cleanup_intake_tempfile(payload.get("document_path"))
     _phase_timing("finalize", phase_started)

@@ -1,7 +1,7 @@
 """Pure helpers and rendering for ``apiome repository refresh`` (RAR-5.6).
 
 No HTTP lives here: this module normalizes the two REST reads the command joins
-(the REPO-6.4 spec catalog row and the RAR-1.5 stored-spec read), decides when a
+(the REPO-6.4 spec list row and the RAR-1.5 stored-spec read), decides when a
 triggered refresh has settled, and renders the human tables. Keeping it free of
 ``RestClient`` makes every rule unit-testable without a mock server.
 
@@ -63,7 +63,7 @@ def is_imported_catalog_row(row: Mapping[str, Any]) -> bool:
     """Report whether a spec-catalog row has an import lineage (so it can refresh).
 
     Only files that were actually imported have a stored import spec (RAR-1.2), and
-    only those can be refreshed. The catalog's derived ``status`` is not used for
+    only those can be refreshed. The API Library's derived ``status`` is not used for
     this test because ``needs_attention`` outranks ``imported`` in its precedence
     order and would hide imported-but-flagged files.
 
@@ -84,7 +84,7 @@ def normalize_status_row(
     catalog_row: Mapping[str, Any],
     spec: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Join a catalog row and its stored import spec into one status row.
+    """Join an API Library row and its stored import spec into one status row.
 
     Args:
         catalog_row: One REPO-6.4 spec-catalog row (repository, branch, path,

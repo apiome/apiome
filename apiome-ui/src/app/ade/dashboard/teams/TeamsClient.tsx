@@ -69,7 +69,7 @@ export default function TeamsClient() {
       <PageHeader
         breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Workspace' }, { label: 'Teams' }]}
         title="Teams"
-        description="Groups that own catalog entities and hear about their findings."
+        description="Groups that own API Library entities and hear about their findings."
       />
       <PageBody>
         {!tenantId ? (

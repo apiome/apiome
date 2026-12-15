@@ -1,6 +1,6 @@
 ---
 title: "Import a RAML API"
-description: "Catalog a RAML 1.0 API with includes, libraries, resource types and traits resolved."
+description: "Import a RAML 1.0 API with includes, libraries, resource types and traits resolved."
 sidebar_position: 39
 tags: [import, raml, amf, includes, libraries, breaking-changes]
 ---
@@ -13,14 +13,14 @@ RAML is a **beta** format: it works, but its round-trip fidelity is not tested i
 :::
 <!-- format-maturity:beta:end -->
 
-The **RAML** importer (`raml`) reads a RAML 1.0 REST API definition into the [Catalog](./catalog.mdx).
+The **RAML** importer (`raml`) reads a RAML 1.0 REST API definition into the [API Library](./api-library.mdx).
 Its types become types, and its resources and methods become operations. You can then search,
-version, diff and convert it like any other catalog item.
+version, diff and convert it like any other library item.
 
 ## When to use it
 
 Use the RAML importer for an existing RAML 1.0 API, often one built for MuleSoft Anypoint. RAML
-has not been actively developed since 2016, so bring it in to catalog, lint and diff what you have,
+has not been actively developed since 2016, so bring it in to API Library, lint and diff what you have,
 then [move it to OpenAPI](#move-to-openapi) for new work. Import one self-contained file, or a set
 whose `!include`s and `uses` libraries are resolved for you.
 
@@ -28,13 +28,13 @@ whose `!include`s and `uses` libraries are resolved for you.
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** a `.raml` file or a file set | **Import to catalog** → **RAML**, or `apiome import raml` | [Import it](#import-it) |
-| **See** what is resolved: includes, libraries, resource types and traits | The catalog item | [What the import resolves](#what-the-import-resolves) |
+| **Import** a `.raml` file or a file set | **Import to API Library** → **RAML**, or `apiome import raml` | [Import it](#import-it) |
+| **See** what is resolved: includes, libraries, resource types and traits | The library item | [What the import resolves](#what-the-import-resolves) |
 | **Fix** a refused set | The error code the import returns | [When the import refuses a set](#when-the-import-refuses-a-set) |
 | **Lint** against the RAML specification and hygiene rules | The `raml` lint pack, on every import | [Lint and validation](#lint-and-validation) |
-| **Compare** two versions with the RAML breaking-change rules | Tick two versions on the catalog item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
-| **Migrate** to an OpenAPI 3.1 project | **Convert to OpenAPI Project** on the catalog item, or `apiome convert --to openapi` | [Move to OpenAPI](#move-to-openapi) |
-| **Export** back to RAML | **Export** on the catalog item | [RAML from any source](../ship/export-a-spec.md#raml-from-any-source) |
+| **Compare** two versions with the RAML breaking-change rules | Tick two versions on the library item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
+| **Migrate** to an OpenAPI 3.1 project | **Convert to OpenAPI Project** on the library item, or `apiome convert --to openapi` | [Move to OpenAPI](#move-to-openapi) |
+| **Export** back to RAML | **Export** on the library item | [RAML from any source](../ship/export-a-spec.md#raml-from-any-source) |
 
 RAML APIs are often split across files. The root document pulls in data types and examples with
 `!include`, and shared types with `uses` libraries:
@@ -59,8 +59,8 @@ which ships with the server.
 
 ## Import it
 
-Import the RAML like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **RAML**), over the REST API (see
+Import the RAML like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **RAML**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI:
 
 ```bash
@@ -86,7 +86,7 @@ The CLI's test fixtures, in `apiome-cli/tests/fixtures/`, include one of each:
   properties it inherits.
 - **Arrays.** A field typed `Pet[]` or `string[]` keeps its item type.
 - **Resource types and traits.** A resource's `type:` and the `is:` traits on a resource or method
-  are applied before the API is cataloged, with their `<<parameters>>` filled in. Each operation
+  are applied before the API is imported, with their `<<parameters>>` filled in. Each operation
   carries the headers, query parameters, bodies and responses they add, as if the method had
   declared them itself. A value the method declares wins over one it inherits.
 - **Headers and every response.** Request headers import as header parameters. A response with no
@@ -119,7 +119,7 @@ resourceTypes:
 `GET /books` imports as **List books.**, with an `Authorization` header and both a `200` response
 (`Book[]`) and a `401` response (`Error`).
 
-The catalog item also records where the shape came from:
+The library item also records where the shape came from:
 
 | Field | Where | What it holds |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ The catalog item also records where the shape came from:
 Resource types and traits from a `uses` library are applied too; they need AMF, like every set that
 uses a library.
 
-The catalog item records which files it was built from (`raml_source_files`) and a hash of the
+The library item records which files it was built from (`raml_source_files`) and a hash of the
 resolved model (`raml_amf_model_sha256`). The hash comes from the resolved model, not the raw
 bytes, and does not depend on where the server unpacked the files, so importing the same files
 again gives the same hash.
@@ -150,7 +150,7 @@ with the built-in reader, which applies the document's own resource types and tr
 
 ## Lint and validation
 
-RAML items are linted by the `raml` pack, on top of the checks every catalog item gets.
+RAML items are linted by the `raml` pack, on top of the checks every library item gets.
 
 **AMF validation.** On a server with AMF, every import is also run through AMF's validation of the
 RAML profile, the rules the RAML specification sets: an example that does not match its type, a
@@ -186,13 +186,13 @@ AMF builds no model for a document that does not pass, so:
 The hygiene checks read the root document as written: a scheme or parameter declared in an
 `!include`d file, or a library scheme such as `lib.oauth`, is not checked.
 
-Every problem is listed on the catalog item (`raml_lint_issues`, up to 50, with
+Every problem is listed on the library item (`raml_lint_issues`, up to 50, with
 `raml_lint_issue_count`), each with its rule, path and message.
 
 ## Breaking changes between versions
 
 RAML has no official compatibility rules, so Apiome grades the changes between two versions of a
-RAML catalog item with its own. Resource types and traits are already applied, so a trait that adds
+RAML library item with its own. Resource types and traits are already applied, so a trait that adds
 a parameter is graded as that parameter.
 
 | Change | Severity | Rule |
@@ -214,10 +214,10 @@ A removed resource, method, response or type is breaking; a new one is safe.
 
 ## Move to OpenAPI
 
-RAML is no longer actively developed. Once the API is in the catalog, convert it to an
+RAML is no longer actively developed. Once the API is in the API Library, convert it to an
 **OpenAPI 3.1** project. Converting the item *is* the migration; there is no separate migrator.
 
-1. On the [Catalog](./catalog.mdx), open the RAML item and **click “Convert to OpenAPI Project”**.
+1. On the [API Library](./api-library.mdx), open the RAML item and **click “Convert to OpenAPI Project”**.
 2. Review the preview: the **RAML** conversion pack converts each resource and method directly, at
    an expected tier of `high`.
 3. Confirm to create the OpenAPI project.

@@ -491,7 +491,7 @@ def test_identity_is_readable_without_uuid() -> None:
     _, slug, description = _converted_project_identity(src)
     assert slug == "bookstore-api-openapi"
     assert "e1501f13" not in slug and "e1501f13" not in description
-    assert description == "Converted from the RAML catalog item \u201cBookstore API\u201d."
+    assert description == "Converted from the RAML library item \u201cBookstore API\u201d."
 
 
 def test_identity_prefers_the_sources_own_description() -> None:

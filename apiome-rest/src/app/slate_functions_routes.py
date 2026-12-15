@@ -184,7 +184,7 @@ class RuntimeBody(_CamelModel):
 
 
 class RuntimesResponse(_CamelModel):
-    """The execution runtime catalog."""
+    """The execution runtime list."""
 
     runtimes: List[RuntimeBody] = Field(description="Every runtime, narrowest sandbox first.")
 
@@ -192,7 +192,7 @@ class RuntimesResponse(_CamelModel):
 class CapabilityBody(_CamelModel):
     """One runtime capability, stated as what granting it actually costs."""
 
-    id: str = Field(description="Catalog identifier, stored on the grant row.")
+    id: str = Field(description="List identifier, stored on the grant row.")
     title: str = Field(description="Operator-facing name.")
     description: str = Field(description="What the capability lets a function do.")
     expected_impact: str = Field(description="What granting it costs, and what it makes possible.")
@@ -202,7 +202,7 @@ class CapabilityBody(_CamelModel):
 
 
 class CapabilitiesResponse(_CamelModel):
-    """The runtime capability catalog.
+    """The runtime capability list.
 
     Deny-by-default is the absence of a grant row, so there is no table anywhere listing what the
     capabilities are. This is that list, versioned in code rather than seeded per tenant, which is
@@ -588,7 +588,7 @@ class SecretRefResponse(_CamelModel):
 class GrantCapabilityRequest(_CamelModel):
     """Grant one runtime capability to a function."""
 
-    capability: str = Field(description="Which capability, from the catalog.")
+    capability: str = Field(description="Which capability, from the API Library.")
     reason: str = Field(description="Why the function needs it.")
     expires_at: Optional[str] = Field(
         default=None, description="When the grant lapses. Required for the standing privileges."
@@ -1364,7 +1364,7 @@ def get_function_presets(
 def get_function_runtimes(
     auth_data: Dict[str, Any] = Depends(validate_slate_authentication),
 ) -> RuntimesResponse:
-    """Return the execution runtime catalog.
+    """Return the execution runtime list.
 
     Each runtime states what its sandbox contains and what escaping it would cost. A runtime that
     cannot say that is a runtime nobody can safely choose.
@@ -1391,7 +1391,7 @@ def get_function_runtimes(
 def get_function_capabilities(
     auth_data: Dict[str, Any] = Depends(validate_slate_authentication),
 ) -> CapabilitiesResponse:
-    """Return the runtime capability catalog, with what each grant opens and what it is unsafe for.
+    """Return the runtime capability list, with what each grant opens and what it is unsafe for.
 
     Deny-by-default is modelled as the absence of a row, so no table anywhere lists what the
     capabilities are. This endpoint is that list — versioned in code and reviewable in a diff

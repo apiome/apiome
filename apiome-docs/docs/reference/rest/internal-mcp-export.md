@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `internal-mcp-export` · 2 operations
 
@@ -152,5 +152,5 @@ Attributes:
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `tenantId` | string | yes | The MCP key's tenant (trusted: internal route). |
-| `artifact` | string | yes | The artifact (project or catalog item) id. |
+| `artifact` | string | yes | The artifact (project or library item) id. |
 | `version` | string or null | no | Revision id or label; the latest when omitted. |

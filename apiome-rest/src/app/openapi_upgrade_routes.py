@@ -67,7 +67,7 @@ _UPGRADE_ERROR_STATUS = {
 
 
 class UpgradePlanRequest(BaseModel):
-    """What to plan: a pasted document, or a project / catalog item version, and the target."""
+    """What to plan: a pasted document, or a project / library item version, and the target."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -77,7 +77,7 @@ class UpgradePlanRequest(BaseModel):
         description="The document itself (JSON or YAML). Set this or project_id, not both.",
     )
     project_id: Optional[str] = Field(
-        default=None, description="Project or catalog item whose version is upgraded. Set this or document_text."
+        default=None, description="Project or library item whose version is upgraded. Set this or document_text."
     )
     version: Optional[str] = Field(
         default=None,
@@ -96,12 +96,12 @@ class UpgradePlanRequest(BaseModel):
 
 
 class UpgradeApplyRequest(BaseModel):
-    """Apply a reviewed plan to a project / catalog item version as a new version."""
+    """Apply a reviewed plan to a project / library item version as a new version."""
 
     model_config = ConfigDict(extra="forbid")
 
     target: Literal["3.0", "3.1", "3.2"] = Field(description="Target OpenAPI version family (as planned).")
-    project_id: str = Field(description="Project or catalog item to add the upgraded version to.")
+    project_id: str = Field(description="Project or library item to add the upgraded version to.")
     version: Optional[str] = Field(default=None, description="The version that was planned (default: the latest).")
     plan_digest: str = Field(description="The plan_digest of the reviewed plan; a mismatch is refused (409).")
     version_label: Optional[str] = Field(

@@ -159,7 +159,7 @@ evaluates.
 
 ## Related
 
-- [Built-in lint rules](./lint-rules.md) — the built-in rule catalog custom ids may not shadow
+- [Built-in lint rules](./lint-rules.md) — the built-in rule list custom ids may not shadow
 - [Import a Spectral ruleset](../bring-in/spectral-import.md) — importing an existing `.spectral.yaml` onto this DSL
 - [Import a Schematron rule set](../bring-in/schematron-import.md) — importing a `.sch` rule set onto this DSL
 - [Lint and check quality](./lint-and-quality.md) — the lint/scoring surface style guides plug into

@@ -203,7 +203,7 @@ class ItemTarget:
 
     ``project_id`` and ``project_slug`` answer different questions and both matter:
     ``project_id`` is the BLK-1.1 field the request carries (``None`` for every create and for
-    a catalog append, which is expressed by slug), while ``lands_on`` names the project the
+    an API Library append, which is expressed by slug), while ``lands_on`` names the project the
     revision ends up in whichever shape was used — the id a status roll-up should agree with.
 
     Attributes:
@@ -307,7 +307,7 @@ def decide_item_target(
             version_id=version_id,
             lands_on=target_id,
             detail=(
-                f"Appends version {version_id} to the catalog item "
+                f"Appends version {version_id} to the library item "
                 f"{(match.slug or suggested_slug)!r}, which takes a new revision by slug "
                 "rather than by project id."
             ),

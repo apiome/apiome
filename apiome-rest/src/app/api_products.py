@@ -303,7 +303,7 @@ class ApiProductMemberInput(BaseModel):
 
     Attributes:
         kind: The member kind.
-        ref: The member's id, or its slug (a Project, catalog item or MCP server slug).
+        ref: The member's id, or its slug (a Project, library item or MCP server slug).
         version: For ``project_version`` only: a version label or a ``2.x`` range.
         environment: Narrows the member to one environment (``production``); empty for all.
     """

@@ -1,6 +1,6 @@
 ---
 title: "Import and export SAP IDocs"
-description: "Catalog SAP IDocs from flat files or XML, and export IDoc XML."
+description: "Import SAP IDocs from flat files or XML, and export IDoc XML."
 sidebar_position: 16
 tags: [import, export, idoc, sap, edi, b2b]
 ---
@@ -15,7 +15,7 @@ SAP IDoc is a **beta** format: it works, but its round-trip fidelity is not test
 
 An **IDoc** (intermediate document) is how SAP systems exchange business documents — purchase orders
 (`ORDERS05`), invoices (`INVOIC02`), customer masters and every custom basic type an estate defines.
-Apiome imports an IDoc into the [Catalog](./catalog.mdx) in either of its two transport forms, keeps
+Apiome imports an IDoc into the [API Library](./api-library.mdx) in either of its two transport forms, keeps
 the whole document as a native analysis on the item's **Format details** tab, and can export the
 schema back out as IDoc XML.
 
@@ -23,10 +23,10 @@ schema back out as IDoc XML.
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| A **flat-file** IDoc (`.idoc`, `.txt`) — an `EDI_DC40` control record followed by `EDI_DD40` data records | One catalog item; each segment's payload is opaque unless a definition is supplied |
-| An **IDoc XML** document (`.xml`) — `<ORDERS05>` → `<IDOC>` → `<EDI_DC40>` + segments | One catalog item with every field named |
-| An archive (`.zip`, `.tar.gz`) of a flat IDoc **and its segment definition** (a WE60 `<IDocSegments>` export) | One catalog item with the flat fields cut at the declared offsets |
-| A file holding several IDocs | One catalog item from the first IDoc; every IDoc is in the analysis |
+| A **flat-file** IDoc (`.idoc`, `.txt`) — an `EDI_DC40` control record followed by `EDI_DD40` data records | One library item; each segment's payload is opaque unless a definition is supplied |
+| An **IDoc XML** document (`.xml`) — `<ORDERS05>` → `<IDOC>` → `<EDI_DC40>` + segments | One library item with every field named |
+| An archive (`.zip`, `.tar.gz`) of a flat IDoc **and its segment definition** (a WE60 `<IDocSegments>` export) | One library item with the flat fields cut at the declared offsets |
+| A file holding several IDocs | One library item from the first IDoc; every IDoc is in the analysis |
 
 **Both forms give the same schema.** A flat IDoc and an XML IDoc carrying the same document — read
 with the same segment definitions — import to the same canonical model. Without a definition, a flat
@@ -35,13 +35,13 @@ the segment hierarchy and the control record are still identical to the XML form
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the IDoc — try
    `apiome-ui/examples/idoc/02-typical-xml-orders05.xml`. For a flat IDoc with its definition, zip
    `apiome-ui/examples/idoc/07-with-definition-set/` and drop the archive.
 3. On **Detect & route**, Apiome reports **Auto-detected: SAP IDoc** (`idoc`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `idoc`; see
@@ -64,7 +64,7 @@ redactable value: it is what identifies the document, so it is always shown.
 ## The native analysis
 
 The **Format details** tab shows **IDoc → segment → field**, one root per IDoc. See
-[Read a catalog item's format details](./catalog-format-details.md#the-idoc-analysis) for how to read
+[Read a library item's format details](./library-item-format-details.md#the-idoc-analysis) for how to read
 it:
 
 - **The control record** is on the IDoc row — basic type, extension, message type, sender and

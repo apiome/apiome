@@ -134,7 +134,7 @@ class GateEvaluation:
     Attributes:
         subject_type: ``catalog_revision`` | ``mcp_endpoint_version``.
         subject_id: The evaluated revision / snapshot id.
-        project_id: Owning project (catalog subjects only).
+        project_id: Owning project (API Library subjects only).
         tenant_slug: Slug for building API links (optional).
         policy_version: The pinned policy pack row.
         evaluation: Full policy evaluation over ALL current findings (persisted).

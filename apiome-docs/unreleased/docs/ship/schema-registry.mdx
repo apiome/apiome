@@ -2,12 +2,12 @@
 title: Schema registry subjects
 description: Register Avro, JSON Schema and Protobuf schemas; connect Kafka serializers.
 sidebar_position: 7.1
-tags: [catalog, versions]
+tags: [api-library, versions]
 ---
 
 The schema registry gives your Avro, JSON Schema and Protobuf schemas what a Kafka-style registry
 expects: named **subjects**, integer **schema ids** and numbered **versions**. It keeps the schemas
-themselves in the catalog — every subject version is a catalog item revision — so there is one
+themselves in the API Library — every subject version is a library item revision — so there is one
 place schemas live.
 
 ## Concepts
@@ -15,7 +15,7 @@ place schemas live.
 | Term | Meaning |
 | --- | --- |
 | **Subject** | A name schemas are registered under, for example `orders-value`. Unique among your tenant's live subjects. |
-| **Version** | A subject's 1st, 2nd, 3rd … schema. Each version points at the catalog item revision that holds it. |
+| **Version** | A subject's 1st, 2nd, 3rd … schema. Each version points at the library item revision that holds it. |
 | **Schema id** | A number for the schema's *content*, counted per tenant (1, 2, 3 …). The same schema under two subjects has one id. |
 | **Strategy** | How the subject name was chosen: `topic`, `record` or `topic_record` (see below). |
 | **Compatibility level** | `NONE`, `BACKWARD`, `BACKWARD_TRANSITIVE`, `FORWARD`, `FORWARD_TRANSITIVE`, `FULL` or `FULL_TRANSITIVE`. A subject without one uses the tenant default (`BACKWARD` until you change it). |
@@ -25,16 +25,16 @@ How a level is used today is under [Compatibility levels](#compatibility-levels)
 
 ## What a version is
 
-When you register a schema, Apiome reads it with the same importer a catalog upload uses (Avro,
+When you register a schema, Apiome reads it with the same importer an API Library upload uses (Avro,
 JSON Schema or Protobuf) and computes its **fingerprint** — a hash of the parsed schema, so the
 order of keys or whitespace does not matter. Then:
 
 - **The subject already holds that schema** — you get its existing version and id back. Nothing is
   created (`created: false`).
 - **Another subject holds that schema** — the subject gets a new version with the *same* schema id,
-  pointing at the same catalog revision. Nothing is imported.
-- **The schema is new to your tenant** — it is imported as a new revision of the subject's catalog
-  item and gets the next schema id. The first registration under a subject creates that catalog
+  pointing at the same API Library revision. Nothing is imported.
+- **The schema is new to your tenant** — it is imported as a new revision of the subject's library
+  item and gets the next schema id. The first registration under a subject creates that library
   item, named after the subject.
 
 So registering the same schema twice always returns the same id and creates one revision.
@@ -134,7 +134,7 @@ Errors have Confluent's body, `{"error_code": …, "message": …}`:
 
 ## The Subjects tab
 
-An Avro, JSON Schema or Protobuf item in the [Catalog](../bring-in/catalog.mdx) has a **Subjects**
+An Avro, JSON Schema or Protobuf item in the [API Library](../bring-in/api-library.mdx) has a **Subjects**
 tab: **open the item** and **click “Subjects”** (or add `?tab=subjects` to its address). It lists
 every subject the item backs:
 
@@ -144,7 +144,7 @@ every subject the item backs:
 - the subject's **versions**, each with its **schema ID**, schema type and the day it was
   registered.
 
-<Screenshot id="catalog-item-subjects" alt="A catalog item's Subjects tab: two subjects with their compatibility level, mode, strategy and versions with schema ids, and the Attach to a subject form" />
+<Screenshot id="catalog-item-subjects" alt="A library item's Subjects tab: two subjects with their compatibility level, mode, strategy and versions with schema ids, and the Attach to a subject form" />
 
 **To back a subject with this item:**
 
@@ -156,10 +156,10 @@ every subject the item backs:
    versions yet; you need the **Imports — edit** permission.
 
 **To detach a subject**, **click “Detach”** on it, then **“Detach”** again to confirm. Detaching
-deletes the subject and its versions (a soft delete, as on the API), but the catalog item and its
+deletes the subject and its versions (a soft delete, as on the API), but the library item and its
 revisions stay, and **its schema ids keep resolving**. You need the **Imports — delete** permission.
 
-Items that back a subject also carry a **Registry** chip in the Catalog list.
+Items that back a subject also carry a **Registry** chip in the API Library list.
 
 ## Registry settings
 
@@ -183,7 +183,7 @@ a consumer), and configuration for **Python** (`confluent-kafka`), **Java**
 “Copy”**, and replace `<api-key>` with your key — the page never shows a key.
 
 **Subjects** — every live subject with its version count, latest version, compatibility level,
-mode and strategy. **Click a subject name** to open its catalog item's **Subjects** tab.
+mode and strategy. **Click a subject name** to open its library item's **Subjects** tab.
 
 <Screenshot id="schema-registry-subjects" alt="The Subjects section of the Schema registry page: a table of subjects with versions, latest version, compatibility, mode and strategy" />
 
@@ -218,7 +218,7 @@ for its subject names:
 ## Register a schema with the Apiome API
 
 Besides the Confluent API, the Apiome API under `/v1/tenants/<tenant>/schema-registry` shows each
-version's catalog item and revision. It follows the same [compatibility rule](#compatibility-levels).
+version's library item and revision. It follows the same [compatibility rule](#compatibility-levels).
 Send the schema text to the subject's versions. `schemaType` is `AVRO` (the default), `JSON` or
 `PROTOBUF`:
 
@@ -229,11 +229,11 @@ curl -X POST https://<your-apiome-host>/v1/tenants/acme/schema-registry/subjects
        "schema": "{\"type\":\"record\",\"name\":\"Order\",\"namespace\":\"acme\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"}]}"}'
 ```
 
-The answer names the schema `id`, the subject `version`, whether it was `created`, and the catalog
+The answer names the schema `id`, the subject `version`, whether it was `created`, and the library
 item (`projectId`) and revision (`versionRecordId`) that hold it. You need the **Imports — create**
 permission.
 
-## Attach an existing catalog item
+## Attach an existing library item
 
 An Avro, JSON Schema or Protobuf item you already imported can back a subject. Its **latest
 revision becomes version 1**; its earlier revisions stay exactly as they are, and later
@@ -251,7 +251,7 @@ The subject must have no versions yet. You need the **Imports — edit** permiss
 
 Already run Confluent Schema Registry, Karapace or Apicurio? Add a
 [schema registry API source](../bring-in/api-sources.mdx#schema-registry) and Apiome mirrors every
-subject on a schedule: each upstream version becomes a version here and a revision of a catalog
+subject on a schedule: each upstream version becomes a version here and a revision of a library
 item, and the upstream compatibility level is copied. A mirrored subject has a `sourceRef` of
 `registry:<registry URL>`, and its versions keep their `upstreamVersion` and `upstreamSchemaId`. The
 API source never takes over a subject that already exists in your workspace, and never writes to the
@@ -270,13 +270,13 @@ upstream registry.
 | `GET` / `PUT …/schema-registry/config` | The tenant's default compatibility level and mode |
 
 Deleting a subject hides it and its versions from every list, but **its schema ids keep
-resolving**, so a consumer that already holds an id can still read the schema. The catalog item and
+resolving**, so a consumer that already holds an id can still read the schema. The library item and
 its revisions are not deleted. You can register a deleted subject's name again; it starts at
 version 1.
 
 ## Reference
 
 - [Schema registry](/reference/rest/schema-registry) REST reference
-- [Catalog](../bring-in/catalog.mdx) — where subject versions live as catalog item revisions
+- [API Library](../bring-in/api-library.mdx) — where subject versions live as library item revisions
 - [API sources](../bring-in/api-sources.mdx#schema-registry) — mirror subjects from an existing registry
 - [Export a spec](./export-a-spec.md) — exporting to Avro and other formats

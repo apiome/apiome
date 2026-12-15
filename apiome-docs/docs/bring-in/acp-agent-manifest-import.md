@@ -1,6 +1,6 @@
 ---
 title: "Import ACP agent manifests"
-description: "Catalog an ACP server's agents, capabilities, content types and tags."
+description: "Import an ACP server's agents, capabilities, content types and tags."
 sidebar_position: 12
 tags: [import, acp, agents]
 ---
@@ -16,15 +16,15 @@ ACP Agent Manifest is a **beta** format: it works, but its round-trip fidelity i
 **ACP (Agent Communication Protocol)** is the REST-native agent protocol from IBM BeeAI under the
 Linux Foundation: agents run over plain HTTP (`POST /runs`) and exchange MIME-typed multipart
 messages. An ACP server lists the agents it hosts at `GET /agents`, and each agent describes itself
-with an **agent manifest**. Apiome imports those manifests into the [Catalog](./catalog.mdx), next to
+with an **agent manifest**. Apiome imports those manifests into the [API Library](./api-library.mdx), next to
 [A2A Agent Cards](./a2a-agent-card-import.md).
 
 ## What you can import
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One agent manifest (`GET /agents/{name}`, or a saved `.json`) | A catalog item with one agent |
-| A server's agent listing (`GET /agents`, `{"agents": [...]}`) | One catalog item with every agent the server hosts |
+| One agent manifest (`GET /agents/{name}`, or a saved `.json`) | A library item with one agent |
+| A server's agent listing (`GET /agents`, `{"agents": [...]}`) | One library item with every agent the server hosts |
 | A running ACP server (`https://acp.example.com`) | **Live discovery** of `<server>/agents`, with `apiome import acp --discover` |
 | The JSON on your clipboard | A paste |
 
@@ -32,14 +32,14 @@ with an **agent manifest**. Apiome imports those manifests into the [Catalog](./
 
 **In the app:**
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the manifest or listing — try
    `apiome-ui/examples/acp/03-composition-agent-list.json` — or choose **URL**, enter the server's
    listing as the **Document URL** (for example `https://acp.example.com/agents`) and **click "Fetch and
    detect"**.
 3. On **Detect & route**, Apiome reports **Auto-detected: ACP Agent Manifest** (`acp`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 The URL is fetched by your browser, so the server must allow cross-origin requests; when it does not,
@@ -81,10 +81,10 @@ as imported.
 
 ## Browse the agents
 
-Open the item from **Bring in → Catalog**. The **Overview** tab lists an **Agents** group: each agent
+Open the item from **Bring in → API Library**. The **Overview** tab lists an **Agents** group: each agent
 shows its tags and domains next to its name, and opens to its description, capabilities, content
 types, framework, license and author. **Type in the group's filter box** to narrow the list by agent
-name, tag or domain — for example `finance`. ACP and A2A items sit side by side in the Catalog under
+name, tag or domain — for example `finance`. ACP and A2A items sit side by side in the API Library under
 the **Agent** paradigm.
 
 ## Versions and changes

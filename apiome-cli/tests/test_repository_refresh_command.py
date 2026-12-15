@@ -156,7 +156,7 @@ def test_refresh_status_notes_truncated_page(httpx_mock: object, refresh_env: No
         ["repository", "refresh", "status", "acme/api", "--limit", "1"],
     )
     assert result.exit_code == EXIT_SUCCESS
-    assert "Showing the first 1 of 9 catalog rows" in strip_ansi(result.stderr)
+    assert "Showing the first 1 of 9 API Library rows" in strip_ansi(result.stderr)
 
 
 def test_refresh_status_rejects_out_of_range_limit(refresh_env: None) -> None:

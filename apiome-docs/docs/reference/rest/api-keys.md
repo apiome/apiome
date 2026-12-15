@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `api-keys` · 2 operations
 
@@ -17,7 +17,7 @@ Tag: `api-keys` · 2 operations
 
 **List MCP capability presets**
 
-Enumerate named capability profiles (Catalog only, Search + catalog, Full read) with the documented toolset enable matrix for tenant MCP policy drafts (MTG-5.1, #4785). Custom is not listed — it is a UI sentinel for non-matching drafts.
+Enumerate named capability profiles (API Library only, Search + API Library, Full read) with the documented toolset enable matrix for tenant MCP policy drafts (MTG-5.1, #4785). Custom is not listed — it is a UI sentinel for non-matching drafts.
 
 Operation id: `list_mcp_capability_presets_api_keys_mcp_capability_presets_get`
 
@@ -77,7 +77,7 @@ Named MCP capability presets (MTG-5.1). Custom is a UI sentinel only.
 
 ### `McpToolCatalogResponse` {#schema-mcptoolcatalogresponse}
 
-Full MCP tool & capability catalog (MTG-1.1).
+Full MCP tool & capability list (MTG-1.1).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

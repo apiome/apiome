@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `consumer-contracts` · 20 operations
 
@@ -118,9 +118,9 @@ Request body for register a suggested consumer.
 
 **List the operations and fields a consumer could declare**
 
-Every operation of a stored version, with the request, response, and parameter fields a consumer can declare against it. This is the catalogue the UI picker draws.
+Every operation of a stored version, with the request, response, and parameter fields a consumer can declare against it. This is the list the UI picker draws.
 
-Field enumeration is bounded — recursive schemas terminate and very wide operations are cut short — and an operation whose list was cut says so with `truncated: true`. A field the catalogue omitted can still be declared by naming it explicitly.
+Field enumeration is bounded — recursive schemas terminate and very wide operations are cut short — and an operation whose list was cut says so with `truncated: true`. A field the list omitted can still be declared by naming it explicitly.
 
 Requires `consumer_contracts:view`.
 
@@ -676,11 +676,11 @@ Operation id: `read_consumer_runtime_v1_tenants__tenant_slug__projects__project_
 
 ### `AvailableSurfaceResponse` {#schema-availablesurfaceresponse}
 
-The picker's catalogue for one stored version.
+The picker's list for one stored version.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `version_record_id` | string | yes | The revision the catalogue was built from. |
+| `version_record_id` | string | yes | The revision the list was built from. |
 | `version_label` | string or null | no | That revision's label. |
 | `operations` | array of `AvailableOperationOut` | no | Operations. |
 | `count` | integer | yes | How many operations the specification declares. |

@@ -1,6 +1,6 @@
 ---
 title: "Import a Connect-RPC service"
-description: "Catalog Connect services from their Protobuf contract, with each method's HTTP/JSON route."
+description: "Import Connect services from their Protobuf contract, with each method's HTTP/JSON route."
 sidebar_position: 50
 tags: [import, connect, connectrpc, protobuf, buf, grpc, rpc, http, json]
 ---
@@ -14,18 +14,18 @@ Connect RPC is a **beta** format: it works, but its round-trip fidelity is not t
 <!-- format-maturity:beta:end -->
 
 The **Connect RPC** importer (`connectrpc`) reads the Protobuf contract a
-[Connect](https://connectrpc.com/) service is defined in and catalogs it into the
-[Catalog](./catalog.mdx). Connect reuses the `.proto` grammar gRPC uses, so the contract is compiled
+[Connect](https://connectrpc.com/) service is defined in and imports it into the
+[API Library](./api-library.mdx). Connect reuses the `.proto` grammar gRPC uses, so the contract is compiled
 with the same `buf` toolchain: messages and enums become types, and every `rpc` becomes an
-operation. What Connect adds is a fixed way to reach each method over plain HTTP, and the catalog
+operation. What Connect adds is a fixed way to reach each method over plain HTTP, and the library
 item records it: the item is tagged as Connect, and every method carries the route and content types
-a Connect client uses. You can then search, version, diff, lint and convert it like any other catalog
+a Connect client uses. You can then search, version, diff, lint and convert it like any other library
 item.
 
 ## Import it
 
-Import the contract like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **Connect RPC**), over the REST API (see
+Import the contract like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **Connect RPC**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI:
 
 ```bash
@@ -67,7 +67,7 @@ Beyond the types, services and operations every Protobuf import records (see
 | Where | Key | Value |
 | --- | --- | --- |
 | The item | `format` | `connectrpc` |
-| The item | `rpc_stack` | `connect`: the protocol facet the Catalog filters on |
+| The item | `rpc_stack` | `connect`: the protocol facet the API Library filters on |
 | The item | `connect.route_template` | `/{package.Service}/{Method}`, the route every method is served on |
 | The item | `connect.unary_content_types`, `connect.streaming_content_types` | The bodies Connect accepts for unary calls and for streams |
 | Each operation | `http` | The method's binding: `POST` and its route, such as `/greet.v1.GreetService/Greet` |
@@ -75,7 +75,7 @@ Beyond the types, services and operations every Protobuf import records (see
 | Each operation | `connect.streaming` | Whether the method streams |
 
 The same contract imported as **gRPC / Protobuf** records none of the Connect keys: the binding is
-what the Connect tag adds, and it is why the two formats stay distinct catalog items even though
+what the Connect tag adds, and it is why the two formats stay distinct library items even though
 they compile the same descriptor set.
 
 ## Convert to OpenAPI
@@ -91,6 +91,6 @@ representation.
 
 - [Import a specification](./import-a-spec.md): the import paths every format shares
 - [Supported formats](./supported-formats.md): Connect's coverage and export support
-- [What an import records](./what-an-import-records.md): the model every catalog item is stored as
+- [What an import records](./what-an-import-records.md): the model every library item is stored as
 - [Convert to OpenAPI](./convert-to-openapi.md): how an RPC item becomes an OpenAPI project
 - [RPC and event formats](./rpc-and-event-formats.mdx): every RPC, event and IDL importer, and how they work together.

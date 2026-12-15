@@ -1,6 +1,6 @@
 ---
 title: "Import a SoapUI or ReadyAPI project"
-description: "Catalog a SoapUI or ReadyAPI project, its WSDLs and test suites, as one API."
+description: "Import a SoapUI or ReadyAPI project, its WSDLs and test suites, as one API."
 sidebar_position: 31
 tags: [import, soapui, readyapi, soap, wsdl, testing]
 ---
@@ -15,8 +15,8 @@ SoapUI / ReadyAPI project is a **beta** format: it works, but its round-trip fid
 
 **SoapUI** and SmartBear **ReadyAPI** keep a SOAP estate's interfaces, saved requests and test
 suites in one project file. The **SoapUI / ReadyAPI project** importer (`soapui`) reads that
-project into the [Catalog](./catalog.mdx) as one API. You can then search, version, diff and
-convert it like any other catalog item.
+project into the [API Library](./api-library.mdx) as one API. You can then search, version, diff and
+convert it like any other library item.
 
 A project can hold two kinds of interface, and Apiome reads each with the importer that already
 owns it:
@@ -35,8 +35,8 @@ what it asserts.
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| A project file (`<name>-soapui-project.xml`) | One catalog item, named after the project |
-| A project file plus the WSDL and XSD files its interfaces name, in one archive (`.zip`, `.tar.gz`) | One catalog item, with each WSDL's types |
+| A project file (`<name>-soapui-project.xml`) | One library item, named after the project |
+| A project file plus the WSDL and XSD files its interfaces name, in one archive (`.zip`, `.tar.gz`) | One library item, with each WSDL's types |
 
 Apiome recognises a project by its `<con:soapui-project>` root in the
 `http://eviware.com/soapui/config` namespace. SoapUI 5.x and ReadyAPI 3.x save the same file.
@@ -67,7 +67,7 @@ refused (`INPUT_REFERENCE_UNRESOLVED`): upload the WSDL beside the project.
 
 ## What each part becomes
 
-| SoapUI | In the catalog item |
+| SoapUI | In the library item |
 | --- | --- |
 | A WSDL interface | The WSDL's **services**, **operations** and **types**, exactly as the WSDL importer reads them. Two interfaces over one WSDL (a SOAP 1.1 and a 1.2 binding) import it once |
 | A WSDL interface whose WSDL is not uploaded | A **service** named after the interface, with one operation per binding operation: its name, SOAP action and whether it is **one-way**. No message schemas |
@@ -94,7 +94,7 @@ case is recorded with:
   …) and what it expects — the status codes, the JSON path or XPath and the expected value, the
   response time limit.
 
-Open the catalog item: the **Overview** tab shows a **Declared tests** group after the API surface.
+Open the library item: the **Overview** tab shows a **Declared tests** group after the API surface.
 Each test case is one entry, tagged **TEST**, with its suite and its step and assertion counts.
 Each step says which operation it calls and what it asserts. A step that calls an operation the
 project does not define says so: *(not in this model)*.
@@ -111,7 +111,7 @@ parameter. Apiome does not keep any of them:
 - **Auth is read as a type only.** The `username`, `password` and `domain` of a request's
   credentials are never read; only the auth type (`Basic`, `NTLM`, `OAuth 2.0` …) and the
   WS-Security password type (`PasswordText`, `PasswordDigest`) are.
-- **Every other value is scrubbed** before it reaches the catalog item: endpoints, parameter and
+- **Every other value is scrubbed** before it reaches the library item: endpoints, parameter and
   header values, bodies and property values. A parameter or header whose name says it holds a
   secret (`Authorization`, `X-Api-Key`, `api_key` …) is redacted whatever its value looks like.
 - **Credential properties are listed by name only**, and never become a server variable default.

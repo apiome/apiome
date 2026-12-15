@@ -265,7 +265,7 @@ describe('the three reference tables render from column definitions alone', () =
   it('draws the Catalog table wide, scrolling inside its own card rather than the page', () => {
     const { container } = render(
       <DataTable
-        caption="Catalog"
+        caption="API Library"
         columns={CATALOG_COLUMNS}
         rows={CATALOG}
         getRowId={(item) => item.id}
@@ -277,7 +277,7 @@ describe('the three reference tables render from column definitions alone', () =
     // no horizontal document scroll at ≥1280 px).
     const scroller = container.querySelector('.overflow-x-auto');
     expect(scroller).toBeInTheDocument();
-    expect(scroller).toContainElement(screen.getByRole('table', { name: 'Catalog' }));
+    expect(scroller).toContainElement(screen.getByRole('table', { name: 'API Library' }));
     // Keyboard users must be able to reach a scroll container that only a pointer could
     // otherwise pan (WCAG 2.1.1).
     expect(scroller).toHaveAttribute('tabindex', '0');
@@ -362,7 +362,7 @@ describe('sorting', () => {
 
   it('draws no sort affordance when the caller has no handler for it', () => {
     render(
-      <DataTable caption="Catalog" columns={CATALOG_COLUMNS} rows={CATALOG} getRowId={(c) => c.id} />
+      <DataTable caption="API Library" columns={CATALOG_COLUMNS} rows={CATALOG} getRowId={(c) => c.id} />
     );
     expect(
       within(screen.getByRole('columnheader', { name: 'Item' })).queryByRole('button')
@@ -458,7 +458,7 @@ describe('selection and the bulk bar', () => {
 
   it('adds no checkbox column at all when the table has no selection model', () => {
     render(
-      <DataTable caption="Catalog" columns={CATALOG_COLUMNS} rows={CATALOG} getRowId={(c) => c.id} />
+      <DataTable caption="API Library" columns={CATALOG_COLUMNS} rows={CATALOG} getRowId={(c) => c.id} />
     );
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
@@ -929,7 +929,7 @@ describe('the row', () => {
 
   it('is not clickable at all when the page gave it nowhere to go', () => {
     render(
-      <DataTable caption="Catalog" columns={CATALOG_COLUMNS} rows={CATALOG} getRowId={(c) => c.id} />
+      <DataTable caption="API Library" columns={CATALOG_COLUMNS} rows={CATALOG} getRowId={(c) => c.id} />
     );
     expect(bodyRows()[0]).not.toHaveClass('cursor-pointer');
   });

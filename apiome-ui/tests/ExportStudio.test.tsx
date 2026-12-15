@@ -585,7 +585,7 @@ describe('ExportStudio — scope + target grid (MFX-41.1)', () => {
 
   it('resolves the back link to the launch origin', async () => {
     await renderStudio(mockFetch(), { origin: 'catalog' });
-    expect(screen.getByRole('link', { name: /back to catalog/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to API Library/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /back to versions/i })).not.toBeInTheDocument();
   });
 

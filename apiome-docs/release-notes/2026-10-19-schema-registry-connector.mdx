@@ -15,7 +15,7 @@ schedule.
   connector** and enter the registry's REST address (for Apicurio, `/apis/ccompat/v7`). Basic auth
   (Confluent Cloud's API key and secret), a bearer token, or nothing for an open registry.
 - **Subjects with their history.** Every upstream version becomes a version of the subject and a
-  revision of a catalog item. The compatibility level is copied, and the naming strategy is read from
+  revision of a library item. The compatibility level is copied, and the naming strategy is read from
   the subject name.
 - **Each schema once.** Schemas are deduplicated by their upstream schema id, so a schema shared by
   several subjects is read and imported once. A later sync fetches only new versions, and a version

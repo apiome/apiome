@@ -9,7 +9,7 @@
           {
             "construct": "jsonld.instance_data",
             "count": 1,
-            "detail": "The document carries instance data (@graph or node properties) beside its context. A context import catalogs the vocabulary; the nodes are counted in extras['jsonld']['instance_data'], not imported.",
+            "detail": "The document carries instance data (@graph or node properties) beside its context. A context import reads the vocabulary; the nodes are counted in extras['jsonld']['instance_data'], not imported.",
             "locations": [
               "TypicalDocumentWithContext"
             ]
@@ -257,7 +257,7 @@
     "confidence": 0.93,
     "format": "jsonld"
   },
-  "fingerprint": "sha256:11c94a3e192e399c8d352964da9fc33f74182a89a9ab0a0ef63d9c72e0f9b3a0",
+  "fingerprint": "sha256:d9a84913c0c3c64f776568b367007c6d2cad9afa535df0ebf1dae57b620d8940",
   "lint": {
     "findings": 7,
     "grade": "A",

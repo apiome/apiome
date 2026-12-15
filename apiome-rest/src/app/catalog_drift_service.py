@@ -131,7 +131,7 @@ def announce_event(
     tenant_id = str(event["tenant_id"])
     try:
         payload = drift_payload(event, item)
-        enqueue_event(db, tenant_id=tenant_id, event_type=EVENT_DETECTED, payload=payload, log_label="catalog drift")
+        enqueue_event(db, tenant_id=tenant_id, event_type=EVENT_DETECTED, payload=payload, log_label="API Library drift")
     except Exception:  # noqa: BLE001 - enqueue_event never raises; the payload might
         _logger.warning("catalog drift: could not enqueue event %s", event.get("id"), exc_info=True)
         return
@@ -212,7 +212,7 @@ def send_due_digests(db: Any, *, now: Any = None, interval_seconds: int = DIGEST
                 continue
             payload = digest_payload(events, window_start=events[0].get("created_at"), window_end=end)
             enqueue_event(
-                db, tenant_id=tenant_id, event_type=EVENT_DIGEST, payload=payload, log_label="catalog drift digest"
+                db, tenant_id=tenant_id, event_type=EVENT_DIGEST, payload=payload, log_label="API Library drift digest"
             )
             for event in _worst_per_item(events):
                 _route_to_owner(

@@ -96,7 +96,7 @@ class CddlImportSource(ImportSource, register=True):
     label = "CDDL"
     description = (
         "Import a CDDL grammar (.cddl, RFC 8610) — the schema language of CBOR, COSE and "
-        "WebAuthn — as a schemas-only catalog source, alone or as a set of files."
+        "WebAuthn — as a schemas-only API Library source, alone or as a set of files."
     )
     icon = "binary"
     paradigm = ApiParadigm.DATA_SCHEMA

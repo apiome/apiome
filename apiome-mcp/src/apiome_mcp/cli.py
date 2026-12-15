@@ -74,7 +74,7 @@ async def _run_agent_usage_sweep() -> int:
 
 
 async def _run_http_transport(host: str, port: int, *, log_level: str) -> None:
-    """Streamable HTTP: the catalog MCP at ``/mcp`` and the AGX-2.1 agent runtime at ``/agent/mcp``."""
+    """Streamable HTTP: the API Library MCP at ``/mcp`` and the AGX-2.1 agent runtime at ``/agent/mcp``."""
     import uvicorn
 
     from apiome_mcp.agent_server import build_agent_server
@@ -116,7 +116,7 @@ def main() -> None:
         help=(
             "Run with this transport (omit to validate env and exit). "
             "Use stdio for Claude Desktop; use http for streamable HTTP "
-            "(catalog MCP at /mcp, agent runtime at /agent/mcp)."
+            "(API Library MCP at /mcp, agent runtime at /agent/mcp)."
         ),
     )
     serve_parser.add_argument(

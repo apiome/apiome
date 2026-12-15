@@ -1,15 +1,15 @@
 """API sources (formerly connectors) from the command line — CDG-1.6 (#5957), CDG-1.7 (#5958).
 
 ``apiome api-sources list|add|show|sync|runs|items|remove`` manage the API sources that sync
-gateway and registry APIs into the catalog — the same calls the API Sources pages make, under the
+gateway and registry APIs into the API Library — the same calls the API Sources pages make, under the
 ``imports`` permission. ``add`` asks the provider once (a dry run) and stores nothing unless it
 answers; ``sync --wait`` exits with the run's outcome (``0`` succeeded, ``7`` failed), so a
 pipeline can gate on it. ``--format json`` (or the global ``--json``) prints the API response.
 
 ``apiome api-sources shadow-report`` prints the shadow-API report: what connected gateways serve
-that the catalog does not describe (**shadow**), served APIs that look like a catalog item
+that the API Library does not describe (**shadow**), served APIs that look like a library item
 (**possible-matches**), described APIs no gateway serves (**undeployed**) and linked APIs whose
-deployed revision the catalog does not have (**drift**). ``--fail-on shadow,drift`` turns it into
+deployed revision the API Library does not have (**drift**). ``--fail-on shadow,drift`` turns it into
 a CI gate: the command exits ``6`` when a named category has a row, and only then.
 
 Everything is decided server-side (``GET /v1/tenants/{t}/shadow-report``); this command shapes the
@@ -63,7 +63,7 @@ from apiome_cli.terminal import confirm_action
 
 app = typer.Typer(
     name="api-sources",
-    help="API sources: sync gateway APIs into the catalog and compare what they serve.",
+    help="API sources: sync gateway APIs into the API Library and compare what they serve.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -186,7 +186,7 @@ _ITEM_COLUMNS = (
     ("Name", "name", None),
     ("Environment", "environment", None),
     ("Status", "status", None),
-    ("Catalog item", "catalog_item", None),
+    ("Library item", "catalog_item", None),
 )
 
 #: Seconds between polls while ``sync --wait`` waits for a sync already running.
@@ -493,7 +493,7 @@ def list_items(
     offset: int = typer.Option(0, "--offset", min=0, help="Skip this many APIs."),
     output_format: str = _format_option(),
 ) -> None:
-    """List an API source's inventory and the catalog item each imported API became."""
+    """List an API source's inventory and the library item each imported API became."""
     fmt = _format(ctx, output_format)
     if status is not None and status not in ITEM_STATUSES:
         raise typer.BadParameter(
@@ -524,11 +524,11 @@ def remove_connector(
 ) -> None:
     """Delete an API source (DELETE …/api-sources/{id}).
 
-    Scheduled syncs stop and the stored credential is destroyed; the catalog items it imported
+    Scheduled syncs stop and the stored credential is destroyed; the library items it imported
     stay. Asks first unless ``--yes`` is passed (required when not interactive).
     """
     confirm_action(
-        f"Delete connector {connector_id}? Its credential is destroyed; its catalog items stay.",
+        f"Delete connector {connector_id}? Its credential is destroyed; its library items stay.",
         skip=yes,
         escape_flag="--yes",
     )

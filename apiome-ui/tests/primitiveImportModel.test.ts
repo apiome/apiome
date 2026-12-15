@@ -298,7 +298,7 @@ describe('extractDefinitions', () => {
       $schema: 'https://json-schema.org/draft/2020-12/schema',
       $id: 'https://schemas.sourcemeta.com/self/v1/schemas/api/schemas/evaluate/request',
       title: 'Sourcemeta One Schema Evaluate API Request',
-      description: 'The JSON instance to validate against a schema in the catalog',
+      description: 'The JSON instance to validate against a schema in the API Library',
       examples: [{ name: 'Alice' }, 'hello world', 42, true, null, [1, 2, 3]],
     };
 

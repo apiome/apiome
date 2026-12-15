@@ -146,7 +146,7 @@ class RegistryEntry:
 
     Attributes:
         remote_id: The registry's stable id for the artifact (an agent-card URL, an xRegistry
-            path, a profile canonical URL). It keys the inventory row and therefore the catalog item.
+            path, a profile canonical URL). It keys the inventory row and therefore the library item.
         import_kind: The import-source key the artifact is parsed with (``a2a``, ``avro``, …).
         filename: A file name for the import (it labels the source and hints the format).
         name: A display name, when the registry gives one.
@@ -540,10 +540,10 @@ def validate_registry_scope(scope: Mapping[str, Any], base_url: Optional[str]) -
 
 
 class RegistryConnectorSource(ConnectorRefreshSource):
-    """``registry``: every artifact of a registry, imported as individually versioned catalog items.
+    """``registry``: every artifact of a registry, imported as individually versioned library items.
 
     The connector scope's ``protocol`` picks the :class:`RegistryCrawl`; each entry the crawl lists
-    becomes one candidate (``remote_id`` → inventory row → catalog item) and is fetched only when
+    becomes one candidate (``remote_id`` → inventory row → library item) and is fetched only when
     the engine's freshness gate says it changed.
 
     Args:

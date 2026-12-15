@@ -195,7 +195,7 @@ class PostmanDocument:
             import supplied (collection values win).
         operations: Every request in the collection, folders flattened.
         auth: The collection-level auth scheme, without its secrets.
-        raw: The source text, kept for store-raw catalog persistence.
+        raw: The source text, kept for store-raw API Library persistence.
     """
 
     name: str

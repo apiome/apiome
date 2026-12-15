@@ -62,7 +62,7 @@ _logger = logging.getLogger(__name__)
 #: The connector kind.
 KIND = "url"
 #: The name of the workspace-mode connector the V352 backfill creates.
-WORKSPACE_CONNECTOR_NAME = "Catalog URLs"
+WORKSPACE_CONNECTOR_NAME = "API Library URLs"
 #: Largest document one check reads (the URL-import refresh's own cap).
 MAX_DOCUMENT_BYTES = 25 * 1024 * 1024
 _HTTP_TIMEOUT = httpx.Timeout(30.0, connect=15.0)
@@ -329,7 +329,7 @@ class UrlConnectorSource(ConnectorRefreshSource):
             {
                 "code": FINDING_DUPLICATE_WORKSPACE,
                 "detail": "Another url API source with no base URL already refreshes this workspace's "
-                "URL-sourced catalog items.",
+                "URL-sourced library items.",
             }
         )
         return False
@@ -488,7 +488,7 @@ def validate_url_scope(scope: Mapping[str, Any], base_url: Optional[str]) -> Non
         raise ConnectorError(
             CODE_INVALID,
             "A url API source takes no scope: give a specification URL as the base URL, or none to "
-            "refresh every catalog item imported from a URL.",
+            "refresh every library item imported from a URL.",
         )
 
 

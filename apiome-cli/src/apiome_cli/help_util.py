@@ -36,7 +36,7 @@ def _first_help_line(help_text: str | None) -> str:
 
 
 def build_command_directory(app: AppType | None = None) -> str:
-    """Build a nested catalog of the registered CLI commands and their summaries.
+    """Build a nested list of the registered CLI commands and their summaries.
 
     Hidden commands (such as the deprecated ``connectors`` alias of ``api-sources``) are left out.
 

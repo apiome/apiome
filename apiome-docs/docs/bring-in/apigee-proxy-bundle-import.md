@@ -42,7 +42,7 @@ In the Apigee console, open the proxy, choose **Project** → **Download revisio
 Import the file like any other specification: in the [import wizard](./import-wizard.mdx), with
 `apiome import`, or through the REST API (see [Import a specification](./import-a-spec.md)). Apiome
 recognises the bundle and picks the **Apigee proxy bundle** importer (`apigee`). The API lands in the
-[Catalog](./catalog.mdx). To make it a Project, [convert it to OpenAPI](./convert-to-openapi.md).
+[API Library](./api-library.mdx). To make it a Project, [convert it to OpenAPI](./convert-to-openapi.md).
 
 ## What Apiome reads
 

@@ -34,7 +34,7 @@ jest.mock('@lib/auth/session-client', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
 }));
 
 jest.mock('next/link', () => ({
@@ -71,7 +71,7 @@ jest.mock('@/app/components/ade/dashboard/catalog/ConversionPreviewDialog', () =
   ConversionPreviewDialog: () => null,
 }));
 
-import CatalogClient from '../src/app/ade/dashboard/catalog/CatalogClient';
+import CatalogClient from '../src/app/ade/dashboard/api-library/CatalogClient';
 import { ExportStudio } from '../src/app/components/ade/dashboard/export/ExportStudio';
 import { GenerateProgress } from '../src/app/components/ade/dashboard/export/GenerateProgress';
 import { MockTestDrivePanel } from '../src/app/components/ade/dashboard/export/MockTestDrivePanel';

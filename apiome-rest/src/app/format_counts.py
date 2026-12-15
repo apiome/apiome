@@ -169,7 +169,7 @@ class FormatCounts(BaseModel):
         description="Formats whose import mints a publishable Project (the Projects importer).",
     )
     catalog: int = Field(
-        description="Formats whose import mints a catalog item (the Catalog importer).",
+        description="Formats whose import mints a library item (the API Library importer).",
     )
     toolchain_gated: int = Field(
         description="Formats that hard-require at least one external tool. A declaration, not a "
@@ -399,7 +399,7 @@ def render_typescript_module(counts: FormatCounts) -> str:
             "  readonly liveDiscovery: number;",
             "  /** Formats whose import mints a publishable Project. */",
             "  readonly publishable: number;",
-            "  /** Formats whose import mints a catalog item. */",
+            "  /** Formats whose import mints a library item. */",
             "  readonly catalog: number;",
             "  /** Formats that hard-require at least one external tool. */",
             "  readonly toolchainGated: number;",

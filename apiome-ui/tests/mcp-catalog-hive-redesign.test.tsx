@@ -476,7 +476,7 @@ describe('the ten facets', () => {
     const user = userEvent.setup();
     await renderCatalog();
 
-    await user.type(screen.getByLabelText('Search the catalog'), 'orders');
+    await user.type(screen.getByLabelText('Search the MCP library'), 'orders');
 
     expect(screen.getByRole('link', { name: /Open Orders assistant/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open Payments tools/i })).toBeNull();
@@ -489,7 +489,7 @@ describe('the ten facets', () => {
     const user = userEvent.setup();
     await renderCatalog();
 
-    await user.type(screen.getByLabelText('Search the catalog'), 'nothing matches this');
+    await user.type(screen.getByLabelText('Search the MCP library'), 'nothing matches this');
     const empty = await screen.findByTestId('mcp-catalog-no-match');
     expect(within(empty).getByText(MCP_CATALOG_NO_MATCH_TITLE)).toBeInTheDocument();
 
@@ -557,7 +557,7 @@ describe('saved searches', () => {
     await user.click(within(strip).getByRole('button', { name: /Public A\/B servers/ }));
 
     // Query restored…
-    expect(screen.getByLabelText('Search the catalog')).toHaveValue('acme');
+    expect(screen.getByLabelText('Search the MCP library')).toHaveValue('acme');
     // …and the two facets it saved, which is three values in total.
     expect(screen.getByTestId('mcp-catalog-totals')).toHaveTextContent(
       'by 3 facet values and a search for “acme”',
@@ -578,7 +578,7 @@ describe('saved searches', () => {
     expect(chip).toHaveAttribute('aria-pressed', 'true');
 
     // Leave the view — one more character of search text — and the chip goes off.
-    await user.type(screen.getByLabelText('Search the catalog'), 'x');
+    await user.type(screen.getByLabelText('Search the MCP library'), 'x');
     expect(chip).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -638,7 +638,7 @@ describe('collections', () => {
 
     const note = await screen.findByTestId('mcp-collection-membership');
     expect(note).toHaveTextContent(
-      'Includes 3 endpoints from the current catalog view: Payments tools, Orders assistant, Legacy CRM connector.',
+      'Includes 3 endpoints from the current MCP library view: Payments tools, Orders assistant, Legacy CRM connector.',
     );
     expect(note).toHaveTextContent(COLLECTIONS_FIXED_MEMBERSHIP_NOTE);
   });
@@ -652,7 +652,7 @@ describe('collections', () => {
 
     await user.click(screen.getByRole('button', { name: /New collection/ }));
     expect(await screen.findByTestId('mcp-collection-membership')).toHaveTextContent(
-      'Includes 1 endpoint from the current catalog view: Payments tools.',
+      'Includes 1 endpoint from the current MCP library view: Payments tools.',
     );
 
     await user.type(screen.getByLabelText(/Name/), 'Graded A');
@@ -696,7 +696,7 @@ describe('collections', () => {
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     const options = mockConfirm.mock.calls[0][0] as { title?: string; description?: string };
     expect(JSON.stringify(options)).toContain('Approved geo tools');
-    expect(JSON.stringify(options)).toContain('stay in the catalog');
+    expect(JSON.stringify(options)).toContain('stay in the MCP library');
   });
 });
 
@@ -776,19 +776,19 @@ describe('the states', () => {
 
     const skeleton = screen.getByTestId('mcp-catalog-skeleton');
     expect(skeleton.querySelectorAll('.mcp-card--skeleton')).toHaveLength(3);
-    expect(within(skeleton).getByRole('status')).toHaveTextContent('Loading the MCP catalog…');
+    expect(within(skeleton).getByRole('status')).toHaveTextContent('Loading the MCP library…');
 
     await screen.findByRole('link', { name: /Open Payments tools/i });
   });
 
   test('a failed read is a retryable error state', async () => {
     const user = userEvent.setup();
-    routes['/api/mcp/browse'] = { status: 503, body: { error: 'Catalog service is down' } };
+    routes['/api/mcp/browse'] = { status: 503, body: { error: 'MCP library service is down' } };
     render(<McpCatalogClient />);
 
     const error = await screen.findByTestId('mcp-catalog-error');
     expect(within(error).getByText(MCP_CATALOG_ERROR_TITLE)).toBeInTheDocument();
-    expect(within(error).getByText('Catalog service is down')).toBeInTheDocument();
+    expect(within(error).getByText('MCP library service is down')).toBeInTheDocument();
 
     routes['/api/mcp/browse'] = { body: BROWSE };
     await user.click(within(error).getByRole('button', { name: /Try again/i }));
@@ -818,7 +818,7 @@ describe('the states', () => {
     render(<McpCatalogClient />);
 
     expect(
-      await screen.findByText('The MCP catalog is scoped to one workspace.'),
+      await screen.findByText('The MCP library is scoped to one workspace.'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('mcp-catalog-empty')).toBeNull();
     // The primary action is disabled rather than absent, so the reason is discoverable.

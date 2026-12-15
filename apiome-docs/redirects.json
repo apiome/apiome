@@ -1,0 +1,11 @@
+{
+  "redirects": [
+    {"from": "/bring-in/catalog", "to": "/bring-in/api-library"},
+    {"from": "/bring-in/catalog-and-projects", "to": "/bring-in/api-library-and-projects"},
+    {"from": "/bring-in/catalog-format-details", "to": "/bring-in/library-item-format-details"},
+    {"from": "/bring-in/catalog-refresh", "to": "/bring-in/library-item-refresh"},
+    {"from": "/getting-started/projects-catalog-openapi-arazzo", "to": "/getting-started/projects-api-library-openapi-arazzo"},
+    {"from": "/reference/catalog-journey", "to": "/reference/api-library-journey"},
+    {"from": "/ship/export-catalog-items", "to": "/ship/export-library-items"}
+  ]
+}

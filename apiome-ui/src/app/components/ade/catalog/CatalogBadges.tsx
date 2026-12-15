@@ -131,7 +131,7 @@ export function RegistryBadge({ itemId, subjects }: RegistryBadgeProps) {
   const names = subjects.join(', ');
   return (
     <Link
-      href={`/ade/dashboard/catalog/${encodeURIComponent(itemId)}?tab=subjects`}
+      href={`/ade/dashboard/api-library/${encodeURIComponent(itemId)}?tab=subjects`}
       className="cat-registry"
       data-testid="catalog-registry-badge"
       title={`Schema registry subjects: ${names}`}

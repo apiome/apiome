@@ -436,7 +436,7 @@ describe('the keyboard', () => {
     await user.keyboard('{Enter}');
 
     const stored = JSON.parse(window.localStorage.getItem(PALETTE_RECENTS_STORAGE_KEY)!);
-    expect(stored['t-1'].map((row: { label: string }) => row.label)).toEqual(['Catalog']);
+    expect(stored['t-1'].map((row: { label: string }) => row.label)).toEqual(['API Library']);
 
     // Reopening and running an action leaves the history where it was.
     await openWithChord(user);

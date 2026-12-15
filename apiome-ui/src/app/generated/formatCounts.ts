@@ -50,7 +50,7 @@ export interface FormatCounts {
   readonly liveDiscovery: number;
   /** Formats whose import mints a publishable Project. */
   readonly publishable: number;
-  /** Formats whose import mints a catalog item. */
+  /** Formats whose import mints a library item. */
   readonly catalog: number;
   /** Formats that hard-require at least one external tool. */
   readonly toolchainGated: number;

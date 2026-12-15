@@ -94,7 +94,7 @@ LIMIT_DETAILS: Dict[str, str] = {
     ),
     "jsonld.instance_data": (
         "The document carries instance data (@graph or node properties) beside its context. A "
-        "context import catalogs the vocabulary; the nodes are counted in "
+        "context import reads the vocabulary; the nodes are counted in "
         "extras['jsonld']['instance_data'], not imported."
     ),
     "jsonld.reverse_property": (

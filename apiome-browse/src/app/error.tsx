@@ -16,7 +16,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
   return (
     <ErrorPanel
       title="This page could not be loaded."
-      body="The catalog took too long to answer or is temporarily unavailable. Try again in a moment."
+      body="The API Library took too long to answer or is temporarily unavailable. Try again in a moment."
       onRetry={reset}
     />
   );

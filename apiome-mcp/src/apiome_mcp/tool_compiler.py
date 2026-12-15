@@ -16,8 +16,8 @@ What this module adds is the MCP-process side of the contract:
   document (the one :func:`apiome_mcp.spec_get_openapi_tool.build_spec_get_openapi_response`
   builds), normalizing it through the registered OpenAPI/Swagger import adapter first.
 
-Nothing here touches the catalog server's ``tools/list`` (see ``docs/AGX_COORDINATION.md``):
-agent toolsets are served by the AGX runtime, not merged into the catalog registry. The
+Nothing here touches the API Library server's ``tools/list`` (see ``docs/AGX_COORDINATION.md``):
+agent toolsets are served by the AGX runtime, not merged into the API Library registry. The
 rules the compiler applies are documented in ``docs/TOOL_COMPILER.md``.
 """
 

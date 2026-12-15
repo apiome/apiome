@@ -26,7 +26,7 @@ MCP hosts talk to a single async Python process. That process keeps one shared *
 ```
 
 - **Datastore:** Postgres only (Apiome migrations applied). Pool opens at startup; failed `SELECT 1` probe logs a warning but the server still runs.
-- **A key on every request:** Every catalog request except the `initialize` handshake and protocol `ping` needs a valid **MCP API key** (hashed in `apiome.mcp_api_keys`) — `tools/list` and every `tools/call`, on HTTP and stdio. There is no anonymous access; see [Authentication](#authentication).
+- **A key on every request:** Every API Library request except the `initialize` handshake and protocol `ping` needs a valid **MCP API key** (hashed in `apiome.mcp_api_keys`) — `tools/list` and every `tools/call`, on HTTP and stdio. There is no anonymous access; see [Authentication](#authentication).
 - **What a key reads:** In-scope **public** published revisions (SQL views such as `apiome.mcp_v_public_specs`) plus in-scope **private** published revisions for the key’s tenant.
 - **Observability:** Structured JSON logs on stderr (`structlog`). HTTP exposes **`GET /health`** (liveness, no DB).
 
@@ -39,7 +39,7 @@ Canonical planning doc: [**Planned Roadmap — MCP Server**](../docs/PLANNED_ROA
 | Transport | Entry | Notes |
 |-----------|--------|--------|
 | **stdio** | `uv run apiome-mcp serve --transport stdio` | For local hosts (Claude Desktop, MCP Inspector). Set **`APIOME_MCP_API_KEY`** to the host's MCP key — stdio hosts cannot send one per request (see [Authentication](#authentication)). |
-| **Streamable HTTP** | `uv run apiome-mcp serve --transport http` | Catalog MCP at **`http://<host>:<port>/mcp`** and the AGX-2.1 agent runtime at **`http://<host>:<port>/agent/mcp`** (bind with **`APIOME_MCP_HTTP_HOST`** / **`APIOME_MCP_HTTP_PORT`** or **`--host`** / **`--port`**). Bearer tokens are read from **`Authorization`** per request. |
+| **Streamable HTTP** | `uv run apiome-mcp serve --transport http` | API Library MCP at **`http://<host>:<port>/mcp`** and the AGX-2.1 agent runtime at **`http://<host>:<port>/agent/mcp`** (bind with **`APIOME_MCP_HTTP_HOST`** / **`APIOME_MCP_HTTP_PORT`** or **`--host`** / **`--port`**). Bearer tokens are read from **`Authorization`** per request. |
 
 Running **`uv run apiome-mcp serve`** without **`--transport`** loads settings and exits—useful to validate **`.env`**.
 
@@ -91,8 +91,8 @@ dropped or clamped. Implementation: `src/apiome_mcp/pact_tools.py`.
 (`health`, `catalog`, `search`, `document`, `structure`) live in
 ``apiome-rest`` ``app.mcp_tool_registry`` and are exposed as
 ``GET /api-keys/mcp-tools``. CI fails if a registered FastMCP tool is missing from
-that catalog. Unknown tool names fail closed on ``tools/call`` until registered.
-Capability ids ``spec.mcp`` / ``spec.catalog`` are catalog-only (governance toggles)
+that API Library. Unknown tool names fail closed on ``tools/call`` until registered.
+Capability ids ``spec.mcp`` / ``spec.catalog`` apply to the API Library only (governance toggles)
 until implemented as handlers.
 
 **Effective policy resolver (MTG-1.4):** Ceiling, defaults, and per-key grants resolve
@@ -118,7 +118,7 @@ effect on the next call without restarting the MCP process. See
 
 **List-always (MTG-2.1):** ``tools/list`` always returns the full live registry —
 never filtered by tenant/key enable-set (contrast AGX-3.1). See
-**[docs/LIST_ALWAYS.md](docs/LIST_ALWAYS.md)**. Catalog vs agent-invocation contracts
+**[docs/LIST_ALWAYS.md](docs/LIST_ALWAYS.md)**. API Library vs agent-invocation contracts
 and shared-code guards: **[docs/AGX_COORDINATION.md](docs/AGX_COORDINATION.md)**
 (MTG-5.5 / #4789).
 
@@ -132,7 +132,7 @@ the upstream credential vault skipped entirely and the invocation audit labelled
 **Operation→tool compiler (AGX-1.1):** a published version's operations compile into a
 deterministic, MCP-valid toolset (tool name from `operationId`, description with the 2xx
 output, merged `inputSchema`) via ``apiome_mcp.tool_compiler`` — a re-export of
-``app.mcp_tool_mapping`` shared with SDK-4.5 and MFX-32.1. It does not change the catalog
+``app.mcp_tool_mapping`` shared with SDK-4.5 and MFX-32.1. It does not change the API Library
 ``tools/list``; see **[docs/TOOL_COMPILER.md](docs/TOOL_COMPILER.md)** (#4529).
 
 **Tool-schema regression corpus (AGX-1.4):** every examples-corpus spec's compiled toolset
@@ -146,7 +146,7 @@ golden or a stored tool is not MCP-valid. Regenerate with
 ``/v1/tenants/{t}/agent-keys``) on every request of the *agent* surface. It then narrows
 ``tools/list`` and ``tools/call`` to the toolset's enabled tools ∩ the key's allowlist. A
 non-permitted call is indistinguishable from an unknown tool, and a revoked or expired key is
-refused on its next request with a coded MCP error. It is for the AGX runtime only; the catalog
+refused on its next request with a coded MCP error. It is for the AGX runtime only; the API Library
 server never mounts it. The enabled tools come from AGX-1.2 (#4530) toolset curation, and an
 unavailable toolset fails closed. See
 **[docs/AGENT_ACCESS.md](docs/AGENT_ACCESS.md)** (#4537).

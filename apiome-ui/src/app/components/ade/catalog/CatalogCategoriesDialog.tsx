@@ -100,7 +100,7 @@ export function CatalogCategoriesDialog({
       return;
     }
     if (tags.length >= CATALOG_MAX_TAGS) {
-      setTagError(`A catalog item can carry at most ${CATALOG_MAX_TAGS} tags.`);
+      setTagError(`A library item can carry at most ${CATALOG_MAX_TAGS} tags.`);
       return;
     }
     setTags([...tags, result.tag]);
@@ -169,7 +169,7 @@ export function CatalogCategoriesDialog({
         <DialogHeader>
           <DialogTitle>Categorize {item.name}</DialogTitle>
           <DialogDescription>
-            The domain and tags become filters on the Catalog list. The paradigm comes from the
+            The domain and tags become filters on the API Library list. The paradigm comes from the
             imported source and cannot be changed here.
           </DialogDescription>
         </DialogHeader>

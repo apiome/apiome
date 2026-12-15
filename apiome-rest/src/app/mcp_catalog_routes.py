@@ -358,12 +358,12 @@ def browse_mcp_endpoints(
 ) -> McpBrowseResponse:
     """Private browse: the caller's cataloged endpoints grouped by host (V2-MCP-23.1 / MCAT-9.1).
 
-    The browse-list half of the private catalog view (the detail half reuses the existing
+    The browse-list half of the private MCP library view (the detail half reuses the existing
     endpoint and version-detail reads). Returns every live endpoint the caller's tenant owns,
     bucketed by the host its URL points at, each carrying its current snapshot's capability
     counts (tools/resources/resource templates/prompts), quality score/grade, and
-    last-discovered time. Like every catalog route, scoping comes from the token's
-    ``tenant_id`` — never the URL slug — so a tenant only ever browses its own catalog.
+    last-discovered time. Like every MCP library route, scoping comes from the token's
+    ``tenant_id`` — never the URL slug — so a tenant only ever browses its own MCP library.
 
     Each endpoint carries its manual ``tags``, and the ``category`` / ``tag`` facets (V2-MCP-23.3 /
     MCAT-9.3) narrow the list: the two facets AND together, values within one facet OR, and
@@ -401,7 +401,7 @@ def list_mcp_duplicate_report(
     offset: int = offset_query(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpDuplicateReportResponse:
-    """Advisory duplicate review list for the caller's catalog (V2-MCP-36.1 / MCAT-22.1).
+    """Advisory duplicate review list for the caller's MCP library (V2-MCP-36.1 / MCAT-22.1).
 
     Flags endpoints that share a normalized ``endpoint_url``, the same network host (when
     fingerprints do not prove they are distinct), or an identical current ``surface_fingerprint``.
@@ -438,7 +438,7 @@ def list_mcp_freshness_report(
     offset: int = offset_query(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpFreshnessReportResponse:
-    """Freshness report for the caller's catalog (V2-MCP-36.2 / MCAT-22.2).
+    """Freshness report for the caller's MCP library (V2-MCP-36.2 / MCAT-22.2).
 
     Flags endpoints that are overdue for re-discovery, in failure backoff/quarantine, or on a
     failing streak. Each flagged row carries a ``last_known_good_at`` anchor from the current
@@ -489,7 +489,7 @@ async def search_mcp_catalog(
     ),
     visibility: Optional[McpSearchVisibility] = Query(
         None,
-        description="Filter to 'private' or 'public' endpoints within the caller's own catalog.",
+        description="Filter to 'private' or 'public' endpoints within the caller's own MCP library.",
     ),
     tag: Optional[str] = Query(
         None, description="Filter to endpoints carrying this manual tag (case-insensitive)."
@@ -513,7 +513,7 @@ async def search_mcp_catalog(
     ),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpSearchResponse:
-    """Free-text search over the caller's MCP catalog, relevance-then-score ranked (V2-MCP-23.2 / MCAT-9.2).
+    """Free-text search over the caller's MCP library, relevance-then-score ranked (V2-MCP-23.2 / MCAT-9.2).
 
     Backed by the V127 capability-item ``tsvector`` GIN index. ``scope`` selects what is searched: a
     single capability kind, every capability kind (the default), or the endpoints themselves
@@ -522,8 +522,8 @@ async def search_mcp_catalog(
     ``category`` / ``grade`` / ``visibility`` / ``tag`` filters compose (each supplied filter is
     ANDed in).
 
-    Like every catalog route, scoping comes from the token's ``tenant_id`` — never the URL slug — so a
-    search only ever returns the caller's own catalog (the public-directory variant waits on the
+    Like every MCP library route, scoping comes from the token's ``tenant_id`` — never the URL slug — so a
+    search only ever returns the caller's own MCP library (the public-directory variant waits on the
     MCAT-1.6 public read view). ``visibility`` therefore narrows the caller's *own* private/public
     endpoints rather than exposing another tenant's. A query that reduces to nothing under full-text
     parsing (e.g. only stop-words) is a valid request that simply returns no hits.
@@ -687,7 +687,7 @@ def list_mcp_capability_directory(
     ),
     visibility: Optional[McpSearchVisibility] = Query(
         None,
-        description="Filter to 'private' or 'public' endpoints within the caller's own catalog.",
+        description="Filter to 'private' or 'public' endpoints within the caller's own MCP library.",
     ),
     sort: McpCapabilityDirectorySort = Query(
         "server",
@@ -705,11 +705,11 @@ def list_mcp_capability_directory(
 ) -> McpCapabilityDirectoryResponse:
     """Capability directory — paginated index of every live tool/resource/prompt (MCAT-21.4).
 
-    A browsable "what can be done" index across the caller's catalog: every capability item from
+    A browsable "what can be done" index across the caller's MCP library: every capability item from
     each endpoint's *current* snapshot, with enough owning-server context to link back without a
     second read. ``name`` matches item name or title case-insensitively (substring); ``type``,
     ``endpoint_id``, and the usual host/category/grade/visibility filters compose (ANDed). Like
-    every catalog route, scoping comes from the token's ``tenant_id`` — never the URL slug.
+    every MCP library route, scoping comes from the token's ``tenant_id`` — never the URL slug.
 
     Pages by ``cursor``: pass the previous page's ``next_cursor`` (with the same ``sort`` and
     ``direction``) until ``has_more`` is false. ``total`` is counted, up to 10,000, only when
@@ -792,7 +792,7 @@ def cross_server_capability_search(
     ),
     visibility: Optional[McpSearchVisibility] = Query(
         None,
-        description="Filter to 'private' or 'public' endpoints within the caller's own catalog.",
+        description="Filter to 'private' or 'public' endpoints within the caller's own MCP library.",
     ),
     limit: int = limit_query(20, maximum=100),
     offset: int = offset_query(),
@@ -800,7 +800,7 @@ def cross_server_capability_search(
 ) -> McpCrossServerCapabilitySearchResponse:
     """Cross-server capability search — keyword + semantic, grouped by owning server (MCAT-21.2).
 
-    Answers "which servers offer a capability like X?" across the caller's catalog. **Keyword**
+    Answers "which servers offer a capability like X?" across the caller's MCP library. **Keyword**
     matches use the V127 capability-item ``tsvector`` GIN index (``websearch_to_tsquery``). When
     ``APIOME_MCP_SIMILARITY_EMBEDDINGS_ENABLED`` is on and the Ollama embedding service is
     reachable, **semantic** matches also rank stored per-item embeddings (V149) by cosine
@@ -811,7 +811,7 @@ def cross_server_capability_search(
     cosine_similarity)``; server groups sort by their best item relevance, then letter grade (A
     first, ungraded last), then score, then endpoint name; capabilities within a group sort by
     relevance desc, then ordinal. ``visibility`` and tenant scoping are enforced like the flat
-    search route — only the caller's own catalog is searched. An empty or whitespace-only query, or
+    search route — only the caller's own MCP library is searched. An empty or whitespace-only query, or
     a query that matches nothing, returns ``groups: []`` (not an error).
 
     Groups are ranked by relevance over at most 200 keyword and 200 semantic matches, so this list
@@ -935,16 +935,16 @@ def faceted_mcp_catalog_search(
     ),
     visibility: Optional[McpSearchVisibility] = Query(
         None,
-        description="Filter to 'private' or 'public' endpoints within the caller's own catalog.",
+        description="Filter to 'private' or 'public' endpoints within the caller's own MCP library.",
     ),
     limit: int = limit_query(100),
     cursor: Optional[str] = cursor_query(),
     offset: int = offset_query(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpFacetedSearchResponse:
-    """Faceted search over the caller's MCP catalog with live facet counts (V2-MCP-35.1 / MCAT-21.1).
+    """Faceted search over the caller's MCP library with live facet counts (V2-MCP-35.1 / MCAT-21.1).
 
-    The catalog's rich metrics as queryable facets: filter by grade band, transport, category,
+    The MCP library's rich metrics as queryable facets: filter by grade band, transport, category,
     safety posture, complexity band, protocol version, discovery health, and manual tag
     (V2-MCP-23.3). Filters **AND across
     facets** and **OR within a facet**; the response carries the matching endpoint page (browse-
@@ -953,8 +953,8 @@ def faceted_mcp_catalog_search(
     sentinels ``ungraded`` / ``uncategorized`` / ``untagged`` / ``unknown`` — is itself a valid
     filter value.
 
-    Like every catalog route, scoping comes from the token's ``tenant_id`` — never the URL slug —
-    so the search only ever spans the caller's own catalog, and ``visibility`` narrows the
+    Like every MCP library route, scoping comes from the token's ``tenant_id`` — never the URL slug —
+    so the search only ever spans the caller's own MCP library, and ``visibility`` narrows the
     caller's *own* private/public endpoints. A filter combination matching nothing returns an
     empty page with zeroed counts, not an error; an invalid facet value is a ``422``.
 
@@ -1026,7 +1026,7 @@ def list_mcp_endpoints(
     cursor: Optional[str] = cursor_query(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointListResponse:
-    """List the catalog endpoints owned by the caller's tenant, newest first, one page at a time.
+    """List the MCP library endpoints owned by the caller's tenant, newest first, one page at a time.
 
     At most ``limit`` endpoints (1,000 at most); pass ``next_cursor`` as ``cursor`` until
     ``has_more`` is false (#7196). A malformed cursor is a ``400``.
@@ -1054,7 +1054,7 @@ def get_mcp_endpoint(
     endpoint_id: uuid.UUID,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointResponse:
-    """Fetch a single catalog endpoint by id; 404 when it is not the tenant's."""
+    """Fetch a single MCP library endpoint by id; 404 when it is not the tenant's."""
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     row = db.get_mcp_endpoint(tenant_id, str(endpoint_id))
@@ -1073,7 +1073,7 @@ def create_mcp_endpoint(
     body: McpEndpointCreate,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointResponse:
-    """Register a new MCP endpoint in the tenant's catalog.
+    """Register a new MCP endpoint in the tenant's MCP library.
 
     The slug is taken from ``body.slug`` when supplied, otherwise derived from the
     name; either way it is uniquified within the tenant by the DB layer. Returns
@@ -1133,7 +1133,7 @@ def update_mcp_endpoint(
     body: McpEndpointUpdate,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointResponse:
-    """Patch mutable fields on a catalog endpoint; 404 when not the tenant's.
+    """Patch mutable fields on an MCP library endpoint; 404 when not the tenant's.
 
     Only the fields present in the request body are applied (the slug is not
     patchable). An empty body is a no-op that returns the current record.
@@ -1189,7 +1189,7 @@ def delete_mcp_endpoint(
     endpoint_id: uuid.UUID,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointDeleteResponse:
-    """Retire a catalog endpoint and purge its child data (V2-MCP-17.5 / MCAT-3.5).
+    """Retire an MCP library endpoint and purge its child data (V2-MCP-17.5 / MCAT-3.5).
 
     The endpoint is soft-deleted (stamped ``deleted_at``, disabled) so it vanishes
     from browse/list/get and is skipped by the discovery sweep, while its slug stays
@@ -1355,7 +1355,7 @@ def publish_mcp_endpoint(
     endpoint_id: uuid.UUID,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointPublishResponse:
-    """Publish an endpoint to the public catalog after the publish guards pass (MCAT-9.5).
+    """Publish an endpoint to the public MCP library after the publish guards pass (MCAT-9.5).
 
     Sets ``published=true`` and ``visibility='public'``. Three guards run first, all of them,
     so a refusal lists every reason:
@@ -1400,7 +1400,7 @@ def unpublish_mcp_endpoint(
     endpoint_id: uuid.UUID,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointPublishResponse:
-    """Take an endpoint out of the public catalog (MCAT-9.5).
+    """Take an endpoint out of the public MCP library (MCAT-9.5).
 
     Reverts to ``published=false`` and ``visibility='private'``, so it leaves the public view at
     once. Idempotent: unpublishing a private endpoint returns it unchanged. No guards run.
@@ -1882,7 +1882,7 @@ def _recompute_mcp_conformance(
 def get_mcp_surface_lint_rules(
     auth_data: Dict[str, Any] = Depends(validate_session_credentials),
 ) -> McpSurfaceLintRulesResponse:
-    """Return the MCP surface-lint rule catalog with CLX-4.3 transparency metadata.
+    """Return the MCP surface-lint rule list with CLX-4.3 transparency metadata.
 
     Registry-level (describes the engine, not any endpoint). Blocking rules carry
     reference, remediation, false-positive guidance, fixture id, and scan modes.
@@ -1922,21 +1922,21 @@ def get_mcp_surface_lint_rules(
 def get_mcp_conformance_rules(
     profile: Optional[str] = Query(
         default=None,
-        description="Restrict the catalog to the rules this profile evaluates.",
+        description="Restrict the list to the rules this profile evaluates.",
     ),
     auth_data: Dict[str, Any] = Depends(validate_session_credentials),
 ) -> McpConformanceRulesResponse:
-    """Return the MCP conformance rule catalog and the profiles that select from it.
+    """Return the MCP conformance rule list and the profiles that select from it.
 
     Every rule cites the MCP specification revision it derives from and a resolvable source
     reference, so any finding can be traced back to a normative statement (CLX-3.1 AC-1).
 
-    The catalog is **registry-level** — it describes the engine, not any one endpoint — so it
+    The list is **registry-level** — it describes the engine, not any one endpoint — so it
     authenticates with :func:`validate_session_credentials` rather than
     :func:`validate_authentication`. That is not interchangeable: ``validate_authentication``
     takes ``tenant_slug`` as its first parameter, which FastAPI resolves from the *path* on every
     tenant-scoped route. This route has no ``{tenant_slug}`` segment, so it would instead be
-    resolved as a **required query parameter** — making the catalog return 422 unless the caller
+    resolved as a **required query parameter** — making the list return 422 unless the caller
     invented a slug, and then authenticating against whatever they invented. The same reasoning is
     why ``GET /v1/lint/rules`` uses ``validate_session_credentials``.
     """
@@ -2164,11 +2164,11 @@ async def _build_posture_context(
 def get_mcp_trust_posture_rules(
     profile: Optional[str] = Query(
         default=None,
-        description="Restrict the catalog to the rules this profile evaluates.",
+        description="Restrict the list to the rules this profile evaluates.",
     ),
     auth_data: Dict[str, Any] = Depends(validate_session_credentials),
 ) -> McpPostureRulesResponse:
-    """Return the trust-posture rule catalog, the profiles, and the OWASP MCP risk catalog.
+    """Return the trust-posture rule list, the profiles, and the OWASP MCP risk list.
 
     Every rule declares which evidence lane it reads, which OWASP MCP risk it maps to, and what it
     needs to run at all — so a consumer can see, before running anything, exactly what the scan can
@@ -4285,30 +4285,30 @@ def export_mcp_catalog_inventory(
     scope: str = Query(
         "all",
         description=(
-            "'all' exports the tenant's full catalog; 'public' exports only published endpoints "
+            "'all' exports the tenant's full MCP library; 'public' exports only published endpoints "
             "(the public-directory variant)."
         ),
     ),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> StreamingResponse:
-    """Export the tenant's whole MCP catalog as streamed CSV or JSON data (MCAT-19.2).
+    """Export the tenant's whole MCP library as streamed CSV or JSON data (MCAT-19.2).
 
     Serializes every cataloged endpoint into a flat inventory row — id, name, host, transport,
     category, visibility, published flag, current grade/score, per-kind capability counts (and their
     total), last discovery status/time, and a derived health label — as **CSV** (RFC-4180 escaped)
-    or a **JSON** wrapper whose ``endpoints`` array carries the same fields. The catalog is walked one
-    bounded keyset page at a time and the body is streamed, so a large catalog exports without
+    or a **JSON** wrapper whose ``endpoints`` array carries the same fields. The MCP library is walked one
+    bounded keyset page at a time and the body is streamed, so a large MCP library exports without
     loading every row into memory.
 
-    Like every catalog route, scoping comes from the validated token's ``tenant_id`` — never the URL
-    slug — so the export only ever contains the caller's own catalog. ``scope=public`` restricts the
+    Like every MCP library route, scoping comes from the validated token's ``tenant_id`` — never the URL
+    slug — so the export only ever contains the caller's own MCP library. ``scope=public`` restricts the
     export to published endpoints (the published-only variant a public directory would show). Only
     each endpoint's *host* is exported; the stored URL, which may embed a credential, never appears.
 
     Args:
         tenant_slug: Informational; scoping comes from the validated token's tenant.
         format: ``csv`` or ``json`` (``400`` on anything else).
-        scope: ``all`` (full catalog) or ``public`` (published-only); ``400`` on anything else.
+        scope: ``all`` (full MCP library) or ``public`` (published-only); ``400`` on anything else.
         auth_data: The validated caller identity (also what enforces tenant scoping).
 
     Returns:
@@ -4410,7 +4410,7 @@ def get_mcp_endpoint_insight_percentile(
     """Return the endpoint's peer percentile & category ranking across four axes (MCAT-18.3).
 
     "Is this a good weather server?" needs a *peer baseline*, not an absolute grade. This ranks the
-    endpoint against the other live endpoints in its catalog **category** — the *cohort* — on four
+    endpoint against the other live endpoints in its MCP library **category** — the *cohort* — on four
     axes: **grade** (the stored lint score), **safety** (annotation coverage crossed with the
     destructive/auth posture), **documentation** (documentation coverage), and **latency** (p95
     responsiveness). Each axis reuses the same derivation the endpoint's own trust profile shows, so a
@@ -4421,8 +4421,8 @@ def get_mcp_endpoint_insight_percentile(
     category is handled — the sole server is trivially the category leader. Any axis the endpoint has
     not measured (never scored, no tools, never tested) is an explicit *gap*, never a zero, so an
     undiscovered endpoint yields a coherent all-gap profile (a ``200``, never a ``500``). Scoping comes
-    from the token's tenant, so the cohort never spans another tenant's catalog; returns ``404`` when
-    the endpoint is not the caller's tenant's. A GET stays read-only, recomputed live as the catalog
+    from the token's tenant, so the cohort never spans another tenant's MCP library; returns ``404`` when
+    the endpoint is not the caller's tenant's. A GET stays read-only, recomputed live as the MCP library
     grows.
     """
     _ = tenant_slug  # scoping comes from the token, not the URL slug
@@ -4494,8 +4494,8 @@ def get_mcp_endpoint_similar(
     ``semantic`` is empty and the endpoint page falls back to overlap-only (the "gracefully no-ops if
     embeddings are disabled" acceptance criterion). A never-discovered endpoint has no capabilities, so
     both lists are empty (a ``200``, never a ``500``). Scoping comes from the token's tenant, so neighbours
-    never span another tenant's catalog; returns ``404`` when the endpoint is not the caller's tenant's. A
-    GET stays read-only, recomputed live as the catalog grows.
+    never span another tenant's MCP library; returns ``404`` when the endpoint is not the caller's tenant's. A
+    GET stays read-only, recomputed live as the MCP library grows.
     """
     _ = tenant_slug  # scoping comes from the token, not the URL slug
     _require_tenant_endpoint(auth_data, endpoint_id)
@@ -4814,13 +4814,13 @@ def get_mcp_catalog_insight(
     tenant_slug: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpInsightCatalogResponse:
-    """Return a tenant-wide roll-up of the caller's live MCP catalog (feeds 18.1).
+    """Return a tenant-wide roll-up of the caller's live MCP library (feeds 18.1).
 
     Aggregates every live endpoint the caller's tenant owns: total / published / discovered counts,
     the per-kind capability ``type_counts`` summed across each endpoint's current surface, the
-    average quality score, and the A-F ``grade_distribution``. Like every catalog route, scoping
+    average quality score, and the A-F ``grade_distribution``. Like every MCP library route, scoping
     comes from the token's ``tenant_id`` — never the URL slug — so the aggregate only ever spans the
-    caller's own catalog (an empty catalog returns zeroes, not a ``404``).
+    caller's own MCP library (an empty MCP library returns zeroes, not a ``404``).
 
     The roll-up is kept per tenant for ``MCP_CATALOG_INSIGHT_CACHE_TTL_SECONDS`` (default 30 s)
     on each API instance, so a discovery, publish or delete shows here within that interval

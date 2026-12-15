@@ -40,7 +40,7 @@ jest.mock('../src/app/components/ade/access/useMyPermissions', () => ({
   useMyPermissions: () => ({ status: 'ready', can: () => true, isAdmin: true }),
 }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { catalogDetailActions } from '../src/app/components/ade/catalog/detail/catalogItemView';
 import { catalogRowActions, type CatalogItem } from '../src/app/components/ade/catalog/catalogModel';
 import {

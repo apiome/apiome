@@ -21,7 +21,7 @@ test('shows the light capture, and the dark one after the theme toggle', async (
   await expect(visible).toHaveAttribute('src', /catalog\.light\.png$/);
   await expect(visible).toHaveAttribute('loading', 'lazy');
   await expect(figure.locator('a')).toHaveAttribute('href', /catalog\.light\.png$/);
-  await expect(figure.locator('figcaption')).toContainText('/ade/dashboard/catalog');
+  await expect(figure.locator('figcaption')).toContainText('/ade/dashboard/api-library');
 
   await page.getByRole('button', {name: /dark mode|light mode|system mode/i}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -33,7 +33,7 @@ test('has alt text and no serious accessibility violations, in both themes', asy
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({colorScheme});
     await page.goto(PAGE);
-    await expect(page.locator(`${FIGURE} img:visible`)).toHaveAttribute('alt', /Catalog page/);
+    await expect(page.locator(`${FIGURE} img:visible`)).toHaveAttribute('alt', /API Library page/);
     const results = await new AxeBuilder({page})
       .include(FIGURE)
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

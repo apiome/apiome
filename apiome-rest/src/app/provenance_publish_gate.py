@@ -41,7 +41,7 @@ class ProvenanceGateViolation:
 
     Attributes:
         rule: Always :data:`~app.provenance_lint.INFERRED_RATIO_RULE_ID`.
-        source_item_id: The catalog item the Project was converted from.
+        source_item_id: The library item the Project was converted from.
         source_item_name: Its display name, when known.
         message: The rule's finding message (``"62% of this item's constructs are inferred …"``).
     """

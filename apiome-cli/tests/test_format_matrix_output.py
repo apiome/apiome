@@ -179,7 +179,7 @@ def test_unknown_direction_value_is_shown_not_swallowed() -> None:
 
 def test_routing_label_reports_the_servers_rule() -> None:
     assert routing_label(_OPENAPI_ROW) == "Project"
-    assert routing_label(_GRPC_ROW) == "Catalog"
+    assert routing_label(_GRPC_ROW) == "API Library"
 
 
 def test_export_only_format_is_routed_nowhere() -> None:

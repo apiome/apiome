@@ -49,7 +49,7 @@ export const BATCH_IMPORT_DESCRIPTION =
 /** The verify step's lead, before it has run. */
 export const BATCH_VERIFY_NOTE =
   'Verify runs the whole batch as a dry run: every item is resolved and validated exactly as ' +
-  'the apply will resolve it, and nothing is written — no project, no version, no catalog row.';
+  'the apply will resolve it, and nothing is written — no project, no version, no API Library row.';
 
 /** The verify step's lead, once the reader chose to skip it. */
 export const BATCH_VERIFY_SKIPPED_NOTE =

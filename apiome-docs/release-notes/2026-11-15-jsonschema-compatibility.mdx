@@ -5,7 +5,7 @@ description: "JSON Schema changes are graded by compatibility mode, the way Conf
 authors: [apiome]
 ---
 
-Comparing two versions of a JSON Schema catalog item now takes the schema's **content model** into
+Comparing two versions of a JSON Schema library item now takes the schema's **content model** into
 account. Before, a property added to a closed schema (`additionalProperties: false`) was graded
 **Safe**, though old readers reject data that carries it. Now it is **Dangerous**: it breaks the
 `FORWARD` mode. The same addition to an open schema is **Breaking**, because old data may already
@@ -26,5 +26,5 @@ carry that name with another value.
 - **Nothing is missed.** A change with no row of its own, such as an `additionalProperties` flip,
   still counts toward the overall grade.
 
-You see the new grades in drift (**What changed** on a catalog item's **Versions** tab) and when you
+You see the new grades in drift (**What changed** on a library item's **Versions** tab) and when you
 re-import a file over an existing item. Choosing the mode in the API and CLI comes later.

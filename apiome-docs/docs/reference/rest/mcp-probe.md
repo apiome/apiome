@@ -9,18 +9,18 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `mcp-probe` · 6 operations
 
 ## `GET /v1/mcp/probes/catalog` {#get-mcp-probe-catalog-v1-mcp-probes-catalog-get}
 
-**Get Mcp Probe Catalog**
+**Get Mcp Probe List**
 
-Return the probe catalog: every probe, the three profiles, and the classification tiers.
+Return the probe list: every probe, the three profiles, and the classification tiers.
 
 Registry-level (describes the engine, not any endpoint), authenticated like the other MCP rule
-catalogs. Lets a consumer see, before running anything, which probe belongs to which profile,
+lists. Lets a consumer see, before running anything, which probe belongs to which profile,
 the strongest classification each can reach, and what the three tiers mean.
 
 Operation id: `get_mcp_probe_catalog_v1_mcp_probes_catalog_get`
@@ -37,7 +37,7 @@ Operation id: `get_mcp_probe_catalog_v1_mcp_probes_catalog_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get mcp probe catalog. | `application/json` any |
+| 200 | Successful response for get mcp probe list. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/probe-runs` {#list-probe-runs-v1-mcp-tenant-slug-endpoints-endpoint-id-probe-runs-get}

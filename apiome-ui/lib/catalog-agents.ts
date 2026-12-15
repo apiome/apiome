@@ -102,12 +102,12 @@ export interface CatalogModel {
 
 /** The page of one agent. */
 export function agentHref(slug: string): string {
-  return `/ade/dashboard/catalog/agents/${encodeURIComponent(slug)}`;
+  return `/ade/dashboard/api-library/agents/${encodeURIComponent(slug)}`;
 }
 
 /** The page of one model. */
 export function modelHref(slug: string): string {
-  return `/ade/dashboard/catalog/models/${encodeURIComponent(slug)}`;
+  return `/ade/dashboard/api-library/models/${encodeURIComponent(slug)}`;
 }
 
 /**

@@ -102,7 +102,7 @@ def event_message(payload: Mapping[str, Any], *, base_url: Optional[str] = None)
         The subject, a text body and an HTML body: the summary, the versions, the counts, the top
         findings and a link to **What changed**.
     """
-    name = (payload.get("artifact") or {}).get("name") or "A catalog item"
+    name = (payload.get("artifact") or {}).get("name") or "A library item"
     severity = str(payload.get("severity") or "")
     link = absolute_link(str(payload.get("link") or ""), base_url)
     findings = list(payload.get("topFindings") or [])
@@ -151,8 +151,8 @@ def digest_message(payloads: Sequence[Mapping[str, Any]], *, base_url: Optional[
     """
     count = len(payloads)
     noun = "drift" if count == 1 else "drifts"
-    subject = f"[Apiome] Daily drift digest: {count} catalog {noun}"
-    text_lines = [f"{count} catalog {noun} since the last digest:", ""]
+    subject = f"[Apiome] Daily drift digest: {count} API Library {noun}"
+    text_lines = [f"{count} API Library {noun} since the last digest:", ""]
     rows = []
     for payload in payloads:
         link = absolute_link(str(payload.get("link") or ""), base_url)
@@ -160,7 +160,7 @@ def digest_message(payloads: Sequence[Mapping[str, Any]], *, base_url: Optional[
         rows.append(
             f'<li><a href="{_e(link)}">{_e(payload.get("summary"))}</a> ({_e(_version_line(payload))})</li>'
         )
-    body = f"<p>{count} catalog {noun} since the last digest:</p><ul>{''.join(rows)}</ul>"
+    body = f"<p>{count} API Library {noun} since the last digest:</p><ul>{''.join(rows)}</ul>"
     return EmailMessage(subject=subject, text="\n".join(text_lines), html=body)
 
 

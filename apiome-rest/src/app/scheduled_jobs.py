@@ -521,7 +521,7 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "sweep.catalog_refresh",
         _catalog_refresh,
         _raw("catalog_refresh_tick_seconds"),
-        "Re-check catalog items whose refresh is due",
+        "Re-check library items whose refresh is due",
         setting="APIOME_CATALOG_REFRESH_TICK",
         disabled_interval=60.0,
     ),
@@ -530,7 +530,7 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "sweep.mcp_catalog_digest",
         _mcp_catalog_digest,
         _floor("mcp_digest_min_interval_seconds", 1),
-        "Compile and send the catalog digests that are due",
+        "Compile and send the API Library digests that are due",
         setting="APIOME_MCP_DIGEST_MIN_INTERVAL",
     ),
     ScheduledJob(
@@ -538,7 +538,7 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "sweep.catalog_graph",
         _catalog_graph,
         _catalog_graph_interval,
-        "Re-derive the catalog graph's edges for every workspace",
+        "Re-derive the API Library graph's edges for every workspace",
         lease_seconds=300,
     ),
     ScheduledJob(

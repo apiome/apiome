@@ -12,11 +12,11 @@ not APIs. [Legacy RPC formats](/bring-in/legacy-rpc-formats) lists what stays.
 
 {/* truncate */}
 
-- **Existing items stay, read-only.** An item already in the catalog in one of these formats stays
+- **Existing items stay, read-only.** An item already in the API Library in one of these formats stays
   listed, marked **Format no longer supported**, and **Download source** still returns its
   original file. Lint, conversion and export are refused. The item detail reports
   `formatSupported: false`. See
-  [Format no longer supported](/bring-in/catalog-format-details#format-no-longer-supported).
+  [Format no longer supported](/bring-in/library-item-format-details#format-no-longer-supported).
 - **Imports fail clearly.** Importing one of these formats, by name or by a file such as a `.cpy`,
   fails with the `FORMAT_REMOVED` error (HTTP 422), which names the format.
 - **Exports.** The **COBOL Copybook** export target and its PL/I mode are gone from the

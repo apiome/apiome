@@ -46,7 +46,7 @@ class Settings(BaseSettings):
         ge=1,
         le=256,
         description=(
-            "DBP-1.21: fewest connections the agent runtime's (/agent/mcp) pool keeps open. The catalog "
+            "DBP-1.21: fewest connections the agent runtime's (/agent/mcp) pool keeps open. The API Library "
             "(/mcp) pool uses database_pool_min_size; a process serving both holds the two pools."
         ),
     )

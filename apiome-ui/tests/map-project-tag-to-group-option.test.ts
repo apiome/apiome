@@ -43,7 +43,7 @@ describe('normalizeStoredGroupTags', () => {
   });
 
   test('keeps stored name when present', () => {
-    const projectTags = [{ id: 'a', name: 'Catalog', color: 'info' }];
+    const projectTags = [{ id: 'a', name: 'API Library', color: 'info' }];
     expect(
       normalizeStoredGroupTags([{ id: 'a', name: 'Saved', color: 'warning' }], projectTags)
     ).toEqual([{ id: 'a', name: 'Saved', color: 'warning' }]);

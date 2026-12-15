@@ -351,6 +351,6 @@ export function toPortalMember(
  */
 export function memberKindLabel(kind: MemberKind): string {
   if (kind === 'mcp_server') return 'MCP server';
-  if (kind === 'catalog_item') return 'Catalog item';
+  if (kind === 'catalog_item') return 'Library item';
   return 'API';
 }

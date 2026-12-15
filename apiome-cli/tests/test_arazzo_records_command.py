@@ -247,7 +247,7 @@ def test_list_maps_an_unknown_catalog_item_to_usage(httpx_mock: object) -> None:
     httpx_mock.add_response(
         url=f"{_BASE}/v1/workflows/acme-corp/catalog/{_ITEM_ID}",
         status_code=404,
-        json={"detail": f"Catalog item not found: {_ITEM_ID}"},
+        json={"detail": f"Library item not found: {_ITEM_ID}"},
     )
 
     result = runner.invoke(app, ["arazzo", "list", "--catalog", _ITEM_ID])

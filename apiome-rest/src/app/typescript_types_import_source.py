@@ -111,7 +111,7 @@ class TypeScriptTypesImportSource(ImportSource, register=True):
     description = (
         "Import the exported `interface`, `type` and `enum` declarations of a TypeScript "
         "module (`.ts` / `.d.ts`) — or a set of modules that import one another — as a "
-        "schemas-only catalog source."
+        "schemas-only API Library source."
     )
     icon = "braces"
     paradigm = ApiParadigm.DATA_SCHEMA

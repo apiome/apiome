@@ -39,7 +39,7 @@ class McpToolDescriptor:
     """One registered MCP tool or governance capability id.
 
     :param id: Stable MCP tool / capability identifier (e.g. ``spec.list``).
-    :param description: Short human summary for admin UX and REST catalog.
+    :param description: Short human summary for admin UX and the REST list.
     :param toolset: MVP toolset grouping for grouped enable/disable toggles.
     """
 
@@ -67,7 +67,7 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
     McpToolDescriptor(
         id="spec.list",
         description=(
-            "List published OpenAPI specs with cursor pagination (public catalog; with API key, "
+            "List published OpenAPI specs with cursor pagination (public API Library; with API key, "
             "also in-scope private revisions)."
         ),
         toolset="catalog",
@@ -92,7 +92,7 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
     McpToolDescriptor(
         id="spec.mcp",
         description=(
-            "Governance capability: allow access to MCP catalog entries "
+            "Governance capability: allow access to MCP library entries "
             "(not a live FastMCP tool handler until implemented)."
         ),
         toolset="catalog",
@@ -100,7 +100,7 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
     McpToolDescriptor(
         id="spec.catalog",
         description=(
-            "Governance capability: allow access to Catalog entries "
+            "Governance capability: allow access to API Library entries "
             "(not a live FastMCP tool handler until implemented)."
         ),
         toolset="catalog",

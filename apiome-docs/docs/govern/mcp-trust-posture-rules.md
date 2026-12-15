@@ -8,7 +8,7 @@ tags: [mcp, governance, reference]
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_lint_rule_docs.py -->
 
-Catalog for :mod:`app.mcp_trust_posture`, mapped to the OWASP MCP Top 10. Blocking rules include CLX-4.3 transparency fields. Fetch via `GET /v1/mcp/trust-posture/rules`.
+Rule list for :mod:`app.mcp_trust_posture`, mapped to the OWASP MCP Top 10. Blocking rules include CLX-4.3 transparency fields. Fetch via `GET /v1/mcp/trust-posture/rules`.
 
 ### `dependency.known-vulnerability` {#dependency-known-vulnerability}
 

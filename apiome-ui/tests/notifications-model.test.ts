@@ -403,7 +403,7 @@ describe('owner findings (CDG-2.3)', () => {
         entity_kind: 'catalog_item',
         entity_name: 'Payments API',
         summary: 'A refresh introduced 2 breaking changes',
-        link: '/ade/dashboard/catalog/abc',
+        link: '/ade/dashboard/api-library/abc',
         team: { slug: 'payments', name: 'Payments' },
       },
       ...overrides,
@@ -434,7 +434,7 @@ describe('owner findings (CDG-2.3)', () => {
   });
 
   test('the link is the finding\'s own, and only an app path is followed', () => {
-    expect(notificationHref(owner())).toBe('/ade/dashboard/catalog/abc');
+    expect(notificationHref(owner())).toBe('/ade/dashboard/api-library/abc');
     expect(ownerFindingHref('/ade/dashboard/api-sources/c-1?tab=runs')).toBe(
       '/ade/dashboard/api-sources/c-1?tab=runs'
     );

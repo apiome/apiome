@@ -28,12 +28,12 @@ class McpToolCatalogItem(BaseModel):
     id: str = Field(description="Stable MCP tool / capability identifier (e.g. spec.list).")
     description: str = Field(description="Short human summary for admin UX.")
     toolset: str = Field(
-        description="MVP toolset grouping: health, catalog, search, document, or structure.",
+        description="MVP toolset grouping: health, MCP library, search, document, or structure.",
     )
 
 
 class McpToolCatalogResponse(BaseModel):
-    """Full MCP tool & capability catalog (MTG-1.1)."""
+    """Full MCP tool & capability list (MTG-1.1)."""
 
     tools: List[McpToolCatalogItem] = Field(
         description="Every registered tool / capability id, in registry order.",
@@ -72,7 +72,7 @@ class McpCapabilityPresetsResponse(BaseModel):
 def list_mcp_tools(
     auth_data: Dict[str, Any] = Depends(validate_session_credentials),
 ) -> McpToolCatalogResponse:
-    """Return the shared MCP tool registry as a REST catalog."""
+    """Return the shared MCP tool registry as a REST list."""
     _ = auth_data
     return McpToolCatalogResponse(
         tools=[
@@ -87,7 +87,7 @@ def list_mcp_tools(
     response_model=McpCapabilityPresetsResponse,
     summary="List MCP capability presets",
     description=(
-        "Enumerate named capability profiles (Catalog only, Search + catalog, Full read) "
+        "Enumerate named capability profiles (API Library only, Search + API Library, Full read) "
         "with the documented toolset enable matrix for tenant MCP policy drafts "
         "(MTG-5.1, #4785). Custom is not listed — it is a UI sentinel for non-matching drafts."
     ),

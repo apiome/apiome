@@ -216,13 +216,13 @@ describe('catalogBulkConvertModel', () => {
         readyRow(ORDERS, 'high', { status: 'converted' }),
         readyRow(BILLING, 'high', { status: 'converted' }),
       ])
-    ).toBe('Converted 2 catalog items.');
+    ).toBe('Converted 2 library items.');
     expect(
       bulkConvertSummary([
         readyRow(ORDERS, 'high', { status: 'converted' }),
         readyRow(BILLING, 'high', { status: 'failed', error: 'Gone' }),
       ])
-    ).toBe('Converted 1 of 2 catalog items · 1 failed');
+    ).toBe('Converted 1 of 2 library items · 1 failed');
   });
 
   it('lists every failure with its own reason', () => {
@@ -311,7 +311,7 @@ describe('CatalogBulkConvertDialog', () => {
   it('previews every item with the dry-run before anything can be converted', async () => {
     mockConvert({ orders: { tier: 'high' }, billing: { tier: 'medium' } });
     renderDialog([ORDERS, BILLING]);
-    expect(screen.getByText('Convert 2 catalog items to OpenAPI')).toBeInTheDocument();
+    expect(screen.getByText('Convert 2 library items to OpenAPI')).toBeInTheDocument();
     await previewed();
     expect(within(row('orders')).getByText('high fidelity')).toBeInTheDocument();
     expect(within(row('billing')).getByText('medium fidelity')).toBeInTheDocument();
@@ -391,7 +391,7 @@ describe('CatalogBulkConvertDialog', () => {
     fireEvent.click(submit());
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Converted 1 of 2 catalog items · 1 failed'
+        'Converted 1 of 2 library items · 1 failed'
       )
     );
     expect(commits).toEqual(['orders', 'billing']);

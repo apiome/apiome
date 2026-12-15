@@ -83,7 +83,7 @@ export function servedApiHref(api: GatewayServedApi): string | null {
   if (!api.projectId) return null;
   return api.publishable
     ? `/ade/dashboard/versions?projectId=${encodeURIComponent(api.projectId)}`
-    : `/ade/dashboard/catalog/${encodeURIComponent(api.projectId)}`;
+    : `/ade/dashboard/api-library/${encodeURIComponent(api.projectId)}`;
 }
 
 /** A slug or id, as the read accepts. */

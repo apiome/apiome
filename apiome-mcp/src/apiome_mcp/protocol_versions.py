@@ -7,7 +7,7 @@ and the only place a served version is added or removed. Everything else reads i
   :data:`ACCEPTED_PROTOCOL_VERSIONS` with ``400`` and the supported list, and counter-offers
   :data:`LATEST_HANDSHAKE_VERSION` to an ``initialize`` asking for anything the handshake cannot
   serve;
-* the self-conformance gate (``tests/test_agent_self_conformance.py``) runs the catalog's
+* the self-conformance gate (``tests/test_agent_self_conformance.py``) runs the API Library's
   ``mcp-protocol`` profile against ``/agent/mcp`` once per entry of :data:`SELF_GATE_NEGOTIATION`.
 
 The installed SDK (``mcp`` 1.x) answers whatever *it* supports, which includes 2024-11-05 and

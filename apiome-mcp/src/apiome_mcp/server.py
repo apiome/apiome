@@ -238,7 +238,7 @@ async def version_export(
 @mcp.tool(
     name="spec.list_my_specs",
     description=(
-        "List OpenAPI spec revisions this MCP API key can read: in-scope public catalog rows "
+        "List OpenAPI spec revisions this MCP API key can read: in-scope public API Library rows "
         "(apiome.mcp_v_public_specs) plus in-scope private published revisions for the key's tenant "
         "(same rules as spec.list). Requires an MCP API key. "
         "Response shape matches spec.list: items, has_more, next_cursor. "

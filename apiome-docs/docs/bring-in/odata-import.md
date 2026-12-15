@@ -1,6 +1,6 @@
 ---
 title: "Import an OData service"
-description: "Catalog OData CSDL XML or JSON, validate it, or discover a live service."
+description: "Import OData CSDL XML or JSON, validate it, or discover a live service."
 sidebar_position: 43
 tags: [import, odata, csdl, edmx, validation, breaking-changes]
 ---
@@ -14,9 +14,9 @@ OData is a **beta** format: it works, but its round-trip fidelity is not tested 
 <!-- format-maturity:beta:end -->
 
 The **OData** importer (`odata`) reads an OData service's metadata into the
-[Catalog](./catalog.mdx). Entity types and complex types become types, enums become enums, each
+[API Library](./api-library.mdx). Entity types and complex types become types, enums become enums, each
 entity set becomes a set of operations, and every function and action becomes an operation of its
-own. You can then search, version, diff, lint and convert it like any other catalog item.
+own. You can then search, version, diff, lint and convert it like any other library item.
 
 ## When to use it
 
@@ -28,20 +28,20 @@ metadata as a CSDL XML or CSDL JSON file, or point Apiome at the running service
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** a CSDL file or a service's `$metadata` | **Import to catalog** → **File Upload** or **URL Import**, or `apiome import odata` | [Import it](#import-it) |
+| **Import** a CSDL file or a service's `$metadata` | **Import to API Library** → **File Upload** or **URL Import**, or `apiome import odata` | [Import it](#import-it) |
 | **Discover** a running service from its service root | **URL Import** with the service root, or `apiome import odata --discover` | [Discover a live service](#discover-a-live-service) |
 | **Check** the metadata against the OASIS schemas, references and keys | Automatic on every import; problems show in lint | [How the metadata is checked](#how-the-metadata-is-checked) |
-| **Compare** two versions with the OData model-versioning rules | Tick two versions on the catalog item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
-| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the catalog item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
-| **Export** back to OData | **Export** on the catalog item | [OData (CSDL) from any source](../ship/export-a-spec.md#odata-csdl-from-any-source) |
+| **Compare** two versions with the OData model-versioning rules | Tick two versions on the library item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
+| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the library item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
+| **Export** back to OData | **Export** on the library item | [OData (CSDL) from any source](../ship/export-a-spec.md#odata-csdl-from-any-source) |
 
 An item imported from OData exports back to OData with its entity sets, keys, types, functions and
 actions unchanged.
 
 ## Import it
 
-Import the metadata like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog**, then **File Upload** or **URL Import**), over the REST API (see
+Import the metadata like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library**, then **File Upload** or **URL Import**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or from the CLI with `apiome import odata <file>`.
 
 | What you have | How it is read |
@@ -80,12 +80,12 @@ SAP's `?sap-client=100` is kept.
 
 ### In the import wizard
 
-1. On the [Catalog](./catalog.mdx), **click “Import to catalog”** and choose **URL Import**.
+1. On the [API Library](./api-library.mdx), **click “Import to API Library”** and choose **URL Import**.
 2. Enter the service root as the **Document URL** and **click “Fetch and detect”**.
 
 The service root answers with its *service document*, the list of its entity sets, which has no
 model to import. The wizard recognizes it (v4 or v3 JSON, v2 or v3 verbose JSON, or v2 or v3 Atom
-XML), fetches the service's `$metadata` instead, and continues with that document. The catalog item
+XML), fetches the service's `$metadata` instead, and continues with that document. The library item
 records the `$metadata` URL as its source. The fetch runs in your browser, so the service must allow
 requests from Apiome (CORS); if it does not, import the metadata from the CLI or upload a saved copy.
 
@@ -100,7 +100,7 @@ apiome import odata --discover "https://sap.example.com/sap/opu/odata/sap/ZBP_SR
 
 The CLI derives the `$metadata` URL (`<service root>/$metadata`, query string kept), reports it
 (`Discovered OData $metadata at …`) and imports that document exactly as it would a `--url` import:
-it is parsed, [checked](#how-the-metadata-is-checked), cataloged and linted. `--discover` must be the
+it is parsed, [checked](#how-the-metadata-is-checked), imported and linted. `--discover` must be the
 only input.
 
 | Problem | What you see |
@@ -123,7 +123,7 @@ apiome import odata apiome-cli/tests/fixtures/sales-odata-v2.xml
 ## How the metadata is checked
 
 Every OData document is checked three ways. None of the checks refuses an import: a document with
-problems **still imports**, its problems are recorded on the catalog item, and lint reports them.
+problems **still imports**, its problems are recorded on the library item, and lint reports them.
 
 | Check | Versions | What it catches | Lint rule |
 | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ The two OASIS schemas describe CSDL's shape:
 - **CSDL XML** is checked against the OASIS
   [EDMX and EDM XML schemas](https://docs.oasis-open.org/odata/odata-csdl-xml/v4.01/os/schemas/).
   It is also converted to its CSDL JSON form, following the OASIS mapping, and that form is checked
-  against the JSON schema and kept with the catalog item. For example, an XML property with no
+  against the JSON schema and kept with the library item. For example, an XML property with no
   `Nullable` becomes `"$Nullable": true`, because the JSON form defaults to `false`.
 
 v2 and v3 metadata has no OASIS schema, so it is not checked this way. The schemas are part of
@@ -198,7 +198,7 @@ from being published, raise `odata.csdl-schema` and `odata.csdl-xsd` to `error` 
 OData defines which model changes a service may make without breaking its clients: *OData 4.01
 Protocol*, section 5.2
 [Model Versioning](https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html#sec_ModelVersioning).
-When you compare two versions of an OData catalog item, each change is graded by those rules:
+When you compare two versions of an OData library item, each change is graded by those rules:
 
 | Change | Severity | Rule |
 | --- | --- | --- |

@@ -1147,7 +1147,7 @@ _TOOL_COUNT_BUCKETS: Tuple[Tuple[str, Optional[int]], ...] = (
 
 @dataclass(frozen=True)
 class CatalogCountBucket:
-    """One bar of the catalog tool-count distribution: a labelled range and how many endpoints fell in it."""
+    """One bar of the MCP library tool-count distribution: a labelled range and how many endpoints fell in it."""
 
     label: str
     count: int
@@ -1316,7 +1316,7 @@ class PeerAxisPercentile:
 
 @dataclass(frozen=True)
 class PeerPercentileProfile:
-    """A server's peer ranking across the four axes within its catalog category.
+    """A server's peer ranking across the four axes within its MCP library category.
 
     ``category`` is the cohort's category (``None`` for the uncategorized cohort); ``cohort_size`` is
     the total number of live endpoints in the category (including this one), independent of how many

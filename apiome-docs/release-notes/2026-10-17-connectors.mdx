@@ -1,13 +1,13 @@
 ---
 slug: connectors
-title: Connectors keep the catalog in step with your gateways
-description: Register gateways and registries; their APIs sync into the catalog.
+title: Connectors keep the API Library in step with your gateways
+description: Register gateways and registries; their APIs sync into the API Library.
 authors: [apiome]
 ---
 
 A **connector** registers somewhere your APIs already live, such as Kong, Amazon API Gateway,
 Azure API Management, Apigee, a schema registry or a URL. Each API it finds becomes a
-[catalog](/bring-in/catalog) item, and each new revision becomes a new revision of that item. See
+[API Library](/bring-in/api-library) item, and each new revision becomes a new revision of that item. See
 [Connectors](/reference/rest/api-sources).
 
 {/* truncate */}
@@ -15,7 +15,7 @@ Azure API Management, Apigee, a schema registry or a URL. Each API it finds beco
 - **One refresh engine.** Connectors and [repositories](/bring-in/repositories) refresh through
   the same engine. They share one cadence, the workspace's polling quota (shown on **Quota & rate
   limits**) and the repository audit export.
-- **Nothing is deleted.** An API that leaves the inventory is marked **missing**, and its catalog
+- **Nothing is deleted.** An API that leaves the inventory is marked **missing**, and its library
   item stays.
 - **Failures say why.** If a sync fetches nothing because the gateway refused the credential, the
   run fails and records the provider's error class and HTTP status. It is never reported as a

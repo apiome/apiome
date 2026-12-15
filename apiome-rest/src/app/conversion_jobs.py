@@ -277,7 +277,7 @@ def run_convert_preview_job(payload: Mapping[str, Any], info: Mapping[str, Any])
     item_id = str(payload["item_id"])
     item = _load_item(tenant_id, item_id)
     if not item:
-        return _detail_answer(tenant_id, 404, f"Catalog item not found: {item_id}")
+        return _detail_answer(tenant_id, 404, f"Library item not found: {item_id}")
     try:
         source, _version_id = load_conversion_source(tenant_id, item)
         preview = preview_conversion(source, _defaults_from_payload(payload.get("defaults")))
@@ -317,13 +317,13 @@ def run_convert_commit_job(payload: Mapping[str, Any], info: Mapping[str, Any]) 
     if int(info.get("attempt") or 1) > 1:
         raise NonRetryableJobError(
             "an earlier run of this conversion was interrupted and may have written part of it; "
-            "check the catalog item's conversions, then convert again"
+            "check the library item's conversions, then convert again"
         )
     tenant_id = str(payload["tenant_id"])
     item_id = str(payload["item_id"])
     item = _load_item(tenant_id, item_id)
     if not item:
-        return _detail_answer(tenant_id, 404, f"Catalog item not found: {item_id}")
+        return _detail_answer(tenant_id, 404, f"Library item not found: {item_id}")
     try:
         source, _version_id = load_conversion_source(tenant_id, item)
         result = asyncio.run(

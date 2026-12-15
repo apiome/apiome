@@ -1,12 +1,12 @@
 ---
 slug: har-import
 title: Import a HAR capture
-description: Record traffic in devtools or a proxy and catalog the inferred REST API.
+description: Record traffic in devtools or a proxy and import the inferred REST API.
 authors: [apiome]
 ---
 
 Record a session in your browser's devtools or a debugging proxy, save it as HAR, and Apiome now
-imports the traffic into the catalog as a REST API.
+imports the traffic into the API Library as a REST API.
 [How to record and import a capture](/bring-in/har-import).
 
 {/* truncate */}
@@ -17,7 +17,7 @@ imports the traffic into the catalog as a REST API.
 - **Noise is left out.** Page assets, analytics and monitoring calls, CORS preflights and non-HTTP
   entries are filtered and counted in the coverage ledger. The `har_keep_noise`, `har_include` and
   `har_exclude` import options tune the filter.
-- **One catalog item per host.** The host with the most API calls is imported by default; name
+- **One library item per host.** The host with the most API calls is imported by default; name
   another with the `har_hosts` option.
 - **Credentials are never kept.** Cookies are not read, `Authorization` keeps only its scheme, and
   every other value is scrubbed. The secret scrubber now also redacts every value in a HAR

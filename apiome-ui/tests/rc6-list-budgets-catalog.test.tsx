@@ -31,7 +31,7 @@ jest.mock('@lib/auth/session-client', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/ade/dashboard/catalog',
+  usePathname: () => '/ade/dashboard/api-library',
 }));
 
 jest.mock('@/app/components/providers/DialogProvider', () => ({
@@ -54,7 +54,7 @@ jest.mock('@/app/components/ade/dashboard/catalog/ConversionPreviewDialog', () =
   ConversionPreviewDialog: () => null,
 }));
 
-import CatalogClient from '../src/app/ade/dashboard/catalog/CatalogClient';
+import CatalogClient from '../src/app/ade/dashboard/api-library/CatalogClient';
 import { CATALOG_PAGE_SIZE } from '../src/app/components/ade/catalog/catalogModel';
 import { CATALOG_VIEW_PREFS_STORAGE_KEY } from '../src/app/utils/catalog-view-preferences';
 import { LIST_BUDGET_MS, timed, writeAtSizeFixture } from './helpers/list-budgets';
@@ -62,7 +62,7 @@ import { LIST_BUDGET_MS, timed, writeAtSizeFixture } from './helpers/list-budget
 const BASE = {
   tenant_id: 't-acme',
   creator_id: 'u-ada',
-  description: 'A catalog item.',
+  description: 'A library item.',
   enabled: true,
   deleted_at: null,
   created_at: '2026-06-01T10:00:00.000Z',
@@ -110,7 +110,7 @@ async function mount(items: readonly unknown[]) {
 
 /** Filter by `term` and wait until `expected` is listed and Item 0000 is gone. */
 async function filterTo(term: string, expected: string) {
-  fireEvent.change(screen.getByLabelText('Filter catalog'), { target: { value: term } });
+  fireEvent.change(screen.getByLabelText('Filter API Library'), { target: { value: term } });
   await screen.findByText(expected);
   await waitFor(() => expect(screen.queryByText('Item 0000')).toBeNull());
 }
@@ -151,11 +151,11 @@ describe.each(['cards', 'table'] as const)('the Catalog %s view at 1,000 items',
 
   it('pages, and starts again at page 1 when the list narrows', async () => {
     await mount(ITEMS);
-    const pager = screen.getByRole('navigation', { name: 'Catalog pages' });
+    const pager = screen.getByRole('navigation', { name: 'API Library pages' });
     fireEvent.click(within(pager).getByRole('button', { name: 'Page 2' }));
     await screen.findByText('Item 0050');
     expect(screen.queryByText('Item 0000')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Filter catalog'), { target: { value: 'Item 00' } });
+    fireEvent.change(screen.getByLabelText('Filter API Library'), { target: { value: 'Item 00' } });
     await screen.findByText('Item 0000');
     expect(screen.getByText(/Showing 1–50 of 100 items/)).toBeInTheDocument();
   });

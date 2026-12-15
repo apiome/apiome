@@ -49,7 +49,7 @@ export interface ExportStudioBackTarget {
 /** The known launch origins and the screen each returns to. */
 const STUDIO_BACK_TARGETS: Record<ExportStudioOrigin, ExportStudioBackTarget> = {
   versions: { href: '/ade/dashboard/versions', label: 'Versions' },
-  catalog: { href: '/ade/dashboard/catalog', label: 'Catalog' },
+  catalog: { href: '/ade/dashboard/api-library', label: 'API Library' },
   // CDG-5.3: a push-back started on a gateway config returns to the connectors.
   'gateway-config': { href: '/ade/dashboard/api-sources', label: 'API Sources' },
 };

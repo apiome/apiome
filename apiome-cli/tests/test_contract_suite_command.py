@@ -134,7 +134,7 @@ def test_it_builds_the_reference_and_forwards_the_options(httpx_mock: Any) -> No
 
 
 def test_the_catalog_kind_changes_the_reference(httpx_mock: Any) -> None:
-    """A Catalog revision is addressed on its own surface, never through `project/`."""
+    """An API Library revision is addressed on its own surface, never through `project/`."""
     url = "http://localhost:8000/v1/tenants/acme-corp/contracts/catalog/legacy/latest/suite"
     httpx_mock.add_response(url=url, method="POST", json=_payload())
 

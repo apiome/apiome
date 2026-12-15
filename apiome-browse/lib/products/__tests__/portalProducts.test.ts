@@ -167,7 +167,7 @@ describe('labels', () => {
     expect(approvalLabel('manual')).toBe('Approved by the API team');
     expect(memberKindLabel('project_latest')).toBe('API');
     expect(memberKindLabel('mcp_server')).toBe('MCP server');
-    expect(memberKindLabel('catalog_item')).toBe('Catalog item');
+    expect(memberKindLabel('catalog_item')).toBe('Library item');
   });
 });
 

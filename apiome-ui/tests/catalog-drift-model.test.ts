@@ -31,7 +31,7 @@ const BADGE: CatalogDriftBadgeData = {
   counts: { safe: 2, dangerous: 0, breaking: 1 },
   trigger: 'sweep',
   detectedAt: '2026-10-28T12:00:00Z',
-  link: '/ade/dashboard/catalog/item-1?tab=versions&drift=e-1',
+  link: '/ade/dashboard/api-library/item-1?tab=versions&drift=e-1',
 };
 
 function event(id: string, dismissed = false): CatalogDriftEvent {
@@ -124,9 +124,9 @@ describe('BFF calls', () => {
     global.fetch = jest
       .fn()
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ events: [event('e-1')] }) })
-      .mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ success: false, error: 'Catalog item not found' }) }) as unknown as typeof fetch;
+      .mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ success: false, error: 'Library item not found' }) }) as unknown as typeof fetch;
     expect((await fetchDriftEvents('item-1'))[0].eventId).toBe('e-1');
-    await expect(fetchDriftEvents('item-1')).rejects.toThrow('Catalog item not found');
+    await expect(fetchDriftEvents('item-1')).rejects.toThrow('Library item not found');
   });
 
   it('saves only the settings fields', async () => {

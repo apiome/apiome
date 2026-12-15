@@ -527,13 +527,13 @@ describe('SchemaTestBench', () => {
   it('surfaces a targets addressing fault instead of an empty picker', async () => {
     // Routed by endpoint, not call order: the suites panel (IXH-5.7) also fetches on mount.
     mockFetch({
-      targets: { success: false, detail: { message: 'No catalog named x is visible.' } },
+      targets: { success: false, detail: { message: 'No API Library named x is visible.' } },
     });
     renderBench();
 
     await waitFor(() =>
       expect(screen.getByTestId('test-bench-targets-error')).toHaveTextContent(
-        'No catalog named x is visible.',
+        'No API Library named x is visible.',
       ),
     );
 

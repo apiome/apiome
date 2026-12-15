@@ -1,6 +1,6 @@
 ---
 title: "Import an A2A Agent Card"
-description: "Catalog an A2A agent's skills, tags, modes and security from its Agent Card."
+description: "Import an A2A agent's skills, tags, modes and security from its Agent Card."
 sidebar_position: 11
 tags: [import, a2a, agents]
 ---
@@ -16,7 +16,7 @@ A2A Agent Card is a **beta** format: it works, but its round-trip fidelity is no
 An **A2A Agent Card** is the JSON document every [A2A (Agent2Agent)](https://a2a-protocol.org/latest/specification/)
 agent publishes to describe itself: its name and provider, where to reach it, what its transport
 supports, how to authenticate, and the **skills** it offers. MCP describes the tools an agent calls;
-A2A describes the agents an agent calls. Apiome imports the card into the [Catalog](./catalog.mdx),
+A2A describes the agents an agent calls. Apiome imports the card into the [API Library](./api-library.mdx),
 where each skill is listed with its tags.
 
 ## What you can import
@@ -34,14 +34,14 @@ Cards written before A2A 0.3 are served at `/.well-known/agent.json` and import 
 
 **In the app:**
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the card — try
    `apiome-ui/examples/a2a/02-typical-travel-concierge.json` — or choose **URL**, enter the card's
    address as the **Document URL** (for example
    `https://agent.example.com/.well-known/agent-card.json`) and **click "Fetch and detect"**.
 3. On **Detect & route**, Apiome reports **Auto-detected: A2A Agent Card** (`a2a`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 The URL is fetched by your browser, so the agent must allow cross-origin requests; when it does not,
@@ -81,7 +81,7 @@ stored with the version, so every field of the card above comes back exactly as 
 
 ## Browse the skills
 
-Open the item from **Bring in → Catalog**. The **Overview** tab lists a **Skills** group: each skill shows
+Open the item from **Bring in → API Library**. The **Overview** tab lists a **Skills** group: each skill shows
 its tags next to its name, and opens to its id, description, modes, examples and security. **Type in
 the group's filter box** to narrow the list by skill name or tag — for example `flights` or `travel`.
 

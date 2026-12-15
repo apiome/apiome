@@ -28,14 +28,14 @@ export class DatabaseUnavailableError extends Error {
    * @param cause - What the pool rejected with.
    */
   constructor(scope: string, cause?: unknown) {
-    super('The catalog database is temporarily unavailable.', { cause });
+    super('The API Library database is temporarily unavailable.', { cause });
     this.name = 'DatabaseUnavailableError';
     this.scope = scope;
   }
 }
 
 /** What the `503` says. */
-const UNAVAILABLE_TEXT = 'The catalog is temporarily unavailable. Try again shortly.';
+const UNAVAILABLE_TEXT = 'The API Library is temporarily unavailable. Try again shortly.';
 
 /** The headers of every `503` Browse answers for the database. */
 function unavailableHeaders(contentType: string): Record<string, string> {

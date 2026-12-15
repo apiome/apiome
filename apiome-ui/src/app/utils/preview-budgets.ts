@@ -223,7 +223,7 @@ export const PREVIEW_BUDGETS: readonly PreviewBudget[] = [
   },
   {
     id: 'ANALYSIS_TREE_VIRTUALIZE_ABOVE',
-    surface: 'Catalog Format details native-analysis tree (CPDO-2.1)',
+    surface: 'API Library Format details native-analysis tree (CPDO-2.1)',
     budget: ANALYSIS_TREE_VIRTUALIZE_ABOVE,
     unit: 'visible tree rows',
     mechanism: 'windowed',
@@ -297,7 +297,7 @@ export const PREVIEW_BUDGETS: readonly PreviewBudget[] = [
   },
   {
     id: 'CONVERSION_PROJECTION_PAGE_LIMIT',
-    surface: 'Catalog conversion projection graph pages (CPDO-1.3 / CPDO-4.2)',
+    surface: 'API Library conversion projection graph pages (CPDO-1.3 / CPDO-4.2)',
     budget: CONVERSION_PROJECTION_PAGE_LIMIT,
     unit: 'evidence edges per request',
     mechanism: 'truncated',
@@ -307,7 +307,7 @@ export const PREVIEW_BUDGETS: readonly PreviewBudget[] = [
   },
   {
     id: 'PROJECTION_PAGES_PER_WINDOW',
-    surface: 'Catalog conversion projection page walk (CPDO-1.3 / CPDO-4.2)',
+    surface: 'API Library conversion projection page walk (CPDO-1.3 / CPDO-4.2)',
     budget: PROJECTION_PAGES_PER_WINDOW,
     unit: 'pages per load',
     mechanism: 'truncated',

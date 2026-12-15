@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Backfill catalog revisions that have no captured source (E1-6 / #6221).
+"""Backfill API Library revisions that have no captured source (E1-6 / #6221).
 
 A revision with no captured source cannot be exported (``422 source-not-captured``). This one-off
 job repairs each one from a stored copy proven identical to what it was imported from — another

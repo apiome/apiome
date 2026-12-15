@@ -1,0 +1,397 @@
+---
+title: API Library
+description: Imports in formats other than OpenAPI, stored as they are and convertible later.
+sidebar_position: 1.1
+tags: [api-library]
+---
+
+<Route path="/ade/dashboard/api-library" />
+
+The **API Library** holds specifications in formats that do not map one-to-one to OpenAPI — gRPC,
+GraphQL, AsyncAPI, OData, WSDL, Avro, RAML, Smithy, TypeSpec and more. Library items keep their
+original format: you can search, diff, lint and export them, but not publish them. To publish one,
+[convert it to OpenAPI](#convert-to-openapi). OpenAPI and Swagger imports go to
+[Projects](../build/projects.mdx) instead: paste, upload or fetch one in **Import to API Library** and
+**click “Continue in Projects”** to finish it in the Projects importer with the source already
+loaded (see [An OpenAPI source in Import to
+API Library](./import-wizard.mdx#an-openapi-source-in-import-to-api-library)). How the two fit together is
+on [API Library and Projects](./api-library-and-projects.mdx).
+
+**Go to Bring in → API Library.**
+
+<Screenshot id="catalog" alt="The API Library in Table view: the facts line under the header, then one card with the filters, view chips and items" />
+
+Under the header, one line sums up the API Library: how many items, which formats (as pills), the
+average API quality, how many were converted to OpenAPI, and how many are active or disabled (and
+deleted, when **Show deleted** is on). **Click “Show stats”** to open the full statistics in
+place; Apiome remembers the choice in this browser.
+
+## Kinds
+
+Above the list, the API Library home counts **everything** in the API Library by **kind**, not only
+library items:
+
+| Kind | What it is | Key in the API |
+| --- | --- | --- |
+| **Projects** | Publishable OpenAPI projects | `api` |
+| **Library items** | Imported specs in other formats (this page's list) | `spec` |
+| **MCP servers** | MCP endpoints Apiome discovers and grades (**Bring in → MCP servers**) | `mcp_server` |
+| **Consumers** | Applications registered as consumers of a project | `consumer` |
+| **API sources** | Gateway and registry [API sources](/reference/rest/api-sources) | `connector` |
+| **Agents** | AI agents and the keys they call with — see [Agents and models](./agents-and-models.mdx) | `agent` |
+| **Models** | The models agents run on | `model` |
+| **Gateway configs** | One per API source environment — see [Environments](/reference/rest/api-sources) | `gateway_config` |
+| **Components** | Backstage or Compass components, systems and domains you accepted — see [Migrate from Backstage or Compass](./migrate-from-backstage-or-compass.mdx) | `component` |
+| **Teams** | The [teams](../workspace/teams.mdx) that own the rest | `team` |
+
+The tiles are the **Kind** filter:
+
+1. **Click a tile** — for example **MCP servers** — to list that kind. **All kinds** lists
+   everything, in name order.
+2. Each row shows the **name** (click it to open its page), the **kind**, the **owner team** and
+   when it was last **updated**. **Type in the filter box** to narrow by name, slug or description;
+   the **owner** filter applies too (teams have no owner, so they drop out while it is set).
+3. **Click “Load more”** for the next page.
+4. **Click “Library items”** to go back to the library-item cards and table described below.
+
+The address names the kind (`?kind=mcp_server`, `?kind=all`), so you can share the view. You see
+only the kinds your role may view.
+
+In a window narrower than about 1,200 px, the tiles sit on **one row** that scrolls sideways, so
+the first items stay in view. A fade at the row's edge means more tiles are past it: **scroll the
+row** (or press <Kbd keys="Tab"/> through it) to reach them.
+
+<Screenshot id="catalog-kinds" alt="The API Library home with kind tiles (All kinds, Projects, Library items, MCP servers, Consumers, API sources, Teams), the Unowned, Stale and Shadow callouts, and All kinds listed in one table" />
+
+### Home callouts
+
+Under the tiles, three counts point at what needs attention. **Click one** to open the page that
+deals with it:
+
+| Callout | Counts | Opens |
+| --- | --- | --- |
+| **Unowned** | Projects, library items, MCP servers, consumers, API sources, agents and models with no confirmed owner team | **Ownership drift** on the [Teams](../workspace/teams.mdx) page |
+| **Stale** | API sources (not paused) and MCP servers whose last successful refresh is older than **twice** their refresh or discovery cadence | **API Sources** |
+| **Shadow** | APIs a gateway serves that have no API Library entry | Shadow APIs |
+
+A callout you may not see — for example **Shadow** without permission to view imports — is left out.
+
+## How the API Library works
+
+On your first visit a note above the list explains what library items are. **Click “Learn more”**
+to read the full explanation, or **“Got it”** to hide the note in this browser. The same
+explanation is always one click away: **click “How the API Library works”** in the page description,
+or **“Which formats can I import?”** on the first step of the [Import
+wizard](./import-wizard.mdx#import-to-api-library).
+
+The **How the API Library works** dialog says three things — library items are stored as-is, they are
+not publishable until converted, and OpenAPI and Swagger go to Projects — and lists the **Supported
+import formats** this deployment can import now. **Click “Supported formats guide”** for the full
+list on [Supported formats](./supported-formats.md).
+
+<Screenshot id="catalog-how-it-works" alt="The How the API Library works dialog: three points about library items and the supported import formats as pills" />
+
+## Find an item
+
+- **Search** by name, slug, format or protocol in the search box (press <Kbd keys="/"/> to jump to
+  it; it also matches the description and tags), then narrow by **Formats**, protocol
+  (**REST**, **RPC**, **Event**, **Graph**, **Data Schema**, **Agent**), source (**Uploaded
+  file**, **Source URL**, **Pasted content**, **Live discovery**, **API Library API source**), grade, **domain** and
+  **tag**. The domain and tag menus list only what your API Library uses, plus **No domain** /
+  **No tags** for the items without one — see [Categorize an item](#categorize-an-item). Each
+  appears once an item carries a domain or a tag, so an uncategorized API Library keeps a shorter row.
+  Once an item declares a REST hypermedia convention, a **convention** menu joins them — see
+  [REST hypermedia conventions](./rest-hypermedia-conventions.md).
+- **Chips** — **All**, **Active**, **Needs attention**, and **Deleted** once **Show deleted** is on.
+- **Sort** by name, created, updated, quality, grade or format; choose the same column again to
+  reverse it.
+- **Cards** or **Table**, at the end of the second row, after the sort and the grouping; cards can
+  be grouped by protocol. Your
+  choices are remembered in this browser.
+- **Pages** — the list shows 50 items at a time. With more, the foot of the list reads
+  *Showing 1–50 of 1000 items* and the page buttons beside it move through the rest. Filtering,
+  sorting or turning **Show deleted** on or off goes back to page 1. **Select all** in the cards
+  view still selects every item that matches; the table's header checkbox selects the page.
+
+<Screenshot id="catalog-cards" alt="The API Library in Cards view, grouped by protocol" />
+
+## Categorize an item
+
+Every library item is categorized three ways, and each is a filter on the list:
+
+| Category | Set by | Where it comes from |
+| --- | --- | --- |
+| **Paradigm** | Apiome | The imported source — REST, RPC, Event, Graph, Data Schema or Agent (the **protocol** filter). It cannot be changed. |
+| **Domain** | You | One of the same domains Projects use (Finance, Healthcare, IoT, …), or none. |
+| **Tags** | You | Any short labels you like — `payments`, `public`, `team-orders`. |
+
+1. **Click ⋯ → “Categorize…”** on a card or table row — or, on an item's page, **click
+   “Categorize…”** (**“Edit categories”** once it has some) under the title.
+2. **Choose a Domain**, or **No domain**.
+3. **Type a tag and press Enter** (or a comma) to add it; **click its ×** to remove it.
+   Tags are stored in lower case; an item can carry up to 20, each up to 64 characters.
+4. **Click “Save”.** The card shows the domain and the first three tags; the **domain** and
+   **tag** filters list the new values straight away.
+
+<Screenshot id="catalog-categorize" alt="The Categorize dialog: the derived paradigm, a Domain menu and four tags" />
+
+Changing an item's categories needs permission to edit projects. The same categories are
+available to the API — see [With the CLI or the API](#with-the-cli-or-the-api).
+
+## Add an item
+
+**Click “Import to API Library”** (or press <Kbd keys="I"/>) — see [Import
+wizard](./import-wizard.mdx#import-to-api-library).
+
+## An item's page
+
+<Route path="/ade/dashboard/api-library/[id]" />
+
+**Click an item** to open it. The header shows its status, **Quality** and **Lint** scores, and
+**“Convert to OpenAPI Project”** (**“Convert to Project”** for an OpenAPI or Arazzo item,
+**“Re-convert…”** once it has been converted), **“Export”**, **“View code”** and **“Download original”**
+(the file the latest import stored, under its original name; shown when one was kept) — plus **“Open in Designer”**
+when you have [Suite Access](../admin/users.mdx#give-a-user-suite-access) (see [View an item in Designer](#view-an-item-in-designer)).
+Eight tabs follow, and a ninth, **Workflows**, for an Arazzo item:
+
+| Tab | Shows |
+| --- | --- |
+| **Overview** | The API surface (services, operations, types, channels), the quality snapshot and the source snapshot. Until the surface counts are captured, the card says so, unless the parsed model below already lists the item's entities. An entity Apiome inferred or synthesized carries a badge, and a **Provenance** filter narrows the entities to one kind — see [Declared, inferred and synthesized](./inference-provenance.mdx). A source that carries its own tests, such as a [SoapUI project](./soapui-import.md), adds a **Declared tests** group |
+| **Format details** | The payload's native structure in its own vocabulary — see [API Library format details](./library-item-format-details.md) |
+| **Source & code** | The raw imported source, read-only, with **“Download raw source”** |
+| **Provenance** | Where it came from — intake, format detection, normalization and the import job — and, beside it, **Toolchain & routing**: the revision **Fingerprint**, **Publishable** (`false` for every library item), **Secret scrub** (what intake redacted — see [Secrets in collections and captures](./collection-secret-scrubbing.md)) and **Routing**, why the import stored it in the API Library. Under them, the **Live refresh** card re-checks a GraphQL or gRPC item against its live endpoint — see [Keep a library item fresh](./library-item-refresh.mdx) |
+| **Conversions** | Every conversion to OpenAPI, with its evidence |
+| **Lint & score** | The lint score and findings |
+| **Test bench** | Validate a payload against one of the item's schemas. For an OpenAPI or Swagger item the schema is checked as the spec writes it, `additionalProperties`, nullable properties and `allOf` included — see [Test bench](../build/versions.mdx#test-bench). A JSON Schema item is checked against its file as written, an Avro or Protobuf item in its JSON form against its own schema, and other formats against the types Apiome read from the source — see [Schemas that are not OpenAPI](../ship/contracts/contracts-other-protocols.mdx#schemas-that-are-not-openapi). **“Use Contracts”** opens [Check a payload](../ship/contracts/check-a-payload.mdx#test-bench-or-contracts) with the chosen schema and payload. It is there when the item has HTTP operations or named schemas. A Library item can be checked there, not saved as a case |
+| **Versions** | The item's revisions. **Tick any two** to compare their documents in place — see [Compare two revisions](#compare-two-revisions) |
+| **Workflows** | Arazzo items only: each workflow as steps, inputs, outputs and a step graph of its success and failure paths, with the operation each step calls — see [Arazzo workflows](../build/arazzo-workflows.mdx) |
+
+The header links to [Contracts](../ship/contracts/contracts-overview.mdx): how many contracts the item has with
+their latest verdict, and **“Check a payload”** when the item is a REST API with operations. On **Versions**, a revision
+that contracts were run against shows the same for that revision.
+
+The page address names the open tab — `?tab=lint`, `?tab=versions` and so on, with no `?tab=`
+for **Overview** — so you can **copy the address and send it** to land a teammate on the same tab.
+Switching tabs updates the address without reloading the page, and does not add a step to the
+browser's **Back** button. The tab ids are `overview`, `format`, `source`, `provenance`,
+`conversions`, `lint`, `test-bench`, `versions` and, for an Arazzo item, `workflows`; an unknown
+id — or `workflows` on an item that is not Arazzo — opens **Overview**.
+
+While the page or a tab is loading, it shows grey placeholders in the shape of what is coming —
+the header, the tabs and the tiles — so nothing moves when the content arrives. The list does the
+same with placeholder cards and table rows.
+
+An item in a **beta** format carries a **Beta** badge beside its format, in the header and on its
+row and card in the list. Stable formats show no badge. The **Format** filter marks beta formats
+the same way, and its **Stable formats only** item hides them from the menu. Converting an item in
+a beta format adds one line to the preview: *“Beta format: check the result. Conversion may leave
+out detail.”*, with a **Format maturity** link. Which formats are stable is on [Supported
+formats](./supported-formats.md).
+
+<Screenshot id="catalog-item" alt="A library item's Overview tab for an EDI X12 item: header with the format pill and its Beta badge, quality and lint scores, API surface and quality snapshot" />
+
+<Screenshot id="catalog-item-x12" alt="Format details for an X12 837 claim: the No implementation guide was consulted banner, then envelopes, functional groups and segments" />
+
+<Screenshot id="catalog-item-provenance" alt="The Provenance tab: the four import steps on the left, and Fingerprint, Publishable false and the routing reason on the right" />
+
+[What an import records](./what-an-import-records.md) explains each record behind the tab: format, protocol, tool versions and format metadata.
+
+On **Provenance**, an item imported before the import recorded its fingerprint and routing reason
+shows **Fingerprint: Not recorded**, and a **Routing** sentence worked out from the item's format,
+marked *Derived from the format*.
+
+An item synced by an API source shows **Synced by an API source** on the
+**Source intake** step. Below it are the **API source** that synced it (name and kind), the
+**Remote API** it came from, and the **Remote revision** imported. Its **Routing** note says that
+API source syncs always land in the API Library, even OpenAPI; convert the item to make a Project.
+An OpenAPI 3.2 or Arazzo document reads the same in the API Library as in a Project: streaming
+`itemSchema`, `query` and custom methods, the tag hierarchy, `$self` references and Arazzo step
+targets. [The same result in the API Library](./import-a-spec.md#the-same-result-in-the-api-library) lists
+what each one stores differently.
+
+<Screenshot id="catalog-item-source" alt="The Source & code tab: the raw X12 source, read-only, with download and source URL buttons" />
+
+<Screenshot id="catalog-item-lint" alt="The Lint & score tab: requirement counts, the lint score and findings" />
+
+<Screenshot id="catalog-item-conversions" alt="The Conversions tab: conversion history, empty until a conversion is approved" />
+
+<Screenshot id="catalog-item-test-bench" alt="The Test bench tab: a schema picker, a payload editor, Strictness and reading, and test suites" />
+
+<Screenshot id="catalog-item-versions" alt="The Versions tab of a library item with a single revision" />
+
+### Compare two revisions
+
+On the **Versions** tab, **tick two revisions**. Their diff opens under the list, older on the left,
+without leaving the page. **“Side-by-side”** and **“Unified”** change the layout, and **“Expand
+all”** shows the unchanged lines between the changes.
+
+The two documents are the ones the REST server keeps for each revision — the same documents
+**View spec** and **Compare** show on [Versions](../build/versions.mdx#the-versions-document) — so a
+revision that was opened before loads at once. When both revisions have the same document, the tab
+says so and draws no diff.
+
+<Screenshot id="catalog-item-versions-identical" alt="The Versions tab with two of three revisions ticked and, under the list, the note These two revisions have the same document. There is nothing to compare." />
+
+### Facts
+
+The **Overview** tab ends with the item's **Facts**: the
+[API Library facts](../govern/scorecards.mdx) scorecards will read — owner team, consumers, declared dependencies, whether its source refreshed
+within twice its cadence, where it is deployed and, for a schema item, whether its registry subjects
+set a compatibility level. Each shows **Met**, **Not met**, **Not applicable** or **Not assessed**
+with what it is based on and a link to check it. There is no score until maturity ladders are
+available.
+
+<Screenshot id="entity-facts" alt="A library item's Facts: owner present but not contactable, three consumers, no declared dependencies, refreshed within cadence, deployed on two environments, compatibility level not set" />
+
+## View an item in Designer
+
+When you have [Suite Access](../admin/users.mdx#give-a-user-suite-access), **click “Open in Designer”** on an item's page to
+open it in [Studio](../build/studio.mdx) — **read-only**. A library item is incomplete and cannot
+be published, so Designer shows it without any way to change it:
+
+- the header carries a **Library item · read-only** badge, and a banner says why nothing can be
+  edited, saved or published;
+- **Normalized model** shows the same API surface and parsed entities as the **Overview** tab here;
+- **Raw source** shows the imported source, read-only, as on the **Source & code** tab.
+
+To edit the item, convert it: **click “Open in API Library”** in Designer to come back here, then
+**“Convert to OpenAPI Project”**. The converted project opens in Designer like any other project.
+
+The button is hidden for a deleted item, and for anyone without Suite Access. Designer's address
+is `/catalog/{id}`; `?tab=source` opens it on **Raw source**.
+
+## Convert to OpenAPI
+
+1. **Click “Convert to OpenAPI Project”** on the item (or in its **⋯** menu). Apiome analyzes
+   what the source can carry onto OpenAPI.
+2. Read the **Fidelity** grade and the **Summary** — **What the source provides** and **What
+   OpenAPI favors but is missing**. **Projection graph** shows construct by construct how the
+   source maps.
+3. Optionally fill **Title**, **Version** and **Servers** under **Fill cheap gaps** and **click
+   “Apply & recompute preview”**.
+4. **Click “Convert & create Project”.** For a low-fidelity conversion, first tick **I understand
+   the converted spec will be incomplete and want to convert anyway.**
+
+Apiome creates a new OpenAPI project, and the item shows **Converted to OpenAPI project**. Once
+converted, the header action reads **“Re-convert to OpenAPI Project”** and the dialog's button
+**“Re-convert”**: a re-convert adds a new version to the same project rather than creating another. The full
+explanation of reason codes and evidence is on [Convert a library item to
+OpenAPI](./convert-to-openapi.md).
+
+To get a document in another format instead, **choose “Export”** in the item's menu for the quick
+**Export** dialog, or **“Export to another format…”** for the [Export studio](../ship/export-studio.mdx).
+Neither creates a project. [Export library items](../ship/export-library-items.mdx) compares them.
+
+An item that holds an OpenAPI or Swagger file also has **“Upgrade OpenAPI version…”** in its menu: it
+plans the move to OpenAPI 3.0, 3.1 or 3.2, lists every change, and adds the upgraded document as a
+new version of the item. See [Upgrade a spec](../build/upgrade-a-spec.mdx).
+
+## Owner
+
+Each item can have an owner team. API sources, CODEOWNERS files and the document's own
+`x-apiome-owner` extension *suggest* one, and a suggestion becomes the owner only when someone
+confirms it.
+
+**In a list**, the **Owner** column (on cards, a line under the summary) names the team. A
+*suggested* owner carries a **Suggested** badge saying where it came from — *Gateway tag*,
+*CODEOWNERS*, *Spec* — and a **“Confirm”** button: **click “Confirm”** to make it the owner; the
+row updates in place. The team's name opens its [team page](../workspace/teams.mdx#team-pages).
+
+**Owner** in the second toolbar row shows only the items one team owns (or is suggested for); the
+choice is kept in the address as `?team=`.
+
+<Screenshot id="catalog-owner-filter" alt="The API Library table filtered to the Payments team: one owned item and two suggested owners with Confirm buttons" />
+
+To give several items an owner at once, tick them and use **Assign owner** in the bulk bar (below).
+See [Teams → Ownership](../workspace/teams.mdx#ownership).
+
+## Delete and restore
+
+Converting, categorizing, deleting and restoring are offered only to a role that can use them — a
+**Viewer** can open, lint and export items but sees none of these. See
+[Roles](../workspace/roles.mdx#what-each-role-can-do-in-api-library-projects-and-versions).
+
+**Delete item** hides an item; turn on **Show deleted** and choose **Undelete item** to bring it
+back. **Permanently delete** asks you to type the item's slug, then **“Delete everything”**.
+
+## Act on several items at once
+
+1. **Tick the checkbox** on each card (or table row) you want. **Select all** above the cards ticks
+   every item the current filters show; in Table view the header checkbox ticks the items on the
+   current page. Your selection is kept when you switch between Cards and Table.
+2. A bar appears at the bottom of the page: **“Convert N…”**, **“Export N…”**, **“Delete N”** and
+   **“Undelete N”**, each counting the items it applies to (Convert, Export and Delete reach live
+   items; Undelete reaches deleted ones), and **Assign owner**: choose a team, then **click “Assign
+   owner”** to make it the owner of every selected item. **“Export N…”** exports them all to one format in one
+   `.zip` — see [Export several library items at once](../ship/export-library-items.mdx#export-several-items-at-once).
+3. **Click the × on the bar** to clear the selection.
+
+<Screenshot id="catalog-bulk-selection" alt="Three API Library cards ticked, with the bulk bar offering Convert 3… and Delete 3" />
+
+If some items cannot be deleted or undeleted, a message lists **each item and the reason** it was
+refused; the rest are done.
+
+### Convert several items
+
+**Click “Convert N…”** to open the review. Apiome previews every item first — the same fidelity
+check as [converting one item](#convert-to-openapi) — and lists each with its grade, its
+fidelity and its state.
+
+1. **Untick** any item you want to leave out.
+2. For each **low fidelity** item, tick **I understand the converted spec will be incomplete and
+   want to convert anyway.** When two or more items are low fidelity you can tick **Apply the
+   fidelity warning to all …** instead.
+3. Optionally **click “Review…”** on an item to open its full preview (summary, projection
+   graph, defaults) and convert it from there.
+4. **Click “Convert N”.** Items are converted one at a time; each row then shows **Converted**
+   (with **Open project**) or **Failed** with the reason. **Click “Convert”** again to retry the
+   failed ones, or **“Done”** to close.
+
+<Screenshot id="catalog-bulk-convert" alt="The bulk convert review: three items with their fidelity grades, two low-fidelity acknowledgements and the apply-to-all option" />
+
+## Use the keyboard
+
+Every control on the list and on an item's page works from the keyboard.
+
+- **Tab** moves through the toolbar, the chips, then each card or row: its name (the link),
+  its **Quality** and **Lint** scores, and its **⋯** menu.
+- On an item's page, **focus a tab** and use <Kbd keys="←"/> / <Kbd keys="→"/>
+  to move between tabs, <Kbd keys="Home"/> / <Kbd keys="End"/> for the first and last.
+- In the **⋯**, **Sorted by** and **Formats** menus, <Kbd keys="↑"/> / <Kbd keys="↓"/>
+  move through the items and wrap at either end, <Kbd keys="Enter"/> chooses one and
+  <Kbd keys="Esc"/> closes the menu.
+- When you close a dialog — with <Kbd keys="Esc"/>, **Close** or **Cancel** — focus goes back
+  to the button or **⋯** menu that opened it.
+
+## With the CLI or the API
+
+- CLI: `apiome import graphql ./01-simple-user.graphql`, `apiome convert <item-id> --to openapi
+  --dry-run`, `apiome formats` — see the [CLI quick-start](../reference/cli-quickstart.md).
+- REST: `GET /v1/catalog/{tenant}/entities` lists every kind in one shape (`kind`, `id`, `slug`,
+  `name`, `description`, `owner`, `updatedAt`, `href`, `graphNode`), filtered by repeatable `kind`,
+  `team` and `q` and paged with `cursor` (`pagination.nextCursor`);
+  `GET /v1/catalog/{tenant}/entities/summary` returns the count of each kind and the three callouts
+  — see [API Library entities](../reference/rest/catalog-entities.md).
+- REST: `GET /v1/catalog/{tenant}` (filter with repeatable `protocol`, `format`, `domain`, `tag`
+  and `convention`; `uncategorized` selects items without a value), `GET /v1/catalog/{tenant}/facets`
+  (the count per value), `PUT /v1/catalog/{tenant}/{item}/categories` (`{ "domain", "tags" }`),
+  `GET /v1/catalog/{tenant}/{item}`,
+  `GET …/{item}/analysis|lint|source`, `POST …/{item}/convert`, `GET …/{item}/conversions`,
+  `GET|PUT|DELETE …/{item}/refresh` and `POST …/{item}/refresh/check` — see the
+  [API reference](../reference/api-reference.md).
+- Live refresh: `apiome catalog refresh show|set|check|off <item-id>` and
+  `apiome catalog refresh-policy show|set` — see [Keep a library item fresh](./library-item-refresh.mdx).
+- Drift: `apiome catalog drift list|dismiss` and `apiome catalog drift-alerts show|set` — see
+  [Drift](./library-item-refresh.mdx#drift).
+
+## Where next
+
+- [Keep a library item fresh](./library-item-refresh.mdx) — re-check a GraphQL or gRPC item against its
+  live endpoint on a schedule, and hear about drift: a card with a **Breaking**, **Dangerous** or
+  **Safe drift** badge has a new version from its live source
+- [Search across formats](./search-across-formats.md) — find an operation, type or message in
+  every library item and Project at once
+- [Arazzo workflows](../build/arazzo-workflows.mdx) — read an Arazzo item's workflows as steps
+  and a step graph, and open the operation each step calls
+- [Import wizard](./import-wizard.mdx)
+- [Supported formats](./supported-formats.md)

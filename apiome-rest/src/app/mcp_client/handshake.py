@@ -65,7 +65,7 @@ INVALID_PARAMS_CODE = -32602
 # 2025-06-18 addition; sending it to an older server is harmless (extra field).
 DEFAULT_CLIENT_INFO: Dict[str, str] = {
     "name": "apiome-mcp-catalog",
-    "title": "Apiome MCP Catalog",
+    "title": "Apiome MCP Library",
     "version": _rest_version,
 }
 

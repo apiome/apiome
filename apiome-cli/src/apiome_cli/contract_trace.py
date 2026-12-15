@@ -53,7 +53,7 @@ def trace_reference(*, project: Optional[str], catalog: Optional[str], version: 
 
     Args:
         project: A project slug or id, or ``None``.
-        catalog: A Catalog item slug or id, or ``None``.
+        catalog: A Library item slug or id, or ``None``.
         version: A version label, a revision id, ``latest`` or ``latest-published``.
 
     Returns:

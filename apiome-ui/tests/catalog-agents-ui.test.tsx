@@ -32,15 +32,15 @@ jest.mock('next/link', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/ade/dashboard/catalog/agents/support-bot',
+  usePathname: () => '/ade/dashboard/api-library/agents/support-bot',
 }));
 
 jest.mock('@lib/auth/session-client', () => ({
   useAuthSession: () => ({ data: { user: { user_id: 'u-1', current_tenant_id: 't-1' } } }),
 }));
 
-import AgentDetailClient from '../src/app/ade/dashboard/catalog/agents/[slug]/AgentDetailClient';
-import ModelDetailClient from '../src/app/ade/dashboard/catalog/models/[slug]/ModelDetailClient';
+import AgentDetailClient from '../src/app/ade/dashboard/api-library/agents/[slug]/AgentDetailClient';
+import ModelDetailClient from '../src/app/ade/dashboard/api-library/models/[slug]/ModelDetailClient';
 import { AddModelDialog, RegisterAgentDialog } from '../src/app/components/ade/catalogAgents/CatalogAgentDialogs';
 import {
   catalogAgentProxyBody,
@@ -220,7 +220,7 @@ describe('the agent page', () => {
 
     await waitFor(() => expect(screen.getByTestId('agent-delete')).toBeEnabled());
     fireEvent.click(screen.getByTestId('agent-delete'));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/catalog?kind=agent'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/api-library?kind=agent'));
   });
 
   it('assigns an owner team', async () => {
@@ -265,7 +265,7 @@ describe('the model page', () => {
     expect(screen.getByTestId('model-deprecation')).toHaveTextContent(/Deprecated since/);
     expect(within(screen.getByTestId('model-agents')).getByRole('link', { name: 'Support bot' })).toHaveAttribute(
       'href',
-      '/ade/dashboard/catalog/agents/support-bot',
+      '/ade/dashboard/api-library/agents/support-bot',
     );
   });
 

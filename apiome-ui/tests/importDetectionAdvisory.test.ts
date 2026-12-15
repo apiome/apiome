@@ -31,13 +31,13 @@ describe('describeDetectionVerdict', () => {
     const message = describeDetectionVerdict('api.tsp', matched('typespec'));
     expect(message).toContain('api.tsp');
     expect(message).toContain('typespec');
-    expect(message).toContain('Catalog importer');
+    expect(message).toContain('API Library importer');
   });
 
   it('says so plainly when nothing can import the detected format', () => {
     const message = describeDetectionVerdict('legacy.dat', matched('some-format', false));
     expect(message).toContain('no import source can read that format yet');
-    expect(message).not.toContain('Catalog importer');
+    expect(message).not.toContain('API Library importer');
   });
 
   it('flags an ambiguous verdict rather than presenting a guess as fact', () => {

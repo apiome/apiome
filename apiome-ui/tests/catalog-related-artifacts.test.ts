@@ -13,7 +13,7 @@ describe('catalog-related-artifacts', () => {
         slug: 'grpc',
         publishable: false,
       }),
-    ).toBe('/ade/dashboard/catalog/cat-1');
+    ).toBe('/ade/dashboard/api-library/cat-1');
 
     expect(
       relatedArtifactHref({
@@ -27,7 +27,7 @@ describe('catalog-related-artifacts', () => {
 
   it('builds browse facet href for an identity group', () => {
     expect(allRepresentationsHref('group-abc')).toBe(
-      '/ade/dashboard/catalog?identityGroupId=group-abc',
+      '/ade/dashboard/api-library?identityGroupId=group-abc',
     );
   });
 

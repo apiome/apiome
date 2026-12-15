@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `openapi-upgrade` · 2 operations
 
@@ -99,12 +99,12 @@ Validation error response emitted when request data fails schema checks.
 
 ### `UpgradeApplyRequest` {#schema-upgradeapplyrequest}
 
-Apply a reviewed plan to a project / catalog item version as a new version.
+Apply a reviewed plan to a project / library item version as a new version.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `target` | enum `"3.0"`, `"3.1"`, `"3.2"` | yes | Target OpenAPI version family (as planned). |
-| `project_id` | string | yes | Project or catalog item to add the upgraded version to. |
+| `project_id` | string | yes | Project or library item to add the upgraded version to. |
 | `version` | string or null | no | The version that was planned (default: the latest). |
 | `plan_digest` | string | yes | The plan_digest of the reviewed plan; a mismatch is refused (409). |
 | `version_label` | string or null | no | Label of the new version (for example 2.0.0). Default: a date/time label. |
@@ -124,12 +124,12 @@ The version an apply created.
 
 ### `UpgradePlanRequest` {#schema-upgradeplanrequest}
 
-What to plan: a pasted document, or a project / catalog item version, and the target.
+What to plan: a pasted document, or a project / library item version, and the target.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `target` | enum `"3.0"`, `"3.1"`, `"3.2"` | yes | Target OpenAPI version family. |
 | `document_text` | string or null | no | The document itself (JSON or YAML). Set this or project_id, not both. |
-| `project_id` | string or null | no | Project or catalog item whose version is upgraded. Set this or document_text. |
+| `project_id` | string or null | no | Project or library item whose version is upgraded. Set this or document_text. |
 | `version` | string or null | no | The version to upgrade: a version id (UUID) or label (1.0.0). Default: the latest. |
 | `include_document` | boolean | no | Return the upgraded document with the plan. |

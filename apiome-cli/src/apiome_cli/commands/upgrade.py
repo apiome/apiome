@@ -2,7 +2,7 @@
 
 ``apiome upgrade FILE --to 3.2`` plans the upgrade of a local document and prints every change
 (``--output`` writes the upgraded document). ``apiome upgrade --project P [--version V] --to 3.2``
-plans the upgrade of a project or catalog item version; add ``--apply`` to store the upgraded
+plans the upgrade of a project or library item version; add ``--apply`` to store the upgraded
 document as a new version (``--version-label`` names it). Thin client over
 ``POST /v1/openapi-upgrade/{tenant}/plan`` and ``…/apply``: the apply sends the plan's digest, so a
 version that changed between the two calls is refused rather than upgraded unseen.
@@ -66,7 +66,7 @@ def upgrade(
         ..., "--to", help="Target OpenAPI version: 3.0, 3.1 or 3.2."
     ),
     project: str | None = typer.Option(
-        None, "--project", help="Project or catalog item (id or slug) to upgrade."
+        None, "--project", help="Project or library item (id or slug) to upgrade."
     ),
     version: str | None = typer.Option(
         None, "--version", help="Version to upgrade (id or label; default: latest)."

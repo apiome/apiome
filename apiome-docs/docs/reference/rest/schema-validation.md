@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-validation` · 3 operations
 
@@ -19,7 +19,7 @@ Tag: `schema-validation` · 3 operations
 
 Generate test payloads for any schema Apiome holds (IXH-5.2): a minimal valid instance, a full valid instance, one instance per polymorphic branch, and a set of mutants that each violate exactly one constraint. Nothing is persisted.
 
-**Addressing** is identical to the validate endpoint — ``schema_ref`` is a path-shaped reference naming a Project revision (``project/{project_slug}/{version}[/{type}]``), a Catalog revision (``catalog/{item}/{version}[/{type}]``), or a type-registry type (``registry/{namespace}/{name}``) — so a payload can be generated and then validated against the very same reference.
+**Addressing** is identical to the validate endpoint — ``schema_ref`` is a path-shaped reference naming a Project revision (``project/{project_slug}/{version}[/{type}]``), an API Library revision (``catalog/{item}/{version}[/{type}]``), or a type-registry type (``registry/{namespace}/{name}``) — so a payload can be generated and then validated against the very same reference.
 
 **Everything returned is synthetic.** The response, every instance, and every value's provenance carry an explicit label. These payloads were generated from the schema; they are not real data and must never be presented as a captured example.
 
@@ -91,14 +91,14 @@ Operation id: `list_targets_for_schema_ref_v1_tenants__tenant_slug__schemas__sch
 
 ## `POST /v1/tenants/{tenant_slug}/schemas/{schema_ref}/validate` {#validate-instance-against-schema-v1-tenants-tenant-slug-schemas-schema-ref-validate-post}
 
-**Validate a JSON or XML payload against a cataloged schema**
+**Validate a JSON or XML payload against a imported schema**
 
 Answer 'does this payload satisfy this schema?' for any schema Apiome holds (IXH-5.1). Nothing is persisted.
 
 **Addressing.** ``schema_ref`` is a path-shaped reference naming one of three sources:
 
 * ``project/{project_slug}/{version}[/{type}]`` — a publishable Project's revision;
-* ``catalog/{item}/{version}[/{type}]`` — a Catalog item's revision, by slug or id;
+* ``catalog/{item}/{version}[/{type}]`` — a Library item's revision, by slug or id;
 * ``registry/{namespace}/{name}`` — a type-registry type, addressed by the same path a relative ``$ref`` inside the registry would use.
 
 ``{version}`` is a source-declared version label (``1.0.0``), a revision id, or ``latest``. ``{type}`` names one canonical type by its stable key (``acme.Pet``) or its source name (``Pet``); omit it to address the whole revision, which XML validation needs and which JSON validation accepts when the revision defines exactly one type.
@@ -135,7 +135,7 @@ Operation id: `validate_instance_against_schema_v1_tenants__tenant_slug__schemas
 
 **Request body** (required)
 
-Request body for validate a json or xml payload against a cataloged schema.
+Request body for validate a json or xml payload against a imported schema.
 
 - `application/json` — [`SchemaInstanceValidationRequest`](#schema-schemainstancevalidationrequest)
 

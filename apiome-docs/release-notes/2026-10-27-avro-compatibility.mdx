@@ -10,7 +10,7 @@ Avro schemas are now checked for compatibility the way a Confluent Schema Regist
 
 {/* truncate */}
 
-- **Diffs grade by mode.** Comparing two versions of an Avro catalog item grades a change as
+- **Diffs grade by mode.** Comparing two versions of an Avro library item grades a change as
   breaking when new readers cannot read old data (`BACKWARD`), and as dangerous when only old readers
   fail (`FORWARD`). Adding a field without a `default` is breaking, removing one is dangerous, and
   either with a `default` is safe.

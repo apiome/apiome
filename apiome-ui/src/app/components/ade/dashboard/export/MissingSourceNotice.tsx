@@ -10,7 +10,7 @@ import { OPEN_ACTIONS, openActionHref } from '../../../shell/openActions';
 export const MISSING_SOURCE_CODES = ['source-not-captured', 'source-withheld'] as const;
 
 /** Where **Re-import** goes: the Catalog with its Import to catalog dialog open. */
-export const REIMPORT_HREF = openActionHref('/ade/dashboard/catalog', OPEN_ACTIONS.importCatalog);
+export const REIMPORT_HREF = openActionHref('/ade/dashboard/api-library', OPEN_ACTIONS.importCatalog);
 
 /**
  * Whether a refusal code means the source has nothing captured to export from.

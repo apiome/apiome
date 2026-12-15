@@ -194,7 +194,7 @@ def _check_array_item_type_known(api: CanonicalApi) -> Iterable[Tuple[str, str]]
         if isinstance(value, list) and not value:
             yield (
                 path,
-                "The <array> is empty, so nothing says what its items are; the catalog records them "
+                "The <array> is empty, so nothing says what its items are; the API Library records them "
                 "as strings. Give the description one element.",
             )
 

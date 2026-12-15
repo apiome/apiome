@@ -1,6 +1,6 @@
 ---
 title: "Import SWIFT MT messages"
-description: "Catalog SWIFT MT103, MT202, MT940 and MT942 messages, with MX correspondence notes."
+description: "Import SWIFT MT103, MT202, MT940 and MT942 messages, with MX correspondence notes."
 sidebar_position: 17
 tags: [import, swift, payments, iso20022, finance]
 ---
@@ -14,7 +14,7 @@ SWIFT MT is a **beta** format: it works, but its round-trip fidelity is not test
 <!-- format-maturity:beta:end -->
 
 **SWIFT MT** is the FIN message set banks still run in production beside ISO 20022 (MX) through the
-coexistence period. Apiome imports MT messages into the [Catalog](./catalog.mdx) beside the MX
+coexistence period. Apiome imports MT messages into the [API Library](./api-library.mdx) beside the MX
 messages it already reads, keeps every block and field as a native analysis on the item's
 **Format details** tab, and records which MX message each one corresponds to — as a **note**, never as
 a conversion.
@@ -34,12 +34,12 @@ types (MT199, MT999, …) are refused. An ISO 20022 XML message is detected as *
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the message — try
    `apiome-ui/examples/swift-mt/02-typical-mt103.txt` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: SWIFT MT** (`swift-mt`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the message to the import endpoints with the source kind `swift-mt`; see
@@ -82,7 +82,7 @@ To work with the MX side, import the MX message itself — see
 ## The native analysis
 
 The **Format details** tab shows **message → block → sequence → field → component**. See
-[Read a catalog item's format details](./catalog-format-details.md#the-swift-mt-analysis):
+[Read a library item's format details](./library-item-format-details.md#the-swift-mt-analysis):
 
 - **Headers and tags are structure.** The header blocks, each field's tag, option letter and name,
   a code word's qualifier and a numbered line's number are always shown.

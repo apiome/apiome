@@ -9,22 +9,22 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog` · 12 operations
 
 ## `GET /v1/catalog/{tenant_slug}` {#list-catalog-items-v1-catalog-tenant-slug-get}
 
-**List Catalog Items**
+**List Library Items**
 
-List a tenant's catalog items, newest first, one page at a time.
+List a tenant's library items, newest first, one page at a time.
 
 The body is a JSON array. At most ``limit`` items (200 at most) are returned; the
 ``X-Has-More`` response header says whether more exist and ``X-Next-Cursor`` carries the
 ``cursor`` of the next page (#7196). Facet filters apply before paging, so a page is full
 whenever enough items match.
 
-Returns the same envelope as ``GET /v1/projects/{tenant_slug}`` (so the Catalog screen can be
+Returns the same envelope as ``GET /v1/projects/{tenant_slug}`` (so the API Library screen can be
 cloned from the Projects dashboard) restricted to the non-publishable slice, with each item
 also carrying the latest revision's format/protocol/source provenance and its categorization
 (MFI-6.3): the auto-derived ``paradigm``, the manual ``domain`` and the free-form ``tags``.
@@ -54,7 +54,7 @@ Args:
     auth_data: Authentication data (injected by dependency).
 
 Returns:
-    One page of the tenant's catalog items (active first when include_deleted is set).
+    One page of the tenant's library items (active first when include_deleted is set).
 
 Raises:
     HTTPException: 400 for a malformed cursor.
@@ -66,8 +66,8 @@ Operation id: `list_catalog_items_v1_catalog__tenant_slug__get`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `include_deleted` | query | boolean | no | When true, include soft-deleted catalog items (active items listed first). |
-| `identityGroupId` | query | string or null | no | When set, return only catalog items in this cross-format identity group (MFI-6.4). |
+| `include_deleted` | query | boolean | no | When true, include soft-deleted library items (active items listed first). |
+| `identityGroupId` | query | string or null | no | When set, return only library items in this cross-format identity group (MFI-6.4). |
 | `protocol` | query | array of string or null | no | Paradigm facet, repeatable (rest, rpc, event, graph, data_schema, agent, or 'uncategorized'). Values OR together; facets AND. |
 | `format` | query | array of string or null | no | Source-format facet, repeatable (e.g. protobuf, graphql, asyncapi-3). |
 | `domain` | query | array of string or null | no | Domain facet, repeatable (a domain id from GET /v1/projects/domains, or 'uncategorized'). |
@@ -83,12 +83,12 @@ Operation id: `list_catalog_items_v1_catalog__tenant_slug__get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list catalog items. | `application/json` array of [`CatalogItemSchema`](#schema-catalogitemschema) |
+| 200 | Successful response for list library items. | `application/json` array of [`CatalogItemSchema`](#schema-catalogitemschema) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/catalog/{tenant_slug}/analysis-metrics` {#record-catalog-analysis-metric-v1-catalog-tenant-slug-analysis-metrics-post}
 
-**Record a privacy-safe catalog analysis metric**
+**Record a privacy-safe API Library analysis metric**
 
 Increment an in-process counter and emit a structured ``catalog.analysis`` log line for UI/ops telemetry (CPDO-4.2). Payload is a strict whitelist of kinds, controlled surface names, and integer/duration fields — never node names, values, or source content.
 
@@ -104,7 +104,7 @@ Operation id: `record_catalog_analysis_metric_v1_catalog__tenant_slug__analysis_
 
 **Request body** (required)
 
-Request body for record a privacy-safe catalog analysis metric.
+Request body for record a privacy-safe api library analysis metric.
 
 - `application/json` — [`CatalogAnalysisMetricRequest`](#schema-cataloganalysismetricrequest)
 
@@ -112,14 +112,14 @@ Request body for record a privacy-safe catalog analysis metric.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for record a privacy-safe catalog analysis metric. | `application/json` [`CatalogAnalysisMetricResponse`](#schema-cataloganalysismetricresponse) |
+| 200 | Successful response for record a privacy-safe api library analysis metric. | `application/json` [`CatalogAnalysisMetricResponse`](#schema-cataloganalysismetricresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/facets` {#get-catalog-facets-v1-catalog-tenant-slug-facets-get}
 
-**Get Catalog Facets**
+**Get API Library Facets**
 
-Facet counts for the catalog browse (MFI-6.3, #3755).
+Facet counts for the API Library browse (MFI-6.3, #3755).
 
 Takes the same filters as the list. Each facet's counts are computed over the items every
 *other* facet leaves, so a count says how many items ticking that value would show; a
@@ -161,31 +161,31 @@ Operation id: `get_catalog_facets_v1_catalog__tenant_slug__facets_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog facets. | `application/json` [`CatalogFacetsResponse`](#schema-catalogfacetsresponse) |
+| 200 | Successful response for get API Library facets. | `application/json` [`CatalogFacetsResponse`](#schema-catalogfacetsresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}` {#get-catalog-item-v1-catalog-tenant-slug-item-id-get}
 
-**Get Catalog Item**
+**Get Library Item**
 
-Get a specific catalog item by ID, with the MFI-23.9 detail enrichments.
+Get a specific library item by ID, with the MFI-23.9 detail enrichments.
 
 Returns the MFI-23.2 list envelope plus a normalized-content ``summary`` (services/operations/
 types/channels counts), a ``source`` material descriptor (both derived from the latest revision's
 ``format_metadata``) and, from MFI-25.2, a ``parsed`` list of paradigm-tagged entity groups derived
 from the item's canonical model (``[]`` when no model can be reconstructed from the captured
 source). A publishable Project is intentionally *not* returned here: only the non-publishable
-slice is a catalog item, so requesting a Project's id (or an unknown id) yields 404.
+slice is a library item, so requesting a Project's id (or an unknown id) yields 404.
 
 Supports authentication via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item ID.
+    item_id: The library item ID.
     auth_data: Authentication data (injected by dependency).
 
 Returns:
-    The catalog item details, including its normalized summary and source descriptor.
+    The library item details, including its normalized summary and source descriptor.
 
 Operation id: `get_catalog_item_v1_catalog__tenant_slug___item_id__get`
 
@@ -194,7 +194,7 @@ Operation id: `get_catalog_item_v1_catalog__tenant_slug___item_id__get`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -202,14 +202,14 @@ Operation id: `get_catalog_item_v1_catalog__tenant_slug___item_id__get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog item. | `application/json` [`CatalogItemDetailSchema`](#schema-catalogitemdetailschema) |
+| 200 | Successful response for get library item. | `application/json` [`CatalogItemDetailSchema`](#schema-catalogitemdetailschema) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/analysis` {#get-catalog-item-analysis-v1-catalog-tenant-slug-item-id-analysis-get}
 
-**Get Catalog Item Analysis**
+**Get Library Item Analysis**
 
-Return the full native payload analysis of a catalog item's latest revision (CPDO-1.1).
+Return the full native payload analysis of a library item's latest revision (CPDO-1.1).
 
 The detail read (``GET …/{item_id}``) embeds only the analysis *summary* — status and counts,
 no payload material — so it stays cheap regardless of how large the analysed source was. This
@@ -218,7 +218,7 @@ interchange → functional group → transaction set → segment → element; co
 OCCURS → 88-condition), its source locations, analyzer warnings, and the redaction metadata
 stating what was withheld.
 
-**Authorization.** The summary is readable by anyone who can read the catalog item; the tree is
+**Authorization.** The summary is readable by anyone who can read the library item; the tree is
 gated on ``imports:view``, the permission that governs imported source material, because a
 native tree is a structural description of the payload itself. ``valueVisibility`` may further
 restrict what is returned — it can never widen it, since values the store never held cannot be
@@ -228,12 +228,12 @@ re-materialised.
 was never captured, returns a record with ``status: "unavailable"``, an empty tree, and a reason
 code saying which. It never returns a fabricated tree.
 
-Like the other catalog reads this is restricted to the non-publishable slice — a Project's id, or
+Like the other API Library reads this is restricted to the non-publishable slice — a Project's id, or
 an unknown id, yields 404 — and authenticated via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item ID (a project id).
+    item_id: The library item ID (a project id).
     value_visibility: Optional read-time value-visibility restriction.
     max_nodes: Optional read-time node budget for a lazy fetch of an oversized tree.
     max_depth: Optional read-time depth budget, applied with ``max_nodes``.
@@ -249,7 +249,7 @@ Operation id: `get_catalog_item_analysis_v1_catalog__tenant_slug___item_id__anal
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `valueVisibility` | query | string or null | no | Optional read-time restriction on observed payload values: none \| structural \| full. It can only narrow what the stored record carries, never widen it. |
 | `maxNodes` | query | integer or null | no | Optional read-time node budget for a lazy first fetch of an oversized tree. Keeps the same breadth-first prefix write-time bounding keeps; truncation is reported on the record's metrics, never silent (CPDO-4.2). |
 | `maxDepth` | query | integer or null | no | Optional read-time depth budget, applied with maxNodes (CPDO-4.2). |
@@ -260,24 +260,24 @@ Operation id: `get_catalog_item_analysis_v1_catalog__tenant_slug___item_id__anal
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog item analysis. | `application/json` [`PayloadAnalysisRecord`](#schema-payloadanalysisrecord) |
+| 200 | Successful response for get library item analysis. | `application/json` [`PayloadAnalysisRecord`](#schema-payloadanalysisrecord) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/catalog/{tenant_slug}/{item_id}/categories` {#set-catalog-item-categories-v1-catalog-tenant-slug-item-id-categories-put}
 
-**Set Catalog Item Categories**
+**Set Library Item Categories**
 
-Set a catalog item's manual categories — its domain and its tags (MFI-6.3, #3755).
+Set a library item's manual categories — its domain and its tags (MFI-6.3, #3755).
 
 Both are replaced outright: ``domain`` null (or ``"none"``) clears it, and ``tags`` becomes
 the item's whole tag set (lower-cased, de-duplicated, at most 20, each 1-64 characters). The
 paradigm is not settable: it is derived from the item's latest revision.
 
-Requires ``projects:edit`` — a catalog item is a (non-publishable) project.
+Requires ``projects:edit`` — a library item is a (non-publishable) project.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item id.
+    item_id: The library item id.
     body: The new domain and tags.
     auth_data: Authentication data (injected by dependency).
 
@@ -285,7 +285,7 @@ Returns:
     The item's paradigm, domain and tags after the write.
 
 Raises:
-    HTTPException: 404 when the id is not a live catalog item in the tenant; 422 for an
+    HTTPException: 404 when the id is not a live library item in the tenant; 422 for an
         unknown domain or an invalid tag.
 
 Operation id: `set_catalog_item_categories_v1_catalog__tenant_slug___item_id__categories_put`
@@ -295,13 +295,13 @@ Operation id: `set_catalog_item_categories_v1_catalog__tenant_slug___item_id__ca
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
 **Request body** (required)
 
-Request body for set catalog item categories.
+Request body for set library item categories.
 
 - `application/json` — [`CatalogCategoriesUpdate`](#schema-catalogcategoriesupdate)
 
@@ -309,14 +309,14 @@ Request body for set catalog item categories.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for set catalog item categories. | `application/json` [`CatalogCategoriesResponse`](#schema-catalogcategoriesresponse) |
+| 200 | Successful response for set library item categories. | `application/json` [`CatalogCategoriesResponse`](#schema-catalogcategoriesresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/conversions` {#get-catalog-conversion-history-v1-catalog-tenant-slug-item-id-conversions-get}
 
-**List a catalog item's conversion provenance history**
+**List a library item's conversion provenance history**
 
-Return a catalog item's conversion history, newest first, one page at a time (CPDO-3.3).
+Return a library item's conversion history, newest first, one page at a time (CPDO-3.3).
 
 At most 200 rows a page (#7196): pass the previous page's ``nextCursor`` as ``cursor`` until
 ``hasMore`` is false; a malformed cursor is a 400.
@@ -328,14 +328,14 @@ replayable), and the digest of the exact source text converted. ``currentSourceH
 the item's *currently captured* source so a client can mark rows whose ``sourceHash`` differs
 as historic — "the source has changed since this conversion was approved".
 
-Exposes the same class of metadata the unguarded catalog list/detail already carry on their
+Exposes the same class of metadata the unguarded API Library list/detail already carry on their
 ``conversion`` back-link, so like them it requires authentication + tenant scoping only; the
 per-conversion *evidence graph* read is the gated one. Restricted to the non-publishable slice
 (a Project's id, or an unknown id, yields 404).
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item ID (a project id).
+    item_id: The library item ID (a project id).
     auth_data: Authentication data (injected by dependency).
 
 Returns:
@@ -348,7 +348,7 @@ Operation id: `get_catalog_conversion_history_v1_catalog__tenant_slug___item_id_
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `limit` | query | integer | no | Page size. At most 200. |
 | `cursor` | query | string or null | no | Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor` header). Omit for the first page. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
@@ -358,7 +358,7 @@ Operation id: `get_catalog_conversion_history_v1_catalog__tenant_slug___item_id_
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list a catalog item's conversion provenance history. | `application/json` [`CatalogConversionHistoryResponse`](#schema-catalogconversionhistoryresponse) |
+| 200 | Successful response for list a library item's conversion provenance history. | `application/json` [`CatalogConversionHistoryResponse`](#schema-catalogconversionhistoryresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/conversions/{provenance_id}/evidence` {#get-catalog-conversion-evidence-v1-catalog-tenant-slug-item-id-conversions-provenance-id-evidence-get}
@@ -381,7 +381,7 @@ this item also 404s, so one item's evidence cannot be probed through another's U
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item ID (a project id).
+    item_id: The library item ID (a project id).
     provenance_id: The ``conversion_provenance`` row whose snapshot to page.
     scope: Restrict the page to one edge scope; omit to page every scope.
     cursor: Opaque page cursor.
@@ -402,7 +402,7 @@ Operation id: `get_catalog_conversion_evidence_v1_catalog__tenant_slug___item_id
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `provenance_id` | path | string | yes | Path parameter identifying the provenance id segment. |
 | `scope` | query | string or null | no | Restrict the page to one edge scope: checklist / construct / loss / analysis. |
 | `cursor` | query | string or null | no | Opaque cursor from a previous page; omit to start at the beginning. |
@@ -419,9 +419,9 @@ Operation id: `get_catalog_conversion_evidence_v1_catalog__tenant_slug___item_id
 
 ## `POST /v1/catalog/{tenant_slug}/{item_id}/convert` {#convert-catalog-item-v1-catalog-tenant-slug-item-id-convert-post}
 
-**Convert Catalog Item**
+**Convert Library Item**
 
-Convert a catalog item to OpenAPI — a dry-run preview or a committed Project (MFI-22.6).
+Convert a library item to OpenAPI — a dry-run preview or a committed Project (MFI-22.6).
 
 The single convert verb behind the UI preview (MFI-22.4), CLI (``apiome convert``), and API:
 
@@ -444,14 +444,14 @@ commits. ``target`` is ``openapi`` today; other targets yield 400 (the verb is t
 future emitters). Optional ``defaults`` (info title/version, servers) fill cheap gaps only where
 the source is empty.
 
-A catalog item's id is a project id; this is restricted to the non-publishable slice, so a
+A library item's id is a project id; this is restricted to the non-publishable slice, so a
 Project's id — or an unknown id — yields 404. An item with no captured source material to
 reconstruct from yields 422. A commit needs ``projects:create`` (403 otherwise); a dry-run needs
 only membership. Authenticated via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug (used to reconstruct/commit the OpenAPI document).
-    item_id: The catalog item ID (a project id).
+    item_id: The library item ID (a project id).
     request: The conversion target + dryRun + optional defaults.
     dry_run: Authoritative dryRun query override (``None`` falls back to the body).
     prefer: The ``Prefer`` header (``wait=N`` / ``respond-async``).
@@ -469,7 +469,7 @@ Operation id: `convert_catalog_item_v1_catalog__tenant_slug___item_id__convert_p
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `dryRun` | query | boolean or null | no | Authoritative side-effect switch; overrides the body's dryRun when present. |
 | `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
@@ -477,7 +477,7 @@ Operation id: `convert_catalog_item_v1_catalog__tenant_slug___item_id__convert_p
 
 **Request body** (optional)
 
-Request body for convert catalog item.
+Request body for convert library item.
 
 - `application/json` — [`ConvertCatalogItemRequest`](#schema-convertcatalogitemrequest)
 
@@ -491,17 +491,17 @@ Request body for convert catalog item.
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/lint` {#lint-catalog-item-v1-catalog-tenant-slug-item-id-lint-get}
 
-**Lint Catalog Item**
+**Lint Library Item**
 
-Score a catalog item's latest revision and return itemized lint findings (MFI-23.10).
+Score a library item's latest revision and return itemized lint findings (MFI-23.10).
 
-The catalog analog of ``GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint``:
-it lets the Catalog card/detail lint orbs open the *same* server-computed lint report the
+The API Library analog of ``GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint``:
+it lets the API Library card/detail lint orbs open the *same* server-computed lint report the
 Projects screens use, populated from the item's own revision rather than browser-local history.
 
-A catalog item's id *is* a project id (the Catalog is the non-publishable slice of projects,
+A library item's id *is* a project id (the API Library is the non-publishable slice of projects,
 MFI-23.1), so the latest revision is resolved here and handed to the shared
-:func:`app.lint_jobs.read_or_submit_lint_report`. Like the other catalog reads this is restricted
+:func:`app.lint_jobs.read_or_submit_lint_report`. Like the other API Library reads this is restricted
 to the non-publishable slice — a Project's id, or an unknown id, yields 404 — and authenticated via
 JWT token or API key.
 
@@ -512,7 +512,7 @@ when the run finished within the wait (``Prefer: wait=N``), else ``202`` with th
 
 Args:
     tenant_slug: The tenant slug (used to reconstruct the OpenAPI document).
-    item_id: The catalog item ID (a project id).
+    item_id: The library item ID (a project id).
     prefer: The ``Prefer`` header (``wait=N`` or ``respond-async``).
     auth_data: Authentication data (injected by dependency).
 
@@ -527,7 +527,7 @@ Operation id: `lint_catalog_item_v1_catalog__tenant_slug___item_id__lint_get`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
@@ -542,7 +542,7 @@ Operation id: `lint_catalog_item_v1_catalog__tenant_slug___item_id__lint_get`
 
 ## `POST /v1/catalog/{tenant_slug}/{item_id}/projection` {#get-catalog-projection-v1-catalog-tenant-slug-item-id-projection-post}
 
-**Page through a catalog item's conversion projection manifest**
+**Page through a library item's conversion projection manifest**
 
 Return one bounded page of the item's source → OpenAPI projection manifest (CPDO-1.3).
 
@@ -564,12 +564,12 @@ at all. That is the same class of data as the analysis read (CPDO-1.1), so it is
 same ``imports:view`` permission, checked **after** the item lookup so a cross-tenant id 404s
 rather than confirming its existence with a 403.
 
-Like every other catalog read this is restricted to the non-publishable slice (a Project's id, or
+Like every other API Library read this is restricted to the non-publishable slice (a Project's id, or
 an unknown id, yields 404) and authenticated via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item ID (a project id).
+    item_id: The library item ID (a project id).
     request: Target + defaults + page window (``scope`` / ``cursor`` / ``limit``).
     auth_data: Authentication data (injected by dependency).
 
@@ -587,13 +587,13 @@ Operation id: `get_catalog_projection_v1_catalog__tenant_slug___item_id__project
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
 **Request body** (optional)
 
-Request body for page through a catalog item's conversion projection manifest.
+Request body for page through a library item's conversion projection manifest.
 
 - `application/json` — [`CatalogProjectionRequest`](#schema-catalogprojectionrequest)
 
@@ -601,14 +601,14 @@ Request body for page through a catalog item's conversion projection manifest.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for page through a catalog item's conversion projection manifest. | `application/json` [`CatalogProjectionResponse`](#schema-catalogprojectionresponse) |
+| 200 | Successful response for page through a library item's conversion projection manifest. | `application/json` [`CatalogProjectionResponse`](#schema-catalogprojectionresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/source` {#get-catalog-item-source-v1-catalog-tenant-slug-item-id-source-get}
 
-**Get Catalog Item Source**
+**Get Library Item Source**
 
-Serve a catalog item's original source material (MFI-23.9): viewable / downloadable.
+Serve a library item's original source material (MFI-23.9): viewable / downloadable.
 
 Resolves what the import captured for the item's latest revision (read from the document
 store, or from the legacy column for a revision imported before it):
@@ -618,18 +618,18 @@ store, or from the legacy column for a revision imported before it):
 * **neither** — ``404``, since the raw source has not (yet) been captured for this item.
 
 **Authorization and audit (CPDO-4.2).** The raw source is the most sensitive read on the
-catalog surface — it is the payload itself, not a description of it — so it is gated on the
+API Library surface — it is the payload itself, not a description of it — so it is gated on the
 same ``imports:view`` permission as the analysis tree and the projection graph, checked after
 the item lookup so a cross-tenant id 404s rather than confirming its existence with a 403.
 Every successful serve writes an ``access_audit`` row (``catalog.source.view``) recording who
 read it and how it was answered; the row carries no source content.
 
-Like the other catalog reads this is restricted to the non-publishable slice (a Project's id, or
+Like the other API Library reads this is restricted to the non-publishable slice (a Project's id, or
 an unknown id, yields 404) and authenticated via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item ID.
+    item_id: The library item ID.
     auth_data: Authentication data (injected by dependency).
 
 Returns:
@@ -642,7 +642,7 @@ Operation id: `get_catalog_item_source_v1_catalog__tenant_slug___item_id__source
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -650,14 +650,14 @@ Operation id: `get_catalog_item_source_v1_catalog__tenant_slug___item_id__source
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog item source. | `application/json` any |
+| 200 | Successful response for get library item source. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}
 
 ### `CatalogAnalysisMetricRequest` {#schema-cataloganalysismetricrequest}
 
-A privacy-safe UI latency report for a catalog analysis surface (CPDO-4.2).
+A privacy-safe UI latency report for an API Library analysis surface (CPDO-4.2).
 
 A strict whitelist: one kind, a controlled surface name, and numbers. Unknown fields are
 rejected (``extra="forbid"``) so a client cannot smuggle payload material into telemetry.
@@ -702,7 +702,7 @@ Both fields are replaced outright: ``domain`` null (or ``"none"``) clears the do
 
 ### `CatalogConversionHistoryResponse` {#schema-catalogconversionhistoryresponse}
 
-``GET /v1/catalog/{tenant_slug}/{item_id}/conversions`` — a catalog item's conversion
+``GET /v1/catalog/{tenant_slug}/{item_id}/conversions`` — a library item's conversion
 history, newest first (CPDO-3.3).
 
 ``currentSourceHash`` is the digest of the item's *currently captured* source, so a client can
@@ -711,7 +711,7 @@ when no source is captured or the digest could not be computed.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `itemId` | string | yes | The catalog item id. |
+| `itemId` | string | yes | The library item id. |
 | `currentSourceHash` | string or null | no | Digest of the item's currently captured source text, or null. |
 | `conversions` | array of `ConversionProvenanceEntry` | no | Provenance rows, newest first. |
 | `hasMore` | boolean | no | Whether another page exists. |
@@ -719,17 +719,17 @@ when no source is captured or the digest could not be computed.
 
 ### `CatalogFacetsResponse` {#schema-catalogfacetsresponse}
 
-``GET /v1/catalog/{tenant}/facets`` (MFI-6.3): facet counts for the catalog browse.
+``GET /v1/catalog/{tenant}/facets`` (MFI-6.3): facet counts for the API Library browse.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `total` | integer | yes | Catalog items before any facet is applied. |
-| `matched` | integer | yes | Catalog items the selected facets keep. |
+| `total` | integer | yes | Library items before any facet is applied. |
+| `matched` | integer | yes | Library items the selected facets keep. |
 | `facets` | `CatalogFacets` | yes | Facets. |
 
 ### `CatalogItemDetailSchema` {#schema-catalogitemdetailschema}
 
-A catalog item with the MFI-23.9 detail enrichments layered onto the MFI-23.2 list shape.
+A library item with the MFI-23.9 detail enrichments layered onto the MFI-23.2 list shape.
 
 Returned by ``GET /v1/catalog/{tenant_slug}/{item_id}``: the same envelope as
 :class:`CatalogItemSchema` plus a normalized-content ``summary``, a ``source`` material
@@ -785,15 +785,15 @@ analysed reports a declared ``unavailable`` status with a reason code, never a f
 
 ### `CatalogItemSchema` {#schema-catalogitemschema}
 
-A catalog item (MFI-23.1): an OpenAPI-worthy non-OpenAPI import that is *not* a publishable
+A library item (MFI-23.1): an OpenAPI-worthy non-OpenAPI import that is *not* a publishable
 Project.
 
-A catalog item is a projection over the same ``projects`` + ``versions`` tables a Project uses —
-it is simply the ``publishable = false`` slice — so the Catalog screen can clone the Projects
+A library item is a projection over the same ``projects`` + ``versions`` tables a Project uses —
+it is simply the ``publishable = false`` slice — so the API Library screen can clone the Projects
 dashboard. Alongside the project-compatible fields (id/name/slug/description/timestamps/creator/
 qualityScore/qualityGrade) it carries the format/protocol/provenance the import recorded onto its
 latest revision (MFI-7.1/7.2): ``sourceFormat``, ``protocol``, ``formatMetadata``, and
-``toolVersions``. ``publishable`` is always ``False`` for a catalog item, by construction.
+``toolVersions``. ``publishable`` is always ``False`` for a library item, by construction.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -848,7 +848,7 @@ previewing the projection with different defaults describes a different conversi
 
 ### `CatalogProjectionResponse` {#schema-catalogprojectionresponse}
 
-One bounded page of a catalog item's conversion projection manifest (CPDO-1.3).
+One bounded page of a library item's conversion projection manifest (CPDO-1.3).
 
 Carries the snapshot ``summary`` (hash, tool versions, tallies) alongside the ``page`` of edges
 and the nodes they reference, so a caller can render a page without a second request and can
@@ -856,7 +856,7 @@ tell — via the hash — whether two pages came from the same snapshot.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `itemId` | string | yes | The catalog item id. |
+| `itemId` | string | yes | The library item id. |
 | `versionRecordId` | string or null | no | The source revision the manifest describes. |
 | `target` | string | no | The conversion target. |
 | `summary` | object | yes | The bounded projection-manifest summary. |
@@ -874,7 +874,7 @@ source or the converter changed since. ``summary``/``page`` are ``null`` exactly
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `provenanceId` | string | yes | The conversion_provenance row served. |
-| `itemId` | string or null | no | Catalog item id, on the catalog surface. |
+| `itemId` | string or null | no | Library item id, on the API Library surface. |
 | `projectId` | string or null | no | Target Project id, on the project surface. |
 | `manifestHash` | string or null | no | Content-addressed snapshot id, or null. |
 | `sourceHash` | string or null | no | Digest of the source text converted, or null. |
@@ -992,7 +992,7 @@ analysis of this item", which would drift.
 Attributes:
     analysis_id: Row id.
     tenant_id: Owning tenant.
-    project_id: Catalog project the analysed revision belongs to.
+    project_id: API Library project the analysed revision belongs to.
     version_record_id: The analysed source revision.
     analysis_sequence: Monotonic sequence within the revision; highest is in force.
     content_fingerprint: SHA-256 over the canonicalized document.

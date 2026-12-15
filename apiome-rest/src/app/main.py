@@ -333,7 +333,7 @@ app = FastAPI(
     title="Apiome REST API",
     description=(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
-        "catalog items, imports, exports, governance, and MCP catalog surfaces."
+        "library items, imports, exports, governance, and MCP library surfaces."
     ),
     version="1.649.0",
 )

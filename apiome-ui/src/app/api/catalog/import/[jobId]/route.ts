@@ -32,7 +32,7 @@ export async function GET(
 
     return NextResponse.json({ success: true, ...(data as Record<string, unknown>) }, { status });
   } catch (error) {
-    console.error('Error polling catalog import:', error);
+    console.error('Error polling API Library import:', error);
     const message = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

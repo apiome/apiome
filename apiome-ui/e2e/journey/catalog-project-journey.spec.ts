@@ -54,7 +54,7 @@ const TITLE = `Journey Bookstore ${Date.now()}`;
 const RAML = readCorpusFile(CORPUS_ENTRY).replace(/^title:.*$/m, `title: ${TITLE}`);
 
 /** What the edit step writes into the project's description. */
-const EDITED_DESCRIPTION = `Edited by the catalog journey (${TITLE}).`;
+const EDITED_DESCRIPTION = `Edited by the API Library journey (${TITLE}).`;
 
 /** The export target: Protobuf (registry key `protobuf`), a different format family from the OpenAPI project. */
 const EXPORT_TARGET = 'protobuf';
@@ -143,7 +143,7 @@ test.afterAll(async () => {
 test.describe('RC6-H1 — Catalog → Project journey', () => {
   test('imports a RAML spec into the Catalog through the import dialog', async ({ page }) => {
     await login(page);
-    await page.goto('/ade/dashboard/catalog');
+    await page.goto('/ade/dashboard/api-library');
     await page.getByTestId('catalog-import').click();
 
     await page.getByTestId('catalog-import-source-paste').click();
@@ -162,7 +162,7 @@ test.describe('RC6-H1 — Catalog → Project journey', () => {
     await expect(quality).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('import-quality-import').click();
 
-    await expect(page.getByText(/Stored in the catalog in its original format/)).toBeVisible({
+    await expect(page.getByText(/Stored in the API Library in its original format/)).toBeVisible({
       timeout: 120_000,
     });
     await page.keyboard.press('Escape');
@@ -170,7 +170,7 @@ test.describe('RC6-H1 — Catalog → Project journey', () => {
 
   test('opens the catalog item from the Catalog list', async ({ page }) => {
     await login(page);
-    await page.goto('/ade/dashboard/catalog');
+    await page.goto('/ade/dashboard/api-library');
     await page.getByTestId('catalog-search').fill(TITLE);
     await page.getByText(TITLE, { exact: true }).first().click();
 
@@ -182,7 +182,7 @@ test.describe('RC6-H1 — Catalog → Project journey', () => {
 
   test('converts it to OpenAPI as a new project', async ({ page }) => {
     await login(page);
-    await page.goto(`/ade/dashboard/catalog/${itemId}`);
+    await page.goto(`/ade/dashboard/api-library/${itemId}`);
 
     await page.getByTestId('catalog-detail-convert').click();
     await expect(page.getByTestId('conversion-tier-pill')).toBeVisible({ timeout: 60_000 });

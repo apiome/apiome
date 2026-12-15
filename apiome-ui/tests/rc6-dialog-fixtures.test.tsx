@@ -211,7 +211,7 @@ describe('the keyboard path into Import to catalog', () => {
     return (
       <>
         <button type="button" onClick={() => setOpen(true)}>
-          Import to catalog
+          Import to API Library
         </button>
         <CatalogImportDialog open={open} onClose={() => setOpen(false)} onSuccess={() => {}} />
       </>
@@ -222,7 +222,7 @@ describe('the keyboard path into Import to catalog', () => {
     global.fetch = jest.fn(() => ok({ success: true, sources: [] })) as unknown as typeof fetch;
     const user = userEvent.setup();
     render(<Harness />);
-    const trigger = screen.getByRole('button', { name: 'Import to catalog' });
+    const trigger = screen.getByRole('button', { name: 'Import to API Library' });
     trigger.focus();
     await user.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog');
@@ -321,7 +321,7 @@ describe('the Unpublish confirm', () => {
         json: () =>
           Promise.resolve({
             success: false,
-            error: 'This catalog item has no captured source material to convert.',
+            error: 'This library item has no captured source material to convert.',
             code: 'source-not-captured',
           }),
       }),

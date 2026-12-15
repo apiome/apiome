@@ -47,7 +47,7 @@ class KongImportSource(ImportSource, register=True):
         "Import a Kong declarative (deck) YAML/JSON config and normalize its "
         "routes to canonical operations — hosts, path patterns, methods, and "
         "auth plugins mapped to canonical security. Gateway configs carry no "
-        "request/response schemas, so the import lands in the catalog as "
+        "request/response schemas, so the import lands in the API Library as "
         "non-publishable; supply schemas and convert to promote."
     )
     icon = "waypoints"

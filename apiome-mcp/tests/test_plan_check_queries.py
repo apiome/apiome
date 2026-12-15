@@ -1,7 +1,7 @@
 """DBP-1.22 (#7205): the apiome-mcp entries of ``apiome-db/plan-check/hot-queries.json`` are current.
 
 The plan check explains the statements in that file on the scale database; it only protects the
-catalog tools while the file holds the statements they really run.
+API Library tools while the file holds the statements they really run.
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `governance` · 25 operations
 
@@ -697,7 +697,7 @@ Operation id: `list_verification_policy_evaluations_route_v1_tenants__tenant_slu
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `versionRecordId` | query | string or null | no | Optional catalog revision filter. |
+| `versionRecordId` | query | string or null | no | Optional API Library revision filter. |
 | `limit` | query | integer | no | Maximum number of rows to return. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
@@ -1090,7 +1090,7 @@ Evaluate publish/deploy policy for a subject revision (ECA-3.1, #4734).
 | `purpose` | string | yes | Evaluate purpose: publish or deploy. |
 | `projectSlug` | string or null | no | Project slug (required with versionSlug, or when resolving versionId). |
 | `projectId` | string or null | no | Project ID. |
-| `versionId` | string or null | no | Catalog revision UUID (versions.id). |
+| `versionId` | string or null | no | API Library revision UUID (versions.id). |
 | `versionSlug` | string or null | no | Version slug within the project (e.g. 1.2.0). |
 
 ### `VerificationPolicyEvaluationListResponse` {#schema-verificationpolicyevaluationlistresponse}

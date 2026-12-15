@@ -219,7 +219,7 @@ class MetricFamilyBody(_CamelModel):
 
 
 class MetricFamiliesResponse(_CamelModel):
-    """The metric family catalog."""
+    """The metric family list."""
 
     families: List[MetricFamilyBody] = Field(description="Every family, in request-path order.")
 
@@ -234,7 +234,7 @@ class ServiceBody(_CamelModel):
 
 
 class ServicesResponse(_CamelModel):
-    """The billable service catalog."""
+    """The billable service list."""
 
     services: List[ServiceBody] = Field(description="Every service §29.6 names.")
     metered: Literal[False] = Field(
@@ -269,7 +269,7 @@ class ResidencyClassBody(_CamelModel):
 
 
 class ResidencyStagesResponse(_CamelModel):
-    """The residency stage catalog, and the postures a stage may take."""
+    """The residency stage list, and the postures a stage may take."""
 
     stages: List[ResidencyStageBody] = Field(description="All six, in request-path order.")
     residency_classes: List[ResidencyClassBody] = Field(
@@ -346,7 +346,7 @@ class ResidencyLaneBody(_CamelModel):
 
     id: Optional[str] = Field(default=None, description="Row id, absent before it is written.")
     stage: str = Field(default="", description="One of the six stages.")
-    label: str = Field(default="", description="Operator-facing stage name, from the catalog.")
+    label: str = Field(default="", description="Operator-facing stage name, from the API Library.")
     covers: str = Field(default="", description="What pinning this stage guarantees.")
     residency_class: str = Field(
         default="in-region-only", description="in-region-only, region-pinned or unrestricted."
@@ -536,7 +536,7 @@ class WriteResidencyLaneRequest(_CamelModel):
     )
     uncovered_sentence: str = Field(
         default="",
-        description="What this promise does not cover. Falls back to the stage's catalog sentence.",
+        description="What this promise does not cover. Falls back to the stage's list sentence.",
     )
     residency_waiver_reason: Optional[str] = Field(
         default=None, description="Required when the stage is unrestricted."

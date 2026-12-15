@@ -1,6 +1,6 @@
 ---
 title: "apiome mcp"
-description: "MCP catalog endpoints and tenant governance."
+description: "MCP library endpoints and tenant governance."
 sidebar_position: 25
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,7 +12,7 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome mcp {#mcp}
 
-MCP catalog endpoints and tenant governance (policy / key capabilities).
+MCP library endpoints and tenant governance (policy / key capabilities).
 
 ```text
 apiome mcp [OPTIONS] COMMAND [ARGS]...
@@ -79,7 +79,7 @@ apiome mcp conformance [OPTIONS] ENDPOINT_ID
 
 ## apiome mcp conformance-rules {#mcp-conformance-rules}
 
-List the MCP conformance rule catalog (GET /v1/mcp/conformance/rules).
+List the MCP conformance rule list (GET /v1/mcp/conformance/rules).
 
 Each rule cites the MCP specification version it was written against and a source reference, so a failing gate can be traced back to the spec text that motivated it.
 
@@ -211,7 +211,7 @@ apiome mcp lint [OPTIONS] ENDPOINT_ID
 
 ## apiome mcp list {#mcp-list}
 
-List MCP catalog endpoints (GET /v1/mcp/{tenant}/endpoints).
+List MCP library endpoints (GET /v1/mcp/{tenant}/endpoints).
 
 ```text
 apiome mcp list [OPTIONS]
@@ -293,7 +293,7 @@ apiome mcp probe [OPTIONS] ENDPOINT_ID
 
 ## apiome mcp probe-catalog {#mcp-probe-catalog}
 
-List the MCP probe catalog (GET /v1/mcp/probes/catalog).
+List the MCP probe list (GET /v1/mcp/probes/catalog).
 
 Shows every probe, which profile runs it, and the strongest classification tier it can reach — so you know, before running anything, what a probe can and cannot demonstrate.
 
@@ -375,7 +375,7 @@ apiome mcp probe-target-list [OPTIONS] ENDPOINT_ID
 
 ## apiome mcp register {#mcp-register}
 
-Register an MCP server in the tenant catalog (POST /v1/mcp/{tenant}/endpoints).
+Register an MCP server in the tenant MCP library (POST /v1/mcp/{tenant}/endpoints).
 
 ```text
 apiome mcp register [OPTIONS]
@@ -388,17 +388,17 @@ apiome mcp register [OPTIONS]
 | `--name` | text |  | yes | Human-readable endpoint name. |
 | `--url` | text |  | yes | MCP server URL (http/https for streamable_http/sse). |
 | `--transport` | text | `streamable_http` |  | MCP transport: streamable_http (default), sse, or stdio. |
-| `--slug` | text |  |  | Optional catalog slug; derived from --name and uniquified when omitted. |
+| `--slug` | text |  |  | Optional MCP library slug; derived from --name and uniquified when omitted. |
 | `--description` | text |  |  | Optional endpoint description. |
-| `--category` | text |  |  | Optional catalog category. |
-| `--visibility` | text | `private` |  | Catalog visibility: private (default) or public. |
+| `--category` | text |  |  | Optional MCP library category. |
+| `--visibility` | text | `private` |  | MCP library visibility: private (default) or public. |
 | `--bearer` | text |  |  | Seal a bearer token as the endpoint's outbound credential. |
 | `--header` | text |  |  | Seal a custom header secret as 'Name:Value'. |
 | `--output` | text |  |  | Output format: table (default) or json. |
 
 ## apiome mcp registry {#mcp-registry}
 
-Read the tenant's catalog through the MCP Registry API v0.1 (AAU-5.3).
+Read the tenant's MCP library through the MCP Registry API v0.1 (AAU-5.3).
 
 ```text
 apiome mcp registry [OPTIONS] COMMAND [ARGS]...
@@ -467,7 +467,7 @@ apiome mcp shadowing [OPTIONS]
 
 ## apiome mcp show {#mcp-show}
 
-Show one MCP catalog endpoint (GET /v1/mcp/{tenant}/endpoints/{id}).
+Show one MCP library endpoint (GET /v1/mcp/{tenant}/endpoints/{id}).
 
 ```text
 apiome mcp show [OPTIONS] ENDPOINT_ID
@@ -688,7 +688,7 @@ apiome mcp trust-posture [OPTIONS] ENDPOINT_ID
 
 ## apiome mcp trust-posture-rules {#mcp-trust-posture-rules}
 
-List the MCP trust-posture rule catalog (GET /v1/mcp/trust-posture/rules).
+List the MCP trust-posture rule list (GET /v1/mcp/trust-posture/rules).
 
 Each rule declares its evidence lane, the OWASP MCP risk it maps to, and what it needs to run — so you can see what the scan can and cannot tell you before running it.
 

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `spec-import` · 16 operations
 
@@ -60,11 +60,11 @@ Re-plan the payload server-side (identical bytes always yield an identical plan)
 
 Each item is applied at the destination its plan row resolved to (BLK-1.2): a matched item appends its proposed version to that project, an unmatched item creates one. **`overrides` change that per item** — `mode: existing` (optionally with a `project_id`) appends where the plan would have created, `mode: new` creates where it would have appended, and `version_id` alone carries a real version number without moving the item. An item with no override applies the plan, so agreeing with the plan costs nothing to express. Every started row reports its `resolution`, `target_project_id` and `version_id`, so the response states what was done rather than only that something was.
 
-**`dry_run` is the verify pass**, not a lesser one: it resolves and validates every item through the same computation the apply uses and persists nothing — no project, no version, no catalog row — so the rows it returns are the import it would perform.
+**`dry_run` is the verify pass**, not a lesser one: it resolves and validates every item through the same computation the apply uses and persists nothing — no project, no version, no API Library row — so the rows it returns are the import it would perform.
 
 **Send `plan_fingerprint`** and a plan that drifted since it was reviewed is refused with `TARGET_PLAN_STALE` (409), carrying a `drift` list naming each item that moved and what it moved from — checked before any item starts, so nothing is written.
 
-Each item is otherwise gated and scheduled independently: an item whose format has no adapter, whose key is not in the plan, which the tenant's import quality policy refuses (IXH-2.3), or whose target BLK-1.1 will not honour (an unknown project, a catalog item named explicitly, a version label already taken) is reported as a **failed row with a taxonomy code** while every other item still starts — a partial failure never aborts the batch. Items that do start run the unchanged import chain, including the §0.2 routing that decides Catalog vs Projects, so nothing about a bulk import differs from importing the same document on its own.
+Each item is otherwise gated and scheduled independently: an item whose format has no adapter, whose key is not in the plan, which the tenant's import quality policy refuses (IXH-2.3), or whose target BLK-1.1 will not honour (an unknown project, a library item named explicitly, a version label already taken) is reported as a **failed row with a taxonomy code** while every other item still starts — a partial failure never aborts the batch. Items that do start run the unchanged import chain, including the §0.2 routing that decides API Library vs Projects, so nothing about a bulk import differs from importing the same document on its own.
 
 The response is the batch's per-item start result. The batch itself holds no server state: poll the returned job ids individually or roll them up with `POST …/import/bulk/status`.
 
@@ -95,7 +95,7 @@ Request body for start one import job per independent spec in a bulk payload.
 
 **Plan a bulk import: partition an archive or repository into independent items**
 
-Partition one archive upload or repository selection into the **independent** specs it holds (MFI-29.5) and describe each as a candidate import job: root document, the sibling files it compiles, the detected format and adapter, the predicted destination under the §0.2 routing policy, and a suggested catalog name and slug.
+Partition one archive upload or repository selection into the **independent** specs it holds (MFI-29.5) and describe each as a candidate import job: root document, the sibling files it compiles, the detected format and adapter, the predicted destination under the §0.2 routing policy, and a suggested API Library name and slug.
 
 Grouping follows references between files — protobuf `import`, JSON/YAML `$ref`, XSD/WSDL `schemaLocation` — so a proto tree with cross-directory imports stays **one** item while two unrelated AsyncAPI documents are two. Files that belong to no importable item are reported in `skipped` with a reason, never dropped silently, and a payload holding more items than the batch ceiling reports `truncated` rather than importing a silent prefix.
 
@@ -134,7 +134,7 @@ Request body for plan a bulk import: partition an archive or repository into ind
 
 Fan out over the `(key, job_id)` pairs a bulk submit returned and report each item's state, its authoritative routing destination and created item once it completes, and its taxonomy-coded error when it fails — plus the counts a summary line needs and a `done` flag that is true once every item is terminal.
 
-A completed row also names its **realized destination** (BLK-1.3): `outcome` is `version-appended` or `project-created`, with the `project_id`, `project_slug` and `version_id` it landed on, and the summary counts both. That is read back from the catalog rather than echoed from what the submit predicted, so the roll-up states what happened.
+A completed row also names its **realized destination** (BLK-1.3): `outcome` is `version-appended` or `project-created`, with the `project_id`, `project_slug` and `version_id` it landed on, and the summary counts both. That is read back from the API Library rather than echoed from what the submit predicted, so the roll-up states what happened.
 
 This is a convenience roll-up, not a second source of truth: each row is the same payload `GET …/imports/{job_id}` returns. A job id this tenant does not own is reported as state `not-found` rather than failing the whole call, so one stale id cannot blind a client to the rest of its batch.
 
@@ -231,7 +231,7 @@ Request body for fetch a git repository selection as an importable fileset.
 
 **Pre-flight a candidate document (lint and rank, no write)**
 
-Score a candidate document **before** importing it (IXH-2.1). Runs the same detect → parse → normalize → fingerprint → lint pipeline a real import runs, with dry-run semantics, and returns the detected adapter and confidence, the routing decision, canonical entity counts, the revision fingerprint, the full lint report with findings ranked by severity then rule weight, the resolved style guide, and the tenant quality policy verdict (IXH-2.3) with the resolution tier that produced it. Nothing is persisted: no catalog item, project, version, type row, or import job.
+Score a candidate document **before** importing it (IXH-2.1). Runs the same detect → parse → normalize → fingerprint → lint pipeline a real import runs, with dry-run semantics, and returns the detected adapter and confidence, the routing decision, canonical entity counts, the revision fingerprint, the full lint report with findings ranked by severity then rule weight, the resolved style guide, and the tenant quality policy verdict (IXH-2.3) with the resolution tier that produced it. Nothing is persisted: no library item, project, version, type row, or import job.
 
 A document that cannot be imported is **not** an HTTP error — the response is a 200 with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation, so callers key off the code rather than parsing exception strings. Repeated pre-flights of identical bytes are served from a tenant-scoped cache and report ``cache.hit``; the policy verdict is always re-evaluated, so a waiver recorded between two calls is reflected immediately.
 
@@ -266,7 +266,7 @@ Describe **what an import would create** before committing it (IXH-3.1). Extends
 
 The manifest is deterministic and byte-stable for a fixed input, adapter version, and options (`manifest_hash` is the snapshot id), and is cursor-paginated over the entity tree for large inputs — truncation is stated in the payload (`truncated`, `total_*`), never silent. A candidate that cannot be imported is still a 200: `ok` is false, `manifest` is null, and the embedded pre-flight report carries the stable intake-taxonomy error. Nothing is persisted.
 
-When the request names the catalog `project_slug` the commit would use and an existing catalog item lives under it, the response also carries the IXH-3.4 **re-import delta**: `canonical_diff` between the current revision's canonical model and the candidate, grouped/counted by entity family, with breaking-change grades joined where the format's classifier is available, and an explicit no-op verdict (matching fingerprints) when the re-import would create an empty revision. First-time imports have `reimport = null`.
+When the request names the API Library `project_slug` the commit would use and an existing library item lives under it, the response also carries the IXH-3.4 **re-import delta**: `canonical_diff` between the current revision's canonical model and the candidate, grouped/counted by entity family, with breaking-change grades joined where the format's classifier is available, and an explicit no-op verdict (matching fingerprints) when the re-import would create an empty revision. First-time imports have `reimport = null`.
 
 Operation id: `preview_import_manifest_v1_tenants__tenant_slug__import_preview_manifest_post`
 
@@ -299,7 +299,7 @@ Answer **what a new version would change** before the import commits it (IXH-3.7
 
 The response carries the compatibility engine's overall verdict and findings (the same safe / breaking / unknown rules as Versions → Compare), summary counts (added / changed / removed / breaking), a ranked structural change list over `paths`, `webhooks` and `components` (breaking first; each row graded by the findings that cover it, or ungraded), and both documents for a side-by-side view.
 
-**204** when the import is not a new version of an existing Project: nothing matches, the match is a catalog item (see the preview manifest's re-import delta), or the project has no revision yet. Nothing is persisted.
+**204** when the import is not a new version of an existing Project: nothing matches, the match is a library item (see the preview manifest's re-import delta), or the project has no revision yet. Nothing is persisted.
 
 Operation id: `preview_project_delta_v1_tenants__tenant_slug__import_project_delta_post`
 
@@ -551,7 +551,7 @@ Start one import job per selected item of a bulk payload.
 | `keys` | array of string | no | Item keys to import (from the plan). Empty imports every importable item. A key that is not in the plan is reported as a failed item, not an error. |
 | `overrides` | array of `BulkImportItemOverride` | no | Per-item decisions overriding the plan's reconciliation (BLK-1.3), keyed by the plan's stable item key. Absent for an item means 'apply what the plan resolved'. |
 | `plan_fingerprint` | string or null | no | The 'plan_fingerprint' of the plan you reviewed, echoed verbatim (BLK-1.3). When set, the batch re-plans and refuses with TARGET_PLAN_STALE — naming the drift per item and writing nothing — if the payload would now do something other than what you reviewed. Omit it to apply whatever re-planning produces. |
-| `dry_run` | boolean | no | Verify instead of apply: every item is resolved and validated exactly as the apply would resolve and validate it — the response's per-item 'resolution', 'target_project_id' and 'version_id' are the same computation — and nothing is persisted. No project, version or catalog row is written. |
+| `dry_run` | boolean | no | Verify instead of apply: every item is resolved and validated exactly as the apply would resolve and validate it — the response's per-item 'resolution', 'target_project_id' and 'version_id' are the same computation — and nothing is persisted. No project, version or API Library row is written. |
 
 ### `BulkImportStartResponse` {#schema-bulkimportstartresponse}
 
@@ -744,7 +744,7 @@ content-hash cache, so paging does not re-run the pipeline.
 | `archive_root` | string or null | no | Explicit module-relative root document inside an uploaded archive (.zip/.tar.gz); auto-selected when omitted. |
 | `cursor` | string or null | no | Opaque entity-page cursor from a previous response; null for the first page. |
 | `page_size` | integer | no | Maximum entities per page; clamped to 1000. |
-| `project_slug` | string or null | no | The catalog project slug the commit would target (the wizard computes it client-side, exactly as it will at commit time). When set and an existing catalog item lives under it, the response carries the IXH-3.4 re-import delta; omitted or unmatched, `reimport` is null (a first-time import). |
+| `project_slug` | string or null | no | The API Library project slug the commit would target (the wizard computes it client-side, exactly as it will at commit time). When set and an existing API Library item lives under it, the response carries the IXH-3.4 re-import delta; omitted or unmatched, `reimport` is null (a first-time import). |
 
 ### `ImportPreviewManifestResponse` {#schema-importpreviewmanifestresponse}
 
@@ -760,7 +760,7 @@ model to describe, and the pre-flight's ``error`` says why.
 | `ok` | boolean | yes | Mirrors ``preflight.ok``: whether the candidate is importable. |
 | `preflight` | [`ImportPreflightReport`](#schema-importpreflightreport) | yes | The full IXH-2.1 pre-flight report for the same run — detection, routing decision, entity counts, ranked lint, policy verdict, and the intake-taxonomy error when the candidate is not importable. |
 | `manifest` | `ImportPreviewManifest` or null | no | The requested manifest page; null when the candidate is not importable. |
-| `reimport` | `ImportReimportDelta` or null | no | The IXH-3.4 re-import delta against the targeted catalog item's current revision; null for a first-time import (no existing item under the request's `project_slug`), when no slug was sent, for non-catalog routing, or when the current revision's source cannot be reconstructed. |
+| `reimport` | `ImportReimportDelta` or null | no | The IXH-3.4 re-import delta against the targeted library item's current revision; null for a first-time import (no existing item under the request's `project_slug`), when no slug was sent, for non-catalog routing, or when the current revision's source cannot be reconstructed. |
 
 ### `ProjectDeltaRequest` {#schema-projectdeltarequest}
 

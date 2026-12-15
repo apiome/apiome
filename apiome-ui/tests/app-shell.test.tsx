@@ -282,7 +282,7 @@ describe('AppShell — navigation from the model', () => {
   });
 
   it('marks the current page, and only it', async () => {
-    await renderShell({ pathname: '/ade/dashboard/catalog' });
+    await renderShell({ pathname: '/ade/dashboard/api-library' });
 
     const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current'));
     expect(current).toHaveLength(1);
@@ -571,7 +571,7 @@ describe('AppShell — groups folded by default (HIVE-12.1)', () => {
 describe('AdeAppShell — the launcher’s “last opened” stamp (HIVE-12.5)', () => {
   it('records the time whenever a Control Panel page mounts', async () => {
     const before = Date.now();
-    await renderShell({ pathname: '/ade/dashboard/catalog' });
+    await renderShell({ pathname: '/ade/dashboard/api-library' });
 
     const stamp = Number(window.localStorage.getItem(CONTROL_PANEL_VISIT_STORAGE_KEY));
     expect(stamp).toBeGreaterThanOrEqual(before);

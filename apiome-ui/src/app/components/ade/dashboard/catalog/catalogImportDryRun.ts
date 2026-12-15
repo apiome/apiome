@@ -60,7 +60,7 @@ export interface CatalogDryRunPrediction {
 
 /** The words for each destination, matching the wizard's routing card. */
 const DESTINATION_LABELS: Record<CatalogDryRunDestination, string> = {
-  catalog: 'Catalog item (not publishable until converted)',
+  catalog: 'Library item (not publishable until converted)',
   project: 'Project (publishable)',
   types: 'Types (current schema)',
 };

@@ -1,7 +1,7 @@
 """``apiome formats`` — the format support matrix on the command line (FMT-1.5, #5416).
 
 Prints ``GET /v1/formats/matrix``: one row per format this deployment reads or writes, with the
-direction, whether an import mints a publishable Project or a catalog item, the accepted input
+direction, whether an import mints a publishable Project or a library item, the accepted input
 kinds, the declared version coverage, the advisory file extensions, and whether the format's
 toolchain is actually installed here — and its maturity (``stable`` or ``beta``; ``--stable``
 hides the beta formats).

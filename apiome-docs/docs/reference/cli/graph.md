@@ -35,7 +35,7 @@ apiome graph declare [OPTIONS] KIND ENTITY
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
 | `KIND` | text | yes | Entity kind: project, catalog_item, mcp_endpoint, consumer, connector. |
-| `ENTITY` | text | yes | The entity's id, or a project or catalog item's slug. |
+| `ENTITY` | text | yes | The entity's id, or a project or library item's slug. |
 
 **Options**
 
@@ -59,7 +59,7 @@ apiome graph dependencies [OPTIONS] KIND ENTITY
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
 | `KIND` | text | yes | Entity kind: project, catalog_item, mcp_endpoint, consumer, connector. |
-| `ENTITY` | text | yes | The entity's id, or a project or catalog item's slug. |
+| `ENTITY` | text | yes | The entity's id, or a project or library item's slug. |
 
 **Options**
 
@@ -106,7 +106,7 @@ apiome graph impact [OPTIONS]
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--project` | text |  | yes | The project or catalog item (slug or id) that changes. |
+| `--project` | text |  | yes | The project or library item (slug or id) that changes. |
 | `--operation` | text (repeatable) |  |  | An operation that changes, as METHOD /path, e.g. "GET /pets/{id}" (repeatable). |
 | `--schema` | text (repeatable) |  |  | A component schema that changes, by name, e.g. Pet (repeatable). |
 | `--pointer` | text (repeatable) |  |  | A raw JSON pointer that changes (repeatable). |

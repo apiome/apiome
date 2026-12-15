@@ -214,7 +214,7 @@ def _check_type_resolved(api: CanonicalApi) -> Iterable[Finding]:
         return (
             where,
             f"Type {name!r} is neither an XSD built-in nor declared by the grammars (an include "
-            "that was not uploaded, or a typo); the catalog keeps the bare name and the OpenAPI "
+            "that was not uploaded, or a typo); the API Library keeps the bare name and the OpenAPI "
             "schema has nothing to point at.",
         )
 

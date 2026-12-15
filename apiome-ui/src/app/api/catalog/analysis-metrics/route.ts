@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, ...(data as Record<string, unknown>) });
   } catch (error) {
-    console.error('Error recording catalog analysis metric:', error);
+    console.error('Error recording API Library analysis metric:', error);
     const message = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

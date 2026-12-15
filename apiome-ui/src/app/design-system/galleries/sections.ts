@@ -38,7 +38,7 @@ export const HIVE_GALLERY_SECTIONS: readonly GallerySection[] = [
 
 /** The supporting primitive sections, in the order `SupportingGallery` draws them. */
 export const SUPPORTING_GALLERY_SECTIONS: readonly GallerySection[] = [
-  { id: 'catalog-pills', label: 'Catalog pills' },
+  { id: 'catalog-pills', label: 'API Library pills' },
   { id: 'structure', label: 'Labels, steps & disclosure' },
   { id: 'markdown', label: 'Markdown' },
   { id: 'modals-toasts', label: 'Legacy modal & toasts' },

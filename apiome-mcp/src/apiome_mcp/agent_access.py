@@ -5,7 +5,7 @@ An agent calling a tenant's API through a managed MCP toolset presents an **agen
 ``/v1/tenants/{t}/agent-keys``. The key is bound to one toolset and carries an explicit tool
 allowlist. On every MCP request (except the ``initialize`` handshake) :class:`AgentAccessMiddleware`
 
-1. reads the key (``Authorization: Bearer`` over HTTP, or ``params._meta`` like the catalog's
+1. reads the key (``Authorization: Bearer`` over HTTP, or ``params._meta`` like the API Library's
    :func:`~apiome_mcp.mcp_auth.extract_raw_mcp_api_key`);
 2. resolves it — :func:`resolve_agent_key` — and refuses it when it is unknown, revoked, disabled
    or expired. The row is read on every request, so revocation and expiry take effect on the
@@ -20,7 +20,7 @@ allowlist. On every MCP request (except the ``initialize`` handshake) :class:`Ag
    refuses ``tools/call`` on anything outside it with FastMCP's own unknown-tool error, so a tool
    the key may not use is indistinguishable from one that does not exist.
 
-**This is the AGX surface only.** The catalog server (``apiome_mcp.server``) must never mount this
+**This is the AGX surface only.** The API Library server (``apiome_mcp.server``) must never mount this
 middleware: its ``tools/list`` always returns the full registry (MTG-2.1, ``docs/LIST_ALWAYS.md``;
 rules in ``docs/AGX_COORDINATION.md``). The agent runtime (AGX-2.1, #4533) builds its own FastMCP
 app over a compiled toolset and adds :class:`AgentAccessMiddleware` to it.
@@ -497,7 +497,7 @@ def current_agent_access() -> AgentAccess | None:
 class AgentAccessMiddleware(Middleware):
     """Authenticate agent keys and narrow ``tools/list`` / ``tools/call`` to permitted tools.
 
-    For the **AGX agent surface only** — never add it to the catalog server (see the module
+    For the **AGX agent surface only** — never add it to the API Library server (see the module
     docstring and ``docs/AGX_COORDINATION.md``).
     """
 

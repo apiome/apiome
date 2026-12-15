@@ -57,10 +57,10 @@ const CATALOG = {
 
 const PRESETS = {
   presets: [
-    { id: 'catalog_only', label: 'Catalog only', toolsets: ['health', 'catalog'] },
+    { id: 'catalog_only', label: 'API Library only', toolsets: ['health', 'catalog'] },
     {
       id: 'search_catalog',
-      label: 'Search + catalog',
+      label: 'Search + API Library',
       toolsets: ['health', 'catalog', 'search'],
     },
     {
@@ -206,7 +206,7 @@ describe('TenantMcpSettingsPanel', () => {
 
 
     expect(
-      await screen.findByText(/tools\/list returns the full catalog/i),
+      await screen.findByText(/tools\/list returns the full tool list/i),
     ).toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: /Enable health toolset/i })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /Enable catalog toolset/i })).toBeInTheDocument();
@@ -233,7 +233,7 @@ describe('TenantMcpSettingsPanel', () => {
     expect(await screen.findByRole('switch', { name: /Enable search toolset/i })).toBeChecked();
 
     await user.click(screen.getByRole('combobox', { name: /Capability profile/i }));
-    await user.click(await screen.findByRole('option', { name: /^Catalog only$/i }));
+    await user.click(await screen.findByRole('option', { name: /^API Library only$/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Unsaved MCP settings changes/i)).toBeInTheDocument();
@@ -251,7 +251,7 @@ describe('TenantMcpSettingsPanel', () => {
     expect(await screen.findByRole('switch', { name: /Enable health toolset/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: /Capability profile/i }));
-    await user.click(await screen.findByRole('option', { name: /^Catalog only$/i }));
+    await user.click(await screen.findByRole('option', { name: /^API Library only$/i }));
 
     const catalog = await screen.findByRole('switch', { name: /Enable catalog toolset/i });
     await user.click(catalog);

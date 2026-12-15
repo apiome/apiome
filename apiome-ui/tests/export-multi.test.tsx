@@ -293,7 +293,7 @@ describe('Catalog bulk Export…', () => {
   it('runs one batch job over every item to the picked target', async () => {
     const calls = installFetch({ state: 'completed', result: BATCH_RESULT });
     render(<CatalogBulkExportDialog open items={ITEMS} onOpenChange={() => undefined} />);
-    expect(screen.getByRole('heading', { name: 'Export 2 catalog items' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Export 2 library items' })).toBeInTheDocument();
     expect(screen.queryByTestId('multi-export-generate')).toBeNull();
 
     fireEvent.click(await screen.findByLabelText('OpenAPI 3.1'));
@@ -371,7 +371,7 @@ describe('several targets and bulk export with the keyboard alone (X3)', () => {
 
     await tabTo(user, trigger);
     await user.keyboard('{Enter}');
-    const dialog = await screen.findByRole('dialog', { name: 'Export 2 catalog items' });
+    const dialog = await screen.findByRole('dialog', { name: 'Export 2 library items' });
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     await tabTo(user, await screen.findByLabelText('OpenAPI 3.1'));

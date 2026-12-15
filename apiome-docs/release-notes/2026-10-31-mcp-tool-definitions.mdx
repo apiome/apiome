@@ -1,12 +1,12 @@
 ---
 slug: mcp-tool-definitions
 title: Export an API as MCP tool definitions
-description: Turn a cataloged API into an MCP server descriptor that agents can use.
+description: Turn a imported API into an MCP server descriptor that agents can use.
 authors: [apiome]
 ---
 
 The **Export** dialog can now turn an API into **MCP tool definitions**: the fastest path from an API
-in the catalog to an API an agent can call.
+in the API Library to an API an agent can call.
 [MCP tool definitions](/ship/export-a-spec#mcp-tool-definitions).
 
 {/* truncate */}
@@ -18,5 +18,5 @@ in the catalog to an API an agent can call.
   is an object. Turn it off with **output_schema** if your server does not return `structuredContent`.
 - **Large APIs.** **grouping** `per-service` writes one descriptor per service.
 - **Checked and importable.** Every tool is checked against the MCP Tool schema, and the descriptor
-  imports back through **Import to catalog**.
+  imports back through **Import to API Library**.
 - From the CLI: `apiome export mcp <item> --out petstore.mcp.json`.

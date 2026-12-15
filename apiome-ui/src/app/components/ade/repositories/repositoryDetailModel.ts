@@ -344,7 +344,7 @@ export function repositoryDetailKpis(
         : stats30d != null && stats30d.totalImports > 0
           ? `${stats30d.distinctProjects.toLocaleString()} distinct project${stats30d.distinctProjects === 1 ? '' : 's'} in the last 30 days`
           : 'none in the last 30 days',
-      tooltip: 'Catalog imports from this repo’s Files tab in the last 30 days.',
+      tooltip: 'API Library imports from this repo’s Files tab in the last 30 days.',
       pending: scanning,
       unwired: importsUnknown,
     },
@@ -386,7 +386,7 @@ export const NO_RECENT_SCANS = 'No recent scans';
 
 /** What Preview's table says before the first import. */
 export const NO_IMPORTS_YET =
-  'No imports yet. Open the Files tab, select a spec, and complete a catalog import to record activity here.';
+  'No imports yet. Open the Files tab, select a spec, and complete an API Library import to record activity here.';
 
 /** What the Imports tab says before the first import. */
 export const NO_IMPORTS_RECORDED =
@@ -783,7 +783,7 @@ export const IMPORTER_MAPPINGS_STUB_NOTE =
 
 /** Map & import → the Diff placeholder tiles. */
 export const MAP_IMPORT_DIFF_STUB_COPY =
-  'Unified structural diff vs the last catalog version imported from this repository path needs `repository_import` rows joined to blob SHAs. Until that API exists, counts and line items are not shown.';
+  'Unified structural diff vs the last API Library version imported from this repository path needs `repository_import` rows joined to blob SHAs. Until that API exists, counts and line items are not shown.';
 
 // ============================================================================
 // Settings

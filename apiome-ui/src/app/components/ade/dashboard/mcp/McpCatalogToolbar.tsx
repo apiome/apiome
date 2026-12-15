@@ -171,7 +171,7 @@ export function McpCatalogToolbar({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search by name, host, URL, or category…"
-            aria-label="Search the catalog"
+            aria-label="Search the MCP library"
           />
         </div>
 

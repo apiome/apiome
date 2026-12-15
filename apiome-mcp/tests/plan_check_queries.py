@@ -2,7 +2,7 @@
 
 ``apiome-db plan-check`` runs ``EXPLAIN (ANALYZE, BUFFERS)`` on a list of hot statements against
 the scale database (nightly and on database pull requests) and fails on a sequential scan of a
-large table or a blown time budget. The catalog tools build their SQL in Python, so the entries
+large table or a blown time budget. The API Library tools build their SQL in Python, so the entries
 are generated here from the same builders the tools call, and
 ``tests/test_plan_check_queries.py`` fails when the file and the builders disagree.
 

@@ -84,7 +84,7 @@ export function CatalogImportDryRunPanel({
 
       {prediction.routesElsewhere && (
         <Alert variant="warn" data-testid="catalog-import-dry-run-elsewhere">
-          The importer would route this source to {prediction.destinationLabel}, not the catalog.
+          The importer would route this source to {prediction.destinationLabel}, not the API Library.
         </Alert>
       )}
 
@@ -104,7 +104,7 @@ export function CatalogImportDryRunPanel({
             <dd>{prediction.reason}</dd>
           </>
         )}
-        <dt>Catalog item</dt>
+        <dt>Library item</dt>
         <dd data-testid="catalog-import-dry-run-item">
           {identity.name} <span className="mono">({identity.slug})</span>
         </dd>

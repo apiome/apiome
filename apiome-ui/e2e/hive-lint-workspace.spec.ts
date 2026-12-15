@@ -350,7 +350,7 @@ const PAGE_MARKUP = `
     <div class="page-header__row">
       <div class="min-w-0">
         <h1 class="page-title">Lint posture <span class="${BADGE} bg-accent-soft text-accent-fg">Preview</span></h1>
-        <p class="page-desc">Catalog-wide lint findings with ownership, waiver review and remediation trends.</p>
+        <p class="page-desc">Workspace-wide lint findings with ownership, waiver review and remediation trends.</p>
       </div>
       <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-0.5">
         <button type="button" class="${BUTTON_OUTLINE}" aria-label="Reload the workspace">${SHIELD}</button>

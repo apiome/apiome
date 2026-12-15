@@ -36,7 +36,7 @@ jest.mock('@monaco-editor/react', () => ({
   default: (props: { value?: string }) => <textarea readOnly value={props.value ?? ''} />,
 }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { isPrimaryButton } from './helpers/page-gates';
 
 // These suites cover the screen as an Owner; what each role is offered is
@@ -110,7 +110,7 @@ const PARSED_ITEM = { ...RICH_ITEM, parsed: PARSED_GROUPS };
 function mockFetchItem(item: unknown, ok = true) {
   global.fetch = jest.fn().mockResolvedValue({
     ok,
-    json: async () => (ok ? { success: true, item } : { success: false, error: 'Catalog item not found.' }),
+    json: async () => (ok ? { success: true, item } : { success: false, error: 'Library item not found.' }),
   }) as unknown as typeof fetch;
 }
 

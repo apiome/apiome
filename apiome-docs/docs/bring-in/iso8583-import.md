@@ -1,6 +1,6 @@
 ---
 title: "Import ISO 8583 card messages"
-description: "Catalog ISO 8583 message definitions with their MTI, bitmaps and data elements."
+description: "Import ISO 8583 message definitions with their MTI, bitmaps and data elements."
 sidebar_position: 21
 tags: [import, iso8583, cards, payments, atm, pos, finance, lint]
 ---
@@ -18,8 +18,8 @@ authorization, a reversal, a network echo. On the wire a message is a four-digit
 Indicator** (MTI), one or two **bitmaps** that flag which of the 128 numbered **data elements**
 follow, and the elements themselves, each cut by its type and length. The **ISO 8583** importer
 (`iso8583`) reads the documented field-map form of such a message — the MTI plus its data elements
-as JSON — into the [Catalog](./catalog.mdx), decodes the MTI, derives the bitmaps, and records the
-definition so it can be searched, versioned, diffed and linted like any other catalog item.
+as JSON — into the [API Library](./api-library.mdx), decodes the MTI, derives the bitmaps, and records the
+definition so it can be searched, versioned, diffed and linted like any other library item.
 
 ## What you can import
 
@@ -44,12 +44,12 @@ prefix (`..19`) and `...LLL` for a three-digit one (`...999`). Types are the sta
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the document — try
    `apiome-ui/examples/iso8583/01-authorization-0100.json` — or choose **Paste** and paste it.
 3. On **Detect & route**, Apiome reports **Auto-detected: ISO 8583** (`iso8583`) and routes it to
-   the Catalog.
+   the API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `iso8583`; see

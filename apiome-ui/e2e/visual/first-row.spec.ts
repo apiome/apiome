@@ -34,7 +34,7 @@ test('the first-row budget fails the pre-quiet-pass Catalog and passes the HIVE-
     CATALOG_BUDGET,
     width
   );
-  expect(before.status, `pre-quiet-pass Catalog: ${before.detail}`).toBe('over-budget');
+  expect(before.status, `pre-quiet-pass API Library: ${before.detail}`).toBe('over-budget');
   expect(before.passed).toBe(false);
 
   const after = await judgeFixtureFirstRow(
@@ -43,6 +43,6 @@ test('the first-row budget fails the pre-quiet-pass Catalog and passes the HIVE-
     CATALOG_BUDGET,
     width
   );
-  expect(after.status, `HIVE-11.6 Catalog: ${after.detail}`).toBe('within-budget');
+  expect(after.status, `HIVE-11.6 API Library: ${after.detail}`).toBe('within-budget');
   expect(after.passed).toBe(true);
 });

@@ -56,7 +56,7 @@ class XRegistryImportSource(ImportSource, register=True):
     label = "CNCF xRegistry"
     description = (
         "Import a CNCF xRegistry document — CloudEvents schema groups, message definitions and "
-        "endpoints over MQTT, AMQP, Kafka, NATS or HTTP — as one event catalog entry."
+        "endpoints over MQTT, AMQP, Kafka, NATS or HTTP — as one event registry entry."
     )
     icon = "cloud"
     paradigm = ApiParadigm.EVENT

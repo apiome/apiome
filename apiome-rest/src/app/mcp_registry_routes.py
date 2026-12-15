@@ -320,7 +320,7 @@ async def list_registry_servers(
     is an empty list, so the route never confirms whether a tenant exists.
 
     Args:
-        tenant_slug: The tenant whose catalog to list.
+        tenant_slug: The tenant whose MCP library to list.
         cursor: The previous page's ``metadata.nextCursor``.
         limit: Page size, 1–100.
         search: Case-insensitive substring of the server's name or slug.
@@ -379,7 +379,7 @@ async def list_registry_server_versions(
     """List the served versions of one server — a ``ServerList`` holding its current version (AAU-5.3).
 
     Args:
-        tenant_slug: The tenant whose catalog to read.
+        tenant_slug: The tenant whose MCP library to read.
         server_name: The URL-encoded server name (``apiome.<tenant>%2F<endpoint>``).
         authorization: Optional session JWT or MCP API key (``Bearer``).
         x_api_key: Optional workspace or MCP API key.
@@ -418,7 +418,7 @@ async def get_registry_server_version(
     """Return one server version as a registry ``ServerResponse``, with an ``ETag`` (AAU-5.3).
 
     Args:
-        tenant_slug: The tenant whose catalog to read.
+        tenant_slug: The tenant whose MCP library to read.
         server_name: The URL-encoded server name (``apiome.<tenant>%2F<endpoint>``).
         version: ``latest`` or the exact (URL-encoded) version string.
         authorization: Optional session JWT or MCP API key (``Bearer``).

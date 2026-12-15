@@ -14,7 +14,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const APP = path.resolve(__dirname, '..', 'src', 'app');
-const ROUTE = path.join(APP, 'ade', 'dashboard', 'catalog');
+const ROUTE = path.join(APP, 'ade', 'dashboard', 'api-library');
 const COMPONENTS = path.join(APP, 'components', 'ade', 'catalog');
 
 const page = fs.readFileSync(path.join(ROUTE, 'page.tsx'), 'utf8');

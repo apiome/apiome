@@ -64,7 +64,7 @@ class TykImportSource(ProxyRouteImportSource, register=True):
         "Import a Tyk API definition. Classic definitions (api_id + proxy.listen_path) become "
         "inferred operations from each version's white-listed paths and methods, with per-path "
         "rules, auth flags and an accompanying policies file kept as gateway policy — no "
-        "schemas, so the import is a non-publishable catalog item. Tyk OAS definitions are "
+        "schemas, so the import is a non-publishable library item. Tyk OAS definitions are "
         "OpenAPI documents: their paths and schemas import as OpenAPI, and x-tyk-api-gateway "
         "middleware is attached to each operation as inferred gateway policy."
     )

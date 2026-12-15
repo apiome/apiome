@@ -2,7 +2,7 @@
   "$id": "https://apiome.dev/schemas/repository-import-manifest/1.0/schema",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Apiome repository import manifest",
-  "description": "GitOps manifest (``.apiome.yaml``) declaring which repository files import into which catalog projects and versions.",
+  "description": "GitOps manifest (``.apiome.yaml``) declaring which repository files import into which projects and versions.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

@@ -39,7 +39,7 @@ accepts any custom key:
 | --- | --- |
 | `max_tenants` | Tenant workspaces a person may own — checked when they create a workspace |
 | `max_users_per_tenant` | Members of a tenant on this plan — checked when someone is invited, when a suspended member is reinstated, and when a first-time person joins by [single sign-on](../workspace/workspace-sso.mdx#when-the-workspace-is-out-of-seats); pending invitations hold a seat, suspended members do not |
-| `max_projects` | Catalog projects |
+| `max_projects` | API Library projects |
 | `max_versions` | Versions per project |
 | `max_ai_requests` | AI assistant requests; `0` is none and `-1` unlimited |
 | `usage_hourly_retention_days` | The most days the [usage index](../govern/runtime-usage.mdx) keeps hourly counters: Free 7, Paid 30, Sponsor 90. A workspace may [keep less](../govern/runtime-usage.mdx#keep-less), never more |

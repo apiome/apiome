@@ -1,6 +1,6 @@
-"""Catalog items from the command line — live refresh (MFI-31.1, #4398).
+"""Library items from the command line — live refresh (MFI-31.1, #4398).
 
-``apiome catalog refresh show|set|check|off`` manage whether a catalog item is re-checked against
+``apiome catalog refresh show|set|check|off`` manage whether a library item is re-checked against
 its live source (GraphQL introspection or gRPC server reflection), the same calls the item's
 **Live refresh** card makes. ``set`` stores the cadence (``off``, ``manual``, ``hourly``,
 ``daily``, ``weekly``), the adapter, the endpoint and an optional credential; ``check`` runs one
@@ -49,21 +49,21 @@ from apiome_cli.terminal import confirm_action
 
 app = typer.Typer(
     name="catalog",
-    help="Catalog items: keep an item fresh from its live source and watch its drift.",
+    help="Library items: keep an item fresh from its live source and watch its drift.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
 
 refresh_app = typer.Typer(
     name="refresh",
-    help="Re-check a catalog item against its live GraphQL or gRPC endpoint on a cadence.",
+    help="Re-check a library item against its live GraphQL or gRPC endpoint on a cadence.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
 
 policy_app = typer.Typer(
     name="refresh-policy",
-    help="The workspace switch for catalog item refresh.",
+    help="The workspace switch for library item refresh.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -77,7 +77,7 @@ drift_app = typer.Typer(
 
 alerts_app = typer.Typer(
     name="drift-alerts",
-    help="Who hears about catalog drift, and when: the workspace's drift alert settings.",
+    help="Who hears about API Library drift, and when: the workspace's drift alert settings.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -93,31 +93,31 @@ _FORMATS = ("table", "json")
 
 @app.callback(invoke_without_command=True)
 def catalog_group(ctx: typer.Context) -> None:
-    """Catalog command group."""
+    """API Library command group."""
     group_callback_without_subcommand(ctx)
 
 
 @refresh_app.callback(invoke_without_command=True)
 def refresh_group(ctx: typer.Context) -> None:
-    """Catalog item refresh command group."""
+    """Library item refresh command group."""
     group_callback_without_subcommand(ctx)
 
 
 @policy_app.callback(invoke_without_command=True)
 def policy_group(ctx: typer.Context) -> None:
-    """Catalog refresh policy command group."""
+    """API Library refresh policy command group."""
     group_callback_without_subcommand(ctx)
 
 
 @drift_app.callback(invoke_without_command=True)
 def drift_group(ctx: typer.Context) -> None:
-    """Catalog drift command group."""
+    """API Library drift command group."""
     group_callback_without_subcommand(ctx)
 
 
 @alerts_app.callback(invoke_without_command=True)
 def alerts_group(ctx: typer.Context) -> None:
-    """Catalog drift alerts command group."""
+    """API Library drift alerts command group."""
     group_callback_without_subcommand(ctx)
 
 
@@ -155,7 +155,7 @@ def _print_refresh(body: dict, fmt: str) -> None:
 @refresh_app.command("show")
 def show_refresh(
     ctx: typer.Context,
-    item_id: str = typer.Argument(..., help="Catalog item id."),
+    item_id: str = typer.Argument(..., help="Library item id."),
     output_format: str = _format_option(),
 ) -> None:
     """Show an item's refresh setting and last check (GET …/refresh); never its credential."""
@@ -167,7 +167,7 @@ def show_refresh(
 @refresh_app.command("set")
 def set_refresh(
     ctx: typer.Context,
-    item_id: str = typer.Argument(..., help="Catalog item id."),
+    item_id: str = typer.Argument(..., help="Library item id."),
     endpoint: str = typer.Option(
         ..., "--endpoint", help="The live endpoint: an http(s) URL for GraphQL, host:port for gRPC."
     ),
@@ -227,7 +227,7 @@ def set_refresh(
 @refresh_app.command("check")
 def check_refresh(
     ctx: typer.Context,
-    item_id: str = typer.Argument(..., help="Catalog item id."),
+    item_id: str = typer.Argument(..., help="Library item id."),
     output_format: str = _format_option(),
 ) -> None:
     """Run one live check now (POST …/refresh/check) and print the outcome.
@@ -247,7 +247,7 @@ def check_refresh(
 @refresh_app.command("off")
 def remove_refresh(
     ctx: typer.Context,
-    item_id: str = typer.Argument(..., help="Catalog item id."),
+    item_id: str = typer.Argument(..., help="Library item id."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
     """Remove an item's refresh setting and its stored credential (DELETE …/refresh).
@@ -269,25 +269,25 @@ def remove_refresh(
 
 @policy_app.command("show")
 def show_policy(ctx: typer.Context, output_format: str = _format_option()) -> None:
-    """Show whether catalog item refresh is on for the workspace (GET …/refresh-policy)."""
+    """Show whether library item refresh is on for the workspace (GET …/refresh-policy)."""
     fmt = _format(ctx, output_format)
     client, tenant = tenant_scoped_client(ctx)
     body = _expect(client.get_raw(api_paths.catalog_refresh_policy(tenant))).json()
     if fmt == "json":
         emit_json(body)
     else:
-        typer.echo(f"Catalog refresh: {'on' if body.get('enabled') else 'off'}")
+        typer.echo(f"API Library refresh: {'on' if body.get('enabled') else 'off'}")
 
 
 @policy_app.command("set")
 def set_policy(
     ctx: typer.Context,
     enabled: bool = typer.Option(
-        ..., "--enabled/--disabled", help="Turn catalog item refresh on or off for the whole workspace."
+        ..., "--enabled/--disabled", help="Turn library item refresh on or off for the whole workspace."
     ),
     output_format: str = _format_option(),
 ) -> None:
-    """Turn catalog item refresh on or off for the workspace (PUT …/refresh-policy; imports:edit).
+    """Turn library item refresh on or off for the workspace (PUT …/refresh-policy; imports:edit).
 
     Off stops scheduled and manual checks for every item; each item's setting is kept.
     """
@@ -297,7 +297,7 @@ def set_policy(
     if fmt == "json":
         emit_json(body)
     else:
-        typer.echo(f"Catalog refresh: {'on' if body.get('enabled') else 'off'}")
+        typer.echo(f"API Library refresh: {'on' if body.get('enabled') else 'off'}")
 
 
 # ---------------------------------------------------------------------------------------
@@ -318,7 +318,7 @@ _CHANGE_COLUMNS = (("Severity", "severity", None), ("Change", "key", None), ("Wh
 @drift_app.command("list")
 def list_drift(
     ctx: typer.Context,
-    item_id: str = typer.Argument(..., help="Catalog item id."),
+    item_id: str = typer.Argument(..., help="Library item id."),
     changes: bool = typer.Option(False, "--changes", help="Also list the newest event's classified changes."),
     output_format: str = _format_option(),
 ) -> None:
@@ -347,7 +347,7 @@ def list_drift(
 @drift_app.command("dismiss")
 def dismiss_drift(
     ctx: typer.Context,
-    item_id: str = typer.Argument(..., help="Catalog item id."),
+    item_id: str = typer.Argument(..., help="Library item id."),
     event_id: str = typer.Argument(..., help="Drift event id (from `apiome catalog drift list`)."),
     output_format: str = _format_option(),
 ) -> None:

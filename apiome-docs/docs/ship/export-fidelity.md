@@ -5,7 +5,7 @@ sidebar_position: 6
 tags: [export]
 ---
 
-When you export a version or catalog item to another format (OpenAPI 3.1, AsyncAPI 3,
+When you export a version or library item to another format (OpenAPI 3.1, AsyncAPI 3,
 GraphQL SDL, Proto3, Avro, …), apiome predicts **before generation** what will be
 preserved, what will change, and what will be lost — and shows you *why*, per construct,
 with a link to the destination format's official documentation when the limitation is
@@ -145,7 +145,7 @@ it as `advisory` on every preview and export (`show`, `severity`, `requires_ack`
 A Protobuf source can carry [Protovalidate](https://protovalidate.com/) rules (`buf.validate`
 options). On import the standard rules become ordinary validation constraints; the rest are kept as
 written on their field or message
-([the rule table](../bring-in/catalog-format-details.md#protobuf-protovalidate-rules)). What each
+([the rule table](../bring-in/library-item-format-details.md#protobuf-protovalidate-rules)). What each
 target does with them:
 
 | Target | Standard rules with a constraint (`min_len`, `pattern`, ranges, `in`, item counts, `required`) | Rules kept as written (`prefix`, `defined_only`, timestamp and duration bounds, …) | CEL expressions |
@@ -631,9 +631,9 @@ All routes are tenant-scoped and require an in-scope API key (`X-API-Key`).
 
 - [Export a spec](./export-a-spec.md) — downloading the reconstructed document
 - [Export studio](./export-studio.mdx) — the same evidence, step by step in the UI
-- [Export catalog items](./export-catalog-items.mdx) — every target's fidelity tier for typical sources
+- [Export library items](./export-library-items.mdx) — every target's fidelity tier for typical sources
 - [OpenAPI construct matrix](../reference/openapi-construct-matrix.md) — which OpenAPI constructs survive import and export, per version
-- [Push a catalog item back to the gateway](/reference/rest/api-sources) — the same report, before exporting to a gateway's own format
+- [Push a library item back to the gateway](/reference/rest/api-sources) — the same report, before exporting to a gateway's own format
 - [Export from the CLI](./export-from-the-cli.md) — export to any format and gate CI on fidelity
 - [CLI quick-start](../reference/cli-quickstart.md) — CLI setup and command groups
 - [`apiome export`](../reference/cli/export.md) — full `export` flag reference

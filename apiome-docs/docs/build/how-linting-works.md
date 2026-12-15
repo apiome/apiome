@@ -86,7 +86,7 @@ surface says so:
 | Where | What you see |
 | --- | --- |
 | A version's lint report (**Versions** → the grade chip) | *The stored quality score (B · 84) is out of date — this report was recomputed from the current revision.* |
-| A catalog item's **Lint & score** tab | The score captured at import (labelled **Stored report**; **Computed live** when none was captured). When the live score differs, a note under it reads *Converted OpenAPI lint: B · 84/100* |
+| A library item's **Lint & score** tab | The score captured at import (labelled **Stored report**; **Computed live** when none was captured). When the live score differs, a note under it reads *Converted OpenAPI lint: B · 84/100* |
 | `apiome lint` | A `Stored score: 84/100  (grade B) — out of date; showing live recompute above.` line |
 | `GET …/lint` | `capturedScore`, `capturedGrade`, `capturedReportFingerprint` and `scoreIsStale` |
 
@@ -101,7 +101,7 @@ it adds breaking-change findings, so it is never expected to match the stored sc
 | --- | --- |
 | **Designer** | The grade and findings for the version you are editing |
 | **Versions** | A grade chip on every revision; click it for the full report |
-| **Catalog** | The **Lint** score in an item's header, and its **Lint & score** tab ([Catalog](../bring-in/catalog.mdx)) |
+| **API Library** | The **Lint** score in an item's header, and its **Lint & score** tab ([API Library](../bring-in/api-library.mdx)) |
 | **Lint posture** | Every finding across the workspace, to triage, assign and waive ([Lint posture](../govern/lint-posture.mdx)) |
 | CLI | `apiome lint --project <id> --version <label>`, with `--min-grade` to gate CI ([`apiome lint`](/reference/cli/lint)) |
 | REST | `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint` and `GET /v1/lint/rules` ([lint REST reference](/reference/rest/lint)) |

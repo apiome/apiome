@@ -54,7 +54,7 @@ A page tells you whether another follows:
 - **Object responses** carry `has_more` and `next_cursor` (`hasMore` and `nextCursor` on responses
   that use camelCase). `total` is `null` unless you sent `include_total=true`; a `total` of 10,000
   means "10,000 or more".
-- **Array responses** (projects, versions, catalog items, mocks, classes and paths) keep their JSON
+- **Array responses** (projects, versions, library items, mocks, classes and paths) keep their JSON
   array body and report the same two facts in the `X-Has-More` and `X-Next-Cursor` response headers.
 
 To read a whole list, request the first page, then repeat with `cursor` set to the value you were

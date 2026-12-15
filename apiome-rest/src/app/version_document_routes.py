@@ -98,7 +98,7 @@ def get_version_document(
 
     Args:
         tenant_slug: The workspace slug (the workspace is taken from the credentials).
-        project_id: The project (or catalog item) UUID the revision belongs to.
+        project_id: The project (or library item) UUID the revision belongs to.
         version_record_id: The revision UUID (``versions.id``).
         if_none_match: ETag(s) the caller already holds.
         auth_data: The authenticated caller.

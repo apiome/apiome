@@ -7,7 +7,7 @@ tags: [export]
 
 <Route path="/ade/dashboard/export/studio" />
 
-The **Export studio** converts one version — or one catalog item — into another format, and shows
+The **Export studio** converts one version — or one library item — into another format, and shows
 you what the conversion keeps and loses **before** you generate it. Six steps run across the top:
 **Source**, **Target**, **Options**, **Overlays**, **Verify** and **Review & Generate**. **Back** and
 the step's main button at the foot move between them.
@@ -23,23 +23,23 @@ The studio always exports a specific source, so open it from one:
   **“Open in Export Studio”** carries your target and options across.
 - **A project** — on **Versions**, **click “Export studio”** on the project's facts card, or choose
   **Export studio** in the header's **⋯** menu. Both open the studio on the project's head version.
-- **A catalog item** — choose **Export to another format…** in the item's menu on the
-  [Catalog](../bring-in/catalog.mdx), or in the **⋯** menu on the item's page. (The menu's **Export** row
-  and the item page's **“Export”** button open the in-place **Export** dialog.) Exporting a catalog item produces a file; it
+- **A library item** — choose **Export to another format…** in the item's menu on the
+  [API Library](../bring-in/api-library.mdx), or in the **⋯** menu on the item's page. (The menu's **Export** row
+  and the item page's **“Export”** button open the in-place **Export** dialog.) Exporting a library item produces a file; it
   never turns the item into a project.
 
 Opened without a source — from **Export studio** in the rail or the command palette — the
 **Source** step lets you choose one:
 
-1. **Click “Catalog items”** and type in the search box to filter by name, slug, format or
+1. **Click “Library items”** and type in the search box to filter by name, slug, format or
    protocol. **Click an item** to export it.
 2. Or **click “Projects”**, **click a project**, then **click a version** — or **“Latest version”**.
-   Catalog items are not listed here: they stay catalog items until you convert them.
+   Library items are not listed here: they stay library items until you convert them.
 
 The studio then opens on that source at **2. Target**, and the address is a link you can share.
 
 The trail above the title reads *your workspace › Ship › Export studio*. **“Back to Versions”** (or
-**“Back to Catalog”**, when you came from the Catalog) sits beside **“Copy link”** at the top right
+**“Back to API Library”**, when you came from the API Library) sits beside **“Copy link”** at the top right
 and returns you to where you opened the studio.
 
 **“Copy link”** in the header copies a link that reopens the same source, target, options and step.
@@ -48,11 +48,11 @@ notice saying what was ignored.
 
 ## 1. Source
 
-A catalog item whose source file was not kept at import (or was not stored because it contained
+A library item whose source file was not kept at import (or was not stored because it contained
 credentials) cannot be exported. The studio says so and offers **"Re-import"**, which opens
-**Import to catalog**; see [When an item has nothing to export from](./export-a-spec.md#when-an-item-has-nothing-to-export-from).
+**Import to API Library**; see [When an item has nothing to export from](./export-a-spec.md#when-an-item-has-nothing-to-export-from).
 
-The source's name, its version and how many export targets are available. A catalog item also shows
+The source's name, its version and how many export targets are available. A library item also shows
 its format and counts of services, operations, types and channels. **Click “Choose target”.**
 
 <Screenshot id="export-studio-source" alt="Export studio on the Source step: Pet Store API, version 1.2.0, ten export targets" />
@@ -67,7 +67,7 @@ or `per-type`). **API clients & collections** holds the targets that
 export saved requests rather than a contract: Postman, Hoppscotch, Thunder Client and the `.http`
 request file (see [Export to an API client](./export-to-an-api-client.md)).
 
-Each tile names the target, its family and, where the catalog knows it, the format's own colour
+Each tile names the target, its family and, where the API Library knows it, the format's own colour
 on the tile. Under the name, a three-segment **fidelity meter** and the tier say how much of this
 source the target carries:
 
@@ -123,7 +123,7 @@ Most of them carry routes but no request or response schemas, so schemas are rep
 See [Export to an API gateway](./export-to-a-gateway.md) for what each one writes. An API a
 [API source](/reference/rest/api-sources) imported from a gateway has **Push back** on its
 environment page, which opens the studio on that gateway's format — see
-[Push a catalog item back to the gateway](/reference/rest/api-sources).
+[Push a library item back to the gateway](/reference/rest/api-sources).
 
 ## 3. Options
 
@@ -547,10 +547,10 @@ Each event also says whether it came from the studio or the Export dialog. Nothi
 item or version name, no source, no generated file, no option value. The server refuses an event that
 carries anything else. The REST endpoint is `POST /v1/export/{tenant}/studio-metrics`.
 
-## Export several catalog items at once
+## Export several library items at once
 
-The Catalog's bulk bar exports several items to one format in one `.zip`, without the studio — see
-[Export several items at once](./export-catalog-items.mdx#export-several-items-at-once).
+The API Library's bulk bar exports several items to one format in one `.zip`, without the studio — see
+[Export several items at once](./export-library-items.mdx#export-several-items-at-once).
 
 For the whole picture — following jobs, the history, delivery, presets and auto-export, and every
 screen's empty and error states — see [Run exports at scale](./run-exports-at-scale.mdx).
@@ -583,7 +583,7 @@ Each row shows:
 
 | Column | What it says |
 | --- | --- |
-| **Source → target** | The catalog item or project, its version, and the target (several for a multi-target run; **dry run** for a fidelity-only run). |
+| **Source → target** | The library item or project, its version, and the target (several for a multi-target run; **dry run** for a fidelity-only run). |
 | **Outcome** | **Completed**, **Failed** or **Canceled**. |
 | **Preserved** | The share of your API the export kept. A multi-target run shows its weakest target. |
 | **Validation** | **Valid**, **Invalid**, **Skipped** or **Not checked**. |
@@ -618,7 +618,7 @@ and **Owner** all see the same buttons, and the REST API answers them the same w
 | --- | --- | --- | --- |
 | Choose a target, preview and verify a conversion | ✓ | ✓ | ✓ |
 | **“Generate”**, for one target or several | ✓ | ✓ | ✓ |
-| **Export *n*…** from the Catalog's bulk bar | ✓ | ✓ | ✓ |
+| **Export *n*…** from the API Library's bulk bar | ✓ | ✓ | ✓ |
 | See **Recent export jobs** — everyone's, not only yours | ✓ | ✓ | ✓ |
 | Poll, download or cancel a job, including another member's | ✓ | ✓ | ✓ |
 | Test-drive an export on a mock server | ✓ | ✓ | ✓ |
@@ -635,7 +635,7 @@ and apiome-ui read it, so the studio and the API cannot drift apart. See
 Every step works without a mouse. `Tab` and `Shift`+`Tab` move between controls; `↵` presses a
 button (buttons also take `Space`); `Space` ticks a checkbox or picks a radio.
 
-1. **Source** — opened without a source, `Tab` to the **Catalog items** tab and use `←` `→` to
+1. **Source** — opened without a source, `Tab` to the **Library items** tab and use `←` `→` to
    switch to **Projects**. `Tab` to the search box and type, then `Tab` to an item and press `↵`.
    For a project, press `↵` on it, then on a version or **Latest version**; **All projects** goes back.
    With a source, `Tab` to **“Choose target”** and press `↵`.
@@ -653,7 +653,7 @@ button (buttons also take `Space`); `Space` ticks a checkbox or picks a radio.
 Each time the step changes, focus moves to the new step, which is read as *Step N of 5* and its name.
 `↵` on **“Back”** returns to the step before.
 
-In the Catalog's **Export *n*…** dialog, focus starts inside the dialog and `Tab` stays there.
+In the API Library's **Export *n*…** dialog, focus starts inside the dialog and `Tab` stays there.
 `Space` picks the target; `↵` on **“Generate”**, then on **“Download .zip”**. `Esc` or **“Close”**
 closes the dialog and puts focus back on **Export *n*…**.
 
@@ -683,7 +683,7 @@ Every step, the source picker, the target grid and the bulk dialog are checked b
   halting delivery when the export loses too much
 - [Deliver an export](./deliver-an-export.mdx) — send the result to a git repository, a webhook or a
   bucket
-- [Export catalog items](./export-catalog-items.mdx) — the dialog, the studio, bulk export and the
+- [Export library items](./export-library-items.mdx) — the dialog, the studio, bulk export and the
   CLI side by side, with every target's fidelity tier
 - [Understand export fidelity](./export-fidelity.md)
 - [SDK settings](./sdk-settings.mdx)

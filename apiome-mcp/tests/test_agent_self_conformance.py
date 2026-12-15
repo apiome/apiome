@@ -1,7 +1,7 @@
-"""AAU-4.1 self-conformance gate: the catalog's ``mcp-protocol`` profile against ``/agent/mcp`` (#5714).
+"""AAU-4.1 self-conformance gate: the API Library's ``mcp-protocol`` profile against ``/agent/mcp`` (#5714).
 
 For every version in :data:`~apiome_mcp.protocol_versions.SELF_GATE_NEGOTIATION`, the real HTTP app
-(catalog stand-in at ``/mcp``, real agent runtime at ``/agent/mcp``) is discovered by the catalog's own
+(API Library stand-in at ``/mcp``, real agent runtime at ``/agent/mcp``) is discovered by the API Library's own
 MCP client with a transcript recorder attached — exactly the session ``apiome mcp conformance --profile
 mcp-protocol`` evaluates for a registered endpoint — and the report is gated at ``failOn=error``. A
 regression in what the runtime negotiates, or any protocol ``error`` finding, fails the gate; the CI
@@ -102,8 +102,8 @@ def _agent_app() -> FastMCP:
 
 @pytest.fixture(scope="module")
 def base_url() -> Generator[str, None, None]:
-    """Serve a catalog stand-in and the real agent runtime for this module."""
-    with serve_http_app(build_http_app(FastMCP("Catalog stand-in"), _agent_app())) as url:
+    """Serve an API Library stand-in and the real agent runtime for this module."""
+    with serve_http_app(build_http_app(FastMCP("API Library stand-in"), _agent_app())) as url:
         yield url
 
 

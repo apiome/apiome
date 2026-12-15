@@ -166,7 +166,7 @@ class CatalogRefreshOut(BaseModel):
 
 
 class CatalogRefreshPolicy(BaseModel):
-    """The tenant kill switch for catalog item refresh."""
+    """The tenant kill switch for library item refresh."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -244,14 +244,14 @@ def _tenant_id(auth_data: Mapping[str, Any]) -> str:
     """The authenticated tenant id, or a 403."""
     tenant_id = auth_data.get("tenant_id")
     if not tenant_id:
-        raise HTTPException(status_code=403, detail="No tenant context for this catalog item.")
+        raise HTTPException(status_code=403, detail="No tenant context for this library item.")
     return str(tenant_id)
 
 
 def _require_item(tenant_id: str, item_id: str) -> None:
     """404 unless ``item_id`` is a live catalog item in the tenant."""
     if not db.get_catalog_item_by_id(item_id, tenant_id):
-        raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item not found: {item_id}")
 
 
 def _audit(tenant_id: str, action: str, actor_id: Optional[str], detail: Dict[str, Any]) -> None:
@@ -297,7 +297,7 @@ def get_catalog_refresh_policy(
     tenant_slug: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogRefreshPolicy:
-    """Read the tenant kill switch for catalog item refresh (``projects:view``)."""
+    """Read the tenant kill switch for library item refresh (``projects:view``)."""
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     enforce_permission(db, auth_data, Resource.PROJECTS, Action.VIEW, target="catalog:refresh-policy")
@@ -310,7 +310,7 @@ def set_catalog_refresh_policy(
     body: CatalogRefreshPolicy,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CatalogRefreshPolicy:
-    """Turn catalog item refresh on or off for the whole tenant (``imports:edit``).
+    """Turn library item refresh on or off for the whole tenant (``imports:edit``).
 
     Off stops the scheduled sweep and manual checks for every item in the tenant; each item's
     setting is kept and resumes when the switch is turned back on.
@@ -463,14 +463,14 @@ async def check_catalog_item_refresh(
 
     row = await run_in_threadpool(store.get_refresh_for_check, db, item_id)
     if row is None or str(row.get("tenant_id")) != tenant_id:
-        raise HTTPException(status_code=404, detail=f"Catalog item has no refresh setting: {item_id}")
+        raise HTTPException(status_code=404, detail=f"Library item has no refresh setting: {item_id}")
     if row["cadence"] == CADENCE_OFF:
         raise _refusal(RefreshSettingsError(CODE_REFRESH_OFF, "Refresh is off for this item; choose a cadence first."))
     if not settings.catalog_refresh_enabled or not await run_in_threadpool(
         store.get_tenant_refresh_enabled, db, tenant_id
     ):
         raise _refusal(
-            RefreshSettingsError(CODE_REFRESH_DISABLED, "Catalog refresh is switched off for this workspace.")
+            RefreshSettingsError(CODE_REFRESH_DISABLED, "API Library refresh is switched off for this workspace.")
         )
 
     outcome = await run_refresh_check(

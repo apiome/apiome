@@ -33,7 +33,7 @@ not what it carries, so schemas are declared losses.
 
 ## Export it
 
-1. Open the API's catalog item or version and **click “Export”**.
+1. Open the API's library item or version and **click “Export”**.
 2. In the **Export Studio**, pick the gateway's card under **REST & HTTP**.
 3. Read the **fidelity report**: what is preserved, approximated and dropped. Acknowledge a lossy
    conversion to continue.

@@ -38,7 +38,7 @@ const BADGE: CatalogDriftBadgeData = {
   counts: { safe: 1, dangerous: 0, breaking: 1 },
   trigger: 'sweep',
   detectedAt: '2026-10-28T12:00:00Z',
-  link: '/ade/dashboard/catalog/item-1?tab=versions&drift=e-1',
+  link: '/ade/dashboard/api-library/item-1?tab=versions&drift=e-1',
 };
 
 const EVENT: CatalogDriftEvent = {

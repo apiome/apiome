@@ -403,7 +403,7 @@ export function TablesShowcase() {
           does. Its foot pages by cursor — Previous and Next, with no page numbers.
         </p>
         <DataTable
-          caption="Catalog"
+          caption="API Library"
           scrollX
           columns={catalogColumns}
           rows={CATALOG}
@@ -418,7 +418,7 @@ export function TablesShowcase() {
                 hasNext={cursorPage < 2}
                 onPrevious={() => setCursorPage((current) => current - 1)}
                 onNext={() => setCursorPage((current) => current + 1)}
-                label="Catalog pages"
+                label="API Library pages"
               />
             </DataTableFoot>
           }

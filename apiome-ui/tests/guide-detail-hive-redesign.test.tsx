@@ -360,7 +360,7 @@ describe('the page header', () => {
 
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'Rule catalog3',
+      'Rule list3',
       'Custom rules',
       'Policy',
     ]);
@@ -624,7 +624,7 @@ describe('the read-only treatment', () => {
     isAdmin = false;
     await renderPage();
     expect(screen.getByTestId('guide-readonly-rules')).toHaveTextContent(
-      'Only tenant administrators can change style guide rules. You can browse the catalog.'
+      'Only tenant administrators can change style guide rules. You can browse the rule list.'
     );
     expect(screen.getByLabelText('Enable path-kebab-case')).toBeDisabled();
 
@@ -664,7 +664,7 @@ describe('the read-only treatment', () => {
 describe('the docs fixtures', () => {
   const DOCS_RULES = [
     ['operation-operationId', 'openapi', 'operations', 'error', 'Every operation needs an operationId so SDKs get stable method names.', true, 'error'],
-    ['operation-summary', 'openapi', 'operations', 'warning', 'A one-line summary is what the catalog and the reference show first.', true, 'warning'],
+    ['operation-summary', 'openapi', 'operations', 'warning', 'A one-line summary is what the API Library and the reference show first.', true, 'warning'],
     ['operation-tags', 'openapi', 'operations', 'warning', 'Tags group operations in the reference and in generated SDKs.', true, 'warning'],
     ['path-kebab-case', 'openapi', 'naming', 'warning', 'Path segments should be lowercase kebab-case so URLs read consistently.', true, 'error'],
     ['schema-names-pascal-case', 'openapi', 'naming', 'info', 'Component schema names become type names in most generators.', false, 'info'],

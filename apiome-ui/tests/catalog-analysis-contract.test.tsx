@@ -214,7 +214,7 @@ describe('panels over recorded documents', () => {
         active
         sourceAvailable
         onViewSourceLine={jest.fn()}
-        nodeHref={(nodeId) => `/ade/dashboard/catalog/cat-recorded?tab=format&node=${nodeId}`}
+        nodeHref={(nodeId) => `/ade/dashboard/api-library/cat-recorded?tab=format&node=${nodeId}`}
       />,
     );
     await waitFor(() => expect(screen.getByRole('tree')).toBeInTheDocument());

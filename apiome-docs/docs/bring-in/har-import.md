@@ -1,6 +1,6 @@
 ---
 title: "Import a HAR capture"
-description: "Record traffic in devtools or a proxy and catalog the inferred REST API."
+description: "Record traffic in devtools or a proxy and import the inferred REST API."
 sidebar_position: 36
 tags: [import, har, capture, traffic, devtools, inferred]
 ---
@@ -14,9 +14,9 @@ HAR (inferred) is a **beta** format: it works, but its round-trip fidelity is no
 <!-- format-maturity:beta:end -->
 
 A **HAR** (HTTP Archive) file is what your browser's devtools or a debugging proxy saves when it
-records traffic. The **HAR** importer (`har`) reads a capture into the [Catalog](./catalog.mdx) as a
-**REST** API, one catalog item per host the page called. You can then search, version, diff and
-convert it like any other catalog item.
+records traffic. The **HAR** importer (`har`) reads a capture into the [API Library](./api-library.mdx) as a
+**REST** API, one library item per host the page called. You can then search, version, diff and
+convert it like any other library item.
 
 A capture is a list of concrete requests, not a specification, so Apiome **infers** the API from the
 traffic: `GET /v1/users/101` and `GET /v1/users/102` become one operation, `GET /v1/users/{id}`, and
@@ -24,11 +24,11 @@ the request and response bodies become schemas merged across every sample. It us
 as the cURL, `.http`, [Hoppscotch](./hoppscotch-import.md) and
 [Thunder Client](./thunder-client-import.md) imports, and labels everything it builds **inferred**
 (see [Declared, inferred and synthesized](./inference-provenance.mdx)). The format shows as
-**HAR (inferred)** in the catalog.
+**HAR (inferred)** in the API Library.
 
 ## Record a capture
 
-1. Open the app whose API you want to catalog.
+1. Open the app whose API you want to API Library.
 2. Open your browser's devtools and select the **Network** tab. Turn on **Preserve log**, so the
    capture survives page loads.
 3. Use the app: open the screens, create, edit and delete things. Every call you make becomes a
@@ -49,7 +49,7 @@ Import the `.har` file like any other specification: in the [import wizard](./im
 with `apiome import`, or through the REST API (see [Import a specification](./import-a-spec.md)).
 Apiome picks **HAR (inferred)** (`har`).
 
-- **In the app:** in **Import to catalog**, choose the **HAR (inferred)** card (the activity icon),
+- **In the app:** in **Import to API Library**, choose the **HAR (inferred)** card (the activity icon),
   or upload the file on **File Upload** and let Apiome detect it.
 - **From the CLI:** `apiome import har ./session.har`. Add `--dry-run` to preview without saving.
 
@@ -70,11 +70,11 @@ A capture records the whole page load, not just the API. Apiome leaves out, and 
 Headers the browser sets by itself (`User-Agent`, `Accept-Language`, `Referer`, `sec-*`, HTTP/2
 `:authority` …) are not API parameters either, so they are dropped from every request.
 
-## One catalog item per host
+## One library item per host
 
 A page often calls more than one API (its own API, an auth service, a payments provider). Each host
-becomes **its own catalog item**. By default Apiome imports the host with the most API calls, and the
-coverage ledger lists the calls to the other hosts it left out. To catalog another host, import the
+becomes **its own library item**. By default Apiome imports the host with the most API calls, and the
+coverage ledger lists the calls to the other hosts it left out. To API Library another host, import the
 same capture again and name the host in the `har_hosts` option.
 
 ## Tune the import
@@ -84,14 +84,14 @@ These options go in the import's `options` (see the import request in the
 
 | Option | What it does |
 | --- | --- |
-| `har_hosts` | The host or hosts to import, such as `["auth.example.io"]` or `"api.example.com:8443"`. Naming two hosts imports both into one catalog item. A host the capture has no API calls to is refused, and the error lists the hosts it has. |
+| `har_hosts` | The host or hosts to import, such as `["auth.example.io"]` or `"api.example.com:8443"`. Naming two hosts imports both into one library item. A host the capture has no API calls to is refused, and the error lists the hosts it has. |
 | `har_include` | `host/path` patterns to keep even when the filter would leave them out, such as `["api.example.com/v1/config.js"]`. `*` matches any run of characters. |
 | `har_exclude` | `host/path` patterns to always leave out, such as `["*/internal/*"]`. An exclude pattern wins over an include pattern. |
 | `har_keep_noise` | `true` turns the filter off, so assets, analytics calls and preflights are imported too. Non-HTTP entries are still left out. |
 
 ## What each part becomes
 
-| In the capture | In the catalog item |
+| In the capture | In the library item |
 | --- | --- |
 | Requests with the same method and path shape | One **operation**, keyed by its method and path template. Numeric, UUID and hash path segments become **path parameters** (`/v1/users/{id}`) |
 | The URL's scheme, host and port | A **server** (`https://api.example.com`) |
@@ -114,7 +114,7 @@ A capture carries live session cookies, bearer tokens and API keys. Apiome keeps
   header is kept by name only, as cookie auth.
 - **`Authorization` keeps its scheme only.** `Bearer eyJ…` becomes the `bearer` scheme; the token is
   dropped.
-- **Every other value is scrubbed** before it reaches the catalog item: URLs, query and header values,
+- **Every other value is scrubbed** before it reaches the library item: URLs, query and header values,
   and request and response bodies. A header or parameter whose name says it holds a secret
   (`X-Api-Key`, `access_token`, `password` …) is redacted whatever its value looks like.
 - **The stored copy of your upload is scrubbed too.** Apiome keeps the uploaded file so it can be

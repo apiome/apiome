@@ -35,9 +35,9 @@ and handle the live regions, so a screen only has to supply the words.
 - **Gated**: `GatedState` when the page needs something first, such as a workspace or a
   linked account.
 
-## Every read on Catalog, Projects and Versions
+## Every read on API Library, Projects and Versions
 
-RC6 releases Catalog, Projects and Versions, so none of their reads may leave a blank area, a
+RC6 releases API Library, Projects and Versions, so none of their reads may leave a blank area, a
 stale view, or an empty state that is really a failure (RC6-H3,
 #6210).
 
@@ -103,7 +103,7 @@ information on the page without taking a fixed block of space.
 - It has a body, an optional **Learn more** button and **Got it**. **Got it** hides it on this
   device for good (`hive.seen.<id>`). Clearing site data shows it again.
 - Dismissing must never hide information. Set `reopenFrom` to the header link or dialog that
-  still holds the content, such as *How the catalog works*. The copy check below fails when it
+  still holds the content, such as *How the API Library works*. The copy check below fails when it
   is missing.
 - It is tinted `accent` by default; `neutral` and `honey` are also available.
 
@@ -123,7 +123,7 @@ A page header holds the actions for the whole page, and only a few of them
 
 - Move a page's extra actions into `overflow` rows. An unavailable row uses `disabledReason`
   rather than disappearing.
-- Only `Button`s count. Read-outs in the cluster, such as the score orbs on a catalog item, do not.
+- Only `Button`s count. Read-outs in the cluster, such as the score orbs on a library item, do not.
 
 A control that cannot be used says why:
 
@@ -199,8 +199,8 @@ own feature components). The notes record what HIVE-10.4 changed there.
 | --- | :-: | :-: | :-: | :-: | --- |
 | `/ade/dashboard/api-keys` | ✓ | ✓ | ✓ | ✓ |  |
 | `/ade/dashboard/audit` | ✓ | ✓ | ✓¹ | — | Load failure shown in a danger `Alert`, now voiced. Empty description shortened. |
-| `/ade/dashboard/catalog/[id]` | ✓ | ✓ | ✓ | — | Missing item: "Catalog item unavailable" + Back to Catalog / Try again. |
-| `/ade/dashboard/catalog` | ✓ | ✓ | ✓ | ✓ |  |
+| `/ade/dashboard/api-library/[id]` | ✓ | ✓ | ✓ | — | Missing item: "Library item unavailable" + Back to API Library / Try again. |
+| `/ade/dashboard/api-library` | ✓ | ✓ | ✓ | ✓ |  |
 | `/ade/dashboard/export/studio` | ✓ | ✓ | ✓ | — |  |
 | `/ade/dashboard/help` | n/a | n/a | n/a | ✓ | Static guide index; no fetch to fail. |
 | `/ade/dashboard/linked-accounts` | ✓ | ✓ | ✓¹ | — | Danger `Alert` voiced; PAT error copy no longer "No linked account found". |
@@ -229,7 +229,7 @@ own feature components). The notes record what HIVE-10.4 changed there.
 | `/ade/dashboard/repositories/webhook-ip-allowlist` | ✓ | ✓ | ✓ | ✓ |  |
 | `/ade/dashboard/roles` | ✓ | ✓ | ✓¹ | — | Danger `Alert` voiced; both empty descriptions shortened. |
 | `/ade/dashboard/sdk-settings` | — | ✓ | ✓¹ | — | Danger `Alert` voiced. Title is a noun ("SDK settings"). |
-| `/ade/dashboard/style-guides/[guideId]` | ✓ | ✓ | ✓¹ | — | Catalog errors in danger `Alert`, voiced. Rule-filter empty shortened. |
+| `/ade/dashboard/style-guides/[guideId]` | ✓ | ✓ | ✓¹ | — | Rule list errors in danger `Alert`, voiced. Rule-filter empty shortened. |
 | `/ade/dashboard/style-guides` | ✓ | ✓ | ✓ | — | Empty description shortened. |
 | `/ade/dashboard/tenants` | ✓ | ✓ | ✓ | ✓ | "Not a member" empty description shortened. |
 | `/ade/dashboard/versions` | ✓ | ✓ | ✓ | ✓ | First-version empty description shortened. |

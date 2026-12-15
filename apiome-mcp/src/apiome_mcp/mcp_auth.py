@@ -1,6 +1,6 @@
 """MCP API key extraction and validation (#2999).
 
-Every catalog request needs a key (:mod:`apiome_mcp.catalog_key_gate`). Credentials may
+Every API Library request needs a key (:mod:`apiome_mcp.catalog_key_gate`). Credentials may
 arrive on streamable HTTP via ``Authorization: Bearer <secret>``, in a request's JSON-RPC
 ``params._meta``:
 
@@ -312,7 +312,7 @@ async def validate_mcp_api_key(
     bcrypt(SHA-256(secret)) runs **in a worker thread** so a slow hash never stalls the event loop.
 
     Args:
-        pool: The catalog pool.
+        pool: The API Library pool.
         raw_secret: The presented key.
         tool_name: The tool of a ``tools/call``; its policy row is read in the same statement and
             returned as :attr:`McpAuthContext.call_policy`.
@@ -364,7 +364,7 @@ _CURRENT_AUTH: ContextVar[McpAuthContext | None] = ContextVar("apiome_mcp_catalo
 
 
 def current_mcp_auth() -> McpAuthContext | None:
-    """Return the caller the catalog key gate verified for this request, if any."""
+    """Return the caller the API Library key gate verified for this request, if any."""
     return _CURRENT_AUTH.get()
 
 
@@ -427,7 +427,7 @@ async def resolve_optional_mcp_auth(
 
     Args:
         ctx: The request's FastMCP context.
-        pool: The catalog pool.
+        pool: The API Library pool.
         headers: HTTP headers (``Authorization`` only).
         tool_name: The tool of a ``tools/call``; its policy row is read with the key
             (:attr:`McpAuthContext.call_policy`).

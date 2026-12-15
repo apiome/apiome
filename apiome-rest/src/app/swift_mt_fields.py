@@ -146,11 +146,11 @@ class CodeWord:
 
 @dataclass(frozen=True)
 class FieldReading:
-    """What the catalogue made of one field's content.
+    """What the list made of one field's content.
 
     Attributes:
         format: The shape the content was read as (``currency_amount``, ``party_bic``…), or
-            ``lines`` when the catalogue has no shape for the field.
+            ``lines`` when the list has no shape for the field.
         components: Named scalar components, in reading order (``currency`` → ``EUR``).
         lines: Free lines (name and address, narrative lines without a code word).
         numbered_lines: Option-F numbered lines.

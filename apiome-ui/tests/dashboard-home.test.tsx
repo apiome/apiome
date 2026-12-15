@@ -415,7 +415,7 @@ describe('Home — what fills the half that used to be empty', () => {
       expect(header.queryByRole('link', { name: /New project/ })).not.toBeInTheDocument();
       const panel = screen.getByRole('group', { name: 'Quick actions' });
       expect(within(panel).queryByRole('link', { name: /Import a spec/ })).not.toBeInTheDocument();
-      expect(within(panel).getByRole('link', { name: /Browse the catalog/ })).toBeInTheDocument();
+      expect(within(panel).getByRole('link', { name: /Browse the API Library/ })).toBeInTheDocument();
     } finally {
       mockViewer = false;
     }
@@ -467,7 +467,7 @@ describe('Home — what fills the half that used to be empty', () => {
     const panel = screen.getByRole('group', { name: 'Quick actions' });
     const links = within(panel).getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', '/ade/dashboard/catalog');
+    expect(links[0]).toHaveAttribute('href', '/ade/dashboard/api-library');
     // The header's own two actions are workspace-scoped as well.
     expect(screen.queryByRole('link', { name: /New project/ })).not.toBeInTheDocument();
   });

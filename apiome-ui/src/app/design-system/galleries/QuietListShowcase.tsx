@@ -59,7 +59,7 @@ export function QuietListShowcase() {
         facts={CATALOG_FACTS}
         stats={
           <StatGrid columns={3}>
-            <Stat label="Cataloged items" icon={<Library />} value={3} footnote="2 active · 1 disabled" />
+            <Stat label="Library items" icon={<Library />} value={3} footnote="2 active · 1 disabled" />
             <Stat label="Avg API quality" icon={<Gauge />} value="B · 83" footnote="across 3 items" />
             <Stat label="Converted" icon={<FolderOpen />} value={1} footnote="to OpenAPI" />
           </StatGrid>
@@ -82,7 +82,7 @@ export function QuietListShowcase() {
         reopenFrom="The Show again button below this specimen"
         onLearnMore={() => undefined}
       >
-        <strong>Catalog items are non-publishable.</strong> They are cataloged, versioned, diffed
+        <strong>Library items are non-publishable.</strong> They are imported, versioned, diffed
         and linted like projects; convert one to OpenAPI to publish it.
       </DismissibleCallout>
       <div>

@@ -239,14 +239,14 @@ def drift_link(item_id: str, event_id: str) -> str:
     """The app link to an event: the item's Versions tab, opened on the event's changes."""
     from urllib.parse import quote, urlencode
 
-    return f"/ade/dashboard/catalog/{quote(str(item_id), safe='')}?{urlencode({'tab': 'versions', 'drift': event_id})}"
+    return f"/ade/dashboard/api-library/{quote(str(item_id), safe='')}?{urlencode({'tab': 'versions', 'drift': event_id})}"
 
 
 def drift_summary(item_name: str, severity: str, counts: Mapping[str, int]) -> str:
     """One sentence for an inbox row or a chat message, e.g. ``Orders API drifted: 2 breaking changes.``"""
     count = int(counts.get(severity, 0))
     noun = "change" if count == 1 else "changes"
-    return f"{item_name or 'A catalog item'} drifted: {count} {severity} {noun}."
+    return f"{item_name or 'A library item'} drifted: {count} {severity} {noun}."
 
 
 def _top_findings(changes: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:

@@ -25,7 +25,7 @@ router = APIRouter(prefix="/v1/compatibility", tags=["compatibility"])
 
 
 class CompatibilityRuleOut(BaseModel):
-    """One rule in the catalogue."""
+    """One rule in the list."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -66,7 +66,7 @@ class CompatibilityRuleOut(BaseModel):
 
 
 class CompatibilityRuleCatalogueOut(BaseModel):
-    """The rule catalogue, optionally narrowed to one format."""
+    """The rule list, optionally narrowed to one format."""
 
     model_config = ConfigDict(populate_by_name=True)
 

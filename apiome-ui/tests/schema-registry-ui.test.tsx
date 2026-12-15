@@ -246,7 +246,7 @@ describe('the Schema registry page', () => {
     const row = screen.getByTestId('registry-subject-row-payments-value');
     expect(within(row).getByRole('link', { name: 'payments-value' })).toHaveAttribute(
       'href',
-      `/ade/dashboard/catalog/${OTHER}?tab=subjects`,
+      `/ade/dashboard/api-library/${OTHER}?tab=subjects`,
     );
     expect(screen.getByTestId('registry-subject-row-orders-value')).toHaveTextContent('BACKWARD (workspace default)');
   });
@@ -302,7 +302,7 @@ describe('the Registry chip', () => {
     render(<RegistryBadge itemId={ITEM} subjects={['orders-key', 'orders-value']} />);
     const chip = screen.getByTestId('catalog-registry-badge');
     expect(chip).toHaveTextContent('Registry');
-    expect(chip).toHaveAttribute('href', `/ade/dashboard/catalog/${ITEM}?tab=subjects`);
+    expect(chip).toHaveAttribute('href', `/ade/dashboard/api-library/${ITEM}?tab=subjects`);
     expect(chip).toHaveAttribute('title', 'Schema registry subjects: orders-key, orders-value');
   });
 });

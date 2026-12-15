@@ -235,7 +235,7 @@ apiome versions publish [OPTIONS] VERSION
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | `--project` | text |  | yes | Project UUID or slug. |
-| `--visibility`, `-v` | text | `public` |  | Publish visibility: 'public' (catalog) or 'private' (tenant-protected). |
+| `--visibility`, `-v` | text | `public` |  | Publish visibility: 'public' (API Library) or 'private' (tenant-protected). |
 
 ## apiome versions show {#versions-show}
 

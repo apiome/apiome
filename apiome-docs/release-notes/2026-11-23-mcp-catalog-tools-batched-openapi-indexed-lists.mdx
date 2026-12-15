@@ -1,13 +1,13 @@
 ---
 slug: mcp-catalog-tools-batched-openapi-indexed-lists
-title: "MCP catalog tools: faster specs, lists and search"
+title: "MCP library tools: faster specs, lists and search"
 description: "Specs load in a fixed number of statements; lists and search read from indexes."
 authors: [apiome]
 ---
 
-**Performance.** The MCP catalog's spec tools now read a spec in a fixed number of statements and
+**Performance.** The MCP library's spec tools now read a spec in a fixed number of statements and
 keep the built document in memory. Its list and search tools read one page from an index instead
-of sorting the whole public catalog for every page.
+of sorting the whole public API Library for every page.
 
 {/* truncate */}
 
@@ -21,7 +21,7 @@ of sorting the whole public catalog for every page.
   much is kept.
 - **Lists read one page.** `spec.list`, `spec.list_my_specs` and `project.list` keep their order,
   most recently changed first, and now read it from an index. Page 500 costs the same as page 1.
-- **Tag counts are cached.** `spec.list_tags` counts the catalog's tags once and serves every page
+- **Tag counts are cached.** `spec.list_tags` counts the API Library's tags once and serves every page
   from memory for 45 seconds (`APIOME_MCP_SPEC_TAG_HISTOGRAM_CACHE_SECONDS`).
 - **Search joins less.** `spec.search` ranks the matches first and reads project names and tags
   for the returned page only.
@@ -38,5 +38,5 @@ statements and 141 ms to 10 statements and 30 ms, then nothing on the next call.
 
 **Upgrading.** Migration `V428` fills a column for every published revision and rebuilds the
 vector index. Saving a project's settings now rewrites that project's published revisions. See
-[What the MCP catalog tools read and cache](/admin/operating-apiome#what-the-mcp-catalog-tools-read-and-cache)
+[What the MCP library tools read and cache](/admin/operating-apiome#what-the-mcp-library-tools-read-and-cache)
 for the settings, the measurements and what to do on a large database.

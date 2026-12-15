@@ -137,7 +137,7 @@ def get_format_capability_registry(
         "**Always resolves**: a reviewed format returns its reviewed entry, any other registered "
         "adapter returns one derived from the adapter itself, and a key no adapter is registered "
         "under returns an ``unknown_format`` entry that claims nothing about the format. That "
-        "last case is deliberate — a catalog item can name an adapter that was later retired, "
+        "last case is deliberate — a library item can name an adapter that was later retired, "
         "and a 404 there would leave the UI with exactly the \"no details\" dead end this "
         "registry exists to remove. A key that could never have been registered (wrong "
         "character class, or over 64 characters) is a 422 rather than an echo."

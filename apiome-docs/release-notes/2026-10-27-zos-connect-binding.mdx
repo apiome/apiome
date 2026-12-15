@@ -5,7 +5,7 @@ description: A z/OS Connect descriptor now links to its COBOL copybooks and its 
 authors: [apiome]
 ---
 
-The copybook ↔ REST binding a z/OS Connect descriptor declares is now kept in the catalog.
+The copybook ↔ REST binding a z/OS Connect descriptor declares is now kept in the API Library.
 (Removed since: [Mainframe record-layout formats removed](/release-notes/mainframe-formats-removed).).
 
 {/* truncate */}
@@ -15,6 +15,6 @@ The copybook ↔ REST binding a z/OS Connect descriptor declares is now kept in 
   descriptor.
 - **Every 01-level record counts.** A copybook that declares several 01-level records, such as a
   request and its response, binds all of them.
-- **A binding panel.** The descriptor's catalog item lists each operation with its COBOL
+- **A binding panel.** The descriptor's library item lists each operation with its COBOL
   structures, the copybook items that declare them, and the OpenAPI that defines it, marking
   which are linked.

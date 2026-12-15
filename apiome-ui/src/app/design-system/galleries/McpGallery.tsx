@@ -286,7 +286,7 @@ const DOC_COVERAGE_SAMPLE: McpCapabilityItem[] = [
     item_type: 'tool',
     name: 'search',
     title: 'Search',
-    description: 'Full-text search over the catalog.',
+    description: 'Full-text search over the MCP library.',
     uri: null,
     uri_template: null,
     input_schema: {
@@ -317,8 +317,8 @@ const DOC_COVERAGE_SAMPLE: McpCapabilityItem[] = [
   {
     item_type: 'resource',
     name: 'catalog_index',
-    title: 'Catalog index',
-    description: 'The full catalog index resource.',
+    title: 'MCP library index',
+    description: 'The full MCP library index resource.',
     uri: 'catalog://index',
     uri_template: null,
     input_schema: null,
@@ -1398,7 +1398,7 @@ export function McpGallery({ headingLevel = 2 }: McpGalleryProps) {
           <p className="mt-1 text-sm text-fg-muted">
             Peer percentile &amp; category ranking on the Insight tab&apos;s <em>Reliability &amp;
             trust</em> section: from <code>insight/percentile</code> it ranks the server against the
-            other live servers in its catalog <strong>category</strong> on <strong>grade</strong>,{' '}
+            other live servers in its MCP library <strong>category</strong> on <strong>grade</strong>,{' '}
             <strong>safety</strong>, <strong>documentation</strong>, and <strong>latency</strong>,
             rendering a <strong>&ldquo;top N%&rdquo; badge</strong> toned by standing plus its
             &ldquo;rank K of N&rdquo; basis — a peer baseline, not an absolute grade. A single-member
@@ -1421,7 +1421,7 @@ export function McpGallery({ headingLevel = 2 }: McpGalleryProps) {
             CatalogAnalyticsDashboard (V2-MCP-32.1)
           </GalleryHeading>
           <p className="mt-1 text-sm text-fg-muted">
-            The tenant-wide catalog roll-up over <code>insight/catalog</code>: a headline stat row,
+            The tenant-wide MCP library roll-up over <code>insight/catalog</code>: a headline stat row,
             three <code>Donut</code> mixes (<strong>category</strong>, <strong>transport</strong>,{' '}
             <strong>grade</strong>), three <code>BarSeries</code> distributions (
             <strong>protocol version</strong>, <strong>tool count</strong>,{' '}
@@ -1431,11 +1431,11 @@ export function McpGallery({ headingLevel = 2 }: McpGalleryProps) {
           </p>
         </div>
         <div className="text-xs font-medium uppercase tracking-wider text-fg-subtle">
-          Populated catalog
+          Populated MCP library
         </div>
         <CatalogAnalyticsDashboard data={CATALOG_POPULATED_SAMPLE} loading={false} error={null} />
         <div className="text-xs font-medium uppercase tracking-wider text-fg-subtle">
-          Empty catalog
+          Empty MCP library
         </div>
         <CatalogAnalyticsDashboard data={CATALOG_EMPTY_SAMPLE} loading={false} error={null} />
       </section>
@@ -1468,7 +1468,7 @@ export function McpGallery({ headingLevel = 2 }: McpGalleryProps) {
       <section className="rounded-lg bg-surface p-6 shadow-sm">
         <GalleryHeading className="text-lg font-semibold text-fg">JsonViewer</GalleryHeading>
         <p className="mb-4 mt-1 text-sm text-fg-muted">
-          The read-only, monaco-backed code block for capability schemas &amp; catalog models —
+          The read-only, monaco-backed code block for capability schemas &amp; MCP library models —
           theme-aware, foldable, with one-click copy. Format-neutral via a <code>language</code> prop
           (defaults to JSON). Lives in <code>ui/code</code> (MFI-28.7).
         </p>
@@ -1718,12 +1718,12 @@ export function McpGallery({ headingLevel = 2 }: McpGalleryProps) {
           variant="compact"
           icon={<Server aria-hidden />}
           title="No endpoints yet"
-          description="Import an MCP server to populate your catalog."
+          description="Import an MCP server to populate your MCP library."
         />
-        <LoadingState message="Loading catalog…" minHeightClassName="min-h-[160px]" />
+        <LoadingState message="Loading MCP library…" minHeightClassName="min-h-[160px]" />
         <ErrorState
           variant="compact"
-          description="Could not reach the catalog service."
+          description="Could not reach the MCP library service."
           onRetry={() => undefined}
         />
       </section>

@@ -245,7 +245,7 @@ async def build_spec_part_response(
     """Return ``derive(document)`` for ``spec_id``, reading only the rows ``part`` needs.
 
     Args:
-        pool: The catalog pool.
+        pool: The API Library pool.
         spec_id: The revision id.
         part: ``"operations"`` or ``"components"`` — which rows ``derive`` depends on (see
             :func:`~apiome_mcp.spec_openapi_loaders.load_openapi_inputs`).

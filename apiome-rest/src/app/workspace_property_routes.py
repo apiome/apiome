@@ -45,7 +45,7 @@ router = APIRouter(prefix="/v1/workspace", tags=["workspace"])
 _QUERY_DESCRIPTION = (
     "The property name to search for, matched case-insensitively anywhere in the name. Shorter "
     f"than {store.MIN_QUERY_LENGTH} characters answers with no hits rather than with most of the "
-    "catalog; '%' and '_' match themselves rather than acting as wildcards."
+    "API Library; '%' and '_' match themselves rather than acting as wildcards."
 )
 
 _LIMIT_DESCRIPTION = (

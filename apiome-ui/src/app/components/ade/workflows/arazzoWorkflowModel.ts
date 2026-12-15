@@ -446,5 +446,5 @@ export function operationOwnerHref(operation: ArazzoStepOperation): string {
   const id = encodeURIComponent(operation.projectId);
   return operation.projectPublishable
     ? `/ade/dashboard/versions?projectId=${id}`
-    : `/ade/dashboard/catalog/${id}`;
+    : `/ade/dashboard/api-library/${id}`;
 }

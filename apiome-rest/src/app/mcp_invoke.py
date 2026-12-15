@@ -83,7 +83,7 @@ class InvocationMethod:
 
     Attributes:
         method: The JSON-RPC method name (e.g. ``"tools/call"``).
-        item_type: The catalog capability kind this method invokes (mirrors
+        item_type: The MCP library capability kind this method invokes (mirrors
             :data:`app.mcp_client.normalize.ITEM_TYPE_TOOL` …), so a caller holding
             a stored item type can resolve the right method via :data:`INVOCATION_METHODS`.
         content_key: The result key under which the returned payload lives — the

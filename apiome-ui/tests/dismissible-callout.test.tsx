@@ -23,8 +23,8 @@ import { DismissibleCallout } from '@/app/components/ui/DismissibleCallout';
  */
 function renderCallout(props: Partial<React.ComponentProps<typeof DismissibleCallout>> = {}) {
   return render(
-    <DismissibleCallout id="catalog-explainer" reopenFrom="How the catalog works" {...props}>
-      Catalog items are non-publishable.
+    <DismissibleCallout id="catalog-explainer" reopenFrom="How the API Library works" {...props}>
+      Library items are non-publishable.
     </DismissibleCallout>
   );
 }
@@ -38,9 +38,9 @@ describe('DismissibleCallout', () => {
   it('shows on a first visit as a note in the accent tint', () => {
     renderCallout();
     const note = screen.getByRole('note');
-    expect(note).toHaveTextContent('Catalog items are non-publishable.');
+    expect(note).toHaveTextContent('Library items are non-publishable.');
     expect(note).toHaveClass('bg-accent-soft');
-    expect(note).toHaveAttribute('data-reopen-from', 'How the catalog works');
+    expect(note).toHaveAttribute('data-reopen-from', 'How the API Library works');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

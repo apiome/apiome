@@ -100,7 +100,7 @@ test.describe('the Hive feedback set', () => {
     await expect(section.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
     await expect(section.getByRole('heading', { name: 'Pick a workspace first' })).toBeVisible();
     await expect(
-      section.getByRole('heading', { name: 'Catalog analytics unavailable' })
+      section.getByRole('heading', { name: 'API Library analytics unavailable' })
     ).toBeVisible();
     await expect(section.locator('.hive-skeleton').first()).toBeVisible();
   });

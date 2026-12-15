@@ -170,7 +170,7 @@ def test_parse_kinds_dedupes_and_keeps_registry_order() -> None:
 
 
 def test_entity_href_fills_and_escapes() -> None:
-    assert entity_href(kind("spec"), "a b", None) == "/ade/dashboard/catalog/a%20b"
+    assert entity_href(kind("spec"), "a b", None) == "/ade/dashboard/api-library/a%20b"
     assert entity_href(kind("team"), "id-1", "payments") == "/ade/dashboard/teams/payments"
     assert entity_href(kind("api"), "p-1", "x") == "/ade/dashboard/versions?projectId=p-1"
 
@@ -370,7 +370,7 @@ def test_the_list_returns_one_envelope_for_every_kind(authed) -> None:
     assert by_kind["connector"]["slug"] is None
     assert by_kind["team"]["graphNode"] is None and by_kind["team"]["owner"] is None
     assert by_kind["spec"]["graphNode"]["kind"] == "catalog_item"
-    assert by_kind["spec"]["href"].startswith("/ade/dashboard/catalog/")
+    assert by_kind["spec"]["href"].startswith("/ade/dashboard/api-library/")
     owned = [item for item in body["items"] if item["owner"]]
     assert owned and owned[0]["owner"]["team"]["slug"] == "payments"
 

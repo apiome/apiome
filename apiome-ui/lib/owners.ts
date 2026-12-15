@@ -41,7 +41,7 @@ export type OwnerEntityKind = (typeof OWNER_ENTITY_KINDS)[number];
 /** What each kind is called on a team page. */
 export const OWNER_ENTITY_KIND_LABELS: Readonly<Record<OwnerEntityKind, string>> = {
   project: 'Projects',
-  catalog_item: 'Catalog items',
+  catalog_item: 'Library items',
   mcp_endpoint: 'MCP servers',
   consumer: 'Consumers',
   connector: 'API sources',
@@ -219,19 +219,19 @@ export function ownedEntityHref(entity: Pick<OwnedEntity, 'kind' | 'id'>): strin
     case 'project':
       return `/ade/dashboard/versions?projectId=${id}`;
     case 'catalog_item':
-      return `/ade/dashboard/catalog/${id}`;
+      return `/ade/dashboard/api-library/${id}`;
     case 'mcp_endpoint':
       return `/ade/dashboard/mcp/${id}`;
     case 'connector':
       return `/ade/dashboard/api-sources/${id}`;
     case 'agent':
-      return `/ade/dashboard/catalog/agents/${id}`;
+      return `/ade/dashboard/api-library/agents/${id}`;
     case 'model':
-      return `/ade/dashboard/catalog/models/${id}`;
+      return `/ade/dashboard/api-library/models/${id}`;
     case 'gateway_config':
       return `/ade/dashboard/api-sources/environments/${id}`;
     case 'component':
-      return `/ade/dashboard/catalog/components/${id}`;
+      return `/ade/dashboard/api-library/components/${id}`;
     case 'pacticipant':
       // The page is addressed by handle; an id address resolves to it (PFX-6.4).
       return `/ade/dashboard/pacts/pacticipants/${id}`;

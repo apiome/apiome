@@ -138,13 +138,13 @@ class LintRule:
         category: The rule's group — ``documentation`` / ``naming`` / ``structure`` /
             ``compatibility`` — used for grouping and per-rule penalty capping.
         severity: ``"error"`` | ``"warning"`` | ``"info"``; drives the score penalty.
-        description: One-line human description of what the rule checks (for docs / catalogs).
+        description: One-line human description of what the rule checks (for docs / rule lists).
         check: Pure generator yielding ``(path, message)`` for each defect found.
         owasp_ids: OWASP API Security Top 10 category ids (``API1`` … ``API10``,
             :mod:`app.owasp_api`) the rule speaks to (ASP-1.3, #5921). Declared by the
             ``security`` pack's rules so the security axis can publish one sub-score per
             category and ``GET /v1/lint/rules`` can publish ``owasp`` per rule; validated
-            against the catalog when the rule registry is built. Empty for every other rule.
+            against the API Library when the rule registry is built. Empty for every other rule.
         fix: Optional deterministic fix (GVM-3.1, #5869): given the document, one of this
             rule's findings and the caller's options, it yields the RFC 6902 operations that
             repair the finding. ``None`` (the default) means the rule is not fixable. See
@@ -153,7 +153,7 @@ class LintRule:
             ``fill-in`` / ``rename``. Required with ``fix``; ``None`` without one.
         wire_visible: Whether applying the fix changes what clients see on the wire or in
             generated code (a renamed schema is; a re-spelled keyword is not).
-        fix_summary: One line saying what the fix does, published by the rule catalogue.
+        fix_summary: One line saying what the fix does, published by the rule list.
         fix_scope: What the fix may touch: ``finding`` (the default — the finding's pointer
             and its descendants) or ``document``. The engine refuses operations outside it.
         fix_default: Whether the fix is applied without an explicit opt-in. A fix with

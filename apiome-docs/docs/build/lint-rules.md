@@ -25,7 +25,7 @@ the fix is wire-visible, what it may touch and whether it is applied by default 
 A rule that was renamed lists its earlier ids under **Aliases**: they keep matching the rule, so
 a style guide or waiver written against the old id goes on working.
 
-Fetch this catalog programmatically with `GET /v1/lint/rules` (see
+Fetch this list programmatically with `GET /v1/lint/rules` (see
 [Lint and check quality](./lint-and-quality.md)).
 
 

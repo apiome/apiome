@@ -1,9 +1,9 @@
 """Teams and entity ownership from the command line — CDG-2.4 (#5963).
 
 ``apiome teams list|show|create|members|assign`` manage the tenant's teams — the durable "who" that
-owns catalog entities and receives their findings — with the same calls the Teams pages make
+owns API Library entities and receives their findings — with the same calls the Teams pages make
 (``teams`` RBAC resource). ``members --set`` **replaces** the whole membership; ``assign`` makes a
-team the confirmed owner of a project, catalog item, MCP endpoint, consumer or connector.
+team the confirmed owner of a project, library item, MCP endpoint, consumer or connector.
 
 A refusal prints REST's message on stderr and exits with the HTTP-derived code (4xx → 2, 5xx → 1),
 so ``assign`` to an unknown team fails a pipeline. ``--format json`` (or the global ``--json``)
@@ -35,7 +35,7 @@ from apiome_cli.output import emit_json, emit_list_table, json_mode_from_context
 
 app = typer.Typer(
     name="teams",
-    help="Teams: who owns catalog entities and is notified about their findings.",
+    help="Teams: who owns API Library entities and is notified about their findings.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )

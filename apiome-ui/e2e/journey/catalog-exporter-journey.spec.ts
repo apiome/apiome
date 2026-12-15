@@ -85,7 +85,7 @@ async function login(page: Page): Promise<void> {
  */
 async function gotoItem(page: Page): Promise<void> {
   expect(itemId, 'the import step must have found the item').not.toBeNull();
-  await page.goto(`/ade/dashboard/catalog/${itemId}`);
+  await page.goto(`/ade/dashboard/api-library/${itemId}`);
   await expect(page.getByTestId('catalog-detail-export')).toBeVisible({ timeout: 60_000 });
 }
 
@@ -112,7 +112,7 @@ test.describe('X2 — Catalog Exporter journey', () => {
     for (const title of TITLES) {
       await importIntoCatalog(page, ramlTitled(title));
     }
-    await page.goto('/ade/dashboard/catalog');
+    await page.goto('/ade/dashboard/api-library');
     await page.getByTestId('catalog-search').fill(TITLES[0]);
     await page.getByText(TITLES[0], { exact: true }).first().click();
     await page.waitForURL(/\/ade\/dashboard\/catalog\/[^/?]+/, { timeout: 60_000 });
@@ -175,7 +175,7 @@ test.describe('X2 — Catalog Exporter journey', () => {
 
   test('exports three ticked items in one batch from the bulk bar', async ({ page }) => {
     await login(page);
-    await page.goto('/ade/dashboard/catalog');
+    await page.goto('/ade/dashboard/api-library');
     await page.getByTestId('catalog-search').fill(RUN);
     for (const title of TITLES) {
       await page.getByRole('checkbox', { name: `Select ${title}` }).check({ timeout: 60_000 });

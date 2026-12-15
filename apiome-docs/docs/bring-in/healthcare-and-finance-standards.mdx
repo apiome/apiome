@@ -1,6 +1,6 @@
 ---
 title: Healthcare and finance standards
-description: Catalog FHIR, HL7 v2, ISO 20022, FIX, EDI and ISO 8583 interfaces.
+description: Import FHIR, HL7 v2, ISO 20022, FIX, EDI and ISO 8583 interfaces.
 sidebar_position: 38.6
 tags: [import, fhir, hl7, hl7v2, iso20022, swift, sepa, fix, fix-orchestra, edi, x12, edifact, peppol, ubl, iso8583, healthcare, finance]
 ---
@@ -8,7 +8,7 @@ tags: [import, fhir, hl7, hl7v2, iso20022, swift, sepa, fix, fix-orchestra, edi,
 Hospitals, banks, exchanges and supply chains run on their own industry standards, not on OpenAPI.
 A lab result travels as an HL7 v2 message, a payment as an ISO 20022 document, a trade as a FIX
 message and a purchase order as an EDI interchange. Apiome imports each of them into the
-[Catalog](./catalog.mdx) with its own importer, so these interfaces can be searched, versioned,
+[API Library](./api-library.mdx) with its own importer, so these interfaces can be searched, versioned,
 diffed and linted next to your REST APIs.
 
 Use this page to find the right importer. Each one has its own page with the details.
@@ -39,16 +39,16 @@ Use this page to find the right importer. Each one has its own page with the det
 
 ## How it works
 
-1. **Import the file.** **Go to Bring in → Catalog**, **click "Import to catalog"**, and upload or
+1. **Import the file.** **Go to Bring in → API Library**, **click "Import to API Library"**, and upload or
    paste the message, definition or interchange on **File Upload**. **Auto-detect** tells the
    look-alikes apart: an X12 interchange from an EDIFACT one, a FIX Orchestra repository from a FIX
    message log, an ISO 20022 definition from a plain XSD. Files that belong together, such as a
    message definition and the schemas it imports, go in one archive (`.zip`, `.tar.gz`).
-2. **It lands in the Catalog.** The message or definition becomes a schema of types. A message is
+2. **It lands in the API Library.** The message or definition becomes a schema of types. A message is
    kept as you sent it, and its structure is inferred from what it carries; a definition, profile or
    repository is read as declared. For X12 and EDIFACT, the whole interchange is also kept as a
    native analysis on the item's **Format details** tab
-   ([Read a catalog item's format details](./catalog-format-details.md)).
+   ([Read a library item's format details](./library-item-format-details.md)).
 3. **Lint it.** Each format adds its own rules on the item's **Lint & score** tab: FHIR profile and
    CapabilityStatement hygiene, the HL7 v2 `MSH` header, the X12 and EDIFACT envelopes a trading
    partner's translator checks, ISO 8583's MTI and data elements. See [FHIR](./fhir-import.md#lint),
@@ -74,7 +74,7 @@ Use this page to find the right importer. Each one has its own page with the det
   Orchestra repository with the FIX message items of the same message type
   ([Link it to FIX messages](./fix-orchestra-import.md#link-it-to-fix-messages)).
 - **Export.** FHIR, HL7 v2, ISO 20022, ISO 8583, FIX and EDI X12 are export targets too, from
-  **Export** on a catalog item; [Supported formats](./supported-formats.md) lists what each reads and
+  **Export** on a library item; [Supported formats](./supported-formats.md) lists what each reads and
   writes. Any item's types can also become an
   [HL7 v2 segment guide](../ship/export-a-spec.md#hl7-v2-segment-guide-from-any-source) for an interface
   partner.
@@ -83,4 +83,4 @@ Use this page to find the right importer. Each one has its own page with the det
 
 - [Supported formats](./supported-formats.md): every format and the versions each importer reads.
 - [How importing works](./how-importing-works.mdx): every import source and import history.
-- [Find APIs across formats](./find-apis-across-formats.md): search the catalog across all of them.
+- [Find APIs across formats](./find-apis-across-formats.md): search the API Library across all of them.

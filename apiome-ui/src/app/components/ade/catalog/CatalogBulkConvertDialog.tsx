@@ -205,7 +205,7 @@ export function CatalogBulkConvertDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            Convert {items.length} {items.length === 1 ? 'catalog item' : 'catalog items'} to
+            Convert {items.length} {items.length === 1 ? 'library item' : 'library items'} to
             OpenAPI
           </DialogTitle>
           <DialogDescription>

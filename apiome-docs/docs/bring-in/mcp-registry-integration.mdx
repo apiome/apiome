@@ -9,7 +9,7 @@ tags: [mcp, registry]
 
 The [official MCP Registry](https://registry.modelcontextprotocol.io) lists public MCP servers, each
 described by a `server.json` entry. Apiome reads it as an upstream source: it imports the servers you
-choose into your catalog, keeps them in sync with the registry, and can search the registry next to
+choose into your API Library, keeps them in sync with the registry, and can search the registry next to
 your own servers. Apiome reads Azure API Center, a Kong MCP registry or another Apiome workspace the
 same way, because they all serve the same MCP Registry API (`v0.1`).
 
@@ -21,7 +21,7 @@ same way, because they all serve the same MCP Registry API (`v0.1`).
   one by one, and they stay up to date as the registry changes.
 - **You want to grade public servers before you use them.** Imported servers are discovered, linted
   and graded like a server you added by hand, so you can compare them first.
-- **You want to see what exists before you build.** Search your catalog and the registry together,
+- **You want to see what exists before you build.** Search your API Library and the registry together,
   and see which registry servers you already have.
 
 ## Where you use it
@@ -31,8 +31,8 @@ same way, because they all serve the same MCP Registry API (`v0.1`).
 | **MCP servers → Add MCP server → From a registry** | Import a registry's servers, optionally only those matching a search | [Import from a registry](./mcp-servers.mdx#import-from-a-registry) |
 | A server's page (`/ade/dashboard/mcp/<id>`) | See it came from a registry: **Added via**, **Sources** and **Registry metadata** | [Servers from a registry](./mcp-servers.mdx#servers-from-a-registry) |
 | **Bring in → API Sources** (`mcp-registry` kind) | Change the sync cadence, sync now, read each sync's **Runs** and **Items** | [API sources → MCP registry](/reference/rest/api-sources) |
-| **Browse**, the public portal (`/mcp/search`) | Tick **Include MCP Registry** to list registry servers after the catalog's | [Search MCP servers](../ship/browse-published-specs.md#search-mcp-servers) |
-| **REST API** (`GET /v1/mcp/{tenant}/search?include_registry=true`) | The same federated search from a script | [Search your catalog and the registry together](./mcp-servers.mdx#search-your-catalog-and-the-registry-together) |
+| **Browse**, the public portal (`/mcp/search`) | Tick **Include MCP Registry** to list registry servers after the API Library's | [Search MCP servers](../ship/browse-published-specs.md#search-mcp-servers) |
+| **REST API** (`GET /v1/mcp/{tenant}/search?include_registry=true`) | The same federated search from a script | [Search your API Library and the registry together](./mcp-servers.mdx#search-your-api-library-and-the-registry-together) |
 | Server settings | Point sync and search at another registry, change the hourly default | [Operating Apiome](../admin/operating-apiome.mdx#mcp-registry-sync) |
 
 ## At a glance
@@ -44,7 +44,7 @@ same way, because they all serve the same MCP Registry API (`v0.1`).
 | Know how names like `io.github.acme/weather` keep servers unique | [Server names](./mcp-servers.mdx#server-names) |
 | Know what happens when the registry deprecates or deletes a server | [Registry status](./mcp-servers.mdx#registry-status) |
 | Know exactly how Apiome pages through a registry | [How Apiome reads a registry](./mcp-servers.mdx#how-apiome-reads-a-registry) |
-| Serve your own catalog as a registry, for a host or gateway | [MCP registry endpoint](../ship/mcp-registry.mdx) |
+| Serve your own API Library as a registry, for a host or gateway | [MCP registry endpoint](../ship/mcp-registry.mdx) |
 
 ## How the pieces fit
 
@@ -54,7 +54,7 @@ same way, because they all serve the same MCP Registry API (`v0.1`).
 - **An API source per import.** **From a registry** registers an `mcp-registry` API source. It re-syncs
   **hourly**, imports again only the entries that changed, and records every sync on its **Runs** tab.
 - **Only reachable remotes become servers.** An entry with a `streamable-http` or `sse` remote becomes
-  a private, unpublished server in your catalog. An entry that only ships packages, or whose remote
+  a private, unpublished server in your API Library. An entry that only ships packages, or whose remote
   resolves to a private address, is listed with the reason instead.
 - **The registry name is the identity.** A server's reverse-DNS name is never added twice, and its
   slug follows the whole name, so `io.github.acme/weather` and `com.example/weather` never collide.

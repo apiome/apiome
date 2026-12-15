@@ -45,7 +45,7 @@ apiome contract check [OPTIONS] [FILE]...
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project slug or id to check against. |
-| `--catalog` | text |  |  | Catalog item slug or id to check against, instead of --project. |
+| `--catalog` | text |  |  | Library item slug or id to check against, instead of --project. |
 | `--version` | text |  |  | Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required with --project / --catalog. |
 | `--spec` | text |  |  | Check against this OpenAPI / Swagger file (or folder, or .zip / .tar.gz) instead of an imported version. Normalized in memory on the server; nothing is stored. |
 | `--from` | text |  |  | How to read the files: json, har, http, curl, message, graphql, grpc. Detected per file when left out. `message` reads event messages, checked against the version's AsyncAPI document; `graphql` reads GraphQL calls, checked against its GraphQL schema; `grpc` reads gRPC calls, checked against its protobuf descriptors. |
@@ -282,9 +282,9 @@ apiome contract suite [OPTIONS]
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--project` | text |  | yes | Project slug or UUID (or Catalog item slug/UUID with --kind catalog). |
+| `--project` | text |  | yes | Project slug or UUID (or Library item slug/UUID with --kind catalog). |
 | `--version` | text |  | yes | Version label, revision UUID, or 'latest'. |
-| `--kind` | text | `project` |  | Which surface the artifact lives on: project (default) or catalog. |
+| `--kind` | text | `project` |  | Which surface the artifact lives on: project (default) or catalog (the API Library). |
 | `--seed` | integer range | `0` |  | Seed for generated values. The same version and seed give the same suite. |
 | `--examples` / `--no-examples` | flag | `--examples` |  | Compile the examples declared in the source document (on by default). |
 | `--generated` / `--no-generated` | flag | `--generated` |  | Compile schema-valid generated bodies (on by default). |
@@ -364,7 +364,7 @@ apiome contract trace [OPTIONS] FILE
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project whose version stores the workflow. |
-| `--catalog` | text |  |  | Catalog item that stores the workflow, instead of --project. |
+| `--catalog` | text |  |  | Library item that stores the workflow, instead of --project. |
 | `--version` | text |  |  | Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required unless --arazzo. |
 | `--arazzo` | text |  |  | Read the workflow from this Arazzo file (or folder, or archive) instead of a stored version. Needs --spec. Nothing is stored. |
 | `--workflow` | text |  |  | The workflowId the trace ran. Required for a HAR; a trace document names its own. |

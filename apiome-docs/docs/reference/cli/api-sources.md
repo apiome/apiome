@@ -1,6 +1,6 @@
 ---
 title: "apiome api-sources"
-description: "API sources: sync gateway APIs into the catalog and compare what they serve."
+description: "API sources: sync gateway APIs into the API Library and compare what they serve."
 sidebar_position: 2
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,7 +12,7 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome api-sources {#api-sources}
 
-API sources: sync gateway APIs into the catalog and compare what they serve.
+API sources: sync gateway APIs into the API Library and compare what they serve.
 
 ```text
 apiome api-sources [OPTIONS] COMMAND [ARGS]...
@@ -46,7 +46,7 @@ apiome api-sources add [OPTIONS]
 
 ## apiome api-sources items {#api-sources-items}
 
-List an API source's inventory and the catalog item each imported API became.
+List an API source's inventory and the library item each imported API became.
 
 ```text
 apiome api-sources items [OPTIONS] CONNECTOR_ID
@@ -85,7 +85,7 @@ apiome api-sources list [OPTIONS]
 
 Delete an API source (DELETE …/api-sources/{id}).
 
-Scheduled syncs stop and the stored credential is destroyed; the catalog items it imported stay. Asks first unless ``--yes`` is passed (required when not interactive).
+Scheduled syncs stop and the stored credential is destroyed; the library items it imported stay. Asks first unless ``--yes`` is passed (required when not interactive).
 
 ```text
 apiome api-sources remove [OPTIONS] CONNECTOR_ID

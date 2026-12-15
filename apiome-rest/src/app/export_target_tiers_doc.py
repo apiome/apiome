@@ -64,7 +64,7 @@ __all__ = [
 ]
 
 #: Path of the guide page that carries the table, relative to the monorepo root.
-EXPORT_TARGET_TIERS_PAGE = f"{DOCS_SITE_PAGES_ROOT}/ship/export-catalog-items.mdx"
+EXPORT_TARGET_TIERS_PAGE = f"{DOCS_SITE_PAGES_ROOT}/ship/export-library-items.mdx"
 
 #: The one command that rewrites the table. Quoted in the page and in the drift test's message.
 REGENERATE_COMMAND = "cd apiome-rest && uv run python scripts/generate_export_target_tiers_doc.py"

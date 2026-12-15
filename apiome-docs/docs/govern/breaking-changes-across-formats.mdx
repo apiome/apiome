@@ -12,7 +12,7 @@ so Apiome grades those changes the way each format's own tools do. It reads them
 **compatibility mode** (`BACKWARD`, `FORWARD`, `FULL` or `NONE`), and reads Protobuf under a Buf
 **category**.
 
-The rules themselves, the mode settings and the full rule catalogue are on
+The rules themselves, the mode settings and the full rule list are on
 [Compatibility modes](./compatibility-modes.md). This page shows how the parts fit together.
 
 ## When to use it
@@ -64,12 +64,12 @@ apiome diff ./orders.avsc --against orders-events@latest --mode full --transitiv
 
 | Where | What you see | Details |
 | --- | --- | --- |
-| **What changed** on a catalog item's **Versions** tab, and the change list when a file is re-imported | Each change's grade, with the mode or category in brackets in **Why** | [Catalog refresh](../bring-in/catalog-refresh.mdx#see-what-changed) |
+| **What changed** on a library item's **Versions** tab, and the change list when a file is re-imported | Each change's grade, with the mode or category in brackets in **Why** | [API Library refresh](../bring-in/library-item-refresh.mdx#see-what-changed) |
 | The classified diff and `apiome diff` | Every change with its `ruleId`, `grade` and `rationale` | [`POST /v1/diff/{tenant}/classified`](../reference/rest/classified-diff.md), [`apiome diff`](../reference/cli/diff.md) |
 | The compatibility check and `apiome compat --mode` | A verdict for two versions of a project | [`POST …/compatibility`](../reference/rest/compatibility.md), [`apiome compat`](../reference/cli/compat.md) |
 | CI | The diff gate uses the project's mode unless the workflow sets `mode` | [CI diff gate](../reference/ci/ci-diff-gate.md), [diff-action](../reference/ci/diff-action.md) |
 | Publishing | The breaking-publish guardrail grades the new version by the project's mode | [Stop a breaking publish](../ship/contract-testing-and-ci-gates.mdx#stop-a-breaking-publish-without-a-major-version) |
-| The rule catalogue | Every rule id, with its grade under each mode or category | [`GET /v1/compatibility/rules`](./compatibility-modes.md#rule-catalogue) |
+| The rule list | Every rule id, with its grade under each mode or category | [`GET /v1/compatibility/rules`](./compatibility-modes.md#rule-list) |
 
 Every response says what it evaluated in `evaluatedUnder`, including the mode, category and
 ruleset, and whether each one came from the request or from the policy. When a format has no
@@ -94,13 +94,13 @@ grades it **Dangerous**, and Buf grades it breaking. Every listed difference is 
 - **One setting, every surface.** The diff, the compatibility check, the CLI, the CI gate and the
   publish guardrail all read the same policy. A change graded breaking in CI is also graded
   breaking at publish.
-- **Every change names its rule.** Each change carries a `ruleId`, and the rule catalogue lists
+- **Every change names its rule.** Each change carries a `ruleId`, and the rule list lists
   every one with its grade under each mode, so a CI failure can be looked up in one step.
 - **The schema registry is separate.** A registry subject's compatibility level checks Avro
   schemas when they are registered. See [The schema registry](../bring-in/avro-import.md#the-schema-registry).
 
 ## Related
 
-- [Compatibility modes](./compatibility-modes.md): the rules, settings and rule catalogue
+- [Compatibility modes](./compatibility-modes.md): the rules, settings and rule list
 - [Contract testing and CI gates](../ship/contract-testing-and-ci-gates.mdx): gate a pull request and a publish
 - [Reviews](./reviews.mdx): require approval for breaking changes

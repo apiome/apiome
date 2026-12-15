@@ -28,9 +28,9 @@ export async function fetchEntitySummary(team?: string | null): Promise<CatalogE
   const query = team ? `?${new URLSearchParams({ team }).toString()}` : '';
   const body = await readJson<CatalogEntitySummary>(
     await fetch(`/api/catalog/entities/summary${query}`, { cache: 'no-store' }),
-    'Could not load the catalog kinds',
+    'Could not load the API Library kinds',
   );
-  if (!Array.isArray(body.kinds)) throw new Error('Could not load the catalog kinds');
+  if (!Array.isArray(body.kinds)) throw new Error('Could not load the API Library kinds');
   return body;
 }
 
@@ -59,7 +59,7 @@ export async function fetchEntityPage(request: EntityPageRequest): Promise<Catal
   params.set('limit', String(request.limit ?? 50));
   const body = await readJson<CatalogEntityPage>(
     await fetch(`/api/catalog/entities?${params.toString()}`, { cache: 'no-store' }),
-    'Could not load the catalog',
+    'Could not load the API Library',
   );
   return { items: Array.isArray(body.items) ? body.items : [], pagination: body.pagination ?? { nextCursor: null } };
 }

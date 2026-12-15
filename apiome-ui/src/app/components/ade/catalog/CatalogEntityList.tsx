@@ -84,7 +84,7 @@ export function CatalogEntityList({ kind, team, kinds, action }: CatalogEntityLi
         setState((current) => ({
           ...current,
           loading: false,
-          error: caught instanceof Error ? caught.message : 'Could not load the catalog',
+          error: caught instanceof Error ? caught.message : 'Could not load the API Library',
         }));
       }
     },
@@ -117,7 +117,7 @@ export function CatalogEntityList({ kind, team, kinds, action }: CatalogEntityLi
           variant="compact"
           surface={false}
           tone="danger"
-          title="The catalog could not be read"
+          title="The API Library could not be read"
           description={error}
           action={
             <Button variant="soft" onClick={() => void load(null)}>
@@ -127,7 +127,7 @@ export function CatalogEntityList({ kind, team, kinds, action }: CatalogEntityLi
           }
         />
       ) : loading && items.length === 0 ? (
-        <LoadingState message="Reading the catalog…" minHeightClassName="min-h-[8rem]" />
+        <LoadingState message="Reading the API Library…" minHeightClassName="min-h-[8rem]" />
       ) : items.length === 0 ? (
         <EmptyState
           variant="compact"

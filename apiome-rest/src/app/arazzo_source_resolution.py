@@ -94,9 +94,9 @@ class ResolvedSource:
         name: The source's ``name``.
         url: The declared ``url``.
         tier: :data:`TIER_FILESET`, :data:`TIER_CATALOG` or :data:`TIER_REMOTE`.
-        path: The fileset member (fileset tier) or repository path (catalog tier), if any.
-        project_id: The catalog project that holds the spec (catalog tier).
-        version_id: The catalog version that holds the spec (catalog tier), when known.
+        path: The fileset member (fileset tier) or repository path (API Library tier), if any.
+        project_id: The API Library project that holds the spec (API Library tier).
+        version_id: The API Library version that holds the spec (API Library tier), when known.
         digest: SHA-256 of the fetched document (remote tier).
     """
 
@@ -484,5 +484,5 @@ def _detail(reason: Any) -> str:
     if reason == REASON_UNPARSEABLE_MEMBER:
         return "the fileset member it names is not valid JSON or YAML"
     if reason == REASON_RELATIVE_WITHOUT_FILESET:
-        return "a relative source needs the file next to the workflow (upload a zip) or in the catalog"
-    return "no fileset member or catalog spec has that path"
+        return "a relative source needs the file next to the workflow (upload a zip) or in the API Library"
+    return "no fileset member or API Library spec has that path"

@@ -37,7 +37,7 @@ jest.mock('@monaco-editor/react', () => ({
   default: (props: { value?: string }) => <textarea readOnly value={props.value ?? ''} />,
 }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { resetFormatCapabilitiesCache } from '@/app/components/ade/dashboard/catalog/useFormatCapabilities';
 import { liveMarkup } from './helpers/a11y-fixture-dump';
 import { ITEM_ID, OPERATION_RESPONSE, OP_GET_CART, WORKFLOWS_RESPONSE } from './helpers/arazzo-workflows-fixture';

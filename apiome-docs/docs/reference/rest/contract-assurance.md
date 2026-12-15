@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contract-assurance` · 28 operations
 
@@ -59,7 +59,7 @@ Request body for execute a contract suite against a verification target.
 
 Compile a published version into an executable contract suite (ECA-1.1): one case per declared example, per schema-valid generated body, and per required negative case, with the operation, the source, and the expected outcome on every one of them.
 
-**Addressing** is the schema-reference grammar without a type segment — ``project/{project_slug}/{version}`` for a Project revision or ``catalog/{item}/{version}`` for a Catalog revision — so a suite is compiled from the same coordinate a payload is validated against.
+**Addressing** is the schema-reference grammar without a type segment — ``project/{project_slug}/{version}`` for a Project revision or ``catalog/{item}/{version}`` for an API Library revision — so a suite is compiled from the same coordinate a payload is validated against.
 
 **Compilation is deterministic.** The same version and the same options produce a byte-identical manifest and therefore the same ``digest``, which is what lets a CI gate assert that a deployment was verified against a specific contract.
 

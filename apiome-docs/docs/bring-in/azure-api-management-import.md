@@ -60,7 +60,7 @@ Import the file or archive like any other specification: in the
 [import wizard](./import-wizard.mdx), with `apiome import`, or through the REST API (see
 [Import a specification](./import-a-spec.md)). Apiome recognises an APIM policy, ARM template or
 exported definition and picks the **Azure API Management** importer (`azure-apim`). The API lands
-in the [Catalog](./catalog.mdx). To make it a Project, [convert it to OpenAPI](./convert-to-openapi.md).
+in the [API Library](./api-library.mdx). To make it a Project, [convert it to OpenAPI](./convert-to-openapi.md).
 
 An OpenAPI document with no sign of APIM (no `Ocp-Apim-Subscription-Key` scheme and no
 `azure-api.net` server) is imported as plain OpenAPI, as before.

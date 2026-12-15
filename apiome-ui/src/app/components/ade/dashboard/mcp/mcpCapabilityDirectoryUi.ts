@@ -218,7 +218,7 @@ export const MCP_CAPABILITY_DIRECTORY_TITLE = 'Capability directory';
 
 /** The one line under it — DESIGN.md §5.3 asks for fourteen words or fewer. */
 export const MCP_CAPABILITY_DIRECTORY_DESCRIPTION =
-  'Every tool, resource, and prompt across your catalog — a “what can be done” index.';
+  'Every tool, resource, and prompt across your MCP library — a “what can be done” index.';
 
 /** Shown while a page of the directory is in flight. */
 export const MCP_CAPABILITY_DIRECTORY_LOADING = 'Loading capabilities…';

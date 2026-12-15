@@ -200,7 +200,7 @@ export function EmittedLintLens({
               {' '}with <code className="font-mono">{report.pack}</code>
             </>
           ) : null}
-          — not the source&apos;s catalog lint.
+          — not the source&apos;s API Library lint.
           {sourceReport && (
             <>
               {' '}

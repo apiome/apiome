@@ -82,7 +82,7 @@ export default function ProjectFactsCard({
           {lastPublishedAt ? ` · ${lastPublishedAt}` : ''}
         </dd>
         <dt>Publishable</dt>
-        <dd>{publishable ? 'Yes (not a catalog item)' : 'No — catalog item'}</dd>
+        <dd>{publishable ? 'Yes (not a library item)' : 'No — library item'}</dd>
         {contracts ? (
           <>
             <dt>Contracts</dt>

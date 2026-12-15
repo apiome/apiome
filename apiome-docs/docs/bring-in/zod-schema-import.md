@@ -1,6 +1,6 @@
 ---
 title: "Import Zod schemas"
-description: "Catalog the schemas a Zod module exports, with their validation constraints."
+description: "Import the schemas a Zod module exports, with their validation constraints."
 sidebar_position: 8.6
 tags: [import, zod, typescript, schema]
 ---
@@ -16,7 +16,7 @@ Zod schemas is a **beta** format: it works, but its round-trip fidelity is not t
 Zod is where many TypeScript projects keep their runtime schema. A Zod schema carries the
 validation rules an API description needs — lengths, patterns, formats, numeric bounds — which a
 plain TypeScript type does not. Apiome imports a module's exported Zod schemas, with those rules,
-as **schema types** in the catalog.
+as **schema types** in the API Library.
 
 ## What you can import
 
@@ -25,7 +25,7 @@ as **schema types** in the catalog.
 | One module that does `import { z } from 'zod'` and exports schemas | One file, or paste the source |
 | Modules that import schemas from one another, with a root module | One archive with all the modules; the root is the module whose exports you want |
 
-Only the root module's **exported** schemas become part of the catalog item. A schema another
+Only the root module's **exported** schemas become part of the library item. A schema another
 module exports appears only when an exported schema refers to it.
 
 Apiome reads the Zod 3 API (`zod` 3.x, or `zod/v3`). A module written against the Zod 4 entry
@@ -39,7 +39,7 @@ recognises a module that imports `zod` and exports schemas, and picks **Zod sche
 module of plain `interface` and `type` declarations goes to
 [TypeScript types](./typescript-types-import.md) instead.
 
-The schemas land in the [Catalog](./catalog.mdx) as a schemas-only item, named after the root
+The schemas land in the [API Library](./api-library.mdx) as a schemas-only item, named after the root
 module's first exported object schema.
 
 ## How the module is read
@@ -109,7 +109,7 @@ ledger, under the schema's name, instead of dropping it silently:
 
 ## What is inferred
 
-On the catalog item, a schema Apiome names (an anonymous object or a generic instantiation) is **synthesized**. Those entities carry a badge with the evidence, and the
+On the library item, a schema Apiome names (an anonymous object or a generic instantiation) is **synthesized**. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 
@@ -117,7 +117,7 @@ On the catalog item, a schema Apiome names (an anonymous object or a generic ins
 
 - [Import TypeScript types](./typescript-types-import.md): the same shapes, written as types.
 - [Supported formats](./supported-formats.md#format-zod): what this importer reads.
-- [Read a catalog item's format details](./catalog-format-details.md): where the coverage ledger
+- [Read a library item's format details](./library-item-format-details.md): where the coverage ledger
   lists what was declared.
-- [Convert a catalog item to OpenAPI](./convert-to-openapi.md): turn the imported schemas into a
+- [Convert a library item to OpenAPI](./convert-to-openapi.md): turn the imported schemas into a
   Project's schemas, with their constraints.

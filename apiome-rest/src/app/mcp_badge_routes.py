@@ -92,7 +92,7 @@ def get_mcp_status_badge(
 
     Args:
         tenant: The owning tenant's URL slug.
-        slug: The endpoint's tenant-unique catalog slug (the ``.svg`` suffix is part of the route).
+        slug: The endpoint's tenant-unique MCP library slug (the ``.svg`` suffix is part of the route).
         metric: ``grade`` / ``health`` / ``version`` / ``uptime``; unrecognized values normalize
             to ``grade``.
         theme: ``light`` / ``dark`` label variant; unrecognized values normalize to ``light``.

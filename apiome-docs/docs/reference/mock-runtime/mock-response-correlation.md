@@ -14,7 +14,7 @@ you do not control gets it too.
 |---|---|
 | Author | The **Correlation** editor on a version's mock cell, or `PUT /v1/versions/{tenant}/{project_id}/{version_record_id}/mock/correlation` |
 | Inspect | `GET /v1/versions/{tenant}/{project_id}/{version_record_id}/mock/correlation` |
-| Catalogue | `GET /v1/versions/{tenant}/{project_id}/{version_record_id}/mock/operations` |
+| List | `GET /v1/versions/{tenant}/{project_id}/{version_record_id}/mock/operations` |
 | Permission | `versions:edit` to save, `versions:view` to read |
 | Storage | `versions.mock_settings.responseCorrelation` (travels inside portable bundles) |
 | Producer | `app.mock_correlation` (apiome-rest) |
@@ -183,7 +183,7 @@ The same token picker and live preview are on the scenario editor, since it is t
 engine. Raw-JSON editing of match rules stays as the escape hatch there until a rule builder is
 scoped separately.
 
-The catalogue route is read-only, needs `versions:view`, and answers for a version whose mock is
+The list route is read-only, needs `versions:view`, and answers for a version whose mock is
 switched off — which is when correlation is usually configured for the first time.
 
 ## Portability

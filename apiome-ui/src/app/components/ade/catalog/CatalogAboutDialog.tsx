@@ -103,7 +103,7 @@ const ABOUT_POINTS: readonly AboutPoint[] = [
     id: 'stored',
     icon: <FileInput aria-hidden />,
     tone: 'accent',
-    title: 'Catalog items are stored as-is',
+    title: 'Library items are stored as-is',
     body: (
       <>
         gRPC, GraphQL, AsyncAPI, OData, WSDL, Avro, RAML, Smithy, TypeSpec, API Blueprint and
@@ -130,7 +130,7 @@ const ABOUT_POINTS: readonly AboutPoint[] = [
     title: 'OpenAPI and Swagger go to Projects',
     body: (
       <>
-        Importing one of those never creates a catalog item — it lands in{' '}
+        Importing one of those never creates a library item — it lands in{' '}
         <Link href="/ade/dashboard/projects" className="cat-note__link">
           Projects
         </Link>{' '}
@@ -204,9 +204,9 @@ export function CatalogAboutDialog({ open, onOpenChange }: CatalogAboutDialogPro
             <Library />
           </span>
           <div className="cat-about__heading">
-            <DialogTitle>How the catalog works</DialogTitle>
+            <DialogTitle>How the API Library works</DialogTitle>
             <DialogDescription>
-              Where catalog items come from, and how one becomes publishable.
+              Where library items come from, and how one becomes publishable.
             </DialogDescription>
           </div>
         </div>

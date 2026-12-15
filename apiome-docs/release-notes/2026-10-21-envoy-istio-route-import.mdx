@@ -1,7 +1,7 @@
 ---
 slug: envoy-istio-route-import
 title: Import Envoy and Istio routes
-description: Catalog a service mesh's routing from Envoy xDS or Istio VirtualService files.
+description: Import a service mesh's routing from Envoy xDS or Istio VirtualService files.
 authors: [apiome]
 ---
 
@@ -17,6 +17,6 @@ from **Envoy** route configuration and **Istio** `VirtualService` manifests.
   `DestinationRule`, or as a GitOps directory.
 - **One way to read paths.** Exact, prefix and regex matches map the same way they do for Gateway API
   `HTTPRoute`s, so the same route imports the same operation whichever format it came from.
-- **Honest about what it is.** Every operation is marked inferred and lands in the Catalog without
+- **Honest about what it is.** Every operation is marked inferred and lands in the API Library without
   schemas. Routing with no HTTP equivalent — CONNECT routes, `delegate` rules, `tcp` blocks — is listed
   in the coverage ledger instead of being dropped.

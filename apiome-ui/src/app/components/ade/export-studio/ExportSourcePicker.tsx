@@ -104,7 +104,7 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
   const [catalog, retryCatalog] = useLazyList<PickerCatalogItem>(
     kind === 'catalog',
     async () =>
-      (await readList<Record<string, unknown>>('/api/catalog', 'catalog', 'The catalog could not be loaded.')).map(
+      (await readList<Record<string, unknown>>('/api/catalog', 'catalog', 'The API Library could not be loaded.')).map(
         (raw) => normalizeCatalogListItem(raw),
       ),
     'catalog',
@@ -135,7 +135,7 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
         Choose what to export
       </div>
       <div className="xstd-pick__intro">
-        Pick a catalog item, or a project and one of its versions. The studio then opens on it at{' '}
+        Pick a library item, or a project and one of its versions. The studio then opens on it at{' '}
         <strong>Target</strong>.
       </div>
 
@@ -151,30 +151,30 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
         <TabsContent value="catalog" className="xstd-pick">
           <Input
             type="search"
-            aria-label="Search catalog items"
+            aria-label="Search library items"
             placeholder="Search name, slug, format or protocol"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             data-testid="export-source-search"
           />
           {catalog.status === 'error' ? (
-            <ErrorState title="The catalog could not be loaded" description={catalog.error} onRetry={retryCatalog} />
+            <ErrorState title="The API Library could not be loaded" description={catalog.error} onRetry={retryCatalog} />
           ) : catalog.status !== 'loaded' ? (
             <div className="xstd-pick__note" role="status">
-              Loading catalog items…
+              Loading library items…
             </div>
           ) : items.length === 0 ? (
             <div className="xstd-pick__note" role="status" data-testid="export-source-catalog-empty">
-              {query.trim() ? `No catalog item matches “${query.trim()}”.` : 'The catalog is empty.'}
+              {query.trim() ? `No library item matches “${query.trim()}”.` : 'The API Library is empty.'}
             </div>
           ) : (
-            <ul className="xstd-pick__list" aria-label="Catalog items" data-testid="export-source-catalog">
+            <ul className="xstd-pick__list" aria-label="Library items" data-testid="export-source-catalog">
               {items.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
                     className="xstd-pick__row"
-                    aria-label={`Export catalog item ${item.name}`}
+                    aria-label={`Export library item ${item.name}`}
                     onClick={() => go(catalogSourceHref(item, preset))}
                     data-testid={`export-source-item-${item.id}`}
                   >
@@ -249,7 +249,7 @@ export function ExportSourcePicker({ preset = null }: ExportSourcePickerProps = 
             </div>
           ) : selectableProjects(projects.rows).length === 0 ? (
             <div className="xstd-pick__note" role="status" data-testid="export-source-projects-empty">
-              There are no projects yet. Convert a catalog item, or import an OpenAPI document as a project.
+              There are no projects yet. Convert a library item, or import an OpenAPI document as a project.
             </div>
           ) : (
             <ul className="xstd-pick__list" aria-label="Projects" data-testid="export-source-projects">

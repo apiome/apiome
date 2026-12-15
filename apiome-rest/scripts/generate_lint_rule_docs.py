@@ -83,7 +83,7 @@ the fix is wire-visible, what it may touch and whether it is applied by default 
 A rule that was renamed lists its earlier ids under **Aliases**: they keep matching the rule, so
 a style guide or waiver written against the old id goes on working.
 
-Fetch this catalog programmatically with `GET /v1/lint/rules` (see
+Fetch this list programmatically with `GET /v1/lint/rules` (see
 [Lint and check quality](./lint-and-quality.md)).
 """
 
@@ -120,9 +120,9 @@ def _blocking_section(rule_id: str) -> list[str]:
 def _transparency_section(descriptor) -> list[str]:
     """Render the transparency block for one catalogued schema rule, blocking or not.
 
-    A blocking rule's block comes from the CLX-4.3 catalogue. A non-blocking rule whose pack
+    A blocking rule's block comes from the CLX-4.3 list. A non-blocking rule whose pack
     publishes its own remediation and fixture (FMT-5.5) gets the same treatment from the
-    enriched catalog payload, so the reference page does not tell a reader how to fix a rule
+    enriched rule payload, so the reference page does not tell a reader how to fix a rule
     only when that rule can fail a gate.
     """
     blocking = _blocking_section(descriptor.rule_id)
@@ -199,7 +199,7 @@ def render_security_score_block() -> str:
         "",
         "#### Published rule weights",
         "",
-        "| Rule | Weight | OWASP API | In the catalog |",
+        "| Rule | Weight | OWASP API | In the list |",
         "|---|---|---|---|",
     ]
     for row in published_weights():
@@ -214,7 +214,7 @@ def render_security_score_block() -> str:
         "",
         f"Reference: {CATALOG_REFERENCE}",
         "",
-        "| Id | Category | Rules in the catalog |",
+        "| Id | Category | Rules in the list |",
         "|---|---|---|",
     ]
     by_risk = rules_by_owasp_risk(rule_owasp_ids())
@@ -259,7 +259,7 @@ def render_surface() -> str:
             "MCP surface lint rules",
             "Every lint rule Apiome applies to an MCP server's tool surface.",
             4,
-            "Catalog for :mod:`app.mcp_lint`. Blocking rules include CLX-4.3 transparency "
+            "Rule list for :mod:`app.mcp_lint`. Blocking rules include CLX-4.3 transparency "
             "fields. Fetch via `GET /v1/mcp/lint/rules`.",
         )
     ]
@@ -284,7 +284,7 @@ def render_conformance() -> str:
             "MCP conformance rules",
             "Every MCP conformance rule, with its specification reference and severity.",
             3,
-            "Catalog for :mod:`app.mcp_conformance`. Every rule cites an MCP specification "
+            "Rule list for :mod:`app.mcp_conformance`. Every rule cites an MCP specification "
             "reference. Blocking rules include CLX-4.3 transparency fields. "
             "Fetch via `GET /v1/mcp/conformance/rules`.",
         )
@@ -310,7 +310,7 @@ def render_posture() -> str:
             "MCP trust-posture rules",
             "Trust-posture rules for MCP servers, mapped to the OWASP MCP Top 10.",
             5,
-            "Catalog for :mod:`app.mcp_trust_posture`, mapped to the OWASP MCP Top 10. "
+            "Rule list for :mod:`app.mcp_trust_posture`, mapped to the OWASP MCP Top 10. "
             "Blocking rules include CLX-4.3 transparency fields. "
             "Fetch via `GET /v1/mcp/trust-posture/rules`.",
         )

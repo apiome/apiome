@@ -460,7 +460,7 @@ export function CatalogAnalyticsDashboard({ data, loading, error, onRetry }: Pro
             )}
           </CardContent>
           <CardFooter>
-            <span>Every tool, resource and prompt in the catalog.</span>
+            <span>Every tool, resource and prompt in the MCP library.</span>
             <Link href={CAPABILITY_DIRECTORY_ROUTE} className="mcpa-link">
               Capability directory
             </Link>

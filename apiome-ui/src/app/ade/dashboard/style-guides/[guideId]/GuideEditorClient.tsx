@@ -75,7 +75,7 @@ const SECTIONS: ReadonlyArray<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'catalog', label: 'Rule catalog', icon: ListChecks },
+  { id: 'catalog', label: 'Rule list', icon: ListChecks },
   { id: 'custom', label: 'Custom rules', icon: FileCode2 },
   { id: 'policy', label: 'Policy', icon: ShieldCheck },
 ];

@@ -88,14 +88,14 @@ NOTE_WORDS = re.compile(
 
 #: First match wins: file-name words → the site page that covers that area today.
 AREA_PAGES: tuple[tuple[str, str], ...] = (
-    (r"CATALOG_FORMAT_DETAILS", "bring-in/catalog-format-details"),
+    (r"CATALOG_FORMAT_DETAILS", "bring-in/library-item-format-details"),
     (r"REVIEW", "govern/reviews"),
     (r"USER_MANAGEMENT", "admin/users"),
     (r"PAT_|PRIVATE_REPO", "bring-in/repositories"),
     (r"GENERAT|POJO|SCALA|PYTHON_GEN", "ship/export-a-spec"),
     (r"LEVEL_OF_DETAIL|GROUP_POSITION", "build/studio"),
     (r"OPENAPI|X_METADATA|EXTERNAL_DOCS|MULTIPLEOF|REQUIRED_FLAG|REGEX", "build/edit-classes-and-properties"),
-    (r"CATALOG", "bring-in/catalog"),
+    (r"CATALOG", "bring-in/api-library"),
     (r"LINKED_ACCOUNT|ACCOUNT_LINKING|LINK_BUTTON", "workspace/linked-accounts"),
     (r"AUTH|LOGIN|SIGNUP|SSO|OAUTH|ENTRA|BETTER_AUTH|EMAIL_CANONICAL|USER_ID", "admin/auth-providers"),
     (r"API_KEY", "workspace/api-keys"),

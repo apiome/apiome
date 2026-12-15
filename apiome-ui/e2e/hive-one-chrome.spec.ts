@@ -22,7 +22,7 @@ import { testUsers } from './fixtures/test-fixtures';
  */
 
 /** Every `/ade` route that must draw the rail. */
-const RAIL_ROUTES = ['/ade/dashboard', '/ade/dashboard/projects', '/ade/dashboard/catalog'];
+const RAIL_ROUTES = ['/ade/dashboard', '/ade/dashboard/projects', '/ade/dashboard/api-library'];
 
 /**
  * Sign in with the seeded test user.
@@ -91,7 +91,7 @@ test.describe('one chrome on every /ade route', () => {
     // The half of the retirement a source scan cannot see. Pages used to clear a 48px bar
     // with `margin-top` and `calc(100vh - 48px)`; if either came back, or if a bar returned
     // without them, the page column would no longer start at the top of the viewport.
-    for (const route of ['/ade/dashboard/projects', '/ade/dashboard/catalog']) {
+    for (const route of ['/ade/dashboard/projects', '/ade/dashboard/api-library']) {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
 

@@ -90,7 +90,7 @@ apiome import acp [OPTIONS] [INPUT]
 
 Import a site's agentic-web manifest from a file, URL, stdin, or the live site.
 
-Exactly one of INPUT, ``--file``, ``--url`` or ``--discover`` names the document. With ``--discover`` the site's well-known manifest paths are tried in order and the first one that serves a manifest is imported through the registered ``agents-manifest`` adapter (MFI-18.3). The catalog item lists the A2A, ACP and MCP descriptors the manifest points at as discovery seeds; import each with ``apiome import a2a --discover`` / ``apiome import acp --discover``.
+Exactly one of INPUT, ``--file``, ``--url`` or ``--discover`` names the document. With ``--discover`` the site's well-known manifest paths are tried in order and the first one that serves a manifest is imported through the registered ``agents-manifest`` adapter (MFI-18.3). The library item lists the A2A, ACP and MCP descriptors the manifest points at as discovery seeds; import each with ``apiome import a2a --discover`` / ``apiome import acp --discover``.
 
 ```text
 apiome import agents-manifest [OPTIONS] [INPUT]
@@ -430,7 +430,7 @@ apiome import preflight [OPTIONS] [INPUT]
 | `--url` | text |  |  | http/https document URL to import (alternative to the INPUT argument). |
 | `--format` | text |  |  | Registry key of the adapter to score against (``source_kind``). Omit to auto-detect; the detection verdict is reported either way. |
 | `--root` | text |  |  | Root document path inside a .zip/.tar.gz archive (MFI-29.1). |
-| `--target` | text |  |  | Destination a commit would request: catalog, types, or project. Consulted only for JSON Schema, exactly as on the import job. |
+| `--target` | text |  |  | Destination a commit would request: catalog (the API Library), types, or project. Consulted only for JSON Schema, exactly as on the import job. |
 | `--min-grade` | text |  |  | Fail when the lint grade is worse than this (A best, F worst). Exits 4 when the threshold is missed. |
 | `--fail-on` | text |  |  | Fail when the lint report has any finding at or above this severity (error, warning, info). Exits 4 when the threshold is missed. |
 

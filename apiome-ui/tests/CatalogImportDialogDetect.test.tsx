@@ -82,7 +82,7 @@ describe('CatalogImportDialog — detect confidence + paradigm + routing (MFI-26
     expect(screen.getByText(/95% confidence/i)).toBeInTheDocument();
     expect(screen.getByText(/paradigm Graph/i)).toBeInTheDocument();
     // Routing note matches the eventual routing_decision (catalog).
-    expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Routing decision → API Library/i)).toBeInTheDocument();
     // No ambiguity notice for a confident single match.
     expect(screen.queryByTestId('detect-ambiguous')).not.toBeInTheDocument();
   });
@@ -168,14 +168,14 @@ describe('CatalogImportDialog — detect confidence + paradigm + routing (MFI-26
     );
     await pasteAndDetect();
 
-    expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Routing decision → API Library/i)).toBeInTheDocument();
     expect(screen.getByText(/paradigm Graph/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/import as format/i), { target: { value: 'protobuf' } });
 
     expect(screen.getByText(/Import format: Protobuf/i)).toBeInTheDocument();
     expect(screen.getByText(/paradigm RPC/i)).toBeInTheDocument();
-    expect(screen.getByText(/Routing decision → Catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Routing decision → API Library/i)).toBeInTheDocument();
   });
 });
 

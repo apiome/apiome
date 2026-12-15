@@ -1,6 +1,6 @@
 ---
 title: "Import a TypeSpec API"
-description: "Catalog a .tsp file or a TypeSpec project, compiled to OpenAPI."
+description: "Import a .tsp file or a TypeSpec project, compiled to OpenAPI."
 sidebar_position: 42
 tags: [import, typespec, tsp, openapi, multi-file]
 ---
@@ -14,40 +14,40 @@ TypeSpec is a **beta** format: it works, but its round-trip fidelity is not test
 <!-- format-maturity:beta:end -->
 
 The **TypeSpec** importer (`typespec`) reads a [TypeSpec](https://typespec.io/) API definition
-(`.tsp`) into the [Catalog](./catalog.mdx). You can then search, version, diff, lint and convert it
-like any other catalog item.
+(`.tsp`) into the [API Library](./api-library.mdx). You can then search, version, diff, lint and convert it
+like any other library item.
 
 ## When to use it
 
 Use the TypeSpec importer when your API is designed in TypeSpec: one `.tsp` file, or a project of
 several files with its `tspconfig.yaml`. Apiome compiles it with the TypeSpec compiler and the
 standard libraries (`@typespec/http`, `@typespec/rest`, `@typespec/openapi3`,
-`@typespec/versioning`), so the catalog item matches the OpenAPI your own build would emit, and a
+`@typespec/versioning`), so the library item matches the OpenAPI your own build would emit, and a
 versioned service brings every version with it.
 
 ## At a glance
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** a `.tsp` file | **Import to catalog** → **TypeSpec**, or `apiome import typespec` | [Import it](#import-it) |
+| **Import** a `.tsp` file | **Import to API Library** → **TypeSpec**, or `apiome import typespec` | [Import it](#import-it) |
 | **Import** a project of several files | Upload a `.zip`, `.tar.gz` or `.tar`, or `apiome import typespec ./folder/` | [Multi-file projects](#multi-file-projects) |
 | **Tune** the emitted OpenAPI | A `tspconfig.yaml` beside the root `.tsp` | [`tspconfig.yaml`](#tspconfigyaml) |
 | **Review** compiler and linter warnings | Automatic on every compile; warnings show in lint | [Compiler and linter warnings](#compiler-and-linter-warnings) |
 | **Track** a versioned service's versions | Automatic for `@versioned` services; each step is graded | [Versioned services](#versioned-services) |
 | **Fix** a refused import | The error code the import returns | [When the import refuses a project](#when-the-import-refuses-a-project) |
-| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the catalog item | [Convert to OpenAPI](./convert-to-openapi.md) |
-| **Export** back to TypeSpec | **Export** on the catalog item | [TypeSpec from any source](../ship/export-a-spec.md#typespec-from-any-source) |
+| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the library item | [Convert to OpenAPI](./convert-to-openapi.md) |
+| **Export** back to TypeSpec | **Export** on the library item | [TypeSpec from any source](../ship/export-a-spec.md#typespec-from-any-source) |
 
 ## Import it
 
-Import the definition like any other catalog format: in the [import wizard](./import-wizard.mdx)
-(**Import to catalog** → **TypeSpec**), over the REST API (see
+Import the definition like any other API Library format: in the [import wizard](./import-wizard.mdx)
+(**Import to API Library** → **TypeSpec**), over the REST API (see
 [Import a specification](./import-a-spec.md)), or [from the CLI](#from-the-cli).
 
 | What you have | How it is read |
 | --- | --- |
-| One `.tsp` file | Compiled to OpenAPI by the **TypeSpec compiler**, then cataloged from that OpenAPI, exactly like a one-file project. Read by the built-in TypeSpec reader when the server has no compiler. |
-| A TypeSpec project: several `.tsp` files, or a `.tsp` file with its `tspconfig.yaml` (a `.zip`, `.tar.gz` or `.tar`, or a directory from the CLI) | Compiled to OpenAPI by the **TypeSpec compiler**, then cataloged from that OpenAPI. |
+| One `.tsp` file | Compiled to OpenAPI by the **TypeSpec compiler**, then imported from that OpenAPI, exactly like a one-file project. Read by the built-in TypeSpec reader when the server has no compiler. |
+| A TypeSpec project: several `.tsp` files, or a `.tsp` file with its `tspconfig.yaml` (a `.zip`, `.tar.gz` or `.tar`, or a directory from the CLI) | Compiled to OpenAPI by the **TypeSpec compiler**, then imported from that OpenAPI. |
 
 Either way the item is built from the **OpenAPI the compiler emits**, so a single file and a project
 have the same operations, types, diff and lint as an OpenAPI import of that document. A single file
@@ -91,13 +91,13 @@ document is the compile's entry point. Apiome then:
 1. Checks that every file import (`./models/pets.tsp`) names a file in the upload.
 2. Compiles the project with `tsp compile`. The `@typespec/http`, `@typespec/rest`,
    `@typespec/openapi3` and `@typespec/versioning` libraries ship with the server.
-3. Catalogs the **OpenAPI** the compiler emits. The item's operations, types, diff and lint are the
+3. Imports the **OpenAPI** the compiler emits. The item's operations, types, diff and lint are the
    ones an OpenAPI import of that document would have, and it stays a TypeSpec item.
 
 Only `.tsp` files are compiled, with the libraries the server ships: an uploaded `package.json` or
 `node_modules` is ignored. A `tspconfig.yaml` beside the root is read for the settings below.
 
-The catalog item records how it was built:
+The library item records how it was built:
 
 | Field | What it holds |
 | --- | --- |
@@ -112,7 +112,7 @@ The catalog item records how it was built:
 ## Compiler and linter warnings
 
 Every compile runs the TypeSpec libraries' built-in linter rules (the `@typespec/http/all`
-ruleset). The warnings the compile reports are kept with the catalog item: the compiler's own,
+ruleset). The warnings the compile reports are kept with the library item: the compiler's own,
 such as `deprecated`, and the linter's, such as `@typespec/http/op-reference-container-route`.
 
 ```text
@@ -124,7 +124,7 @@ Lint reports each warning under the
 [`typespec.compiler-diagnostic`](../build/lint-rules.md#typespec-compiler-diagnostic) rule, at
 `tsp:<file>:<line>:<column>` (for example `tsp:main.tsp:22:4`). The message starts with the
 diagnostic code, so you can look it up in the [TypeSpec docs](https://typespec.io/docs/). The
-catalog item's own OpenAPI lint still applies to the emitted API.
+library item's own OpenAPI lint still applies to the emitted API.
 
 | Field | What it holds |
 | --- | --- |
@@ -155,13 +155,13 @@ model Pet {
 }
 ```
 
-Apiome compiles every version, each to its own OpenAPI document. The catalog item is the
+Apiome compiles every version, each to its own OpenAPI document. The library item is the
 **newest** version: its operations, types, diff and lint are that version's. The item also records:
 
 | Field | What it holds |
 | --- | --- |
 | `typespec_versions` | Every version, oldest first (the enum's order), with a hash of its OpenAPI |
-| `typespec_latest_version` | The version the catalog item describes |
+| `typespec_latest_version` | The version the library item describes |
 | `typespec_version_changes` | One entry per step from a version to the next: `from`, `to`, an `overall` grade (`breaking`, `safe` or `unknown`), counts per grade, and up to 50 findings such as `property_removed` at `components.schemas.Pet.properties.legacyCode` |
 
 The steps are graded by the same OpenAPI compatibility check Apiome runs when you compare two
@@ -191,7 +191,7 @@ options:
     omit-unreachable-types: true
 ```
 
-Every other setting is ignored, and the catalog item lists each one with the reason:
+Every other setting is ignored, and the library item lists each one with the reason:
 
 - `emit` and other emitters' options: only `@typespec/openapi3` runs on import.
 - `output-dir`, `emitter-output-dir`, `output-file`, `file-type`, `new-line`: Apiome names and reads the
@@ -238,4 +238,4 @@ the `tspMain` in the directory's `package.json`, otherwise `main.tsp`.
 
 - [Import a specification](./import-a-spec.md): the import paths every format shares
 - [Supported formats](./supported-formats.md): TypeSpec's coverage and export support
-- [Convert to OpenAPI](./convert-to-openapi.md): turn a TypeSpec catalog item into an OpenAPI project
+- [Convert to OpenAPI](./convert-to-openapi.md): turn a TypeSpec library item into an OpenAPI project

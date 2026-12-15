@@ -80,9 +80,9 @@ describe('Jump to — the navigation model, and only it', () => {
     const commands = buildJumpCommands(getPlatformNavGroups({ currentTenantId: TENANT }), TENANT);
 
     // A labelled group's items carry its heading; the unlabelled leading group reads "Home".
-    const catalog = commands.find((command) => command.label === 'Catalog')!;
+    const catalog = commands.find((command) => command.label === 'API Library')!;
     expect(catalog.meta).toBe('Bring in');
-    expect(catalog.keywords).toEqual(['Catalog', 'Bring in']);
+    expect(catalog.keywords).toEqual(['API Library', 'Bring in']);
 
     const home = commands.find((command) => command.label === 'Home')!;
     expect(home.meta).toBe('Home');

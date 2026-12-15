@@ -23,7 +23,7 @@ The same answer is machine-readable at `GET /v1/formats/matrix` and printed by `
 Apiome has two importers, and which one a format uses is decided by the server (`app.import_routing`), not by where you started:
 
 - **OpenAPI and Swagger become a publishable Project.** They normalize onto the editable class/path model, so they can be versioned, linted and published. This is the **Projects importer**, and its four format keys (`openapi-3.0`, `openapi-3.1`, `openapi-3.2`, `swagger-2.0`) are the set the older documentation described as the whole of Apiome's format support.
-- **The other 88 formats become a catalog item.** Protobuf, GraphQL, AsyncAPI, Thrift, EDI X12, FHIR, HL7 v2 and the rest are imported by the **Catalog importer** and stored with their own structure intact rather than being forced into the OpenAPI shape. Catalog items are searchable, diffable and convertible; they are not publishable until converted.
+- **The other 88 formats become a library item.** Protobuf, GraphQL, AsyncAPI, Thrift, EDI X12, FHIR, HL7 v2 and the rest are imported by the **API Library importer** and stored with their own structure intact rather than being forced into the OpenAPI shape. Library items are searchable, diffable and convertible; they are not publishable until converted.
 
 The **Direction** column below says whether a format can be imported, exported, or both. The **Publishable** column says which of the two importers claims it.
 
@@ -45,7 +45,7 @@ Maturity is not the same as the **Runtime** column. `Ready` there means this dep
 | **Key** | The stable registry key. This is the `source_kind` the REST API and CLI take. |
 | **Maturity** | `Stable` (round-trip tested in CI) or `Beta`. See [Stable and beta](#stable-and-beta). |
 | **Direction** | Whether the format can be imported, exported, or both. |
-| **Publishable** | `Project` mints a publishable project; `Catalog` stores a catalog item. Routing branches on the format a document *normalizes to*, not the tool that read it — so a format that converts to OpenAPI first (TypeSpec, say) produces a Project on that path. |
+| **Publishable** | `Project` mints a publishable project; `API Library` stores a library item. Routing branches on the format a document *normalizes to*, not the tool that read it — so a format that converts to OpenAPI first (TypeSpec, say) produces a Project on that path. |
 | **Input kinds** | How a document can reach the adapter: uploaded `file`, `url`, pasted `paste`, live `discovery`, or a multi-file `fileset` (an archive or repository). |
 | **Live discovery** | The adapter can introspect a running endpoint instead of reading a document. |
 | **Format keys** | Every format string the adapter declares, so a specific version can be requested. A mix of version keys and detection aliases — see [Version coverage](#version-coverage) for which of them are versions. |
@@ -61,34 +61,34 @@ Round-trip tested in CI over their import corpus. A change that breaks the round
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Arazzo | `arazzo` | Stable | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `arazzo` | `.arazzo.yaml`, `.arazzo.yml`, `.arazzo.json`, `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Arazzo | `arazzo` | Stable | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `arazzo` | `.arazzo.yaml`, `.arazzo.yml`, `.arazzo.json`, `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
 | OpenAPI / Swagger | `openapi` | Stable | Import + export | Project | `file`, `url`, `paste`, `fileset` | — | `openapi-3.0`, `openapi-3.1`, `openapi-3.2`, `swagger-2.0`, `swagger-1.2` | `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Postman | `postman` | Stable | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `postman`, `postmancollection`, `postman-2.0` | `.postman_collection.json`, `.postman.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Postman | `postman` | Stable | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `postman`, `postmancollection`, `postman-2.0` | `.postman_collection.json`, `.postman.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
 
 ### RPC {#stable-rpc}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gRPC / Protobuf | `grpc` | Stable | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `protobuf`, `protobuf-editions` | `.proto`, `.binpb`, `.desc`, `.protoset`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-grpc) | Needs toolchain — Requires the buf toolchain, which is not available in this runtime. |
+| gRPC / Protobuf | `grpc` | Stable | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `protobuf`, `protobuf-editions` | `.proto`, `.binpb`, `.desc`, `.protoset`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-grpc) | Needs toolchain — Requires the buf toolchain, which is not available in this runtime. |
 
 ### Event {#stable-event}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AsyncAPI | `asyncapi` | Stable | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `asyncapi-2`, `asyncapi-3` | `.asyncapi.yaml`, `.asyncapi.yml`, `.asyncapi.json`, `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Needs toolchain — Requires the asyncapi-parser toolchain, which is not available in this runtime. |
+| AsyncAPI | `asyncapi` | Stable | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `asyncapi-2`, `asyncapi-3` | `.asyncapi.yaml`, `.asyncapi.yml`, `.asyncapi.json`, `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Needs toolchain — Requires the asyncapi-parser toolchain, which is not available in this runtime. |
 
 ### Graph {#stable-graph}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| GraphQL | `graphql` | Stable | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `graphql` | `.graphql`, `.gql`, `.graphqls`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| GraphQL | `graphql` | Stable | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `graphql` | `.graphql`, `.gql`, `.graphqls`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
 
 ### Data schema {#stable-data-schema}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Avro | `avro` | Stable | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `avro`, `avsc`, `avro-idl` | `.avsc`, `.avro`, `.avdl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| JSON Schema | `json-schema` | Stable | Import + export | Catalog | `file`, `url`, `paste` | — | `json-schema`, `jsonschema`, `json-schema-2020-12` | `.schema.json`, `.json` | Generic | Ready |
+| Avro | `avro` | Stable | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `avro`, `avsc`, `avro-idl` | `.avsc`, `.avro`, `.avdl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| JSON Schema | `json-schema` | Stable | Import + export | API Library | `file`, `url`, `paste` | — | `json-schema`, `jsonschema`, `json-schema-2020-12` | `.schema.json`, `.json` | Generic | Ready |
 
 ## Beta formats {#beta-formats}
 
@@ -98,110 +98,110 @@ Shipped and usable, with no fidelity promise yet: check an import or export befo
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| API Blueprint | `apiblueprint` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `apiblueprint`, `api-blueprint`, `apib`, `blueprint` | `.apib`, `.md`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Apigee proxy bundle | `apigee` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `apigee` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| AWS API Gateway | `aws-apigateway` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `aws-apigateway` | `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Azure API Management | `azure-apim` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `azure-apim` | `.xml`, `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Bruno collection | `bruno` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `bruno` | `.bru`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Consul service definitions | `consul` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `consul` | `.json`, `.hcl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-consul) | Ready |
-| Envoy xDS routes | `envoy-xds` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `envoy-xds`, `envoy` | `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| FHIR | `fhir` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | Yes | `fhir`, `fhirr4`, `structuredefinition` | `.fhir.json`, `.structuredefinition.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Gateway API HTTPRoute | `gateway-api` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `gateway-api`, `httproute` | `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Google API Discovery | `discovery` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `discovery` | `.discovery.json`, `.discovery`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| HAProxy configuration | `haproxy` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `haproxy` | `.cfg`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-haproxy) | Ready |
-| HAR (inferred) | `har` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `har` | `.har`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Hoppscotch collection | `hoppscotch` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `hoppscotch`, `hoppscotch-collection` | `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| HTTP Request File | `http-file` | Beta | Import + export | Catalog | `file`, `paste`, `fileset` | — | `http-file`, `http`, `rest` | `.http`, `.rest`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Insomnia collection | `insomnia` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `insomnia` | `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Istio VirtualService | `istio` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `istio`, `virtualservice` | `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Kong Declarative Config | `kong` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `kong`, `kong-declarative` | `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| nginx configuration | `nginx` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `nginx` | `.conf`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-nginx) | Ready |
-| OData | `odata` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `odata`, `odata-v2`, `odata-v3`, `edmx` | `.edmx`, `.xml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| RAML | `raml` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `raml` | `.raml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| SoapUI / ReadyAPI project | `soapui` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `soapui`, `readyapi`, `soapui-project` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Thunder Client collection | `thunder-client` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `thunder-client`, `thunder-collection` | `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Traefik dynamic config | `traefik` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `traefik` | `.yml`, `.yaml`, `.toml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-traefik) | Ready |
-| Tyk API definition | `tyk` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `tyk` | `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-tyk) | Ready |
-| TypeSpec | `typespec` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `typespec`, `tsp`, `cadl` | `.tsp`, `.cadl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| WADL | `wadl` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `wadl`, `restdescription` | `.wadl`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| WSDL | `wsdl` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `wsdl`, `wsdl-2.0`, `soap` | `.wsdl`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| z/OS Connect | `zosconnect` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `zosconnect`, `zos`, `zos-connect` | `.zosconnect.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| API Blueprint | `apiblueprint` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `apiblueprint`, `api-blueprint`, `apib`, `blueprint` | `.apib`, `.md`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Apigee proxy bundle | `apigee` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `apigee` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| AWS API Gateway | `aws-apigateway` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `aws-apigateway` | `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Azure API Management | `azure-apim` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `azure-apim` | `.xml`, `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Bruno collection | `bruno` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `bruno` | `.bru`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Consul service definitions | `consul` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `consul` | `.json`, `.hcl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-consul) | Ready |
+| Envoy xDS routes | `envoy-xds` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `envoy-xds`, `envoy` | `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| FHIR | `fhir` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | Yes | `fhir`, `fhirr4`, `structuredefinition` | `.fhir.json`, `.structuredefinition.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Gateway API HTTPRoute | `gateway-api` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `gateway-api`, `httproute` | `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Google API Discovery | `discovery` | Beta | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `discovery` | `.discovery.json`, `.discovery`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| HAProxy configuration | `haproxy` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `haproxy` | `.cfg`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-haproxy) | Ready |
+| HAR (inferred) | `har` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `har` | `.har`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Hoppscotch collection | `hoppscotch` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `hoppscotch`, `hoppscotch-collection` | `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| HTTP Request File | `http-file` | Beta | Import + export | API Library | `file`, `paste`, `fileset` | — | `http-file`, `http`, `rest` | `.http`, `.rest`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Insomnia collection | `insomnia` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `insomnia` | `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Istio VirtualService | `istio` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `istio`, `virtualservice` | `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Kong Declarative Config | `kong` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `kong`, `kong-declarative` | `.yaml`, `.yml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| nginx configuration | `nginx` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `nginx` | `.conf`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-nginx) | Ready |
+| OData | `odata` | Beta | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `odata`, `odata-v2`, `odata-v3`, `edmx` | `.edmx`, `.xml`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| RAML | `raml` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `raml` | `.raml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| SoapUI / ReadyAPI project | `soapui` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `soapui`, `readyapi`, `soapui-project` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Thunder Client collection | `thunder-client` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `thunder-client`, `thunder-collection` | `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Traefik dynamic config | `traefik` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `traefik` | `.yml`, `.yaml`, `.toml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-traefik) | Ready |
+| Tyk API definition | `tyk` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `tyk` | `.json`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-tyk) | Ready |
+| TypeSpec | `typespec` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `typespec`, `tsp`, `cadl` | `.tsp`, `.cadl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| WADL | `wadl` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `wadl`, `restdescription` | `.wadl`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| WSDL | `wsdl` | Beta | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `wsdl`, `wsdl-2.0`, `soap` | `.wsdl`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| z/OS Connect | `zosconnect` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `zosconnect`, `zos`, `zos-connect` | `.zosconnect.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
 
 ### RPC {#beta-rpc}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cap'n Proto | `capnproto` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `capnproto`, `capnp` | `.capnp`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Connect RPC | `connectrpc` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `connectrpc` | `.proto`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Needs toolchain — Requires the buf toolchain, which is not available in this runtime. |
-| CORBA IDL | `corbaidl` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `corbaidl`, `corba`, `idl` | `.idl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Matter clusters and device types | `matter` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `matter`, `matter-zap` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-matter) | Ready |
-| ONC RPC | `oncrpc` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `oncrpc`, `sunrpc`, `rpcgen`, `xdr` | `.x`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| OPC UA NodeSet2 | `opcua-nodeset` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `opcua-nodeset`, `nodeset2`, `opcua` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-opcua-nodeset) | Ready |
-| OpenRPC | `openrpc` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `openrpc`, `jsonrpc` | `.openrpc.json`, `.openrpc`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| ROS 2 interfaces | `ros2` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `ros2`, `ros2-interface` | `.msg`, `.srv`, `.action`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-ros2) | Ready |
-| Smithy | `smithy` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `smithy` | `.smithy`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Thrift | `thrift` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `thrift` | `.thrift`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| tRPC router | `trpc` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `trpc` | `.d.ts`, `.ts`, `.d.mts`, `.mts`, `.d.cts`, `.cts`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-trpc) | Needs toolchain — Requires the zod-schema-extractor toolchain, which is not available in this runtime. |
-| WIT (WebAssembly) | `wit` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `wit` | `.wit`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| XML-RPC | `xmlrpc` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `xmlrpc`, `xml-rpc` | `.xmlrpc`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Cap'n Proto | `capnproto` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `capnproto`, `capnp` | `.capnp`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Connect RPC | `connectrpc` | Beta | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `connectrpc` | `.proto`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Needs toolchain — Requires the buf toolchain, which is not available in this runtime. |
+| CORBA IDL | `corbaidl` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `corbaidl`, `corba`, `idl` | `.idl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Matter clusters and device types | `matter` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `matter`, `matter-zap` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-matter) | Ready |
+| ONC RPC | `oncrpc` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `oncrpc`, `sunrpc`, `rpcgen`, `xdr` | `.x`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| OPC UA NodeSet2 | `opcua-nodeset` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `opcua-nodeset`, `nodeset2`, `opcua` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-opcua-nodeset) | Ready |
+| OpenRPC | `openrpc` | Beta | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `openrpc`, `jsonrpc` | `.openrpc.json`, `.openrpc`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| ROS 2 interfaces | `ros2` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `ros2`, `ros2-interface` | `.msg`, `.srv`, `.action`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-ros2) | Ready |
+| Smithy | `smithy` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `smithy` | `.smithy`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Thrift | `thrift` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `thrift` | `.thrift`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| tRPC router | `trpc` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `trpc` | `.d.ts`, `.ts`, `.d.mts`, `.mts`, `.d.cts`, `.cts`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-trpc) | Needs toolchain — Requires the zod-schema-extractor toolchain, which is not available in this runtime. |
+| WIT (WebAssembly) | `wit` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `wit` | `.wit`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| XML-RPC | `xmlrpc` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `xmlrpc`, `xml-rpc` | `.xmlrpc`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
 
 ### Event {#beta-event}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CloudEvents | `cloudevents` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `cloudevents`, `cloud-events` | `.cloudevents.json`, `.cloudevent.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| CNCF xRegistry | `xregistry` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `xregistry`, `cloudevents-registry` | `.xreg.json`, `.xregistry.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| MQTT Sparkplug B | `sparkplug` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `sparkplug`, `sparkplug-b` | `.bin`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-sparkplug) | Ready |
+| CloudEvents | `cloudevents` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `cloudevents`, `cloud-events` | `.cloudevents.json`, `.cloudevent.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| CNCF xRegistry | `xregistry` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `xregistry`, `cloudevents-registry` | `.xreg.json`, `.xregistry.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| MQTT Sparkplug B | `sparkplug` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `sparkplug`, `sparkplug-b` | `.bin`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-sparkplug) | Ready |
 
 ### Data schema {#beta-data-schema}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ASN.1 | `asn1` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `asn1`, `asn` | `.asn1`, `.asn`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| CDDL | `cddl` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `cddl` | `.cddl`, `.cdl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-cddl) | Ready |
-| CUE | `cue` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `cue` | `.cue`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-cue) | Needs toolchain — Requires the cue toolchain, which is not available in this runtime. |
-| Dhall | `dhall` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `dhall` | `.dhall`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-dhall) | Needs toolchain — Requires the dhall toolchain, which is not available in this runtime. |
-| DICOM | `dicom` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `dicom`, `dcm`, `dicom-json` | `.dcm`, `.dicom`, `.dic`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-dicom) | Ready |
-| DTD | `dtd` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `dtd` | `.dtd`, `.ent`, `.mod`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-dtd) | Ready |
-| EDI X12 | `edix12` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `edix12`, `x12`, `edi` | `.edi`, `.x12`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-edix12) | Ready |
-| FIX | `fix` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `fix`, `fixprotocol` | `.fix`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| FIX Orchestra | `fix-orchestra` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `fix-orchestra`, `orchestra`, `fixr` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-fix-orchestra) | Ready |
-| FlatBuffers | `flatbuffers` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `flatbuffers`, `fbs` | `.fbs`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| HL7 v2 | `hl7v2` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `hl7v2`, `hl7`, `hl7v2x` | `.hl7`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| HL7 v2 segment guide | `hl7v2-guide` | Beta | Export only | Catalog | — | — | — | — | — | Ready |
-| HL7 v3 / CDA | `hl7v3` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `hl7v3`, `cda`, `c-cda`, `hl7-cda` | `.xml`, `.cda`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-hl7v3) | Ready |
-| ISO 20022 | `iso20022` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `iso20022` | `.xml`, `.xsd`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| ISO 8583 | `iso8583` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `iso8583` | `.iso8583.json`, `.8583.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| JSON Type Definition | `jtd` | Beta | Import + export | Catalog | `file`, `url`, `paste` | — | `jtd`, `jsontypedefinition`, `rfc8927` | `.jtd.json`, `.json` | Generic | Ready |
-| JSON-LD contexts | `jsonld` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `jsonld`, `json-ld` | `.jsonld`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-jsonld) | Ready |
-| Kubernetes CRD | `k8s-crd` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `k8s-crd` | `.crd.yaml`, `.crd.yml`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| LwM2M / IPSO objects | `lwm2m` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `lwm2m`, `ipso` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-lwm2m) | Ready |
-| NACHA ACH | `nacha` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `nacha`, `ach` | `.ach`, `.nacha`, `.txt`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-nacha) | Ready |
-| NCPDP SCRIPT / Telecom | `ncpdp` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `ncpdp`, `ncpdp-script`, `ncpdp-telecom` | `.xml`, `.dat`, `.ncpdp`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-ncpdp) | Ready |
-| OWL / RDFS ontologies | `owl` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `owl`, `rdfs` | `.owl`, `.ttl`, `.turtle`, `.rdf`, `.jsonld`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-owl) | Ready |
-| Pkl | `pkl` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `pkl` | `.pkl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-pkl) | Needs toolchain — Requires the pkl toolchain, which is not available in this runtime. |
-| Pydantic models | `pydantic` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `pydantic` | `.py`, `.pyi`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-pydantic) | Ready |
-| RELAX NG | `relaxng` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `relaxng`, `relaxng-compact` | `.rng`, `.rnc`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-relaxng) | Ready |
-| SAP IDoc | `idoc` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `idoc`, `sap-idoc` | `.idoc`, `.txt`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-idoc) | Ready |
-| SHACL shapes | `shacl` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `shacl`, `shacl-shapes` | `.ttl`, `.turtle`, `.jsonld`, `.rdf`, `.shacl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-shacl) | Ready |
-| SWIFT MT | `swift-mt` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `swift-mt`, `swift`, `mt` | `.fin`, `.mt`, `.txt`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-swift-mt) | Ready |
-| TRADACOMS | `tradacoms` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `tradacoms` | `.edi`, `.tra`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-tradacoms) | Ready |
-| TypeScript types | `typescript-types` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `typescript-types` | `.d.ts`, `.ts`, `.d.mts`, `.mts`, `.d.cts`, `.cts`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-typescript-types) | Needs toolchain — Requires the typescript-types-extractor toolchain, which is not available in this runtime. |
-| UN/EDIFACT | `edifact` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `edifact`, `un-edifact` | `.edi`, `.edifact`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-edifact) | Ready |
-| UN/EDIFACT message guide | `edifact-guide` | Beta | Export only | Catalog | — | — | — | — | — | Ready |
-| X12 implementation guide | `x12-guide` | Beta | Export only | Catalog | — | — | — | — | — | Ready |
-| XSD | `xsd` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `xsd`, `xmlschema` | `.xsd`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Zod schemas | `zod` | Beta | Import only | Catalog | `file`, `url`, `paste`, `fileset` | — | `zod` | `.d.ts`, `.ts`, `.d.mts`, `.mts`, `.d.cts`, `.cts`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-zod) | Needs toolchain — Requires the zod-schema-extractor toolchain, which is not available in this runtime. |
+| ASN.1 | `asn1` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `asn1`, `asn` | `.asn1`, `.asn`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| CDDL | `cddl` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `cddl` | `.cddl`, `.cdl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-cddl) | Ready |
+| CUE | `cue` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `cue` | `.cue`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-cue) | Needs toolchain — Requires the cue toolchain, which is not available in this runtime. |
+| Dhall | `dhall` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `dhall` | `.dhall`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-dhall) | Needs toolchain — Requires the dhall toolchain, which is not available in this runtime. |
+| DICOM | `dicom` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `dicom`, `dcm`, `dicom-json` | `.dcm`, `.dicom`, `.dic`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-dicom) | Ready |
+| DTD | `dtd` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `dtd` | `.dtd`, `.ent`, `.mod`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-dtd) | Ready |
+| EDI X12 | `edix12` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `edix12`, `x12`, `edi` | `.edi`, `.x12`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-edix12) | Ready |
+| FIX | `fix` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `fix`, `fixprotocol` | `.fix`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| FIX Orchestra | `fix-orchestra` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `fix-orchestra`, `orchestra`, `fixr` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-fix-orchestra) | Ready |
+| FlatBuffers | `flatbuffers` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `flatbuffers`, `fbs` | `.fbs`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| HL7 v2 | `hl7v2` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `hl7v2`, `hl7`, `hl7v2x` | `.hl7`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| HL7 v2 segment guide | `hl7v2-guide` | Beta | Export only | API Library | — | — | — | — | — | Ready |
+| HL7 v3 / CDA | `hl7v3` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `hl7v3`, `cda`, `c-cda`, `hl7-cda` | `.xml`, `.cda`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-hl7v3) | Ready |
+| ISO 20022 | `iso20022` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `iso20022` | `.xml`, `.xsd`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| ISO 8583 | `iso8583` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `iso8583` | `.iso8583.json`, `.8583.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| JSON Type Definition | `jtd` | Beta | Import + export | API Library | `file`, `url`, `paste` | — | `jtd`, `jsontypedefinition`, `rfc8927` | `.jtd.json`, `.json` | Generic | Ready |
+| JSON-LD contexts | `jsonld` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `jsonld`, `json-ld` | `.jsonld`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-jsonld) | Ready |
+| Kubernetes CRD | `k8s-crd` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `k8s-crd` | `.crd.yaml`, `.crd.yml`, `.yaml`, `.yml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| LwM2M / IPSO objects | `lwm2m` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `lwm2m`, `ipso` | `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-lwm2m) | Ready |
+| NACHA ACH | `nacha` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `nacha`, `ach` | `.ach`, `.nacha`, `.txt`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-nacha) | Ready |
+| NCPDP SCRIPT / Telecom | `ncpdp` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `ncpdp`, `ncpdp-script`, `ncpdp-telecom` | `.xml`, `.dat`, `.ncpdp`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-ncpdp) | Ready |
+| OWL / RDFS ontologies | `owl` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `owl`, `rdfs` | `.owl`, `.ttl`, `.turtle`, `.rdf`, `.jsonld`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-owl) | Ready |
+| Pkl | `pkl` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `pkl` | `.pkl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-pkl) | Needs toolchain — Requires the pkl toolchain, which is not available in this runtime. |
+| Pydantic models | `pydantic` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `pydantic` | `.py`, `.pyi`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-pydantic) | Ready |
+| RELAX NG | `relaxng` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `relaxng`, `relaxng-compact` | `.rng`, `.rnc`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-relaxng) | Ready |
+| SAP IDoc | `idoc` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `idoc`, `sap-idoc` | `.idoc`, `.txt`, `.xml`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-idoc) | Ready |
+| SHACL shapes | `shacl` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `shacl`, `shacl-shapes` | `.ttl`, `.turtle`, `.jsonld`, `.rdf`, `.shacl`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-shacl) | Ready |
+| SWIFT MT | `swift-mt` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `swift-mt`, `swift`, `mt` | `.fin`, `.mt`, `.txt`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-swift-mt) | Ready |
+| TRADACOMS | `tradacoms` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `tradacoms` | `.edi`, `.tra`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-tradacoms) | Ready |
+| TypeScript types | `typescript-types` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `typescript-types` | `.d.ts`, `.ts`, `.d.mts`, `.mts`, `.d.cts`, `.cts`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-typescript-types) | Needs toolchain — Requires the typescript-types-extractor toolchain, which is not available in this runtime. |
+| UN/EDIFACT | `edifact` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `edifact`, `un-edifact` | `.edi`, `.edifact`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Format-native (reviewed)](#format-edifact) | Ready |
+| UN/EDIFACT message guide | `edifact-guide` | Beta | Export only | API Library | — | — | — | — | — | Ready |
+| X12 implementation guide | `x12-guide` | Beta | Export only | API Library | — | — | — | — | — | Ready |
+| XSD | `xsd` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `xsd`, `xmlschema` | `.xsd`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Zod schemas | `zod` | Beta | Import only | API Library | `file`, `url`, `paste`, `fileset` | — | `zod` | `.d.ts`, `.ts`, `.d.mts`, `.mts`, `.d.cts`, `.cts`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | [Generic (reviewed)](#format-zod) | Needs toolchain — Requires the zod-schema-extractor toolchain, which is not available in this runtime. |
 
 ### Agent {#beta-agent}
 
 | Format | Key | Maturity | Direction | Publishable | Input kinds | Live discovery | Format keys | File extensions | Analysis | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A2A Agent Card | `a2a` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `a2a` | `.agent-card.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| ACP Agent Manifest | `acp` | Beta | Import only | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `acp` | `.acp.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| Agentic-web Site Manifest | `agents-manifest` | Beta | Import only | Catalog | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `agents-manifest` | `.json`, `.txt`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| LLM Tools | `llm-tools` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `llm-tools` | `.tools.json`, `.llm-tools.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
-| MCP Server Manifest | `mcp` | Beta | Import + export | Catalog | `file`, `url`, `paste`, `fileset` | — | `mcp` | `.mcp.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| A2A Agent Card | `a2a` | Beta | Import + export | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `a2a` | `.agent-card.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| ACP Agent Manifest | `acp` | Beta | Import only | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `acp` | `.acp.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| Agentic-web Site Manifest | `agents-manifest` | Beta | Import only | API Library | `file`, `url`, `paste`, `discovery`, `fileset` | Yes | `agents-manifest` | `.json`, `.txt`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| LLM Tools | `llm-tools` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `llm-tools` | `.tools.json`, `.llm-tools.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
+| MCP Server Manifest | `mcp` | Beta | Import + export | API Library | `file`, `url`, `paste`, `fileset` | — | `mcp` | `.mcp.json`, `.json`, `.zip`, `.tar.gz`, `.tgz`, `.tar` | Generic | Ready |
 
 ## Version coverage
 
@@ -641,7 +641,7 @@ What these formats knowingly do **not** model, from the source-format capability
 
 ### Consul service definitions {#format-consul}
 
-- A catalog is a registry, not a route table, so most of a Consul import is inference. A service's `meta.openapi_url` points at a real specification — import that for schemas.
+- A Consul catalog is a registry, not a route table, so most of a Consul import is inference. A service's `meta.openapi_url` points at a real specification — import that for schemas.
 
 ### CUE {#format-cue}
 
@@ -812,9 +812,9 @@ What these formats knowingly do **not** model, from the source-format capability
 
 ### SWIFT MT {#format-swift-mt}
 
-- **Implementation guides:** Only the SWIFT FIN block structure and the stated MT103, MT202, MT940 and MT942 field catalogue is read. No implementation guide is consulted — not SWIFT network-validated rules, SWIFT usage rules, the MX usage guidelines or market practice guides — so a document that imports is structurally readable, not claimed to be conformant. A block 3 validation flag (field 119: STP, COV, REMIT) is recorded as the sender's claim, not checked.
+- **Implementation guides:** Only the SWIFT FIN block structure and the stated MT103, MT202, MT940 and MT942 field list is read. No implementation guide is consulted — not SWIFT network-validated rules, SWIFT usage rules, the MX usage guidelines or market practice guides — so a document that imports is structurally readable, not claimed to be conformant. A block 3 validation flag (field 119: STP, COV, REMIT) is recorded as the sender's claim, not checked.
 - Where an MX counterpart is documented — MT103 → pacs.008, MT202 → pacs.009, MT202 COV → pacs.009 (COV), MT940 → camt.053, MT942 → camt.052 — it is recorded as a note, never as a conversion. This is a documented correspondence, recorded as a note. Apiome has not translated this message, has not checked it against the MX usage guidelines, and does not claim that a translation would be valid: field mappings, truncation and character-set rules, and data requirements of the MX message are outside what was read.
-- MT103, MT202 (including COV), MT940 and MT942 are read; other message types are refused. Fields are read by a small stated field catalogue; content that does not match its documented shape is kept as lines and flagged, never refused.
+- MT103, MT202 (including COV), MT940 and MT942 are read; other message types are refused. Fields are read by a small stated field list; content that does not match its documented shape is kept as lines and flagged, never refused.
 - SWIFT network-validated rules and usage rules are not evaluated, BICs are not looked up, and CHK/MAC trailers are recorded but not verified.
 
 ### TRADACOMS {#format-tradacoms}
@@ -843,7 +843,7 @@ What these formats knowingly do **not** model, from the source-format capability
 
 - The module is read by the TypeScript compiler itself (the bundled, version-pinned `typescript` package), not by a Python approximation of the language: a reference resolves to the declaration the compiler resolves it to, across `import type` and re-exports, and a utility type is the shape the compiler computes.
 - Only what the root module exports defines the model. A non-exported declaration appears only when an exported type refers to it, and a reference that resolves to nothing in the upload — an import from a module that was not included — rejects the import rather than being modelled as `any`.
-- The model's identity is the root module's first exported interface (else its first export), never the filename, so a module pasted and the same module uploaded catalog as one API.
+- The model's identity is the root module's first exported interface (else its first export), never the filename, so a module pasted and the same module uploaded API Library as one API.
 - A module that imports a code-first schema library (`zod`, `yup`, `io-ts`, `valibot`, `@sinclair/typebox`, …) declares its schemas as values this reader cannot see, and is rejected as a different format rather than imported empty.
 - TypeScript *output* is not implemented here, so a schema imported through this adapter is exported through another target's emitter and is not written back as TypeScript declarations.
 
@@ -872,5 +872,5 @@ What these formats knowingly do **not** model, from the source-format capability
 - [Import a specification](./import-a-spec.md)
 - [Format maturity](./format-maturity.md) — what stable and beta mean.
 - [Export a spec](../ship/export-a-spec.md)
-- [Catalog format details](./catalog-format-details.md) — what a catalog item records per format.
+- [Library item format details](./library-item-format-details.md) — what a library item records per format.
 - [Export fidelity](../ship/export-fidelity.md) — what survives a conversion between formats.

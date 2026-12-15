@@ -9,21 +9,21 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `arazzo-workflows` · 8 operations
 
 ## `GET /v1/workflows/{tenant_slug}/catalog/{item_id}` {#list-catalog-item-workflows-v1-workflows-tenant-slug-catalog-item-id-get}
 
-**List Catalog Item Workflows**
+**List Library Item Workflows**
 
-List the Arazzo workflows of a catalog item's latest revision.
+List the Arazzo workflows of a library item's latest revision.
 
 Supports authentication via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item UUID.
+    item_id: The library item UUID.
     auth_data: Authentication data (injected by dependency).
 
 Returns:
@@ -31,7 +31,7 @@ Returns:
     item has no revisions yet.
 
 Raises:
-    HTTPException: 400 for a malformed id; 404 when the id is not a catalog item in this
+    HTTPException: 400 for a malformed id; 404 when the id is not a library item in this
         tenant (a publishable Project is read through the versions route instead).
 
 Operation id: `list_catalog_item_workflows_v1_workflows__tenant_slug__catalog__item_id__get`
@@ -41,7 +41,7 @@ Operation id: `list_catalog_item_workflows_v1_workflows__tenant_slug__catalog__i
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -49,20 +49,20 @@ Operation id: `list_catalog_item_workflows_v1_workflows__tenant_slug__catalog__i
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list catalog item workflows. | `application/json` [`ArazzoWorkflowsResponse`](#schema-arazzoworkflowsresponse) |
+| 200 | Successful response for list library item workflows. | `application/json` [`ArazzoWorkflowsResponse`](#schema-arazzoworkflowsresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/workflows/{tenant_slug}/catalog/{item_id}/revisions/{version_id}` {#list-catalog-revision-workflows-v1-workflows-tenant-slug-catalog-item-id-revisions-version-id-get}
 
-**List Catalog Revision Workflows**
+**List API Library Revision Workflows**
 
-List the Arazzo workflows of one revision of a catalog item.
+List the Arazzo workflows of one revision of a library item.
 
 Supports authentication via JWT token or API key.
 
 Args:
     tenant_slug: The tenant slug.
-    item_id: The catalog item UUID.
+    item_id: The library item UUID.
     version_id: The revision (``versions.id``) UUID; it must belong to ``item_id``.
     auth_data: Authentication data (injected by dependency).
 
@@ -70,7 +70,7 @@ Returns:
     That revision's workflows, shaped like the latest-revision read.
 
 Raises:
-    HTTPException: 400 for a malformed id; 404 when the id is not a catalog item in this
+    HTTPException: 400 for a malformed id; 404 when the id is not a library item in this
         tenant, or the revision is not one of its revisions.
 
 Operation id: `list_catalog_revision_workflows_v1_workflows__tenant_slug__catalog__item_id__revisions__version_id__get`
@@ -80,7 +80,7 @@ Operation id: `list_catalog_revision_workflows_v1_workflows__tenant_slug__catalo
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `version_id` | path | string | yes | Version identifier or semantic version label, depending on the route. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
@@ -89,7 +89,7 @@ Operation id: `list_catalog_revision_workflows_v1_workflows__tenant_slug__catalo
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for list catalog revision workflows. | `application/json` [`ArazzoWorkflowsResponse`](#schema-arazzoworkflowsresponse) |
+| 200 | Successful response for list API Library revision workflows. | `application/json` [`ArazzoWorkflowsResponse`](#schema-arazzoworkflowsresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/workflows/{tenant_slug}/operations/{path_operation_id}` {#get-workflow-step-operation-v1-workflows-tenant-slug-operations-path-operation-id-get}
@@ -345,9 +345,9 @@ One path operation with its parameters and responses (the step drawer).
 | `operation_id` | string or null | no | The operation's `operationId`, if any |
 | `version_id` | string | yes | Revision (`versions.id`) holding the operation |
 | `version_label` | string or null | no | Display version string of that revision |
-| `project_id` | string | yes | Project or catalog item holding the operation |
+| `project_id` | string | yes | Project or library item holding the operation |
 | `project_name` | string or null | no | Project Name. |
-| `project_publishable` | boolean | no | True for a Project, false for a catalog item |
+| `project_publishable` | boolean | no | True for a Project, false for a library item |
 | `parameters` | array of `ArazzoOperationParameterOut` | no | Parameters. |
 | `responses` | array of `ArazzoOperationResponseOut` | no | Responses. |
 
@@ -358,7 +358,7 @@ One persisted Arazzo workflow of a revision, with the revision it was read from.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `version_id` | string | yes | The revision read |
-| `project_id` | string | yes | Project or catalog item owning the revision |
+| `project_id` | string | yes | Project or library item owning the revision |
 | `sources` | array of `ArazzoSourceDescriptionOut` | no | Every source the document declares |
 | `workflow` | `ArazzoWorkflowOut` | yes | Workflow. |
 
@@ -433,7 +433,7 @@ The Arazzo workflows persisted for one revision.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `version_id` | string or null | no | The revision read; null for a catalog item with no revisions |
+| `version_id` | string or null | no | The revision read; null for a library item with no revisions |
 | `project_id` | string or null | no | Project identifier the resource belongs to. |
 | `sources` | array of `ArazzoSourceDescriptionOut` | no | Every source the document declares |
 | `workflows` | array of `ArazzoWorkflowOut` | no | Workflows. |

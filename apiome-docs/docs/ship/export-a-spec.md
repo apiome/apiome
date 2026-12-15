@@ -1,6 +1,6 @@
 ---
 title: "Export a spec"
-description: "Export a catalog item or version to another format, in the app or CLI."
+description: "Export a library item or version to another format, in the app or CLI."
 sidebar_position: 5
 tags: [export]
 ---
@@ -26,7 +26,7 @@ you download anything.
 [The Export dialog](./export-dialog.mdx) is the overview: where to open it, its four steps and the
 version's **Export** panel. The steps in detail:
 
-1. Open it from a catalog item (**click "Export"** in the item's header) or from a version
+1. Open it from a library item (**click "Export"** in the item's header) or from a version
    (on **Versions**, open the version's **⋯** menu and **click "Export to another format…"**).
 2. The **Source** step names the item and version, and measures how well each format can carry
    it. **Click "Choose target"**.
@@ -48,7 +48,7 @@ version's **Export** panel. The steps in detail:
 
 **“Open in Export Studio”** at the foot of the dialog carries the source, target and options into
 the [Export studio](./export-studio.mdx), which adds options, a verify step and a job you can watch.
-For catalog items, including several at once, see [Export catalog items](./export-catalog-items.mdx).
+For library items, including several at once, see [Export library items](./export-library-items.mdx).
 
 <Screenshot id="export-dialog-targets" alt="The Export dialog's target step: format cards with fidelity badges, one greyed out with its reason" />
 
@@ -58,7 +58,7 @@ For catalog items, including several at once, see [Export catalog items](./expor
 
 The dialog, `apiome export targets` and `GET …/export/targets` all offer the same **60<!--format-count:exportable--> formats**.
 Most export from any source. A few write one format's own structure back out, so they export only
-a source imported in that format: an EDI X12 interchange in the catalog exports back to EDI X12,
+a source imported in that format: an EDI X12 interchange in the API Library exports back to EDI X12,
 but an OpenAPI version does not. For any other source their card is greyed out with that reason,
 and an export request is refused with `422`.
 
@@ -111,7 +111,7 @@ exported file.
 
 Exports are built from the source file captured when the item was imported. If that file was not
 kept, or was not stored because it contained credentials, the **Export** dialog and the
-[Export studio](./export-studio.mdx#1-source) say so instead of failing. **Click "Re-import"** to open **Import to catalog** and import the source
+[Export studio](./export-studio.mdx#1-source) say so instead of failing. **Click "Re-import"** to open **Import to API Library** and import the source
 again.
 
 <Screenshot id="export-dialog-missing-source" alt="The Export dialog for Orders RPC: it can't be exported because its source file wasn't kept, with a Re-import button" />
@@ -263,8 +263,8 @@ version is checked with the AsyncAPI parser before you download it. From the CLI
 ### CloudEvents and xRegistry {#cloudevents-and-xregistry}
 
 [CloudEvents](https://cloudevents.io) is the CNCF's common envelope for events, and
-[xRegistry](https://xregistry.io) is its catalog: a registry of schemas and CloudEvents message
-definitions with its own read API. Apiome writes both, and serves its own catalog as an xRegistry. In
+[xRegistry](https://xregistry.io) is its API Library: a registry of schemas and CloudEvents message
+definitions with its own read API. Apiome writes both, and serves its own API Library as an xRegistry. In
 the **Export** dialog and in **Export studio**, the **CloudEvents** and **xRegistry** cards sit under
 **Events**.
 
@@ -273,10 +273,10 @@ the **Export** dialog and in **Export studio**, the **CloudEvents** and **xRegis
 - **A sample event to send or test with: CloudEvents.** Export **CloudEvents** for one structured-mode
   CloudEvents 1.0 JSON event per publish or subscribe operation (`<name>.cloudevents.json`), with its
   `type`, `source`, `id` and a sample `data` payload. Options: `specversion`, `indent`.
-- **An event catalog to hand over as a file: xRegistry.** Export
+- **An event registry to hand over as a file: xRegistry.** Export
   [xRegistry](#xregistry-from-any-source) for one document with your types as a JSON Schema registry and
   your events as CloudEvents message definitions — checked against the official xRegistry schema.
-- **A catalog tools read live: the xRegistry API.** Nothing to export — point an xRegistry client at
+- **An API Library tools read live: the xRegistry API.** Nothing to export — point an xRegistry client at
   [your organization's read-only xRegistry](./serve-an-xregistry.md), public or for members, over
   every published version.
 
@@ -294,15 +294,15 @@ fidelity report starts with a critical warning and the export asks you to confir
 | **An event becomes** | A CloudEvent with a sample `data` payload | A message definition: `type`, `source`, `datacontenttype`, `dataschemaxid` | The same message definitions, one message group per project service |
 | **Types become** | Only an event's payload, written as sample `data` | JSON Schemas (draft 2020-12) | JSON Schemas, versioned by the published version |
 | **Checked by** | The CloudEvents 1.0 rules ([what it rejects](./check-an-export.mdx#formats-checked-against-their-specification)), and re-import | Structure, the official xRegistry schema, and re-import | — |
-| **Imports back with** | **Import to catalog** ([RPC and event formats](../bring-in/rpc-and-event-formats.mdx)) | [Import a CNCF xRegistry](../bring-in/xregistry-import.md) | The same importer, from the API's documents |
+| **Imports back with** | **Import to API Library** ([RPC and event formats](../bring-in/rpc-and-event-formats.mdx)) | [Import a CNCF xRegistry](../bring-in/xregistry-import.md) | The same importer, from the API's documents |
 | **CLI** | `apiome export cloudevents` | `apiome export xregistry` | `curl` (see [the API](./serve-an-xregistry.md#read-it)) |
-| **Details** | — | [xRegistry from any source](#xregistry-from-any-source) | [Serve your catalog as an xRegistry](./serve-an-xregistry.md) |
+| **Details** | — | [xRegistry from any source](#xregistry-from-any-source) | [Serve your API Library as an xRegistry](./serve-an-xregistry.md) |
 
 ### xRegistry from any source {#xregistry-from-any-source}
 
 #### When to export to xRegistry
 
-- **Publish an event catalog as a CNCF xRegistry.** An AsyncAPI, CloudEvents or other event item
+- **Publish an event registry as a CNCF xRegistry.** An AsyncAPI, CloudEvents or other event item
   becomes one [xRegistry](https://xregistry.io) document: its types as a schema registry and its
   events as CloudEvents message definitions, with each event's `type`, `source`, `datacontenttype`
   and payload schema. Tools that read xRegistry (an xRegistry server, the CloudEvents SDK
@@ -432,7 +432,7 @@ under **Agents & tools**.
 | **Fidelity report** | [What the MCP fidelity report lists](#what-the-mcp-fidelity-report-lists) | [What the fidelity report lists](#what-the-a2a-fidelity-report-lists) | — |
 | **Too many tools or skills** | More than 128 in one descriptor needs confirmation — the [grouping guard](#mcp-grouping-guard) | The same, for a card's skills | — |
 | **Checked by** | The MCP Tool schema of the chosen revision, and re-import | The A2A AgentCard schema, and re-import | — |
-| **Imports back with** | **Import to catalog** (MCP) | [Import an A2A Agent Card](../bring-in/a2a-agent-card-import.md) | [Import agentic-web site manifests](../bring-in/agents-manifest-import.md) |
+| **Imports back with** | **Import to API Library** (MCP) | [Import an A2A Agent Card](../bring-in/a2a-agent-card-import.md) | [Import agentic-web site manifests](../bring-in/agents-manifest-import.md) |
 | **CLI** | `apiome export mcp` | `apiome export a2a` | — |
 | **Where** | [The MCP card](#where-to-find-the-mcp-tool-definitions-card) | [The A2A card](#where-to-find-the-a2a-agent-card-card) | **For agents** on the organization's Browse page |
 
@@ -444,7 +444,7 @@ events and streams, auth beyond bearer and OAuth 2, and every name Apiome had to
 Exporting to **MCP Tool Definitions** turns the API's operations into the tools an MCP host lists,
 so an agent can call them. You get an MCP **server descriptor**, `<server>.mcp.json`. It holds the
 server's `name`, `title` and `version`, `capabilities.tools`, and one tool per operation. It is the
-same file **Import to catalog** reads for an MCP server, so it imports back.
+same file **Import to API Library** reads for an MCP server, so it imports back.
 
 Each tool has:
 
@@ -511,7 +511,7 @@ The [A2A Agent Card](#a2a-agent-card) export has the same guard for a card of mo
 
 Every tool is checked against the MCP Tool schema of the chosen revision before you download it. The
 descriptor describes the tools; it is not a running server. The descriptor also imports back: **Import to
-catalog** reads the same tools, with the same names and input schemas.
+API Library** reads the same tools, with the same names and input schemas.
 
 #### Where to find the MCP Tool Definitions card {#where-to-find-the-mcp-tool-definitions-card}
 
@@ -1341,7 +1341,7 @@ download.
 
 ### FHIR (StructureDefinition) from any source
 
-Exporting to **FHIR** writes each cataloged type as a FHIR **StructureDefinition logical model**
+Exporting to **FHIR** writes each imported type as a FHIR **StructureDefinition logical model**
 (`kind: logical`), with a **CodeSystem** and **ValueSet** for each enum, in one `collection` Bundle.
 Set **fhir_version** to `R4` (4.0.1, the default) or `R5` (5.0.0). Set **packaging** to `per-type` for
 one JSON file per resource.
@@ -2596,7 +2596,7 @@ same mapping, so the types come out the same in both.
 | **Pick** the XSD card and its options (version, mode, profile) | **Export** dialog → **Data schema & graph** → **XSD** | Below, *Where to find it* |
 | **See** how types, rules and names are written, and what XML Schema cannot say | The fidelity report on the card | The table below |
 | **Write** RELAX NG (`.rng`, `.rnc`) or a DTD (`.dtd`) instead | **mode** | [RELAX NG and DTD output](#relax-ng-and-dtd-output) |
-| **Write** an ISO 20022 message definition and its message catalog | **profile** `iso20022` | [ISO 20022 message profile](#iso-20022-message-profile) |
+| **Write** an ISO 20022 message definition and its message API Library | **profile** `iso20022` | [ISO 20022 message profile](#iso-20022-message-profile) |
 | **Write** a UBL 2.1 document schema, or a Peppol BIS invoice or credit note | **profile** `ubl` or `peppol` | [UBL and Peppol BIS profiles](#ubl-and-peppol-bis-profiles) |
 | **Trust** the export: XML, packaging, both XSD processors, re-import | Automatic before every download | The numbered checks below |
 | **Export** from the CLI | `apiome export xsd <item> --out <file>.xsd` | Below, *Where to find it* |
@@ -2717,9 +2717,9 @@ instead of a plain XSD:
 | **Root element** | One global element, `Document`. Its type wraps the **business element**: the message type (**message_type**, otherwise the one object no other object uses) as an element named after it, for example `CustomerCreditTransferInitiation` for `CustomerCreditTransferInitiationV09`. |
 | **Names** | Every type and element name is UpperCamelCase, ASCII letters and digits only: `customer_id` becomes `CustomerId`, `debtor-name` becomes `DebtorName`. An item imported from ISO 20022 keeps the standard's names (`GrpHdr`, `MsgId`). |
 | **Documentation** | Each type's and property's description is its `xs:documentation`. `Document` is documented with the message it carries. |
-| **Message catalog** | `message-catalog.json`, beside the schema, lists the message: its identifier, business area, message number, variant and version, namespace, schema file, root and business elements, and its message components and data types. |
+| **Message API Library** | `message-catalog.json`, beside the schema, lists the message: its identifier, business area, message number, variant and version, namespace, schema file, root and business elements, and its message components and data types. |
 
-The schema and the catalog download together as a `.zip`. An upload of the schema is recognized as an
+The schema and the API Library download together as a `.zip`. An upload of the schema is recognized as an
 ISO 20022 message definition, with its message id.
 
 The profile has three options of its own, all optional:
@@ -3686,7 +3686,7 @@ Each version × format pair is an **item**. An item that fails does not stop the
 
 ### Export several items in one job
 
-To export several catalog items or projects at once, send `items` instead of `artifact`. Each entry
+To export several library items or projects at once, send `items` instead of `artifact`. Each entry
 names an `artifact` and, optionally, a `version`; without one the item's latest version is exported.
 
 ```http
@@ -3711,7 +3711,7 @@ own, `result.batch.items[]` reports each one (now with its `artifact`), and you 
   distinct, and the job runs at most 100 item × format pairs. A request that breaks a rule is
   rejected with `422`.
 
-The Catalog's bulk **Export…** and `apiome export <format> --items` send this request for you.
+The API Library's bulk **Export…** and `apiome export <format> --items` send this request for you.
 
 ### From the CLI: several formats or several items
 
@@ -3723,7 +3723,7 @@ can still be one of the `--targets`.
 # One version to three formats: a folder per format
 apiome export graphql payments-api --targets openapi,avro --out exports/
 
-# Three catalog items, each at its latest version (or ITEM@VERSION), to one format
+# Three library items, each at its latest version (or ITEM@VERSION), to one format
 apiome export graphql --items orders-api,pets-api@1.0.0,events-bus --out exports.zip
 ```
 
@@ -3843,7 +3843,7 @@ the lifetime rules and the configuration, and [Mock try-out](./mock-try-out.mdx#
 - [Supported formats](../bring-in/supported-formats.md) — every format Apiome imports and exports,
   generated from the registries
 - [Export studio](./export-studio.mdx) — the same export step by step, with verify and a job
-- [Export catalog items](./export-catalog-items.mdx) — one item or many, every target's fidelity tier
+- [Export library items](./export-library-items.mdx) — one item or many, every target's fidelity tier
 - [Understand export fidelity](./export-fidelity.md) — cross-format exports: what is preserved,
   what is lost and why, and the risk acknowledgement
 - [Export to an API gateway](./export-to-a-gateway.md) — Kong, Gateway API, Envoy, Istio, Traefik,

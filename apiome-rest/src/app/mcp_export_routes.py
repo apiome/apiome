@@ -68,7 +68,7 @@ class McpExportTargetsRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     tenant_id: str = Field(alias="tenantId", description="The MCP key's tenant (trusted: internal route).")
-    artifact: str = Field(description="The artifact (project or catalog item) id.")
+    artifact: str = Field(description="The artifact (project or library item) id.")
     version: Optional[str] = Field(default=None, description="Revision id or label; the latest when omitted.")
 
 

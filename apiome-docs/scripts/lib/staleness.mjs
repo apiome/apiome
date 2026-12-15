@@ -29,7 +29,7 @@ export const APP_ROUTES_DIR = 'apiome-ui/src/app';
  * The repository-relative paths whose changes make a screenshot stale.
  *
  * The entry's `sources` when it lists them; otherwise the route's folder under
- * {@link APP_ROUTES_DIR} (`/ade/dashboard/catalog` → `apiome-ui/src/app/ade/dashboard/catalog`),
+ * {@link APP_ROUTES_DIR} (`/ade/dashboard/api-library` → `apiome-ui/src/app/ade/dashboard/api-library`),
  * when that folder exists.
  *
  * @param {{route: string, sources?: string[]}} screen - A manifest entry.

@@ -64,7 +64,7 @@ class RemovedFormat:
 
     Attributes:
         key: The registry key its adapter had (``cobolcopybook``), and the ``source_format`` its
-            catalog items carry.
+            library items carry.
         label: The display name used in messages (``COBOL copybook``).
         aliases: Other names a request could use for it (``cobol``, ``copybook``, …).
         extensions: File-name endings (lower case, dot-prefixed; may be compound, as in
@@ -263,7 +263,7 @@ def removed_format_message(removed: RemovedFormat, *, action: str = "imported") 
     return (
         f"{removed.label} (`{removed.key}`) is no longer supported and cannot be {action}: "
         f"Apiome covers APIs only, and this format describes {removed.describes}. "
-        "Items already in the catalog in this format stay listed read-only, with their original "
+        "Items already in the API Library in this format stay listed read-only, with their original "
         "source downloadable."
     )
 

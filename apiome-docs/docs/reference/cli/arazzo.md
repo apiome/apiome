@@ -24,9 +24,9 @@ Subcommands: [`list`](#arazzo-list), [`run`](#arazzo-run), [`show`](#arazzo-show
 
 List the Arazzo workflows a revision stores.
 
-Reads GET /v1/workflows/{tenant}/versions/{version_id}, or the catalog route with --catalog. The table counts each workflow's steps and how many resolved to an operation; --json prints the REST response (every workflow with its steps).
+Reads GET /v1/workflows/{tenant}/versions/{version_id}, or the API Library route with --catalog. The table counts each workflow's steps and how many resolved to an operation; --json prints the REST response (every workflow with its steps).
 
-Exit codes: 0 listed (an empty table when the revision holds no Arazzo document); 2 bad flags, or the project, version or catalog item is unknown; 1 server or network error.
+Exit codes: 0 listed (an empty table when the revision holds no Arazzo document); 2 bad flags, or the project, version or library item is unknown; 1 server or network error.
 
 ```text
 apiome arazzo list [OPTIONS]
@@ -38,8 +38,8 @@ apiome arazzo list [OPTIONS]
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project UUID or slug (with --version). |
 | `--version` | text |  |  | Version UUID, slug or label (with --project). |
-| `--catalog` | text |  |  | Catalog item UUID; reads its latest revision unless --revision. |
-| `--revision` | text |  |  | Catalog revision UUID (with --catalog). |
+| `--catalog` | text |  |  | Library item UUID; reads its latest revision unless --revision. |
+| `--revision` | text |  |  | API Library revision UUID (with --catalog). |
 
 ## apiome arazzo run {#arazzo-run}
 
@@ -68,8 +68,8 @@ apiome arazzo run [OPTIONS] WORKFLOW_ID
 | `--target` | text |  | yes | Verification target slug or id — a deployment or a mock target. Credentials come from the target's env/stored reference on the server, never from this flag. |
 | `--project` | text |  |  | Project UUID or slug (with --version). |
 | `--version` | text |  |  | Version UUID, slug or label (with --project). |
-| `--catalog` | text |  |  | Catalog item UUID; reads its latest revision unless --revision. |
-| `--revision` | text |  |  | Catalog revision UUID (with --catalog). |
+| `--catalog` | text |  |  | Library item UUID; reads its latest revision unless --revision. |
+| `--revision` | text |  |  | API Library revision UUID (with --catalog). |
 | `--input` | text (repeatable) |  |  | Workflow input as NAME=VALUE (repeatable); a JSON value keeps its type (count=3). |
 | `--inputs` | path |  |  | JSON or YAML file holding an object of workflow inputs. |
 | `--allow-mutating` | flag |  |  | Opt in to POST/PUT/PATCH/DELETE steps. Each still needs a fixture (--fixtures) and a target policy that allows mutating methods. |
@@ -82,7 +82,7 @@ apiome arazzo run [OPTIONS] WORKFLOW_ID
 
 Show one stored Arazzo workflow and its ordered steps.
 
-Reads GET /v1/workflows/{tenant}/versions/{version_id}/workflows/{workflow_id}; with --catalog the workflow is picked from the catalog route's list. Each step shows its target, its resolution state (resolved, unresolved, not_applicable or parse_error) and the operation it resolved to; --json prints the workflow with its revision and declared sources.
+Reads GET /v1/workflows/{tenant}/versions/{version_id}/workflows/{workflow_id}; with --catalog the workflow is picked from the API Library route's list. Each step shows its target, its resolution state (resolved, unresolved, not_applicable or parse_error) and the operation it resolved to; --json prints the workflow with its revision and declared sources.
 
 Exit codes: 0 shown; 2 bad flags, or the revision or workflow is unknown; 1 server or network error.
 
@@ -102,8 +102,8 @@ apiome arazzo show [OPTIONS] WORKFLOW_ID
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project UUID or slug (with --version). |
 | `--version` | text |  |  | Version UUID, slug or label (with --project). |
-| `--catalog` | text |  |  | Catalog item UUID; reads its latest revision unless --revision. |
-| `--revision` | text |  |  | Catalog revision UUID (with --catalog). |
+| `--catalog` | text |  |  | Library item UUID; reads its latest revision unless --revision. |
+| `--revision` | text |  |  | API Library revision UUID (with --catalog). |
 
 ## apiome arazzo validate {#arazzo-validate}
 
@@ -129,5 +129,5 @@ apiome arazzo validate [OPTIONS] [FILE]
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project UUID or slug (with --version). |
 | `--version` | text |  |  | Version UUID, slug or label (with --project). |
-| `--catalog` | text |  |  | Catalog item UUID; reads its latest revision unless --revision. |
-| `--revision` | text |  |  | Catalog revision UUID (with --catalog). |
+| `--catalog` | text |  |  | Library item UUID; reads its latest revision unless --revision. |
+| `--revision` | text |  |  | API Library revision UUID (with --catalog). |

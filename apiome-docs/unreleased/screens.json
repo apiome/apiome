@@ -60,7 +60,7 @@
     },
     {
       "id": "dependencies-tab",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"dependencies-panel\"]",
       "data": "fixture:hive-a11y/dependencies-tab.html",
       "sources": [
@@ -71,7 +71,7 @@
     },
     {
       "id": "dependencies-runtime",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"suggested-consumers\"]",
       "data": "fixture:hive-a11y/dependencies-runtime.html",
       "sources": [
@@ -110,7 +110,7 @@
     },
     {
       "id": "catalog-item-subjects",
-      "route": "/ade/dashboard/catalog",
+      "route": "/ade/dashboard/api-library",
       "waitFor": "[data-testid=\"catalog-subjects-panel\"]",
       "data": "fixture:hive-a11y/catalog-item-subjects.html",
       "sources": [

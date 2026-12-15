@@ -364,7 +364,7 @@ def test_catalog_feed_renders_changes_across_endpoints():
         resp = client.get(_CATALOG_FEED)
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/rss+xml; charset=utf-8"
-    assert "acme — MCP catalog change feed" in resp.text
+    assert "acme — MCP library change feed" in resp.text
     assert "Added tool: getWeather" in resp.text
     assert "Removed prompt: oldPrompt [breaking]" in resp.text
     minidom.parseString(resp.text)

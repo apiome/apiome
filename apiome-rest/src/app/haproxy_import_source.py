@@ -45,7 +45,7 @@ class HaproxyImportSource(ProxyRouteImportSource, register=True):
         "ssl the scheme. Map files supplied with the configuration resolve computed backends. "
         "Source-address, TLS, rate-counter and Lua conditions and TCP-mode sections are declared "
         "on the ledger. There are no request/response schemas, so the import lands in the "
-        "catalog as non-publishable and every operation is labelled inferred."
+        "API Library as non-publishable and every operation is labelled inferred."
     )
     icon = "route"
     formats = ("haproxy",)

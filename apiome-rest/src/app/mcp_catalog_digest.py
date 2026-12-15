@@ -64,7 +64,7 @@ class DigestNewEndpoint:
     Attributes:
         endpoint_id: The endpoint's id.
         name: The endpoint's display name.
-        slug: The endpoint's tenant-unique catalog slug.
+        slug: The endpoint's tenant-unique MCP library slug.
         visibility: ``private`` / ``public``.
         created_at: When the endpoint was registered (tz-aware), or ``None`` if unrecorded.
     """
@@ -157,10 +157,10 @@ class DigestHealthProblem:
 
 @dataclass(frozen=True)
 class CatalogDigest:
-    """A compiled per-tenant catalog digest over one window.
+    """A compiled per-tenant MCP library digest over one window.
 
     Attributes:
-        tenant_slug: The catalog's tenant slug.
+        tenant_slug: The MCP library's tenant slug.
         window_start: Start of the digest window (exclusive), tz-aware.
         window_end: End of the digest window (inclusive), tz-aware.
         new_endpoints: Endpoints registered during the window.
@@ -388,7 +388,7 @@ def render_digest_summary(digest: CatalogDigest) -> str:
         A single-line summary string.
     """
     if digest_is_empty(digest):
-        return f"No catalog changes for {digest.tenant_slug} in this window."
+        return f"No MCP library changes for {digest.tenant_slug} in this window."
 
     parts: List[str] = []
     if digest.new_endpoints:
@@ -404,7 +404,7 @@ def render_digest_summary(digest: CatalogDigest) -> str:
         n = len(digest.health_problems)
         parts.append(f"{n} discovery-health problem{'s' if n != 1 else ''}")
 
-    return f"Catalog digest for {digest.tenant_slug}: " + ", ".join(parts) + "."
+    return f"MCP library digest for {digest.tenant_slug}: " + ", ".join(parts) + "."
 
 
 def _iso(value: Optional[datetime]) -> Optional[str]:

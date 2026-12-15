@@ -421,7 +421,7 @@ export default function StyleGuidesTable({
           <span className="sg-foot-note">
             <Info aria-hidden />
             The built-in “Apiome Recommended” guide is read-only — duplicate it to customize.
-            Open a guide to tailor its rule catalog.
+            Open a guide to tailor its rule list.
           </span>
           <span data-testid="style-guides-count">{describeGuideCount(visible.length)}</span>
         </DataTableFoot>

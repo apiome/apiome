@@ -83,7 +83,7 @@ Each owning project's test suite fails when its pages are stale, the `reference`
 `.github/workflows/apiome-docs.yml` runs every generator with `--check`, and `yarn docs:check` fails
 when `apiome-rest/openapi.yaml` changed without regenerating `reference/rest/` (the index records the
 document's SHA-256 as `openapi_sha256`). Pages written by a generator carry `generated:` in their front
-matter, and the in-app guide search does not need a catalog entry for them.
+matter, and the in-app guide search does not need an API Library entry for them.
 
 1. Add `docs/<group>/<page>.md` (or `.mdx`, see below).
 2. Give it front matter:

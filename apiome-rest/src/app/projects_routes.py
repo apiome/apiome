@@ -496,7 +496,7 @@ def get_project_conversion_history(
     """Return the conversion-provenance rows that produced this Project, newest first (CPDO-3.3).
 
     The converted-project side of the conversion history: each entry links a target revision of this
-    Project back to the catalog item + source revision it was converted from, with the fidelity
+    Project back to the library item + source revision it was converted from, with the fidelity
     outcome, the content-addressed evidence snapshot id, and whether that snapshot is replayable.
     Empty for projects that were never a conversion target. Requires authentication + tenant
     scoping only, like every other project read.
@@ -558,8 +558,8 @@ def get_project_conversion_evidence(
 ) -> ConversionEvidenceResponse:
     """Return one page of the exact evidence graph a conversion of this Project was approved with.
 
-    The project-side twin of the catalog evidence read, and deliberately reachable even when the
-    source catalog item has been deleted (``source_project_id`` is ``SET NULL`` on the ledger): the
+    The project-side twin of the API Library evidence read, and deliberately reachable even when the
+    source library item has been deleted (``source_project_id`` is ``SET NULL`` on the ledger): the
     converted artifact must keep its approved evidence readable regardless of what happened to the
     source. Served from the content-addressed snapshot store (CPDO-3.3, V215), never rebuilt; an
     unservable snapshot degrades to an explicit HTTP 200 state, never an error.

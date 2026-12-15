@@ -14,7 +14,7 @@ import { McpGallery } from '../galleries/McpGallery';
 
 export const metadata: Metadata = {
   title: 'MCP primitives · Design system · Apiome',
-  description: 'The shared components every MCP catalog screen reuses.',
+  description: 'The shared components every MCP library screen reuses.',
 };
 
 /**
@@ -28,7 +28,7 @@ export default function McpPrimitivesPage() {
       <header className="flex flex-col gap-3">
         <h1 className="text-2xl font-semibold text-fg">MCP UI primitives</h1>
         <p className="text-sm text-fg-muted">
-          The shared, token-driven components every MCP catalog screen reuses. Part of the{' '}
+          The shared, token-driven components every MCP library screen reuses. Part of the{' '}
           <Link className="text-accent-fg hover:underline" href="/design-system">
             design system
           </Link>

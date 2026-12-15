@@ -1,6 +1,6 @@
 ---
 title: "Import FHIR APIs and profiles"
-description: "Catalog a FHIR server's CapabilityStatement and its R4, R5 or R6 profiles."
+description: "Import a FHIR server's CapabilityStatement and its R4, R5 or R6 profiles."
 sidebar_position: 48
 tags: [import, fhir, hl7, healthcare]
 ---
@@ -16,7 +16,7 @@ FHIR is a **beta** format: it works, but its round-trip fidelity is not tested i
 **HL7 FHIR** is the REST standard for healthcare APIs. Every FHIR server describes itself at
 `<base>/metadata` with a **CapabilityStatement**: the resources it serves, what you can do with each,
 and the **profiles** (StructureDefinitions) they conform to. Apiome imports both into the
-[Catalog](./catalog.mdx), in FHIR **R4**, **R5** and **R6** (the R6 ballot), and records which
+[API Library](./api-library.mdx), in FHIR **R4**, **R5** and **R6** (the R6 ballot), and records which
 release each one targets.
 
 ## What you can import
@@ -30,14 +30,14 @@ release each one targets.
 
 ## Import a file
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File Upload** and drop the document — try
    `apiome-ui/examples/fhir/07-capability-statement-r5.json` — or choose **URL Import**, enter a
    server's `/metadata` address in **Document URL** (for example
    `https://fhir.example.com/r4/metadata`) and **click "Fetch and detect"**.
 3. On **Detect & route**, Apiome reports **Auto-detected: FHIR** (`fhir`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `fhir`; see
@@ -82,11 +82,11 @@ that names no `fhirVersion` is imported without a release.
 
 ## Keep a server's item fresh
 
-A catalog item imported from a server's CapabilityStatement can re-read it on a schedule. **Open the
+A library item imported from a server's CapabilityStatement can re-read it on a schedule. **Open the
 item**, **click the Provenance tab**, **click "Set up refresh…"** on **Live refresh**, choose **FHIR
 server /metadata** in **Discover with**, and enter the server's base URL (for example
 `https://fhir.example.com/r4`). Apiome reads `<base>/metadata` and adds a version when the server's
-API changed. See [Keep a catalog item fresh](./catalog-refresh.mdx).
+API changed. See [Keep a library item fresh](./library-item-refresh.mdx).
 
 To import every profile a server declares as well, add a `registry` API source whose scope names
 the `fhir-metadata` crawl, with `"includeProfiles": true` — for example
@@ -112,6 +112,6 @@ The **Quality** step and the item's **Lint & score** tab add FHIR hygiene rules:
 ## Where next
 
 - [Supported formats](./supported-formats.md): FHIR's input kinds and versions
-- [Keep a catalog item fresh](./catalog-refresh.mdx): live refresh and drift alerts
-- [Export a spec](../ship/export-a-spec.md): write a catalog item back out as FHIR
+- [Keep a library item fresh](./library-item-refresh.mdx): live refresh and drift alerts
+- [Export a spec](../ship/export-a-spec.md): write a library item back out as FHIR
 - [Healthcare and finance standards](./healthcare-and-finance-standards.mdx): every healthcare, finance and EDI importer, and how they work together.

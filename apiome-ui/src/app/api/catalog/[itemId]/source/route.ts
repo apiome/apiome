@@ -126,7 +126,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error('Error fetching catalog item source:', error);
+    console.error('Error fetching library item source:', error);
     const message = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

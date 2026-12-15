@@ -62,7 +62,7 @@ async function renderDialog(onOpenChange: (open: boolean) => void = () => undefi
   await waitFor(() =>
     expect(global.fetch).toHaveBeenCalledWith('/api/import/sources', expect.anything())
   );
-  return screen.getByRole('dialog', { name: 'How the catalog works' });
+  return screen.getByRole('dialog', { name: 'How the API Library works' });
 }
 
 /** The counts line beside the formats heading. */
@@ -94,7 +94,7 @@ describe('CatalogAboutDialog carries the explainer', () => {
   it('states the three points', async () => {
     global.fetch = mockRegistry([source('grpc')]) as unknown as typeof fetch;
     const dialog = await renderDialog();
-    expect(within(dialog).getByText('Catalog items are stored as-is')).toBeInTheDocument();
+    expect(within(dialog).getByText('Library items are stored as-is')).toBeInTheDocument();
     expect(
       within(dialog).getByText('They are not publishable until converted')
     ).toBeInTheDocument();

@@ -35,7 +35,7 @@ jest.mock('@monaco-editor/react', () => ({
   default: (props: { value?: string }) => <textarea readOnly value={props.value ?? ''} />,
 }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { catalogDetailTabSearch } from '../src/app/components/ade/catalog/detail';
 import { CatalogRowMenu } from '../src/app/components/ade/catalog/CatalogCard';
 import type { CatalogItem } from '../src/app/components/ade/catalog/catalogModel';
@@ -68,7 +68,7 @@ const ITEM = {
   source: { kind: 'file', label: 'acme.proto', uri: null, hasContent: true, downloadable: true },
 };
 
-const DETAIL_PATH = `/ade/dashboard/catalog/${ITEM.id}`;
+const DETAIL_PATH = `/ade/dashboard/api-library/${ITEM.id}`;
 
 /** Serve the detail read; every lazy pane read is a 404, so each pane draws its own empty state. */
 function mockFetchItem() {

@@ -213,7 +213,7 @@ READ_BOUND_SOFT_BUDGET_SECONDS = 2.0
 class SourceLocation(BaseModel):
     """Where in the original source a node came from.
 
-    A pointer, never a copy: the fields address a range in the raw source the catalog already
+    A pointer, never a copy: the fields address a range in the raw source the API Library already
     serves, so a UI can open the source viewer at the right place (CPDO-2.1) without the analysis
     carrying the bytes. Every field is optional because source-location quality differs by format —
     a copybook parser knows the line, an X12 parser knows the segment ordinal and byte offset, and a
@@ -540,7 +540,7 @@ class PayloadAnalysisDocument(BaseModel):
 
 
 class PayloadAnalysisSummary(BaseModel):
-    """The small projection embedded in a catalog detail read.
+    """The small projection embedded in an API Library detail read.
 
     The detail response carries this rather than the tree: the tree can be five thousand nodes, and
     the detail screen needs only enough to decide whether to offer the *Format details* tab and what
@@ -602,7 +602,7 @@ class PayloadAnalysisRecord(BaseModel):
     Attributes:
         analysis_id: Row id.
         tenant_id: Owning tenant.
-        project_id: Catalog project the analysed revision belongs to.
+        project_id: API Library project the analysed revision belongs to.
         version_record_id: The analysed source revision.
         analysis_sequence: Monotonic sequence within the revision; highest is in force.
         content_fingerprint: SHA-256 over the canonicalized document.

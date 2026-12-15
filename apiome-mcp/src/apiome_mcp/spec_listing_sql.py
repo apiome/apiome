@@ -2,7 +2,7 @@
 
 ``spec.list``, ``spec.list_my_specs``, ``project.list``, ``spec.search`` and
 ``spec.search_semantic`` used to read ``apiome.mcp_v_public_specs``, whose ``updated_at`` is
-computed from three tables for every row, so each page read and sorted the whole public catalog
+computed from three tables for every row, so each page read and sorted the whole public API Library
 and aggregated every revision's tags. They now:
 
 1. pick the page's revisions from ``apiome.versions`` on ``mcp_listed_at`` — the view's

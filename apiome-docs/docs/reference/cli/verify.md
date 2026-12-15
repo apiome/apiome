@@ -34,10 +34,10 @@ apiome verify contract [OPTIONS]
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--project` | text |  | yes | Project slug or UUID (or Catalog item slug/UUID with --kind catalog). |
+| `--project` | text |  | yes | Project slug or UUID (or Library item slug/UUID with --kind catalog). |
 | `--version` | text |  | yes | Version label, revision UUID, or 'latest'. |
 | `--target` | text |  | yes | Verification target slug or id. Credentials come from the target's env/stored reference on the server — never from this flag. |
-| `--kind` | text | `project` |  | Which surface the artifact lives on: project (default) or catalog. |
+| `--kind` | text | `project` |  | Which surface the artifact lives on: project (default) or catalog (the API Library). |
 | `--format` | text | `json` |  | CI artifact format: json (default), junit, or sarif (SARIF 2.1.0 for code scanning). |
 | `--out` | path |  |  | Write the export artifact to this file (JSON, JUnit XML, or SARIF). |
 | `--seed` | integer range | `0` |  | Seed for generated values. The same version and seed give the same suite. |

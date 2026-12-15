@@ -66,7 +66,7 @@ class FormatLintCapability:
     """One row of the published format capability matrix.
 
     Attributes:
-        format: Canonical format key used in catalog / detection.
+        format: Canonical format key used in API Library / detection.
         mode: ``native``, ``adapted``, or ``unsupported``.
         importable: Whether an import-source adapter can ingest this format today.
         native_pack: Registered rule-pack format key, or ``openapi-schema-lint`` /

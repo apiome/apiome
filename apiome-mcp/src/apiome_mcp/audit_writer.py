@@ -2,7 +2,7 @@
 
 Recording what happened must not slow down what happened. Before this module every agent call
 awaited one ``agent_invocations`` INSERT and one ``upstream_credential_uses`` INSERT on its
-latency path, and every private catalog read and capability denial started its own background
+latency path, and every private API Library read and capability denial started its own background
 task with its own pool checkout and commit. Now each of those rows is handed to the
 :class:`AuditWriter` of the pool it would have used, which writes them a few at a time:
 

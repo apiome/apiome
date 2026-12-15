@@ -11,11 +11,11 @@ the caller waits.
 
 {/* truncate */}
 
-- **Key verification off the event loop.** bcrypt now runs in a worker thread on both the catalog
+- **Key verification off the event loop.** bcrypt now runs in a worker thread on both the API Library
   (`/mcp`) and the agent runtime (`/agent/mcp`), so a key being checked never stalls other callers.
   A key that passed recently skips bcrypt for `APIOME_MCP_KEY_CACHE_SECONDS` (60 s). Its row is still
   read on every call, so a revoked or expired key is refused on its very next call.
-- **One statement before the tool runs.** A catalog `tools/call` reads the key, the workspace's MCP
+- **One statement before the tool runs.** An API Library `tools/call` reads the key, the workspace's MCP
   policy and the called tool's policy row in one statement. A policy change still applies on the
   next call. `last_used_at` is written at most once a minute per key.
 - **Batched audit writes.** Agent invocations, upstream credential uses, private-spec reads and
@@ -30,7 +30,7 @@ the caller waits.
   `apiome-mcp-agent`). The agent runtime's pool has its own size settings, and semantic search
   shares one HTTP client.
 
-With 50 concurrent callers on a scratch database, a catalog `tools/call` went from 7 statements
+With 50 concurrent callers on a scratch database, an API Library `tools/call` went from 7 statements
 and 15.5 s p50 to 2 statements (one of them the tool's own) and 20 ms. The agent call's database
 steps went from 6 statements and 840 ms to 1 statement and 4 ms. See
 [The MCP server's database work per call](/admin/operating-apiome#the-mcp-servers-database-work-per-call)

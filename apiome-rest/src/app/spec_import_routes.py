@@ -190,7 +190,7 @@ async def _enforce_quality_gate(
         "decision, canonical entity counts, the revision fingerprint, the full lint report "
         "with findings ranked by severity then rule weight, the resolved style guide, and the "
         "tenant quality policy verdict (IXH-2.3) with the resolution tier that produced it. "
-        "Nothing is persisted: no catalog item, project, version, type row, or import job.\n\n"
+        "Nothing is persisted: no library item, project, version, type row, or import job.\n\n"
         "A document that cannot be imported is **not** an HTTP error — the response is a 200 "
         "with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation, so "
         "callers key off the code rather than parsing exception strings. Repeated pre-flights "
@@ -236,8 +236,8 @@ async def preflight_import_candidate(
         "never silent. A candidate that cannot be imported is still a 200: `ok` is false, "
         "`manifest` is null, and the embedded pre-flight report carries the stable "
         "intake-taxonomy error. Nothing is persisted.\n\n"
-        "When the request names the catalog `project_slug` the commit would use and an existing "
-        "catalog item lives under it, the response also carries the IXH-3.4 **re-import delta**: "
+        "When the request names the API Library `project_slug` the commit would use and an existing "
+        "library item lives under it, the response also carries the IXH-3.4 **re-import delta**: "
         "`canonical_diff` between the current revision's canonical model and the candidate, "
         "grouped/counted by entity family, with breaking-change grades joined where the format's "
         "classifier is available, and an explicit no-op verdict (matching fingerprints) when the "
@@ -280,7 +280,7 @@ async def preview_import_manifest(
         "`components` (breaking first; each row graded by the findings that cover it, or "
         "ungraded), and both documents for a side-by-side view.\n\n"
         "**204** when the import is not a new version of an existing Project: nothing matches, "
-        "the match is a catalog item (see the preview manifest's re-import delta), or the "
+        "the match is a library item (see the preview manifest's re-import delta), or the "
         "project has no revision yet. Nothing is persisted."
     ),
 )

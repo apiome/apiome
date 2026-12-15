@@ -319,7 +319,7 @@ export const API_KEY_SCOPE_REFERENCE: readonly ApiKeyScopeReference[] = [
   },
   {
     scope: API_KEY_SCOPE_LINT_READ,
-    allows: 'GET …/lint and …/lint/gate (catalog + MCP).',
+    allows: 'GET …/lint and …/lint/gate (API Library + MCP).',
     full: false,
   },
   {
@@ -441,7 +441,7 @@ export const API_KEY_SCOPE_PRESET_OPTIONS: readonly ApiKeyScopePresetOption[] = 
     value: 'lint',
     label: 'CI: lint',
     scopes: API_KEY_SCOPE_PRESETS.lint,
-    hint: 'GET …/lint and …/lint/gate only (catalog + MCP).',
+    hint: 'GET …/lint and …/lint/gate only (API Library + MCP).',
   },
   {
     value: 'ci_both',

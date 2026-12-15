@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `versions` · 71 operations
 
@@ -1004,7 +1004,7 @@ served from the document store once rendered; ``If-None-Match`` answers ``304``.
 
 Args:
     tenant_slug: The workspace slug (the workspace is taken from the credentials).
-    project_id: The project (or catalog item) UUID the revision belongs to.
+    project_id: The project (or library item) UUID the revision belongs to.
     version_record_id: The revision UUID (``versions.id``).
     if_none_match: ETag(s) the caller already holds.
     auth_data: The authenticated caller.
@@ -1835,7 +1835,7 @@ Request body for set version mock fixture packs.
 
 **Get Version Mock Operations**
 
-Return the mock-authoring catalogue for this version (#5529, MSC-1.3).
+Return the mock-authoring list for this version (#5529, MSC-1.3).
 
 The editor that configures response correlation needs three things the stored settings do not
 contain: the operations this version actually has (with their path, query and header
@@ -1861,7 +1861,7 @@ Args:
     auth_data: Authentication context; requires ``versions:view``.
 
 Returns:
-    The operations catalogue and the fixture names templates can read on this version.
+    The operations list and the fixture names templates can read on this version.
 
 Raises:
     HTTPException: 404 when the version does not exist in the project.
@@ -2647,7 +2647,6 @@ Args:
     tenant_slug: The tenant slug
     project_id: The project ID
     version_record_id: The version record ID
-    background_tasks: Runs the webhook fan-out after the response
     body: Optional reason / silent / keepTags / dryRun
     auth_data: Authentication data (injected by dependency)
 
@@ -3221,7 +3220,7 @@ The version's persisted mock fixture packs and their content digests (#4745 PMR-
 
 ### `VersionMockOperationsResponse` {#schema-versionmockoperationsresponse}
 
-The mock-authoring catalogue for one version (#5529 MSC-1.3).
+The mock-authoring list for one version (#5529 MSC-1.3).
 
 What an author needs to configure correlation without hand-writing JSON: the version's own
 operations and their parameters, the pointers a binding can target, the fixture names templates

@@ -584,7 +584,7 @@ export function RepositoryDetailClient() {
                   Import history
                 </h2>
                 <p className="repo-det-note">
-                  Successful catalog imports from this repository’s files.
+                  Successful API Library imports from this repository’s files.
                 </p>
               </CardHeader>
               <RepositoryImportsTable

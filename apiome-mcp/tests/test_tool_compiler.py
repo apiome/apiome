@@ -11,8 +11,8 @@ process relies on:
   agent forms them validate, while malformed ones do not. This is the in-process stand-in
   for "tools listed, schemas accepted, arguments form correctly" in Claude Desktop.
 
-The throwaway server never touches the catalog server (``apiome_mcp.server.mcp``), whose
-``tools/list`` stays the unfiltered catalog registry (``docs/AGX_COORDINATION.md``).
+The throwaway server never touches the API Library server (``apiome_mcp.server.mcp``), whose
+``tools/list`` stays the unfiltered API Library registry (``docs/AGX_COORDINATION.md``).
 """
 
 from __future__ import annotations

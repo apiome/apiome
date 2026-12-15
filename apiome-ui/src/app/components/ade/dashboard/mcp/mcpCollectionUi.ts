@@ -159,11 +159,11 @@ export function mcpCollectionMembershipHint(
   endpoints: readonly McpCatalogEndpointRef[],
 ): string {
   if (endpoints.length === 0) {
-    return 'The current catalog view has no endpoints, so this collection starts empty.';
+    return 'The current MCP library view has no endpoints, so this collection starts empty.';
   }
   const shown = endpoints.slice(0, MCP_COLLECTION_HINT_NAMES).map((e) => e.name);
   const rest = endpoints.length - shown.length;
   const names = rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
   const count = endpoints.length === 1 ? '1 endpoint' : `${endpoints.length} endpoints`;
-  return `Includes ${count} from the current catalog view: ${names}.`;
+  return `Includes ${count} from the current MCP library view: ${names}.`;
 }

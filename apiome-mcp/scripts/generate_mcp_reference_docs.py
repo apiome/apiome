@@ -5,7 +5,7 @@ Generate the MCP reference pages of the documentation site (DOCS-1.11, #5628).
 Writes:
   - apiome-docs/docs/reference/mcp/{_category_.json,index.mdx,tools.md,resources.md,prompts.md}
 
-The pages are derived from the catalog server's registry (``apiome_mcp.server.mcp``), so adding or
+The pages are derived from the API Library server's registry (``apiome_mcp.server.mcp``), so adding or
 re-describing a tool is all it takes to document it. A test (`tests/test_mcp_reference_docs.py`)
 renders the pages in memory and compares them against the committed copies, so CI fails when they
 drift. Any other file left in the folder is removed (or, with ``--check``, reported).

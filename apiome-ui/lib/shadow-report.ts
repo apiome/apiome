@@ -108,17 +108,17 @@ export const SHADOW_SECTIONS: readonly ShadowSection[] = [
   {
     key: 'shadow',
     label: 'Shadow',
-    description: 'Served by a connected gateway and described nowhere in the catalog.',
+    description: 'Served by a connected gateway and described nowhere in the API Library.',
   },
   {
     key: 'possibleMatches',
     label: 'Possible matches',
-    description: 'Served APIs that look like a catalog item. Link one only after you confirm it.',
+    description: 'Served APIs that look like a library item. Link one only after you confirm it.',
   },
   {
     key: 'drift',
     label: 'Drift',
-    description: 'Linked APIs whose deployed revision the catalog does not have.',
+    description: 'Linked APIs whose deployed revision the API Library does not have.',
   },
   {
     key: 'undeployed',
@@ -198,11 +198,11 @@ export function emptySectionCopy(section: ShadowSectionKey, staleCount: number):
   }
   switch (section) {
     case 'shadow':
-      return 'Every API your gateways serve is in the catalog or waiting for a decision.';
+      return 'Every API your gateways serve is in the API Library or waiting for a decision.';
     case 'possibleMatches':
       return 'No served API needs a link decision.';
     case 'drift':
-      return 'Every linked API serves the revision the catalog has.';
+      return 'Every linked API serves the revision the API Library has.';
     case 'undeployed':
       return 'Every described API with a server is served by a connected gateway.';
     case 'ignored':

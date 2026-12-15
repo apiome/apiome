@@ -9,15 +9,15 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog-refresh` · 6 operations
 
 ## `GET /v1/catalog/{tenant_slug}/refresh-policy` {#get-catalog-refresh-policy-v1-catalog-tenant-slug-refresh-policy-get}
 
-**Get Catalog Refresh Policy**
+**Get API Library Refresh Policy**
 
-Read the tenant kill switch for catalog item refresh (``projects:view``).
+Read the tenant kill switch for library item refresh (``projects:view``).
 
 Operation id: `get_catalog_refresh_policy_v1_catalog__tenant_slug__refresh_policy_get`
 
@@ -33,14 +33,14 @@ Operation id: `get_catalog_refresh_policy_v1_catalog__tenant_slug__refresh_polic
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog refresh policy. | `application/json` [`CatalogRefreshPolicy`](#schema-catalogrefreshpolicy) |
+| 200 | Successful response for get API Library refresh policy. | `application/json` [`CatalogRefreshPolicy`](#schema-catalogrefreshpolicy) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/catalog/{tenant_slug}/refresh-policy` {#set-catalog-refresh-policy-v1-catalog-tenant-slug-refresh-policy-put}
 
-**Set Catalog Refresh Policy**
+**Set API Library Refresh Policy**
 
-Turn catalog item refresh on or off for the whole tenant (``imports:edit``).
+Turn library item refresh on or off for the whole tenant (``imports:edit``).
 
 Off stops the scheduled sweep and manual checks for every item in the tenant; each item's
 setting is kept and resumes when the switch is turned back on.
@@ -57,7 +57,7 @@ Operation id: `set_catalog_refresh_policy_v1_catalog__tenant_slug__refresh_polic
 
 **Request body** (required)
 
-Request body for set catalog refresh policy.
+Request body for set API Library refresh policy.
 
 - `application/json` — [`CatalogRefreshPolicy`](#schema-catalogrefreshpolicy)
 
@@ -65,12 +65,12 @@ Request body for set catalog refresh policy.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for set catalog refresh policy. | `application/json` [`CatalogRefreshPolicy`](#schema-catalogrefreshpolicy) |
+| 200 | Successful response for set API Library refresh policy. | `application/json` [`CatalogRefreshPolicy`](#schema-catalogrefreshpolicy) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/catalog/{tenant_slug}/{item_id}/refresh` {#get-catalog-item-refresh-v1-catalog-tenant-slug-item-id-refresh-get}
 
-**Get Catalog Item Refresh**
+**Get Library Item Refresh**
 
 Read an item's refresh setting and last check (``projects:view``).
 
@@ -83,7 +83,7 @@ Operation id: `get_catalog_item_refresh_v1_catalog__tenant_slug___item_id__refre
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -91,12 +91,12 @@ Operation id: `get_catalog_item_refresh_v1_catalog__tenant_slug___item_id__refre
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for get catalog item refresh. | `application/json` [`CatalogRefreshOut`](#schema-catalogrefreshout) |
+| 200 | Successful response for get library item refresh. | `application/json` [`CatalogRefreshOut`](#schema-catalogrefreshout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/catalog/{tenant_slug}/{item_id}/refresh` {#put-catalog-item-refresh-v1-catalog-tenant-slug-item-id-refresh-put}
 
-**Put Catalog Item Refresh**
+**Put Library Item Refresh**
 
 Create or replace an item's refresh setting (``projects:edit``).
 
@@ -116,13 +116,13 @@ Operation id: `put_catalog_item_refresh_v1_catalog__tenant_slug___item_id__refre
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
 **Request body** (required)
 
-Request body for put catalog item refresh.
+Request body for put library item refresh.
 
 - `application/json` — [`CatalogRefreshUpdate`](#schema-catalogrefreshupdate)
 
@@ -130,12 +130,12 @@ Request body for put catalog item refresh.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for put catalog item refresh. | `application/json` [`CatalogRefreshOut`](#schema-catalogrefreshout) |
+| 200 | Successful response for put library item refresh. | `application/json` [`CatalogRefreshOut`](#schema-catalogrefreshout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `DELETE /v1/catalog/{tenant_slug}/{item_id}/refresh` {#delete-catalog-item-refresh-v1-catalog-tenant-slug-item-id-refresh-delete}
 
-**Delete Catalog Item Refresh**
+**Delete Library Item Refresh**
 
 Remove an item's refresh setting and its credential (``projects:edit``). Idempotent.
 
@@ -146,7 +146,7 @@ Operation id: `delete_catalog_item_refresh_v1_catalog__tenant_slug___item_id__re
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -154,12 +154,12 @@ Operation id: `delete_catalog_item_refresh_v1_catalog__tenant_slug___item_id__re
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 204 | Successful response for delete catalog item refresh. | — |
+| 204 | Successful response for delete library item refresh. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/catalog/{tenant_slug}/{item_id}/refresh/check` {#check-catalog-item-refresh-v1-catalog-tenant-slug-item-id-refresh-check-post}
 
-**Check Catalog Item Refresh**
+**Check Library Item Refresh**
 
 Run one live check now and return the recorded outcome (``projects:edit``).
 
@@ -181,7 +181,7 @@ Operation id: `check_catalog_item_refresh_v1_catalog__tenant_slug___item_id__ref
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `item_id` | path | string | yes | Catalog item identifier. |
+| `item_id` | path | string | yes | Library item identifier. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -189,7 +189,7 @@ Operation id: `check_catalog_item_refresh_v1_catalog__tenant_slug___item_id__ref
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for check catalog item refresh. | `application/json` [`CatalogRefreshOut`](#schema-catalogrefreshout) |
+| 200 | Successful response for check library item refresh. | `application/json` [`CatalogRefreshOut`](#schema-catalogrefreshout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}
@@ -224,7 +224,7 @@ An item's refresh setting and the outcome of its last check. Never carries a cre
 
 ### `CatalogRefreshPolicy` {#schema-catalogrefreshpolicy}
 
-The tenant kill switch for catalog item refresh.
+The tenant kill switch for library item refresh.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 ---
 slug: disabled-workspaces-leave-browse
 title: "Disabled workspaces leave Browse"
-description: "Disabling a workspace now takes its public catalog off Browse."
+description: "Disabling a workspace now takes its public API Library off Browse."
 authors: [apiome]
 ---
 
@@ -20,6 +20,6 @@ authors: [apiome]
 ## What changes for you
 
 - The change can take up to the Browse cache interval to show everywhere (two minutes by default,
-  `BROWSE_CACHE_TTL_SECONDS`); **Enable Tenant** brings the catalog back on the same schedule.
+  `BROWSE_CACHE_TTL_SECONDS`); **Enable Tenant** brings the API Library back on the same schedule.
 - If you run Apiome yourself, migration `V492` removes workspaces that are disabled today from the
-  Browse catalog when you upgrade. Nothing else to do.
+  Browse API Library when you upgrade. Nothing else to do.

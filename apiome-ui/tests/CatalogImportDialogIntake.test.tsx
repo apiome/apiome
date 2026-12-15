@@ -159,11 +159,11 @@ describe('CatalogImportDialog — URL + paste intake (MFI-26.2)', () => {
     await confirmThroughQualityStep();
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1), { timeout: 3000 });
-    expect(screen.getByText(/Stored in the catalog/i)).toBeInTheDocument();
+    expect(screen.getByText(/Stored in the API Library/i)).toBeInTheDocument();
     // The done step links the new item and keeps one dismiss button, not Close + Done (#7128).
     expect(screen.getByTestId('catalog-import-open-item')).toHaveAttribute(
       'href',
-      '/ade/dashboard/catalog/proj-26-2',
+      '/ade/dashboard/api-library/proj-26-2',
     );
     // The footer's verbs (the dialog's own corner X stays, as on every dialog).
     const footerVerbs = screen

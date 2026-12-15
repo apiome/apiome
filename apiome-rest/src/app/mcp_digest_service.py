@@ -48,7 +48,7 @@ _DIGEST_MAX_TOKENS = 400
 _DIGEST_PROMPT_TOOL_LIMIT = 40
 
 _SYSTEM_PROMPT = (
-    "You write a concise, plain-language digest of a Model Context Protocol (MCP) server for a catalog "
+    "You write a concise, plain-language digest of a Model Context Protocol (MCP) server for an MCP library "
     "browser. Given the server's declared name, instructions, and tools, write 2-4 sentences describing "
     "what the server lets a user accomplish and the kinds of tasks its tools support. Start with a phrase "
     "like \"This server lets you\". Be concrete and neutral; do not invent capabilities that are not "

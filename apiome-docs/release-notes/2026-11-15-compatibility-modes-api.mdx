@@ -26,6 +26,6 @@ breaking-change publish check all use it, and any request can override it.
   version. A change compatible with the last version but not an older one fails, and names that
   older version. Under a **block** policy, publishing it is refused.
 - **Avro by mode.** The same Avro pair now grades differently under `BACKWARD` and `FORWARD`.
-- **Rule catalogue.** `GET /v1/compatibility/rules` lists every Avro, JSON Schema, Protobuf and
+- **Rule list.** `GET /v1/compatibility/rules` lists every Avro, JSON Schema, Protobuf and
   AsyncAPI rule id with its severity under each mode or category. The table on
-  [Compatibility modes](/govern/compatibility-modes#rule-catalogue) is generated from it.
+  [Compatibility modes](/govern/compatibility-modes#rule-list) is generated from it.

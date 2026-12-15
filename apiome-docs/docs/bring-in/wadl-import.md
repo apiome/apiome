@@ -1,6 +1,6 @@
 ---
 title: "Import WADL descriptions"
-description: "Catalog legacy WADL REST services, lint and diff them, then migrate to OpenAPI."
+description: "Import legacy WADL REST services, lint and diff them, then migrate to OpenAPI."
 sidebar_position: 44.5
 tags: [import, wadl, rest, xml, xsd, legacy, lint, migrate, openapi]
 ---
@@ -18,8 +18,8 @@ description that came before OpenAPI. It is still served by Jersey and other JAX
 (`/application.wadl`) and is still common in government and enterprise services. A WADL document
 lists `resources` with nested `resource` paths, the HTTP `method`s on each, their `param`s and the
 `representation`s they send and return, with XML Schema `grammars` for the bodies. The **WADL**
-importer (`wadl`) reads it into the [Catalog](./catalog.mdx), so the service can be searched,
-versioned, diffed and linted like any other catalog item. It also gives you a direct path to
+importer (`wadl`) reads it into the [API Library](./api-library.mdx), so the service can be searched,
+versioned, diffed and linted like any other library item. It also gives you a direct path to
 OpenAPI.
 
 ## What you can import
@@ -70,13 +70,13 @@ included schema along, upload the WADL and its `.xsd` together as a `.zip` or a 
 
 ## Import it
 
-1. **Go to Bring in → Catalog** and **click "Import to catalog"** (see the
-   [import wizard](./import-wizard.mdx#import-to-catalog)).
+1. **Go to Bring in → API Library** and **click "Import to API Library"** (see the
+   [import wizard](./import-wizard.mdx#import-to-api-library)).
 2. On **Source**, choose **File** and drop the `.wadl` file (try
    `apiome-ui/examples/wadl/06-task-tracker.wadl`). You can also choose **URL** and enter the
    service's `application.wadl` address, or choose **Paste** and paste the document.
 3. On **Detect & route**, Apiome reports **Auto-detected: WADL** (`wadl`) and routes it to the
-   Catalog.
+   API Library.
 4. On **Quality**, review the lint findings and **click "Import"**.
 
 Over the API, send the document to the import endpoints with the source kind `wadl`; see
@@ -87,7 +87,7 @@ apiome import wadl ./06-task-tracker.wadl
 ```
 
 The six examples in `apiome-ui/examples/wadl/` cover a bookstore, a minimal status ping, a
-nested catalog, every param style in one file, a news-search service and a task tracker.
+nested API Library, every param style in one file, a news-search service and a task tracker.
 
 ## What Apiome reads
 
@@ -153,9 +153,9 @@ common ones. Several of them flag what will not carry over cleanly to OpenAPI:
 
 ## Migrate to OpenAPI
 
-Converting a WADL catalog item **is** the migration. **Go to Bring in → Catalog**, open the
+Converting a WADL library item **is** the migration. **Go to Bring in → API Library**, open the
 item and **click "Convert to OpenAPI Project"** (see
-[Convert a catalog item to OpenAPI](./convert-to-openapi.md)). The `wadl` conversion pack
+[Convert a library item to OpenAPI](./convert-to-openapi.md)). The `wadl` conversion pack
 carries over:
 
 - each resource path and method as an OpenAPI path and operation, and each method `id` as its

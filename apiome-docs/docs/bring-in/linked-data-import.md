@@ -1,6 +1,6 @@
 ---
 title: "Import SHACL, OWL and JSON-LD"
-description: "Catalog SHACL shapes, OWL / RDFS ontologies and JSON-LD contexts as data schemas."
+description: "Import SHACL shapes, OWL / RDFS ontologies and JSON-LD contexts as data schemas."
 sidebar_position: 27
 tags: [import, shacl, owl, rdfs, json-ld, linked-data, rdf, ontology]
 ---
@@ -15,7 +15,7 @@ SHACL shapes, OWL / RDFS ontologies and JSON-LD contexts are **beta** formats: t
 
 Publishing, pharmaceutical and government estates describe their data as **linked data**: SHACL
 shapes say what a record must contain, OWL and RDFS ontologies name the classes and properties, and
-JSON-LD contexts map JSON keys to IRIs. Apiome reads all three into the [Catalog](./catalog.mdx) as
+JSON-LD contexts map JSON keys to IRIs. Apiome reads all three into the [API Library](./api-library.mdx) as
 **data schema** items you can search, version, diff and convert:
 
 | Importer | Key | Reads |
@@ -44,7 +44,7 @@ OWL, XSD and SHACL namespaces) is kept and listed in the coverage ledger.
 
 ## SHACL shapes
 
-| SHACL | In the catalog item |
+| SHACL | In the library item |
 | --- | --- |
 | A node shape (`ex:PersonShape a sh:NodeShape`) | A **record** `PersonShape`. Its IRI is kept as the type's native ID, and its targets (`sh:targetClass`) are kept on the type |
 | A property shape (`sh:property [ sh:path ex:email ; … ]`) | A field named after the path, `email` |
@@ -68,7 +68,7 @@ every shape in a cycle in the coverage ledger.
 
 ## OWL and RDFS ontologies
 
-| OWL / RDFS | In the catalog item |
+| OWL / RDFS | In the library item |
 | --- | --- |
 | `owl:Ontology` with `rdfs:label`, `owl:versionInfo`, `rdfs:comment` | The item's name, version and description |
 | A class (`owl:Class`, `rdfs:Class`) | A **record**. Its IRI is kept as the type's native ID |
@@ -83,7 +83,7 @@ every shape in a cycle in the coverage ledger.
 | `owl:unionOf` of named classes | A **union** |
 | A named `rdfs:Datatype` with `owl:withRestrictions` | An alias of its base type, with the facets as constraints |
 
-**OWL is open-world; the catalog is closed-world.** An ontology licenses a reasoner to infer facts
+**OWL is open-world; the API Library is closed-world.** An ontology licenses a reasoner to infer facts
 it never states. Apiome imports what the ontology asserts and never what a reasoner would infer,
 and every OWL import says so in its coverage ledger. The axioms that only drive inference are kept
 on the type or field and listed in the ledger: `owl:intersectionOf` / `owl:complementOf` class
@@ -96,7 +96,7 @@ those first.
 
 ## JSON-LD contexts
 
-| JSON-LD | In the catalog item |
+| JSON-LD | In the library item |
 | --- | --- |
 | The `@context` | One **record**, named after the file (`catalog-context.jsonld` → `CatalogContext`), with a field per term |
 | A term (`"email": "schema:email"`) | A field `email`. The IRI it expands to (`https://schema.org/email`) is kept as the field's native ID, and the definition as written is kept beside it |

@@ -82,7 +82,7 @@ const GUIDE_PAGES = sitePages(SITE_DOCS_DIR)
  */
 function entry(id: string): GuideEntry {
   const found = GUIDE_ENTRIES.find((candidate) => candidate.id === id);
-  if (!found) throw new Error(`The guide catalog has no entry \`${id}\``);
+  if (!found) throw new Error(`The guide API Library has no entry \`${id}\``);
   return found;
 }
 
@@ -193,7 +193,7 @@ describe('searchGuides', () => {
 
   it('matches a keyword the title never mentions', () => {
     // The X12 vocabulary is in the guide, not in its title.
-    expect(ids('x12')).toContain('catalog-format-details');
+    expect(ids('x12')).toContain('library-item-format-details');
     expect(ids('owasp')).toContain('mcp-trust-posture-rules');
     expect(ids('gitlab')).toContain('ci-gitlab-bitbucket');
   });

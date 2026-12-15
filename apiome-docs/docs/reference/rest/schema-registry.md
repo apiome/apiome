@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-registry` · 32 operations
 
@@ -448,7 +448,7 @@ Request body for confluent lookup.
 Delete a subject (Confluent ``DELETE /subjects/{s}``); returns the deleted versions.
 
 A soft delete (``imports:edit``) hides the subject and its versions; ids keep resolving.
-``?permanent=true`` (``imports:delete``) removes a soft-deleted subject's rows; the catalog item
+``?permanent=true`` (``imports:delete``) removes a soft-deleted subject's rows; the library item
 revisions are never deleted.
 
 Operation id: `confluent_delete_subject_registry_schema__tenant__subjects__subject__delete`
@@ -743,7 +743,7 @@ Request body for put schema subject.
 Soft-delete a subject and its versions (``imports:delete``); returns the deleted versions.
 
 The versions leave every list, but their schema ids keep resolving at ``/schemas/ids/{id}``
-and the catalog item revisions are untouched.
+and the library item revisions are untouched.
 
 Operation id: `delete_schema_subject_v1_tenants__tenant_slug__schema_registry_subjects__subject__delete`
 
@@ -765,9 +765,9 @@ Operation id: `delete_schema_subject_v1_tenants__tenant_slug__schema_registry_su
 
 ## `POST /v1/tenants/{tenant_slug}/schema-registry/subjects/{subject}/attach` {#attach-catalog-item-to-subject-v1-tenants-tenant-slug-schema-registry-subjects-subject-attach-post}
 
-**Attach Catalog Item To Subject**
+**Attach Library Item To Subject**
 
-Back an empty subject with an existing catalog item (``imports:edit``).
+Back an empty subject with an existing library item (``imports:edit``).
 
 The item's latest revision becomes version 1; its earlier revisions stay as they are, and later
 registrations add revisions to the item.
@@ -785,7 +785,7 @@ Operation id: `attach_catalog_item_to_subject_v1_tenants__tenant_slug__schema_re
 
 **Request body** (required)
 
-Request body for attach catalog item to subject.
+Request body for attach library item to subject.
 
 - `application/json` — [`AttachRequest`](#schema-attachrequest)
 
@@ -793,7 +793,7 @@ Request body for attach catalog item to subject.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for attach catalog item to subject. | `application/json` [`RegisterResponse`](#schema-registerresponse) |
+| 200 | Successful response for attach library item to subject. | `application/json` [`RegisterResponse`](#schema-registerresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/schema-registry/subjects/{subject}/versions` {#list-schema-subject-versions-v1-tenants-tenant-slug-schema-registry-subjects-subject-versions-get}
@@ -831,9 +831,9 @@ Operation id: `list_schema_subject_versions_v1_tenants__tenant_slug__schema_regi
 
 Register a schema under a subject (``imports:create``).
 
-The schema is read by the same import source a catalog upload uses. Registering content the
+The schema is read by the same import source an API Library upload uses. Registering content the
 subject already holds returns its version (``created: false``); content another subject holds
-reuses that schema id and revision; new content becomes a new revision of the subject's catalog
+reuses that schema id and revision; new content becomes a new revision of the subject's library
 item (created on the first registration).
 
 Operation id: `register_schema_version_v1_tenants__tenant_slug__schema_registry_subjects__subject__versions_post`
@@ -889,11 +889,11 @@ Operation id: `get_schema_subject_version_v1_tenants__tenant_slug__schema_regist
 
 ### `AttachRequest` {#schema-attachrequest}
 
-An existing catalog item to back an empty subject.
+An existing library item to back an empty subject.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `projectId` | string | yes | The catalog item id (an Avro, JSON Schema or Protobuf item). |
+| `projectId` | string | yes | The library item id (an Avro, JSON Schema or Protobuf item). |
 | `strategy` | string or null | no | Naming strategy for a subject this creates. |
 
 ### `HTTPValidationError` {#schema-httpvalidationerror}
@@ -927,8 +927,8 @@ The registered version; ``created`` is ``false`` when the subject already held t
 | `schemaType` | string | yes | Schema Type. |
 | `fingerprint` | string | yes | Fingerprint. |
 | `references` | array of any | no | References. |
-| `projectId` | string | yes | The catalog item holding the schema. |
-| `versionRecordId` | string | yes | The catalog item revision holding the schema. |
+| `projectId` | string | yes | The library item holding the schema. |
+| `versionRecordId` | string | yes | The library item revision holding the schema. |
 | `upstreamVersion` | integer or null | no | The upstream registry's version number of a mirrored version (MFI-12.3). |
 | `upstreamSchemaId` | integer or null | no | The upstream registry's schema id of a mirrored version (MFI-12.3). |
 | `createdAt` | string (date-time) | yes | Created At. |
@@ -990,7 +990,7 @@ A schema subject.
 | `compatibilityLevel` | string or null | no | `null` = the tenant default. |
 | `effectiveCompatibilityLevel` | string | yes | This subject's level, else the tenant default. |
 | `mode` | string | yes | Mode. |
-| `projectId` | string or null | no | The catalog item new versions are registered into. |
+| `projectId` | string or null | no | The library item new versions are registered into. |
 | `versionCount` | integer | no | Number of version. |
 | `latestVersion` | integer or null | no | Latest Version. |
 | `sourceRef` | string or null | no | `registry:<url>` when a `schema-registry` connector mirrors this subject from an upstream registry (MFI-12.3); `null` for a subject registered or attached in Apiome. |
@@ -1021,7 +1021,7 @@ A subject's live versions, oldest first.
 
 ### `SubjectVersionOut` {#schema-subjectversionout}
 
-One version of a subject: a schema id and the catalog item revision that holds it.
+One version of a subject: a schema id and the library item revision that holds it.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1031,8 +1031,8 @@ One version of a subject: a schema id and the catalog item revision that holds i
 | `schemaType` | string | yes | Schema Type. |
 | `fingerprint` | string | yes | Fingerprint. |
 | `references` | array of any | no | References. |
-| `projectId` | string | yes | The catalog item holding the schema. |
-| `versionRecordId` | string | yes | The catalog item revision holding the schema. |
+| `projectId` | string | yes | The library item holding the schema. |
+| `versionRecordId` | string | yes | The library item revision holding the schema. |
 | `upstreamVersion` | integer or null | no | The upstream registry's version number of a mirrored version (MFI-12.3). |
 | `upstreamSchemaId` | integer or null | no | The upstream registry's schema id of a mirrored version (MFI-12.3). |
 | `createdAt` | string (date-time) | yes | Created At. |

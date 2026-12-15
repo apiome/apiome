@@ -126,7 +126,7 @@ class McpVersionCreatedEvent:
     Attributes:
         event_id: Deterministic id (:func:`event_id_for_version`) — the consumer idempotency key.
         tenant_id: The endpoint's owning tenant.
-        endpoint_id: The catalog endpoint that changed.
+        endpoint_id: The MCP library endpoint that changed.
         endpoint_name: Its display name (may be empty).
         endpoint_slug: Its URL slug (may be empty).
         version_id: The new ``mcp_endpoint_versions`` row.

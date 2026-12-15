@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Re-index existing catalog items into the canonical model tables (MFI-6.2 / #3754).
+"""Re-index existing library items into the canonical model tables (MFI-6.2 / #3754).
 
 The cross-protocol search (``GET /v1/search/{tenant_slug}/model``) reads the MFI-2.2 canonical
-tables. Run this once after deploying MFI-6.2 so catalog items imported before it become
+tables. Run this once after deploying MFI-6.2 so library items imported before it become
 searchable. From apiome-rest:
 
     PYTHONPATH=src python scripts/backfill_canonical_models.py
     # or
     uv run python scripts/backfill_canonical_models.py
 
-Optional ``--limit N`` processes at most N catalog items (useful for smoke runs).
-Safe to re-run: candidates are catalog items whose latest revision has no live canonical artifact.
+Optional ``--limit N`` processes at most N library items (useful for smoke runs).
+Safe to re-run: candidates are library items whose latest revision has no live canonical artifact.
 """
 
 from __future__ import annotations
@@ -31,13 +31,13 @@ from app.database import db  # noqa: E402
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Rebuild the canonical model of every catalog item whose latest revision lacks one."
+        description="Rebuild the canonical model of every library item whose latest revision lacks one."
     )
     parser.add_argument(
         "--limit",
         type=int,
         default=None,
-        help="Max number of catalog items to process in this run",
+        help="Max number of library items to process in this run",
     )
     args = parser.parse_args(argv)
 

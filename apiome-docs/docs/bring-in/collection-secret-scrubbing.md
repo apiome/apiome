@@ -44,7 +44,7 @@ The same rule decides the version's **original** in the document store
 the original, and a withheld archive has no original at all. The file as you uploaded it is never
 stored.
 
-The catalog item is built from the same scrubbed values. Request headers, query values, bodies,
+The library item is built from the same scrubbed values. Request headers, query values, bodies,
 example URLs and saved samples never keep a credential. An `Authorization` header keeps only its
 scheme word: `Bearer eyJ…` is stored as `Bearer «redacted»`.
 
@@ -54,7 +54,7 @@ Requests are written against variables (`{{baseUrl}}`, `{{token}}`), so Apiome k
 **name**. It keeps a variable's **value** only when the value is not a credential.
 
 - **A secret variable keeps its name only.** A variable is treated as a secret when its name says so
-  (`apiKey`, `accessToken`, `password` …) or when its value looks like a credential. The catalog item
+  (`apiKey`, `accessToken`, `password` …) or when its value looks like a credential. The library item
   records it with `"secret": true` and no value.
 - **A reference stays a reference.** A value written as `{{token}}` is kept as written.
 - **A base-URL variable becomes a server variable.** In Insomnia and Bruno imports, a request URL
@@ -97,7 +97,7 @@ Every import records what it redacted: the credential **types** and **sites**, n
 report appears in two places:
 
 - **The import job summary**, under `secret_scrub`.
-- **The catalog item's Provenance tab**, in the **Secret scrub** row of **Toolchain & routing**.
+- **The library item's Provenance tab**, in the **Secret scrub** row of **Toolchain & routing**.
   The row shows how many values were redacted, their types, and *Always enforced for this format*.
   Open **redaction sites** to see every one, as `line 18 · authorization-header`. For an archive
   member, the site is shown as `member:line`.

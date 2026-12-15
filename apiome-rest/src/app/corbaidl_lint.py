@@ -159,7 +159,7 @@ def _check_type_resolves(api: CanonicalApi) -> Iterable[Finding]:
                 yield (
                     path,
                     f"Type {name!r} is neither an IDL base type nor declared in this file (an #include is "
-                    "not read); an IDL compiler rejects it and the catalog cannot resolve it.",
+                    "not read); an IDL compiler rejects it and the API Library cannot resolve it.",
                 )
 
 
@@ -337,7 +337,7 @@ def _check_base_interface_declared(api: CanonicalApi) -> Iterable[Finding]:
                 yield (
                     _interface_path(api, entry),
                     f"Base interface {base!r} is not declared in this file (an #include is not read); the "
-                    "operations it gives the interface are missing from the catalog.",
+                    "operations it gives the interface are missing from the API Library.",
                 )
 
 

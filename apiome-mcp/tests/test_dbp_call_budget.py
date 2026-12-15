@@ -2,7 +2,7 @@
 
 Acceptance criteria, as tests:
 
-* a warm catalog ``tools/call`` uses one pool checkout and one statement before the tool's own
+* a warm API Library ``tools/call`` uses one pool checkout and one statement before the tool's own
   query (the key gate's key + policy read); the capability gate runs no query of its own;
 * a warm agent ``tools/call`` performs no synchronous write — the invocation row is queued on the
   batched writer — and reads one statement (the key);
@@ -114,7 +114,7 @@ class CountingPool(RecordingPool):
 
 
 def _catalog_app(pool: CountingPool) -> FastMCP:
-    """The catalog's gate chain (same order as ``apiome_mcp.server``) over one probe tool."""
+    """The API Library's gate chain (same order as ``apiome_mcp.server``) over one probe tool."""
 
     @lifespan
     async def _lifespan(server: Any) -> Any:

@@ -82,8 +82,8 @@ class ManifestTarget:
     """The address a manifest import is about.
 
     Attributes:
-        endpoint_url: The catalog ``endpoint_url`` (a URL, or a stdio command line).
-        transport: The catalog transport (``streamable_http`` / ``sse`` / ``stdio``).
+        endpoint_url: The MCP library ``endpoint_url`` (a URL, or a stdio command line).
+        transport: The MCP library transport (``streamable_http`` / ``sse`` / ``stdio``).
         name: Proposed display name for a newly created endpoint.
         slug: Proposed slug for a newly created endpoint (uniquified by the DB layer).
         declared_fingerprint: The declared surface's fingerprint.

@@ -672,8 +672,8 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
                 disabled={busy !== null}
                 title={
                   endpoint.published
-                    ? 'Remove this endpoint from the public catalog (make it private)'
-                    : "Publish this endpoint to the public catalog so it's listed in the browser"
+                    ? 'Remove this endpoint from the public MCP library (make it private)'
+                    : "Publish this endpoint to the public MCP library so it's listed in the browser"
                 }
                 data-testid="mcp-endpoint-publish"
               >
@@ -745,7 +745,7 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
         ) : error || !endpoint ? (
           <ErrorState
             title="Endpoint unavailable"
-            description={error ?? 'This MCP endpoint could not be found in your catalog.'}
+            description={error ?? 'This MCP endpoint could not be found in your MCP library.'}
             onRetry={() => void load()}
             data-testid="mcp-endpoint-error"
           />

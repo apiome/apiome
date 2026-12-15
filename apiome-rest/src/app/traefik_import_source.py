@@ -50,7 +50,7 @@ class TraefikImportSource(ProxyRouteImportSource, register=True):
         "infer canonical operations from each router's rule: Path / PathPrefix / PathRegexp, "
         "Host, Method, Header and Query matchers, with the boolean composition expanded. "
         "Middlewares ride on the operations as policy. There are no request/response schemas, "
-        "so the import lands in the catalog as non-publishable and every operation is labelled "
+        "so the import lands in the API Library as non-publishable and every operation is labelled "
         "inferred; supply schemas and convert to promote."
     )
     icon = "route"

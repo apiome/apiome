@@ -26,7 +26,7 @@ Without a key the server answers only the connection handshake: listing tools an
 refused with *MCP API key required*.
 
 Tenant admins also govern **which tools that key may call** (ceiling, defaults, and per-key
-capabilities). Listing the catalog is never filtered by those settings — see
+capabilities). Listing the API Library is never filtered by those settings — see
 [Governed keys: list vs call](#governed-keys-list-vs-call).
 
 ## 2. Connect a host
@@ -96,7 +96,7 @@ exporting and searching published specs — are listed with every parameter in t
 
 ## Governed keys: list vs call
 
-Catalog MCP separates **discovery** from **invocation**:
+API Library MCP separates **discovery** from **invocation**:
 
 | Operation | Behavior |
 |---|---|
@@ -120,7 +120,7 @@ the [CLI reference](./cli/mcp.md)).
 
 Operator-depth ADRs: `LIST_ALWAYS.md`,
 `EFFECTIVE_POLICY.md`,
-`AGX_COORDINATION.md` (catalog MCP vs agent tools).
+`AGX_COORDINATION.md` (API Library MCP vs agent tools).
 
 ## Verify
 
@@ -135,5 +135,5 @@ If a later tool call fails with `capability_disabled`, use
 
 - [MCP reference](./mcp/index.mdx) — every tool, resource and prompt, generated from the server
 - [Publish a version](../ship/publish-a-version.md) — only published specs are visible over MCP
-- [Browse published specs](../ship/browse-published-specs.md) — the same catalog, in the UI
+- [Browse published specs](../ship/browse-published-specs.md) — the same API Library, in the UI
 - **Tenants → MCP Settings** (`/ade/dashboard/tenants`) — tenant ceiling, defaults, and per-key call grants

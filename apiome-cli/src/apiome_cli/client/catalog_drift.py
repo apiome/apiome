@@ -1,4 +1,4 @@
-"""Catalog drift — request bodies and table rows for ``apiome catalog drift`` (MFI-31.3).
+"""API Library drift — request bodies and table rows for ``apiome catalog drift`` (MFI-31.3).
 
 Pure helpers, so the command module only parses options, calls REST and prints. REST owns every
 rule; these only build the body it expects and flatten its answers into rows.

@@ -38,7 +38,7 @@ jest.mock('@monaco-editor/react', () => ({
   default: (props: { value?: string }) => <textarea readOnly value={props.value ?? ''} />,
 }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { resetFormatCapabilitiesCache } from '@/app/components/ade/dashboard/catalog/useFormatCapabilities';
 
 const ITEM_ID = '11111111-2222-3333-4444-555555555555';

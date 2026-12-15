@@ -136,10 +136,10 @@ class VersionOrigin:
 
 @dataclass(frozen=True)
 class EndpointProvenance:
-    """The full provenance picture for one catalog endpoint.
+    """The full provenance picture for one MCP library endpoint.
 
     Attributes:
-        added_via: How the endpoint entered the catalog (V148 ``added_via``).
+        added_via: How the endpoint entered the MCP library (V148 ``added_via``).
         added_via_label: Human label for ``added_via``.
         added_at: When the endpoint was registered (ISO string).
         first_discovered_at: When its earliest snapshot was discovered.

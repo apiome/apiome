@@ -182,7 +182,7 @@ def resolve_import_project_target(
         raise ImportProjectTargetError(
             code=TARGET_NOT_PUBLISHABLE,
             message=(
-                f"Project {target_id!r} is a catalog item, which stores its source verbatim "
+                f"Project {target_id!r} is a library item, which stores its source verbatim "
                 "and cannot receive an imported API version. Convert it to OpenAPI first "
                 "and import into the Project that conversion produces."
             ),

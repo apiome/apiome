@@ -4,7 +4,7 @@ import { McpBrowseClient } from './McpBrowseClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'MCP Catalog — Apiome',
+  title: 'MCP Library — Apiome',
   description:
     'Browse published public Model Context Protocol servers by site, ranked by quality grade.',
 };

@@ -166,7 +166,7 @@ describe('the helpers', () => {
     expect(formatArazzoValue({ a: 1 })).toBe('{"a":1}');
     const op = checkout.steps[0].operation!;
     expect(operationOwnerHref(op)).toBe(`/ade/dashboard/versions?projectId=${op.projectId}`);
-    expect(operationOwnerHref({ ...op, projectPublishable: false })).toBe(`/ade/dashboard/catalog/${op.projectId}`);
+    expect(operationOwnerHref({ ...op, projectPublishable: false })).toBe(`/ade/dashboard/api-library/${op.projectId}`);
   });
 });
 

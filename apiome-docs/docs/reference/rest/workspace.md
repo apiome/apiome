@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `workspace` · 10 operations
 
@@ -289,7 +289,7 @@ Operation id: `search_workspace_properties_v1_workspace__tenant_slug__version__v
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `version_id` | path | string | yes | Version identifier or semantic version label, depending on the route. |
-| `q` | query | string or null | no | The property name to search for, matched case-insensitively anywhere in the name. Shorter than 2 characters answers with no hits rather than with most of the catalog; '%' and '_' match themselves rather than acting as wildcards. |
+| `q` | query | string or null | no | The property name to search for, matched case-insensitively anywhere in the name. Shorter than 2 characters answers with no hits rather than with most of the API Library; '%' and '_' match themselves rather than acting as wildcards. |
 | `limit` | query | integer or null | no | Property names to return. Default 25, clamped to 50; 0 returns no hits. 'total' always reports how many matched. |
 | `owner_limit` | query | integer or null | no | Owning classes listed per property. Default 10, clamped to 50; 0 returns counts alone, which costs one statement instead of two. 'class_count' is unaffected — it always covers the whole version. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
@@ -369,7 +369,7 @@ Validation error response emitted when request data fails schema checks.
 
 ### `ScopedCatalogPage` {#schema-scopedcatalogpage}
 
-One bounded slice of a version's catalog (DUW-1.2).
+One bounded slice of a version's API Library (DUW-1.2).
 
 Shared by the scoped class and path reads, because a client pages both the same way and a
 second identically-shaped model would only invite the two to drift apart. ``items`` stays

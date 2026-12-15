@@ -73,13 +73,13 @@ API's retention run empties the tenant's folder in the bucket or directory. The 
 
 ### Disabled tenants in Browse
 
-Disabling a tenant takes its whole public catalog off [Browse](../ship/browse-published-specs.md), as deleting it
+Disabling a tenant takes its whole public API Library off [Browse](../ship/browse-published-specs.md), as deleting it
 does, but keeps everything so you can enable it again:
 
 - Its organization page, projects, versions, changelogs and RSS / JSON feeds answer *Not found*.
-- It drops out of catalog search, search suggestions, the home page rails and the directory counts.
-- Its public MCP endpoints and collections leave the MCP catalog, its search and analytics.
-- Its MCP keys are refused on the next call (deleting the tenant does the same), and its specs leave the MCP catalog's `spec.list`, `project.list`, `spec.search` and `spec.list_tags` listings.
+- It drops out of API Library search, search suggestions, the home page rails and the directory counts.
+- Its public MCP endpoints and collections leave the MCP library, its search and analytics.
+- Its MCP keys are refused on the next call (deleting the tenant does the same), and its specs leave the MCP library's `spec.list`, `project.list`, `spec.search` and `spec.list_tags` listings.
 - **Try It** stops relaying requests for its versions.
 
 A Browse server remembers the home page rails and counts for up to two minutes

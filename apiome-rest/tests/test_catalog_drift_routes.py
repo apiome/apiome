@@ -250,7 +250,7 @@ def test_events_list_with_changes_and_a_link(store):
         "2026-10-28T12:00Z",
         "1.0.0",
     )
-    assert event["link"] == f"/ade/dashboard/catalog/{_ITEM}?tab=versions&drift={_EVENT}"
+    assert event["link"] == f"/ade/dashboard/api-library/{_ITEM}?tab=versions&drift={_EVENT}"
     assert event["changes"][0] == {
         "severity": "breaking",
         "category": "field",

@@ -493,7 +493,7 @@ def _read(files: Mapping[str, str], root: str, *, source_label: Optional[str]) -
     if not payload.get("ok") or not isinstance(schema, dict) or not exports:
         raise ZodParseError(
             f"The module exports no Zod schema{where}, so there is nothing to import. Export the "
-            "schemas the catalog should hold (`export const Order = z.object({…})`).",
+            "schemas the API Library should hold (`export const Order = z.object({…})`).",
             code="INPUT_SEMANTIC_INVALID",
         )
     return ZodDocument(

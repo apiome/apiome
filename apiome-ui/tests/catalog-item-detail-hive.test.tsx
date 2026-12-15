@@ -40,7 +40,7 @@ jest.mock('@monaco-editor/react', () => ({
   ),
 }));
 
-import { CatalogItemDetailClient } from '../src/app/ade/dashboard/catalog/[id]/CatalogItemDetailClient';
+import { CatalogItemDetailClient } from '../src/app/ade/dashboard/api-library/[id]/CatalogItemDetailClient';
 import { CatalogFormatDetailPanel } from '@/app/components/ade/dashboard/catalog/CatalogFormatDetailPanel';
 import { resetFormatCapabilitiesCache } from '@/app/components/ade/dashboard/catalog/useFormatCapabilities';
 import type { AnalysisRecord } from '@/app/utils/catalog-payload-analysis';
@@ -83,7 +83,7 @@ const ITEM = {
     importJobId: 'job_2c9f4a71',
     // MFI-25.8: what the import now records for the Toolchain & routing column.
     fingerprint: 'sha256:9a41f07be2d35c18a6e0b4f7d2c19e85c2e0',
-    routingReason: 'x12 is OpenAPI-worthy but not OpenAPI (1 operation(s), 27 type(s), 0 channel(s)) → catalog item.',
+    routingReason: 'x12 is OpenAPI-worthy but not OpenAPI (1 operation(s), 27 type(s), 0 channel(s)) → library item.',
   },
   toolVersions: { 'x12-adapter': '1.4.0', pyx12: '3.1.0' },
   // MFI-6.3: the header shows the item's domain and tags.
@@ -169,7 +169,7 @@ function mockReads(item: unknown, ok = true, refresh: unknown = REFRESH_OFF) {
       return {
         ok,
         json: async () =>
-          ok ? { success: true, item } : { success: false, error: 'Catalog item not found.' },
+          ok ? { success: true, item } : { success: false, error: 'Library item not found.' },
       } as Response;
     }
     if (url.includes('/lint')) {
@@ -256,7 +256,7 @@ describe('the page chrome', () => {
     const crumbs = screen.getByTestId('page-breadcrumb');
     expect(crumbs).toHaveTextContent('Home');
     expect(crumbs).toHaveTextContent('Bring in');
-    expect(crumbs).toHaveTextContent('Catalog');
+    expect(crumbs).toHaveTextContent('API Library');
   });
 
   it('carries the hex avatar, the status badge and the identity line', async () => {
@@ -499,7 +499,7 @@ describe('the Provenance pane', () => {
       ['catalog-detail-stage-intake', 'Source intake'],
       ['catalog-detail-stage-detection', 'Format detection'],
       ['catalog-detail-stage-normalization', 'Normalization'],
-      ['catalog-detail-stage-record', 'Catalog record'],
+      ['catalog-detail-stage-record', 'API Library record'],
     ] as const) {
       expect(within(rail).getByTestId(testId)).toHaveTextContent(title);
     }
@@ -590,7 +590,7 @@ describe('the Provenance pane', () => {
     expect(screen.getByTestId('catalog-detail-fingerprint')).toHaveTextContent('Not recorded');
     const note = screen.getByTestId('catalog-detail-routing-note');
     expect(note).toHaveTextContent(
-      'is not OpenAPI, so the import stored it as a catalog item rather than a Project.'
+      'is not OpenAPI, so the import stored it as a library item rather than a Project.'
     );
     expect(note).toHaveTextContent('Derived from the format; the import did not record a reason.');
   });
@@ -652,7 +652,7 @@ describe('the states', () => {
   it('holds the reader with a live region while the item loads', () => {
     mockReads(ITEM);
     render(<CatalogItemDetailClient itemId={ITEM.id} />);
-    expect(screen.getByText('Loading catalog item…')).toBeInTheDocument();
+    expect(screen.getByText('Loading library item…')).toBeInTheDocument();
   });
 
   it('draws the header, tab strip and Overview as skeletons while loading (MFI-28.6)', () => {
@@ -670,8 +670,8 @@ describe('the states', () => {
     render(<CatalogItemDetailClient itemId={ITEM.id} />);
     const error = await screen.findByTestId('catalog-detail-error');
     expect(error).toHaveTextContent(/not found/i);
-    fireEvent.click(within(error).getByRole('button', { name: 'Back to Catalog' }));
-    expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/catalog');
+    fireEvent.click(within(error).getByRole('button', { name: 'Back to API Library' }));
+    expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/api-library');
   });
 
   it('never offers Publish — a catalog item is the non-publishable slice of projects', async () => {
@@ -791,7 +791,7 @@ describe('the browser fixtures', () => {
       formatMetadata: {
         ...ITEM.formatMetadata,
         sourceLabel: 'orders.postman_collection.json',
-        routingReason: 'postman is OpenAPI-worthy but not OpenAPI (3 operation(s), 2 type(s), 0 channel(s)) → catalog item.',
+        routingReason: 'postman is OpenAPI-worthy but not OpenAPI (3 operation(s), 2 type(s), 0 channel(s)) → library item.',
       },
       toolVersions: { 'postman-adapter': '2.1.0' },
       paradigm: 'rest',
@@ -884,7 +884,7 @@ describe('the browser fixtures', () => {
       formatMetadata: {
         ...ITEM.formatMetadata,
         sourceLabel: 'dashboard.har',
-        routingReason: 'har is OpenAPI-worthy but not OpenAPI (6 operation(s), 4 type(s), 0 channel(s)) → catalog item.',
+        routingReason: 'har is OpenAPI-worthy but not OpenAPI (6 operation(s), 4 type(s), 0 channel(s)) → library item.',
         secretScrub: {
           scrubbed: true,
           redactions: 5,
@@ -940,7 +940,7 @@ describe('the browser fixtures', () => {
           ...ITEM.formatMetadata,
           sourceLabel: 'countries.graphql',
           inputKind: 'url',
-          routingReason: 'graphql is OpenAPI-worthy but not OpenAPI (3 operation(s), 9 type(s), 0 channel(s)) → catalog item.',
+          routingReason: 'graphql is OpenAPI-worthy but not OpenAPI (3 operation(s), 9 type(s), 0 channel(s)) → library item.',
         },
         toolVersions: { graphql: '16.9.0' },
         source: { ...ITEM.source, kind: 'url', label: 'countries.graphql', uri: 'https://countries.example.com/graphql' },
@@ -995,7 +995,7 @@ describe('the browser fixtures', () => {
       counts: { safe: 2, dangerous: 0, breaking: 1 },
       trigger: 'sweep',
       detectedAt: '2026-10-28T06:00:00Z',
-      link: `/ade/dashboard/catalog/${ITEM.id}?tab=versions&drift=${eventId}`,
+      link: `/ade/dashboard/api-library/${ITEM.id}?tab=versions&drift=${eventId}`,
     };
     await renderDetail({ ...ITEM, conversion: null, drift });
     const banner = await screen.findByTestId('catalog-drift-banner');
@@ -1150,7 +1150,7 @@ describe('the browser fixtures', () => {
                 active
                 sourceAvailable
                 onViewSourceLine={() => {}}
-                nodeHref={(nodeId) => `/ade/dashboard/catalog/${ITEM.id}?tab=format&node=${nodeId}`}
+                nodeHref={(nodeId) => `/ade/dashboard/api-library/${ITEM.id}?tab=format&node=${nodeId}`}
               />
             </div>
           </div>

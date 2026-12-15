@@ -6,7 +6,7 @@ Writes:
   - apiome-docs/docs/ship/pact-broker/compatibility.mdx (only the region between its
     `pact-broker-compat:begin` and `pact-broker-compat:end` markers)
 
-The table comes from `app.pact_broker_compat`, the catalog of every Pact Broker endpoint and how
+The table comes from `app.pact_broker_compat`, the list of every Pact Broker endpoint and how
 much of it Apiome serves. A test (`tests/test_pact_broker_compat_doc.py`) renders the region in
 memory and compares it with the committed page, so CI fails when the two drift.
 

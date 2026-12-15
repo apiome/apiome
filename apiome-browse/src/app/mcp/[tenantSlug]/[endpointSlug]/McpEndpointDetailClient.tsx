@@ -60,7 +60,7 @@ export function McpEndpointDetailClient({
     <AppShell containerSize="wide">
       <nav className="py-4 text-xs text-zinc-500 dark:text-zinc-400">
         <Link href="/mcp" className="hover:text-zinc-900 dark:hover:text-zinc-200">
-          MCP Catalog
+          MCP Library
         </Link>
         <span className="px-1.5">/</span>
         <span className="text-zinc-700 dark:text-zinc-300">{endpoint.host ?? 'Unknown host'}</span>

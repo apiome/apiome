@@ -121,7 +121,7 @@ def _auth_tenant(auth_data: Dict[str, Any]) -> str:
     response_model=GraphEdgePage,
     summary="List an entity's graph edges",
     description=(
-        "The entity's edges in the catalog dependency graph. `direction` is `out` (edges from the "
+        "The entity's edges in the API Library dependency graph. `direction` is `out` (edges from the "
         "entity, the default) or `in` (edges to it); `kind` and `provenance` filter and may repeat. "
         f"`limit` is 1–{MAX_READ_LIMIT} (default 100); `truncated` is true when more edges match. "
         "Stale edges come last with `stale: true`.\n\n"
@@ -223,7 +223,7 @@ class DependencyTarget(BaseModel):
 
     kind: Optional[str] = Field(default=None, description="The target's kind; required with `id`.")
     id: Optional[str] = None
-    slug: Optional[str] = Field(default=None, description="A project or catalog item's slug.")
+    slug: Optional[str] = Field(default=None, description="A project or library item's slug.")
 
 
 class DependencyInput(BaseModel):
@@ -272,8 +272,8 @@ class DependenciesResponse(BaseModel):
 
 _DEPENDENCY_HELP = (
     "`kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer` or `connector`; a project or "
-    "catalog item may be named by slug instead of id. Reading needs the kind's `view` and changing "
-    "needs its `edit` (`projects` for projects, catalog items and MCP endpoints, "
+    "library item may be named by slug instead of id. Reading needs the kind's `view` and changing "
+    "needs its `edit` (`projects` for projects, library items and MCP endpoints, "
     "`consumer_contracts` for consumers, `imports` for connectors)."
 )
 
@@ -376,7 +376,7 @@ class BlastRadiusEntity(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: str = Field(description="`project`, `catalog_item`, `mcp_endpoint`, `consumer` or `connector`.")
-    id: str = Field(description="Its id, or a project or catalog item's slug.")
+    id: str = Field(description="Its id, or a project or library item's slug.")
 
 
 class BlastRadiusInput(BaseModel):

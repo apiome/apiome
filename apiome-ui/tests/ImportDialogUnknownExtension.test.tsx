@@ -173,7 +173,7 @@ describe('ImportDialog analysis of a format it cannot read', () => {
     await waitFor(() =>
       expect(screen.getByTestId('import-advisory-notice')).toHaveTextContent(/typespec/i),
     );
-    expect(screen.getByTestId('import-advisory-notice')).toHaveTextContent(/Catalog importer/i);
+    expect(screen.getByTestId('import-advisory-notice')).toHaveTextContent(/API Library importer/i);
   });
 
   it('leaves the analyzer own message standing when the detector recognizes nothing', async () => {

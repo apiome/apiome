@@ -41,7 +41,7 @@ Import the file like any other specification: in the [import wizard](./import-wi
 recognises the file and picks the importer. If the wizard offers more than one format, choose the
 importer named in the table above.
 
-The API lands in the [Catalog](./catalog.mdx) as a non-publishable item, because a proxy
+The API lands in the [API Library](./api-library.mdx) as a non-publishable item, because a proxy
 configuration has no request or response schemas. To make it a Project, add schemas and
 [convert it to OpenAPI](./convert-to-openapi.md). A **Tyk OAS** definition is the exception: it is a
 real OpenAPI document, so its paths and schemas are imported as written and only the Tyk gateway
@@ -113,7 +113,7 @@ coverage ledger instead of dropping it silently:
 
 ## What is inferred
 
-On the catalog item, every service, route and parameter is **inferred**; a Tyk OAS document is declared. Those entities carry a badge with the evidence, and the
+On the library item, every service, route and parameter is **inferred**; a Tyk OAS document is declared. Those entities carry a badge with the evidence, and the
 **Provenance** filter on the **Overview** tab narrows to them — see
 [Declared, inferred and synthesized](./inference-provenance.mdx).
 

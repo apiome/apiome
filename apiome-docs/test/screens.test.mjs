@@ -33,7 +33,7 @@ const FIXTURE_ROOT = path.join(SITE_DIR, '..', 'apiome-ui', 'e2e', 'fixtures');
  * @returns {Record<string, unknown>} The entry.
  */
 function entry(overrides = {}) {
-  return {id: 'catalog', route: '/ade/dashboard/catalog', waitFor: 'main', data: 'golden-path', ...overrides};
+  return {id: 'catalog', route: '/ade/dashboard/api-library', waitFor: 'main', data: 'golden-path', ...overrides};
 }
 
 describe('parseData', () => {
@@ -413,13 +413,13 @@ describe('legacy screens', () => {
 
 describe('resolveScreenshot', () => {
   const screens = [
-    {id: 'catalog', route: '/ade/dashboard/catalog'},
+    {id: 'catalog', route: '/ade/dashboard/api-library'},
     {id: 'dark-only', route: '/x', theme: ['dark']},
     {id: 'small', route: '/y', viewport: {width: 800, height: 500}},
   ];
   it('returns the route, both images and the capture size', () => {
-    assert.deepEqual(resolveScreenshot(screens, 'catalog', 'The catalog'), {
-      route: '/ade/dashboard/catalog',
+    assert.deepEqual(resolveScreenshot(screens, 'catalog', 'The API Library'), {
+      route: '/ade/dashboard/api-library',
       sources: {light: '/img/screens/catalog.light.png', dark: '/img/screens/catalog.dark.png'},
       width: 1440,
       height: 900,

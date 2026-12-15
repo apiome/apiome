@@ -5,7 +5,7 @@ sidebar_position: 2
 tags: [governance, compatibility, breaking-changes, json-schema, avro, protobuf, asyncapi, schema-registry]
 ---
 
-When you compare two versions of a catalog item, Apiome grades every change **Safe**,
+When you compare two versions of a library item, Apiome grades every change **Safe**,
 **Dangerous** or **Breaking**. For data-schema formats, whether a change breaks anyone depends
 on who reads and who writes. Schema registries such as Confluent and Apicurio call that the
 **compatibility mode**:
@@ -119,9 +119,9 @@ the result is reported on that property. Self-referencing definitions are suppor
 
 ### Where the results show
 
-The grades appear wherever Apiome grades a JSON Schema catalog item's changes. That includes
+The grades appear wherever Apiome grades a JSON Schema library item's changes. That includes
 drift, under **What changed** on the item's **Versions** tab (see
-[Catalog refresh](../bring-in/catalog-refresh.mdx#see-what-changed)), and the change list when you
+[API Library refresh](../bring-in/library-item-refresh.mdx#see-what-changed)), and the change list when you
 re-import a file over an existing item. The classifier is named `jsonschema-compatibility`.
 
 Each grade joins the change it belongs to: a property's grade joins that property's change, and any
@@ -211,9 +211,9 @@ own.
 
 ### Where the Protobuf results show
 
-The grades appear wherever Apiome grades a Protobuf or gRPC catalog item's changes. That includes
+The grades appear wherever Apiome grades a Protobuf or gRPC library item's changes. That includes
 drift, under **What changed** on the item's **Versions** tab (see
-[Catalog refresh](../bring-in/catalog-refresh.mdx#see-what-changed)), and the change list when you
+[API Library refresh](../bring-in/library-item-refresh.mdx#see-what-changed)), and the change list when you
 re-import a file over an existing item. The **Why** column starts with the category in brackets.
 The classifier is named `buf-breaking`.
 
@@ -314,9 +314,9 @@ Its verdict replaces the grade of each whole channel or operation it classifies,
 
 ### Where the AsyncAPI results show
 
-The grades appear wherever Apiome grades an AsyncAPI catalog item's changes. That includes drift,
+The grades appear wherever Apiome grades an AsyncAPI library item's changes. That includes drift,
 under **What changed** on the item's **Versions** tab (see
-[Catalog refresh](../bring-in/catalog-refresh.mdx#see-what-changed)), and the change list when you
+[API Library refresh](../bring-in/library-item-refresh.mdx#see-what-changed)), and the change list when you
 re-import a file over an existing item. The rule id names the side and the **Why** column starts
 with the mode in brackets. The classifier is named `asyncapi-diff`.
 
@@ -418,7 +418,7 @@ both dangerous and safe changes, as it does for OpenAPI.
 
 With `transitive` on, the head is compared with the base and then with every earlier revision
 of the base, newest first, up to 50. The earlier revisions are the base's published ancestors.
-For a catalog item, which is never published, they are the item's earlier revisions.
+For a library item, which is never published, they are the item's earlier revisions.
 
 Every change against the base is listed. From an earlier revision, only breaking changes are
 added, and only ones no newer revision already reported. Each change then names the revision it
@@ -494,7 +494,7 @@ tool's verdict on the same pair:
 The Avro cases include the rows of Confluent's compatibility-types table (add or delete a field,
 with or without a default). The JSON Schema cases include Confluent's open, closed and partially
 open content-model rules. The Protobuf cases fire every Protobuf rule in the
-[rule catalogue](#protobuf-rules).
+[rule list](#protobuf-rules).
 
 Every pull request that changes a classifier runs the corpus against live reference tools. If
 Apiome and a tool disagree about whether a change is compatible, the build fails. The only
@@ -526,7 +526,7 @@ and its generated README are in `apiome-rest/tests/golden/compatibility/`.
 
 <!-- compatibility-reference-waivers:end -->
 
-## Rule catalogue
+## Rule list
 
 [`GET /v1/compatibility/rules`](../reference/rest/compatibility.md) lists every rule id these
 classifiers report, with its severity under each mode or Protobuf category. Add `?format=avro`
@@ -665,9 +665,9 @@ family: the rest of the id is the tool's own rule name.
 ## Related
 
 - [Avro import](../bring-in/avro-import.md): the Avro compatibility check and the schema registry's levels
-- [Read a catalog item's format details](../bring-in/catalog-format-details.md#json-schema-compatibility)
-- [What a Protobuf item records for comparison](../bring-in/catalog-format-details.md#protobuf-what-a-comparison-reads)
-- [What an AsyncAPI item records for comparison](../bring-in/catalog-format-details.md#asyncapi-what-a-comparison-reads)
+- [Read a library item's format details](../bring-in/library-item-format-details.md#json-schema-compatibility)
+- [What a Protobuf item records for comparison](../bring-in/library-item-format-details.md#protobuf-what-a-comparison-reads)
+- [What an AsyncAPI item records for comparison](../bring-in/library-item-format-details.md#asyncapi-what-a-comparison-reads)
 - [Reviews](./reviews.mdx): require approval for breaking changes
 - [Apicurio Registry rules](https://www.apicur.io/registry/docs/apicurio-registry/3.0.x/getting-started/assembly-rule-reference.html):
   the compatibility rules this check follows

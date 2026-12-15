@@ -1,6 +1,6 @@
 ---
 title: Legacy RPC formats
-description: Catalog WADL, CORBA IDL, ASN.1, XML-RPC, ONC RPC and z/OS Connect APIs.
+description: Import WADL, CORBA IDL, ASN.1, XML-RPC, ONC RPC and z/OS Connect APIs.
 sidebar_position: 38.7
 tags: [import, legacy, rpc, zos-connect, wadl, corba, idl, asn1, xml-rpc, onc-rpc, xdr, migration]
 ---
@@ -8,7 +8,7 @@ tags: [import, legacy, rpc, zos-connect, wadl, corba, idl, asn1, xml-rpc, onc-rp
 Some of the most important APIs in a company are also the oldest. A Java service still serves WADL,
 a telecom back-end talks CORBA, every X.509 certificate is defined in ASN.1, and a CICS program is
 exposed over REST through z/OS Connect. These contracts rarely have an OpenAPI document. Apiome
-imports each of them into the [Catalog](./catalog.mdx) with its own importer, so they can be
+imports each of them into the [API Library](./api-library.mdx) with its own importer, so they can be
 searched, versioned, diffed and linted next to your modern APIs, and moved to a modern format when
 you are ready.
 
@@ -27,11 +27,11 @@ Use this page to find the right importer.
 
 ## How it works
 
-1. **Import the file.** **Go to Bring in → Catalog**, **click "Import to catalog"**, and upload or
+1. **Import the file.** **Go to Bring in → API Library**, **click "Import to API Library"**, and upload or
    paste it on **File Upload**. Files that belong together go in one archive (`.zip`, `.tar.gz`).
    From the CLI, use `apiome import wadl`, `apiome import corbaidl`, `apiome import asn1`,
    `apiome import xmlrpc`, `apiome import oncrpc` or `apiome import zosconnect`.
-2. **It lands in the Catalog.** Interfaces, modules, methods and operations become types and
+2. **It lands in the API Library.** Interfaces, modules, methods and operations become types and
    operations, with what their encoding depends on: ASN.1's tags and constraints, CORBA's positional
    members.
 3. **Compare versions by how the wire sees them.** Import a newer file into the same item and tick
@@ -53,7 +53,7 @@ Use this page to find the right importer.
 
 IBM z/OS Connect exposes a CICS or IMS program as a REST API, or lets one call a REST API. Import
 its descriptor (`.zosconnect.json` or `.json`, the API requester or API provider JSON) like any other
-format. Apiome catalogs the descriptor's operations, with the HTTP method, path and the request and
+format. Apiome imports the descriptor's operations, with the HTTP method, path and the request and
 response structure each one names, and writes it back out from **Export**.
 
 Apiome covers APIs only, so it no longer reads the COBOL copybooks those structures live in. To
@@ -75,8 +75,8 @@ Every item writes back out in its own format from **Export**, and each one also 
 Apiome no longer imports COBOL copybooks, IMS DBD and PSB, Natural / ADABAS DDM, PL/I structures,
 VSAM cluster definitions (IDCAMS) or CICS BMS maps. They describe stored data and screens, not APIs.
 Importing one fails with the `FORMAT_REMOVED` error, which names the format. Items already in the
-catalog in these formats stay listed read-only, marked **Format no longer supported**, and their
-original source can still be downloaded. See [Catalog format details](./catalog-format-details.md#format-no-longer-supported).
+API Library in these formats stay listed read-only, marked **Format no longer supported**, and their
+original source can still be downloaded. See [API Library format details](./library-item-format-details.md#format-no-longer-supported).
 
 ## Where next
 

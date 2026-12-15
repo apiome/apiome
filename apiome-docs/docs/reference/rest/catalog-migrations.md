@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog-migrations` · 6 operations
 
@@ -49,7 +49,7 @@ Accept a suggestion (`imports:create`; a team also needs `teams:create`).
 * **Team** — creates the team with the imported name, description, email and links (or links the
   live team that already has the slug), then suggests it as the owner of everything the import
   said it owns. It is never confirmed as an owner here.
-* **Component** matched to a Project or catalog item — applies the owner suggestion (and, for
+* **Component** matched to a Project or library item — applies the owner suggestion (and, for
   Compass, the declared dependencies) to that entity. `asComponent: true` registers it as a
   component of its own instead.
 * **Component** — registers a `component` entity with its links and declared dependencies;
@@ -201,7 +201,7 @@ Overrides for accepting a suggestion; everything defaults to what the import rea
 | --- | --- | --- | --- |
 | `name` | string or null | no | Human-readable name. |
 | `slug` | string or null | no | URL-safe identifier. |
-| `asComponent` | boolean | no | For a component matched to an existing Project or catalog item: register it as a component of its own instead of applying it to the match. |
+| `asComponent` | boolean | no | For a component matched to an existing Project or library item: register it as a component of its own instead of applying it to the match. |
 
 ### `CompassUploadInput` {#schema-compassuploadinput}
 
@@ -277,11 +277,11 @@ One staged component or team.
 | `id` | string | yes | Stable resource identifier. |
 | `kind` | enum `"component"`, `"team"` | yes | Kind. |
 | `source` | enum `"backstage"`, `"compass"` | yes | Provenance source for the record (for example human or imported). |
-| `externalRef` | string | yes | Its reference in its own catalog. |
+| `externalRef` | string | yes | Its reference in its own API Library. |
 | `name` | string | yes | Human-readable name. |
 | `slug` | string | yes | URL-safe identifier. |
 | `status` | enum `"suggested"`, `"accepted"`, `"dismissed"` | yes | Status. |
 | `payload` | object | no | What accepting writes: description, category, type, links, ownerRef, references (components); description, contactEmail, chatUrl, oncallUrl, docsUrl (teams). |
-| `match` | object or null | no | `{kind, id, name, slug}` of the Project or catalog item the component already is. |
+| `match` | object or null | no | `{kind, id, name, slug}` of the Project or library item the component already is. |
 | `entity` | object or null | no | `{kind, id, slug}` of what accepting made or applied to. |
 | `decidedAt` | string or null | no | Decided At. |

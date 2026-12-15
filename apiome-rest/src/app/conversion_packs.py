@@ -175,7 +175,7 @@ class PackRefinement:
 
 
 class ConversionPack:
-    """One source format's refinement of the catalog → OpenAPI projection.
+    """One source format's refinement of the API Library → OpenAPI projection.
 
     Subclass with ``register=True`` to add a pack. Class attributes describe the pack; the two
     hooks default to "change nothing", so a pack that only documents its format is valid.

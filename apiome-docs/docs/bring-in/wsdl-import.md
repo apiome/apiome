@@ -1,6 +1,6 @@
 ---
 title: "Import a SOAP / WSDL service"
-description: "Catalog a WSDL file, a WSDL split across files, or a live SOAP service."
+description: "Import a WSDL file, a WSDL split across files, or a live SOAP service."
 sidebar_position: 44
 tags: [import, wsdl, soap, xsd, singlewsdl, breaking-changes, c14n]
 ---
@@ -14,8 +14,8 @@ WSDL is a **beta** format: it works, but its round-trip fidelity is not tested i
 <!-- format-maturity:beta:end -->
 
 The **WSDL** importer (`wsdl`) reads a SOAP service description, WSDL 1.1 or 2.0, into the
-[Catalog](./catalog.mdx). Its XSD types become types, and each port-type operation becomes an
-operation. You can then search, version, diff and convert it like any other catalog item.
+[API Library](./api-library.mdx). Its XSD types become types, and each port-type operation becomes an
+operation. You can then search, version, diff and convert it like any other library item.
 
 ## When to use it
 
@@ -29,26 +29,26 @@ endpoints included). For an XML Schema on its own, with no service around it, us
 
 | Step | Where | Details |
 | --- | --- | --- |
-| **Import** a `.wsdl` file | **Import to catalog** → **WSDL**, or `apiome import wsdl` | [Import it](#import-it) |
+| **Import** a `.wsdl` file | **Import to API Library** → **WSDL**, or `apiome import wsdl` | [Import it](#import-it) |
 | **Import** a description split across files | Upload a `.zip`, `.tar.gz` or `.tar`, or `apiome import wsdl ./folder/` | [A description split across files](#a-description-split-across-files) |
 | **Discover** a running SOAP service | **URL Import** with its `?wsdl` URL, or `apiome import wsdl --discover` | [Discover a live service](#discover-a-live-service) |
-| **See** what the description became: services, messages, faults, servers | The catalog item | [What the catalog item records](#what-the-catalog-item-records) |
+| **See** what the description became: services, messages, faults, servers | The library item | [What the library item records](#what-the-library-item-records) |
 | **Check** the bindings and imports against the WS-I Basic Profile | Automatic on every import; problems show in lint | [WS-I Basic Profile checks](#ws-i-basic-profile-checks) |
-| **Compare** two versions by SOAP and XML Schema compatibility | Tick two versions on the catalog item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
-| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the catalog item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
-| **Export** back to WSDL (1.1 or 2.0) and XSD | **Export** on the catalog item | [WSDL and XSD from any source](../ship/export-a-spec.md#wsdl-and-xsd-from-any-source) · [WSDL 2.0](../ship/export-a-spec.md#wsdl-2-0-output) |
+| **Compare** two versions by SOAP and XML Schema compatibility | Tick two versions on the library item's **Versions** tab | [Breaking changes between versions](#breaking-changes-between-versions) |
+| **Convert** to an OpenAPI project | **Convert to OpenAPI** on the library item | [Per-format conversion packs](./convert-to-openapi.md#per-format-conversion-packs) |
+| **Export** back to WSDL (1.1 or 2.0) and XSD | **Export** on the library item | [WSDL and XSD from any source](../ship/export-a-spec.md#wsdl-and-xsd-from-any-source) · [WSDL 2.0](../ship/export-a-spec.md#wsdl-2-0-output) |
 
 ## Import it
 
 | What you have | How to bring it in |
 | --- | --- |
-| One `.wsdl` file | Upload, paste or link it in the [import wizard](./import-wizard.mdx) (**Import to catalog** → **WSDL**), or `apiome import wsdl ./service.wsdl`. |
+| One `.wsdl` file | Upload, paste or link it in the [import wizard](./import-wizard.mdx) (**Import to API Library** → **WSDL**), or `apiome import wsdl ./service.wsdl`. |
 | A WSDL that imports other files | Upload them together as a `.zip`, `.tar.gz` or `.tar`, or `apiome import wsdl ./service-folder/`. |
 | A running SOAP service | Enter its `?wsdl` URL in **URL Import** (see [In the import wizard](#in-the-import-wizard)), or `apiome import wsdl --discover https://host/Service.svc` |
 
-## What the catalog item records
+## What the library item records
 
-| WSDL | Catalog item |
+| WSDL | Library item |
 | --- | --- |
 | Each `portType` (1.1) or `interface` (2.0) | A service, with one operation per WSDL operation |
 | An operation's input and output | Its request and response messages |
@@ -75,7 +75,7 @@ A WSDL often pulls in other documents:
   in another description with its own messages, port types or interfaces, bindings and services.
   WCF services publish their contract this way.
 
-When you upload the files together, every one of them is read, at any depth, and the API is cataloged
+When you upload the files together, every one of them is read, at any depth, and the API is imported
 as one: types from the schemas, and messages and operations from the imported descriptions. Each
 location is found the way a SOAP toolkit finds it:
 
@@ -87,10 +87,10 @@ location is found the way a SOAP toolkit finds it:
 
 A location nothing in the upload answers, or a file that is not well-formed XML, is skipped, and the
 types it would have supplied stay unresolved. Lint reports it as
-[`wsi.unresolved-import`](#ws-i-basic-profile-checks), and the catalog item lists it under
+[`wsi.unresolved-import`](#ws-i-basic-profile-checks), and the library item lists it under
 `xml_import_graph` (see below). Each file is read once, so an import cycle ends.
 
-### What the catalog item keeps about its files
+### What the library item keeps about its files
 
 | Key | Holds |
 | --- | --- |
@@ -101,26 +101,26 @@ types it would have supplied stay unresolved. Lint reports it as
 The **canonical XML hash** is computed after every import is resolved. It ignores how each file is
 written: whitespace, comments, attribute order and namespace prefixes (`xs:` or `xsd:`, including
 inside `type="tns:Order"`). It changes when anything else does, in the root file or in any file it
-imports, `xs:documentation` included. It is the item's format hash. A new catalog version is still
-decided by the catalog's own fingerprint, so a documentation-only edit or a renamed file creates no
+imports, `xs:documentation` included. It is the item's format hash. A new API Library version is still
+decided by the API Library's own fingerprint, so a documentation-only edit or a renamed file creates no
 version.
 
 A schema is **XSD 1.1** when it says so (`vc:minVersion="1.1"`) or uses an XSD 1.1 element, such as
 `xs:assert`, `xs:alternative` or `xs:openContent`. Its types are read as they are in XSD 1.0;
-assertions and type alternatives are not part of the catalog item.
+assertions and type alternatives are not part of the library item.
 
 ## Discover a live service
 
 ### In the import wizard
 
-1. On the [Catalog](./catalog.mdx), **click “Import to catalog”** and choose **URL Import**.
+1. On the [API Library](./api-library.mdx), **click “Import to API Library”** and choose **URL Import**.
 2. Enter the service's description URL as the **Document URL**, for example
    `https://soap.example.com/Calculator.svc?wsdl`. A bare WCF or ASMX endpoint (`…/Calculator.svc`,
    `…/Service.asmx`) works too.
 3. **Click “Fetch and detect”**.
 
 The wizard asks the service for **`?singleWsdl`** first, the whole description with its imports
-inlined, and uses **`?wsdl`** when the service does not offer it. The catalog item records the URL
+inlined, and uses **`?wsdl`** when the service does not offer it. The library item records the URL
 that answered. A `.wsdl` URL, a `?singleWsdl` URL or any other URL is fetched as you entered it.
 
 The fetch runs in your browser, so the service must allow requests from Apiome (CORS). A `?wsdl`
@@ -168,7 +168,7 @@ Every imported description is checked against the
 [WS-I Basic Profile](https://www.ws-i.org/Profiles/BasicProfile-1.2-2010-11-09.html), the rules SOAP
 toolkits follow to interoperate. The checks read the bindings and imports exactly as written,
 including those in the files the description imports. Problems never stop the import; each is
-listed on the catalog item (`wsdl_wsi_issues`, up to 50, with `wsdl_wsi_issue_count`) and reported
+listed on the library item (`wsdl_wsi_issues`, up to 50, with `wsdl_wsi_issue_count`) and reported
 by lint at a path such as `wsdl:/binding/OrdersSoap/operation/GetOrder/input`.
 
 | Rule | Severity | What it catches |
@@ -191,7 +191,7 @@ and import it again.
 
 ## Breaking changes between versions
 
-When you compare two versions of a WSDL catalog item, each change is graded by SOAP and XML
+When you compare two versions of a WSDL library item, each change is graded by SOAP and XML
 Schema compatibility. The import records what these rules need: each operation's message exchange
 pattern and its SOAP binding's `soapAction` and style, and each element's `minOccurs`, `maxOccurs`,
 `nillable`, `default` and simple-type restrictions (`enumeration`, `pattern`, `length`,
@@ -218,7 +218,7 @@ dangerous, and a looser restriction is dangerous too.
 | A restriction loosened: an enumeration value added, a facet removed, a bound loosened | Dangerous | `wsdl.facet-widened` |
 | Only the spelling changed (`maxOccurs="1"` written out) | Safe | `wsdl.element-unchanged-on-the-wire` |
 
-New operations and types are safe, and anything removed is breaking. Standalone `.xsd` catalog
+New operations and types are safe, and anything removed is breaking. Standalone `.xsd` library
 items are graded by the standard rules.
 
 ## Related

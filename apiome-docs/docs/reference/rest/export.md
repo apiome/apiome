@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export` · 19 operations
 
@@ -286,7 +286,7 @@ Operation id: `list_export_runs_v1_export__tenant_slug__runs_get`
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `artifact` | query | string or null | no | Only runs of this artifact (project or catalog item) id. |
+| `artifact` | query | string or null | no | Only runs of this artifact (project or library item) id. |
 | `target` | query | string or null | no | Only runs that requested this target key. |
 | `actor` | query | string or null | no | Only runs started by this user id. |
 | `state` | query | enum `"completed"`, `"failed"`, `"canceled"` or null | no | Only runs that ended so. |
@@ -870,7 +870,7 @@ One run with its stored reports, per target.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `job_id` | string | yes | Job ID. |
-| `artifact_id` | string | yes | The exported artifact (project or catalog item) id. |
+| `artifact_id` | string | yes | The exported artifact (project or library item) id. |
 | `artifact_name` | string or null | no | The source's name, when known. |
 | `version_record_id` | string or null | no | Version Record ID. |
 | `version_label` | string or null | no | The exported revision's version label. |

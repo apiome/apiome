@@ -330,7 +330,7 @@ function InteractionDetail({ ix, index, problems, flag, revision, suggestions, f
           Provider state <span className="ppub-hint">(what must be true first)</span>
         </span>
         <StateRows idPrefix={id} states={ix.states} suggestions={suggestions} onChange={(states) => onChange({ states })} />
-        <p className="ppub-hint">Suggestions come from the provider’s state catalogue and the mock’s scenarios.</p>
+        <p className="ppub-hint">Suggestions come from the provider’s state list and the mock’s scenarios.</p>
       </div>
 
       {ix.kind === 'message' ? (

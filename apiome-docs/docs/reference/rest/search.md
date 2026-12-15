@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `search` · 1 operation
 
@@ -19,7 +19,7 @@ Tag: `search` · 1 operation
 
 Search the tenant's normalized model across every format (MFI-6.2, #3754).
 
-Matches operations, types and messages of catalog items and Projects alike. Values within one
+Matches operations, types and messages of library items and Projects alike. Values within one
 facet OR together and facets AND; each facet's counts are computed over the matches every
 *other* facet keeps, so ticking a value shows exactly that many. An unknown facet value narrows
 to nothing rather than failing. Matches are ranked by full-text relevance; at most 2 000 are

@@ -90,7 +90,7 @@ function renderPane(
       active
       sourceAvailable={options.sourceAvailable ?? true}
       onViewSourceLine={jest.fn()}
-      nodeHref={(nodeId) => `/ade/dashboard/catalog/${ITEM_ID}?tab=format&node=${nodeId}`}
+      nodeHref={(nodeId) => `/ade/dashboard/api-library/${ITEM_ID}?tab=format&node=${nodeId}`}
       viewportHeight={options.viewportHeight}
     />,
   );

@@ -33,7 +33,7 @@ def calls(monkeypatch) -> List[Dict[str, Any]]:
                     "id": "u-1", "entity_kind": "catalog_item",
                     "entity_id": "22222222-2222-4222-8222-222222222222",
                     "finding_type": "owner_breaking_change",
-                    "payload": {"summary": "2 breaking changes", "link": "/ade/dashboard/catalog/x"},
+                    "payload": {"summary": "2 breaking changes", "link": "/ade/dashboard/api-library/x"},
                     "occurrences": 3, "first_seen_at": "2026-10-18T10:00:00+00:00",
                     "last_seen_at": "2026-10-18T11:00:00+00:00",
                 }

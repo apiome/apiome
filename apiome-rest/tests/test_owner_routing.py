@@ -273,7 +273,7 @@ def test_entity_links() -> None:
     assert entity_link("project", _PROJECT, tab="lint") == (
         f"/ade/dashboard/versions?projectId={_PROJECT}&tab=lint"
     )
-    assert entity_link("catalog_item", _PROJECT, tab="lint") == f"/ade/dashboard/catalog/{_PROJECT}?tab=lint"
+    assert entity_link("catalog_item", _PROJECT, tab="lint") == f"/ade/dashboard/api-library/{_PROJECT}?tab=lint"
     assert entity_link("connector", _PROJECT, tab="runs") == f"/ade/dashboard/connectors/{_PROJECT}?tab=runs"
     assert entity_link("mcp_endpoint", _PROJECT) == f"/ade/dashboard/mcp/{_PROJECT}"
     assert entity_link("consumer", _PROJECT) is None

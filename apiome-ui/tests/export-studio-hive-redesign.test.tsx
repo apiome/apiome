@@ -307,9 +307,9 @@ describe('the Studio wears the shared page chrome', () => {
 
   it('follows a catalog origin back to the catalog', async () => {
     await renderStudio({ origin: 'catalog' });
-    expect(screen.getByRole('link', { name: /back to catalog/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /back to API Library/i })).toHaveAttribute(
       'href',
-      expect.stringContaining('/catalog'),
+      expect.stringContaining('/api-library'),
     );
   });
 

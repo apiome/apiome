@@ -128,7 +128,7 @@ class ManagedRuleset:
         expected_impact: What turning this tier on does to ordinary documentation traffic, in
             prose. Acceptance criterion 2 is satisfied by this field being true and specific, so
             it names the false-positive families rather than promising there are none.
-        groups: Catalog ids of the managed groups the tier enables, in catalog order.
+        groups: List ids of the managed groups the tier enables, in list order.
         group_modes: The mode each enabled group runs in under this tier.
         requires_reason: Whether choosing this tier must carry a stated reason. Only ``off``
             does: disabling the WAF with no explanation is the change nobody can account for
@@ -154,11 +154,11 @@ class ManagedGroup:
     """One curated WAF group, versioned in code rather than seeded per environment.
 
     V188 stores only the deviation from ``default_mode``, so an empty override table means
-    "everything is as shipped". That only works if the catalog is a reviewable literal — which
+    "everything is as shipped". That only works if the API Library is a reviewable literal — which
     is why this lives here, in a diff, and not in a seed script that drifts per tenant.
 
     Attributes:
-        id: Catalog identifier, stored in ``slate_security_managed_groups.group_id``.
+        id: List identifier, stored in ``slate_security_managed_groups.group_id``.
         title: Operator-facing name.
         description: What the group detects, in the terms an operator would describe an attack.
         default_mode: The mode the group ships in, one of :data:`GROUP_MODES`.
@@ -1409,7 +1409,7 @@ class SimulationRequest:
         host: Request host, lower-cased.
         path: Request path.
         query: Query parameters, as a mapping of name to value.
-        signals: Catalog ids of the managed groups this request should be treated as tripping.
+        signals: List ids of the managed groups this request should be treated as tripping.
         bot_class: How the request is classified: ``human``, ``verified-bot``,
             ``likely-automated`` or ``automated``.
         burst_requests: How many requests this client prefix has made in the rate window, used to
@@ -1468,7 +1468,7 @@ class SimulationVerdict:
         action_reason: One sentence naming both the outcome and what produced it.
         winning_rule_kind: ``rule``, ``managed-group``, ``bot-preset``, ``rate-preset`` or
             ``default`` when nothing decided.
-        winning_rule_ref: Rule id or catalog id of whatever decided, or ``None``.
+        winning_rule_ref: Rule id or API Library id of whatever decided, or ``None``.
         winning_rule_label: Operator-facing name of whatever decided.
         rollout_mode: The rollout mode of the deciding rule, or ``enforce`` for managed coverage,
             which has no staged rollout of its own.

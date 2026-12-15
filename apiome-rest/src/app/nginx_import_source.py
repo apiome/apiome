@@ -45,7 +45,7 @@ class NginxImportSource(ProxyRouteImportSource, register=True):
         "(exact, prefix or regex path), server_name the hosts, listen … ssl the scheme, and "
         "proxy_pass the upstream it names. if, map, geo, try_files, named locations and the "
         "other directives outside the subset are declared parsing limits. There are no "
-        "request/response schemas, so the import lands in the catalog as non-publishable and "
+        "request/response schemas, so the import lands in the API Library as non-publishable and "
         "every operation is labelled inferred."
     )
     icon = "route"

@@ -58,7 +58,7 @@ class BlockingRuleMeta:
     Attributes:
         rule_id: Stable finding rule id — never renamed once shipped.
         engine: Which scanner registry owns the rule (:data:`ENGINES`).
-        severity: Always ``error`` for entries in this catalog.
+        severity: Always ``error`` for entries in this API Library.
         rationale: Why the rule exists (what breaks when it is violated).
         reference: Resolvable URL for the rule's normative or advisory basis.
         remediation: What an author should change to clear the finding.
@@ -86,7 +86,7 @@ class BlockingRuleMeta:
             raise ValueError(f"unknown engine {self.engine!r} for rule {self.rule_id!r}")
         if self.severity != "error":
             raise ValueError(
-                f"blocking catalog only accepts severity 'error' (got {self.severity!r} "
+                f"blocking list only accepts severity 'error' (got {self.severity!r} "
                 f"for {self.rule_id!r})"
             )
 
@@ -698,7 +698,7 @@ BLOCKING_RULES: Dict[str, BlockingRuleMeta] = {
     "corbaidl.type-resolves": _meta(
         "corbaidl.type-resolves",
         ENGINE_SCHEMA,
-        rationale='A type that is neither an IDL base type nor declared in the file cannot be compiled, and the catalog cannot resolve what it holds.',
+        rationale='A type that is neither an IDL base type nor declared in the file cannot be compiled, and the API Library cannot resolve what it holds.',
         reference="https://www.omg.org/spec/IDL/4.2/PDF",
         remediation='Declare the type in the file, or import the file that declares it together with this one.',
         false_positive_guidance='A name from an #include is reported because included files are not read; import the included definitions too before treating it as a defect of the contract.',
@@ -832,7 +832,7 @@ BLOCKING_RULES: Dict[str, BlockingRuleMeta] = {
     "asn1.type-resolves": _meta(
         "asn1.type-resolves",
         ENGINE_SCHEMA,
-        rationale='A reference that is not a built-in type, not assigned in the module and not imported cannot be compiled, and the catalog cannot resolve what the component holds.',
+        rationale='A reference that is not a built-in type, not assigned in the module and not imported cannot be compiled, and the API Library cannot resolve what the component holds.',
         reference="https://www.itu.int/rec/T-REC-X.680",
         remediation='Assign the type in the module, or add it to IMPORTS with the module it comes from.',
         false_positive_guidance='A type from another module that is used without an IMPORTS entry is reported; import the defining module alongside this one.',
@@ -968,7 +968,7 @@ BLOCKING_RULES: Dict[str, BlockingRuleMeta] = {
     "oncrpc.type-resolves": _meta(
         "oncrpc.type-resolves",
         ENGINE_SCHEMA,
-        rationale='A field whose type is neither an XDR base type nor a typedef, enum, struct or union the file declares cannot be compiled by rpcgen, and the catalog cannot resolve what it holds.',
+        rationale='A field whose type is neither an XDR base type nor a typedef, enum, struct or union the file declares cannot be compiled by rpcgen, and the API Library cannot resolve what it holds.',
         reference='https://www.rfc-editor.org/rfc/rfc4506',
         remediation='Declare the type in the file, or import the file that declares it together with this one.',
         false_positive_guidance='A type from a %#include is reported because included files are not read; import them too before treating it as a defect of the contract.',

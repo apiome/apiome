@@ -382,7 +382,7 @@ def confluent_delete_subject(
     """Delete a subject (Confluent ``DELETE /subjects/{s}``); returns the deleted versions.
 
     A soft delete (``imports:edit``) hides the subject and its versions; ids keep resolving.
-    ``?permanent=true`` (``imports:delete``) removes a soft-deleted subject's rows; the catalog item
+    ``?permanent=true`` (``imports:delete``) removes a soft-deleted subject's rows; the library item
     revisions are never deleted.
     """
     tenant_id = _tenant_id(auth_data)

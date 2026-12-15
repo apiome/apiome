@@ -1,6 +1,6 @@
 ---
 title: "Import MQTT Sparkplug B payloads"
-description: "Catalog Sparkplug B topics and metrics as an event-driven MQTT API."
+description: "Import Sparkplug B topics and metrics as an event-driven MQTT API."
 sidebar_position: 25
 tags: [import, sparkplug, mqtt, industrial, iot]
 ---
@@ -17,15 +17,15 @@ MQTT Sparkplug B is a **beta** format: it works, but its round-trip fidelity is 
 protobuf payloads of **metrics** (temperatures, counters, setpoints) on topics of the form
 `spBv1.0/<group>/<message type>/<edge node>[/<device>]`. The **MQTT Sparkplug B** importer
 (`sparkplug`) reads those payloads, or a description of the topic namespace, into the
-[Catalog](./catalog.mdx) as an **event-driven** API you can search, version and diff.
+[API Library](./api-library.mdx) as an **event-driven** API you can search, version and diff.
 
 ## What you can import
 
 | You have | What Apiome makes of it |
 | --- | --- |
-| One binary payload (`.bin`), such as a saved NBIRTH, DBIRTH or DDATA message | One catalog item with one MQTT channel and the payload's metrics. Everything is labelled **inferred** |
-| Several payloads from one session in an archive (`.zip`, `.tar.gz`): a BIRTH and the DATA and DEATH payloads after it | One catalog item with a channel per message type. A DATA payload's metrics are named through the BIRTH |
-| A topic-namespace description (`.json`) | One catalog item with every listed topic as a channel and each device's metric catalogue as its message schema. Everything is **declared** |
+| One binary payload (`.bin`), such as a saved NBIRTH, DBIRTH or DDATA message | One library item with one MQTT channel and the payload's metrics. Everything is labelled **inferred** |
+| Several payloads from one session in an archive (`.zip`, `.tar.gz`): a BIRTH and the DATA and DEATH payloads after it | One library item with a channel per message type. A DATA payload's metrics are named through the BIRTH |
+| A topic-namespace description (`.json`) | One library item with every listed topic as a channel and each device's metric list as its message schema. Everything is **declared** |
 | The Sparkplug `.proto` schema itself | Not this importer: it describes the payloads rather than being one. Import it as Protocol Buffers |
 
 Apiome recognises a payload by decoding it: it must be a complete Sparkplug B payload with at least
@@ -35,7 +35,7 @@ one metric. It recognises a namespace description by `"namespace": "spBv1.0"`. S
 ### The topic-namespace description
 
 A namespace description is a JSON document that names the group and the edge node, lists the
-topics, and gives the metric catalogue of the edge node and of each device:
+topics, and gives the metric list of the edge node and of each device:
 
 ```json
 {
@@ -80,17 +80,17 @@ Otherwise the message type stays unknown.
 alias the BIRTH certificate gave them. Put the BIRTH and the DATA payloads in one archive, and
 Apiome names every metric. Every payload in the archive is read, whichever one is the root.
 
-The catalog item is named after the file (`06-typical-ddata`), or after the group and edge node of
+The library item is named after the file (`06-typical-ddata`), or after the group and edge node of
 a namespace description (`PlantAmsterdam/Line1`).
 
 ## What each part becomes
 
-| Sparkplug | In the catalog item |
+| Sparkplug | In the library item |
 | --- | --- |
 | A topic | An MQTT **channel** whose address is the topic. Its group, message type, edge node and device are recorded. For a payload they are unknown, so the address keeps them as parameters: `spBv1.0/{group_id}/DDATA/{edge_node_id}/{device_id}` |
 | NBIRTH, NDATA, NDEATH, DBIRTH, DDATA, DDEATH | A **publish** operation: the edge node sends it |
 | NCMD, DCMD, STATE | A **subscribe** operation: the edge node receives it. A namespace description's `direction` overrides this |
-| The metrics of a payload, or of a device's or the edge node's catalogue | A **record** that is the message's payload, one field per metric |
+| The metrics of a payload, or of a device's or the edge node's list | A **record** that is the message's payload, one field per metric |
 | A metric's datatype | A scalar: `Int8` … `UInt64` keep their width (`int8` … `uint64`), `Float` and `Double` stay, `Boolean`, `String` and `Text` become `boolean` and `string`, `DateTime` a `timestamp`, `UUID` a `uuid`, `Bytes` and `File` `bytes` |
 | An array datatype (`DoubleArray` …) | A list of the element scalar |
 | A `DataSet` metric | A list of a row record Apiome names `<metric> row`, labelled **synthesized** |
@@ -117,7 +117,7 @@ Apiome records these in the import's coverage ledger instead of guessing:
   keeps its `template_ref`.
 - **A payload whose message type could not be inferred.** The channel keeps `{message_type}` as a
   parameter.
-- **A device topic whose device has no metric catalogue** in a namespace description. The message
+- **A device topic whose device has no metric list** in a namespace description. The message
   has no payload schema.
 - **Protobuf extension fields and a payload's opaque `body`** are not read.
 
@@ -129,11 +129,11 @@ Open the item's **Format details** tab to see each payload in Sparkplug's own te
    and `uuid`.
 2. Under it, every **metric** with its name or alias, datatype and flags. A metric's value is
    shown only if the value-visibility policy allows it (see
-   [Read a catalog item's format details](./catalog-format-details.md#the-sparkplug-b-analysis)).
+   [Read a library item's format details](./library-item-format-details.md#the-sparkplug-b-analysis)).
 3. Under each metric, its property set, metadata, `DataSet` columns or template members.
 
 For a namespace description, the tab lists the topics with their parsed components, then the edge
-node's and each device's metric catalogue.
+node's and each device's metric list.
 
 ## When an import is refused
 
@@ -150,6 +150,6 @@ node's and each device's metric catalogue.
 - [Supported formats](./supported-formats.md#format-sparkplug): what this importer reads.
 - [Declared, inferred and synthesized](./inference-provenance.mdx): why a payload-only import is
   labelled inferred.
-- [Read a catalog item's format details](./catalog-format-details.md#the-sparkplug-b-analysis):
+- [Read a library item's format details](./library-item-format-details.md#the-sparkplug-b-analysis):
   the payloads and their metrics.
 - [Import a specification](./import-a-spec.md): the import job and its options.

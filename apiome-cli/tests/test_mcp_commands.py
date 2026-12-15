@@ -1,4 +1,4 @@
-"""Tests for the ``mcp`` catalog command group (register/list/show)."""
+"""Tests for the ``mcp`` MCP library command group (register/list/show)."""
 
 from __future__ import annotations
 

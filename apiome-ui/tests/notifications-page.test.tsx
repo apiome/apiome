@@ -454,7 +454,7 @@ function ownerRow(id: string, overrides: Partial<NotificationRow> = {}): Notific
       entity_id: PROJECT_ID,
       entity_name: 'Payments API',
       summary: 'A refresh of acme/payments introduced 2 breaking changes',
-      link: `/ade/dashboard/catalog/${PROJECT_ID}`,
+      link: `/ade/dashboard/api-library/${PROJECT_ID}`,
       finding_id: 'report-7',
       team: { id: 't-1', slug: 'payments', name: 'Payments' },
     },
@@ -473,7 +473,7 @@ describe('owner findings', () => {
     expect(item).toHaveTextContent('Payments · Payments API');
     expect(within(item).getByRole('link')).toHaveAttribute(
       'href',
-      `/ade/dashboard/catalog/${PROJECT_ID}`
+      `/ade/dashboard/api-library/${PROJECT_ID}`
     );
   });
 
@@ -542,7 +542,7 @@ describe('the docs fixtures', () => {
       ownerRow('o1', { created_at: at(15, 14) }),
       ownerRow('o2', {
         type: 'owner_finding',
-        payload: { entity_kind: 'catalog_item', entity_name: 'Payments API', team, summary: '3 new error-level lint findings', link: `/ade/dashboard/catalog/${PROJECT_ID}?tab=lint` },
+        payload: { entity_kind: 'catalog_item', entity_name: 'Payments API', team, summary: '3 new error-level lint findings', link: `/ade/dashboard/api-library/${PROJECT_ID}?tab=lint` },
         created_at: at(15, 11),
       }),
       ownerRow('o3', {

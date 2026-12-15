@@ -93,9 +93,9 @@ describe('history fetchers', () => {
   });
 
   it('surfaces the server error message on failure', async () => {
-    okFetch({ success: false, error: 'Catalog item not found: item-1' });
+    okFetch({ success: false, error: 'Library item not found: item-1' });
     await expect(fetchCatalogConversionHistory('item-1')).rejects.toThrow(
-      'Catalog item not found: item-1',
+      'Library item not found: item-1',
     );
   });
 });

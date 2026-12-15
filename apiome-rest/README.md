@@ -168,7 +168,7 @@ PYTHONPATH=src python -m app scheduler  # queues the due scheduled jobs; health 
 `DB_POOL_MAX_IN_USE`; `app/role_runner.py` serves the background roles' health port; `app/job_runner.py`
 is the worker's job runner (handlers in `app/job_handlers.py`, pools in `app/job_pools.py`). A route
 submits engine work with `app/job_submit.py` instead of running it; specification imports
-(`app/spec_import_jobs.py`), whole-document lint runs (`app/lint_jobs.py`), and catalog conversion and the
+(`app/spec_import_jobs.py`), whole-document lint runs (`app/lint_jobs.py`), and API Library conversion and the
 export round-trip (`app/conversion_jobs.py`, whose answers `app/job_results.py` keeps in the job row or in
 object storage and `GET /v1/jobs/{id}/result` serves), large and live contract runs (`app/contract_run_jobs.py`)
 pact commit-status sends (`app/pact_commit_status_jobs.py`), MCP discovery, uptime checks and active probes

@@ -134,7 +134,7 @@ def normalize_tags(raw: Optional[Iterable[Any]]) -> List[str]:
         if tag not in tags:
             tags.append(tag)
     if len(tags) > MAX_TAGS_PER_ITEM:
-        raise CatalogCategoryError(f"A catalog item can carry at most {MAX_TAGS_PER_ITEM} tags.")
+        raise CatalogCategoryError(f"A library item can carry at most {MAX_TAGS_PER_ITEM} tags.")
     return tags
 
 

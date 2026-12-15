@@ -332,7 +332,7 @@ export function SearchClient({
           <div className="space-y-3 py-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h1 className="text-[1.5rem]! font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-                Search the public catalog
+                Search the public API Library
               </h1>
               <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
                 Published public specifications only — private projects never appear here.
@@ -871,7 +871,7 @@ function McpResults({ hits, query, needles }: { hits: McpPublicSearchHit[]; quer
       <div className="rounded-xl border border-zinc-200 bg-white p-8 text-[13px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
         No public MCP server capability matches <span className="font-mono">&ldquo;{query}&rdquo;</span>.{' '}
         <Link href="/mcp" className="font-medium text-[var(--brand)] hover:underline">
-          Browse the MCP catalog
+          Browse the MCP library
         </Link>
         .
       </div>
@@ -886,7 +886,7 @@ function McpResults({ hits, query, needles }: { hits: McpPublicSearchHit[]; quer
           <span className="font-mono text-[var(--brand-soft-text)]">&ldquo;{query}&rdquo;</span>
         </p>
         <Link href={`/mcp/search?q=${encodeURIComponent(query)}`} className="text-[12px] font-medium text-[var(--brand)] hover:underline">
-          Open in the MCP catalog →
+          Open in the MCP library →
         </Link>
       </div>
       <ul className="flex flex-col gap-2">

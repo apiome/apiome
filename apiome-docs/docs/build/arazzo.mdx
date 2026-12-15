@@ -30,10 +30,10 @@ Each part has its own page. This page shows how they fit together.
 | You want to… | Where | Details |
 | --- | --- | --- |
 | **Bring in** a workflow with the OpenAPI and AsyncAPI files it calls | **Import** dialog, or `apiome import arazzo <archive or folder>` | [Import an Arazzo workflow with its API files](../bring-in/import-a-spec.md#import-an-arazzo-workflow-with-its-api-files) |
-| **Read** its steps, inputs, outputs and success and failure paths | The **Workflows** tab of a catalog item or project; `apiome arazzo list` and `apiome arazzo show` | [Arazzo workflows](./arazzo-workflows.mdx) |
+| **Read** its steps, inputs, outputs and success and failure paths | The **Workflows** tab of a library item or project; `apiome arazzo list` and `apiome arazzo show` | [Arazzo workflows](./arazzo-workflows.mdx) |
 | **Check** that every step resolved and every source was found | `apiome arazzo validate`, or `apiome arazzo validate FILE` for a local document | [Arazzo workflow records](../reference/arazzo-workflow-records.md) |
 | **Lint** its structure — expressions, criteria, `goto` targets, ids, inputs and outputs | The **Quality** score of the revision; `GET /v1/lint/rules` lists the rules | [Lint rules](#lint-rules) |
-| **Compare** two revisions and see what breaks a workflow's callers | `apiome diff`, the diff GitHub Action, the publish check and catalog change reports | [Arazzo workflow changes](../ship/api-changelog.mdx#arazzo-workflow-changes) |
+| **Compare** two revisions and see what breaks a workflow's callers | `apiome diff`, the diff GitHub Action, the publish check and API Library change reports | [Arazzo workflow changes](../ship/api-changelog.mdx#arazzo-workflow-changes) |
 | **Export** it back, or start workflows for an API you already have | **Export** dialog → **REST & HTTP** → **Arazzo** | [Arazzo from any source](../ship/export-a-spec.md#arazzo-from-any-source), [Arazzo exports](../ship/export-fidelity.md#arazzo) |
 | **Run** it, step by step, against a deployment or a mock | `apiome arazzo run <workflowId> --target <target>` | [Run a workflow against a target](./arazzo-workflows.mdx#run-a-workflow-against-a-target) |
 
@@ -89,7 +89,7 @@ marker on a document that uses a 1.1-only feature. See
 
 1. **Import stores the workflow as records.** Each workflow and each of its steps is stored on the
    revision, and each step's `operationId` or `operationRef` is matched to the operation it calls —
-   in the same archive or repository selection, in a spec already in the catalog, or fetched from
+   in the same archive or repository selection, in a spec already in the API Library, or fetched from
    its URL. A step that matches nothing is kept as written and marked **unresolved**, with the
    reason; so is a source description nothing could find.
 2. **Every read uses those records.** The **Workflows** tab, `apiome arazzo list|show|validate`

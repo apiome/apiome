@@ -214,8 +214,8 @@ describe('a team page', () => {
     expect(names[2]).toContain('sam@example.com');
 
     const owned = screen.getByTestId('team-owned');
-    expect(within(owned).getByRole('heading', { name: /Catalog items/ })).toHaveTextContent('2');
-    expect(within(owned).getByRole('link', { name: 'Ledger events' })).toHaveAttribute('href', '/ade/dashboard/catalog/c-1');
+    expect(within(owned).getByRole('heading', { name: /Library items/ })).toHaveTextContent('2');
+    expect(within(owned).getByRole('link', { name: 'Ledger events' })).toHaveAttribute('href', '/ade/dashboard/api-library/c-1');
     expect(within(owned).getByRole('link', { name: 'Payments API' })).toHaveAttribute(
       'href',
       '/ade/dashboard/versions?projectId=p-1'

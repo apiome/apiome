@@ -420,7 +420,7 @@ class _DiscoveredError(Exception):
 
 
 class SchemaRegistrySource(ConnectorRefreshSource):
-    """``schema-registry``: the subjects of an upstream schema registry, mirrored into the catalog.
+    """``schema-registry``: the subjects of an upstream schema registry, mirrored into the API Library.
 
     Args:
         connector: The connector row.

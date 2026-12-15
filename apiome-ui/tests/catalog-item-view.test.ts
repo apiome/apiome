@@ -100,7 +100,7 @@ describe('identity', () => {
     expect(trail.map((step) => step.label)).toEqual([
       'Home',
       'Bring in',
-      'Catalog',
+      'API Library',
       'Claims 837P',
     ]);
     // "Bring in" is a rail section, not a destination.
@@ -330,10 +330,10 @@ describe('the tabs', () => {
 
   it('addresses one native construct with a shareable, encoded URL', () => {
     expect(catalogFormatNodeHref('cat_1', 'n_1f2a')).toBe(
-      '/ade/dashboard/catalog/cat_1?tab=format&node=n_1f2a',
+      '/ade/dashboard/api-library/cat_1?tab=format&node=n_1f2a',
     );
     expect(catalogFormatNodeHref('cat/1', 'n 2')).toBe(
-      '/ade/dashboard/catalog/cat%2F1?tab=format&node=n%202',
+      '/ade/dashboard/api-library/cat%2F1?tab=format&node=n%202',
     );
   });
 });
@@ -416,7 +416,7 @@ describe('the Provenance pane', () => {
       'Source intake',
       'Format detection',
       'Normalization',
-      'Catalog record',
+      'API Library record',
     ]);
     expect(CATALOG_PROVENANCE_STEPS.map((step) => step.step)).toEqual([1, 2, 3, 4]);
     expect(CATALOG_PROVENANCE_STEPS[0].caption).toBe('Where the imported document came from.');
@@ -448,8 +448,8 @@ describe('the Provenance pane', () => {
   });
 
   it('prefers the recorded routing reason, flat or nested', () => {
-    expect(catalogRoutingNote({ routingReason: 'graphql → catalog item.' }, 'graphql')).toEqual({
-      text: 'graphql → catalog item.',
+    expect(catalogRoutingNote({ routingReason: 'graphql → library item.' }, 'graphql')).toEqual({
+      text: 'graphql → library item.',
       recorded: true,
     });
     expect(catalogRoutingNote({ routing_reason: 'snake' }, null)).toEqual({
@@ -465,10 +465,10 @@ describe('the Provenance pane', () => {
   it('derives the routing note from the format when the import recorded none', () => {
     const note = catalogRoutingNote({ routingReason: '  ' }, 'graphql');
     expect(note.recorded).toBe(false);
-    expect(note.text).toMatch(/^GraphQL is not OpenAPI, so the import stored it as a catalog item/);
+    expect(note.text).toMatch(/^GraphQL is not OpenAPI, so the import stored it as a library item/);
     expect(catalogRoutingNote(null, 'mystery-format').text).toMatch(/^mystery-format is not OpenAPI/);
     expect(catalogRoutingNote(undefined, null)).toEqual({
-      text: 'Non-OpenAPI imports are stored as catalog items rather than Projects.',
+      text: 'Non-OpenAPI imports are stored as library items rather than Projects.',
       recorded: false,
     });
   });

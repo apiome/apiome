@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `import-sources` · 5 operations
 
@@ -67,7 +67,7 @@ Operation id: `get_format_capability_registry_v1_import_format_capabilities_get`
 
 **Get one source format's capability entry**
 
-Return the capability & parsing-limit entry for a single source format (CPDO-2.4). **Always resolves**: a reviewed format returns its reviewed entry, any other registered adapter returns one derived from the adapter itself, and a key no adapter is registered under returns an ``unknown_format`` entry that claims nothing about the format. That last case is deliberate — a catalog item can name an adapter that was later retired, and a 404 there would leave the UI with exactly the "no details" dead end this registry exists to remove. A key that could never have been registered (wrong character class, or over 64 characters) is a 422 rather than an echo.
+Return the capability & parsing-limit entry for a single source format (CPDO-2.4). **Always resolves**: a reviewed format returns its reviewed entry, any other registered adapter returns one derived from the adapter itself, and a key no adapter is registered under returns an ``unknown_format`` entry that claims nothing about the format. That last case is deliberate — a library item can name an adapter that was later retired, and a 404 there would leave the UI with exactly the "no details" dead end this registry exists to remove. A key that could never have been registered (wrong character class, or over 64 characters) is a 422 rather than an echo.
 
 Operation id: `get_format_capability_v1_import_format_capabilities__format_key__get`
 

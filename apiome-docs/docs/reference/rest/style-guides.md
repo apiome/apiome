@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.788.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.789.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `style-guides` · 23 operations
 
@@ -687,11 +687,11 @@ Operation id: `get_style_guide_revision_v1_style_guides__tenant_slug___guide_id_
 
 **Get Style Guide Rules**
 
-The guide's built-in rule catalog view (GOV-2.2, #4434).
+The guide's built-in rule list view (GOV-2.2, #4434).
 
 Every GOV-1.2 registry rule with its category, default severity and rationale, merged
 with this guide's ``style_guide_rules`` state (enabled + severity override). Readable by
-any tenant member — the rule catalog tab renders read-only for non-admins.
+any tenant member — the rule list tab renders read-only for non-admins.
 
 Operation id: `get_style_guide_rules_v1_style_guides__tenant_slug___guide_id__rules_get`
 
@@ -715,7 +715,7 @@ Operation id: `get_style_guide_rules_v1_style_guides__tenant_slug___guide_id__ru
 
 **Put Style Guide Rules**
 
-Replace the guide's built-in rule rows (GOV-2.2, #4434) — the catalog tab's save.
+Replace the guide's built-in rule rows (GOV-2.2, #4434) — the API Library tab's save.
 
 The body is the guide's complete desired built-in rule state (at most one entry per
 registered rule id; unknown ids are rejected). Custom-rule rows are untouched. The next
@@ -1034,10 +1034,10 @@ rows (``custom_def`` present) are untouched — they are managed by the custom-r
 
 ### `StyleGuideRulesResponse` {#schema-styleguiderulesresponse}
 
-A guide's full built-in rule catalog view (GOV-2.2, #4434), sorted by rule id.
+A guide's full built-in rule list view (GOV-2.2, #4434), sorted by rule id.
 
 Merges the GOV-1.2 registry with the guide's ``style_guide_rules`` overrides so the rule
-catalog tab renders and saves from one payload. Custom rules (GOV-1.3 rows carrying a
+list tab renders and saves from one payload. Custom rules (GOV-1.3 rows carrying a
 ``custom_def``) are not part of this view.
 
 | Property | Type | Required | Description |
