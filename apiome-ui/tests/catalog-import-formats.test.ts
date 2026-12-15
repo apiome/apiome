@@ -119,23 +119,6 @@ describe('catalog-import-formats', () => {
     expect(catalogAdapterForFormat('ros2')?.sourceKind).toBe('ros2');
     expect(catalogAdapterForFormat('ros2-interface')?.sourceKind).toBe('ros2');
     expect(catalogAdapterForFormat('rosidl')?.sourceKind).toBe('ros2');
-    // FMT-11.1: PL/I structures, under their key and aliases.
-    expect(catalogAdapterForFormat('pli')?.sourceKind).toBe('pli');
-    expect(catalogAdapterForFormat('pl1')?.sourceKind).toBe('pli');
-    expect(catalogAdapterForFormat('pli-include')?.sourceKind).toBe('pli');
-    // FMT-11.2: IMS DBD and PSB, under their key and aliases.
-    expect(catalogAdapterForFormat('ims')?.sourceKind).toBe('ims');
-    expect(catalogAdapterForFormat('ims-dbd')?.sourceKind).toBe('ims');
-    expect(catalogAdapterForFormat('psb')?.sourceKind).toBe('ims');
-    // FMT-11.4: Natural / ADABAS DDM, under its key and aliases.
-    expect(catalogAdapterForFormat('natural-ddm')?.sourceKind).toBe('natural-ddm');
-    expect(catalogAdapterForFormat('ddm')?.sourceKind).toBe('natural-ddm');
-    expect(catalogAdapterForFormat('adabas')?.sourceKind).toBe('natural-ddm');
-    // FMT-11.3: VSAM cluster definitions and CICS BMS maps, under their keys and aliases.
-    expect(catalogAdapterForFormat('vsam-idcams')?.sourceKind).toBe('vsam-idcams');
-    expect(catalogAdapterForFormat('idcams')?.sourceKind).toBe('vsam-idcams');
-    expect(catalogAdapterForFormat('cics-bms')?.sourceKind).toBe('cics-bms');
-    expect(catalogAdapterForFormat('bms')?.sourceKind).toBe('cics-bms');
     // FMT-9.5: LwM2M / IPSO objects and Matter clusters, under their keys and aliases.
     expect(catalogAdapterForFormat('lwm2m')?.sourceKind).toBe('lwm2m');
     expect(catalogAdapterForFormat('ipso')?.sourceKind).toBe('lwm2m');
@@ -163,10 +146,6 @@ describe('catalog-import-formats', () => {
     expect(catalogAdapterForFormat('sepa')?.sourceKind).toBe('iso20022');
     expect(catalogAdapterForFormat('iso20022')?.sourceKind).toBe('iso20022');
     expect(catalogAdapterForFormat('iso8583')?.sourceKind).toBe('iso8583');
-    expect(catalogAdapterForFormat('cobolcopybook')?.sourceKind).toBe('cobolcopybook');
-    expect(catalogAdapterForFormat('copybook')?.sourceKind).toBe('cobolcopybook');
-    expect(catalogAdapterForFormat('cobol')?.sourceKind).toBe('cobolcopybook');
-    expect(catalogAdapterForFormat('cobol-copybook')?.sourceKind).toBe('cobolcopybook');
     expect(catalogAdapterForFormat('fix')?.sourceKind).toBe('fix');
     expect(catalogAdapterForFormat('fixprotocol')?.sourceKind).toBe('fix');
     expect(catalogAdapterForFormat('fix-orchestra')?.sourceKind).toBe('fix-orchestra');
@@ -194,9 +173,44 @@ describe('catalog-import-formats', () => {
     }
   });
 
+  test('maps none of the removed mainframe record-layout formats (#8015)', () => {
+    for (const format of [
+      'cobolcopybook', 'copybook', 'cobol', 'cobol-copybook',
+      'pli', 'pl1', 'pli-include',
+      'ims', 'ims-dbd', 'psb',
+      'natural-ddm', 'ddm', 'adabas',
+      'vsam-idcams', 'idcams',
+      'cics-bms', 'bms',
+    ]) {
+      expect(catalogAdapterForFormat(format)).toBeNull();
+      expect(paradigmForFormat(format)).toBeNull();
+      expect(isCatalogStorableFormat(format)).toBe(false);
+    }
+    // z/OS Connect stays: it is an API format.
+    expect(catalogAdapterForFormat('zosconnect')?.sourceKind).toBe('zosconnect');
+  });
+
+  test('maps none of the removed data-platform formats (#8016)', () => {
+    for (const format of [
+      'kafka-connect', 'kafkaconnect', 'connect-schema', 'debezium',
+      'dbt', 'dbt-core', 'dbt-manifest', 'schema.yml',
+      'odcs', 'datacontract', 'data-contract', 'bitol',
+      'iceberg',
+      'arrow', 'arrow-ipc', 'flight', 'arrow-flight', 'feather',
+      'sql-ddl', 'sql', 'ddl', 'postgres', 'mysql', 'sqlserver', 'oracle',
+    ]) {
+      expect(catalogAdapterForFormat(format)).toBeNull();
+      expect(paradigmForFormat(format)).toBeNull();
+      expect(isCatalogStorableFormat(format)).toBe(false);
+    }
+    // Avro and Thrift stay: they describe API payloads and services.
+    expect(catalogAdapterForFormat('avro')?.sourceKind).toBe('avro');
+    expect(catalogAdapterForFormat('thrift')?.sourceKind).toBe('thrift');
+  });
+
   test('exposes the distinct storable sources (deduped by source_kind)', () => {
     const kinds = CATALOG_STORABLE_SOURCES.map((s) => s.sourceKind).sort();
-    expect(kinds).toEqual(['a2a', 'acp', 'agents-manifest', 'apiblueprint', 'arazzo', 'arrow', 'asn1', 'asyncapi', 'avro', 'bruno', 'capnproto', 'cddl', 'cics-bms', 'cloudevents', 'cobolcopybook', 'connectrpc', 'corbaidl', 'cue', 'dbt', 'dhall', 'dicom', 'discovery', 'dtd', 'edifact', 'edix12', 'fhir', 'fix', 'fix-orchestra', 'flatbuffers', 'gateway-api', 'graphql', 'grpc', 'har', 'hl7v2', 'hl7v3', 'hoppscotch', 'http-file', 'idoc', 'ims', 'insomnia', 'iso20022', 'iso8583', 'json-schema', 'jsonld', 'jtd', 'k8s-crd', 'kafka-connect', 'kong', 'llm-tools', 'lwm2m', 'matter', 'mcp', 'nacha', 'natural-ddm', 'ncpdp', 'odata', 'odcs', 'oncrpc', 'opcua-nodeset', 'openrpc', 'owl', 'pkl', 'pli', 'postman', 'pydantic', 'raml', 'relaxng', 'ros2', 'shacl', 'smithy', 'soapui', 'sparkplug', 'sql-ddl', 'swift-mt', 'thrift', 'thunder-client', 'tradacoms', 'trpc', 'typescript-types', 'typespec', 'vsam-idcams', 'wadl', 'wit', 'wsdl', 'xmlrpc', 'xregistry', 'xsd', 'zod', 'zosconnect']);
+    expect(kinds).toEqual(['a2a', 'acp', 'agents-manifest', 'apiblueprint', 'arazzo', 'asn1', 'asyncapi', 'avro', 'bruno', 'capnproto', 'cddl', 'cloudevents', 'connectrpc', 'corbaidl', 'cue', 'dhall', 'dicom', 'discovery', 'dtd', 'edifact', 'edix12', 'fhir', 'fix', 'fix-orchestra', 'flatbuffers', 'gateway-api', 'graphql', 'grpc', 'har', 'hl7v2', 'hl7v3', 'hoppscotch', 'http-file', 'idoc', 'insomnia', 'iso20022', 'iso8583', 'json-schema', 'jsonld', 'jtd', 'k8s-crd', 'kong', 'llm-tools', 'lwm2m', 'matter', 'mcp', 'nacha', 'ncpdp', 'odata', 'oncrpc', 'opcua-nodeset', 'openrpc', 'owl', 'pkl', 'postman', 'pydantic', 'raml', 'relaxng', 'ros2', 'shacl', 'smithy', 'soapui', 'sparkplug', 'swift-mt', 'thrift', 'thunder-client', 'tradacoms', 'trpc', 'typescript-types', 'typespec', 'wadl', 'wit', 'wsdl', 'xmlrpc', 'xregistry', 'xsd', 'zod', 'zosconnect']);
   });
 
   test('routes adapter-backed formats to catalog', () => {
@@ -337,10 +351,6 @@ describe('catalog-import-formats', () => {
       destination: 'catalog',
       adapter: { sourceKind: 'iso8583' },
     });
-    expect(decideCatalogImportRouting('cobolcopybook')).toMatchObject({
-      destination: 'catalog',
-      adapter: { sourceKind: 'cobolcopybook' },
-    });
     expect(decideCatalogImportRouting('fix')).toMatchObject({
       destination: 'catalog',
       adapter: { sourceKind: 'fix' },
@@ -433,11 +443,6 @@ describe('catalog-import-formats', () => {
     expect(paradigmForFormat('asyncapi-2')).toBe('event');
     expect(paradigmForFormat('sparkplug')).toBe('event');
     expect(paradigmForFormat('ros2')).toBe('rpc');
-    expect(paradigmForFormat('pli')).toBe('dataschema');
-    expect(paradigmForFormat('ims')).toBe('dataschema');
-    expect(paradigmForFormat('natural-ddm')).toBe('dataschema');
-    expect(paradigmForFormat('vsam-idcams')).toBe('dataschema');
-    expect(paradigmForFormat('cics-bms')).toBe('dataschema');
     expect(paradigmForFormat('hoppscotch')).toBe('rest');
     expect(paradigmForFormat('thunder-client')).toBe('rest');
     expect(paradigmForFormat('har')).toBe('rest');
@@ -500,10 +505,6 @@ describe('catalog-import-formats', () => {
     expect(paradigmForFormat('ncpdp')).toBe('dataschema');
     expect(paradigmForFormat('iso20022')).toBe('dataschema');
     expect(paradigmForFormat('iso8583')).toBe('dataschema');
-    expect(paradigmForFormat('cobolcopybook')).toBe('dataschema');
-    expect(paradigmForFormat('copybook')).toBe('dataschema');
-    expect(paradigmForFormat('cobol')).toBe('dataschema');
-    expect(paradigmForFormat('cobol-copybook')).toBe('dataschema');
     expect(paradigmForFormat('fix')).toBe('dataschema');
     expect(paradigmForFormat('fixprotocol')).toBe('dataschema');
     expect(paradigmForFormat('fix-orchestra')).toBe('dataschema');

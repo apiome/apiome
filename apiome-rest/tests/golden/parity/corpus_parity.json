@@ -294,56 +294,6 @@
       "waivers": {}
     },
     {
-      "format_key": "arrow",
-      "label": "Apache Arrow",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "arrow"
-      ],
-      "corpus_directories": [
-        "arrow"
-      ],
-      "fixtures": {
-        "valid": 10,
-        "negative": 7,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 17
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 9,
-      "golden_directories": [
-        "arrow"
-      ],
-      "emit_key": "arrow",
-      "roundtrip_row": true,
-      "roundtrip_cells": [
-        {
-          "source_format": "arrow",
-          "emit_key": "arrow",
-          "status": "pass",
-          "has_reason": false
-        }
-      ],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
       "format_key": "asn1",
       "label": "ASN.1",
       "paradigm": "data_schema",
@@ -755,49 +705,6 @@
       "waivers": {}
     },
     {
-      "format_key": "cics-bms",
-      "label": "CICS BMS maps",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "cics-bms"
-      ],
-      "corpus_directories": [
-        "cics-bms"
-      ],
-      "fixtures": {
-        "valid": 8,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 14
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "cics-bms"
-      ],
-      "emit_key": null,
-      "roundtrip_row": true,
-      "roundtrip_cells": [],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
       "format_key": "cloudevents",
       "label": "CloudEvents",
       "paradigm": "event",
@@ -839,57 +746,6 @@
         }
       ],
       "capability_provenance": "derived",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
-      "format_key": "cobolcopybook",
-      "label": "COBOL Copybook",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "cobolcopybook"
-      ],
-      "corpus_directories": [
-        "cobol-copybook"
-      ],
-      "fixtures": {
-        "valid": 8,
-        "negative": 5,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 13
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [
-        "multi-file"
-      ],
-      "goldens": 8,
-      "golden_directories": [
-        "cobol-copybook"
-      ],
-      "emit_key": "cobolcopybook",
-      "roundtrip_row": true,
-      "roundtrip_cells": [
-        {
-          "source_format": "cobolcopybook",
-          "emit_key": "cobolcopybook",
-          "status": "pass",
-          "has_reason": false
-        }
-      ],
-      "capability_provenance": "reviewed",
       "requirements": {
         "valid-examples": "satisfied",
         "negative-examples": "satisfied",
@@ -1072,49 +928,6 @@
       "goldens": 7,
       "golden_directories": [
         "cue"
-      ],
-      "emit_key": null,
-      "roundtrip_row": true,
-      "roundtrip_cells": [],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
-      "format_key": "dbt",
-      "label": "dbt Project",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "dbt"
-      ],
-      "corpus_directories": [
-        "dbt"
-      ],
-      "fixtures": {
-        "valid": 10,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 16
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "dbt"
       ],
       "emit_key": null,
       "roundtrip_row": true,
@@ -2148,49 +1961,6 @@
       "waivers": {}
     },
     {
-      "format_key": "ims",
-      "label": "IMS DBD and PSB",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "ims"
-      ],
-      "corpus_directories": [
-        "ims"
-      ],
-      "fixtures": {
-        "valid": 8,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 14
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "ims"
-      ],
-      "emit_key": null,
-      "roundtrip_row": true,
-      "roundtrip_cells": [],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
       "format_key": "insomnia",
       "label": "Insomnia collection",
       "paradigm": "rest",
@@ -2597,56 +2367,6 @@
       "waivers": {}
     },
     {
-      "format_key": "kafka-connect",
-      "label": "Kafka Connect Schema",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "kafka-connect"
-      ],
-      "corpus_directories": [
-        "kafka-connect"
-      ],
-      "fixtures": {
-        "valid": 9,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 15
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "kafka-connect"
-      ],
-      "emit_key": "kafka-connect",
-      "roundtrip_row": true,
-      "roundtrip_cells": [
-        {
-          "source_format": "kafka-connect",
-          "emit_key": "kafka-connect",
-          "status": "pass",
-          "has_reason": false
-        }
-      ],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
       "format_key": "kong",
       "label": "Kong Declarative Config",
       "paradigm": "rest",
@@ -2927,49 +2647,6 @@
       "waivers": {}
     },
     {
-      "format_key": "natural-ddm",
-      "label": "Natural / ADABAS DDM",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "natural-ddm"
-      ],
-      "corpus_directories": [
-        "natural-ddm"
-      ],
-      "fixtures": {
-        "valid": 8,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 14
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "natural-ddm"
-      ],
-      "emit_key": null,
-      "roundtrip_row": true,
-      "roundtrip_cells": [],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
       "format_key": "ncpdp",
       "label": "NCPDP SCRIPT / Telecom",
       "paradigm": "data_schema",
@@ -3105,56 +2782,6 @@
         }
       ],
       "capability_provenance": "derived",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
-      "format_key": "odcs",
-      "label": "ODCS Data Contract",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "odcs"
-      ],
-      "corpus_directories": [
-        "odcs"
-      ],
-      "fixtures": {
-        "valid": 9,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 15
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "odcs"
-      ],
-      "emit_key": "odcs",
-      "roundtrip_row": true,
-      "roundtrip_cells": [
-        {
-          "source_format": "odcs",
-          "emit_key": "odcs",
-          "status": "pass",
-          "has_reason": false
-        }
-      ],
-      "capability_provenance": "reviewed",
       "requirements": {
         "valid-examples": "satisfied",
         "negative-examples": "satisfied",
@@ -3449,49 +3076,6 @@
       "goldens": 7,
       "golden_directories": [
         "pkl"
-      ],
-      "emit_key": null,
-      "roundtrip_row": true,
-      "roundtrip_cells": [],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
-      "format_key": "pli",
-      "label": "PL/I structures",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "pli"
-      ],
-      "corpus_directories": [
-        "pli"
-      ],
-      "fixtures": {
-        "valid": 9,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 15
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "pli"
       ],
       "emit_key": null,
       "roundtrip_row": true,
@@ -3926,56 +3510,6 @@
       "waivers": {}
     },
     {
-      "format_key": "sql-ddl",
-      "label": "SQL DDL",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "sql-ddl"
-      ],
-      "corpus_directories": [
-        "sql-ddl"
-      ],
-      "fixtures": {
-        "valid": 9,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 15
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "sql-ddl"
-      ],
-      "emit_key": "sql-ddl",
-      "roundtrip_row": true,
-      "roundtrip_cells": [
-        {
-          "source_format": "sql-ddl",
-          "emit_key": "sql-ddl",
-          "status": "pass",
-          "has_reason": false
-        }
-      ],
-      "capability_provenance": "reviewed",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
       "format_key": "swift-mt",
       "label": "SWIFT MT",
       "paradigm": "data_schema",
@@ -4382,49 +3916,6 @@
         }
       ],
       "capability_provenance": "derived",
-      "requirements": {
-        "valid-examples": "satisfied",
-        "negative-examples": "satisfied",
-        "golden-snapshots": "satisfied",
-        "roundtrip-matrix": "satisfied",
-        "capability-entry": "satisfied"
-      },
-      "waivers": {}
-    },
-    {
-      "format_key": "vsam-idcams",
-      "label": "VSAM cluster definitions (IDCAMS)",
-      "paradigm": "data_schema",
-      "corpus_formats": [
-        "vsam-idcams"
-      ],
-      "corpus_directories": [
-        "vsam-idcams"
-      ],
-      "fixtures": {
-        "valid": 8,
-        "negative": 6,
-        "adversarial": 0,
-        "scale": 0,
-        "total": 14
-      },
-      "rungs": [
-        "composition",
-        "minimal",
-        "multi-file",
-        "real-world",
-        "stress",
-        "typical"
-      ],
-      "rung_waivers": [],
-      "goldens": 7,
-      "golden_directories": [
-        "vsam-idcams"
-      ],
-      "emit_key": null,
-      "roundtrip_row": true,
-      "roundtrip_cells": [],
-      "capability_provenance": "reviewed",
       "requirements": {
         "valid-examples": "satisfied",
         "negative-examples": "satisfied",

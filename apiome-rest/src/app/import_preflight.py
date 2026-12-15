@@ -84,6 +84,7 @@ from .models import (
     ImportPreflightStyleGuide,
 )
 from .quality_rank_telemetry import observe_import_preflight
+from .removed_formats import RemovedFormatError, removed_format_for
 from .scanner_rule_transparency import get_blocking_meta
 from .schema_lint import PER_RULE_PENALTY_CAP, SEVERITY_PENALTY
 from .style_guide_engine import resolve_style_guide
@@ -537,6 +538,13 @@ def _resolve_adapter(
     resolved_request = (
         resolve_import_source_key(requested_key.strip()) if requested_key and requested_key.strip() else None
     )
+
+    removed = removed_format_for(resolved_request) if resolved_request else None
+    if removed is None and resolved_request is None and detection.detected is not None:
+        removed = removed_format_for(detection.detected.format)
+    if removed is not None:
+        error = RemovedFormatError(removed)
+        return None, resolved_request, (error.code, error.message)
 
     key = resolved_request
     if key is None:

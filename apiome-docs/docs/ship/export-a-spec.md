@@ -10,8 +10,8 @@ for a **published** version on demand. You can download it from the CLI or fetch
 REST in JSON or YAML.
 
 Those three have dedicated endpoints, but they are not the whole export surface: Apiome emits
-**66<!--format-count:exportable--> formats** — AsyncAPI, GraphQL, Proto3, Avro, Thrift, Smithy,
-TypeSpec, WSDL, XSD, OData, EDI X12, SAP IDoc, HL7 v2, FHIR, COBOL copybooks and more —
+**60<!--format-count:exportable--> formats** — AsyncAPI, GraphQL, Proto3, Avro, Thrift, Smithy,
+TypeSpec, WSDL, XSD, OData, EDI X12, SAP IDoc, HL7 v2, FHIR and more —
 through the export-target registry. The full list, and which formats round-trip (import *and*
 export) versus export only, is generated at [Supported formats](../bring-in/supported-formats.md).
 
@@ -56,7 +56,7 @@ For catalog items, including several at once, see [Export catalog items](./expor
 
 ## Formats the Export dialog offers
 
-The dialog, `apiome export targets` and `GET …/export/targets` all offer the same **66<!--format-count:exportable--> formats**.
+The dialog, `apiome export targets` and `GET …/export/targets` all offer the same **60<!--format-count:exportable--> formats**.
 Most export from any source. A few write one format's own structure back out, so they export only
 a source imported in that format: an EDI X12 interchange in the catalog exports back to EDI X12,
 but an OpenAPI version does not. For any other source their card is greyed out with that reason,
@@ -65,7 +65,7 @@ and an export request is refused with `422`.
 Formats that write HTTP routes or saved requests (Kong, Gateway API, Envoy, Istio, Traefik, Apigee,
 AWS API Gateway, Azure API Management, Postman, Insomnia, Bruno, Hoppscotch, Thunder Client and the `.http`
 file) need at least
-one HTTP operation, and the data-contract formats (ODCS, Kafka Connect) need at least one record type.
+one HTTP operation.
 API Blueprint needs at least one HTTP operation or one type. For a source without one, the card is
 greyed out with that reason; for example, a GraphQL schema with no HTTP bindings cannot become a Kong
 configuration.
@@ -94,7 +94,6 @@ way the last column says.
 | FlatBuffers | `flatc` | Read back by Apiome's FlatBuffers reader |
 | CORBA IDL | `omniidl` (`corba` profile) or `idlc` (`dds` profile) | Read back by Apiome's CORBA IDL reader |
 | FHIR | The HL7 FHIR validator | Checked by Apiome's structural FHIR rules |
-| COBOL copybook | cb2xml parses the copybook, and the layout it reads must match the one Apiome planned | Read back by Apiome's copybook reader |
 | X12 implementation guide | pyx12's segment dictionary, for the envelope and segments carried from X12 | Checked by Apiome's guide rules only |
 | ASN.1 | asn1tools parses and compiles the module, and it must define exactly the planned types | Always checked: asn1tools ships with Apiome |
 | AsyncAPI | The AsyncAPI parser | Not parsed; the export says it was not re-validated |
@@ -102,7 +101,7 @@ way the last column says.
 | WADL | The W3C WADL schema, and an XML Schema processor builds its grammar | Always checked: the schema and processor ship with Apiome |
 | Google API Discovery | The Discovery metaschema and the document's rules | Always checked: the metaschema ships with Apiome |
 
-The sections below say what each check rejects. CloudEvents, XML-RPC, Kafka Connect and the agent
+The sections below say what each check rejects. CloudEvents, XML-RPC and the agent
 formats are checked against their specification's rules instead: see
 [Formats checked against their specification](./check-an-export.mdx#formats-checked-against-their-specification).
 [How an export is checked](./check-an-export.mdx) explains the four verdicts and the lint of the
@@ -623,509 +622,6 @@ From the CLI, `apiome export a2a <item> --out agent-card.json` prints the fideli
 non-zero for a lossy export unless you add `--force`; add `--option skills_from=tags` for one skill
 per tag. The card imports back through [Import A2A Agent Cards](../bring-in/a2a-agent-card-import.md)
 with the same skills.
-
-### SQL DDL from any source
-
-#### When to export to SQL DDL
-
-- **Create the database an API describes.** Export a SQL script of `CREATE TABLE` statements for
-  PostgreSQL, MySQL or standard SQL: one table per object type, typed columns, `NOT NULL`, `CHECK`
-  constraints and enumerations, with nested objects as JSON columns or as tables of their own.
-- **Model it in a schema tool.** Export the same tables as **DBML** for dbdiagram.io and dbdocs, or as a
-  **Prisma** schema for an application that uses Prisma.
-- **Change a live database step by step.** Export **Liquibase** changesets or a **Flyway** migration:
-  the first export creates every table, and each later export writes only what changed since.
-
-SQL holds data schemas only, so an API's operations are left out, with a critical warning at the top
-of the fidelity report. Unlike most targets, SQL keeps validation rules as `CHECK` constraints.
-
-#### SQL DDL export at a glance
-
-| Step | Where | Details |
-| --- | --- | --- |
-| **Pick** the SQL DDL card, its **Output** (`ddl`, `dbml`, `prisma`, `liquibase`, `flyway`) and **Dialect** | **Export** dialog → **Data schema & graph** → **SQL DDL** | [Where to find the SQL DDL card](#where-to-find-the-sql-ddl-card) |
-| **See** how types, fields, names, keys and nested objects become tables | The options on the card | [How the item is written](#how-the-item-is-written-to-sql-ddl) |
-| **Check** what is kept, approximated, dropped or made up | The fidelity report on the card | [What the fidelity report lists](#what-the-sql-ddl-fidelity-report-lists) |
-| **Write** DBML or a Prisma schema instead | **Output** `dbml` / `prisma` | [DBML and Prisma](#dbml-and-prisma) |
-| **Migrate** a database: full changesets, then only the changes | **Output** `liquibase` / `flyway` | [Liquibase and Flyway changelogs](#liquibase-and-flyway-changelogs) |
-| **Read** the tables as a diagram | **6. Review & Generate** in Export studio → **ERD** | [Read a database export as an ERD](./export-studio.mdx#read-a-database-export-as-an-erd) |
-| **Trust** the file | Parsed in its dialect and read back (DBML, Prisma and Liquibase by their own tools) before every download | [What the fidelity report lists](#what-the-sql-ddl-fidelity-report-lists) |
-| **Export** from the CLI | `apiome export sql`, `dbml`, `prisma`, `liquibase` or `flyway`, with `--dialect` | [Where to find the SQL DDL card](#where-to-find-the-sql-ddl-card) |
-
-#### How the item is written {#how-the-item-is-written-to-sql-ddl}
-
-Exporting to **SQL DDL** writes the item's types as `CREATE TABLE` statements, `<Name>.sql`, for a
-database that stores what the API describes. Each object type becomes a table.
-
-- **Columns.** Each field is a typed column: text is `TEXT` (or `VARCHAR(n)` when it has a
-  `maxLength`), integers `SMALLINT` / `INTEGER` / `BIGINT`, a decimal `NUMERIC(38, s)` with the scale
-  from `multipleOf`, a timestamp `TIMESTAMPTZ`, a UUID `UUID`, and so on. A required field is
-  `NOT NULL`, and a field's default is its `DEFAULT`.
-- **Rules.** `minimum` / `maximum` (and the exclusive bounds), `minLength`, an `enum` and a `pattern`
-  become `CHECK` clauses on the column.
-- **Enumerations.** PostgreSQL gets `CREATE TYPE … AS ENUM`, MySQL an inline `ENUM(…)`, and standard
-  SQL a `VARCHAR` with `CHECK (… IN (…))`.
-- **Names.** Tables and columns are written in `snake_case` (`OrderLine` → `order_line`,
-  `placedAt` → `placed_at`). A name that starts with a digit gets a prefix, one that is too long is cut
-  with a short hash, two that end up the same get `_2`, and a reserved word such as `user` or `order`
-  is quoted.
-
-Options:
-
-- **dialect** — `postgres` (default), `mysql` or `ansi` (standard SQL).
-- **nested** — what happens to a field that holds an object, a union, a map or a list:
-  - `json` (default): one `JSONB` (PostgreSQL) or `JSON` column. A list of plain values is a native
-    array on PostgreSQL (`TEXT[]`) and JSON elsewhere.
-  - `tables`: an object becomes a foreign key to its table, and a list becomes its own table — a
-    junction table for a list of objects (`order_lines`), or a child table of
-    `(owner_id, position, value)` for a list of values (`order_tags`). Every table needs a key for
-    this. It uses the table's declared key, else a required `id` field, else a generated `id` column.
-- **schema_name** — create the tables in this schema (`CREATE SCHEMA` first, every name qualified).
-- **output** — `ddl` (default) writes the SQL script; `dbml` and `prisma` write the same tables in
-  another schema language (see [DBML and Prisma](#dbml-and-prisma) below).
-
-Foreign keys come last, as `ALTER TABLE … ADD CONSTRAINT`, so the tables can be created in any order.
-
-#### What the fidelity report lists {#what-the-sql-ddl-fidelity-report-lists}
-
-The same model always gives the same script, and the fidelity report says what each part of it
-became:
-
-- **Dropped — with a critical warning for an API.** A schema describes data only, so every operation,
-  channel and service is dropped. An item that has any starts its report with a **critical** warning
-  that only its data schemas are exported, with how many services, operations and channels are left
-  out; export to OpenAPI or AsyncAPI as well to keep them. A constraint SQL has no column rule for is
-  dropped too: a pattern in standard SQL (no regular-expression check), a `multipleOf` on a
-  non-decimal column, the item counts of a list written as its own table. Any other constraint a
-  column has no rule for is listed as approximated, "not written".
-- **Approximated.** A union has no relational form: its value is stored whole in one JSON column
-  (`JSONB` on PostgreSQL), with no table per variant, so which variant a row holds is not a column. A
-  nested object, map or list written as JSON (**nested** `json`), and a type a dialect approximates (a
-  UUID as `CHAR(36)` in MySQL, a MySQL `DATETIME` with no time zone) are approximated too.
-- **Synthesized.** Every decision the projection makes up is its own item: a generated or inferred
-  key, a junction or child table, a renamed table or column, a decimal precision Apiome had to choose,
-  and each table written under a name the item does not have.
-- **Kept.** SQL keeps validation. Each field whose constraints become column rules is listed as
-  preserved, naming them: a minimum or maximum, a length, an enumeration and (PostgreSQL and MySQL) a
-  pattern as `CHECK` clauses, a `maxLength` as the `VARCHAR` size, a `multipleOf` as the decimal scale.
-  When the table is renamed (`UserProfile` becomes `user_profile`), the field is listed under the
-  name it reads back as (`user_profile.age`).
-
-An item imported from SQL keeps its primary, unique and foreign keys. Written in the dialect it was
-read in, it also keeps its column types, defaults and checks exactly. In another dialect, a default
-or check expression written for the original dialect is dropped and listed.
-
-**Checked before you download it.** Every script is parsed with sqlglot in its dialect, and read back
-by Apiome's SQL reader. From the CLI, run `apiome export sql <item> --out schema.sql --dialect mysql
---option nested=tables`.
-
-#### DBML and Prisma {#dbml-and-prisma}
-
-Set **output** to write the same tables, columns, keys, enums and foreign keys in another language
-(or, for migrations, as [Liquibase or Flyway changesets](#liquibase-and-flyway-changelogs)).
-The **dialect**, **nested** and **schema_name** options still apply.
-
-- **`dbml`** writes `<Name>.dbml` for [dbdiagram.io](https://dbdiagram.io) and dbdocs: one `Table` per
-  table with the dialect's column types, an `Enum` for each enumeration (in every dialect), the
-  `pk`, `not null`, `unique`, `default` and `check` settings, `indexes` for composite keys, and a
-  `Ref` for each foreign key.
-- **`prisma`** writes `schema.prisma`: one `model` per table, named in PascalCase and mapped back to
-  its table with `@@map`. Columns get Prisma types with `@db.*` native types (`String @db.VarChar(40)`,
-  `Decimal @db.Decimal(38, 2)`), and each foreign key becomes a named `@relation` on both models.
-  Every model needs a key, so each table gets one as with **nested** `tables`. Prisma supports
-  `postgres` and `mysql` only, and **schema_name** on PostgreSQL only (`@@schema`).
-
-What the language cannot hold is listed in the fidelity report. Prisma has no `CHECK` constraint, no
-interval type and no nullable list. It also cannot relate a foreign key that references a column that
-is neither a primary nor a unique key, so that one stays as plain columns.
-
-**Checked before you download it.** A DBML file is parsed by `@dbml/core`, and a Prisma schema must
-pass `prisma validate`. From the CLI, run `apiome export prisma <item> --out schema.prisma` or
-`apiome export dbml <item> --out schema.dbml`.
-
-#### Liquibase and Flyway changelogs {#liquibase-and-flyway-changelogs}
-
-A one-off `CREATE TABLE` script is not how a team changes a live database: it runs migrations. Set
-**output** to `liquibase` or `flyway` to get the same tables as migration changesets instead. The
-**dialect**, **nested** and **schema_name** options still apply.
-
-- **`liquibase`** writes a Liquibase *formatted SQL* changelog, `NNNN-<Name>.changelog.sql`: the
-  `--liquibase formatted sql` header and one `--changeset apiome:<id>` per statement, each with a
-  `--comment` saying what it does. Set **changeset_author** to use your own author instead of
-  `apiome`. Ids keep counting across exports, so each changelog can be added to your master changelog
-  next to the earlier ones.
-- **`flyway`** writes one Flyway versioned migration, `V<n>__initial_schema.sql` and then
-  `V<n>__update_schema.sql`, holding the same statements.
-
-**The first export creates everything; the next ones write only the changes.** The first time you
-export an item in a dialect and mode, the changelog creates every enum type, table and foreign key.
-Apiome then keeps that export as the item's **baseline**. Each later export compares the item with
-the baseline and writes only what changed since:
-
-1. it compares the two models type by type and field by field, and finds the types that were added,
-   removed or changed;
-2. for those tables only, it writes the statements, in an order that never breaks a reference:
-   dropped foreign keys, dropped tables, new enum types and values, new tables, added, dropped and
-   altered columns, then new foreign keys.
-
-| Change in the item | PostgreSQL | MySQL | Standard SQL |
-| --- | --- | --- | --- |
-| A new type | `CREATE TABLE` | `CREATE TABLE` | `CREATE TABLE` |
-| A removed type | `DROP TABLE` (after its foreign keys) | `DROP TABLE` | `DROP TABLE` |
-| A new field | `ADD COLUMN` | `ADD COLUMN` | `ADD COLUMN` |
-| A removed field | `DROP COLUMN` | `DROP COLUMN` | `DROP COLUMN` |
-| A new type, required or default | `ALTER COLUMN … TYPE` / `SET NOT NULL` / `SET DEFAULT` | `MODIFY COLUMN` | `ALTER COLUMN … SET DATA TYPE` / `SET NOT NULL` / `SET DEFAULT` |
-| A new enum value | `ALTER TYPE … ADD VALUE` (outside a transaction) | `MODIFY COLUMN … ENUM(…)` | Reported, not altered |
-| A new reference | `ADD CONSTRAINT … FOREIGN KEY` | `ADD CONSTRAINT … FOREIGN KEY` | `ADD CONSTRAINT … FOREIGN KEY` |
-
-A change SQL cannot apply in place is not written and is listed in the fidelity report, so you can
-migrate it by hand: a column's `CHECK` constraint or identity, a table's primary or unique key, and a
-removed PostgreSQL enum value. An export with nothing to change writes a changelog with no
-changesets.
-
-Every real export (a download or an export job) moves the baseline forward; a preview never does.
-The baseline is kept per item, dialect and mode, so a PostgreSQL Liquibase changelog and a MySQL
-Flyway migration of the same item each keep their own. Set **from_scratch** to write everything
-again and start a new baseline — for a new database, or after a changelog you did not apply.
-
-**Checked before you download it.** Every statement must parse in its dialect, and a Liquibase
-changelog must pass `liquibase validate` (run against an offline database, so nothing is applied).
-From the CLI, run `apiome export liquibase <item> --out <folder>`, or
-`apiome export flyway <item> --out <folder> --dialect mysql`.
-
-#### Where to find the SQL DDL card {#where-to-find-the-sql-ddl-card}
-
-The **Export** dialog offers **SQL DDL** under **Data schema & graph**. One card writes every output:
-pick **Output** (`ddl`, `dbml`, `prisma`, `liquibase` or `flyway`) and **Dialect** (`postgres`, `mysql`
-or `ansi`) in its options.
-
-| Source | Badge |
-| --- | --- |
-| Any item with a record type — a REST, GraphQL or RPC API, a JSON Schema item, an imported SQL script | **types-only**, with its preserved share: SQL holds data schemas only |
-| A gateway configuration, an agent card, or anything else with no record type | Greyed out, with the reason |
-
-An API with operations also starts its fidelity report with the critical "types only" warning (see
-[What the fidelity report lists](#what-the-sql-ddl-fidelity-report-lists)).
-
-From the CLI, each output has a verb of its own; all take `--dialect`:
-
-| Command | Writes |
-| --- | --- |
-| `apiome export sql <item> --out schema.sql` (also `sql-ddl`, `ddl`) | A SQL script |
-| `apiome export dbml <item> --out schema.dbml` | DBML |
-| `apiome export prisma <item> --out schema.prisma` | A Prisma schema |
-| `apiome export liquibase <item> --out <folder>` | A Liquibase changelog |
-| `apiome export flyway <item> --out <folder>` | A Flyway migration |
-
-`--dialect mysql` is the same as `--option dialect=mysql`. Each command prints the fidelity report and,
-because SQL keeps types only, exits non-zero unless you add `--force`.
-
-### Data-lake and analytics schemas {#data-lake-and-analytics-schemas}
-
-API payloads usually land in a lake or a warehouse. Apiome writes the table schemas those systems need, from
-one typed projection of the item's types: one table per root record, nested records as structs, lists,
-maps, and logical types for dates, timestamps, decimals and UUIDs. In the **Export** dialog and in **Export
-studio**, the **Apache Arrow / Parquet** and **Apache Iceberg** cards sit under **Data schema & graph** (see
-[Where to find the data-lake cards](#where-to-find-the-data-lake-cards)).
-
-#### When to use which {#when-to-use-a-data-lake-schema}
-
-- **Dataframes, Flight services and Parquet files: Arrow / Parquet.** Export
-  [Apache Arrow](#apache-arrow-and-parquet) schemas, with the Parquet message each table becomes. An item
-  imported from Arrow exports back exactly.
-- **A BigQuery table: BigQuery.** Pick **Output** `bigquery` on the same card for the table-schema JSON
-  `bq mk --schema` takes (see [BigQuery and Spark](#bigquery-and-spark)).
-- **A Spark DataFrame or table: Spark.** Pick **Output** `spark` for the `StructType` DDL
-  `DataType.fromDDL` parses.
-- **A lakehouse table that evolves: Iceberg.** Export [Apache Iceberg](#apache-iceberg) schemas whose field
-  IDs stay the same on every re-export, so the table's schema can evolve.
-
-All four keep types only. A REST, RPC or GraphQL item loses its operations, so its fidelity report starts
-with a critical warning and the export asks you to confirm. Unions and enumerations are approximated in
-every mode and constraints are dropped (see the
-[rules per mode](#what-the-arrow-fidelity-report-lists)).
-
-#### Data-lake schemas at a glance {#data-lake-schemas-at-a-glance}
-
-| | Arrow / Parquet | BigQuery | Spark | Iceberg |
-| --- | --- | --- | --- | --- |
-| **Card** | **Apache Arrow / Parquet**, **Output** `arrow` | The same card, **Output** `bigquery` | The same card, **Output** `spark` | **Apache Iceberg** |
-| **You get** | `<table>.arrow.json` and `<table>.parquet.txt` | `<table>.bigquery.json` (or one bundle) | `<table>.spark.ddl` (or one bundle) | `<table>.iceberg.json` |
-| **Nested types** | `struct`, `list`, `map`, dense `union` | `RECORD`, `REPEATED`, unions flattened | `STRUCT`, `ARRAY`, `MAP`, unions flattened | `struct`, `list`, `map` with their own IDs, unions flattened |
-| **Field IDs** | — | — | — | Assigned once, kept by every re-export |
-| **Checked by** | pyarrow, then re-import | BigQuery's table-schema rules | Spark's DDL grammar | pyiceberg, unique field IDs |
-| **Imports back with** | [Import a spec](../bring-in/import-a-spec.md) (Arrow) | — | — | — |
-| **CLI** | `apiome export parquet` | `apiome export bigquery` | `apiome export spark` | `apiome export iceberg` |
-| **Details** | [Apache Arrow and Parquet](#apache-arrow-and-parquet) | [BigQuery and Spark](#bigquery-and-spark) | [BigQuery and Spark](#bigquery-and-spark) | [Apache Iceberg](#apache-iceberg) |
-
-### Apache Arrow and Parquet from any source {#apache-arrow-and-parquet}
-
-#### When to export to Arrow / Parquet
-
-- **Give a data platform the schema of what an API carries.** Export the item's types as
-  [Apache Arrow](https://arrow.apache.org) schemas. DuckDB, Polars, Spark, pandas, Flight services
-  and every Parquet reader understand them, so a lake table or a dataframe gets the same columns as
-  the API.
-- **Create Parquet files with the right columns.** Each table comes with the Parquet message its Arrow
-  schema becomes, the `message schema { … }` a Parquet writer declares.
-- **Round-trip an Arrow item.** An item imported from Arrow exports back to the schema it was read
-  from: each column's unit, time zone, width, precision, dictionary encoding, extension and metadata.
-- **Create a BigQuery table or a Spark DataFrame schema.** The same tables are written as BigQuery
-  table-schema JSON (**output** `bigquery`) or Spark `StructType` DDL (**output** `spark`). See
-  [BigQuery and Spark](#bigquery-and-spark).
-
-Arrow describes tables only, so an API's operations are left out, with a critical warning at the top of
-the fidelity report.
-
-#### Arrow / Parquet export at a glance
-
-| Step | Where | Details |
-| --- | --- | --- |
-| **Pick** the card and its **Output** (`arrow`, `bigquery`, `spark`) | **Export** dialog → **Data schema & graph** → **Apache Arrow / Parquet** | [Where to find the data-lake cards](#where-to-find-the-data-lake-cards) |
-| **Set** the options (`table`, `parquet`, `bundle`, `indent`) | The options on the card | [How the item is written](#how-the-item-is-written-to-arrow) |
-| **Write** BigQuery or Spark schemas instead | **output** `bigquery` / `spark` | [BigQuery and Spark](#bigquery-and-spark) |
-| **See** how records, lists, maps, unions and logical types become columns | This section | [Types](#arrow-types) |
-| **Check** what is kept, approximated, dropped or made up | The fidelity report | [What the fidelity report lists](#what-the-arrow-fidelity-report-lists) |
-| **Trust** the file | Constructed by pyarrow, then re-imported (BigQuery and Spark: checked against their rules), before every download | [How an Arrow export is checked](#how-an-arrow-export-is-checked) |
-| **Export** from the CLI | `apiome export parquet`, `bigquery`, `spark` or `arrow` | [Where to find the data-lake cards](#where-to-find-the-data-lake-cards) |
-
-#### How the item is written {#how-the-item-is-written-to-arrow}
-
-An Arrow schema is one table. The tables are the item's **root records**: the records no other record
-holds. Every record a table reaches is nested inside it. For each table you get:
-
-- **`<table>.arrow.json`**: the Arrow schema in Arrow's JSON integration form, the same file
-  [Import a spec](../bring-in/import-a-spec.md) reads, so it imports back. The table's name is the
-  schema's `name` metadata, and descriptions are `description` metadata on the schema and its fields.
-- **`<table>.parquet.txt`**: the Parquet message pyarrow's Parquet writer derives from that schema. A
-  schema with a union has none, because Parquet has no union type. The fidelity report says so.
-
-Options:
-
-- **output**: `arrow` (the default), `bigquery` or `spark`. See [BigQuery and Spark](#bigquery-and-spark).
-- **table**: export only this record (its name or key) as the table. Empty (the default) exports every
-  root record.
-- **parquet**: also write the Parquet messages (on by default; output `arrow` only).
-- **bundle**: output `bigquery` or `spark` only. Write every table into one file instead of one file per
-  table (off by default).
-- **indent**: JSON indentation (`2` by default, `0` for compact output).
-
-#### Types {#arrow-types}
-
-| In the item | In the Arrow schema |
-| --- | --- |
-| An object (record) | `struct` of its fields, in field-number order when the source numbers them |
-| A list | `list` with an element named `item` (`fixedsizelist` when an Arrow source declared one) |
-| A map | `map` of `entries`: a non-null `key` and a `value` |
-| A union (one-of) | Dense `union` of its members |
-| An enumeration | Dictionary-encoded `utf8` (`int32` index) |
-| A date / date-time | `date32` (`DAY`) / `timestamp` in microseconds, UTC |
-| A time / duration | `time64` / `duration`, both in microseconds |
-| A decimal | `decimal128(38, s)`, the scale from `multipleOf` (else 9, reported) |
-| A UUID | 16-byte `fixedsizebinary` with the `arrow.uuid` extension |
-| An integer / float | `int` with its width and sign / `float32` or `float64` |
-| Bytes | `binary` (`fixedsizebinary` when its length is fixed) |
-| An untyped value | `utf8` with the `arrow.json` extension |
-
-A required field is a non-nullable column. A record that contains itself cannot be a `struct` of
-itself, so its inner occurrence is a JSON string column (`arrow.json`). A record with no fields is
-the same, because Arrow defines a struct by its children.
-
-#### BigQuery and Spark {#bigquery-and-spark}
-
-**Output** `bigquery` and `spark` write the same tables, with the same types, for the two warehouse
-engines that do not read Arrow schemas.
-
-- **`<table>.bigquery.json`**: the table schema `bq mk --schema` and the BigQuery API take, a JSON list
-  of `{"name", "type", "mode", "fields", "description"}`. Create a table with
-  `bq mk --table mydataset.orders Order.bigquery.json`.
-- **`<table>.spark.ddl`**: one line of Spark `StructType` DDL, what `DataType.fromDDL` and
-  `StructType.fromDDL` parse, for example ``spark.read.schema(open("Order.spark.ddl").read())``.
-
-With **bundle** on, you get one file instead: `schemas.bigquery.json`, an object of table name → schema,
-or `schemas.spark.ddl`, with a `-- <table>` line before each table's DDL line.
-
-| In the Arrow schema | BigQuery | Spark |
-| --- | --- | --- |
-| `struct` | `RECORD` with its `fields` | `STRUCT<name: type, …>` |
-| `list` | Its element with `mode: REPEATED` (a list of lists: a repeated `RECORD` holding `item`) | `ARRAY<…>` |
-| `map` | A repeated `RECORD` of `key` and `value` (reported) | `MAP<…, …>` |
-| `union` | A `RECORD` with one optional field per member (reported) | A `STRUCT` with one optional field per member (reported) |
-| A non-null column | `mode: REQUIRED` | `NOT NULL` |
-| `utf8`, dictionary columns / `binary` | `STRING` / `BYTES` | `STRING` / `BINARY` |
-| `int` | `INTEGER` (unsigned 64-bit: `NUMERIC`, reported) | `TINYINT` … `BIGINT`, the next signed width for an unsigned one |
-| `decimal128(p, s)` | `NUMERIC(p, s)`, or `BIGNUMERIC(p, s)` past NUMERIC's 29 integer digits | `DECIMAL(p, s)` (at most 38 digits) |
-| `date32` / `timestamp` with a time zone / without | `DATE` / `TIMESTAMP` / `DATETIME` | `DATE` / `TIMESTAMP` / `TIMESTAMP_NTZ` |
-| `time64` | `TIME` | `STRING` (reported) |
-| `duration` | `INTERVAL` | `INTERVAL DAY TO SECOND` |
-| A UUID (`arrow.uuid`) | `STRING` (reported) | `STRING` (reported) |
-| JSON (`arrow.json`) | `JSON` | `STRING` |
-
-Descriptions become each column's `description` (BigQuery) or `COMMENT` (Spark). BigQuery column names
-are letters, digits and underscores, so another name is rewritten (`ship-to` → `ship_to`) and reported.
-A record nested deeper than BigQuery's 15 levels is a `JSON` column. Spark names are back-quoted, so
-every name is kept.
-
-The fidelity report lists each of these approximations under its table. No importer reads BigQuery or
-Spark schemas, so nothing about a re-import is reported for these outputs.
-
-#### What the fidelity report lists {#what-the-arrow-fidelity-report-lists}
-
-- **Dropped:** every operation, channel and service, under a critical "types only" warning
-  (the export is `near-empty` and needs confirmation). Validation constraints are dropped too, except
-  a fixed length or list size that the column's own type keeps.
-- **Read back differently:** what a re-import of the export gives back is measured, not guessed. A
-  nested record is named after the path of its column (`Category` reads back as `category`). A second
-  table lives in its own file, so importing the export's first schema does not read it. An enumeration
-  reads back as a string, and an alias as the type it names.
-- **Approximated:** a union (a dense Arrow union, with no Parquet message for its table), an enumeration
-  (a dictionary column that keeps no list of allowed values), a recursive record or untyped value written
-  as JSON, and an Arrow interval unit pyarrow cannot build, written as `MONTH_DAY_NANO`.
-- **Made up:** a decimal's precision and scale when the source states none.
-
-An item imported from Arrow exports back as it was read; only its unions are listed as approximated.
-
-The same rules apply to every output mode, and to [Iceberg](#apache-iceberg), with the differences each
-format brings:
-
-| Construct | Arrow / Parquet | BigQuery | Spark | Iceberg |
-| --- | --- | --- | --- | --- |
-| Operations, channels, services | Dropped (critical "types only") | Dropped (critical) | Dropped (critical) | Dropped (critical) |
-| Validation constraints | Dropped | Dropped | Dropped | Dropped |
-| A union | Approximated: dense union | Approximated: a `RECORD` of optional members | Approximated: a `STRUCT` of optional members | Approximated: a `struct` of optional members |
-| An enumeration | Approximated: dictionary column | Approximated: `STRING` | Approximated: `STRING` | Approximated: `string` |
-| Field IDs | None to report | None to report | None to report | Made up: one per field, kept by re-exports |
-| What a re-import reads back | Measured | No importer | No importer | No importer |
-| Checked by | pyarrow, then re-import | BigQuery's schema rules | Spark's DDL grammar | pyiceberg, unique field IDs |
-
-An export that fails its check is never delivered: the export job fails and names the problem.
-
-#### How an Arrow export is checked {#how-an-arrow-export-is-checked}
-
-Before an export is delivered, every `.arrow.json` file must:
-
-1. parse as the Arrow JSON integration form;
-2. be constructed by **pyarrow**, so a schema pyarrow cannot build cannot ship;
-3. import again through the Arrow importer.
-
-The Parquet messages are pyarrow's own output and are not checked again.
-
-The BigQuery and Spark outputs are checked without the engines (`bq` needs Google credentials, and Spark
-a Java runtime):
-
-- **BigQuery:** every schema must pass BigQuery's documented table-schema rules: legal and unique column
-  names, known types and modes, sub-fields only on a `RECORD` (and at least one), at most 15 nesting
-  levels, `NUMERIC` / `BIGNUMERIC` precision and scale in range, descriptions of at most 1,024 characters.
-- **Spark:** every DDL line must parse under Spark's column-type grammar, the one `DataType.fromDDL`
-  reads, with only type names Spark defines.
-
-### Apache Iceberg from any source {#apache-iceberg}
-
-#### When to export to Iceberg
-
-- **Create an Iceberg table with the columns an API carries.** Export the item's types as
-  [Apache Iceberg](https://iceberg.apache.org) table schemas, the schema JSON a table's metadata holds.
-  Use it to create the table in a catalog (with pyiceberg, Spark, Trino or Flink).
-- **Evolve the table as the API changes.** Every column has a field ID, and every re-export of the same
-  item keeps it. A reordered column keeps its ID, a new column gets a new one, and a removed column's ID
-  is never used again. That is what Iceberg schema evolution needs.
-
-Iceberg describes tables only, so an API's operations are left out, with a critical warning at the top
-of the fidelity report.
-
-#### Iceberg export at a glance
-
-| Step | Where | Details |
-| --- | --- | --- |
-| **Pick** the card (options: `table`, `indent`) | **Export** dialog → **Data schema & graph** → **Apache Iceberg** | [Where to find the data-lake cards](#where-to-find-the-data-lake-cards) |
-| **Keep** field IDs stable across exports | Automatic, per item | [Field IDs](#iceberg-field-ids) |
-| **Check** what is kept, approximated, dropped or made up | The fidelity report | [What the fidelity report lists](#what-the-iceberg-fidelity-report-lists) |
-| **Trust** the file | Parsed by pyiceberg, with every field ID checked unique, before every download | [What the fidelity report lists](#what-the-iceberg-fidelity-report-lists) |
-| **Export** from the CLI | `apiome export iceberg` | [Where to find the data-lake cards](#where-to-find-the-data-lake-cards) |
-
-#### How the item is written {#how-the-item-is-written-to-iceberg}
-
-You get one `<table>.iceberg.json` per table: `{"type": "struct", "schema-id": 0, "fields": [ … ]}`. The
-tables and columns are the same as the [Arrow export's](#how-the-item-is-written-to-arrow): one table per
-root record, every record it reaches nested inside it. **table** exports one record instead, and
-**indent** sets the JSON indentation.
-
-| In the Arrow schema | In the Iceberg schema |
-| --- | --- |
-| `struct` | `struct` |
-| `list` | `list` with its own `element-id` |
-| `map` | `map` with its own `key-id` and `value-id` |
-| `union` | A `struct` with one optional field per member (reported) |
-| A non-null column | `"required": true` |
-| `utf8`, dictionary columns / `binary` / `fixedsizebinary(n)` | `string` / `binary` / `fixed[n]` |
-| A UUID (`arrow.uuid`) | `uuid` |
-| `int` 8–32 bits / 64 bits | `int` / `long` (an unsigned integer takes the next signed width; unsigned 64-bit is `decimal(20, 0)`, reported) |
-| `float32` / `float64` | `float` / `double` |
-| `decimal128(p, s)` | `decimal(p, s)` (at most 38 digits) |
-| `date32` / `time64` | `date` / `time` |
-| `timestamp` with a time zone / without | `timestamptz` / `timestamp` |
-| `duration` / `interval` / JSON | `long` / `string` / `string` (reported) |
-
-A field's description is its `doc`.
-
-#### Field IDs {#iceberg-field-ids}
-
-Iceberg identifies every column, nested fields, list elements, map keys and values included, by a
-field ID. A source rarely has them, so Apiome assigns them on the first export and keeps them for the
-item. The next export of the same item reuses each column's ID, even after columns were added, removed
-or reordered. A new column gets an ID above every ID the table has ever had, so a removed column's ID is
-never handed out again. Columns are matched by their path in the table (`lines` → `element` → `sku`), so
-a renamed column counts as a new column and gets a new ID.
-
-An item imported from Arrow whose columns carry `PARQUET:field_id` keeps those IDs.
-
-#### What the fidelity report lists {#what-the-iceberg-fidelity-report-lists}
-
-- **Made up:** every field ID the source does not carry, one item per field. It is assigned once and
-  kept by every re-export.
-- **Dropped:** every operation, channel and service, under a critical "types only" warning, and
-  validation constraints, except a fixed length that `fixed[n]` keeps.
-- **Approximated:** a union written as a struct of optional fields, an enumeration written as a
-  `string`, and each type Iceberg does not have, listed under its table (a duration as `long`, a JSON
-  value as `string` …). See the [rules per mode](#what-the-arrow-fidelity-report-lists).
-
-Before an export is delivered, **pyiceberg** must parse every schema, and every field ID in it must be
-unique and positive, or the export job fails. No importer reads Iceberg, so an Iceberg export is not
-re-imported.
-
-#### Where to find the data-lake cards {#where-to-find-the-data-lake-cards}
-
-The **Export** dialog and **Export studio** offer two cards under **Data schema & graph**, both marked
-**multi-file** (one file per table):
-
-- **Apache Arrow / Parquet** writes every Arrow mode. Pick **Output** `arrow` (the default), `bigquery` or
-  `spark`. **Parquet** (on by default) adds the Parquet messages, and **Bundle** puts every BigQuery or Spark
-  table into one file.
-- **Apache Iceberg** writes Iceberg schemas. Field IDs are not an option: Apiome keeps them for you (see
-  [Field IDs](#iceberg-field-ids)).
-
-| Source | Apache Arrow / Parquet | Apache Iceberg |
-| --- | --- | --- |
-| A REST, GraphQL or RPC API, a JSON Schema item, an imported SQL script | **types-only**, with its preserved share | **types-only**, with its preserved share |
-| An imported Arrow schema | **lossless**: it exports back as it was read | **types-only** (its field IDs are made up) |
-| A gateway configuration, an agent card, or anything else with no record type | Greyed out, with the reason | Greyed out, with the reason |
-
-An API with operations also starts its fidelity report with the critical "types only" warning. A public
-item's **Export** dialog on Browse offers both cards too; a multi-file export downloads as a `.zip`.
-
-From the CLI, each mode has a verb of its own:
-
-| Command | Writes |
-| --- | --- |
-| `apiome export parquet <item> --out <folder>` | Arrow schemas and Parquet messages (`output=arrow`) |
-| `apiome export bigquery <item> --out <folder>` | BigQuery table schemas (`output=bigquery`) |
-| `apiome export spark <item> --out <folder>` | Spark StructType DDL (`output=spark`) |
-| `apiome export arrow <item> --out <folder>` | Any mode, picked with `--option output=…` |
-| `apiome export iceberg <item> --out <folder>` | Iceberg schemas |
-
-Add `--option bundle=true` for one BigQuery or Spark file, or `--option table=<record>` for one table.
-`apiome export bigquery` with `--option output=spark` is a usage error. Each command prints the fidelity
-report and, because these formats keep types only, exits non-zero unless you add `--force`.
 
 ### Apache Avro from any source
 
@@ -2289,169 +1785,6 @@ operations). Pick the card to see **Include Comments** (on by default) and **Roo
 (`fbs` works too), and add `--option root_type=Pet`. A types-only export exits non-zero unless you add
 `--force`, and `--json` prints the tier. A public item's **Export** dialog on Browse offers FlatBuffers
 too, as the `.fbs` file.
-
-### COBOL copybook from any source
-
-Exporting to **COBOL Copybook** writes the item's data types as copybook record layouts, `<Name>.cpy`,
-for z/OS Connect, CICS and IMS programs. An item imported from a copybook is written back exactly as
-it was imported — its pictures, usages, tables and `REDEFINES` — and the options below do not change it.
-
-#### When to export to a COBOL copybook
-
-- **Hand a record layout to a mainframe program.** Any REST, RPC, JSON Schema or other item becomes
-  fixed-width `01` records for z/OS Connect, CICS, IMS or batch COBOL. Lengths, table sizes and names are
-  synthesized where the source does not say, operations are left out, and the card says **types-only**.
-- **Round-trip a copybook.** An item imported from a copybook exports back **lossless**, with its own
-  pictures, usages, tables and `REDEFINES`.
-- **Serve a PL/I program.** The same record layout as PL/I `DECLARE` structures, with **mode** `pli`.
-
-#### COBOL copybook export at a glance
-
-| Step | Where | Details |
-| --- | --- | --- |
-| **Pick** the COBOL Copybook card and its options (numeric usage, format, mode) | **Export** dialog → **Data schema & graph** → **COBOL Copybook** | Below, *Where to find it* |
-| **See** how records, names, text, numbers, lists and unions are laid out | The fidelity report on the card | The list below |
-| **See** everything the layout had to invent or change, field by field | The fidelity report on the card | The table below |
-| **Write** PL/I include structures instead | **mode** `pli` | [PL/I include structure output](#pli-include-structure-output) |
-| **Trust** the export: read back, and checked with cb2xml when the server has it | Automatic before every download | Below, *Checked with cb2xml* |
-| **Export** from the CLI | `apiome export copybook <item> --out <Name>.cpy` | Below, *Where to find it* |
-| **Download** from a public item | Browse → **Export** | Below, *Where to find it* |
-
-Any other item is laid out like this:
-
-- **Records.** Each object that no other object contains is an `01` record. Objects inside it are
-  written inline as group items, with levels `05`, `10`, `15` … (a smaller step when a record nests too
-  deep to stay within level 49). An object that contains itself is written once; the inner reference is
-  left out and listed in the report. A model with no object is refused.
-- **Names.** COBOL data names: `orderLineItems` and `order_line_items` are written `ORDER-LINE-ITEMS`,
-  a reserved word gets `-X` (`STATUS-X`), and a name is cut to 30 characters. Every name is unique in the
-  copybook — a clash gets `-2`, `-3` … within the 30 — so nothing needs `OF` to be referenced, and the
-  same item always gets the same names.
-- **Text** is `PIC X(n)`, `n` from `maxLength`. Dates are `PIC X(10)` (`YYYY-MM-DD`), times `X(15)`,
-  timestamps `X(32)` and UUIDs `X(36)`. Other text gets the **default_string_length** (255), and the
-  report lists each.
-- **Numbers.** 16-, 32- and 64-bit integers are `PIC S9(4)`, `S9(9)` and `S9(18)` (`9(n)` when the
-  minimum is 0 or more), binary (`COMP`). A decimal is packed, `PIC S9(p)V9(s) COMP-3`, with 18 digits in
-  all and its scale from `multipleOf` (`0.01` is 2 places), else **decimal_scale**. A float is `COMP-1`
-  or `COMP-2`.
-- **Booleans and enumerations.** A boolean is a one-character flag with two condition names,
-  `88 <NAME>-TRUE VALUE 'Y'` and `88 <NAME>-FALSE VALUE 'N'`. An enumeration is `PIC X(n)` (or a number)
-  with one `88` level per value.
-- **Lists.** A list of a fixed size is `OCCURS n TIMES`. Any other list is
-  `OCCURS min TO max TIMES DEPENDING ON <NAME>-COUNT`, with the counter written just before it; `max` is
-  `maxItems`, else **default_occurs** (10). A list inside another list is a fixed table of its maximum,
-  because `DEPENDING ON` is not allowed there.
-- **Unions** are written as items that share storage: each member after the largest one
-  `REDEFINES` it. A union with a member holding a list that varies in size is left out, because COBOL
-  cannot overlay an `OCCURS DEPENDING ON` table.
-- **Rules a picture cannot hold** — a `pattern`, a `format` such as `email` — are written as comment lines
-  just above the item (`* pattern: ^[A-Z]{3}$`).
-- **Left out:** maps, operations and channels — a copybook describes record layouts only.
-
-Options:
-
-- **numeric_usage** — `comp` (default): binary integers, packed decimals and floats; `display`: every
-  number zoned (`PIC S9(9)`, floats as decimals).
-- **default_string_length**, **default_occurs**, **decimal_scale** — what is used when the source does
-  not say (255, 10 and 2).
-- **fixed_format** — on by default: code in columns 8–72, a long entry continued on the next line, and
-  `*` comments in column 7. Turn it off for free format: no column limits and `*>` comments.
-- **include_comments** — on by default; turn it off to leave out the header comment.
-
-A copybook is fixed-width and positional, so the fidelity report lists — on each field, by its path in
-the source — everything the layout had to invent or change, computed for the options you pick:
-
-| In the source | In the report |
-|---|---|
-| Operations, services and channels | Dropped (critical). An item that has any also gets a **types-only** warning counting them — export it to OpenAPI or AsyncAPI as well to keep them |
-| Text with no `maxLength` | Synthesized (warning): the default `PIC X(n)` |
-| A list that varies in size | Synthesized (note): the `<NAME>-COUNT` counter. With no `maxItems`, also approximated (warning): the default maximum |
-| A name changed to COBOL's rules (`order_id` → `ORDER-ID`) | Synthesized (note), naming the COBOL name |
-| A union | Approximated (warning): `REDEFINES`. Dropped when a member varies in size |
-| A `pattern`, a `format` | Approximated: a comment line, which nothing checks |
-| An optional field | Approximated (note): a record has no null — the field is always present, and an absent value is written as spaces or zeros, a convention to agree with the record's readers |
-| A list inside a list, a float with `display` usage, a type with no COBOL form | Approximated (warning) |
-| A map, a record that contains itself, a field whose type holds no value | Dropped |
-| A document of another format | Approximated (note): it reads back as a copybook item |
-
-An item imported from a copybook is written back as it was, so its report lists nothing invented.
-
-**Checked with cb2xml.** When the server has cb2xml, it parses every copybook export, the same way a
-mainframe toolchain would read it. The export fails when:
-
-- **cb2xml cannot parse it.** The check shows cb2xml's error message, and for a fixed-format copybook
-  the line and column.
-- **cb2xml reads a different layout.** The records and items, in order, must match the layout Apiome
-  planned with your options: each item's level, name, `PIC`, usage, `OCCURS` (and `DEPENDING ON`),
-  `REDEFINES` and `88` values. Each difference is listed at the item's path, such as
-  `PURCHASE.LINES-X`. Spellings COBOL treats as the same pass: `X(3)` and `XXX`, `COMP` and `BINARY`,
-  `COMP-3` and `PACKED-DECIMAL`.
-
-cb2xml reads fixed format only, so a free-format export is laid out in columns 8–72 for the check;
-an error in it then has no line number. Without cb2xml, the export is read back by Apiome's copybook
-reader.
-
-#### PL/I include structure output {#pli-include-structure-output}
-
-PL/I programs read record layouts as `DECLARE` structures rather than copybooks. Set **mode** to `pli` to
-write the same record layout as a PL/I include member, `<Name>.pli`: the same records and items, in the
-same order, each taking the same bytes. Everything above about how an item is laid out (names, lengths,
-tables, unions, the options) applies; only the declaration syntax changes:
-
-| Copybook | PL/I |
-| --- | --- |
-| `01` / `05` / `10` … | Levels `1` / `2` / `3` … by depth |
-| `CUST-ID`, `FILLER` | `CUST_ID`, `*` (an unnamed member) |
-| `PIC X(n)`, `PIC A(n)` | `CHAR(n)` |
-| `PIC N(n)` | `WIDECHAR(n)` |
-| `PIC S9(p)V9(s) COMP-3` | `FIXED DEC(p+s,s)` |
-| `PIC S9(4)`, `S9(9)`, `S9(18)` `COMP` | `FIXED BIN(15)`, `FIXED BIN(31)`, `FIXED BIN(63)` |
-| `PIC S9(5)` (zoned) | `PIC'(4)9T'` — `T` is the sign overpunched on the last digit |
-| `COMP-1`, `COMP-2` | `FLOAT DEC(6)`, `FLOAT DEC(16)` |
-| `OCCURS 10 TIMES` | The dimension `(10)` |
-| `OCCURS 0 TO 50 TIMES DEPENDING ON LINES-COUNT` | `(50 REFER(LINES_COUNT))`, in a `BASED` structure, as `REFER` requires |
-| `B REDEFINES A` | `A` and `B` as members of a `UNION` |
-| `88` condition names | A comment above the item: `/* values: GIFT_TRUE = 'Y', GIFT_FALSE = 'N' */` |
-
-Every structure is declared `UNALIGNED`, so binary and float items are not moved to a word boundary and
-the offsets are the copybook's. With **fixed_format** on (the default), the source stays within PL/I's
-default margins, columns 2–72; off, each declaration is one line.
-
-The fidelity report lists the same entries as for a copybook — on the same fields, with the same grades —
-in PL/I terms (`CHAR(255)` for the default length, `REFER` for a counter, `UNION` for a union). A name that
-only needed an underscore is not listed: PL/I keeps `CUSTOMER_NAME` where COBOL wrote `CUSTOMER-NAME`.
-PL/I also lists what only it changes:
-
-| In the copybook | In the report |
-|---|---|
-| `88` condition names | Approximated (note): a comment, which nothing checks |
-| A data name with a hyphen (an item imported from a copybook) | Approximated (note), once: each hyphen is an underscore |
-| `REDEFINES` beside other items | Synthesized (note): the overlay is wrapped in a `UNION` group, such as `PAYMENT_DETAIL_UNION`, a level the copybook does not have |
-| A `REDEFINES` of an item that is not before it | Approximated (warning): written as an item of its own |
-| An edited or mixed picture (`Z(5)9.99`) | Approximated (warning): `CHAR(n)` of the bytes it takes, with the picture in a comment |
-| A binary number with decimal places (`S9(5)V99 COMP`) | Approximated (warning): `FIXED BIN`, with the decimal places in a comment |
-| A `66` `RENAMES` item | Dropped (warning): it takes no storage of its own |
-
-An item imported from a copybook is exported through its own layout in this mode too.
-
-Each PL/I export is checked before you download it. Apiome's PL/I reader must parse it with no attribute
-it does not know, and every record and item, in order, must take the bytes the copybook item does. Each
-difference is a `pli.layout` finding, such as `PURCHASE.CUSTOMER_NAME takes 39 byte(s); the copybook item
-PURCHASE.CUSTOMER-NAME takes 40.`
-
-**Where to find it.** In the **Export** dialog, the **COBOL Copybook** card is under **Data schema &
-graph** on the **Target** step. Its badge is computed for the item. Copybook is one of the lossiest
-targets: anything that is not a copybook (a REST API, a gRPC service, a JSON Schema) is **types-only**,
-with most of its layout synthesized, while an item imported from a copybook is **lossless**. Pick the
-card to set **Numeric Usage**, **Fixed Format**, **Include Comments** and **Mode** (`copybook` by
-default, or `pli`); the three defaults
-(**default_string_length**, **default_occurs**, **decimal_scale**) are set from the CLI. Run
-`apiome export copybook <item> --out <Name>.cpy` (`cobol` and `cobolcopybook` work too) and add
-`--option numeric_usage=display`, `--option fixed_format=false`, `--option default_occurs=25` or
-`--option mode=pli --out <Name>.pli`.
-A types-only export exits non-zero unless you add `--force`; `--out -` writes the copybook to
-standard output, and `--json` prints the file written and its tier as JSON. A public item's **Export**
-dialog on Browse offers the same target.
 
 ### EDI and e-invoicing guides
 
@@ -4100,9 +3433,7 @@ tier. A public item's **Export** dialog on Browse offers API Blueprint too, as t
 | Format | Kind | Exports from |
 | --- | --- | --- |
 | A2A Agent Card | Agent tools | An agent, or a source with an operation that is not an event |
-| Apache Arrow / Parquet | Data schema | Any source with a record type |
 | Apache Avro | Data schema | Any source |
-| Apache Iceberg | Data schema | Any source with a record type |
 | Apache Thrift | RPC | Any source |
 | API Blueprint | REST | Any source |
 | Apigee API proxy | REST | Any source |
@@ -4115,7 +3446,6 @@ tier. A public item's **Export** dialog on Browse offers API Blueprint too, as t
 | Cap'n Proto | RPC | Any source |
 | CDDL | Data schema | Any source |
 | CloudEvents | Events | Any source |
-| COBOL Copybook | Data schema | Any source |
 | Connect RPC | RPC | Any source |
 | CORBA IDL | RPC | Any source |
 | EDI X12 | Data schema | A source imported as EDI X12 |
@@ -4137,13 +3467,11 @@ tier. A public item's **Export** dialog on Browse offers API Blueprint too, as t
 | Istio VirtualService | REST | Any source |
 | JSON Schema | Data schema | Any source |
 | JSON Type Definition | Data schema | Any source |
-| Kafka Connect Schema | Data schema | Any source |
 | Kong Declarative Config | REST | Any source |
 | Kubernetes CRD | Data schema | Any source |
 | LLM Tool Definitions | Agent tools | Any source |
 | MCP Tool Definitions | Agent tools | A source with an operation an agent can call |
 | OData | REST | Any source |
-| ODCS Data Contract | Data schema | Any source |
 | ONC RPC | RPC | Any source |
 | OpenAPI 3.1 | REST | Any source |
 | OpenRPC | RPC | Any source |
@@ -4152,7 +3480,6 @@ tier. A public item's **Export** dialog on Browse offers API Blueprint too, as t
 | RAML | REST | Any source |
 | SAP IDoc | Data schema | A source imported as SAP IDoc |
 | Smithy | RPC | Any source |
-| SQL DDL | Data schema | Any source with a record type |
 | Thunder Client | REST | Any source |
 | Traefik dynamic configuration | REST | Any source |
 | TypeSpec | REST | Any source |

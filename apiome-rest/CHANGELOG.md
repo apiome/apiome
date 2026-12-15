@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.973.0] - 2026-12-14
+
+### Removed
+- **Data-platform formats (SCP-4, #8016).** OpenAPI 1.786.0.
+  - The `kafka-connect`, `dbt`, `odcs`, `iceberg`, `arrow` and `sql-ddl` adapters, emitters, validators, goldens and
+    corpus examples are gone, with the SQL changelog (Liquibase, Flyway), DBML, Prisma, BigQuery, Spark and Parquet
+    outputs, the SQL and data-lake fidelity packs and the `data-contract` lint pack. Registry version 41.
+  - `pyarrow`, `sqlglot` and `pyiceberg` are no longer dependencies; the Liquibase, DBML and Prisma tools are no
+    longer packaged.
+  - Import or export of one of these formats fails with `FORMAT_REMOVED` (HTTP 422), which names the format.
+  - Migration `V499` re-seeds the builtin style guide without the twelve `data-contract.*` rules.
+
+### Changed
+- Export presets and auto-export rules that target a removed format are disabled: `ExportPresetModel` and
+  `AutoExportSubscriptionModel` gain `disabled` and `disabledReason`. A disabled preset cannot be applied
+  (422 `FORMAT_REMOVED`) or subscribed, and a publish queues nothing for it.
+
+## [1.972.0] - 2026-12-14
+
+### Removed
+- **Mainframe record-layout formats (SCP-3, #8015).** OpenAPI 1.785.0.
+  - The `cobolcopybook`, `ims`, `natural-ddm`, `pli`, `vsam-idcams` and `cics-bms` adapters, their parsers, normalizers,
+    analyzers, lint pack, emitter (with its PL/I mode and the cb2xml check), goldens and import-corpus examples are gone.
+    The format registry is at version 40.
+  - The z/OS Connect copybook binding is gone: `GET /v1/identity/{tenant}/projects/{id}/zosconnect-binding`, the
+    `ZosConnectBinding*` schemas, the binding metadata and its link suggestions. `zosconnect` import and export stay.
+  - Importing one of these formats (by `source_kind`, alias or file extension, including bulk import and pre-flight)
+    fails with the new `FORMAT_REMOVED` intake error (HTTP 422), which names the format.
+  - Migration `V498` re-seeds the builtin "Apiome Recommended" style guide without the twelve `cobolcopybook.*` rules.
+
+### Changed
+- Catalog items in a removed format stay listed read-only: `CatalogItemSchema` gains `formatSupported` (false for them),
+  `GET …/source` still downloads the original, and lint, convert, projection and export answer 422 `FORMAT_REMOVED`.
+
 ## [1.971.0] - 2026-12-14
 
 ### Added

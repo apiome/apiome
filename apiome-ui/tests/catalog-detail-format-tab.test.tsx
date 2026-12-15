@@ -218,12 +218,12 @@ describe('the Format details tab', () => {
     expect(analysisCalls()).toHaveLength(1);
     expect(screen.getByTestId('catalog-detail-pane-format')).toBeVisible();
     expect(screen.getByTestId('catalog-format-detail-status')).toHaveTextContent('Available');
-    // The record name appears in the structure tree and again in CPDO-2.3's layout inspector,
-    // which the pane mounts above it for a copybook.
+    // The record name appears in the structure tree. The copybook layout inspector went with the
+    // format (#8015): an item imported before then still shows its generic native structure.
     expect(
       screen.getAllByRole('treeitem').some((row) => row.textContent?.includes('CLAIM-RECORD')),
     ).toBe(true);
-    expect(screen.getByTestId('catalog-copybook-inspector')).toBeInTheDocument();
+    expect(screen.queryByTestId('catalog-copybook-inspector')).toBeNull();
     // The Overview pane stays mounted (hidden), so nothing about it was disturbed.
     expect(screen.getByTestId('catalog-detail-pane-overview')).not.toBeVisible();
   });

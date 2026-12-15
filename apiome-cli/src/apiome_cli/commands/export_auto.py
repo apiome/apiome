@@ -45,6 +45,9 @@ _SUBSCRIPTION_COLUMNS: list[ListColumn] = [
     ("Halt at", "haltAt", None),
     ("Loss approved", "approveLoss", lambda v: "yes" if v else "no"),
     ("Active", "active", lambda v: "yes" if v else "no"),
+    # SCP-4 (#8016): a subscription whose preset names a removed format is kept but does not run
+    # (``--json`` carries the server's ``disabledReason``).
+    ("Disabled", "disabled", lambda v: "yes" if v else "no"),
     ("ID", "id", None),
 ]
 
@@ -100,6 +103,8 @@ def _emit_subscription(ctx: typer.Context, row: dict[str, Any], verb: str) -> No
     state = "" if row.get("active") else " (off)"
     typer.echo(f"{verb}: {row.get('presetName')!r} runs on every publish of {row.get('projectName')!r}, halting at "
                f"{row.get('haltAt')}{approved}{state} ({row.get('id')})")
+    if row.get("disabled"):
+        typer.echo(f"Disabled: {row.get('disabledReason') or 'its preset names a format that is no longer supported.'}")
 
 
 @app.command("list", help="List the auto-export subscriptions (presets run on publish).")

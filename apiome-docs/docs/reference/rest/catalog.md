@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.785.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.787.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `catalog` · 12 operations
 
@@ -776,6 +776,7 @@ analysed reports a declared ``unavailable`` status with a reason code, never a f
 | `tags` | array of string | no | Free-form tags, lower-cased, alphabetical. |
 | `conventions` | array of string | no | REST hypermedia conventions the latest revision declares (MFI-19.6): jsonapi, hal, hal-forms, json-ld, hydra. |
 | `owner` | `EntityOwnerRef` or null | no | The owner team: confirmed, or else suggested (with its source). |
+| `formatSupported` | boolean | no | False when the item's source format is no longer supported: the item is read-only and only its original source can be downloaded. |
 | `summary` | `CatalogNormalizedSummary` | no | Short summary suitable for navigation and reference docs. |
 | `source` | `CatalogSourceDescriptor` | no | Provenance source for the record (for example human or imported). |
 | `parsed` | array of `CatalogParsedGroup` | no | Parsed. |
@@ -826,6 +827,7 @@ latest revision (MFI-7.1/7.2): ``sourceFormat``, ``protocol``, ``formatMetadata`
 | `tags` | array of string | no | Free-form tags, lower-cased, alphabetical. |
 | `conventions` | array of string | no | REST hypermedia conventions the latest revision declares (MFI-19.6): jsonapi, hal, hal-forms, json-ld, hydra. |
 | `owner` | `EntityOwnerRef` or null | no | The owner team: confirmed, or else suggested (with its source). |
+| `formatSupported` | boolean | no | False when the item's source format is no longer supported: the item is read-only and only its original source can be downloaded. |
 
 ### `CatalogProjectionRequest` {#schema-catalogprojectionrequest}
 

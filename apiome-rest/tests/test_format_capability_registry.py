@@ -5,9 +5,9 @@ Pins the ticket's acceptance criteria:
 * **every catalog format has a safe fallback entry** — every registered import source resolves
   to a complete entry, and so does a key no adapter is registered under, because a catalog item
   naming a retired adapter must still render an explanation rather than a dead end;
-* **X12 and copybook boundaries are explicit** — both are reviewed seeds, both state what
-  normalization drops, and the copybook's "no observed values at any policy" claim is checked
-  against the analyzer that would have to produce them;
+* **X12 boundaries are explicit** — a reviewed seed that states what normalization drops, and
+  whose value ceiling is checked against the analyzer that produces the values (the COBOL
+  copybook seed left with that format, SCP-3 #8015);
 * **unparsed data is never reported as source-missing** — the load-bearing invariant. Exactly
   one absence category sets ``source_missing``, it is reachable only from the
   ``no_source_captured`` analysis reason, and no construct-level explanation can ever set it;
@@ -26,8 +26,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import validate_session_credentials
-from app.cobolcopybook_analysis import analyze_cobolcopybook
-from app.cobolcopybook_parser import parse_cobolcopybook
 from app.format_capability_registry import (
     IMPLEMENTATION_GUIDE_FAMILY,
     REASON_ABSENCE_CATEGORIES,
@@ -278,12 +276,12 @@ def test_unavailable_toolchain_is_stated_rather_than_hidden(
 
 
 # ---------------------------------------------------------------------------
-# AC 2 — X12 and copybook boundaries are explicit
+# AC 2 — X12 boundaries are explicit
 # ---------------------------------------------------------------------------
 
 
-def test_x12_and_copybook_are_reviewed_not_derived() -> None:
-    for key in ("edix12", "cobolcopybook"):
+def test_x12_is_reviewed_not_derived() -> None:
+    for key in ("edix12",):
         entry = capability_for(key)
         assert entry.provenance is CapabilityProvenance.REVIEWED, key
         assert entry.native_hierarchy is NativeHierarchy.NATIVE, key
@@ -431,96 +429,6 @@ def test_x12_never_claims_a_construct_it_both_models_and_does_not() -> None:
     both would make the panel say a construct is modelled and unmodelled on the same screen."""
     entry = capability_for("edix12")
     assert not set(entry.supported_constructs) & set(entry.unsupported_constructs)
-
-
-def test_copybook_states_its_layout_and_clause_boundaries() -> None:
-    entry = capability_for("cobolcopybook")
-    for construct in (
-        "copybook.level_numbers",
-        "copybook.picture_clauses",
-        "copybook.occurs_bounds",
-        "copybook.condition_names_88",
-        "copybook.source_lines",
-    ):
-        assert construct in entry.supported_constructs, construct
-    # CPDO-2.3: REDEFINES is parsed and laid out, and storage is computed from PICTURE/USAGE.
-    for construct in (
-        "copybook.redefines",
-        "copybook.computed_storage_length",
-        "copybook.storage_offsets",
-        "copybook.variable_length_records",
-    ):
-        assert construct in entry.supported_constructs, construct
-    # The grammar the parser still does not read, and the encoding a length only ever assumes.
-    for construct in (
-        "copybook.renames_66",
-        "copybook.copy_replacing",
-        "copybook.character_encoding_detection",
-    ):
-        assert construct in entry.unsupported_constructs, construct
-    assert entry.source_location.quality is SourceLocationQuality.LINE_NUMBERS
-    # Offsets and clause text are kept only in extras and the analysis.
-    for construct in (
-        "copybook.picture_clauses",
-        "copybook.storage_offsets",
-    ):
-        assert construct in entry.canonical_projection.dropped_constructs, construct
-    # MFI-21.1 (#3991): an overlay is a canonical union and a table's bounds are list constraints.
-    for construct in ("copybook.redefines", "copybook.occurs_bounds"):
-        assert construct not in entry.canonical_projection.dropped_constructs, construct
-
-
-def test_copybook_never_claims_a_construct_it_both_models_and_does_not() -> None:
-    """CPDO-2.3 moved five constructs across; one left in both lists would make the panel say a
-    construct is modelled and unmodelled on the same screen."""
-    entry = capability_for("cobolcopybook")
-    assert not set(entry.supported_constructs) & set(entry.unsupported_constructs)
-
-
-def test_copybook_states_the_assumptions_its_computed_lengths_rest_on() -> None:
-    """A byte count is only true under an encoding and a representation the copybook never states,
-    so the registry says so before a reader ever opens a record."""
-    notes = " ".join(capability_for("cobolcopybook").notes).lower()
-
-    assert "single-byte" in notes
-    assert "synchronized" in notes
-    assert "variable-length table" in notes
-
-
-def test_copybook_value_ceiling_matches_what_its_analyzer_can_produce() -> None:
-    """The 'no observed values at any policy' claim is checked against the analyzer itself.
-
-    A registry claim about value visibility is only worth making if it is true of the code that
-    would have to produce the values — otherwise a UI would show "value withheld" for a format
-    that has no values to withhold.
-    """
-    entry = capability_for("cobolcopybook")
-    assert entry.value_visibility.maximum == ValueVisibility.NONE
-    assert entry.value_visibility.default == ValueVisibility.DEFAULT
-
-    copybook = "\n".join(
-        [
-            "       01  CUSTOMER-RECORD.",
-            "           05  CUST-ID          PIC 9(6).",
-            "           05  CUST-NAME        PIC X(30).",
-            "           05  CUST-STATUS      PIC X.",
-            "               88  STATUS-ACTIVE  VALUE 'A'.",
-            "           05  CUST-ORDERS      OCCURS 5 TIMES PIC 9(4).",
-        ]
-    )
-    document = analyze_cobolcopybook(
-        parse_cobolcopybook(copybook), source=copybook, source_format="cobolcopybook"
-    )
-
-    def walk(nodes):
-        for node in nodes:
-            yield node
-            yield from walk(node.children)
-
-    observed = list(walk(document.tree))
-    assert observed, "the fixture produced no nodes; the claim below would be vacuous"
-    assert all(node.value is None for node in observed)
-    assert all(node.value_present is None for node in observed)
 
 
 def test_x12_value_ceiling_matches_what_its_analyzer_can_produce() -> None:
@@ -751,13 +659,23 @@ def test_get_registry_exposes_tool_version_evidence() -> None:
 
 
 def test_get_one_format_returns_its_entry() -> None:
-    response = client.get("/v1/import/format-capabilities/cobolcopybook")
+    response = client.get("/v1/import/format-capabilities/edix12")
     assert response.status_code == 200
     body = response.json()
-    assert body["format"] == "cobolcopybook"
+    assert body["format"] == "edix12"
     assert body["provenance"] == "reviewed"
-    assert body["source_location"]["quality"] == "line_numbers"
-    assert body["value_visibility"]["maximum"] == "none"
+    assert body["source_location"]["quality"] == capability_for("edix12").source_location.quality.value
+    assert body["value_visibility"]["maximum"] == "full"
+
+
+@pytest.mark.parametrize("key", ["cobolcopybook", "ims", "natural-ddm", "pli", "vsam-idcams", "cics-bms"])
+def test_a_removed_format_resolves_like_a_retired_adapter(key: str) -> None:
+    """SCP-3 (#8015): an item stored in a removed format still renders an explanation."""
+    response = client.get(f"/v1/import/format-capabilities/{key}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provenance"] == "unknown_format"
+    assert body["availability"] == "unregistered"
 
 
 def test_get_one_format_resolves_a_retired_adapter_rather_than_404ing() -> None:

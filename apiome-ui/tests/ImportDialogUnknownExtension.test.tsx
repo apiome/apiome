@@ -2,7 +2,7 @@
  * The Projects importer accepts an unknown extension (FMT-1.1, #5412).
  *
  * `ImportDialog` used to hard-reject any file outside a ten-entry list with "Unsupported file
- * type", so a `.tsp`, `.cpy`, `.edi` or `.hl7` could not be imported even though its adapter is
+ * type", so a `.tsp`, `.avsc`, `.edi` or `.hl7` could not be imported even though its adapter is
  * registered and works. These tests drive the real dialog and assert the replacement behaviour:
  *
  *  - the picker's `accept` comes from `GET /api/import/sources`;
@@ -39,7 +39,7 @@ function source(key: string, file_extensions: string[]): ImportSourceDescriptor 
 const SOURCES: ImportSourceDescriptor[] = [
   source('openapi', ['.yaml', '.yml', '.json', '.zip']),
   source('typespec', ['.tsp', '.cadl']),
-  source('cobolcopybook', ['.cpy', '.cbl']),
+  source('avro', ['.avsc', '.avdl']),
   source('edix12', ['.edi', '.x12']),
   source('hl7v2', ['.hl7']),
 ];
@@ -115,10 +115,10 @@ describe('ImportDialog file intake', () => {
   it('derives the picker accept list from the registry, not a hard-coded array', async () => {
     const input = await openFilePanel();
     const accept = input.accept.split(',');
-    expect(accept).toEqual(expect.arrayContaining(['.tsp', '.cadl', '.cpy', '.cbl', '.edi', '.hl7']));
+    expect(accept).toEqual(expect.arrayContaining(['.tsp', '.cadl', '.avsc', '.avdl', '.edi', '.hl7']));
   });
 
-  it.each(['api.tsp', 'CUSTOMER.cpy', 'claims.edi', 'adt.hl7'])(
+  it.each(['api.tsp', 'order.avsc', 'claims.edi', 'adt.hl7'])(
     'selects %s instead of rejecting it',
     async (name) => {
       const input = await openFilePanel();

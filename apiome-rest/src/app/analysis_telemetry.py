@@ -68,7 +68,6 @@ ALLOWED_UI_SURFACES = frozenset(
     {
         "format_tab",
         "x12_inspector",
-        "copybook_inspector",
         "projection_graph",
         "evidence_drawer",
         "conversion_history",

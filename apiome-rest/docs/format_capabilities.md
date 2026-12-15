@@ -3,7 +3,7 @@
 > apiome#4796 — child of CPDO-EPIC-2 (#4791). Depends on CPDO-1.1 (#4794) for the
 > analysis contract and CPDO-1.2 (#4795) for the per-record analyzer capability
 > declaration. Consumed by the format-detail surfaces (CPDO-2.1 #4797, X12
-> inspector #4798, copybook inspector #4799).
+> inspector #4798; the copybook inspector #4799 was removed with the format, SCP-3 #8015).
 >
 > The export-side mirror of this registry is
 > [`app/capability_registry.py`](../src/app/capability_registry.py) (EFP-1.2),
@@ -50,7 +50,7 @@ carries the evidence backing them.
 |---|---|
 | `native_hierarchy` | Does the analysis tree keep this format's own structure (`native`), only the format-blind object/array/scalar walk (`generic`), or nothing (`none`)? |
 | `source_location` | What is the best pointer a node can carry — `byte_offsets`, `line_numbers`, `path_only`, or `none`? A path-only analyzer must never be rendered as if it knew a line. |
-| `value_visibility` | The `default` policy, and the `maximum` the *analyzer* can ever supply. A COBOL copybook is a layout, not data, so its ceiling is `none` — there is nothing to withhold. |
+| `value_visibility` | The `default` policy, and the `maximum` the *analyzer* can ever supply. A pure layout format has nothing to withhold, so its ceiling is `none`. |
 | `unsupported_constructs` | The grammar it knowingly does not read. An entry here is a capability boundary, never a defect in the source. |
 | `canonical_projection` | How much of what it observes survives normalization onto the canonical model, and which reviewed constructs do not. |
 | `conversion` | Whether the format participates in the conversion graph, and by which route. |
@@ -66,7 +66,7 @@ only meaningful if the reader knows *which* extractor, at *which* version, over
 
 | Provenance | When | What it claims |
 |---|---|---|
-| `reviewed` | A hand-checked seed exists (`edix12`, `cobolcopybook`). | Everything, including projection coverage and reviewed boundary notes. |
+| `reviewed` | A hand-checked seed exists (`edix12`, `grpc`, …). | Everything, including projection coverage and reviewed boundary notes. |
 | `derived` | Any other registered adapter. | Only what the adapter itself declares — analyzer identity, construct lists, limits, normalizer routes — with pessimistic defaults (`projection = unknown`, `source_location = path_only`) wherever it does not say. |
 | `unknown_format` | No adapter is registered under the key. | Nothing. The entry exists so a catalog item naming a retired adapter still renders an explanation instead of a dead end. |
 
@@ -163,19 +163,3 @@ analysis. Not read at all: HL hierarchy, repeating-element separators, TA1/IEA
 trailers, and any implementation-guide conformance. A present-but-empty element and
 an absent one arrive from the parser identically, so neither is ever asserted.
 
-### COBOL copybook (`cobolcopybook`)
-
-Native record → group → field → 88-condition, with level numbers, PICTURE, USAGE and
-OCCURS bounds, and the 1-based source line each was declared on (matched in traversal
-order, so a repeated `FILLER` resolves to its own line). A name that cannot be placed
-carries no line rather than a guessed one.
-
-The value ceiling is **`none`**: a copybook is a layout, not data — there are no
-runtime values to observe at any policy level, so "no value here" is the absence of
-data, not a redaction. `test_copybook_value_ceiling_matches_what_its_analyzer_can_produce`
-checks that claim against the analyzer that would have to produce them.
-
-The canonical model keeps a field's name and inferred type; everything that makes a
-copybook a layout survives only in the analysis. REDEFINES, level-66 RENAMES and
-`COPY … REPLACING` are not read by the parser — they are found by scanning the source,
-and each one found makes the record partial with a stated reason.

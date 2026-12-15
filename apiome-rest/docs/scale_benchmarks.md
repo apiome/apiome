@@ -55,7 +55,6 @@ the same rule IXH-1.4 established for the large adversarial fixtures.
 | `event-cloudevents-large.json` | `event` | `cloudevents` | `cloudevents` | one envelope, 15000-attribute payload |
 | `data-schema-avro-registry.avsc` | `data_schema` | `avro` | `avro` | 900 nested record types |
 | `message-edi-x12-interchange.edi` | `message` | `edix12` | `edix12` | 1500 X12 850 transaction sets |
-| `mainframe-cobol-copybook-large.cpy` | `data_schema` | `cobolcopybook` | `cobolcopybook` | 7500 elementary items |
 
 Every builder is deterministic — the same spec always produces byte-identical output, so
 a failure is reproducible from the fixture name alone — and every document is a **valid**

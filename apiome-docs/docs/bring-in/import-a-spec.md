@@ -9,15 +9,15 @@ Importing turns an existing API description into something Apiome can search, di
 convert. Import is **asynchronous**: you create a job, it runs in the background, and you poll it
 to completion.
 
-**Apiome imports 100<!--format-count:importable--> formats**, spanning all
-6<!--format-count:paradigms--> canonical paradigms, and exports 66<!--format-count:exportable-->
+**Apiome imports 89<!--format-count:importable--> formats**, spanning all
+6<!--format-count:paradigms--> canonical paradigms, and exports 60<!--format-count:exportable-->
 of them again. The full list — with each format's registry key, input kinds, version coverage,
 file extensions and export support — is generated from the running registries at
 [Supported formats](./supported-formats.md). Do not maintain a copy of it anywhere else.
 
 8<!--format-count:stable--> of them are **stable**: each is imported, exported and re-imported
 over its example corpus in CI, and a change that breaks that round trip fails the build. The other
-96<!--format-count:beta--> are **beta**: shipped and usable, but not round-trip tested, so check an
+84<!--format-count:beta--> are **beta**: shipped and usable, but not round-trip tested, so check an
 import of a beta format before you rely on it. The **Maturity** column on
 [Supported formats](./supported-formats.md#stable-and-beta) says which is which, and
 [Format maturity](./format-maturity.md) explains both.
@@ -40,7 +40,7 @@ Which importer handles a document is decided by the server, from the format it n
   editable class/property/path model, so an import becomes a **publishable Project** you can
   version, lint and publish. This is the path the rest of this page describes.
 - **The Catalog importer** takes **everything else** — Protobuf/gRPC, GraphQL, AsyncAPI, Arazzo,
-  JSON Schema, Thrift, Smithy, TypeSpec, WSDL, XSD, OData, EDI X12, UN/EDIFACT, SAP IDoc, SWIFT MT, HL7 v2, FHIR, COBOL copybooks,
+  JSON Schema, Thrift, Smithy, TypeSpec, WSDL, XSD, OData, EDI X12, UN/EDIFACT, SAP IDoc, SWIFT MT, HL7 v2, FHIR,
   FIX, ISO 20022/8583 and the rest. A catalog import keeps the format's **own** structure rather
   than forcing it into the OpenAPI shape, so what you get back is what you put in. Catalog items
   are searchable, diffable and convertible; they are not publishable until converted.
@@ -569,10 +569,6 @@ not in the **How each stores it** column fails the build.
 - [Import an OPC UA NodeSet2 model](./opcua-nodeset-import.md) — an industrial information model's types, methods and reference graph, with its namespaces and model versions
 - [Import SHACL, OWL and JSON-LD](./linked-data-import.md) — SHACL shapes graphs, OWL / RDFS ontologies and JSON-LD contexts as data schemas, with IRIs kept as provenance and open-world semantics declared
 - [Import ROS 2 interfaces](./ros2-import.md) — `.msg`, `.srv` and `.action` files or a whole interface package, as records, request/response operations and action feedback channels
-- [Import PL/I structures](./pli-structure-import.md) — `DCL` structures and their `%INCLUDE` members as records with a byte-accurate storage map, `UNION` shown as shared storage, and the layout assumptions stated
-- [Import IMS DBD and PSB](./ims-dbd-psb-import.md) — IMS segment hierarchies as nested records with byte-accurate fields, and each program's `PROCOPT` as a declared access profile
-- [Import Natural / ADABAS DDM](./natural-ddm-import.md) — an ADABAS file's fields with byte lengths, multiple-value fields and periodic groups as arrays, and descriptors as declared key metadata
-- [Import VSAM cluster definitions and CICS BMS maps](./vsam-cics-bms-import.md) — IDCAMS and LISTCAT cluster definitions as record envelopes with their keys, and BMS mapsets as screen records with fields positioned by row and column
 - [Import LwM2M and Matter device models](./device-model-import.md) — LwM2M / IPSO object definitions as data schemas and Matter clusters and device types as RPC APIs, with units, ranges, access modes and defaults
 - [Import MQTT Sparkplug B payloads](./sparkplug-import.md) — Sparkplug B topics as MQTT channels and metrics as the message schema, from payloads or a topic-namespace description
 - [Import an A2A Agent Card](./a2a-agent-card-import.md) — catalog an agent's skills, tags and security, from a file or its well-known URI

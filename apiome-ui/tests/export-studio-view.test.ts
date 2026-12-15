@@ -107,10 +107,6 @@ describe('familyForTarget', () => {
     expect(familyForTarget('data_schema', 'jtd').key).toBe('data');
   });
 
-  it('files the COBOL copybook target under Data schema & graph by paradigm (MFX-23.5)', () => {
-    expect(familyForTarget('data_schema', 'cobolcopybook').label).toBe('Data schema & graph');
-  });
-
   it('files the X12 implementation guide under Data schema & graph by paradigm (MFX-24.5)', () => {
     expect(familyForTarget('data_schema', 'x12-guide').label).toBe('Data schema & graph');
   });

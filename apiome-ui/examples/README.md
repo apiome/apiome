@@ -6,7 +6,7 @@ Sample source documents for exercising the catalog **Import** flow (the ImportDi
 
 > **Adding an example?** Read the [corpus contributor guide](../../docs/CORPUS_CONTRIBUTOR_GUIDE.md) first — it covers the ladder, every manifest field, the licensing rules for documents derived from third-party specs, the anonymization rule for captured payloads, and the review checklist. `python3 scripts/check_corpus_provenance.py` enforces the provenance rules in CI.
 
-The corpus holds **1552 files** across **110 format directories**. Every file has a manifest entry declaring its format family, the adapter that must claim it, its validity class, the detection contract (format key + minimum confidence), feature tags, and the expected import outcome.
+The corpus holds **1390 files** across **99 format directories**. Every file has a manifest entry declaring its format family, the adapter that must claim it, its validity class, the detection contract (format key + minimum confidence), feature tags, and the expected import outcome.
 
 ## How the corpus is used
 
@@ -94,39 +94,28 @@ The corpus holds **1552 files** across **110 format directories**. Every file ha
 
 | Directory | Format | Paradigm | Marker / shape | Files |
 | --- | --- | --- | --- | --- |
-| `arrow/` | Apache Arrow / Flight schema | data_schema | `schema.fields[].type.name` in the Arrow JSON integration form | 17 |
 | `asn1/` | ASN.1 | data_schema | `DEFINITIONS ::= BEGIN … END` | 12 |
 | `avro/` | Avro schema | data_schema | `type: record` + `fields` | 11 |
 | `avro-idl/` | Avro IDL | data_schema / rpc | `protocol … {` or `namespace …;` + `record` declarations in `.avdl` | 14 |
 | `capnproto/` | Cap'n Proto | data_schema | `@0x…` file id + `struct` | 11 |
 | `cddl/` | CDDL (RFC 8610) | data_schema | `name = { … }` rules with `tstr`/`bstr`/`uint` prelude types | 14 |
-| `cics-bms/` | CICS BMS maps | data_schema | `DFHMSD`/`DFHMDI`/`DFHMDF` macro source with column-72 continuations | 14 |
-| `cobol-copybook/` | COBOL copybook | data_schema | level numbers + `PIC` clauses | 13 |
 | `cue/` | CUE | data_schema | `package …` + `#Definition: {…}` with `&`/`\|`/`=~` constraints | 15 |
-| `dbt/` | dbt models and manifests | data_schema | `version: 2` + `models:`/`sources:`, or `metadata.dbt_schema_version` in a manifest | 16 |
 | `dhall/` | Dhall | data_schema | `let … in …` with type annotations, union types and `::` completion | 14 |
 | `dtd/` | DTD | data_schema | `<!ELEMENT>`/`<!ATTLIST>` declarations, or a `<!DOCTYPE …[…]>` internal subset | 15 |
 | `flatbuffers/` | FlatBuffers | data_schema | `table`/`struct` + `root_type` | 11 |
-| `ims/` | IMS DBD and PSB | data_schema | `DBD NAME=…,ACCESS=(…)` with `SEGM`/`FIELD`, or `PCB TYPE=DB` with `SENSEG` | 14 |
 | `json-schema/` | JSON Schema | data_schema | `$schema` / `type` + `properties` | 17 |
 | `jsonld/` | JSON-LD contexts | data_schema | top-level `@context` with term definitions (`@id`/`@type`/`@container`) | 14 |
 | `jtd/` | JSON Type Definition | data_schema | `properties`/`optionalProperties` | 11 |
 | `k8s-crd/` | Kubernetes CRD | data_schema | `apiVersion: apiextensions.k8s.io/*` + `kind: CustomResourceDefinition` | 12 |
-| `kafka-connect/` | Kafka Connect schema | data_schema | `"type": "struct"` + `fields[].field` | 15 |
 | `lwm2m/` | LwM2M / IPSO objects | data_schema | `<LWM2M>` root with `<Object ObjectType="MODefinition">` and `Resources/Item` | 15 |
-| `natural-ddm/` | Natural / ADABAS DDM | data_schema | `DDM Name ......` header + the `T L DB Name … F Leng S D Remark` banner | 14 |
-| `odcs/` | Open Data Contract Standard v3.1 | data_schema | `apiVersion: v3.x` + `kind: DataContract` + `schema:` | 15 |
 | `opcua-nodeset/` | OPC UA NodeSet2 (pending #5468) | rpc | `<UANodeSet>` root in the OPC Foundation NodeSet2 namespace | 14 |
 | `owl/` | OWL / RDFS ontologies | data_schema | `owl:Ontology`/`owl:Class`/`owl:*Property` in the OWL namespace (Turtle or RDF/XML) | 15 |
 | `pkl/` | Pkl | data_schema | `module …` + `class`/`typealias` with member constraints and `Listing<…>` types | 14 |
-| `pli/` | PL/I structures | data_schema | `DCL`/`DECLARE` level-numbered structures with PL/I attributes and `%INCLUDE` | 15 |
 | `pydantic/` | Pydantic models | data_schema | `from pydantic import BaseModel` + `class X(BaseModel):` definitions | 15 |
 | `relaxng/` | RELAX NG (pending #5434) | data_schema | `grammar`/`element` root in the RELAX NG namespace, or a `.rnc` compact grammar | 15 |
 | `schematron/` | Schematron rules | data_schema | `schema`/`pattern` root in `http://purl.oclc.org/dsdl/schematron` | 13 |
 | `shacl/` | SHACL shapes | data_schema | `sh:NodeShape`/`sh:property` in the SHACL namespace (Turtle or JSON-LD) | 15 |
-| `sql-ddl/` | SQL DDL schemas and migrations | data_schema | `CREATE TABLE`/`CREATE VIEW`/`ALTER TABLE … ADD CONSTRAINT` | 15 |
 | `typescript-types/` | TypeScript type declarations | data_schema | `export interface`/`export type`/`export enum` declarations in `.ts`/`.d.ts` | 15 |
-| `vsam-idcams/` | VSAM cluster definitions | data_schema | `DEFINE CLUSTER`/`AIX`/`PATH` with parenthesised parameters, or `LISTCAT` output | 14 |
 | `xsd/` | XML Schema (XSD) | data_schema | `xs:schema` root element | 19 |
 | `zod/` | Zod schemas | data_schema | `import { z } from 'zod'` + exported `z.object(...)` values | 15 |
 
@@ -348,36 +337,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 
 > ⚠ **`negative/04-wrong-format-asyncapi.yaml`** — An AsyncAPI 3 document — plausible neighbour now that 1.1 reads AsyncAPI sources, and exactly the confusion detection must not make.
 
-### `arrow/` — Apache Arrow / Flight schema
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-schema.json` | minimal | `arrow` ≥ 0.85 | valid | `json-form`, `flat-fields` |
-| `02-typical-orders-schema.json` | typical | `arrow` ≥ 0.85 | valid | `json-form`, `timestamp-timezone`, `fixedsizebinary`, `schema-metadata` |
-| `03-composition-nested-types.json` | composition | `arrow` ≥ 0.85 | valid | `struct`, `list`, `map`, `nested` |
-| `04-stress-type-coverage.json` | stress | `arrow` ≥ 0.85 | valid | `decimal`, `union`, `dictionary`, `interval`, `duration`, `largeutf8`, `fixedsizelist`, `extension-type`, `all-int-widths` |
-| `05-real-world-trip-records-schema.json` | real-world | `arrow` ≥ 0.85 | valid | `dictionary`, `decimal`, `map`, `partition-metadata` |
-| `06-typical-flight-getschema-response.json` | typical | `arrow` ≥ 0.85 | valid | `flight`, `GetSchema`, `flight-descriptor`, `dictionary` |
-| `07-flight-set/flight-info.json` | multi-file (root) | `arrow` ≥ 0.85 | valid | `multi-file`, `flight`, `GetFlightInfo`, `endpoints` |
-| `07-flight-set/inventory-schema.json` | multi-file (member) | `arrow` (no guarantee) | valid | `multi-file`, `flight`, `json-form` |
-| `08-composition-nested-types.arrow` ⚠ | composition | `arrow` ≥ 0.85 | valid | `binary-intake`, `binary-pair-composition`, `ipc`, `struct`, `list`, `map`, `nested` |
-| `09-real-world-trip-records.arrow` ⚠ | real-world | `arrow` ≥ 0.85 | valid | `binary-intake`, `binary-pair-real-world`, `ipc`, `dictionary`, `decimal`, `map` |
-| `negative/01-syntactic-trailing-comma.json` | — | `arrow` (no guarantee) | invalid | `negative`, `syntactic`, `trailing-comma` |
-| `negative/02-semantic-unknown-type-name.json` | — | `arrow` (no guarantee) | invalid | `negative`, `semantic`, `unknown-type-name` |
-| `negative/03-truncated-mid-field.json` | — | `arrow` (no guarantee) | invalid | `negative`, `truncated`, `mid-type` |
-| `negative/04-wrong-format-avro.avsc` | — | `arrow` (no guarantee) | invalid | `negative`, `wrong-format`, `avro` |
-| `negative/05-encoding-utf16.json` | — | `arrow` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-semantic-struct-without-children.json` ⚠ | — | `arrow` (no guarantee) | invalid | `negative`, `semantic`, `nested-without-children` |
-| `negative/07-truncated-ipc-schema.arrow` ⚠ | — | `arrow` (no guarantee) | invalid | `negative`, `truncated`, `binary-intake`, `ipc` |
-
-> ⚠ **`08-composition-nested-types.arrow`** — IPC twin of 03-composition-nested-types.json. FMT-4.5 asserts the pair imports to one canonical model, so the two entries share a golden snapshot body.
-
-> ⚠ **`09-real-world-trip-records.arrow`** — IPC twin of 05-real-world-trip-records-schema.json, carrying the dictionary-encoded and decimal columns the acceptance criteria name.
-
-> ⚠ **`negative/06-semantic-struct-without-children.json`** — Second semantic case: struct and list fields are meaningless with an empty children array, so the schema cannot describe a record batch.
-
-> ⚠ **`negative/07-truncated-ipc-schema.arrow`** — An IPC stream message declares its own metadata length, so a payload that delivers less than it promised is truncation as a framing fact rather than a heuristic.
-
 ### `asn1/` — ASN.1
 
 | File | Rung | Expected detection | Class | Features |
@@ -584,27 +543,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 
 > ⚠ **`07-modules-set/common.cddl`** — Fileset member: shared value types with no entry point of their own — CDDL has no include, so the set is the unit of import.
 
-### `cics-bms/` — CICS BMS maps
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-mapset.bms` | minimal | `cics-bms` ≥ 0.9 | valid | `dfhmsd`, `dfhmdi`, `dfhmdf`, `literal-field` |
-| `02-typical-enquiry-map.bms` | typical | `cics-bms` ≥ 0.9 | valid | `picin`, `picout`, `edited-picture`, `message-line`, `color`, `initial-cursor` |
-| `03-mapset-and-copybook-set/ORDRMAP.cpy` ⚠ | multi-file (member) | `cics-bms` (no guarantee) | valid | `multi-file`, `symbolic-map`, `length-attribute-data-triple`, `input-output-redefine` |
-| `03-mapset-and-copybook-set/ORDRSET.bms` | multi-file (root) | `cics-bms` ≥ 0.9 | valid | `multi-file`, `mapset`, `screen-positions` |
-| `04-stress-field-attributes.bms` | stress | `cics-bms` ≥ 0.9 | valid | `attrb-combinations`, `askip`, `dark`, `numeric`, `fset`, `extended-attributes`, `validn`, `occurs`, `grpname`, `second-map` |
-| `05-real-world-order-entry-mapset.bms` | real-world | `cics-bms` ≥ 0.9 | valid | `three-maps`, `repeating-table`, `occurs`, `edited-pictures`, `confirmation-map` |
-| `06-typical-dsect-copybook.cpy` | typical | `cics-bms` ≥ 0.9 | valid | `symbolic-map`, `length-attribute-data-triple`, `input-output-redefine`, `comp-length` |
-| `07-composition-map-inheritance.bms` | composition | `cics-bms` ≥ 0.9 | valid | `shared-chrome`, `mapset-defaults`, `field-group`, `repeating-table`, `multiple-maps` |
-| `negative/01-syntactic-missing-continuation.bms` | — | `cics-bms` (no guarantee) | invalid | `negative`, `syntactic`, `missing-continuation-mark` |
-| `negative/02-semantic-map-without-fields.bms` | — | `cics-bms` (no guarantee) | invalid | `negative`, `semantic`, `no-fields` |
-| `negative/03-truncated-mid-field.bms` | — | `cics-bms` (no guarantee) | invalid | `negative`, `truncated`, `mid-initial-value` |
-| `negative/04-wrong-format-idcams.idcams` | — | `cics-bms` (no guarantee) | invalid | `negative`, `wrong-format`, `vsam-idcams` |
-| `negative/05-encoding-utf16.bms` | — | `cics-bms` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-semantic-overlapping-field-positions.bms` | — | `cics-bms` (no guarantee) | invalid | `negative`, `semantic`, `overlapping-fields`, `off-screen-position` |
-
-> ⚠ **`03-mapset-and-copybook-set/ORDRMAP.cpy`** — Fileset member: the generated symbolic map. It carries the record layout; the .bms carries the geometry.
-
 ### `cloudevents/` — CloudEvents 1.0
 
 | File | Rung | Expected detection | Class | Features |
@@ -624,30 +562,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 > ⚠ **`03-order-lifecycle-batch.json`** — CloudEvents batch arrays are documented in cloudevents_parser (and is_cloudevents_document accepts lists), but both detect and parse delegate to parse_document, which rejects top-level JSON arrays — the adapter's detect returns no match (only the standalone sniffer reports cloudevents 0.85) and import currently fails; expected_detection records the intended contract for the detection-hardening work.
 
 > ⚠ **`negative/02-semantic-missing-source.json`** — Rejected at parse (`Content does not appear to be a CloudEvents document`), so the grounded code is INPUT_MALFORMED rather than INPUT_SEMANTIC_INVALID; detect also declines because is_cloudevents_document requires source.
-
-### `cobol-copybook/` — COBOL copybook
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-customer-record.cpy` | typical | `cobolcopybook` ≥ 0.95 | valid | `occurs-depending-on`, `occurs`, `comp-3`, `pic`, `level-88`, `values` |
-| `02-order-line.cpy` | minimal | `cobolcopybook` ≥ 0.95 | valid | `comp-3`, `pic` |
-| `03-payment-redefines.cpy` | composition | `cobolcopybook` ≥ 0.95 | valid | `redefines`, `level-88`, `comp-3`, `pic`, `filler` |
-| `04-warehouse-stress.cpy` | stress | `cobolcopybook` ≥ 0.95 | valid | `occurs-depending-on`, `comp-3`, `comp`, `binary`, `filler`, `level-88` |
-| `05-ach-entry-detail.cpy` | real-world | `cobolcopybook` ≥ 0.95 | valid | `pic`, `level-88`, `values`, `fixed-length-record` |
-| `06-account-master.cpy` | typical | `cobolcopybook` ≥ 0.95 | valid | `pic`, `comp-3`, `level-88`, `nested-groups` |
-| `07-ledger-unmodelled.cpy` ⚠ | composition | `cobolcopybook` ≥ 0.95 | valid | `renames-66`, `copy-statement`, `copy-replacing`, `national-pic`, `comp-3`, `pic`, `level-88` |
-| `08-overlay-warnings.cpy` ⚠ | composition | `cobolcopybook` ≥ 0.95 | valid | `redefines`, `redefines-target-missing`, `redefines-size-mismatch`, `pic` |
-| `negative/01-syntactic-garbled-level.cpy` | — | `cobolcopybook` (no guarantee) | invalid | `negative`, `syntactic`, `garbled-level-number` |
-| `negative/02-semantic-level-05-before-01.cpy` | — | `cobolcopybook` (no guarantee) | invalid | `negative`, `semantic`, `level-05-before-01` |
-| `negative/03-truncated-order-line.cpy` ⚠ | — | `cobolcopybook` (no guarantee) | invalid | `negative`, `truncated`, `mid-token-cut` |
-| `negative/04-wrong-format-inventory.idl` | — | `cobolcopybook` (no guarantee) | invalid | `negative`, `wrong-format`, `corba-idl-document` |
-| `negative/05-encoding-utf16-order-line.cpy` | — | `cobolcopybook` (no guarantee) | invalid | `negative`, `encoding`, `utf-16-bytes` |
-
-> ⚠ **`07-ledger-unmodelled.cpy`** — Carries the documented-unmodelled clauses (level-66 regrouping, nested member inclusion with substitution, PIC N). CPDO-4.1 pins the analysis warnings copybook.renames_66 / copybook.copy_statement / copybook.copy_replacing / copybook.unsized_item and the resulting partial status.
-
-> ⚠ **`08-overlay-warnings.cpy`** — REDEFINES overlays that are deliberately imperfect: one redefining item outgrows its target, one names a target declared in a surrounding copybook. CPDO-4.1 pins copybook.redefines_target_missing / copybook.redefines_size_mismatch as evidence, not errors.
-
-> ⚠ **`negative/03-truncated-order-line.cpy`** — The parser accepts any prefix containing a level-01 item plus one PIC clause, so the cut lands just before the first PIC completes (~54%) to defeat the lenient line-by-line parser.
 
 ### `connectrpc/` — Connect-RPC
 
@@ -733,31 +647,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 > ⚠ **`04-stress-lattice.cue`** — Second half is deliberately outside JSON Schema's reach; FMT-8.5 requires those declared rather than approximated.
 
 > ⚠ **`negative/06-semantic-incomplete-value.cue`** — Valid CUE that `cue export` refuses: the sandboxed evaluation produces no JSON, so the import must fail with that reason rather than an empty model.
-
-### `dbt/` — dbt models and manifests
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-schema.yml` | minimal | `dbt` ≥ 0.85 | valid | `models`, `columns` |
-| `02-typical-schema.yml` | typical | `dbt` ≥ 0.85 | valid | `not-null`, `unique`, `accepted-values`, `relationships`, `meta`, `tags` |
-| `03-project-set/dbt_project.yml` | multi-file (root) | `dbt` ≥ 0.85 | valid | `multi-file`, `dbt-project`, `materialization-config` |
-| `03-project-set/fct_orders.sql` ⚠ | multi-file (member) | `dbt` (no guarantee) | valid | `multi-file`, `ref`, `lineage` |
-| `03-project-set/schema.yml` | multi-file (member) | `dbt` (no guarantee) | valid | `multi-file`, `models`, `relationships` |
-| `03-project-set/stg_orders.sql` | multi-file (member) | `dbt` (no guarantee) | valid | `multi-file`, `source`, `lineage` |
-| `04-stress-contracts-sources-and-exposures.yml` | stress | `dbt` ≥ 0.85 | valid | `contract`, `constraints`, `sources`, `freshness`, `versions`, `seeds`, `snapshots`, `exposures`, `package-test`, `severity` |
-| `05-real-world-manifest.json` | real-world | `dbt` ≥ 0.85 | valid | `manifest`, `nodes`, `test-metadata`, `parent-map`, `child-map`, `exposures` |
-| `06-semantic-manifest.yml` | typical | `dbt` ≥ 0.85 | valid | `semantic-models`, `entities`, `dimensions`, `measures`, `metrics`, `derived-metric` |
-| `07-composition-model-inheritance.yml` | composition | `dbt` ≥ 0.85 | valid | `yaml-anchors`, `shared-column-groups`, `shared-tests`, `versions` |
-| `negative/01-syntactic-bad-indentation.yml` | — | `dbt` (no guarantee) | invalid | `negative`, `syntactic`, `bad-indentation` |
-| `negative/02-semantic-no-models.yml` | — | `dbt` (no guarantee) | invalid | `negative`, `semantic`, `no-resources` |
-| `negative/03-truncated-mid-test.yml` | — | `dbt` (no guarantee) | invalid | `negative`, `truncated`, `mid-flow-sequence` |
-| `negative/04-wrong-format-odcs.yaml` | — | `dbt` (no guarantee) | invalid | `negative`, `wrong-format`, `odcs` |
-| `negative/05-encoding-utf16.yml` | — | `dbt` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-unresolvable-ref.yml` ⚠ | — | `dbt` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `broken-ref` |
-
-> ⚠ **`03-project-set/fct_orders.sql`** — Fileset member: the model SQL whose ref() calls are the lineage edges; not independently detectable as dbt.
-
-> ⚠ **`negative/06-unresolvable-ref.yml`** — The FMT-5.4 acceptance case: a project with a broken ref().
 
 ### `dhall/` — Dhall
 
@@ -1251,29 +1140,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 
 > ⚠ **`negative/06-semantic-short-control-record.txt`** — The FMT-6.2 acceptance case: a flat control record shorter than 524 bytes, so the fixed-width cut cannot find IDOCTYP/MESTYP at their declared offsets.
 
-### `ims/` — IMS DBD and PSB
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-dbd.dbd` | minimal | `ims` ≥ 0.85 | valid | `dbd`, `segm`, `field`, `sequence-field` |
-| `02-typical-hdam-dbd.dbd` | typical | `ims` ≥ 0.85 | valid | `hdam`, `parent-hierarchy`, `packed-field`, `randomizer`, `continuation` |
-| `03-dbd-psb-set/CUSTDB.dbd` | multi-file (root) | `ims` ≥ 0.85 | valid | `multi-file`, `dbd`, `hierarchy` |
-| `03-dbd-psb-set/CUSTINQ.psb` ⚠ | multi-file (member) | `ims` (no guarantee) | valid | `multi-file`, `psb`, `senseg`, `senfld`, `procopt` |
-| `04-stress-secondary-indexes.dbd` | stress | `ims` ≥ 0.85 | valid | `hidam`, `lchild`, `xdfld`, `subseq`, `ddata`, `nullval`, `non-unique-key`, `variable-length-segment`, `logical-child`, `pointer-options` |
-| `05-real-world-policy-dbd.dbd` | real-world | `ims` ≥ 0.85 | valid | `four-level-hierarchy`, `packed-money`, `secondary-index`, `variable-length-segment`, `free-space` |
-| `06-typical-psb.psb` | typical | `ims` ≥ 0.85 | valid | `psb`, `multiple-pcbs`, `procopt`, `senfld`, `tp-pcb`, `procseq` |
-| `07-composition-logical-database.dbd` | composition | `ims` ≥ 0.85 | valid | `logical-database`, `source-operand`, `concatenated-segment`, `cross-database-hierarchy` |
-| `negative/01-syntactic-unterminated-continuation.dbd` | — | `ims` (no guarantee) | invalid | `negative`, `syntactic`, `dangling-continuation` |
-| `negative/02-semantic-no-segments.dbd` | — | `ims` (no guarantee) | invalid | `negative`, `semantic`, `no-segments` |
-| `negative/03-truncated-mid-field.dbd` | — | `ims` (no guarantee) | invalid | `negative`, `truncated`, `mid-operand` |
-| `negative/04-wrong-format-cobol-copybook.cpy` | — | `ims` (no guarantee) | invalid | `negative`, `wrong-format`, `cobol-copybook` |
-| `negative/05-encoding-utf16.dbd` | — | `ims` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-unresolvable-parent-reference.dbd` ⚠ | — | `ims` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `dangling-parent`, `missing-index-dbd` |
-
-> ⚠ **`03-dbd-psb-set/CUSTINQ.psb`** — Fileset member: the program view. PROCOPT is the access contract FMT-11.2 carries in extras, and it only makes sense against the DBD in the same set.
-
-> ⚠ **`negative/06-unresolvable-parent-reference.dbd`** — The FMT-11.2 acceptance case: a DBD with a dangling PARENT.
-
 ### `insomnia/` — Insomnia exports
 
 | File | Rung | Expected detection | Class | Features |
@@ -1454,32 +1320,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 
 > ⚠ **`06-multi-crd-stream.yaml`** — Multi-document YAML stream with two CRDs; imports as one CanonicalApi with two Services. The multi-file ladder rung is waived because CRDs do not resolve cross-file references.
 
-### `kafka-connect/` — Kafka Connect schema
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-struct.json` | minimal | `kafka-connect` ≥ 0.85 | valid | `struct`, `primitives` |
-| `02-typical-order-schema.json` | typical | `kafka-connect` ≥ 0.85 | valid | `struct`, `version`, `doc`, `optional`, `defaults` |
-| `03-composition-nested-and-map.json` | composition | `kafka-connect` ≥ 0.85 | valid | `nested-struct`, `array`, `map`, `Decimal` |
-| `04-stress-logical-types-and-parameters.json` | stress | `kafka-connect` ≥ 0.85 | valid | `Decimal`, `Date`, `Time`, `Timestamp`, `connector-logical-types`, `parameters`, `array-of-array`, `map-of-struct`, `null-default` |
-| `05-real-world-change-event-schema.json` | real-world | `kafka-connect` ≥ 0.85 | valid | `cdc-envelope`, `before-after`, `source-block`, `Decimal`, `enum-parameters` |
-| `06-typical-schema-payload-envelope.json` | typical | `kafka-connect` ≥ 0.85 | valid | `schema-payload-envelope`, `array`, `Timestamp` |
-| `07-pipeline-set/connector.json` | multi-file (root) | `kafka-connect` ≥ 0.85 | valid | `connector-config`, `converters`, `transforms` |
-| `07-pipeline-set/key-schema.json` ⚠ | multi-file (member) | `kafka-connect` (no guarantee) | valid | `key-schema`, `struct` |
-| `07-pipeline-set/value-schema.json` ⚠ | multi-file (member) | `kafka-connect` (no guarantee) | valid | `value-schema`, `Decimal`, `Timestamp`, `array-of-struct`, `map` |
-| `negative/01-syntactic-missing-brace.json` | — | `kafka-connect` (no guarantee) | invalid | `negative`, `syntactic`, `missing-brace` |
-| `negative/02-semantic-struct-without-fields.json` | — | `kafka-connect` (no guarantee) | invalid | `negative`, `semantic`, `no-fields` |
-| `negative/03-truncated-mid-field.json` | — | `kafka-connect` (no guarantee) | invalid | `negative`, `truncated`, `mid-type` |
-| `negative/04-wrong-format-avro.avsc` ⚠ | — | `kafka-connect` (no guarantee) | invalid | `negative`, `wrong-format`, `avro` |
-| `negative/05-encoding-utf16.json` | — | `kafka-connect` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-semantic-field-without-type.json` | — | `kafka-connect` (no guarantee) | invalid | `negative`, `semantic`, `missing-type`, `unknown-type` |
-
-> ⚠ **`07-pipeline-set/key-schema.json`** — Fileset member: the key schema the pipeline carries.
-
-> ⚠ **`07-pipeline-set/value-schema.json`** — Fileset member: the value schema that lands in the sink.
-
-> ⚠ **`negative/04-wrong-format-avro.avsc`** — Avro uses `name`/`fields[].name`; Connect uses `field`. The two are the pair most easily confused, and the transcode FMT-5.3 promises depends on telling them apart.
-
 ### `kong/` — Kong Declarative Config
 
 | File | Rung | Expected detection | Class | Features |
@@ -1625,27 +1465,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 
 > ⚠ **`negative/06-semantic-orphan-addenda.ach`** — A `7` addenda record before any `6` entry detail: the addenda has no entry to attach to.
 
-### `natural-ddm/` — Natural / ADABAS DDM
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-ddm.ddm` | minimal | `natural-ddm` ≥ 0.9 | valid | `ddm-header`, `fields`, `descriptor` |
-| `02-typical-customer-ddm.ddm` | typical | `natural-ddm` ≥ 0.9 | valid | `alpha`, `numeric`, `packed`, `unique-descriptor`, `multiple-value`, `superdescriptor` |
-| `03-view-set/CUSTINQ.nsp` ⚠ | multi-file (member) | `natural-ddm` (no guarantee) | valid | `multi-file`, `define-data-view`, `occurrence-bounds`, `field-subset` |
-| `03-view-set/CUSTOMER.ddm` | multi-file (root) | `natural-ddm` ≥ 0.9 | valid | `multi-file`, `ddm`, `periodic-group`, `superdescriptor` |
-| `04-stress-formats-and-descriptors.ddm` | stress | `natural-ddm` ≥ 0.9 | valid | `all-formats`, `binary`, `float`, `logical`, `unicode`, `date`, `time`, `lob`, `mu-in-pe`, `two-periodic-groups`, `null-suppression`, `fixed-storage`, `hyperdescriptor`, `subdescriptor` |
-| `05-real-world-policy-ddm.ddm` | real-world | `natural-ddm` ≥ 0.9 | valid | `periodic-groups`, `packed-money`, `multiple-value`, `superdescriptors`, `status-codes` |
-| `06-typical-periodic-groups.ddm` | typical | `natural-ddm` ≥ 0.9 | valid | `periodic-group`, `mu-in-pe`, `superdescriptor`, `packed` |
-| `07-composition-redefines-and-groups.ddm` | composition | `natural-ddm` ≥ 0.9 | valid | `redefinition`, `group-field`, `group-in-periodic-group`, `superdescriptor-across-levels` |
-| `negative/01-syntactic-malformed-column-layout.ddm` | — | `natural-ddm` (no guarantee) | invalid | `negative`, `syntactic`, `malformed-columns` |
-| `negative/02-semantic-no-fields.ddm` | — | `natural-ddm` (no guarantee) | invalid | `negative`, `semantic`, `no-field-lines` |
-| `negative/03-truncated-mid-field-list.ddm` | — | `natural-ddm` (no guarantee) | invalid | `negative`, `truncated`, `mid-field-line` |
-| `negative/04-wrong-format-cobol-copybook.cpy` | — | `natural-ddm` (no guarantee) | invalid | `negative`, `wrong-format`, `cobol-copybook` |
-| `negative/05-encoding-utf16.ddm` | — | `natural-ddm` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-unresolvable-superdescriptor-source.ddm` | — | `natural-ddm` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `missing-source-field` |
-
-> ⚠ **`03-view-set/CUSTINQ.nsp`** — Fileset member: the program's VIEW over the DDM, carrying occurrence bounds the DDM itself does not state.
-
 ### `ncpdp/` — NCPDP SCRIPT / Telecom
 
 | File | Rung | Expected detection | Class | Features |
@@ -1733,32 +1552,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 > ⚠ **`07-referenced-set/shared-types.xml`** — Fileset member: the shared ComplexType namespace the root includes by edmx:Reference.
 
 > ⚠ **`negative/03-truncated-mid-property.xml`** — Truncation reaches the secure XML parser as a not-well-formed document, so the grounded code is INPUT_MALFORMED rather than INPUT_TRUNCATED - the same reading every XML adapter's truncated fixture gets. The intent stays in failure_class.
-
-### `odcs/` — Open Data Contract Standard v3.1
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-contract.yaml` | minimal | `odcs` ≥ 0.9 | valid | `schema`, `properties`, `primaryKey` |
-| `02-typical-orders-contract.yaml` | typical | `odcs` ≥ 0.9 | valid | `quality`, `servers`, `team`, `support`, `slaProperties`, `partitioned`, `classification`, `tags` |
-| `03-composition-nested-schema.yaml` | composition | `odcs` ≥ 0.9 | valid | `nested-object`, `array-of-objects`, `authoritativeDefinitions`, `multiple-schema-objects` |
-| `04-stress-quality-sla-and-custom.yaml` | stress | `odcs` ≥ 0.9 | valid | `quality-sql`, `quality-text`, `quality-custom`, `logicalTypeOptions`, `transformLogic`, `encryptedName`, `roles`, `price`, `customProperties`, `slaProperties` |
-| `05-real-world-transactions-contract.yaml` | real-world | `odcs` ≥ 0.9 | valid | `compound-key`, `partitioned`, `pii`, `roles`, `retention`, `quality-sql` |
-| `06-typical-contract.json` | typical | `odcs` ≥ 0.9 | valid | `json-serialization`, `quality`, `servers`, `slaProperties` |
-| `07-contract-set/contract.yaml` | multi-file (root) | `odcs` ≥ 0.9 | valid | `authoritativeDefinitions`, `delegated-schema`, `slaProperties` |
-| `07-contract-set/quality.yaml` ⚠ | multi-file (member) | `odcs` (no guarantee) | valid | `quality-pack`, `sql-rule`, `freshness` |
-| `07-contract-set/shipment-event.schema.json` ⚠ | multi-file (member) | `odcs` (no guarantee) | valid | `json-schema`, `payload-definition` |
-| `negative/01-syntactic-bad-yaml-indent.yaml` | — | `odcs` (no guarantee) | invalid | `negative`, `syntactic`, `bad-indentation` |
-| `negative/02-semantic-schema-without-properties.yaml` | — | `odcs` (no guarantee) | invalid | `negative`, `semantic`, `no-properties` |
-| `negative/03-truncated-mid-property.yaml` | — | `odcs` (no guarantee) | invalid | `negative`, `truncated`, `mid-quoted-scalar` |
-| `negative/04-wrong-format-dbt-schema.yml` | — | `odcs` (no guarantee) | invalid | `negative`, `wrong-format`, `dbt` |
-| `negative/05-encoding-utf16.yaml` | — | `odcs` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-version-out-of-range-v2.yaml` ⚠ | — | `odcs` (no guarantee) | invalid | `negative`, `version-out-of-range`, `odcs-v2.2` |
-
-> ⚠ **`07-contract-set/quality.yaml`** — Fileset member: the quality rule pack, maintained separately and keyed by contract id.
-
-> ⚠ **`07-contract-set/shipment-event.schema.json`** — Fileset member: the structural definition the contract delegates to via authoritativeDefinitions.
-
-> ⚠ **`negative/06-version-out-of-range-v2.yaml`** — The FMT-5.1 acceptance case: a v2.2.x contract (quantumName/dataset/columns) must be rejected with a version-out-of-range taxonomy code and remediation text, not a parse error.
 
 ### `onc-rpc/` — ONC RPC / XDR
 
@@ -1961,32 +1754,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 | `negative/06-unresolvable-import.pkl` | — | `pkl` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `missing-module` |
 
 > ⚠ **`04-stress-type-system.pkl`** — Second half exceeds JSON Schema and the sandbox: `read("env:…")` must be refused by the evaluation sandbox, and amending/late binding declared as limits.
-
-### `pli/` — PL/I structures
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-structure.pli` | minimal | `pli` ≥ 0.85 | valid | `declare`, `char`, `fixed-bin` |
-| `02-typical-customer-record.pli` | typical | `pli` ≥ 0.85 | valid | `nested-group`, `fixed-dec`, `bit-flags`, `array-of-structures`, `filler` |
-| `03-includes-set/ADDRBLK.inc` | multi-file (member) | `pli` (no guarantee) | valid | `multi-file`, `include-member` |
-| `03-includes-set/MONYBLK.inc` | multi-file (member) | `pli` (no guarantee) | valid | `multi-file`, `include-member` |
-| `03-includes-set/main.pli` | multi-file (root) | `pli` ≥ 0.85 | valid | `multi-file`, `include`, `like-clone`, `occurs-table` |
-| `04-stress-attribute-coverage.pli` ⚠ | stress | `pli` ≥ 0.85 | valid | `char-varying`, `graphic`, `picture`, `fixed-bin-widths`, `float`, `bit`, `pointer`, `area`, `arrays`, `two-dimensional`, `union`, `like`, `based`, `aligned`, `unaligned`, `refer` |
-| `05-real-world-payment-record.pli` | real-world | `pli` ≥ 0.85 | valid | `header-trailer`, `party-blocks`, `address-arrays`, `charges-table`, `status-flags`, `packed-decimal` |
-| `06-typical-union-record.pli` | typical | `pli` ≥ 0.85 | valid | `union`, `shared-storage`, `record-type-discriminator` |
-| `07-composition-like-and-nesting.pli` | composition | `pli` ≥ 0.85 | valid | `like-clone`, `shared-blocks`, `record-of-records`, `array-of-structures` |
-| `negative/01-syntactic-missing-semicolon.pli` | — | `pli` (no guarantee) | invalid | `negative`, `syntactic`, `missing-semicolon` |
-| `negative/02-semantic-level-number-gap.pli` | — | `pli` (no guarantee) | invalid | `negative`, `semantic`, `level-number-gap`, `orphan-level` |
-| `negative/03-truncated-mid-declare.pli` | — | `pli` (no guarantee) | invalid | `negative`, `truncated`, `mid-attribute` |
-| `negative/04-wrong-format-cobol-copybook.cpy` ⚠ | — | `pli` (no guarantee) | invalid | `negative`, `wrong-format`, `cobol-copybook` |
-| `negative/05-encoding-utf16.pli` | — | `pli` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-unresolvable-include.pli` ⚠ | — | `pli` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `missing-include` |
-
-> ⚠ **`04-stress-attribute-coverage.pli`** — REFER extents are runtime values: FMT-11.1 must declare that limit rather than guessing a length.
-
-> ⚠ **`negative/04-wrong-format-cobol-copybook.cpy`** — The sibling format in the same estates, already shipped as cobolcopybook: level numbers plus PIC clauses rather than DCL plus attributes.
-
-> ⚠ **`negative/06-unresolvable-include.pli`** — The FMT-11.1 acceptance case: an unresolved %INCLUDE makes the record partial with a named reason, never a silently short layout.
 
 ### `postman/` — Postman v2.1
 
@@ -2330,30 +2097,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 
 > ⚠ **`negative/04-wrong-format-protobuf-schema.proto`** — The Sparkplug payload *schema* rather than a payload: the shipped grpc adapter's input, not this one's.
 
-### `sql-ddl/` — SQL DDL schemas and migrations
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-ansi.sql` | minimal | `sql-ddl` ≥ 0.85 | valid | `ansi`, `create-table`, `primary-key` |
-| `02-typical-postgres.sql` | typical | `sql-ddl` ≥ 0.85 | valid | `postgres`, `enum-type`, `foreign-key`, `check-constraint`, `expression-index`, `comment-on`, `view` |
-| `03-migrations-set/V1__create_core.sql` ⚠ | multi-file (root) | `sql-ddl` ≥ 0.85 | valid | `multi-file`, `migrations`, `postgres`, `final-state` |
-| `03-migrations-set/V2__widen_and_rename.sql` | multi-file (member) | `sql-ddl` (no guarantee) | valid | `multi-file`, `migrations`, `rename-column`, `alter-type` |
-| `03-migrations-set/V3__constraints_and_indexes.sql` | multi-file (member) | `sql-ddl` (no guarantee) | valid | `multi-file`, `migrations`, `constraints`, `index` |
-| `04-stress-mysql.sql` ⚠ | stress | `sql-ddl` ≥ 0.85 | valid | `mysql`, `auto-increment`, `enum`, `set`, `json`, `generated-column`, `fulltext`, `partitions`, `alter-table` |
-| `05-real-world-sqlserver.sql` | real-world | `sql-ddl` ≥ 0.85 | valid | `sqlserver`, `identity`, `computed-column`, `filtered-index`, `rowversion`, `go-batches`, `view` |
-| `06-typical-oracle.sql` | typical | `sql-ddl` ≥ 0.85 | valid | `oracle`, `varchar2`, `number`, `clob`, `sequence`, `partitions`, `comment-on` |
-| `07-composition-inheritance-and-views.sql` | composition | `sql-ddl` ≥ 0.85 | valid | `domain`, `composite-type`, `table-inheritance`, `partitioning`, `view`, `materialized-view`, `postgres` |
-| `negative/01-syntactic-missing-paren.sql` | — | `sql-ddl` (no guarantee) | invalid | `negative`, `syntactic`, `missing-paren` |
-| `negative/02-semantic-table-without-columns.sql` | — | `sql-ddl` (no guarantee) | invalid | `negative`, `semantic`, `no-columns` |
-| `negative/03-truncated-mid-statement.sql` | — | `sql-ddl` (no guarantee) | invalid | `negative`, `truncated`, `mid-column` |
-| `negative/04-wrong-format-dbml.dbml` | — | `sql-ddl` (no guarantee) | invalid | `negative`, `wrong-format`, `dbml` |
-| `negative/05-encoding-utf16.sql` | — | `sql-ddl` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-unresolvable-foreign-key.sql` | — | `sql-ddl` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `missing-referenced-table` |
-
-> ⚠ **`03-migrations-set/V1__create_core.sql`** — Set root: the migration series imports as its final state, so V1's shape is deliberately not what the canonical model should contain.
-
-> ⚠ **`04-stress-mysql.sql`** — Storage clauses, partitions and FULLTEXT indexes have no canonical analogue; FMT-5.6 requires them declared as parsing limits rather than dropped.
-
 ### `swagger/` — Swagger 2.0
 
 | File | Rung | Expected detection | Class | Features |
@@ -2608,29 +2351,6 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 | `negative/04-wrong-format-raml.raml` | — | `typespec` (no guarantee) | invalid | `negative`, `wrong-format`, `raml-document` |
 | `negative/05-encoding-utf16.tsp` | — | `typespec` (no guarantee) | invalid | `negative`, `encoding`, `utf16-bytes` |
 
-### `vsam-idcams/` — VSAM cluster definitions
-
-| File | Rung | Expected detection | Class | Features |
-| --- | --- | --- | --- | --- |
-| `01-minimal-define-cluster.idcams` | minimal | `vsam-idcams` ≥ 0.85 | valid | `define-cluster`, `indexed`, `keys`, `recordsize` |
-| `02-typical-ksds.idcams` | typical | `vsam-idcams` ≥ 0.85 | valid | `jcl-wrapper`, `data-index-subdefinitions`, `freespace`, `shareoptions`, `listcat` |
-| `03-cluster-and-index-set/alternate-index.idcams` ⚠ | multi-file (member) | `vsam-idcams` (no guarantee) | valid | `multi-file`, `alternate-index`, `path`, `bldindex` |
-| `03-cluster-and-index-set/cluster.idcams` | multi-file (root) | `vsam-idcams` ≥ 0.85 | valid | `multi-file`, `base-cluster`, `keys` |
-| `04-stress-cluster-forms.idcams` ⚠ | stress | `vsam-idcams` ≥ 0.85 | valid | `ksds`, `esds`, `rrds`, `vrrds`, `lds`, `space-forms`, `sms-classes`, `alternate-index`, `path`, `gdg`, `spanned`, `reuse` |
-| `05-real-world-account-cluster.idcams` | real-world | `vsam-idcams` ≥ 0.85 | valid | `delete-define`, `two-alternate-indexes`, `unique-and-nonunique`, `paths`, `bldindex`, `sms-classes` |
-| `06-typical-listcat-output.idcams` | typical | `vsam-idcams` ≥ 0.85 | valid | `listcat`, `attributes`, `associations`, `statistics` |
-| `07-composition-alternate-index-family.idcams` | composition | `vsam-idcams` ≥ 0.85 | valid | `base-cluster`, `alternate-index-family`, `paths`, `repro`, `bldindex` |
-| `negative/01-syntactic-unbalanced-parens.idcams` | — | `vsam-idcams` (no guarantee) | invalid | `negative`, `syntactic`, `unbalanced-parentheses` |
-| `negative/02-semantic-indexed-without-keys.idcams` | — | `vsam-idcams` (no guarantee) | invalid | `negative`, `semantic`, `indexed-without-keys`, `no-recordsize` |
-| `negative/03-truncated-mid-parameter.idcams` | — | `vsam-idcams` (no guarantee) | invalid | `negative`, `truncated`, `mid-parameter` |
-| `negative/04-wrong-format-bms.bms` | — | `vsam-idcams` (no guarantee) | invalid | `negative`, `wrong-format`, `cics-bms` |
-| `negative/05-encoding-utf16.idcams` | — | `vsam-idcams` (no guarantee) | invalid | `negative`, `encoding`, `utf-16` |
-| `negative/06-unresolvable-relate-target.idcams` | — | `vsam-idcams` (no guarantee) | invalid | `negative`, `unresolvable-ref`, `missing-base-cluster` |
-
-> ⚠ **`03-cluster-and-index-set/alternate-index.idcams`** — Fileset member: KEYS(8 40) describes an offset into the *base* cluster's record, so the two files must be read together.
-
-> ⚠ **`04-stress-cluster-forms.idcams`** — LINEAR datasets have no record structure at all: FMT-11.3 must declare that limit rather than inventing one.
-
 ### `wadl/` — WADL
 
 | File | Rung | Expected detection | Class | Features |
@@ -2856,7 +2576,6 @@ Rungs that do not apply to an adapter's format, with the manifest-recorded justi
 | `asn1` | multi-file | Asn1ImportSource.parse_fileset only parses the root member (and the parser rejects more than one module per document), so cross-member resolution genuinely does not exist. |
 | `capnproto` | multi-file | CapnpImportSource.parse_fileset only parses the fileset root and never resolves imported members, so a multi-file set demonstrates nothing beyond a single file. |
 | `cloudevents` | multi-file | CloudEventsImportSource.parse_fileset parses only the root member and resolves nothing across files, so a genuine multi-file set is not importable. |
-| `cobolcopybook` | multi-file | COBOL COPY statements are not resolved and the cobolcopybook adapter's parse_fileset parses only the root member, so a multi-file set demonstrates nothing. |
 | `corbaidl` | multi-file | CorbaIdlImportSource.parse_fileset only parses the fileset root and never resolves other members (and is_corbaidl rejects any text containing an include directive), so a multi-file set demonstrates nothing beyond a single file. |
 | `discovery` | multi-file | DiscoveryImportSource.parse_fileset only parses the root member and Discovery documents do not resolve cross-file $ref targets, so a multi-file set exercises nothing. |
 | `edix12` | multi-file | EdiX12ImportSource.parse_fileset only parses the fileset root and resolves no references across members, so a multi-file set demonstrates nothing beyond a single interchange. |
@@ -2888,7 +2607,7 @@ Every entry declares where its bytes came from (`origin`), under what license, a
 | Origin | Files | Licenses |
 | --- | --- | --- |
 | `derived` | 14 | `Apache-2.0`, `MIT` |
-| `hand-authored` | 1538 | `Apache-2.0` |
+| `hand-authored` | 1376 | `Apache-2.0` |
 
 ### Third-party and captured files
 

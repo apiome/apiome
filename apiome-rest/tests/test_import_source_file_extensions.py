@@ -203,8 +203,6 @@ TICKETED_EXTENSIONS: Dict[str, str] = {
     ".wsdl": "wsdl",
     ".xsd": "xsd",
     ".edmx": "odata",
-    ".cpy": "cobolcopybook",
-    ".cbl": "cobolcopybook",
     ".edi": "edix12",
     ".hl7": "hl7v2",
     ".asn1": "asn1",

@@ -1,15 +1,15 @@
 ---
 title: "Read a catalog item's format details"
-description: "What a catalog item records about its native format: EDI, IDoc, copybooks, statuses."
+description: "What a catalog item records about its native format: EDI, IDoc, statuses."
 sidebar_position: 4
 tags: [catalog, formats]
 ---
 
 Every imported catalog item carries a **payload analysis**: a persisted, revision-scoped
 record of the payload's *native* structure — X12 and UN/EDIFACT envelopes and segments,
-copybook levels and PICTURE clauses — captured once at import time, in the format's own vocabulary. The
+IDoc control records — captured once at import time, in the format's own vocabulary. The
 **Format details** tab renders that record. This page explains the status vocabulary,
-what redaction withholds, exactly where the X12 and copybook inspectors' knowledge ends,
+what redaction withholds, exactly where the X12 inspector's knowledge ends,
 and — most importantly — how to read *absence*.
 
 > **The two rules of reading format details:**
@@ -57,7 +57,7 @@ Each analysis is **immutable for its source revision**. Re-importing the item (o
 analyzer upgrade) mints a *new* analysis with new node ids — node deep links are only
 stable within one analysis, and the tab says so if a linked node is gone. The record
 carries its own provenance: a `schemaVersion`, the `sha256:` hash of the exact source
-analyzed, and an analyzer stamp (`edix12@1.1.0`, `edifact@1.1.0`, `tradacoms@1.0.0`, `idoc@1.0.0`, `swift-mt@1.0.0`, `nacha@1.0.0`, `dicom@1.0.0`, `ncpdp@1.0.0`, `opcua-nodeset@1.0.0`, `sparkplug@1.0.0`, `cobolcopybook@1.1.0`, or the
+analyzed, and an analyzer stamp (`edix12@1.1.0`, `edifact@1.1.0`, `tradacoms@1.0.0`, `idoc@1.0.0`, `swift-mt@1.0.0`, `nacha@1.0.0`, `dicom@1.0.0`, `ncpdp@1.0.0`, `opcua-nodeset@1.0.0`, `sparkplug@1.0.0`, or the
 format-agnostic `generic@1.0.0`) with tool versions, so every claim is attributable.
 
 ## Statuses
@@ -273,7 +273,7 @@ field**, one root per IDoc in the file:
   and its **length**, cut from the segment definition supplied with the IDoc. A flat segment with
   no definition has one field, `SDATA`, marked **opaque** (warning `idoc.sdata_without_definition`).
 - **What the byte counts assume** is stated on every flat record (warning
-  `idoc.layout_assumptions`), exactly as the copybook inspector states its own: one character per
+  `idoc.layout_assumptions`): one character per
   byte, the release 4.0+ `EDI_DC40`/`EDI_DD40` layouts, trailing blanks as padding, short records
   padded back with blanks. An XML IDoc has no byte layout and claims no offsets.
 - **Conversion scope**: the canonical model is the first IDoc's basic type; a file of several says
@@ -443,41 +443,28 @@ message type, edge node and device, then a **node** and one **device** per catal
 metrics. The record hashes the payload bytes themselves, and a metric is addressed by its payload
 and name (`ddata.bin/Inputs/Temperature`).
 
-## The COBOL copybook inspector
+## Format no longer supported
 
-For copybook sources the tab renders the record layout — **record → group → field →
-88-level condition** — plus a byte-accurate **storage map**:
-(what the import itself records — types, unions, layout diffs and lint — is on
-[Import COBOL copybooks](./cobol-copybook-import.md)):
+Apiome covers APIs only, so it no longer reads two groups of formats:
 
-- Each item shows its level number, PICTURE, USAGE (`COMP-3`, binary, display…), byte
-  offset range, computed length, sign and decimal-place notes, and OCCURS bounds.
-- **Variable-length tables** (`OCCURS … DEPENDING ON`) name their controller; an item
-  *after* a variable table has a range of offsets rather than an offset, and carries
-  none — a minimum presented as the offset would be worse than no answer.
-- **REDEFINES is parsed and shown**: the **Shared storage (REDEFINES)** section lists
-  each base item and the items that describe its bytes again, and warns when a
-  redefining item needs more storage than its target (both lengths shown as computed;
-  neither adjusted to fit).
-- **88-level conditions** are listed with their values on the field they belong to.
-- **Byte counts are conditional, not observed.** Offsets and lengths are computed from
-  PICTURE and USAGE under assumptions the copybook does not state — a single-byte
-  encoding, packed decimal at two digits per byte plus a sign nibble, the common binary
-  width table, an overpunched sign, no SYNCHRONIZED slack. Every record names its
-  assumptions in **What these byte counts assume**.
-- **A copybook is a record layout, not data**: the analyzer observes no runtime values
-  at any policy level. "No value here" is the absence of data to observe, not a
-  redaction.
+- the mainframe record-layout formats: COBOL copybook, IMS DBD and PSB, Natural / ADABAS DDM, PL/I
+  structures, VSAM cluster definitions (IDCAMS) and CICS BMS maps;
+- the data-platform formats: Kafka Connect, dbt, ODCS data contracts, Apache Iceberg, Apache Arrow
+  and SQL DDL.
 
-**Where the copybook inspector's knowledge ends**:
+An item imported in one of them before the removal stays in the catalog, read-only:
 
-- **Level-66 `RENAMES`** and **`COPY … REPLACING`** are not read by the parser. They are
-  detected by scanning the source, and each one found makes the record `partial` with a
-  stated reason — a partial layout is never presented as a complete one.
-- `VALUE` clauses, `SIGN`/`SYNCHRONIZED` clause semantics, and character-encoding
-  detection are likewise declared unsupported rather than guessed at.
-- An item whose PICTURE cannot be sized has no length, and nothing after it has an
-  offset.
+- its page shows **Format no longer supported**, and the item detail reports `formatSupported:
+  false`;
+- **Download source** still returns the original file, exactly as it was imported;
+- lint, conversion, projection and export are refused with the `FORMAT_REMOVED` error (HTTP 422),
+  which names the format;
+- a new import of the format is refused with the same error.
+- an [export preset](../ship/export-presets.mdx#presets-that-target-a-removed-format) or
+  [auto-export rule](../ship/auto-export-on-publish.mdx#rules-that-target-a-removed-format) that
+  targets a removed format is disabled, with a message that names the format.
+
+<Screenshot id="catalog-format-unsupported" alt="A COBOL copybook catalog item marked Format no longer supported, with its Download source action still available" />
 
 ## Protobuf: Protovalidate rules
 
@@ -597,7 +584,7 @@ the constructs it **models** ("if one of these is absent from an analysis, the s
 did not contain it") versus **Not modelled (parsing limits)** ("their absence says
 nothing about the source, which may well contain them"), its numeric budgets, and its
 reviewed boundary notes. The entries for X12, EDIFACT, TRADACOMS, IDoc, SWIFT MT, HL7 v3,
-NACHA, DICOM, NCPDP, FIX Orchestra, COBOL copybook and a few schema formats are hand-reviewed and
+NACHA, DICOM, NCPDP, FIX Orchestra and a few schema formats are hand-reviewed and
 dated; other formats derive their entry from their adapter.
 
 When a detail is missing, the panel names one of eight causes rather than letting you
@@ -640,7 +627,7 @@ one. `valueVisibility` can only narrow what the record stored.
 
 ## Verify
 
-- **UI:** import the X12 or copybook sample from the import wizard, open the item,
+- **UI:** import the X12 sample from the import wizard, open the item,
   select **Format details**, and confirm the status badge, the analyzer stamp, and — for
   X12 or any other format in the [implementation-guide family](#implementation-guides-what-is-not-checked)
   — the **No implementation guide was consulted** banner.
@@ -659,9 +646,3 @@ one. `valueVisibility` can only narrow what the record stored.
   `buf.validate` rule by field type; the source the rule table above is checked against.
 - [EDI X12 message hierarchy](https://docs.oracle.com/en/cloud/paas/application-integration/integration-b2b/edi-x12.html)
   (Oracle) — interchange → functional group → transaction set → segments/elements.
-- [Enterprise COBOL for z/OS Language Reference](https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/lrmvs.pdf)
-  (IBM) — data-description levels, PICTURE, OCCURS, REDEFINES, USAGE semantics.
-- [OCCURS DEPENDING ON](https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=clause-occurs-depending)
-  (IBM) — variable-length table requirements and limitations.
-- [COBOL copybooks](https://www.ibm.com/docs/en/cobol-zos/latest?topic=programs-copybook)
-  (IBM) — what a copybook is and how programs use it.

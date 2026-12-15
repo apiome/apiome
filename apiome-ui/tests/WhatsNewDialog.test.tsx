@@ -205,7 +205,7 @@ describe('the docs fixtures', () => {
             '## Features/Improvements',
             '',
             '- API Formats:',
-            '  - Adds formats: MCP, Kong, Arazzo 1.1, OData v2/v3, CDDL and SQL DDL import',
+            '  - Adds formats: MCP, Kong, Arazzo 1.1, OData v2/v3 and CDDL',
             '  - Every format now declares which versions it reads and writes',
             '- Documentation:',
             '  - The user guide is now a searchable documentation site, grouped by job',

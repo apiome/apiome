@@ -392,7 +392,7 @@ def _header(rows: Sequence[FormatRow]) -> List[str]:
         "`openapi-3.2`, `swagger-2.0`) are the set the older documentation described as the whole "
         "of Apiome's format support.",
         f"- **The other {len(catalog)} formats become a catalog item.** Protobuf, GraphQL, "
-        "AsyncAPI, Thrift, EDI X12, COBOL copybooks, FHIR, HL7 v2 and the rest are imported by "
+        "AsyncAPI, Thrift, EDI X12, FHIR, HL7 v2 and the rest are imported by "
         "the **Catalog importer** and stored with their own structure intact rather than being "
         "forced into the OpenAPI shape. Catalog items are searchable, diffable and convertible; "
         "they are not publishable until converted.",

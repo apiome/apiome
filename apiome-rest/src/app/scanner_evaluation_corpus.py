@@ -10,9 +10,7 @@ expected plan (RFC 6902 ``plan``) and the expected post-fix document (``after``)
 fixable rule; ``tests/test_scanner_fix_corpus.py`` gates every one.
 
 A fixture may also declare ``expected_rule_ids`` — rules that must *fire* without being
-blocking. That is what the FMT-5.5 ``catalog_data_contract`` fixtures use: the data-contract
-pack is advisory by default (a tenant makes it binding through a style guide), so its
-fixtures prove the rule fires rather than that it blocks.
+blocking, for a pack that is advisory by default.
 """
 
 from __future__ import annotations
@@ -224,12 +222,12 @@ def run_fixture(data: Mapping[str, Any]) -> Tuple[Set[str], List[Dict[str, Any]]
 
     # ``catalog_import_source`` is the format-neutral spelling (MFI-18.1 / 18.2): any registered
     # adapter named by ``source_format``, parsed from ``document`` and linted by the shared engine.
-    if kind in ("catalog_data_contract", "catalog_import_source"):
+    if kind == "catalog_import_source":
         from .import_source import get_import_source, load_builtin_import_sources
         from .lint_engine import lint_canonical_model
 
         load_builtin_import_sources()
-        adapter = get_import_source(str(data.get("source_format") or "odcs"))
+        adapter = get_import_source(str(data.get("source_format") or ""))
         # A text format (Thrift IDL, MFI-19.3) carries its document as a string, kept as written.
         raw_document = data.get("document")
         document = raw_document if isinstance(raw_document, str) else json.dumps(raw_document or {})

@@ -270,6 +270,17 @@ INTAKE_ERROR_TAXONOMY: Dict[str, IntakeErrorDescriptor] = {
             "format and try again.",
         ),
         _d(
+            "FORMAT_REMOVED",
+            IntakeErrorCategory.FORMAT,
+            False,
+            "Apiome no longer supports this format: it covers APIs only. The mainframe "
+            "record-layout formats (COBOL copybook, IMS, Natural DDM, PL/I, VSAM, CICS BMS) "
+            "describe stored data or screens, and the data-platform formats (Kafka Connect, dbt, "
+            "ODCS, Apache Iceberg, Apache Arrow, SQL DDL) describe data pipelines, storage or "
+            "governance. Import the API that uses the data instead, such as its OpenAPI, "
+            "AsyncAPI or z/OS Connect description.",
+        ),
+        _d(
             "FORMAT_VERSION_UNSUPPORTED",
             IntakeErrorCategory.FORMAT,
             False,

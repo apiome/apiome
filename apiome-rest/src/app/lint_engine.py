@@ -42,10 +42,8 @@ fingerprint-hasher (:mod:`app.fingerprint`) and breaking-change-classifier
   pack registered for ``api.format``, if any.
 
 * **Paradigm packs** (FMT-5.5) register under a *paradigm* key with ``register_paradigm=True``
-  and run for every artifact of that family, whatever syntax it arrived in. The data-contract
-  pack (:mod:`app.data_contract_lint`) is the first: "is there a reachable owner, a stated
-  service level, a documented retention window" are the same questions for an ODCS contract
-  and a dbt project, and neither is a question to ask a REST description. A paradigm pack may
+  and run for every artifact of that family, whatever syntax it arrived in. The REST conventions
+  pack (:mod:`app.rest_conventions_lint`) is one. A paradigm pack may
   also publish **category bars** (:meth:`RulePack.categories_for`) so a clean artifact still
   shows it ran, and may **self-gate** to nothing for an artifact it has no standing to judge.
 
@@ -259,10 +257,8 @@ class RulePack(ABC):
 
     #: Paradigm this pack applies to, matched against
     #: :attr:`app.canonical_model.CanonicalApi.paradigm` (FMT-5.5, #5443). A *paradigm* pack
-    #: asks questions that hold for a whole family of formats rather than for one syntax —
-    #: a data contract's ownership, service level and quality expectations are the same
-    #: questions whether the source was ODCS, dbt or a Connect schema. Empty means the pack
-    #: is not paradigm-scoped.
+    #: asks questions that hold for a whole family of formats rather than for one syntax.
+    #: Empty means the pack is not paradigm-scoped.
     paradigm: ClassVar[str] = ""
 
     #: Categories this pack always contributes to the report's per-category rollup, even
@@ -503,9 +499,6 @@ def load_format_rule_packs() -> None:
     # ONC RPC / XDR lint pack (MFI-21.6): registers under ``oncrpc`` (program, version and
     # procedure numbers, XDR declarations).
     from . import oncrpc_lint as _oncrpc_lint  # noqa: F401
-    # COBOL copybook lint pack (MFI-21.1): registers under ``cobolcopybook`` (REDEFINES overlays,
-    # OCCURS DEPENDING ON tables, storage sizing, FILLER and 88-level conditions).
-    from . import cobolcopybook_lint as _cobolcopybook_lint  # noqa: F401
     # WADL lint pack (MFI-21.3): registers under ``wadl`` (references, template params, method
     # ids, representations and what the migrate-to-OpenAPI path cannot carry).
     from . import wadl_lint as _wadl_lint  # noqa: F401
@@ -557,10 +550,6 @@ def load_format_rule_packs() -> None:
     from . import acp_agent_lint as _acp_lint  # noqa: F401
     # Agentic-web site manifest lint pack (MFI-18.3): registers under ``agents-manifest``.
     from . import agents_manifest_lint as _agents_manifest_lint  # noqa: F401
-
-    # Data-contract lint pack (FMT-5.5): registers under the ``data_schema`` *paradigm*,
-    # so it runs for every data-schema artifact rather than for one format key.
-    from . import data_contract_lint as _data_contract_lint  # noqa: F401
 
     # REST hypermedia convention pack (MFI-19.6): registers under the ``rest`` *paradigm* and
     # checks JSON:API / HAL / HAL-FORMS / JSON-LD / Hydra bodies against their conventions.

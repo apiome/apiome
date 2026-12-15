@@ -1,7 +1,7 @@
 /**
  * Raw-source range highlighting in the catalog Source & Code viewer (CPDO-2.2, #4798).
  *
- * CPDO-2.1 could send the viewer a *line*, which is the best a copybook analyzer can offer. An X12
+ * CPDO-2.1 could send the viewer a *line*, which is the best a line-addressed analyzer can offer. An X12
  * interchange is routinely written on a single line, so a line jump reveals the whole file and
  * points at nothing. The X12 scan records exact offsets, so the viewer selects those characters.
  *

@@ -39,7 +39,6 @@ format's own tool. These formats are also checked against the rules of their spe
 | CloudEvents | A `specversion` other than `1.0` (or `0.3`, for an event imported at that version); a missing or empty `id`, `source` or `type`; a `time` that is not an RFC 3339 timestamp; an empty `subject`, `datacontenttype` or `dataschema`; both `data` and `data_base64`; an extension whose name is not lower-case letters and digits, or whose value is an object, an array or a fraction. Each event of a batch is checked, then read back. |
 | XML-RPC | A root other than `methodCall` or `methodResponse`; a `methodCall` without exactly one `methodName`, or a name with characters other than `A–Z a–z 0–9 _ . : /`; a value Python's own XML-RPC reader (`xmlrpc.client`) refuses, such as an `<int>` that is not a number or an unknown value type. |
 | Connect RPC | Anything `buf build` refuses, as for Protobuf. Without `buf` the export says it was not re-validated. |
-| Kafka Connect | A schema Apiome's Kafka Connect reader refuses. The schemas and `connector.json` are read back together, as a pipeline is. Connect publishes no schema for its own format, so its reader is the check. |
 | A2A Agent Card | A card that breaks the A2A AgentCard schema. |
 | MCP Tool Definitions | An `mcpVersion` Apiome does not know, or a tool that breaks the MCP Tool schema of that version. |
 

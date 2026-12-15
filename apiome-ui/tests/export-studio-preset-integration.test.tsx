@@ -235,6 +235,12 @@ function mockStudio(): void {
       return ok({ success: true, data: { presets: [
         { id: 'one', name: 'just-graphql', description: null, targets: [{ target: 'graphql', options: { flavor: 'fancy' } }],
           deliveryProfileId: null, deliveryProfileName: null, deliveryProfileIds: [], deliveryProfileNames: [] },
+        // #8016: one target is a removed format, so the REST layer marks the whole preset disabled.
+        { id: 'two', name: 'graphql-and-ddl', description: null,
+          targets: [{ target: 'graphql', options: null }, { target: 'sql-ddl', options: null }],
+          deliveryProfileId: null, deliveryProfileName: null, deliveryProfileIds: [], deliveryProfileNames: [],
+          disabled: true,
+          disabledReason: 'Disabled: it exports to SQL DDL (`sql-ddl`), which is no longer supported. Apiome covers APIs only. Edit it to remove that target, or delete it.' },
       ] } });
     }
     return Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false }) });
@@ -254,6 +260,17 @@ describe('Open in Studio with a preset', () => {
     mockStudio();
     render(<ExportStudio artifact="proj-petstore" version="rev-1" initialStep="target" initialPreset="gone" workspaceName="Acme" />);
     expect(await screen.findByText(/The preset “gone” in this link no longer exists/)).toBeInTheDocument();
+  });
+
+  it('does not apply a disabled preset, and names the removed format (#8016)', async () => {
+    mockStudio();
+    render(<ExportStudio artifact="proj-petstore" version="rev-1" initialStep="target" initialPreset="two" workspaceName="Acme" />);
+    const notice = await screen.findByText(/Did not apply graphql-and-ddl\./);
+    expect(notice).toHaveTextContent('SQL DDL');
+    expect(notice).toHaveTextContent('no longer supported');
+    // Not even its supported target is selected: a disabled preset is refused whole.
+    expect(document.querySelector('[data-selected="true"]')).toBeNull();
+    expect(screen.queryByText(/^Applied /)).not.toBeInTheDocument();
   });
 });
 

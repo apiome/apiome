@@ -23,20 +23,13 @@ An axis that has not been scanned is **not assessed** — that is not a clean sc
 Composite scores are withheld until required coverage is met (v1: the `quality` axis). Every
 assessed axis enters the composite at equal weight.
 
-### Supportability, for data contracts
+### Supportability
 
-Since implementation revision `2` (FMT-5.5), the **supportability** axis is assessed for a
-data contract — an item imported from ODCS or dbt — from the `governance` findings the
-[data-contract rule pack](./lint-rules.md) produces: is there a reachable owner, a stated
-service level, a freshness expectation, a documented retention window, a declared serving
-location. Those findings score that axis instead of `quality`, so they are never counted
-twice.
-
-Every other subject is unchanged. A schema *language* — Avro, XSD, RELAX NG, CDDL, a Kafka
-Connect schema — shares the `data_schema` paradigm but has no syntax in which to state an
-owner or an SLA, so the pack does not run for it and its supportability axis stays **not
-assessed**: a capability limit of the format is not a defect of the document. An API-paradigm
-item is untouched in every respect, including its score, grade and report fingerprint.
+Implementation revision `2` (FMT-5.5) assessed the **supportability** axis for data contracts,
+the items imported from ODCS or dbt. Apiome no longer supports those formats (see
+[Data-platform formats are no longer supported](/release-notes/data-platform-formats-removed)),
+so the axis reads **not assessed** for every item scored today. An API-paradigm item is
+untouched in every respect, including its score, grade and report fingerprint.
 
 ### Security, for API descriptions
 

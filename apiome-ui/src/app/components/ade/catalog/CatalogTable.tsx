@@ -57,6 +57,7 @@ import { FormatPill } from '@/app/components/ui/catalog/FormatPill';
 import { GradeChip } from '@/app/components/ui/catalog/GradeChip';
 import { ProtocolPill } from '@/app/components/ui/catalog/ProtocolPill';
 import { SourceBadge } from '@/app/components/ui/catalog/SourceBadge';
+import { isFormatSupported } from '@/app/utils/catalog-item-format-supported';
 
 import { ConvertedBadge, DriftBadge, RegistryBadge } from './CatalogBadges';
 import { CatalogRowMenu, type CatalogItemHandlers } from './CatalogCard';
@@ -266,6 +267,8 @@ export default function CatalogTable({
         cell: (item) => {
           const { grade } = catalogScores(item, historyById[item.id] ?? []);
           if (!grade) return <GradeChip grade={null} />;
+          // A removed format (#8015) is no longer linted: its last grade shows, but does not open.
+          if (!isFormatSupported(item)) return <GradeChip grade={grade} />;
           return (
             <button
               type="button"

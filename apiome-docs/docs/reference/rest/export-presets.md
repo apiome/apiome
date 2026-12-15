@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.785.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.787.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export-presets` · 5 operations
 
@@ -189,6 +189,9 @@ Attributes:
     delivery_profile_name: That profile's name (null when none, or the profile was deleted).
     delivery_profile_ids: Every delivery profile, in the order the export is delivered with them (MFX-46.4).
     delivery_profile_names: Their names, in the same order.
+    disabled: True when a target is a format Apiome removed (SCP-4, #8016). A disabled preset is
+        still listed, and can be edited or deleted, but cannot be applied or run on publish.
+    disabled_reason: Why, naming each removed format; null when the preset is usable.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -204,6 +207,8 @@ Attributes:
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `createdBy` | string or null | no | Created By. |
 | `updatedBy` | string or null | no | Updated By. |
+| `disabled` | boolean | no | True when a target is a format Apiome no longer supports: the preset cannot be applied. |
+| `disabledReason` | string or null | no | Why the preset is disabled, naming each removed format; null when it is usable. |
 
 ### `ExportPresetUpdate` {#schema-exportpresetupdate}
 

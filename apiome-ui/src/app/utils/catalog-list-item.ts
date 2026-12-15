@@ -30,6 +30,8 @@ export interface NormalizedCatalogListItem {
   formatMetadata?: Record<string, unknown> | null;
   identityGroupId?: string | null;
   conversion?: unknown;
+  /** `false` when the item's source format was removed from Apiome (#8015); absent reads as supported. */
+  formatSupported?: boolean;
   /** The owner team (CDG-2.4). */
   owner?: EntityOwner | null;
   /** Categorization (MFI-6.3): auto-derived paradigm, manual domain, free-form tags. */
@@ -59,6 +61,7 @@ export function normalizeCatalogListItem(raw: Record<string, unknown>): Normaliz
       pick<Record<string, unknown>>(raw, 'formatMetadata', 'format_metadata') ?? base.formatMetadata,
     identityGroupId:
       pick<string | null>(raw, 'identityGroupId', 'identity_group_id') ?? base.identityGroupId,
+    formatSupported: pick<boolean>(raw, 'formatSupported', 'format_supported') ?? base.formatSupported,
     // An older API without MFI-6.3 sends no tags; an empty list keeps every reader simple.
     tags: Array.isArray(raw.tags) ? (raw.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [],
     // MFI-19.6: an older API sends no conventions; an empty list reads as "declares none".

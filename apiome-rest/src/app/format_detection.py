@@ -353,15 +353,31 @@ def _sniff_fix(payload: DetectionInput) -> DetectionResult:
     return NO_MATCH
 
 
-def _sniff_cobolcopybook(payload: DetectionInput) -> DetectionResult:
-    from .cobolcopybook_parser import is_cobolcopybook
+def _sniff_removed_format(payload: DetectionInput) -> DetectionResult:
+    """Name a format Apiome no longer supports (SCP-3 #8015, SCP-4 #8016), so the importer can say so.
 
-    text = _text_of(payload)
-    if is_cobolcopybook(text):
+    The mainframe record-layout and data-platform readers are gone, so this is the only thing
+    that still recognises their files: by text where the content makes the format plain (a COBOL
+    copybook, a SQL DDL script, an ODCS contract, a dbt project file), and every removed format
+    by a file ending only it used. The match is never importable; :mod:`app.removed_formats`
+    words the refusal.
+    """
+    from .removed_formats import looks_like_removed_format, removed_format_for_filename
+
+    named = looks_like_removed_format(_text_of(payload))
+    if named is not None:
+        reason = (
+            "level-01 group with `PIC` clauses — COBOL copybooks are no longer supported"
+            if named.key == "cobolcopybook"
+            else f"reads as {named.label} — this format is no longer supported"
+        )
+        return DetectionResult(confidence=0.9, format=named.key, reason=reason)
+    removed = removed_format_for_filename(payload.filename)
+    if removed is not None:
         return DetectionResult(
-            confidence=0.97,
-            format="cobolcopybook",
-            reason="level-01 group with `PIC` clauses",
+            confidence=0.5,
+            format=removed.key,
+            reason=f"{removed.label} file extension — this format is no longer supported",
         )
     return NO_MATCH
 
@@ -589,7 +605,7 @@ _SNIFFERS: tuple[Callable[[DetectionInput], DetectionResult], ...] = (
     _sniff_hl7v2,
     _sniff_iso20022,
     _sniff_iso8583,
-    _sniff_cobolcopybook,
+    _sniff_removed_format,
     _sniff_fix,
     _sniff_zosconnect,
     _sniff_jtd,
@@ -624,6 +640,17 @@ SNIFFED_FORMATS = frozenset(
         "iso20022",
         "iso8583",
         "cobolcopybook",
+        "ims",
+        "natural-ddm",
+        "pli",
+        "vsam-idcams",
+        "cics-bms",
+        "kafka-connect",
+        "dbt",
+        "odcs",
+        "iceberg",
+        "arrow",
+        "sql-ddl",
         "fix",
         "zosconnect",
         "jtd",

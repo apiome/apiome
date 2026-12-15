@@ -22,7 +22,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .canonical_model import CanonicalApi
 from .capnproto_emitter import CapnpEmitter
-from .database import db
 from .emitter import (
     EmitOptions,
     EmitOptionsError,
@@ -39,7 +38,6 @@ from .field_identity_store import (
     CAPNP_TARGET,
     FIX_ORCHESTRA_TARGET,
     FLATBUFFERS_TARGET,
-    ICEBERG_TARGET,
     PROTO3_TARGET,
     THRIFT_TARGET,
     load_persisted_field_numbers,
@@ -47,10 +45,8 @@ from .field_identity_store import (
 )
 from .fix_orchestra_emitter import FixOrchestraEmitter
 from .flatbuffers_emitter import FlatBuffersEmitter
-from .iceberg_emitter import IcebergEmitter
 from .proto_emitter import ProtoEmitter
-from .sql_changelog import CHANGELOG_MODES, baseline_variant
-from .sql_ddl_emitter import SqlDdlEmitter
+from .removed_formats import removed_format_for, removed_format_message
 from .thrift_emitter import ThriftEmitter
 
 __all__ = [
@@ -76,7 +72,7 @@ class ExportPersistenceContext(BaseModel):
     """Optional tenant/artifact coordinates for persisting synthesized field identities.
 
     Used by the targets that number fields positionally: Protobuf (MFX-12.2), Thrift (MFX-25.2),
-    Cap'n Proto (MFX-30.2, which also keeps its file id there), FlatBuffers, Iceberg (MFX-36.3) and FIX Orchestra
+    Cap'n Proto (MFX-30.2, which also keeps its file id there), FlatBuffers and FIX Orchestra
     (MFX-37.2).
     """
 
@@ -97,7 +93,6 @@ def _field_identity_target(emitter_cls: type[Emitter]) -> Optional[str]:
         :data:`~app.field_identity_store.THRIFT_TARGET` for Thrift,
         :data:`~app.field_identity_store.CAPNP_TARGET` for Cap'n Proto,
         :data:`~app.field_identity_store.FLATBUFFERS_TARGET` for FlatBuffers,
-        :data:`~app.field_identity_store.ICEBERG_TARGET` for Iceberg (MFX-36.3),
         :data:`~app.field_identity_store.FIX_ORCHESTRA_TARGET` for FIX Orchestra (MFX-37.2), ``None`` for every other
         target.
     """
@@ -109,30 +104,9 @@ def _field_identity_target(emitter_cls: type[Emitter]) -> Optional[str]:
         return CAPNP_TARGET
     if issubclass(emitter_cls, FlatBuffersEmitter):
         return FLATBUFFERS_TARGET
-    if issubclass(emitter_cls, IcebergEmitter):
-        return ICEBERG_TARGET
     if issubclass(emitter_cls, FixOrchestraEmitter):
         return FIX_ORCHESTRA_TARGET
     return None
-
-
-def _changelog_variant(emitter_cls: type[Emitter], options: Optional[EmitOptions]) -> Optional[str]:
-    """The baseline store variant of a SQL DDL changelog export (MFX-35.3), else ``None``.
-
-    Args:
-        emitter_cls: The resolved emitter class.
-        options: The validated options.
-
-    Returns:
-        ``<dialect>:<mode>`` (``postgres:liquibase``) for the SQL DDL emitter in ``liquibase`` or ``flyway``
-        output; ``None`` for every other export.
-    """
-    if not issubclass(emitter_cls, SqlDdlEmitter) or options is None:
-        return None
-    output = getattr(options, "output", None)
-    if output not in CHANGELOG_MODES:
-        return None
-    return baseline_variant(getattr(options, "dialect", "postgres"), output)
 
 
 def _with_persisted_field_numbers(
@@ -175,7 +149,8 @@ def resolve_emit_format(target: str) -> str:
         The registry ``format`` key for the resolved emitter.
 
     Raises:
-        ExportError: When ``target`` is empty or does not match any registered emitter.
+        ExportError: When ``target`` is empty or does not match any registered emitter (400), or
+            names a format Apiome removed (422, the message names the format; SCP-4, #8016).
     """
     load_builtin_emitters()
     key = (target or "").strip()
@@ -193,6 +168,10 @@ def resolve_emit_format(target: str) -> str:
         descriptor = entry.descriptor
         if lowered in {descriptor.key.lower(), descriptor.format.lower()}:
             return descriptor.format
+
+    removed = removed_format_for(key)
+    if removed is not None:
+        raise ExportError(removed_format_message(removed, action="exported"), status_code=422)
 
     available = ", ".join(_available_target_labels())
     raise ExportError(
@@ -319,13 +298,6 @@ def emit_canonical(
     options = _normalize_opts(emitter_cls, opts)
 
     identity_target = _field_identity_target(emitter_cls) if persistence is not None else None
-    changelog_variant = _changelog_variant(emitter_cls, options) if persistence is not None else None
-    if persistence is not None and changelog_variant is not None and not getattr(options, "from_scratch", False):
-        stored = db.get_export_schema_baseline(
-            persistence.tenant_id, persistence.artifact_id, emitter_cls.key, changelog_variant
-        )
-        options = options.model_copy(update={"changelog_baseline": stored})
-
     if persistence is not None and identity_target is not None:
         persisted = load_persisted_field_numbers(
             persistence.tenant_id,
@@ -340,14 +312,6 @@ def emit_canonical(
         # X1 (#6222): the source lacks what the target writes — a refusal with the emitter's
         # reason (422), never a crash. `source_unsupported_reason` catches most of these first.
         raise ExportError(str(exc), status_code=422) from exc
-
-    if persistence is not None and changelog_variant is not None and result.changelog_baseline is not None:
-        # Every real export in a changelog mode advances the baseline (MFX-35.3); a preview never
-        # reaches here, so it never does.
-        db.upsert_export_schema_baseline(
-            persistence.tenant_id, persistence.artifact_id, emitter_cls.key, changelog_variant,
-            result.changelog_baseline,
-        )
 
     if persistence is not None and identity_target is not None and result.field_identity_assignments:
         persist_field_number_assignments(

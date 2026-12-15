@@ -114,6 +114,7 @@ from .payload_analysis import (
 )
 from .payload_analysis_store import analysis_summary_for_item, load_analysis_for_item
 from .permissions import Action, Resource, _resolve_actor_id, enforce_permission
+from .removed_formats import RemovedFormatError, removed_format_for
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +154,24 @@ def _audit_catalog_access(
         )
     except Exception:  # pragma: no cover - audit is strictly best-effort
         logger.debug("catalog access audit write failed", exc_info=True)
+
+
+def refuse_removed_format(item: Dict[str, Any], *, action: str) -> None:
+    """Refuse to work on a catalog item stored in a removed format (SCP-3, #8015).
+
+    Such an item stays listed and readable, and its original source stays downloadable
+    (``GET …/source``); converting, projecting or linting it is refused by name.
+
+    Args:
+        item: The catalog row (its ``source_format`` is read).
+        action: What was refused, as a past participle (``converted``, ``linted``).
+
+    Raises:
+        HTTPException: 422 with a ``FORMAT_REMOVED`` detail naming the format.
+    """
+    removed = removed_format_for(item.get("source_format"))
+    if removed is not None:
+        raise HTTPException(status_code=422, detail=RemovedFormatError(removed, action=action).as_detail())
 
 
 def _build_conversion_ref(item: Dict[str, Any]) -> Optional[CatalogConversionRef]:
@@ -731,6 +750,7 @@ async def lint_catalog_item(
             status_code=404,
             detail=f"Catalog item not found: {item_id}",
         )
+    refuse_removed_format(item, action="linted")
 
     revision_id = await run_in_threadpool(db.get_latest_revision_id_for_project, item_id, tenant_id)
     if not revision_id:
@@ -842,6 +862,7 @@ async def convert_catalog_item(
     item = await run_in_threadpool(db.get_catalog_item_by_id, item_id, tenant_id)
     if not item:
         raise HTTPException(status_code=404, detail=f"Catalog item not found: {item_id}")
+    refuse_removed_format(item, action="converted")
 
     effective_dry_run = dry_run if dry_run is not None else request.dry_run
     if not effective_dry_run:
@@ -937,6 +958,7 @@ def get_catalog_projection(
     enforce_permission(
         db, auth_data, Resource.IMPORTS, Action.VIEW, target=f"catalog:{item_id}:projection"
     )
+    refuse_removed_format(item, action="converted")
 
     started = time.monotonic()
     try:

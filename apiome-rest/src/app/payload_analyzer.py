@@ -31,7 +31,7 @@ An adapter that declares none of them still gets an analysis: the default implem
 :func:`generic_analysis` over whatever the AST is (mappings, sequences, dataclasses, Pydantic
 models), which produces a real — if format-blind — structural record. A format with a native
 extractor overrides ``analyze`` and produces its own vocabulary
-(:mod:`app.edix12_analysis`, :mod:`app.cobolcopybook_analysis`).
+(:mod:`app.edix12_analysis`, :mod:`app.idoc_analysis`).
 
 Why :class:`NativeNode` and not :class:`~app.payload_analysis.AnalysisNode`
 --------------------------------------------------------------------------

@@ -223,7 +223,7 @@ listed in the report.
 | A REST, RPC, GraphQL or agent item | **Arazzo** | `lossy`. Each operation becomes a step (**approximated**). Its own key is **dropped** and the step's key is **synthesized**. Each service becomes a workflow (**approximated**). Types, channels, agents and skills are **dropped**. Two operations of one service that would share a step id can't both be written, so the first is **dropped**. |
 | A set of types or an event API | **Arazzo** | Not offered. There is no operation to sequence, and the card says so. |
 | An item imported from Arazzo | A gateway, API client, API Blueprint or Google Discovery | Not offered. These targets need an HTTP method and path, and a workflow step has neither. |
-| An item imported from Arazzo | Arrow, COBOL copybook, FIX Orchestra, Kafka Connect, ODCS, SQL DDL or xRegistry | Not offered. These targets need a record type or an event, and an Arazzo item has neither. (The COBOL copybook card is offered, but the export stops with that reason.) |
+| An item imported from Arazzo | FIX Orchestra or xRegistry | Not offered. These targets need a record type or an event, and an Arazzo item has neither. |
 | An item imported from Arazzo | EDI X12, FIX, HL7 v2, IDoc, ISO 20022, ISO 8583 or z/OS Connect | Not offered. These targets need details that only an import of that same format records. |
 | An item imported from Arazzo | Any other target, such as OpenAPI, Protobuf or GraphQL | `lossy`. The steps become the target's operations, and the report names the key each one is written under — `POST /checkout#pay` in OpenAPI, `checkout.pay` in Protobuf. See [Exports from another format](#cross-format). A target whose file Apiome cannot read back yet is tracked in [#7054](https://github.com/apiome/apiome/issues/7054). |
 
@@ -242,7 +242,7 @@ a file that reads back differently.
 | --- | --- | --- |
 | *"OpenAPI 3.1 describes REST APIs; this agent API is written in REST terms and reads back as a REST API"* | The target describes another kind of API than the source: an agent card to OpenAPI, a data schema to GraphQL, a REST API to Protobuf. | **approximated**, `warn`, on the document |
 | *"… operation 'Wallet.getBalance' is written as 'POST /Wallet/getBalance' and reads back under that key"* | The target can only write an operation, a type or a service under another name. The source's key is **dropped** and the new key is **synthesized**, as for [Arazzo](#arazzo). An operation whose line already says how it is reframed (a REST operation written as a GraphQL field) is not listed a second time. | **dropped** + **synthesized**, `info` |
-| *"OpenAPI 3.1 has no field for the apigee metadata of this operation (apigee, cors, rate_limits); it is not written"* | The source format records details the target has no field for: a gateway's routes and policies, a dbt model's tags, an API client's saved samples. | **dropped**, `info` |
+| *"OpenAPI 3.1 has no field for the apigee metadata of this operation (apigee, cors, rate_limits); it is not written"* | The source format records details the target has no field for: a gateway's routes and policies, an API client's saved samples. | **dropped**, `info` |
 | *"CDDL has no place for the document's title 'X12 850' and namespace 'X12-850'; they are not written"* | The target file has no title, identifier, namespace or version. | **dropped**, `info`, on the document |
 | *"OpenAPI 3.1 requires a version and the source declares none; '0.0.0' is written"* | The target requires a value the source does not have. | **synthesized**, on the document |
 | *"WIT has no agent descriptor; agent 'Travel Concierge' is not written"* | The source is an agent card and the target does not describe agents. Each skill is listed too. | **dropped**, `warn` |
@@ -256,7 +256,7 @@ What each target adds:
 | **CloudEvents** | Every named type is **dropped**: an event carries attributes and sample data, not type declarations. A source with no publish or subscribe operation exports as a placeholder event, and the report says so at `critical` severity. |
 | **GraphQL SDL** | Every operation becomes a `Query` or `Mutation` field, and its service is **dropped**. An operation that maps to neither is **dropped**. A source with no read operation gets a placeholder `Query._` field. A type named `acme.Pet` is written as `Pet`. |
 | **JSON Type Definition**, **CDDL** | A type named with a namespace (`X12-850.PO1`) is written under its bare name (`PO1`). JTD also writes the first type as the root schema when no type is named after the document. |
-| **Avro**, **Kafka Connect** | A type is written under its namespace and name (`orders` becomes `commerce.orders`). The document's identifier and version are **dropped**. |
+| **Avro** | A type is written under its namespace and name (`orders` becomes `commerce.orders`). The document's identifier and version are **dropped**. |
 | **Protobuf**, **Connect RPC** | Service and method names become Protobuf identifiers: `Travel Concierge` is written as `Travel_Concierge`. Packages are too (`CUSTOMER-RECORD` → `CUSTOMER_RECORD`, `FIX.4.4` → `FIX._4._4`). A type with no Protobuf declaration is written as the closest Protobuf type and reported. An rpc whose payload is not a message uses a wrapper (`google.protobuf.UInt32Value`). A field number Protobuf does not allow (`0`, `19000`–`19999`), a repeated field name, and a service named like a message are renamed or renumbered and reported. |
 | **ONC RPC** | Every type, program and procedure is read back under the first program's name (`Bank.Account`, `Bank.Bank.open`). A map, an alias or a scalar type is **dropped**. Scalars are written as XDR types (`integer` → `int`, `int64` → `hyper`); a type with no XDR form is written as `string`, `hyper`, `double` or `bool` and reported. |
 | **XML-RPC** | The file is one `methodCall`, for the first RPC operation. Every other operation and every named type is **dropped**. A method name may use only `A–Z a–z 0–9 _ . : /`, so each run of other characters is written as `_` (an agent skill `Build itinerary` becomes `Build_itinerary`); the report lists the rename. |
@@ -491,7 +491,7 @@ The round trip is **lossless** for position, size, color, text, kind, and attach
 |---|---|
 | OpenAPI 3.x, JSON Schema | Extensions emitted and re-imported (`retained`). |
 | AsyncAPI 3 | Extension-capable; emitter support tracked (`emitter_unsupported` until it lands). |
-| GraphQL SDL, SQL DDL, Proto3, Avro, Thrift | No vendor-extension mechanism — annotations are skipped (`dropped` / `destination_unsupported`). |
+| GraphQL SDL, Proto3, Avro, Thrift | No vendor-extension mechanism — annotations are skipped (`dropped` / `destination_unsupported`). |
 | Diagrams (Mermaid, PlantUML, GraphML, DOT) and canvas images (PNG, JPEG, SVG, PDF) | Not available: the canvas can't be exported as a diagram or an image. See [Not yet available](./export-to-any-format.mdx#not-yet-available). |
 
 ## API plans (`x-apiome-plans`) {#api-plans}

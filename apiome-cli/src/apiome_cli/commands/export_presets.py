@@ -43,6 +43,8 @@ _PRESET_COLUMNS: list[ListColumn] = [
     ("Name", "name", None),
     ("Targets", "targets", presets_api.targets_summary),
     ("Delivery", "deliveryProfileName", None),
+    # SCP-4 (#8016): a preset naming a removed format is kept but cannot run.
+    ("Status", "disabled", lambda v: "disabled" if v else ""),
     ("Description", "description", None),
     ("ID", "id", None),
 ]
@@ -69,6 +71,8 @@ def _emit(ctx: typer.Context, preset: dict[str, Any], verb: str) -> None:
         return
     delivery = f", delivered with {preset['deliveryProfileName']!r}" if preset.get("deliveryProfileName") else ""
     typer.echo(f"{verb} preset {preset.get('name')!r}: {presets_api.targets_summary(preset.get('targets'))}{delivery}")
+    if preset.get("disabled"):
+        typer.echo(f"Disabled: {preset.get('disabledReason') or 'it names a format that is no longer supported.'}")
 
 
 @app.command("list", help="List the workspace's export presets.")
@@ -98,6 +102,8 @@ def show_preset(ctx: typer.Context, preset: str = typer.Argument(..., help="Pres
         options = entry.get("options") or {}
         typer.echo(f"Target: {entry.get('target')}" + (f"  options: {options}" if options else ""))
     typer.echo(f"Delivery: {row.get('deliveryProfileName') or 'none'}")
+    if row.get("disabled"):
+        typer.echo(f"Disabled: {row.get('disabledReason') or 'it names a format that is no longer supported.'}")
 
 
 @app.command(

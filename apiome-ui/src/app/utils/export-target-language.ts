@@ -23,7 +23,7 @@
  * module is the small client-metadata layer that grid — and any emitted-artifact viewer — reads.
  *
  * The Monaco artifact viewer (MFX-EPIC-43) emits ~20 languages — proto, GraphQL SDL, WSDL/XSD XML,
- * YAML/JSON, SQL, RAML, Markdown/apib, thrift, asn.1, copybook… — far more than the handful of
+ * YAML/JSON, SQL, RAML, Markdown/apib, thrift, asn.1… — far more than the handful of
  * emitter *keys* the export dialog knows by name. {@link monacoLanguageForArtifact} resolves those
  * the way the registry does: it lets the emitted artifact's own `mediaType` and filename extension
  * decide the highlight language, so a newly-registered emitter highlights correctly from its
@@ -66,7 +66,6 @@ const EXPORT_TARGET_LANGUAGE: Readonly<Record<string, ExportTargetMeta>> = {
   hl7v2: { language: 'plaintext', extension: '.hl7', baseName: 'message' },
   iso20022: { language: 'xml', extension: '.xml', baseName: 'message' },
   iso8583: { language: 'json', extension: '.json', baseName: 'message' },
-  cobolcopybook: { language: 'plaintext', extension: '.cpy', baseName: 'record' },
   fix: { language: 'plaintext', extension: '.fix', baseName: 'message' },
   zosconnect: { language: 'json', extension: '.json', baseName: 'zosconnect' },
   'json-schema': { language: 'json', extension: '.json', baseName: 'schema' },
@@ -109,9 +108,6 @@ const EXPORT_TARGET_ALIASES: Readonly<Record<string, string>> = {
   structuredefinition: 'fhir',
   hl7: 'hl7v2',
   hl7v2x: 'hl7v2',
-  copybook: 'cobolcopybook',
-  cobol: 'cobolcopybook',
-  'cobol-copybook': 'cobolcopybook',
   fixprotocol: 'fix',
   zos: 'zosconnect',
   'zos-connect': 'zosconnect',
@@ -154,7 +150,7 @@ const LANGUAGE_EXTENSION: Readonly<Record<string, string>> = {
  * File extension (with leading dot, lower-cased) → Monaco language id, spanning every format the
  * emitter registry can produce. This is the registry-driven half of language resolution: any emitter
  * whose artifact carries one of these extensions highlights correctly without a per-key entry above.
- * Formats Monaco ships no grammar for (thrift, ASN.1, COBOL copybooks) map to `plaintext` so the raw
+ * Formats Monaco ships no grammar for (thrift, ASN.1, …) map to `plaintext` so the raw
  * text still renders with line numbers.
  */
 const EXTENSION_LANGUAGE: Readonly<Record<string, string>> = {
@@ -188,11 +184,7 @@ const EXTENSION_LANGUAGE: Readonly<Record<string, string>> = {
   '.thrift': 'plaintext',
   '.asn1': 'plaintext',
   '.asn': 'plaintext',
-  '.cpy': 'plaintext', // COBOL copybook
   '.fix': 'plaintext', // FIX tag=value message
-  '.cbl': 'plaintext',
-  '.cob': 'plaintext',
-  '.copybook': 'plaintext',
   '.txt': 'plaintext',
 };
 

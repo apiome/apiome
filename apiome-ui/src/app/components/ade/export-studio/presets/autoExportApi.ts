@@ -22,6 +22,13 @@ export interface AutoExportSubscription {
   haltAt: HaltAt;
   approveLoss: boolean;
   active: boolean;
+  /**
+   * `true` when the rule's preset targets a format Apiome no longer supports (#8016): a publish
+   * queues nothing for it. Absent reads as `false`.
+   */
+  disabled?: boolean;
+  /** Why it is disabled — a sentence naming the removed format. `null` while it is not disabled. */
+  disabledReason?: string | null;
 }
 
 /** What one publish's auto-export did. */

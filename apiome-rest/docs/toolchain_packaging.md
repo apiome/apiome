@@ -17,8 +17,7 @@ which tools ship and at what version. The Dockerfile installs exactly these vers
 build args (`BUF_VERSION`, `TSP_VERSION`, …) — **bump both together**.
 
 Eight tools are different. `asyncapi-parser` (FMT-1.3, #5414), `typescript-types-extractor`
-(FMT-8.1, #5462), `zod-schema-extractor` (FMT-8.2, #5463), `dbml-validator` and `prisma-validator`
-(MFX-35.2, #4312) are **hard dependencies** whose
+(FMT-8.1, #5462), `zod-schema-extractor` (FMT-8.2, #5463) are **hard dependencies** whose
 exact pins live in the toolchain manifest
 `apiome-rest/toolchain/package.json`, which the container build installs from and CI installs
 from, and they have no build arg — so no build can quietly ship a reader the runtime never
@@ -34,13 +33,10 @@ release binaries, pinned like `buf` by a `BundledTool` and a matching Dockerfile
 | `drafter` | API Blueprint → JSON | `4.0.0` | native | built from source (pinned tag) |
 | `amf` | AML Modeling Framework: RAML parse·resolve (`!include`, `uses`) → JSON-LD model for the `raml` adapter (MFI-15.1, `app.raml_amf`); its RAML 1.0 validation also checks a RAML export (MFX-17.3, `app.raml_roundtrip`). Optional: without it, self-contained RAML still imports and a set that includes or uses files is `ADAPTER_UNAVAILABLE` | `5.7.1` | jvm | MuleSoft Nexus assembly jar + `java -jar` wrapper |
 | `fhir-validator` | HL7 FHIR validator (`validator_cli`): validates a FHIR export — logical-model StructureDefinitions, ValueSets, CodeSystems, the CapabilityStatement — against FHIR R4 (`4.0.1`) or R5 (`5.0.0`), terminology offline (`-tx n/a`) (MFX-26.1, `app.fhir_validation`). Optional: without it, the export is checked by Apiome's built-in structural FHIR rules | `6.10.4` | jvm | GitHub release jar + `java -jar` wrapper; R4/R5 core packages cached at build time under `share/fhir` |
-| `cb2xml` | cb2xml: parses a COBOL copybook into an XML layout (`level`, `name`, `picture`, `usage`, `occurs`, `redefines`, `88` conditions); checks a COBOL copybook export parses to the emit plan (MFX-23.4, `app.cobolcopybook_cb2xml`). Optional: without it, the export is re-parsed by the copybook reader | `1.01.08` | jvm | GitHub release jar + `java -cp … net.sf.cb2xml.Cb2Xml` wrapper |
 | `asyncapi` | AsyncAPI validate·convert·diff (`@asyncapi/cli`) | `2.16.0` | node | npm into tools prefix + wrapper |
 | `asyncapi-parser` **(required)** | AsyncAPI parse·validate·dereference → canonical JSON (`@asyncapi/parser`, MFI-8.1) | `3.6.0` — pinned in `toolchain/package.json` | node | npm from the toolchain manifest + Node wrapper (`toolchain/asyncapi-parse.mjs`) |
 | `typescript-types-extractor` **(required)** | TypeScript `interface` / `type` / `enum` declarations → neutral JSON AST (the `typescript` compiler API, FMT-8.1) | `6.0.3` — pinned in `toolchain/package.json` | node | npm from the toolchain manifest + Node wrapper (`toolchain/typescript-types-extract.mjs`) |
 | `zod-schema-extractor` **(required)** | Evaluates a module's exported Zod schemas → JSON Schema (`zod`, FMT-8.2), and in `routers` mode its tRPC routers' procedures (`@trpc/server` 11.19.0, FMT-8.3) — permission-locked, network-free, time-bounded | `3.25.76` — pinned in `toolchain/package.json` | node | npm from the toolchain manifest + Node wrapper (`toolchain/zod-extract.mjs`) |
-| `dbml-validator` **(required)** | Parses the SQL DDL export's DBML output with `@dbml/core`'s `dbmlv2` parser (MFX-35.2, `app.db_schema_validation`) | `10.3.1` — pinned in `toolchain/package.json` | node | npm from the toolchain manifest + Node wrapper (`toolchain/dbml-validate.mjs`) |
-| `prisma-validator` **(required)** | Runs `prisma validate` on the SQL DDL export's Prisma schema output — the CLI's WebAssembly schema engine, no network or database (MFX-35.2, `app.db_schema_validation`) | `7.10.1` — pinned in `toolchain/package.json` | node | npm from the toolchain manifest + Node wrapper (`toolchain/prisma-validate.mjs`) |
 | `cue` **(required)** | CUE evaluator: `cue export` validates a package and its JSON Schema generator projects the definitions (FMT-8.5) | `0.17.1` | native | GitHub release tarball |
 | `pkl` **(required)** | Pkl evaluator: `pkl eval` runs the reflection program over a module (FMT-8.5) | `0.32.2` | native | GitHub release binary |
 | `dhall` **(required)** | Dhall interpreter: resolve, type-check, normalize and `encode --json` (FMT-8.5) | `1.42.2` | native | dhall-haskell release tarball — **x86_64 only**, so an arm64 image build fails at this step |
@@ -87,9 +83,7 @@ plus the JRE the AMF wrapper needs — smithy ships its own runtime, so no extra
 | `smithy` CLI (self-contained runtime) | ~80 MB |
 | `amf` assembly jar | ~60 MB |
 | `fhir-validator` jar + R4 / R5 core package cache | ~300 MB |
-| `cb2xml` jar | ~1 MB |
 | `tsp` + `asyncapi` + `@asyncapi/parser` + `@asyncapi/diff` + `@graphql-inspector/core` + spectral + redocly (node_modules) | ~180 MB |
-| `@dbml/core` + `prisma` with their dependencies (node_modules; MFX-35.2's DBML / Prisma validators) | ~250 MB |
 | `buf` | ~30 MB |
 | `vacuum` | ~25 MB |
 | `rover` | ~30 MB |
@@ -113,7 +107,6 @@ sidecar mount, or omit a tool entirely and accept its format degrading to "unava
 | `asyncapi-parser` | The AsyncAPI adapter has no fallback parser — there is no pure-Python AsyncAPI 2.x/3.x parser behind it — and AsyncAPI is a shipped, documented, fixture-covered format. Losing it is losing a product surface. |
 | `typescript-types-extractor` | TypeScript type declarations are read by the TypeScript compiler itself (FMT-8.1); there is no Python reader of the language to fall back on, and the FMT-1.3 rule forbids a runtime `available: false` for a shipped format. |
 | `zod-schema-extractor` | A Zod schema — and a tRPC router — is a value, and only running the module can produce it (FMT-8.2, FMT-8.3). |
-| `dbml-validator`, `prisma-validator` | The SQL DDL export's DBML and Prisma outputs are checked by `@dbml/core` and `prisma validate` themselves (MFX-35.2); no Python reader of either language exists to check them instead. |
 | `cue`, `pkl`, `dhall` | Each typed configuration language is read by its own evaluator — CUE's unification, Pkl's reflection and late binding, Dhall's import resolution and normalization exist nowhere else (FMT-8.5). |
 
 At startup `app.main` calls `enforce_toolchain_selfcheck()`, which:
@@ -140,9 +133,8 @@ uv run python -m app.toolchain_selfcheck        # exits 1 when a required tool i
 
 The build proves the same thing before the image is finished: the Dockerfile pipes a tiny
 AsyncAPI document through `asyncapi-parser`, a one-line TypeScript module through
-`typescript-types-extract`, a one-line Zod module through `zod-extract`, a one-table DBML document
-through `dbml-validate` and a one-model Prisma schema through `prisma-validate`, and fails the build
-unless all five come back `ok`. It then evaluates a one-line schema with each of `cue`, `pkl` and
+`typescript-types-extract`, a one-line Zod module through `zod-extract`, and fails the build
+unless all three come back `ok`. It then evaluates a one-line schema with each of `cue`, `pkl` and
 `dhall`.
 
 ### The tools that evaluate user code
@@ -190,7 +182,6 @@ that format uses. A missing tool never fails an export; each validator falls bac
 | `flatbuffers` | `flatc` | `app.flatbuffers_compile.compile_fbs_schema` | MFX-30.1 | built-in FlatBuffers reader |
 | `corbaidl` | `omniidl` (CORBA) / `idlc` (DDS) | `app.omg_idl_compile.compile_omg_idl` | MFX-28.3 | built-in OMG IDL reader |
 | `fhir` | `fhir-validator` | `app.fhir_validation.validate_with_fhir_validator` | MFX-26.1 | structural FHIR rules |
-| `cobolcopybook` | `cb2xml` | `app.cobolcopybook_cb2xml.check_with_cb2xml` (layout vs. the emit plan) | MFX-23.4 | built-in copybook reader |
 | `asyncapi-3` | `asyncapi-parser` | `app.asyncapi_roundtrip.round_trip_asyncapi` | MFX-11.4 | *skipped* (not re-validated) |
 | `k8s-crd` | `kubeconform` | `app.k8s_kubeconform.run_kubeconform` (after the structural-schema rules) | MFX-21.6 | structural-schema rules only |
 | `xsd` (`mode=relaxng` / `relaxng-compact`) | `jing` | `app.relaxng_jing.check_relaxng_with_jing` (before the RELAX NG reader re-parses and re-imports the grammar) | MFX-22.3 | RELAX NG reader only |

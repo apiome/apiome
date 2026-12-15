@@ -1,9 +1,8 @@
 """Round-trip matrix cells that are **deliberately** not run — COA-1.4 (#7040).
 
 Each cell here is an export the product refuses by design, so there is nothing to round-trip:
-the emitter rejects the source before writing anything, with the reason quoted below (for every
-target but COBOL copybook, through source_unsupported_reason, so the export card is greyed out
-with it). :mod: records these cells as unsupported with that reason instead of
+the emitter rejects the source before writing anything, with the reason quoted below (through
+source_unsupported_reason, so the export card is greyed out with it). :mod: records these cells as unsupported with that reason instead of
 listing them as strict xfails, and tests/test_roundtrip_matrix.py keeps the list honest: every
 cell must still be refused, so a target that learns to export such a source fails the suite until
 its cell is removed here and run for real.
@@ -13,7 +12,7 @@ Two families, both about Arazzo:
 * **Types-only sources → Arazzo** (MFX-10.3, #3872): a schema-valid Arazzo document needs at least
   one workflow step, and a source of types or events has no operation to sequence.
 * **Arazzo → targets that need what a workflow does not carry**: an HTTP binding (gateways, API
-  clients, API Blueprint, Discovery), a record type (Arrow, COBOL, Orchestra, Kafka Connect, ODCS,
+  clients, API Blueprint, Discovery), a record type (Arrow, Orchestra, Kafka Connect, ODCS,
   SQL DDL), an event or type (xRegistry), or import-only extras (EDI X12, FIX, HL7 v2, IDoc,
   ISO 20022, ISO 8583, z/OS Connect).
 
@@ -75,16 +74,12 @@ _XSD_REFUSAL = _reimport_triage_refusal(
 )
 
 DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
-    ('arrow', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('asn1', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('asyncapi', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('avro', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('cddl', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('cics-bms', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('cloudevents', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('cobolcopybook', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('cue', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('dbt', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('dhall', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('dicom', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('dtd', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
@@ -96,33 +91,26 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('hl7v2', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('hl7v3', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('idoc', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('ims', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('iso20022', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('iso8583', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('json-schema', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('jsonld', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('jtd', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('k8s-crd', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('kafka-connect', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('nacha', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('natural-ddm', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('ncpdp', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('odcs', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('openapi', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('owl', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('pkl', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('pli', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('pydantic', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('relaxng', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('ros2', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('sepa', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('shacl', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('sparkplug', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('sql-ddl', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('swift-mt', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('tradacoms', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('typescript-types', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
-    ('vsam-idcams', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('xregistry', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('xsd', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
     ('zod', 'arazzo'): _NO_OPERATION_TO_SEQUENCE,
@@ -132,9 +120,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('arazzo', 'apigee'): _arazzo_source_refusal(
         'Apigee API proxy bundle export requires at least one HTTP operation: a gateway configuration is '
         'a routing surface, and a model with no operations has no route to declare.'
-    ),
-    ('arazzo', 'arrow'): _arazzo_source_refusal(
-        'An Arrow schema is a table of columns, and this model has no record type.'
     ),
     ('arazzo', 'aws-apigateway'): _arazzo_source_refusal(
         'AWS API Gateway export requires at least one HTTP operation: a REST API integrates methods, and '
@@ -147,10 +132,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('arazzo', 'bruno'): _arazzo_source_refusal(
         'Bruno export requires at least one HTTP operation: a collection is a set of saved requests, and '
         'a model with no HTTP binding has no request to save.'
-    ),
-    ('arazzo', 'cobolcopybook'): _arazzo_source_refusal(
-        'COBOL copybook export lays out record types, and this model has none (only enums, scalars or '
-        'operations).'
     ),
     ('arazzo', 'discovery'): _arazzo_source_refusal(
         'Google API Discovery export needs at least one HTTP operation or one type; this source has neither.'
@@ -200,26 +181,14 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
         'Istio VirtualService export requires at least one HTTP operation: a gateway configuration is a '
         'routing surface, and a model with no operations has no route to declare.'
     ),
-    ('arazzo', 'kafka-connect'): _arazzo_source_refusal(
-        'Kafka Connect export requires at least one record type — a Connect schema describes a struct, '
-        'and this model declares none.'
-    ),
     ('arazzo', 'kong'): _arazzo_source_refusal(
         'Kong declarative export requires at least one HTTP operation: a declarative configuration is a '
         'routing surface, and a model with no operations has no route to declare (Kong rejects a config '
         'with none).'
     ),
-    ('arazzo', 'odcs'): _arazzo_source_refusal(
-        "ODCS export requires at least one record type — a data contract states a dataset's structure, "
-        'and this model describes none'
-    ),
     ('arazzo', 'postman'): _arazzo_source_refusal(
         'Postman export requires at least one HTTP operation: a collection is a set of saved requests, '
         'and a model with no HTTP binding has no request to save.'
-    ),
-    ('arazzo', 'sql-ddl'): _arazzo_source_refusal(
-        'SQL DDL export lays out record types as tables, and this model has none (only enums, scalars or '
-        'operations).'
     ),
     ('arazzo', 'thunder-client'): _arazzo_source_refusal(
         'Thunder Client export requires at least one HTTP operation: a collection is a set of saved '
@@ -273,7 +242,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('arazzo', 'raml'): _RAML_REFUSAL,
     ('arazzo', 'wadl'): _WADL_REFUSAL,
     ('arazzo', 'xsd'): _XSD_REFUSAL,
-    ('arrow', 'postman'): _POSTMAN_REFUSAL,
     ('asn1', 'postman'): _POSTMAN_REFUSAL,
     ('asyncapi', 'asn1'): _ASN1_REFUSAL,
     ('asyncapi', 'avro'): _AVRO_REFUSAL,
@@ -292,9 +260,7 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('azure-apim', 'xsd'): _XSD_REFUSAL,
     ('capnproto', 'postman'): _POSTMAN_REFUSAL,
     ('cddl', 'postman'): _POSTMAN_REFUSAL,
-    ('cics-bms', 'postman'): _POSTMAN_REFUSAL,
     ('cloudevents', 'postman'): _POSTMAN_REFUSAL,
-    ('cobolcopybook', 'postman'): _POSTMAN_REFUSAL,
     ('connectrpc', 'postman'): _POSTMAN_REFUSAL,
     ('consul', 'asn1'): _ASN1_REFUSAL,
     ('consul', 'avro'): _AVRO_REFUSAL,
@@ -303,7 +269,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('consul', 'xsd'): _XSD_REFUSAL,
     ('corbaidl', 'postman'): _POSTMAN_REFUSAL,
     ('cue', 'postman'): _POSTMAN_REFUSAL,
-    ('dbt', 'postman'): _POSTMAN_REFUSAL,
     ('dhall', 'postman'): _POSTMAN_REFUSAL,
     ('dicom', 'postman'): _POSTMAN_REFUSAL,
     ('dtd', 'postman'): _POSTMAN_REFUSAL,
@@ -331,7 +296,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('hl7v2', 'postman'): _POSTMAN_REFUSAL,
     ('hl7v3', 'postman'): _POSTMAN_REFUSAL,
     ('idoc', 'postman'): _POSTMAN_REFUSAL,
-    ('ims', 'postman'): _POSTMAN_REFUSAL,
     ('iso20022', 'postman'): _POSTMAN_REFUSAL,
     ('iso8583', 'postman'): _POSTMAN_REFUSAL,
     ('istio', 'asn1'): _ASN1_REFUSAL,
@@ -343,7 +307,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('jsonld', 'postman'): _POSTMAN_REFUSAL,
     ('jtd', 'postman'): _POSTMAN_REFUSAL,
     ('k8s-crd', 'postman'): _POSTMAN_REFUSAL,
-    ('kafka-connect', 'postman'): _POSTMAN_REFUSAL,
     ('kong', 'asn1'): _ASN1_REFUSAL,
     ('kong', 'avro'): _AVRO_REFUSAL,
     ('kong', 'cddl'): _CDDL_REFUSAL,
@@ -354,21 +317,18 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('matter', 'postman'): _POSTMAN_REFUSAL,
     ('mcp', 'postman'): _POSTMAN_REFUSAL,
     ('nacha', 'postman'): _POSTMAN_REFUSAL,
-    ('natural-ddm', 'postman'): _POSTMAN_REFUSAL,
     ('ncpdp', 'postman'): _POSTMAN_REFUSAL,
     ('nginx', 'asn1'): _ASN1_REFUSAL,
     ('nginx', 'avro'): _AVRO_REFUSAL,
     ('nginx', 'cddl'): _CDDL_REFUSAL,
     ('nginx', 'flatbuffers'): _FLATBUFFERS_REFUSAL,
     ('nginx', 'xsd'): _XSD_REFUSAL,
-    ('odcs', 'postman'): _POSTMAN_REFUSAL,
     ('oncrpc', 'postman'): _POSTMAN_REFUSAL,
     ('opcua-nodeset', 'postman'): _POSTMAN_REFUSAL,
     ('openapi', 'postman'): _POSTMAN_REFUSAL,
     ('openrpc', 'postman'): _POSTMAN_REFUSAL,
     ('owl', 'postman'): _POSTMAN_REFUSAL,
     ('pkl', 'postman'): _POSTMAN_REFUSAL,
-    ('pli', 'postman'): _POSTMAN_REFUSAL,
     ('protobuf', 'postman'): _POSTMAN_REFUSAL,
     ('protobuf-editions', 'postman'): _POSTMAN_REFUSAL,
     ('pydantic', 'postman'): _POSTMAN_REFUSAL,
@@ -378,7 +338,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('shacl', 'postman'): _POSTMAN_REFUSAL,
     ('smithy', 'postman'): _POSTMAN_REFUSAL,
     ('sparkplug', 'postman'): _POSTMAN_REFUSAL,
-    ('sql-ddl', 'postman'): _POSTMAN_REFUSAL,
     ('swift-mt', 'postman'): _POSTMAN_REFUSAL,
     ('thrift', 'postman'): _POSTMAN_REFUSAL,
     ('tradacoms', 'postman'): _POSTMAN_REFUSAL,
@@ -394,7 +353,6 @@ DELIBERATE_UNSUPPORTED_CELLS: Dict[Tuple[str, str], str] = {
     ('tyk', 'flatbuffers'): _FLATBUFFERS_REFUSAL,
     ('tyk', 'xsd'): _XSD_REFUSAL,
     ('typescript-types', 'postman'): _POSTMAN_REFUSAL,
-    ('vsam-idcams', 'postman'): _POSTMAN_REFUSAL,
     ('wit', 'postman'): _POSTMAN_REFUSAL,
     ('wsdl', 'postman'): _POSTMAN_REFUSAL,
     ('wsdl2', 'postman'): _POSTMAN_REFUSAL,

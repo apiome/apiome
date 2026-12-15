@@ -76,11 +76,7 @@ def test_committed_pages_match_a_fresh_generation() -> None:
 
 
 def test_every_import_page_is_mapped() -> None:
-    on_disk = {
-        path.stem
-        for path in BRING_IN.glob("*.md")
-        if path.stem.endswith("-import") or path.stem == "zos-connect-binding"
-    }
+    on_disk = {path.stem for path in BRING_IN.glob("*.md") if path.stem.endswith("-import")}
     mapped = set(IMPORT_PAGE_FORMATS) | set(NOT_A_FORMAT_PAGES)
     assert on_disk - mapped == set(), "import pages with no format mapping"
     assert mapped - on_disk == set(), "mapped pages that no longer exist"

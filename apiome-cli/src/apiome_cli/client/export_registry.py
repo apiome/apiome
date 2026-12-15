@@ -171,37 +171,18 @@ def fetch_projection_evidence(
 
 
 # User-facing target aliases that differ from the emitter registry key. ``jsonschema`` is the
-# hyphen-free spelling of the ``json-schema`` target (MFX-21.5): ``apiome export jsonschema``;
-# ``copybook`` names the ``cobolcopybook`` target (MFX-23.5): ``apiome export copybook``; ``x12`` names
+# hyphen-free spelling of the ``json-schema`` target (MFX-21.5): ``apiome export jsonschema``; ``x12`` names
 # the ``x12-guide`` implementation guide (MFX-24.5): ``apiome export x12``; ``edifact`` names the
 # ``edifact-guide`` message guide (MFX-24.2): ``apiome export edifact``; ``hl7guide`` names the
 # ``hl7v2-guide`` segment guide (MFX-26.3): ``apiome export hl7guide``.
 _EXPORT_TARGET_ALIASES: dict[str, str] = {
     "grpc": "protobuf",
-    # ``apiome export sql`` (MFX-35.5): the SQL DDL target, and its outputs as verbs of their own (the
-    # command presets ``--option output=<verb>``, see apiome_cli.commands.export.with_sql_preset).
-    "sql": "sql-ddl",
-    "ddl": "sql-ddl",
-    "dbml": "sql-ddl",
-    "prisma": "sql-ddl",
-    "liquibase": "sql-ddl",
-    "flyway": "sql-ddl",
-    # ``apiome export parquet|bigquery|spark`` (MFX-36.5): the Arrow / Parquet target's output modes as verbs
-    # (the command presets ``--option output=…``, see apiome_cli.commands.export.with_data_lake_preset).
-    # ``apiome export iceberg`` is a target of its own.
-    "parquet": "arrow",
-    "bigquery": "arrow",
-    "spark": "arrow",
     # ``apiome export orchestra`` (MFX-37.4): the FIX Orchestra repository target is keyed ``fix-orchestra``.
     "orchestra": "fix-orchestra",
     "fixorchestra": "fix-orchestra",
     "fix_orchestra": "fix-orchestra",
     "jsonschema": "json-schema",
     "json_schema": "json-schema",
-    # ``apiome export copybook`` (MFX-23.5): the COBOL copybook target is keyed ``cobolcopybook``.
-    "copybook": "cobolcopybook",
-    "cobol": "cobolcopybook",
-    "cobol-copybook": "cobolcopybook",
     # ``apiome export x12`` (MFX-24.5): the X12 implementation guide. The interchange is ``edix12``.
     "x12": "x12-guide",
     "x12guide": "x12-guide",
@@ -221,6 +202,56 @@ _EXPORT_TARGET_ALIASES: dict[str, str] = {
     # ``apiome export fbs`` (MFX-30.4): the FlatBuffers target, by its schema file extension.
     "fbs": "flatbuffers",
 }
+
+
+# Export targets that were removed, by every name a user could type, with the label the error names
+# (SCP-3, #8015): Apiome covers APIs only, so the COBOL copybook target (and its PL/I output mode) is
+# gone. ``apiome export copybook`` says so instead of listing it as an unknown format. The six
+# data-platform formats followed (SCP-4, #8016): the SQL DDL target with its DBML / Prisma / Liquibase /
+# Flyway outputs, the Arrow target with its Parquet / BigQuery / Spark modes, Iceberg, ODCS, dbt and
+# Kafka Connect.
+_REMOVED_EXPORT_TARGETS: dict[str, str] = {
+    "copybook": "COBOL copybook (`cobolcopybook`)",
+    "cobol": "COBOL copybook (`cobolcopybook`)",
+    "cobol-copybook": "COBOL copybook (`cobolcopybook`)",
+    "cobolcopybook": "COBOL copybook (`cobolcopybook`)",
+    "pli": "PL/I structures (`pli`, the COBOL copybook target's PL/I mode)",
+    "pl1": "PL/I structures (`pli`, the COBOL copybook target's PL/I mode)",
+    "sql": "SQL DDL (`sql-ddl`)",
+    "sql-ddl": "SQL DDL (`sql-ddl`)",
+    "sql_ddl": "SQL DDL (`sql-ddl`)",
+    "ddl": "SQL DDL (`sql-ddl`)",
+    "dbml": "DBML (`dbml`, the SQL DDL target's DBML output)",
+    "prisma": "Prisma schema (`prisma`, the SQL DDL target's Prisma output)",
+    "liquibase": "Liquibase changelog (`liquibase`, the SQL DDL target's Liquibase output)",
+    "flyway": "Flyway migration (`flyway`, the SQL DDL target's Flyway output)",
+    "arrow": "Apache Arrow (`arrow`)",
+    "parquet": "Parquet (`parquet`, the Apache Arrow target's Parquet output)",
+    "bigquery": "BigQuery schema (`bigquery`, the Apache Arrow target's BigQuery mode)",
+    "spark": "Spark schema (`spark`, the Apache Arrow target's Spark mode)",
+    "iceberg": "Apache Iceberg (`iceberg`)",
+    "odcs": "Open Data Contract Standard (`odcs`)",
+    "dbt": "dbt (`dbt`)",
+    "kafka-connect": "Kafka Connect (`kafka-connect`)",
+    "kafka_connect": "Kafka Connect (`kafka-connect`)",
+    "kafkaconnect": "Kafka Connect (`kafka-connect`)",
+}
+
+
+def removed_export_target_notice(format_ref: str) -> str | None:
+    """The sentence that tells a user an export target was removed, or ``None`` when it was not.
+
+    Args:
+        format_ref: A target name as typed (any case, surrounding whitespace ignored).
+
+    Returns:
+        ``"<label> export is no longer supported: Apiome covers APIs only."`` when ``format_ref`` names a
+        removed target (:data:`_REMOVED_EXPORT_TARGETS`), else ``None``.
+    """
+    removed = _REMOVED_EXPORT_TARGETS.get(format_ref.strip().lower())
+    if removed is None:
+        return None
+    return f"{removed} export is no longer supported: Apiome covers APIs only."
 
 
 def resolve_export_target(format_ref: str, targets: Sequence[Any]) -> str:
@@ -301,4 +332,7 @@ def unknown_export_target_message(format_ref: str, targets: Sequence[Any]) -> st
         if isinstance(key, str) and key.strip():
             available.append(key.strip())
     joined = ", ".join(sorted(set(available))) if available else "(none)"
+    removed = removed_export_target_notice(format_ref)
+    if removed is not None:
+        return f"{removed} Available targets: {joined}."
     return f"Unknown export format {format_ref!r}. Available targets: {joined}."

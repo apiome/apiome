@@ -1,0 +1,29 @@
+---
+slug: mainframe-formats-removed
+title: "Mainframe record-layout formats are no longer supported"
+description: "COBOL copybook, IMS, Natural DDM, PL/I, VSAM and CICS BMS imports and exports are removed."
+authors: [apiome]
+---
+
+Apiome covers APIs only, so it no longer imports, converts or exports the mainframe record-layout
+formats: **COBOL copybook**, **IMS DBD and PSB**, **Natural / ADABAS DDM**, **PL/I structures**,
+**VSAM cluster definitions (IDCAMS)** and **CICS BMS maps**. They describe stored data and screens,
+not APIs. [Legacy RPC formats](/bring-in/legacy-rpc-formats) lists what stays.
+
+{/* truncate */}
+
+- **Existing items stay, read-only.** An item already in the catalog in one of these formats stays
+  listed, marked **Format no longer supported**, and **Download source** still returns its
+  original file. Lint, conversion and export are refused. The item detail reports
+  `formatSupported: false`. See
+  [Format no longer supported](/bring-in/catalog-format-details#format-no-longer-supported).
+- **Imports fail clearly.** Importing one of these formats, by name or by a file such as a `.cpy`,
+  fails with the `FORMAT_REMOVED` error (HTTP 422), which names the format.
+- **Exports.** The **COBOL Copybook** export target and its PL/I mode are gone from the
+  **Export** dialog, `apiome export` and MCP; `apiome export copybook` now says the target is no
+  longer supported.
+- **z/OS Connect stays.** Its descriptors still import and export. The copybook binding (the
+  **z/OS Connect binding** panel, its link suggestions and
+  `GET /v1/identity/{tenant}/projects/{id}/zosconnect-binding`) is removed.
+- **Counts.** The format counts, `GET /v1/formats/matrix`, `apiome formats` and
+  [Supported formats](/bring-in/supported-formats) no longer list these formats.

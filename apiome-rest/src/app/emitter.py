@@ -449,11 +449,6 @@ class EmitResult(BaseModel):
         description="Newly synthesized field-identity numbers from this emit (MFX-12.2), "
         "keyed by canonical field key. Empty when no new assignments were made.",
     )
-    changelog_baseline: Optional[Dict[str, Any]] = Field(
-        default=None,
-        description="The baseline a SQL DDL changelog export (Liquibase / Flyway, MFX-35.3) leaves for the "
-        "next export of the same artifact to diff against; ``None`` for every other emit.",
-    )
     relational: Optional[Dict[str, Any]] = Field(
         default=None,
         description="The relational projection a database export laid the model out as — tables, columns, "
@@ -845,7 +840,6 @@ def load_builtin_emitters() -> None:
     from . import apiblueprint_emitter as _apiblueprint  # noqa: F401
     from . import apigee_emitter as _apigee_emitter  # noqa: F401
     from . import arazzo_emitter as _arazzo_emitter  # noqa: F401
-    from . import arrow_emitter as _arrow_emitter  # noqa: F401
     from . import asn1_emitter as _asn1  # noqa: F401
     from . import asyncapi_emitter as _asyncapi  # noqa: F401
     from . import avro_emitter as _avro  # noqa: F401
@@ -857,7 +851,6 @@ def load_builtin_emitters() -> None:
     from . import capnproto_emitter as _capnproto  # noqa: F401
     from . import cddl_emitter as _cddl_emitter  # noqa: F401
     from . import cloudevents_emitter as _cloudevents  # noqa: F401
-    from . import cobolcopybook_emitter as _cobolcopybook  # noqa: F401
     from . import connectrpc_emitter as _connectrpc  # noqa: F401
     from . import corbaidl_emitter as _corbaidl  # noqa: F401
     from . import discovery_emitter as _discovery  # noqa: F401
@@ -878,7 +871,6 @@ def load_builtin_emitters() -> None:
     from . import hl7v2_guide_emitter as _hl7v2_guide  # noqa: F401
     from . import hoppscotch_emitter as _hoppscotch_emitter  # noqa: F401
     from . import http_file_emitter as _http_file_emitter  # noqa: F401
-    from . import iceberg_emitter as _iceberg_emitter  # noqa: F401
     from . import idoc_emitter as _idoc  # noqa: F401
     from . import insomnia_emitter as _insomnia_emitter  # noqa: F401
     from . import iso8583_emitter as _iso8583  # noqa: F401
@@ -887,12 +879,10 @@ def load_builtin_emitters() -> None:
     from . import jsonschema_emitter as _jsonschema_emitter  # noqa: F401
     from . import jtd_emitter as _jtd_emitter  # noqa: F401
     from . import k8s_crd_emitter as _k8s_crd_emitter  # noqa: F401
-    from . import kafka_connect_emitter as _kafka_connect_emitter  # noqa: F401
     from . import kong_emitter as _kong_emitter  # noqa: F401
     from . import llm_tools_emitter as _llm_tools_emitter  # noqa: F401
     from . import mcp_emitter as _mcp_emitter  # noqa: F401
     from . import odata_emitter as _odata  # noqa: F401
-    from . import odcs_emitter as _odcs_emitter  # noqa: F401
     from . import oncrpc_emitter as _oncrpc  # noqa: F401
     from . import openapi_emitter as _openapi  # noqa: F401
     from . import openrpc_emitter as _openrpc  # noqa: F401
@@ -901,7 +891,6 @@ def load_builtin_emitters() -> None:
     from . import raml_emitter as _raml  # noqa: F401
     from . import sample_emitter as _sample  # noqa: F401
     from . import smithy_emitter as _smithy  # noqa: F401
-    from . import sql_ddl_emitter as _sql_ddl_emitter  # noqa: F401
     from . import thrift_emitter as _thrift  # noqa: F401
     from . import thunder_client_emitter as _thunder_client_emitter  # noqa: F401
     from . import traefik_emitter as _traefik_emitter  # noqa: F401

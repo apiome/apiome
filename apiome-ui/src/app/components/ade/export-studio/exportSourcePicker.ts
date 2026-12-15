@@ -12,6 +12,7 @@
  */
 
 import { isProjectPublishable } from '@/app/utils/catalog-publishable';
+import { isFormatSupported } from '@/app/utils/catalog-item-format-supported';
 import { exportStudioHref } from '@/app/components/ade/dashboard/export/exportStudioLink';
 
 /** A catalog item the picker lists. */
@@ -22,6 +23,8 @@ export interface PickerCatalogItem {
   sourceFormat?: string | null;
   protocol?: string | null;
   deleted_at?: string | null;
+  /** `false` when the item's source format was removed from Apiome (#8015); it cannot be exported. */
+  formatSupported?: boolean | null;
 }
 
 /** A project the picker lists. */
@@ -57,13 +60,13 @@ export type SourcePickerKind = (typeof SOURCE_PICKER_KINDS)[number]['id'];
  *
  * @param items The catalog list.
  * @param query What the reader typed; blank lists every live item.
- * @returns Live items whose name, slug, format or protocol contains every word of the query
+ * @returns Live items in a still-supported format (#8015) whose name, slug, format or protocol contains every word of the query
  *     (case-insensitive), sorted by name.
  */
 export function filterCatalogSources(items: readonly PickerCatalogItem[], query: string): PickerCatalogItem[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return items
-    .filter((item) => !item.deleted_at)
+    .filter((item) => !item.deleted_at && isFormatSupported(item))
     .filter((item) => {
       if (!words.length) return true;
       const haystack = [item.name, item.slug, item.sourceFormat, item.protocol].filter(Boolean).join(' ').toLowerCase();

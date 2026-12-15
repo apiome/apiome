@@ -8,11 +8,10 @@
 ## Why
 
 A catalog read reconstructs the imported source on every request and reduces it
-to generic entity/field rows. The structures that make a mainframe or EDI
-payload worth cataloguing at all — X12 interchange and functional-group
-envelopes, delimiters, segment positions, copybook level numbers, PICTURE
-clauses, OCCURS bounds, 88-level conditions — are derived, rendered, and
-discarded. Nothing can cite them afterwards, and nothing notices when a parser
+to generic entity/field rows. The structures that make an EDI or industry
+message worth cataloguing at all — X12 interchange and functional-group
+envelopes, delimiters, segment positions, element and composite boundaries —
+are derived, rendered, and discarded. Nothing can cite them afterwards, and nothing notices when a parser
 upgrade silently changes them.
 
 A **payload analysis** is one immutable record of what an analyzer observed in
@@ -216,7 +215,7 @@ scheduled maintenance job as `purge_preservation_claims` (V184).
 ## Where the records come from
 
 Producing analyses is CPDO-1.2's job, and it is done: the analyzer SPI and the
-X12/copybook extractors that fill these records are documented in
+X12 and other native extractors that fill these records are documented in
 [payload_analyzers.md](./payload_analyzers.md). A revision imported before they
 existed still reads back as a declared `unavailable`/`not_analyzed` record —
 exactly the behaviour the contract promises for a source nothing has analysed.

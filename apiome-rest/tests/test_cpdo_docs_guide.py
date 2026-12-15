@@ -32,12 +32,10 @@ CONVERT_GUIDE = GUIDE_DIR / "convert-to-openapi.md"
 # The old guide folder's README is now the old → new path map (DOCS-1.2, #5619).
 GUIDE_INDEX = REPO_ROOT / "docs" / "guide" / "README.md"
 
-# Primary references the roadmap requires the guide to maintain (CPDO-4.3:
-# "Link relevant X12 and IBM COBOL primary references").
+# Primary references the roadmap requires the guide to maintain (CPDO-4.3: "Link relevant X12
+# and IBM COBOL primary references"). The COBOL references left with the format (SCP-3, #8015).
 REQUIRED_REFERENCE_URLS = (
     "https://docs.oracle.com/en/cloud/paas/application-integration/integration-b2b/edi-x12.html",
-    "https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/lrmvs.pdf",
-    "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=clause-occurs-depending",
 )
 
 

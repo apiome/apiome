@@ -8,8 +8,6 @@ import type { ExportTargetsResponse } from '../../src/app/components/ade/dashboa
 import type { ExportFidelityEnvelope } from '../../src/app/components/ade/dashboard/export/exportFidelityPreview';
 import jsonSchemaTargetsForRest from '../fixtures/export-targets-json-schema-rest.json';
 import jsonSchemaTargetsForJsonSchema from '../fixtures/export-targets-json-schema-json-schema.json';
-import copybookTargetsForRest from '../fixtures/export-targets-copybook-rest.json';
-import copybookTargetsForCopybook from '../fixtures/export-targets-copybook-copybook.json';
 import x12GuideTargetsForRest from '../fixtures/export-targets-x12-guide-rest.json';
 import x12GuideTargetsForX12 from '../fixtures/export-targets-x12-guide-x12.json';
 import edifactGuideTargetsForRest from '../fixtures/export-targets-edifact-guide-rest.json';
@@ -60,14 +58,6 @@ import a2aTargetsForData from '../fixtures/export-targets-a2a-data.json';
 import xregistryTargetsForRest from '../fixtures/export-targets-xregistry-rest.json';
 import xregistryTargetsForXregistry from '../fixtures/export-targets-xregistry-xregistry.json';
 import xregistryTargetsForGateway from '../fixtures/export-targets-xregistry-gateway.json';
-import sqlDdlTargetsForRest from '../fixtures/export-targets-sql-ddl-rest.json';
-import sqlDdlTargetsForSql from '../fixtures/export-targets-sql-ddl-sql.json';
-import sqlDdlTargetsForGateway from '../fixtures/export-targets-sql-ddl-gateway.json';
-import arrowTargetsForRest from '../fixtures/export-targets-arrow-rest.json';
-import arrowTargetsForArrow from '../fixtures/export-targets-arrow-arrow.json';
-import arrowTargetsForGateway from '../fixtures/export-targets-arrow-gateway.json';
-import icebergTargetsForRest from '../fixtures/export-targets-iceberg-rest.json';
-import icebergTargetsForGateway from '../fixtures/export-targets-iceberg-gateway.json';
 import fixOrchestraTargetsForRest from '../fixtures/export-targets-fix-orchestra-rest.json';
 import fixOrchestraTargetsForOrchestra from '../fixtures/export-targets-fix-orchestra-orchestra.json';
 import fixOrchestraTargetsForGateway from '../fixtures/export-targets-fix-orchestra-gateway.json';
@@ -284,18 +274,6 @@ export const EXPORT_DIALOG_COLLECTION_TARGETS: ExportTargetsResponse = {
  */
 export function jsonSchemaTargets(source: 'rest' | 'json-schema'): ExportTargetsResponse {
   return recordedTargets(source === 'rest' ? jsonSchemaTargetsForRest : jsonSchemaTargetsForJsonSchema);
-}
-
-/**
- * The COBOL copybook target as the registry lists it (MFX-23.5, #4143), for a REST source and for a
- * copybook item — recorded from the live REST registry by `apiome-rest/tests/test_copybook_target_card.py`.
- *
- * @param source `rest` (an OpenAPI order API: operations dropped, lengths and names synthesized, so
- *   `types-only`) or `copybook` (a copybook item exported again: `lossless`).
- * @returns The targets response the dialog's targets route serves.
- */
-export function copybookTargets(source: 'rest' | 'copybook'): ExportTargetsResponse {
-  return recordedTargets(source === 'rest' ? copybookTargetsForRest : copybookTargetsForCopybook);
 }
 
 /**
@@ -773,50 +751,6 @@ export function xregistryTargets(source: 'rest' | 'xregistry' | 'gateway'): Expo
     xregistry: xregistryTargetsForXregistry,
     gateway: xregistryTargetsForGateway,
   };
-  return recordedTargets(recorded[source]);
-}
-
-/**
- * The SQL DDL target as the registry lists it (MFX-35.5, #4315), recorded from the live REST registry by
- * `apiome-rest/tests/test_sql_ddl_target_card.py`. The target holds data schemas only, so a REST API badges
- * `types-only` (its operations are dropped with a critical warning); a gateway configuration has no record type,
- * so the card is unavailable with its reason. One card writes every output: `ddl`, `dbml`, `prisma`, `liquibase`
- * and `flyway`, in the `postgres`, `mysql` or `ansi` dialect.
- *
- * @param source `rest` (the Petstore OpenAPI), `sql` (an imported PostgreSQL script) or `gateway` (an imported
- *   Kong configuration).
- * @returns The targets response the dialog's targets route serves.
- */
-export function sqlDdlTargets(source: 'rest' | 'sql' | 'gateway'): ExportTargetsResponse {
-  const recorded = { rest: sqlDdlTargetsForRest, sql: sqlDdlTargetsForSql, gateway: sqlDdlTargetsForGateway };
-  return recordedTargets(recorded[source]);
-}
-
-/**
- * The Apache Arrow / Parquet target as the registry lists it (MFX-36.5, #4321), recorded from the live REST
- * registry by `apiome-rest/tests/test_data_lake_target_cards.py`. One card writes every mode: `arrow` (Arrow
- * schemas and Parquet messages), `bigquery` and `spark`. A REST API badges `types-only` (its operations are dropped
- * with a critical warning), an imported Arrow schema `lossless`; a gateway configuration has no record type, so the
- * card is unavailable with its reason.
- *
- * @param source `rest` (the Petstore OpenAPI), `arrow` (an imported Arrow schema) or `gateway` (an imported Kong
- *   configuration).
- * @returns The targets response the dialog's targets route serves.
- */
-export function arrowTargets(source: 'rest' | 'arrow' | 'gateway'): ExportTargetsResponse {
-  const recorded = { rest: arrowTargetsForRest, arrow: arrowTargetsForArrow, gateway: arrowTargetsForGateway };
-  return recordedTargets(recorded[source]);
-}
-
-/**
- * The Apache Iceberg target as the registry lists it (MFX-36.5, #4321), recorded the same way. Every source with a
- * record type badges `types-only`; the stored field IDs are not an option the card offers.
- *
- * @param source `rest` (the Petstore OpenAPI) or `gateway` (an imported Kong configuration).
- * @returns The targets response the dialog's targets route serves.
- */
-export function icebergTargets(source: 'rest' | 'gateway'): ExportTargetsResponse {
-  const recorded = { rest: icebergTargetsForRest, gateway: icebergTargetsForGateway };
   return recordedTargets(recorded[source]);
 }
 

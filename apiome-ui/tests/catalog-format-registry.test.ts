@@ -83,7 +83,12 @@ describe('catalog-format-registry — formats', () => {
     expect(resolveCatalogFormat('iso8583')?.label).toBe('ISO 8583');
     expect(resolveCatalogFormat('fix')?.label).toBe('FIX');
     expect(resolveCatalogFormat('orchestra')?.id).toBe('fix-orchestra');
-    expect(resolveCatalogFormat('cobol-copybook')?.id).toBe('cobolcopybook');
+    // #8015: the mainframe record-layout formats are gone; an item stored in one keeps its raw token.
+    expect(resolveCatalogFormat('cobolcopybook')).toBeUndefined();
+    // #8016: so are the data-platform formats.
+    for (const removed of ['kafka-connect', 'dbt', 'odcs', 'iceberg', 'arrow', 'sql-ddl']) {
+      expect(resolveCatalogFormat(removed)).toBeUndefined();
+    }
     expect(resolveCatalogFormat('capnp')?.id).toBe('capnproto');
     expect(resolveCatalogFormat('wit')?.label).toBe('WIT (WebAssembly)');
     expect(resolveCatalogFormat('rnc')?.id).toBe('relaxng');
@@ -159,7 +164,7 @@ describe('catalog-format-registry — importable vs recognized (MFI-23.12)', () 
   test('importable alternatives are exactly the adapter-backed (store-raw) formats', () => {
     // Only formats with a server-registered adapter can be stored raw in the catalog today.
     expect(IMPORTABLE_ALTERNATIVE_FORMATS.map((f) => f.id).sort()).toEqual(
-      ['a2a', 'acp', 'agents-manifest', 'apiblueprint', 'arazzo', 'arrow', 'asn1', 'asyncapi', 'avro', 'bruno', 'capnproto', 'cddl', 'cics-bms', 'cloudevents', 'cobolcopybook', 'connectrpc', 'corbaidl', 'cue', 'dbt', 'dhall', 'dicom', 'discovery', 'dtd', 'edifact', 'edix12', 'fhir', 'fix', 'fix-orchestra', 'flatbuffers', 'gateway-api', 'graphql', 'grpc', 'har', 'hl7v2', 'hl7v3', 'hoppscotch', 'http-file', 'idoc', 'ims', 'insomnia', 'iso20022', 'iso8583', 'jsonld', 'jsonschema', 'jtd', 'k8s-crd', 'kafka-connect', 'kong', 'llm-tools', 'lwm2m', 'matter', 'mcp', 'nacha', 'natural-ddm', 'ncpdp', 'odata', 'odcs', 'oncrpc', 'opcua-nodeset', 'openrpc', 'owl', 'pkl', 'pli', 'postman', 'protobuf', 'pydantic', 'raml', 'relaxng', 'ros2', 'shacl', 'smithy', 'soapui', 'sparkplug', 'sql-ddl', 'swift-mt', 'thrift', 'thunder-client', 'tradacoms', 'trpc', 'typescript-types', 'typespec', 'vsam-idcams', 'wadl', 'wit', 'wsdl', 'xmlrpc', 'xregistry', 'xsd', 'zod', 'zosconnect'].sort(),
+      ['a2a', 'acp', 'agents-manifest', 'apiblueprint', 'arazzo', 'asn1', 'asyncapi', 'avro', 'bruno', 'capnproto', 'cddl', 'cloudevents', 'connectrpc', 'corbaidl', 'cue', 'dhall', 'dicom', 'discovery', 'dtd', 'edifact', 'edix12', 'fhir', 'fix', 'fix-orchestra', 'flatbuffers', 'gateway-api', 'graphql', 'grpc', 'har', 'hl7v2', 'hl7v3', 'hoppscotch', 'http-file', 'idoc', 'insomnia', 'iso20022', 'iso8583', 'jsonld', 'jsonschema', 'jtd', 'k8s-crd', 'kong', 'llm-tools', 'lwm2m', 'matter', 'mcp', 'nacha', 'ncpdp', 'odata', 'oncrpc', 'opcua-nodeset', 'openrpc', 'owl', 'pkl', 'postman', 'protobuf', 'pydantic', 'raml', 'relaxng', 'ros2', 'shacl', 'smithy', 'soapui', 'sparkplug', 'swift-mt', 'thrift', 'thunder-client', 'tradacoms', 'trpc', 'typescript-types', 'typespec', 'wadl', 'wit', 'wsdl', 'xmlrpc', 'xregistry', 'xsd', 'zod', 'zosconnect'].sort(),
     );
   });
 
@@ -223,7 +228,6 @@ describe('catalog-format-registry — format traits (CATP-1.1)', () => {
     expect(traits('asyncapi')).toEqual(['Events', 'Cloud']);
     expect(traits('avro')).toEqual(['Schema', 'Data']);
     expect(traits('wsdl')).toEqual(['RPC', 'Enterprise']);
-    expect(traits('cobolcopybook')).toEqual(['Records', 'Mainframe']);
     expect(traits('zosconnect')).toEqual(['REST', 'Mainframe']);
     expect(traits('hl7v2')).toEqual(['Messages', 'Healthcare']);
     expect(traits('fix')).toEqual(['Messages', 'Finance']);

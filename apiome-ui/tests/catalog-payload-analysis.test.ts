@@ -123,7 +123,7 @@ describe('source locations', () => {
     expect(nodeSourceLine(element.location)).toBeNull();
   });
 
-  it('renders a copybook location as file:line plus its structural path', () => {
+  it('renders a line-addressed location as file:line plus its structural path', () => {
     expect(sourceLocationText({ file: 'claim.cpy', line: 42, path: 'CLAIM/AMOUNT' })).toBe(
       'claim.cpy:42 · CLAIM/AMOUNT',
     );

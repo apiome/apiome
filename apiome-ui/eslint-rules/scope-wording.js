@@ -72,7 +72,9 @@ const noDataProductWording = {
   },
 };
 
-export default {
+const scopeWordingPlugin = {
   meta: { name: 'scope-wording' },
   rules: { 'no-data-product-wording': noDataProductWording },
 };
+
+export default scopeWordingPlugin;

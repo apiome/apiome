@@ -10,7 +10,7 @@ user. This module pins the full manifest, per representative corpus fixture, exa
 Each entry is converted through the production path a dry-run uses —
 :func:`app.catalog_conversion.build_conversion_source` → :func:`app.conversion_job.preview_conversion`
 — from a synthetic catalog item whose captured source is the corpus fixture. Native-analyzer formats
-(X12, copybook) attach their real CPDO-1.2 analysis document, so the manifest's ``analysis`` scope is
+(X12, EDIFACT, …) attach their real CPDO-1.2 analysis document, so the manifest's ``analysis`` scope is
 exercised; the generic controls attach none, pinning the declared analysis-unavailable path.
 
 Volatile values: ``manifest_hash`` folds the package version, and ``tool_versions["apiome-rest"]``
@@ -67,7 +67,6 @@ NATIVE_ANALYSIS_FORMATS = (
     "swift-mt",
     "nacha",
     "ncpdp",
-    "cobolcopybook",
 )
 
 # The representative selection: every distinct construct family the roadmap names, one fixture
@@ -76,10 +75,7 @@ NATIVE_ANALYSIS_FORMATS = (
 # and the multi-group, multi-message interchange. IDoc: the XML ORDERS05 and the flat multi-IDoc file.
 # SWIFT MT: the two-sequence MT202 COV and the MT940 statement. TRADACOMS: the invoice file with
 # its VAT and invoice trailer messages. NACHA: the CCD batch with addenda. NCPDP: the RxChangeRequest
-# and the Telecom B1 claim.
-# Copybook: ODO, REDEFINES, the
-# binary/stress layout, the unmodelled clauses, the imperfect overlays. Controls: the minimal
-# JSON Schema and GraphQL fixtures, converting through the generic (no native analysis) path.
+# and the Telecom B1 claim. Controls: the minimal JSON Schema and GraphQL fixtures, converting through the generic (no native analysis) path.
 _SELECTORS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("edix12", ("850-purchase-order", "iea-trailer")),
     ("edix12", ("multi-functional-group",)),
@@ -95,15 +91,10 @@ _SELECTORS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("nacha", ("CCD", "addenda", "RMR")),
     ("ncpdp", ("RxChangeRequest", "prescribed-and-requested")),
     ("ncpdp", ("B1", "claim-segment")),
-    ("cobolcopybook", ("occurs",)),
-    ("cobolcopybook", ("redefines", "level-88")),
-    ("cobolcopybook", ("binary",)),
-    ("cobolcopybook", ("renames-66",)),
-    ("cobolcopybook", ("redefines-target-missing",)),
 )
 
 #: Value-bearing source literals that must never appear in a manifest: business values from the
-#: X12 fixtures and raw syntax from the GraphQL control. Copybook and JSON Schema fixtures carry
+#: X12 fixtures and raw syntax from the GraphQL control. JSON Schema fixtures carry
 #: no payload values that are distinguishable from construct names, which the manifest carries by
 #: design as coordinates.
 SOURCE_VALUE_PROBES: Dict[str, Tuple[str, ...]] = {
