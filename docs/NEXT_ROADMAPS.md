@@ -1,0 +1,75 @@
+# Next Roadmaps
+
+The releases after the MVP launch, in the order they are built, from 1.0 to 2.0. Apiome is built with
+[Ouroboros](https://github.com/NobuData/ouroboros-lite): `ouro list --repo apiome/apiome` reads
+[`OOE.md`](OOE.md), and `ouro run` builds its tickets from the top.
+
+**Done:** ✅ released, ⬜ not yet. A release is done when its OOE is complete and it is tagged.
+
+## How a release is made
+
+1. **One OOE at a time.** [`OOE.md`](OOE.md) holds one release. `/create-ooe` is refused while it has an
+   open ticket. When every row is ✅ and the release is tagged, the OOE moves to `docs/finished/`
+   with its roadmap, and this file marks the release ✅.
+2. **The roadmap is written when the release is next, not before.** `/create-roadmap` writes
+   `docs/roadmaps/ROADMAP_<NN>_RELEASE_<X_Y>.md` from the issues listed below. Most of them exist:
+   reuse them, split any ticket bigger than M, and file only what is missing with `/create-issues`.
+   The lists below are the starting point, not a promise: re-plan each release with what the one
+   before it taught (usage, support, what was missed).
+3. **Baby steps.** A release has one theme a user can feel. A feature that is built but held back
+   is turned on by itself, behind `UNRELEASED_FEATURE_IDS`, with its docs restored in the same PR
+   ([PLAN_POST_LAUNCH_ENABLEMENT](PLAN_POST_LAUNCH_ENABLEMENT.md) § 0).
+4. **Every release ends with a gate,** as 1.0's does ([#8039](https://github.com/apiome/apiome/issues/8039)):
+   no open high-severity bug, the release's findings triaged, an end-to-end check on a clean deploy,
+   release notes, the tag.
+5. **Stay inside the boundary.** APIs only ([SCOPE_BOUNDARY](SCOPE_BOUNDARY.md)). A feature that
+   would store, move or govern data rather than describe an interface is not planned.
+
+**The rule behind the order:** first the code that exists has to be trustworthy (1.0) and operable
+(1.1). Then the headline promise, *improve your APIs and keep them that way* (1.2). Then the features
+that are already built and only held back, one at a time (1.3–1.5), because they cost the least to
+ship. Then new depth where Apiome is ahead (trust signals, clients and contracts, security posture,
+agents), and last what an enterprise buys as one package (2.0).
+
+## The releases
+
+| Done | Order | Release | Theme | Built from (open issues) | Why here |
+| --- | --- | --- | --- | --- | --- |
+| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the 34 high-severity findings, the release gate (42 tickets) | Nothing new until the code that shipped is trustworthy. |
+| ⬜ | 02 | **1.1** | Operate it | The medium findings 1.0's gate marks *fix soon*; the jobs admin console, JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911) (#7912–#7921) with named operator accounts [#8004](https://github.com/apiome/apiome/issues/8004); one REST client for the BFF [#7845](https://github.com/apiome/apiome/issues/7845); forced refresh on a new UI version [#7876](https://github.com/apiome/apiome/issues/7876) (~14 + triage) | 1.0 moves all background work to a worker and a scheduler; running that in production needs operators who can see, retry and cancel jobs, with a name on every action. The BFF client removes the class of bug the UI review kept finding. |
+| ⬜ | 03 | **1.2** | Quality over time | QOT-EPIC-1 [#7922](https://github.com/apiome/apiome/issues/7922) (#7923–#7931); the seven contract-testing demo videos #7163–#7169 (16) | The headline: score an API, see what got worse, gate it in CI, get told. It needs 1.0's import fixes (#7930 is gated on them) and 1.1's job system for scheduled re-checks. The videos are the launch's content. |
+| ⬜ | 04 | **1.3** | How it all connects | Enable Dependency graph [#6902](https://github.com/apiome/apiome/issues/6902), then Schema registry [#6904](https://github.com/apiome/apiome/issues/6904) (2 umbrellas, split into S/M tickets) | Built and held back: the cheapest features to ship. The enablement plan's order puts these two first; each is turned on by itself. |
+| ⬜ | 05 | **1.4** | Bring in what runs | Rename Connectors to API Sources [#7989](https://github.com/apiome/apiome/issues/7989); Enable API Sources [#6896](https://github.com/apiome/apiome/issues/6896), then Shadow APIs [#6900](https://github.com/apiome/apiome/issues/6900); the credential vault's core, CVT-EPIC-1 [#6130](https://github.com/apiome/apiome/issues/6130) and connectors on vault references [#6138](https://github.com/apiome/apiome/issues/6138) (~10) | API Sources hold gateway credentials, so the vault's core comes with them, not after. Shadow APIs are built from API Sources' inventories. |
+| ⬜ | 06 | **1.5** | Ship as products | Enable Products [#6898](https://github.com/apiome/apiome/issues/6898): products and plans only, declared, not enforced ([APX roadmap](ROADMAP_API_PRODUCTS_AND_APPLICATION_ACCESS.md) epic 1) | The last held-back feature. Applications, keys and gateway provisioning (APX-2…4) are not in it. |
+| ⬜ | 07 | **1.6** | Trust signals | QOT-EPIC-2 [#7932](https://github.com/apiome/apiome/issues/7932) (runtime drift, agent readiness, fixes as pull requests, the public trust page); Runtime Drift Governance [#5757](https://github.com/apiome/apiome/issues/5757), RDG-EPIC-1…4 (~25) | Quality over time measured the description; this measures the running API against it, and opens the fix. RDG's usage ingest is the base QOT-2.1 needs; merge the overlap when the roadmap is written. |
+| ⬜ | 08 | **1.7** | Clients and contracts | SDK Breadth & Migration [#5790](https://github.com/apiome/apiome/issues/5790), SDX-EPIC-1…5; Cross-Protocol Contracts [#5727](https://github.com/apiome/apiome/issues/5727), XPC-EPIC-1…5; SDK docs [#4500](https://github.com/apiome/apiome/issues/4500) (~40; take the first epic of each) | Contract testing and the hosted mock are done; this carries them to GraphQL, AsyncAPI and gRPC, and the SDKs to Java and C#. |
+| ⬜ | 09 | **1.8** | Security posture and governance | API Security Posture [#5917](https://github.com/apiome/apiome/issues/5917), ASP-EPIC-1…5; Governance Maturity [#5852](https://github.com/apiome/apiome/issues/5852), GVM-EPIC-1, 2, 5; cross-format governance GOV-EPIC-3 [#4426](https://github.com/apiome/apiome/issues/4426) (~45) | An OWASP API Top 10 score, SARIF in code scanning, secret and PII scanning, waivers with an owner: what a security team asks for before it adopts a tool. |
+| ⬜ | 10 | **1.9** | Agents | Agent Tool Quality [#5823](https://github.com/apiome/apiome/issues/5823), ATQ-EPIC-1…5; Agent Authorization's protocol and registry epics AAU-EPIC-4, 5 [#5713](https://github.com/apiome/apiome/issues/5713), [#5721](https://github.com/apiome/apiome/issues/5721); AGX-EPIC-3 [#4506](https://github.com/apiome/apiome/issues/4506) (~30) | The MCP surface exists; this makes the tools an API exposes good for agents, and current with the protocol. Agent readiness (QOT-2.2) is its score. |
+| ⬜ | 11 | **2.0** | Enterprise | Enterprise Identity [#5660](https://github.com/apiome/apiome/issues/5660), EID-EPIC-1…5 (SSO, SCIM, audit streaming, policy, reader SSO); Agent Authorization AAU-EPIC-1…3; Portal Consumer Experience [#5887](https://github.com/apiome/apiome/issues/5887), PCX-EPIC-1…5; Browse search, BDX-EPIC-1…5; API access, APX-EPIC-2…5; the vault's external backends and lifecycle, CVT-EPIC-3…5; the admin console, HIVE-EPIC-9 [#5272](https://github.com/apiome/apiome/issues/5272) (~140, built as several roadmaps, one OOE each) | What an enterprise buys together: its own sign-in and provisioning, private portals for its consumers, applications and keys, its own secret store, an audit trail it can stream. Each piece needs the one before it (PCX-5 needs EID-5; AAU-2 needs EID-1), so 2.0 is released once they are all done. |
+
+## Structural work, when it is felt
+
+These are not features. Each is pulled into a release when the pain it removes is felt, and no later
+than the release named:
+
+- **One tenant-keyed client data layer** [#7870](https://github.com/apiome/apiome/issues/7870) (about
+  three weeks; split by feature area). By 2.0, before the enterprise screens are built on the old one.
+- **Extract `apiome-jobs`** [#7908](https://github.com/apiome/apiome/issues/7908): only after the job
+  system has run in production for a release. Not before 1.2.
+- **Go for the concurrency-bound planes, a spike** [#7578](https://github.com/apiome/apiome/issues/7578):
+  only if 1.0's event-loop fixes leave a plane that still can't keep up.
+
+## Not in a release yet
+
+Decide these before 2.0 is planned:
+
+- **Contract Agreements** ([CAG roadmap](ROADMAP_CONTRACT_AGREEMENTS.md), [#6966](https://github.com/apiome/apiome/issues/6966),
+  ~36 open). Turned off in 1.0, kept behind `FEATURE_AGREEMENTS`. Finish them and turn them on, or
+  retire them. Billing (CAG-3, CAG-8) is the largest part and the furthest from describing APIs.
+- **The pre-2026 epics:** 93 `[Epic]` issues (#881–#1491, #3174–#3496) with about 355 open children,
+  from the early plans (course platforms, student gamification, payments, localization, IDE
+  extensions and more). Many are superseded by the roadmaps above, and some sit outside the scope
+  boundary. One triage pass: close what is superseded or out of scope, and fold the rest into a
+  release's roadmap when it is written.
+- **Housekeeping:** 47 epics are still open with no open children (such as #6097, #3439, #2745).
+  Close them.
