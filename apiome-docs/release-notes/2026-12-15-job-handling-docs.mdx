@@ -1,0 +1,19 @@
+---
+slug: job-handling-deployment-docs
+title: "Deploy the API, worker and scheduler: new admin pages for job handling"
+description: "A deployment page, RC10 upgrade notes and the Add a job kind page for the new job roles."
+authors: [apiome]
+---
+
+Apiome now runs as three roles — API, worker and scheduler — and the admin guide says how to deploy
+them. See [Deploy the API, worker and scheduler](/admin/deploy-the-job-roles) and the
+[upgrade notes](/admin/upgrade-to-rc10-jobs).
+
+{/* truncate */}
+
+- **Deployment.** Which role does what, how many to run, the connection budget of each role and
+  how to check them.
+- **Upgrade notes.** Add the worker and scheduler, raise `max_connections`, and expect `202` from
+  job-creating requests; `Prefer: wait=N` and `apiome jobs show --wait` are described.
+- **Contributors.** [Add a job kind](/admin/add-a-job-kind) says how to define one, and that
+  background work is never added to the API process.
