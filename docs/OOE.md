@@ -1,6 +1,6 @@
 # MVP Launch — Order of Execution
 
-_Drafted 2026-12-06; progress updated 2026-12-11; section 2a added 2026-12-13; restructured for 1.0 on 2026-12-16 (sections 5 and 6). A checklist, top to bottom. Status lives in the projects: [Apiome: MVP Launch](https://github.com/orgs/apiome/projects/132) and [Apiome: MVP Launch Hardening](https://github.com/orgs/apiome/projects/134). This release was planned as RC10 ([`RC10_PLAN.md`](RC10_PLAN.md)); Contract Agreements were removed from it on 2026-12-06. Work scheduled straight after launch — runtime drift, agent readiness for APIs, fixes as pull requests and the public trust page — is in [Apiome: Immediately After MVP Launch](https://github.com/orgs/apiome/projects/135)._
+_Drafted 2026-12-06; progress updated 2026-12-11; section 2a added 2026-12-13; restructured for 1.0 on 2026-12-16 (sections 2b, 5 and 6). A checklist, top to bottom. Status lives in the projects: [Apiome: MVP Launch](https://github.com/orgs/apiome/projects/132) and [Apiome: MVP Launch Hardening](https://github.com/orgs/apiome/projects/134). This release was planned as RC10 ([`RC10_PLAN.md`](RC10_PLAN.md)); Contract Agreements were removed from it on 2026-12-06. Work scheduled straight after launch — runtime drift, agent readiness for APIs, fixes as pull requests and the public trust page — is in [Apiome: Immediately After MVP Launch](https://github.com/orgs/apiome/projects/135)._
 
 > Every company runs on APIs. Apiome is the map. Your APIs reflect your company's image — Apiome helps you improve them and keep them that way.
 
@@ -13,6 +13,7 @@ Rules: work in order; tick the box when the ticket is closed; if a ticket is def
 | 1. Fix now | 0 | — | — | — | — | — | done |
 | 2. Safety net and clean-up | 0 | — | — | — | — | — | done |
 | 2a. Scope boundary and format maturity | 0 | — | — | — | — | — | done |
+| 2b. Contract Agreements off for the MVP | 3 | 0 | 1 | 2 | 0 | 0 | ~6 — next |
 | 3. Job handling | 3 | 0 | 2 | 1 | 0 | 0 | ~4 |
 | 5. Release 1.0 | 44 | 0 | 1 | 1 | 0 | 0 | 34 high-severity fixes (not yet sized; ~34 at a day each), the triage of 272 medium/low tickets, and the gate |
 | 6. After 1.0 | 32 | — | — | — | — | — | moved out of the release on 2026-12-16 |
@@ -95,37 +96,47 @@ Keep Apiome to its boundary — APIs only: import and export of API descriptions
 | 56 | ✅ [#8021](https://github.com/apiome/apiome/issues/8021) | — | ? | Rename the user-facing "Catalog" to "API Library" (UI, docs, README, CLI help, MCP descriptions); internal identifiers after 1.0; Key: SCP-2; Effort: L; Notes: Name confirmed 2026-12-13. After SCP-3 and SCP-4, so removed pages are not renamed. |
 | 57 | ✅ [#8022](https://github.com/apiome/apiome/issues/8022) | — | ? | Scope wording audit, "API quality" everywhere, and a wordlist check in CI; Key: SCP-5; Effort: S; Notes: Last: it guards everything above. |
 
+## 2b. Contract Agreements off for the MVP
+
+_Added 2026-12-16, at the owner's request, as the next steps: Contract Agreements are not finished, and it is fine to ship the MVP with them turned off. The code stays, tested, behind one switch (`FEATURE_AGREEMENTS`, off); no data is removed. Epic: [#8013](https://github.com/apiome/apiome/issues/8013)._
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 58 | ⬜ [#8041](https://github.com/apiome/apiome/issues/8041) | — | ? | Turn Contract Agreements off: one server switch; the ten agreement routers unmounted (404), the lifecycle sweep and agreement jobs stopped, pact and can-i-deploy work without them; Key: SCP-6; Effort: M; Notes: First. |
+| 59 | ⬜ [#8042](https://github.com/apiome/apiome/issues/8042) | — | ? | Hide Contract Agreements in the UI behind `FEATURE_AGREEMENTS`: pages and proxies 404, no links, roles, scopes or help entries; Key: SCP-7; Effort: M; Notes: After #8041. |
+| 60 | ⬜ [#8043](https://github.com/apiome/apiome/issues/8043) | — | ? | Docs: Contract Agreements are not in this release; REST reference, README, release notes, `SCOPE_BOUNDARY.md`; the CAG issues deferred; Key: SCP-8; Effort: S; Notes: After #8041 and #8042. |
+
 ## 3. Job handling
 
 Move background work out of apiome-rest before building more features on it. From here on, no new sweeps or background tasks in the REST process.
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 58 | ✅ [#7899](https://github.com/apiome/apiome/issues/7899) | — | ? | Job contract and decision record: one way to queue, claim, retry and report background work; Key: JOB-1.1; Effort: M |
-| 59 | ✅ [#7900](https://github.com/apiome/apiome/issues/7900) | — | ? | Database: the shared job table, wake-up notification, indexes and plan-check entries; Key: JOB-1.2; Effort: M |
-| 60 | ✅ [#7901](https://github.com/apiome/apiome/issues/7901) | — | ? | Run apiome-rest as three commands from one image: `api`, `worker`, `scheduler`; Key: JOB-1.3; Effort: M |
-| 61 | ✅ [#7902](https://github.com/apiome/apiome/issues/7902) | — | ? | Scheduler: move the 19 in-process sweeps out of the API process; Key: JOB-1.4; Effort: L |
-| 62 | ✅ [#7903](https://github.com/apiome/apiome/issues/7903) | — | ? | Worker: the job runner (claim, heartbeat, time limit, retry, fairness, shutdown); Key: JOB-1.5; Effort: L |
-| 63 | ✅ [#7904](https://github.com/apiome/apiome/issues/7904) | — | ? | Move on-demand engine work out of the request: import, conversion, lint, export, SDK…; Key: JOB-1.6; Effort: L; Notes: Closed after spec import (family 1 of 8, PR #7993); the other families are #7996–#8003 below. |
-| 64 | ✅ [#7905](https://github.com/apiome/apiome/issues/7905) | — | ? | API contract for jobs: submit, wait briefly, then poll — one job resource for REST, CLI and UI; Key: JOB-1.7; Effort: M; Notes: Imports follow it; each family adopts `app.job_api` as it moves. UI screens other than the catalog import move to the shared poller with #7850 (open). |
-| 65 | ✅ [#7906](https://github.com/apiome/apiome/issues/7906) | — | ? | Stuck work and retention under the new contract: fold the existing queue bugs into the job…; Key: JOB-1.8; Effort: M; Notes: Closed after webhook delivery (#7537, #7544; PR #7995); the remaining queues are the rows below #8003. |
-| 66 | ✅ [#7996](https://github.com/apiome/apiome/issues/7996) | — | ? | Move the synchronous catalog imports into the worker; Key: JOB-1.13; Effort: S; Notes: Split from #7904; the rest of family 1. |
-| 67 | ✅ [#7997](https://github.com/apiome/apiome/issues/7997) | — | ? | Move export and artifact generation into the worker; Key: JOB-1.14; Effort: M; Notes: Closes #7547. Export jobs run as `export.run`; the synchronous `/export/document` emit still answers in the request. |
-| 68 | ✅ [#7998](https://github.com/apiome/apiome/issues/7998) | — | ? | Move lint and style-guide evaluation into the worker; Key: JOB-1.15; Effort: M; Notes: Job kind `lint.revision`; lint fix, publish pre-check, conversion and check-suite lint move with their families. |
-| 69 | ✅ [#7999](https://github.com/apiome/apiome/issues/7999) | — | ? | Move conversion and round-trip into the worker; Key: JOB-1.16; Effort: M |
-| 70 | ✅ [#8000](https://github.com/apiome/apiome/issues/8000) | — | ? | Move SDK regeneration and publish into the worker; Key: JOB-1.17; Effort: M; Notes: `sdk.publish` job kind; regeneration is the scheduled `sweep.sdk_regen`. SDK git delivery still builds in the request (pending move). |
-| 71 | ✅ [#8001](https://github.com/apiome/apiome/issues/8001) | — | ? | Move contract, schema-suite and verification runs into the worker; Key: JOB-1.18; Effort: M; Notes: Closes #7573. Contract runs (`contract.run`) and pact commit statuses (`pact.commit_status`) done; schema-suite and hosted verification runs remain. |
-| 72 | ✅ [#8002](https://github.com/apiome/apiome/issues/8002) | — | ? | Move MCP discovery, probes and health checks into the worker; Key: JOB-1.19; Effort: M |
-| 73 | ✅ [#8003](https://github.com/apiome/apiome/issues/8003) | — | ? | Move notification and e-mail sends and the remaining `BackgroundTasks` into the worker; Key: JOB-1.20; Effort: M; Notes: Carries #7904's last two acceptance criteria. |
-| 74 | ✅ [#7538](https://github.com/apiome/apiome/issues/7538) | — | ? | A crashed repository file scan leaves its job `running` forever and silently blocks…; Key: RCH-15; Effort: S; Notes: Rest of #7906: one queue per PR. |
-| 75 | ✅ [#7539](https://github.com/apiome/apiome/issues/7539) | — | ? | An MCP discovery job left `queued` / `running` blocks its endpoint from ever being…; Key: RCH-16; Effort: S; Notes: High severity. Can land with #8002. |
-| 76 | ⬜ [#7545](https://github.com/apiome/apiome/issues/7545) | — | ? | Auto-export queue: one tenant at its export-slot cap starves every other tenant; Key: RCH-22; Effort: S |
-| 77 | ✅ [#7572](https://github.com/apiome/apiome/issues/7572) | — | ? | Contracts draft-change sweep joins every automatic contract to every unpublished version…; Key: RCH-49; Effort: S |
-| 78 | ✅ [#7787](https://github.com/apiome/apiome/issues/7787) | — | ? | Retention exists on paper: nine purge functions are never scheduled, several delete…; Key: RDB-18; Effort: S |
-| 79 | ⬜ [#7792](https://github.com/apiome/apiome/issues/7792) | — | ? | The usage sweep (V290) missed the treatment its agent twin got in V429; small…; Key: RDB-23; Effort: S |
-| 80 | ✅ [#7907](https://github.com/apiome/apiome/issues/7907) | — | ? | See and operate the queue: metrics, an admin view, alerts and a runbook; Key: JOB-1.9; Effort: M; Notes: Metrics and alerts only; the admin pages are below. |
-| 81 | ⬜ [#7909](https://github.com/apiome/apiome/issues/7909) | — | ? | Tests for job handling against a real database: crash, retry, idempotency, fairness, deploy skew; Key: JOB-1.11; Effort: M |
-| 82 | ✅ [#7910](https://github.com/apiome/apiome/issues/7910) | — | ? | Documentation and upgrade notes for job handling; Key: JOB-1.12; Effort: S |
+| 61 | ✅ [#7899](https://github.com/apiome/apiome/issues/7899) | — | ? | Job contract and decision record: one way to queue, claim, retry and report background work; Key: JOB-1.1; Effort: M |
+| 62 | ✅ [#7900](https://github.com/apiome/apiome/issues/7900) | — | ? | Database: the shared job table, wake-up notification, indexes and plan-check entries; Key: JOB-1.2; Effort: M |
+| 63 | ✅ [#7901](https://github.com/apiome/apiome/issues/7901) | — | ? | Run apiome-rest as three commands from one image: `api`, `worker`, `scheduler`; Key: JOB-1.3; Effort: M |
+| 64 | ✅ [#7902](https://github.com/apiome/apiome/issues/7902) | — | ? | Scheduler: move the 19 in-process sweeps out of the API process; Key: JOB-1.4; Effort: L |
+| 65 | ✅ [#7903](https://github.com/apiome/apiome/issues/7903) | — | ? | Worker: the job runner (claim, heartbeat, time limit, retry, fairness, shutdown); Key: JOB-1.5; Effort: L |
+| 66 | ✅ [#7904](https://github.com/apiome/apiome/issues/7904) | — | ? | Move on-demand engine work out of the request: import, conversion, lint, export, SDK…; Key: JOB-1.6; Effort: L; Notes: Closed after spec import (family 1 of 8, PR #7993); the other families are #7996–#8003 below. |
+| 67 | ✅ [#7905](https://github.com/apiome/apiome/issues/7905) | — | ? | API contract for jobs: submit, wait briefly, then poll — one job resource for REST, CLI and UI; Key: JOB-1.7; Effort: M; Notes: Imports follow it; each family adopts `app.job_api` as it moves. UI screens other than the catalog import move to the shared poller with #7850 (open). |
+| 68 | ✅ [#7906](https://github.com/apiome/apiome/issues/7906) | — | ? | Stuck work and retention under the new contract: fold the existing queue bugs into the job…; Key: JOB-1.8; Effort: M; Notes: Closed after webhook delivery (#7537, #7544; PR #7995); the remaining queues are the rows below #8003. |
+| 69 | ✅ [#7996](https://github.com/apiome/apiome/issues/7996) | — | ? | Move the synchronous catalog imports into the worker; Key: JOB-1.13; Effort: S; Notes: Split from #7904; the rest of family 1. |
+| 70 | ✅ [#7997](https://github.com/apiome/apiome/issues/7997) | — | ? | Move export and artifact generation into the worker; Key: JOB-1.14; Effort: M; Notes: Closes #7547. Export jobs run as `export.run`; the synchronous `/export/document` emit still answers in the request. |
+| 71 | ✅ [#7998](https://github.com/apiome/apiome/issues/7998) | — | ? | Move lint and style-guide evaluation into the worker; Key: JOB-1.15; Effort: M; Notes: Job kind `lint.revision`; lint fix, publish pre-check, conversion and check-suite lint move with their families. |
+| 72 | ✅ [#7999](https://github.com/apiome/apiome/issues/7999) | — | ? | Move conversion and round-trip into the worker; Key: JOB-1.16; Effort: M |
+| 73 | ✅ [#8000](https://github.com/apiome/apiome/issues/8000) | — | ? | Move SDK regeneration and publish into the worker; Key: JOB-1.17; Effort: M; Notes: `sdk.publish` job kind; regeneration is the scheduled `sweep.sdk_regen`. SDK git delivery still builds in the request (pending move). |
+| 74 | ✅ [#8001](https://github.com/apiome/apiome/issues/8001) | — | ? | Move contract, schema-suite and verification runs into the worker; Key: JOB-1.18; Effort: M; Notes: Closes #7573. Contract runs (`contract.run`) and pact commit statuses (`pact.commit_status`) done; schema-suite and hosted verification runs remain. |
+| 75 | ✅ [#8002](https://github.com/apiome/apiome/issues/8002) | — | ? | Move MCP discovery, probes and health checks into the worker; Key: JOB-1.19; Effort: M |
+| 76 | ✅ [#8003](https://github.com/apiome/apiome/issues/8003) | — | ? | Move notification and e-mail sends and the remaining `BackgroundTasks` into the worker; Key: JOB-1.20; Effort: M; Notes: Carries #7904's last two acceptance criteria. |
+| 77 | ✅ [#7538](https://github.com/apiome/apiome/issues/7538) | — | ? | A crashed repository file scan leaves its job `running` forever and silently blocks…; Key: RCH-15; Effort: S; Notes: Rest of #7906: one queue per PR. |
+| 78 | ✅ [#7539](https://github.com/apiome/apiome/issues/7539) | — | ? | An MCP discovery job left `queued` / `running` blocks its endpoint from ever being…; Key: RCH-16; Effort: S; Notes: High severity. Can land with #8002. |
+| 79 | ⬜ [#7545](https://github.com/apiome/apiome/issues/7545) | — | ? | Auto-export queue: one tenant at its export-slot cap starves every other tenant; Key: RCH-22; Effort: S |
+| 80 | ✅ [#7572](https://github.com/apiome/apiome/issues/7572) | — | ? | Contracts draft-change sweep joins every automatic contract to every unpublished version…; Key: RCH-49; Effort: S |
+| 81 | ✅ [#7787](https://github.com/apiome/apiome/issues/7787) | — | ? | Retention exists on paper: nine purge functions are never scheduled, several delete…; Key: RDB-18; Effort: S |
+| 82 | ⬜ [#7792](https://github.com/apiome/apiome/issues/7792) | — | ? | The usage sweep (V290) missed the treatment its agent twin got in V429; small…; Key: RDB-23; Effort: S |
+| 83 | ✅ [#7907](https://github.com/apiome/apiome/issues/7907) | — | ? | See and operate the queue: metrics, an admin view, alerts and a runbook; Key: JOB-1.9; Effort: M; Notes: Metrics and alerts only; the admin pages are below. |
+| 84 | ⬜ [#7909](https://github.com/apiome/apiome/issues/7909) | — | ? | Tests for job handling against a real database: crash, retry, idempotency, fairness, deploy skew; Key: JOB-1.11; Effort: M |
+| 85 | ✅ [#7910](https://github.com/apiome/apiome/issues/7910) | — | ? | Documentation and upgrade notes for job handling; Key: JOB-1.12; Effort: S |
 
 ## 5. Release 1.0: high-severity hardening and the gate
 
@@ -133,50 +144,50 @@ _Restructured 2026-12-16: 1.0 hardens what exists. Every high-severity ticket fr
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 83 | ⬜ [#7676](https://github.com/apiome/apiome/issues/7676) | — | ? | All 31 workflows use self-hosted runners in a public repository; 18 run pull-request code on…; Key: RCC-11; Effort: —; Notes: Security: blocks release. |
-| 84 | ⬜ [#7584](https://github.com/apiome/apiome/issues/7584) | — | ? | Try It credentials are stored per scheme name, so one publisher's token is sent to another…; Key: RCB-5; Effort: —; Notes: Security: a token sent to another publisher. |
-| 85 | ⬜ [#7775](https://github.com/apiome/apiome/issues/7775) | — | ? | `users create` and `users set-password` write a column that sign-in no longer reads; Key: RDB-6; Effort: —; Notes: Sign-in. |
-| 86 | ⬜ [#7781](https://github.com/apiome/apiome/issues/7781) | — | ? | Write-once triggers reject the database's own foreign-key actions: deleting a user, project or…; Key: RDB-12; Effort: —; Notes: Deleting a user or project. |
-| 87 | ⬜ [#7536](https://github.com/apiome/apiome/issues/7536) | — | ? | `publish_version` commits the publish before class schemas, notifications and the audit row…; Key: RCH-13; Effort: —; Notes: Publish integrity. |
-| 88 | ⬜ [#7859](https://github.com/apiome/apiome/issues/7859) | — | ? | Versions page: "Append to changelog" saves with another revision's form state; late responses…; Key: RCU-55; Effort: —; Notes: Data written to the wrong revision. |
-| 89 | ⬜ [#7864](https://github.com/apiome/apiome/issues/7864) | — | ? | Switching workspace leaves screens on the previous tenant's rows and permissions; a refused…; Key: RCU-60; Effort: —; Notes: Cross-tenant display. |
-| 90 | ⬜ [#7874](https://github.com/apiome/apiome/issues/7874) | — | ? | Editors that overwrite stored data: the primitive editor rewrites the schema from a lossy…; Key: RCU-70; Effort: —; Notes: Data overwritten by editors. |
-| 91 | ⬜ [#7738](https://github.com/apiome/apiome/issues/7738) | — | ? | One unstorable consumer-capture call fails the whole flush for every tenant; Key: RMK-14; Effort: — |
-| 92 | ⬜ [#7872](https://github.com/apiome/apiome/issues/7872) | — | ? | OpenAPI import drops `$ref` parameters, responses and request bodies, and collapses all…; Key: RCU-68; Effort: —; Notes: Import data loss; gates #7930. |
-| 93 | ⬜ [#7836](https://github.com/apiome/apiome/issues/7836) | — | ? | Schemas whose class name differs from the schema key lose their path links on import; Key: RCU-32; Effort: —; Notes: Import; gates #7930. |
-| 94 | ⬜ [#7873](https://github.com/apiome/apiome/issues/7873) | — | ? | Format converters lose or invent content on ordinary input: Swagger 2, Protobuf, GraphQL,…; Key: RCU-69; Effort: —; Notes: Import and conversion; gates #7930. |
-| 95 | ⬜ [#7860](https://github.com/apiome/apiome/issues/7860) | — | ? | Two reference walks are factorial in the size of a reference cycle: large real specs hang the…; Key: RCU-56; Effort: —; Notes: Import hangs; gates #7930. |
-| 96 | ⬜ [#7858](https://github.com/apiome/apiome/issues/7858) | — | ? | The import wizard can analyse and import a different document than the one on screen, start…; Key: RCU-54; Effort: —; Notes: Import wizard; gates #7930. |
-| 97 | ⬜ [#7680](https://github.com/apiome/apiome/issues/7680) | — | ? | A tenant given as a UUID breaks every tenant-scoped command (`limit=200` against a server…; Key: RCC-15; Effort: — |
-| 98 | ⬜ [#7681](https://github.com/apiome/apiome/issues/7681) | — | ? | Export job download never checks the HTTP status: an error body is written as the artifact,…; Key: RCC-16; Effort: — |
-| 99 | ⬜ [#7682](https://github.com/apiome/apiome/issues/7682) | — | ? | `apiome operations show` calls REST routes that do not exist, and ignores which operation was…; Key: RCC-17; Effort: — |
-| 100 | ⬜ [#7683](https://github.com/apiome/apiome/issues/7683) | — | ? | `projects export` silently truncates the "whole project" backup, and many list reads ignore…; Key: RCC-18; Effort: — |
-| 101 | ⬜ [#7684](https://github.com/apiome/apiome/issues/7684) | — | ? | `import auto -` (stdin) can never import an OpenAPI document; URL sources are fetched twice; Key: RCC-19; Effort: — |
-| 102 | ⬜ [#7685](https://github.com/apiome/apiome/issues/7685) | — | ? | The CLI's OpenAPI normalisers rewrite every mapping in the document — examples, defaults and…; Key: RCC-20; Effort: — |
-| 103 | ⬜ [#7540](https://github.com/apiome/apiome/issues/7540) | — | ? | Saved MCP catalog searches: every create, and every update of `filters`, returns 500; Key: RCH-17; Effort: — |
-| 104 | ⬜ [#7535](https://github.com/apiome/apiome/issues/7535) | — | ? | Format-detection regexes are quadratic on blank-line runs — one detect call can freeze the…; Key: RCH-12; Effort: —; Notes: Availability. |
-| 105 | ⬜ [#7563](https://github.com/apiome/apiome/issues/7563) | — | ? | Lint report GET runs document rebuild, linting and DB writes on the event loop; Key: RCH-40; Effort: — |
-| 106 | ⬜ [#7564](https://github.com/apiome/apiome/issues/7564) | — | ? | xRegistry, `agents.json` and `llms.txt` read every published version of the tenant — with…; Key: RCH-41; Effort: — |
-| 107 | ⬜ [#7565](https://github.com/apiome/apiome/issues/7565) | — | ? | Mock data plane blocks the event loop, re-hashes the whole spec and opens a new HTTP client on…; Key: RCH-42; Effort: — |
-| 108 | ⬜ [#7746](https://github.com/apiome/apiome/issues/7746) | — | ? | Every validation call deep-copies the whole OpenAPI document and rebuilds its validator; Key: RMK-22; Effort: — |
-| 109 | ⬜ [#7747](https://github.com/apiome/apiome/issues/7747) | — | ? | Sandbox and preview verify and compile the whole bundle on every request; Key: RMK-23; Effort: — |
-| 110 | ⬜ [#7755](https://github.com/apiome/apiome/issues/7755) | — | ? | The gRPC mock is unreachable on a cold cache and goes dark again every spec-cache TTL; Key: RMK-31; Effort: — |
-| 111 | ⬜ [#7756](https://github.com/apiome/apiome/issues/7756) | — | ? | GraphQL mock: small anonymous queries block the event loop — aliased introspection bypasses…; Key: RMK-32; Effort: — |
-| 112 | ⬜ [#7854](https://github.com/apiome/apiome/issues/7854) | — | ? | MCP Insight fires 12 + N requests on open (N = snapshots, up to 200), all eagerly; Key: RCU-50; Effort: — |
-| 113 | ⬜ [#7610](https://github.com/apiome/apiome/issues/7610) | — | ? | SpecViewer serialises the whole spec on every render, and statically imports `yaml`; Key: RCB-31; Effort: — |
-| 114 | ⬜ [#7593](https://github.com/apiome/apiome/issues/7593) | — | ? | Hydration mismatches: locale-dependent dates and numbers, `Date.now()` relative times,…; Key: RCB-14; Effort: — |
-| 115 | ⬜ [#7592](https://github.com/apiome/apiome/issues/7592) | — | ? | Search palette, Try It relay, sample generation, the navbar logo and badge links ignore…; Key: RCB-13; Effort: — |
-| 116 | ⬜ [#7620](https://github.com/apiome/apiome/issues/7620) | — | ? | The Browse image is built without a lockfile; the committed `package-lock.json` is stale; the…; Key: RCB-41; Effort: — |
-| 117 | ⬜ [#7819](https://github.com/apiome/apiome/issues/7819) | — | ? | The app sends no security headers: no content security policy, no frame protection, no HSTS; Key: RCU-15; Effort: S; Notes: Security headers; start in report-only mode. |
-| 118 | ⬜ [#7523](https://github.com/apiome/apiome/issues/7523) | — | ? | MVP Launch hardening — apiome-rest code review findings; Key: RCH-EPIC; Effort: triage (~34); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 34 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 119 | ⬜ [#7579](https://github.com/apiome/apiome/issues/7579) | — | ? | MVP Launch hardening — apiome-browse code review findings; Key: RCB-EPIC; Effort: triage (~42); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 42 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 120 | ⬜ [#7631](https://github.com/apiome/apiome/issues/7631) | — | ? | MVP Launch hardening — apiome-mcp code review findings; Key: RCM-EPIC; Effort: triage (~26); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 26 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 121 | ⬜ [#7665](https://github.com/apiome/apiome/issues/7665) | — | ? | MVP Launch hardening — apiome-cli code review findings; Key: RCC-EPIC; Effort: triage (~47); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 47 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 122 | ⬜ [#7724](https://github.com/apiome/apiome/issues/7724) | — | ? | MVP Launch hardening — apiome-mock code review findings; Key: RMK-EPIC; Effort: triage (~33); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 33 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 123 | ⬜ [#7769](https://github.com/apiome/apiome/issues/7769) | — | ? | MVP Launch hardening — apiome-db code and design review findings; Key: RDB-EPIC; Effort: triage (~24); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 24 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 124 | ⬜ [#7804](https://github.com/apiome/apiome/issues/7804) | — | ? | MVP Launch hardening — apiome-ui code and design review findings; Key: RCU-EPIC; Effort: triage (~53); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 53 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 125 | ⬜ [#7877](https://github.com/apiome/apiome/issues/7877) | — | ? | MVP Launch hardening — dead code that can be removed, all packages; Key: RDC-EPIC; Effort: triage (~13); Notes: It has no high-severity tickets. Triage, under #8039, the 13 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
-| 126 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | — | ? | Release gate for 1.0: triage the hardening epics, check the release end to end, cut it; Key: REL-1; Effort: M; Notes: Last. |
+| 86 | ⬜ [#7676](https://github.com/apiome/apiome/issues/7676) | — | ? | All 31 workflows use self-hosted runners in a public repository; 18 run pull-request code on…; Key: RCC-11; Effort: —; Notes: Security: blocks release. |
+| 87 | ⬜ [#7584](https://github.com/apiome/apiome/issues/7584) | — | ? | Try It credentials are stored per scheme name, so one publisher's token is sent to another…; Key: RCB-5; Effort: —; Notes: Security: a token sent to another publisher. |
+| 88 | ⬜ [#7775](https://github.com/apiome/apiome/issues/7775) | — | ? | `users create` and `users set-password` write a column that sign-in no longer reads; Key: RDB-6; Effort: —; Notes: Sign-in. |
+| 89 | ⬜ [#7781](https://github.com/apiome/apiome/issues/7781) | — | ? | Write-once triggers reject the database's own foreign-key actions: deleting a user, project or…; Key: RDB-12; Effort: —; Notes: Deleting a user or project. |
+| 90 | ⬜ [#7536](https://github.com/apiome/apiome/issues/7536) | — | ? | `publish_version` commits the publish before class schemas, notifications and the audit row…; Key: RCH-13; Effort: —; Notes: Publish integrity. |
+| 91 | ⬜ [#7859](https://github.com/apiome/apiome/issues/7859) | — | ? | Versions page: "Append to changelog" saves with another revision's form state; late responses…; Key: RCU-55; Effort: —; Notes: Data written to the wrong revision. |
+| 92 | ⬜ [#7864](https://github.com/apiome/apiome/issues/7864) | — | ? | Switching workspace leaves screens on the previous tenant's rows and permissions; a refused…; Key: RCU-60; Effort: —; Notes: Cross-tenant display. |
+| 93 | ⬜ [#7874](https://github.com/apiome/apiome/issues/7874) | — | ? | Editors that overwrite stored data: the primitive editor rewrites the schema from a lossy…; Key: RCU-70; Effort: —; Notes: Data overwritten by editors. |
+| 94 | ⬜ [#7738](https://github.com/apiome/apiome/issues/7738) | — | ? | One unstorable consumer-capture call fails the whole flush for every tenant; Key: RMK-14; Effort: — |
+| 95 | ⬜ [#7872](https://github.com/apiome/apiome/issues/7872) | — | ? | OpenAPI import drops `$ref` parameters, responses and request bodies, and collapses all…; Key: RCU-68; Effort: —; Notes: Import data loss; gates #7930. |
+| 96 | ⬜ [#7836](https://github.com/apiome/apiome/issues/7836) | — | ? | Schemas whose class name differs from the schema key lose their path links on import; Key: RCU-32; Effort: —; Notes: Import; gates #7930. |
+| 97 | ⬜ [#7873](https://github.com/apiome/apiome/issues/7873) | — | ? | Format converters lose or invent content on ordinary input: Swagger 2, Protobuf, GraphQL,…; Key: RCU-69; Effort: —; Notes: Import and conversion; gates #7930. |
+| 98 | ⬜ [#7860](https://github.com/apiome/apiome/issues/7860) | — | ? | Two reference walks are factorial in the size of a reference cycle: large real specs hang the…; Key: RCU-56; Effort: —; Notes: Import hangs; gates #7930. |
+| 99 | ⬜ [#7858](https://github.com/apiome/apiome/issues/7858) | — | ? | The import wizard can analyse and import a different document than the one on screen, start…; Key: RCU-54; Effort: —; Notes: Import wizard; gates #7930. |
+| 100 | ⬜ [#7680](https://github.com/apiome/apiome/issues/7680) | — | ? | A tenant given as a UUID breaks every tenant-scoped command (`limit=200` against a server…; Key: RCC-15; Effort: — |
+| 101 | ⬜ [#7681](https://github.com/apiome/apiome/issues/7681) | — | ? | Export job download never checks the HTTP status: an error body is written as the artifact,…; Key: RCC-16; Effort: — |
+| 102 | ⬜ [#7682](https://github.com/apiome/apiome/issues/7682) | — | ? | `apiome operations show` calls REST routes that do not exist, and ignores which operation was…; Key: RCC-17; Effort: — |
+| 103 | ⬜ [#7683](https://github.com/apiome/apiome/issues/7683) | — | ? | `projects export` silently truncates the "whole project" backup, and many list reads ignore…; Key: RCC-18; Effort: — |
+| 104 | ⬜ [#7684](https://github.com/apiome/apiome/issues/7684) | — | ? | `import auto -` (stdin) can never import an OpenAPI document; URL sources are fetched twice; Key: RCC-19; Effort: — |
+| 105 | ⬜ [#7685](https://github.com/apiome/apiome/issues/7685) | — | ? | The CLI's OpenAPI normalisers rewrite every mapping in the document — examples, defaults and…; Key: RCC-20; Effort: — |
+| 106 | ⬜ [#7540](https://github.com/apiome/apiome/issues/7540) | — | ? | Saved MCP catalog searches: every create, and every update of `filters`, returns 500; Key: RCH-17; Effort: — |
+| 107 | ⬜ [#7535](https://github.com/apiome/apiome/issues/7535) | — | ? | Format-detection regexes are quadratic on blank-line runs — one detect call can freeze the…; Key: RCH-12; Effort: —; Notes: Availability. |
+| 108 | ⬜ [#7563](https://github.com/apiome/apiome/issues/7563) | — | ? | Lint report GET runs document rebuild, linting and DB writes on the event loop; Key: RCH-40; Effort: — |
+| 109 | ⬜ [#7564](https://github.com/apiome/apiome/issues/7564) | — | ? | xRegistry, `agents.json` and `llms.txt` read every published version of the tenant — with…; Key: RCH-41; Effort: — |
+| 110 | ⬜ [#7565](https://github.com/apiome/apiome/issues/7565) | — | ? | Mock data plane blocks the event loop, re-hashes the whole spec and opens a new HTTP client on…; Key: RCH-42; Effort: — |
+| 111 | ⬜ [#7746](https://github.com/apiome/apiome/issues/7746) | — | ? | Every validation call deep-copies the whole OpenAPI document and rebuilds its validator; Key: RMK-22; Effort: — |
+| 112 | ⬜ [#7747](https://github.com/apiome/apiome/issues/7747) | — | ? | Sandbox and preview verify and compile the whole bundle on every request; Key: RMK-23; Effort: — |
+| 113 | ⬜ [#7755](https://github.com/apiome/apiome/issues/7755) | — | ? | The gRPC mock is unreachable on a cold cache and goes dark again every spec-cache TTL; Key: RMK-31; Effort: — |
+| 114 | ⬜ [#7756](https://github.com/apiome/apiome/issues/7756) | — | ? | GraphQL mock: small anonymous queries block the event loop — aliased introspection bypasses…; Key: RMK-32; Effort: — |
+| 115 | ⬜ [#7854](https://github.com/apiome/apiome/issues/7854) | — | ? | MCP Insight fires 12 + N requests on open (N = snapshots, up to 200), all eagerly; Key: RCU-50; Effort: — |
+| 116 | ⬜ [#7610](https://github.com/apiome/apiome/issues/7610) | — | ? | SpecViewer serialises the whole spec on every render, and statically imports `yaml`; Key: RCB-31; Effort: — |
+| 117 | ⬜ [#7593](https://github.com/apiome/apiome/issues/7593) | — | ? | Hydration mismatches: locale-dependent dates and numbers, `Date.now()` relative times,…; Key: RCB-14; Effort: — |
+| 118 | ⬜ [#7592](https://github.com/apiome/apiome/issues/7592) | — | ? | Search palette, Try It relay, sample generation, the navbar logo and badge links ignore…; Key: RCB-13; Effort: — |
+| 119 | ⬜ [#7620](https://github.com/apiome/apiome/issues/7620) | — | ? | The Browse image is built without a lockfile; the committed `package-lock.json` is stale; the…; Key: RCB-41; Effort: — |
+| 120 | ⬜ [#7819](https://github.com/apiome/apiome/issues/7819) | — | ? | The app sends no security headers: no content security policy, no frame protection, no HSTS; Key: RCU-15; Effort: S; Notes: Security headers; start in report-only mode. |
+| 121 | ⬜ [#7523](https://github.com/apiome/apiome/issues/7523) | — | ? | MVP Launch hardening — apiome-rest code review findings; Key: RCH-EPIC; Effort: triage (~34); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 34 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 122 | ⬜ [#7579](https://github.com/apiome/apiome/issues/7579) | — | ? | MVP Launch hardening — apiome-browse code review findings; Key: RCB-EPIC; Effort: triage (~42); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 42 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 123 | ⬜ [#7631](https://github.com/apiome/apiome/issues/7631) | — | ? | MVP Launch hardening — apiome-mcp code review findings; Key: RCM-EPIC; Effort: triage (~26); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 26 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 124 | ⬜ [#7665](https://github.com/apiome/apiome/issues/7665) | — | ? | MVP Launch hardening — apiome-cli code review findings; Key: RCC-EPIC; Effort: triage (~47); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 47 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 125 | ⬜ [#7724](https://github.com/apiome/apiome/issues/7724) | — | ? | MVP Launch hardening — apiome-mock code review findings; Key: RMK-EPIC; Effort: triage (~33); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 33 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 126 | ⬜ [#7769](https://github.com/apiome/apiome/issues/7769) | — | ? | MVP Launch hardening — apiome-db code and design review findings; Key: RDB-EPIC; Effort: triage (~24); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 24 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 127 | ⬜ [#7804](https://github.com/apiome/apiome/issues/7804) | — | ? | MVP Launch hardening — apiome-ui code and design review findings; Key: RCU-EPIC; Effort: triage (~53); Notes: Its high-severity tickets are the rows above. Triage, under #8039, the 53 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 128 | ⬜ [#7877](https://github.com/apiome/apiome/issues/7877) | — | ? | MVP Launch hardening — dead code that can be removed, all packages; Key: RDC-EPIC; Effort: triage (~13); Notes: It has no high-severity tickets. Triage, under #8039, the 13 open medium- and low-severity tickets: fix for 1.0, defer, or close. |
+| 129 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | — | ? | Release gate for 1.0: triage the hardening epics, check the release end to end, cut it; Key: REL-1; Effort: M; Notes: Last. |
 
 ## 6. After 1.0
 
