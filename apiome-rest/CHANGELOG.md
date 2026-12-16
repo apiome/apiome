@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.980.0] - 2026-12-15
+
+### Added
+- **Job queue metrics and alerts (JOB-1.9, #7907).** OpenAPI 1.792.0.
+  - `GET /v1/ops/jobs` (platform admin): per job kind, per kind and tenant, and per schedule, read from `apiome.job`
+    and `apiome.job_schedule`, so the numbers are installation-wide. Each kind reports `queued`, `queued_due`,
+    `running`, `oldest_queued_seconds` and, over `APIOME_JOB_ALERT_WINDOW_SECONDS` (900), `succeeded`, `failed`,
+    `cancelled`, `attempts`, `retried`, `lease_expiries` and `duration_seconds` (p50, p95, p99, max). Every
+    registered kind is listed, with or without jobs. `tenant_limit` (default 50, at most 500) caps the tenant rows.
+  - Alerts per kind (`queue_age`, `lease_expiries`, `no_worker`) and per schedule (`scheduler_lag`), each `ok`,
+    `firing` or `off`. Thresholds: `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` (600), `APIOME_JOB_ALERT_QUEUE_AGE_BY_KIND`
+    (JSON per-kind override), `APIOME_JOB_ALERT_LEASE_EXPIRIES` (3), `APIOME_JOB_ALERT_NO_WORKER_SECONDS` (300) and
+    `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` (300); `0` turns one off. Each alert that starts or stops firing logs
+    one `job.queue_alert` line (`app.job_metrics`).
+  - `GET /v1/ops/status` carries the snapshot under `jobs` (no tenant rows; `{"status": "unavailable"}` when the
+    table cannot be read), and the ops dashboard has **Job queue**, **Job alerts** and **Jobs by kind** cards.
+
 ## [1.979.0] - 2026-12-15
 
 ### Fixed

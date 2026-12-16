@@ -1,0 +1,24 @@
+---
+slug: job-queue-metrics
+title: "Watch the job queue: metrics, alerts and a runbook"
+description: "Queue depth, wait, failures and run time per kind and tenant, with alerts for every kind and schedule."
+authors: [apiome]
+---
+
+Background work now runs in the worker, away from any request, so a queue that falls behind no
+longer shows up as a slow page. The ops dashboard and `GET /v1/ops/jobs` now show the queue itself,
+read from the job table and covering every worker and replica. Alerts fire before your users notice.
+See [Watch and run the job queue](/admin/watch-the-job-queue).
+
+{/* truncate */}
+
+- **Metrics per kind and tenant.** Jobs queued and running, how long the oldest due job has waited,
+  and, over the last 15 minutes, jobs that succeeded, failed or were cancelled, attempts, retries,
+  lease expiries and p50, p95 and p99 run time. Every schedule shows its lag.
+- **Dashboard.** `/v1/ops/dashboard` has **Job queue**, **Job alerts** and **Jobs by kind** cards.
+- **Alerts.** Four alerts, for every job kind and schedule: `queue_age` (the oldest due job has
+  waited too long), `lease_expiries` (jobs keep losing their lease), `no_worker` (no worker takes a
+  kind) and `scheduler_lag` (the scheduler is not ticking). Each change logs one `job.queue_alert`
+  line. Tune them with the `APIOME_JOB_ALERT_*` settings, including a queue-age limit per kind.
+- **Runbook.** How to drain the workers before a deploy, replay failed jobs, and pause a noisy
+  tenant, a schedule or a kind.

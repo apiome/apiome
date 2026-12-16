@@ -371,6 +371,49 @@ class Settings(BaseSettings):
         le=10000,
         validation_alias=AliasChoices("APIOME_JOB_RETENTION_BATCH_SIZE", "job_retention_batch_size"),
     )
+    # Queue metrics and alerts (JOB-1.9, #7907): ``GET /v1/ops/jobs`` and the ops dashboard read
+    # the job table and raise these alerts. A threshold of 0 turns its alert off.
+    #
+    # job_alert_window_seconds         How far back the finished-job counts, the duration
+    #                                  percentiles and the lease-expiry count look.
+    # job_alert_queue_age_seconds      A kind's oldest due queued job has waited longer than this.
+    # job_alert_queue_age_by_kind      JSON object of kind name to seconds: a kind's own queue-age
+    #                                  threshold, e.g. {"export.run": 1800}. Other kinds use the one above.
+    # job_alert_lease_expiries         This many of a kind's jobs lost their lease in the window.
+    # job_alert_scheduler_lag_seconds  An interval schedule has been due longer than this: the
+    #                                  scheduler is not ticking.
+    # job_alert_no_worker_seconds      A kind has due queued jobs waiting longer than this and none
+    #                                  running: no worker is taking that kind.
+    job_alert_window_seconds: int = Field(
+        default=900,
+        ge=60,
+        le=86400,
+        validation_alias=AliasChoices("APIOME_JOB_ALERT_WINDOW_SECONDS", "job_alert_window_seconds"),
+    )
+    job_alert_queue_age_seconds: int = Field(
+        default=600,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_JOB_ALERT_QUEUE_AGE_SECONDS", "job_alert_queue_age_seconds"),
+    )
+    job_alert_queue_age_by_kind: str = Field(
+        default="",
+        validation_alias=AliasChoices("APIOME_JOB_ALERT_QUEUE_AGE_BY_KIND", "job_alert_queue_age_by_kind"),
+    )
+    job_alert_lease_expiries: int = Field(
+        default=3,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_JOB_ALERT_LEASE_EXPIRIES", "job_alert_lease_expiries"),
+    )
+    job_alert_scheduler_lag_seconds: int = Field(
+        default=300,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS", "job_alert_scheduler_lag_seconds"),
+    )
+    job_alert_no_worker_seconds: int = Field(
+        default=300,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_JOB_ALERT_NO_WORKER_SECONDS", "job_alert_no_worker_seconds"),
+    )
     # Retention purges (#7787): database purge functions that nothing called until JOB-1.4. Each
     # is a daily scheduled job (``retention_<name>``). Days are clamped to at least 1 before the
     # call and again inside each function, so no value can delete everything.

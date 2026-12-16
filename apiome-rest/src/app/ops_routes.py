@@ -16,7 +16,10 @@ Two planes of endpoints:
 * **Ops dashboard** (platform-admin only — it exposes operational internals and backup metadata):
     - ``GET /v1/ops/metrics``  — request rate, error rate, latency percentiles, uptime, in-flight.
     - ``GET /v1/ops/backups``  — latest backup status read from RC1-1.3 manifests.
-    - ``GET /v1/ops/status``   — combined metrics + backup status (one call for the dashboard).
+    - ``GET /v1/ops/status``   — combined metrics + backup status + the job queue (one call for the
+      dashboard).
+    - ``GET /v1/ops/jobs``     — the shared job queue (JOB-1.9, #7907): per kind, per kind and
+      tenant and per schedule, with its alerts (see :mod:`app.job_metrics`).
     - ``GET /v1/ops/dashboard``— a tiny self-contained HTML view of the above.
     - ``GET /v1/ops/toolchain``— bundled tool packaging/availability (MFI-5.2, #3751) plus the
       active sandbox posture every tool runs under (MFI-5.3, #3752) and, per gated tool, the
@@ -43,6 +46,8 @@ from .database import db
 from .document_store_health import health_detail as document_store_health_detail
 from .export_job_health import export_job_health
 from .import_export_metrics import import_export_metrics
+from .job_metrics import DEFAULT_TENANT_LIMIT, MAX_TENANT_LIMIT, job_queue_snapshot
+from .logging_config import get_logger
 from .mcp_discovery_sweep import SWEEP_RUN_RETENTION_DAYS
 from .mcp_sweep_status import DEFAULT_RUN_LIMIT, MAX_RUN_LIMIT, sweep_status_payload
 from .observability import metrics
@@ -61,6 +66,8 @@ from .toolchain_selfcheck import (
 health_router = APIRouter(tags=["ops"])
 # The dashboard plane is platform-admin gated.
 ops_router = APIRouter(prefix="/v1/ops", tags=["ops"])
+
+_log = get_logger("app.ops_routes")
 
 
 @health_router.get("/livez")
@@ -210,11 +217,62 @@ def ops_backups(auth_data: Dict[str, Any] = Depends(validate_authentication)) ->
     return JSONResponse(content=_backup_payload())
 
 
+def _jobs_payload(tenant_limit: int) -> Dict[str, Any]:
+    """The job queue snapshot, or ``{"status": "unavailable"}`` when the queue cannot be read.
+
+    The dashboard must still render requests and backups when the job table is unreachable, so a
+    failed read is reported, not raised. The error text stays in the log.
+    """
+    try:
+        return job_queue_snapshot(db, tenant_limit=tenant_limit)
+    except Exception as exc:  # noqa: BLE001 - one unreadable card must not fail the dashboard
+        _log.warning("job.queue_snapshot_failed", error=str(exc))
+        return {"status": "unavailable", "kinds": [], "tenants": [], "schedules": [], "alerts": []}
+
+
 @ops_router.get("/status")
 def ops_status(auth_data: Dict[str, Any] = Depends(validate_authentication)) -> JSONResponse:
-    """Combined metrics + backup status — one call backing the dashboard. Platform-admin only."""
+    """Combined metrics, backup status and job queue — one call backing the dashboard. Platform-admin only.
+
+    ``jobs`` is the snapshot of ``GET /v1/ops/jobs`` without the per-tenant rows; it is
+    ``{"status": "unavailable"}`` when the job table cannot be read.
+    """
     enforce_platform_admin(db, auth_data)
-    return JSONResponse(content={"metrics": _metrics_payload(), "backups": _backup_payload()})
+    return JSONResponse(
+        content={"metrics": _metrics_payload(), "backups": _backup_payload(), "jobs": _jobs_payload(0)}
+    )
+
+
+@ops_router.get("/jobs")
+def ops_jobs(
+    tenant_limit: int = Query(
+        default=DEFAULT_TENANT_LIMIT,
+        ge=0,
+        le=MAX_TENANT_LIMIT,
+        description="Most (kind, tenant) rows to return, busiest first. 0 returns none.",
+    ),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> JSONResponse:
+    """The shared job queue: metrics per kind, tenant and schedule, and its alerts (JOB-1.9). Platform-admin only.
+
+    Read from the job table, so the numbers are the whole installation's, not this replica's:
+
+    * ``kinds`` — every job kind, with ``queued``, ``queued_due``, ``running``,
+      ``oldest_queued_seconds`` (how long the oldest due job has waited) and, over the last
+      ``window_seconds``, ``succeeded``, ``failed``, ``cancelled``, ``attempts``, ``retried``,
+      ``lease_expiries`` and ``duration_seconds`` (``p50``, ``p95``, ``p99``, ``max``), plus the
+      state of its ``queue_age``, ``lease_expiries`` and ``no_worker`` alerts;
+    * ``tenants`` — the same numbers per kind and tenant, busiest first (``tenant_id`` is ``null``
+      for installation-wide work), with ``tenants_total`` and ``tenants_truncated``;
+    * ``schedules`` — each schedule's ``enabled``, ``next_run_at``, ``last_run_at``, ``lag_seconds``
+      and the state of its ``scheduler_lag`` alert;
+    * ``alerts`` — the alerts firing now; ``status`` is ``firing`` when there is one, else ``ok``;
+    * ``thresholds`` — the settings the alerts use.
+
+    Each alert that starts or stops firing logs one ``job.queue_alert`` line.
+    """
+    enforce_platform_admin(db, auth_data)
+    return JSONResponse(content=job_queue_snapshot(db, tenant_limit=tenant_limit))
 
 
 @ops_router.get("/mcp-discovery-sweep")
@@ -322,7 +380,7 @@ def ops_dashboard(
     environments and never reaches out to a CDN.
     """
     enforce_platform_admin(db, auth_data)
-    snapshot = {"metrics": _metrics_payload(), "backups": _backup_payload()}
+    snapshot = {"metrics": _metrics_payload(), "backups": _backup_payload(), "jobs": _jobs_payload(0)}
     return HTMLResponse(content=_render_dashboard_html(snapshot, settings.request_id_header))
 
 
@@ -356,6 +414,8 @@ def _render_dashboard_html(snapshot: Dict[str, Any], request_id_header: str) -> 
   .ok {{ background: #14532d; color: #bbf7d0; }}
   .warn {{ background: #713f12; color: #fde68a; }}
   .bad {{ background: #7f1d1d; color: #fecaca; }}
+  .wide {{ grid-column: 1 / -1; }}
+  .firing span:last-child {{ color: #fecaca; font-weight: 600; }}
   footer {{ margin-top: 1.5rem; font-size: 0.75rem; color: #64748b; }}
 </style>
 </head>
@@ -372,8 +432,8 @@ def _render_dashboard_html(snapshot: Dict[str, Any], request_id_header: str) -> 
     if (['stale', 'empty', 'unconfigured', 'no-data', 'off'].includes(status)) return 'warn';
     return 'bad';
   }}
-  function card(title, bodyNodes) {{
-    const c = document.createElement('div'); c.className = 'card';
+  function card(title, bodyNodes, extraClass) {{
+    const c = document.createElement('div'); c.className = extraClass ? 'card ' + extraClass : 'card';
     const h = document.createElement('h2'); h.textContent = title; c.appendChild(h);
     bodyNodes.forEach(n => c.appendChild(n)); return c;
   }}
@@ -459,6 +519,32 @@ def _render_dashboard_html(snapshot: Dict[str, Any], request_id_header: str) -> 
       healthNodes.push(row(t.target + ' failed', t.failed + ' (' + pct(t.failure_rate) + ')'));
     }}
     cards.appendChild(card('Export health', [bigMetric(pct(eh.failure_rate) + ' failed'), ...healthNodes]));
+    // Job queue (JOB-1.9): totals, the alerts firing now, and every kind's queue. Read from the
+    // job table, so these are the whole installation's numbers, not this replica's.
+    const jq = data.jobs || {{}}, jt = jq.totals || {{}}, jobAlerts = jq.alerts || [];
+    const age = (s) => s == null ? '—' : (s < 120 ? Math.round(s) + ' s' : (s / 60).toFixed(1) + ' min');
+    const queueBadge = document.createElement('span');
+    queueBadge.className = 'badge ' + (jq.status === 'firing' ? 'bad' : badgeClass(jq.status));
+    queueBadge.textContent = jq.status === 'unavailable' ? 'queue unavailable'
+      : 'alerts: ' + jobAlerts.length + ' firing';
+    cards.appendChild(card('Job queue', [bigMetric((jt.queued ?? 0) + ' queued'), queueBadge,
+      row('running', jt.running ?? 0), row('oldest wait', age(jt.oldest_queued_seconds)),
+      row('last ' + Math.round((jq.window_seconds ?? 0) / 60) + ' min', (jt.succeeded ?? 0) + ' ok · '
+        + (jt.failed ?? 0) + ' failed'),
+      row('lease expiries', jt.lease_expiries ?? 0)]));
+    const alertNodes = jobAlerts.length ? jobAlerts.map((a) => {{
+      const r = row(a.alert, a.message); r.className = 'row firing'; return r;
+    }}) : [row('firing', 'none')];
+    alertNodes.push(row('schedules running late', (jq.schedules || []).filter((s) => s.alert === 'firing').length));
+    cards.appendChild(card('Job alerts', alertNodes));
+    const kindNodes = (jq.kinds || []).map((k) => {{
+      const r = row(k.kind, (k.queued ?? 0) + ' queued · ' + (k.running ?? 0) + ' running · oldest '
+        + age(k.oldest_queued_seconds) + ' · ' + (k.failed ?? 0) + ' failed · p95 '
+        + age((k.duration_seconds || {{}}).p95));
+      if (Object.values(k.alerts || {{}}).includes('firing')) r.className = 'row firing';
+      return r;
+    }});
+    cards.appendChild(card('Jobs by kind', kindNodes, 'wide'));
   }}
   render(INITIAL);
   async function refresh() {{

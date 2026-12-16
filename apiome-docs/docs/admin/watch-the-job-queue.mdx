@@ -1,0 +1,200 @@
+---
+title: Watch and run the job queue
+description: "Queue metrics, alerts and runbooks for the worker and scheduler."
+sidebar_position: 2.65
+tags: [admin, operations]
+---
+
+Background work runs in the worker and scheduler, away from any request. When it falls behind or
+fails, nobody waits on a page to notice. This page shows how to read the queue, which alerts watch
+it, and what to do when one fires. The rules the queue follows are on
+[Background jobs](./background-jobs.mdx). How to start the two roles is under
+[Process roles](./operating-apiome.mdx#process-roles).
+
+## Read the queue
+
+Sign in as a platform administrator and **open `/v1/ops/dashboard`** on the REST API. Three cards
+show the queue and refresh every 5 seconds:
+
+| Card | Shows |
+| --- | --- |
+| **Job queue** | Jobs queued and running, how long the oldest due job has waited, jobs that finished or failed in the window, and lease expiries. The badge counts the alerts firing. |
+| **Job alerts** | Each alert firing now, in one line, and how many schedules are running late |
+| **Jobs by kind** | Every job kind: queued, running, oldest wait, failures in the window and p95 run time. A kind with an alert firing is highlighted. |
+
+The same numbers, with a row per tenant, come from `GET /v1/ops/jobs`:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" \
+  "$APIOME_API/v1/ops/jobs?tenant_slug=$TENANT&tenant_limit=20"
+```
+
+The numbers are read from the job table, so they cover the whole installation, not just the API
+replica that answered. They stay the same after a restart.
+
+| Part | Holds |
+| --- | --- |
+| `status` | `firing` when any alert fires, else `ok` |
+| `kinds` | One entry per job kind, including kinds with no jobs. The fields are in the next table. |
+| `tenants` | The same fields for each kind and tenant, busiest first. `tenant_id` is `null` for installation-wide work such as scheduled jobs. `tenant_limit` sets how many rows come back (default 50, at most 500). `tenants_total` and `tenants_truncated` say whether some were left out. |
+| `schedules` | Each schedule: `enabled`, `next_run_at`, `last_run_at`, `lag_seconds` (how long it has been due without being queued) and the state of its `scheduler_lag` alert |
+| `alerts` | The alerts firing now: `alert`, `kind` or `schedule`, `value`, `threshold` and a `message` |
+| `thresholds` | The settings the alerts use |
+| `totals` | The counts summed over every kind |
+
+Each kind reports:
+
+| Field | Means |
+| --- | --- |
+| `queued` | Jobs waiting, including those sleeping out a retry back-off |
+| `queued_due` | Waiting jobs that a worker could claim now |
+| `running` | Jobs a worker holds |
+| `oldest_queued_seconds` | How long the oldest due job has waited since it became due. A retry's wait starts when its back-off ends. |
+| `succeeded`, `failed`, `cancelled` | Jobs that finished that way within the window (`window_seconds`, 15 minutes by default) |
+| `attempts` | Attempts used by the jobs that finished within the window |
+| `retried` | Jobs among them that needed more than one attempt |
+| `lease_expiries` | Jobs that lost their lease within the window and were put back or failed by the [stuck-job rule](./background-jobs.mdx#lease-and-heartbeat). A job counts once. |
+| `duration_seconds` | `p50`, `p95`, `p99` and `max` run time of the jobs that succeeded or failed within the window, from first claim to end. A retried job's time includes its retries. |
+| `registered` | Whether this release has a handler for the kind. `false` means rows of a kind no worker can run. |
+| `alerts` | The state of the kind's `queue_age`, `lease_expiries` and `no_worker` alerts: `ok`, `firing` or `off` |
+
+The worker's and scheduler's own `/metrics` on port `8001` still report what that one process is
+doing. See [Process roles](./operating-apiome.mdx#process-roles).
+
+## Alerts
+
+Every job kind and every schedule has these alerts:
+
+| Alert | Fires when | Usually means |
+| --- | --- | --- |
+| `queue_age` | A kind's oldest due job has waited longer than its threshold | Workers cannot keep up, or the kind's pool is full |
+| `lease_expiries` | At least this many of a kind's jobs lost their lease within the window | Workers die or stall mid-job, for example killed for memory or by the orchestrator |
+| `no_worker` | Due jobs of a kind have waited past the threshold and none of that kind is running | No live worker takes the kind: workers are down, or no worker runs its pool (`APIOME_JOB_WORKER_POOLS`) |
+| `scheduler_lag` | An enabled schedule has been due for longer than the threshold | The scheduler is not ticking: it is down, or it cannot take its lock |
+
+An alert stops firing as soon as its condition clears. A schedule that uses a cron expression, a
+disabled schedule, or a row this release does not run never fires `scheduler_lag`.
+
+Alerts are checked each time someone reads the queue: an open dashboard, or a call to
+`GET /v1/ops/jobs` or `GET /v1/ops/status`. Each time an alert starts or stops firing, the REST API
+logs one `job.queue_alert` line, a warning when it fires. Page on it with a log-based rule:
+
+```sh
+grep '"event": "job.queue_alert"' rest.log | jq '{state, alert, kind, schedule, value, threshold}'
+```
+
+To page without anyone looking, have your monitoring call `GET /v1/ops/jobs` every minute with a
+platform administrator's API key and alert when `status` is `firing`:
+
+```sh
+curl -s -H "X-API-Key: $OPS_KEY" "$APIOME_API/v1/ops/jobs?tenant_slug=$TENANT&tenant_limit=0" \
+  | jq -e '.status == "ok"' > /dev/null || echo "job queue alert"
+```
+
+Change the thresholds on the REST API. `0` turns an alert off.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_JOB_ALERT_WINDOW_SECONDS` | `900` | How far back the finished-job counts, run-time percentiles and lease expiries look (60 to 86,400) |
+| `APIOME_JOB_ALERT_QUEUE_AGE_SECONDS` | `600` | Longest a kind's oldest due job may wait |
+| `APIOME_JOB_ALERT_QUEUE_AGE_BY_KIND` | *(empty)* | A JSON object with a kind's own limit, for example `{"export.run": 1800, "notify.follow_up": 120}`. Other kinds use the setting above. |
+| `APIOME_JOB_ALERT_LEASE_EXPIRIES` | `3` | Lease expiries of one kind within the window that fire the alert |
+| `APIOME_JOB_ALERT_NO_WORKER_SECONDS` | `300` | How long due jobs may wait with none of their kind running |
+| `APIOME_JOB_ALERT_SCHEDULER_LAG_SECONDS` | `300` | How long an enabled schedule may stay due |
+
+## Runbook
+
+The steps below use `psql` on the Compose stack. On your own PostgreSQL, run the same SQL as the
+`apiome` owner. Each change is one statement and takes effect at once. The admin console's operator
+actions will replace these steps when they ship.
+
+```sh
+docker compose exec postgres psql -U postgres -d apiome
+```
+
+### Drain before a deploy
+
+A deploy loses no job: queued jobs wait in the table, and a stopped worker hands back what it was
+running. Drain first when you want no job interrupted:
+
+1. **Stop the scheduler**, so nothing new is scheduled: `docker compose stop apiome-scheduler`.
+2. **Watch `running`** fall: `GET /v1/ops/jobs` → `totals.running`, or the **Job queue** card.
+   The API still queues on-demand work, such as imports and exports. Those jobs wait for the new
+   workers.
+3. **Stop the workers** once `running` is `0`, or low enough: `docker compose stop apiome-worker`.
+   A worker claims nothing more after `SIGTERM`. It gives running jobs `APIOME_SHUTDOWN_GRACE_SECONDS`
+   (25 seconds) to finish, then hands the rest back without counting the attempt.
+4. **Deploy**, then start the workers, then the scheduler.
+5. **Check the dashboard**: `queue_age` may fire for a few minutes while the backlog drains, and
+   should then clear. A schedule that came due during the deploy runs once.
+
+### Replay failed jobs
+
+A failed job used all its attempts, or failed with an error that cannot be retried. Fix the cause
+first, then put the jobs back in the queue with one more attempt. Pick them by kind, tenant and
+time:
+
+```sql
+UPDATE apiome.job
+SET state = 'queued', max_attempts = attempts + 1, retry_at = now(),
+    finished_at = NULL, updated_at = now()
+WHERE state = 'failed'
+  AND kind = 'export.run'
+  AND finished_at > now() - interval '2 hours'
+RETURNING id, tenant_id;
+
+SELECT pg_notify('apiome_jobs', 'export.run');
+```
+
+- The notification wakes the workers at once. Without it they find the jobs at their next scan,
+  within `APIOME_JOB_RUNNER_POLL_SECONDS`.
+- The attempt count is kept, so a worker that lost its lease earlier still cannot write.
+- Every handler must be safe to run twice (see
+  [Add a job kind](./add-a-job-kind.mdx#make-the-handler-safe-to-run-twice)), so a replay does not
+  repeat work that already happened.
+- Only jobs still in `apiome.job` can be replayed. After `APIOME_JOB_RETENTION_HOURS` (24 hours)
+  a finished job moves to `apiome.job_history`, which keeps no payload.
+
+### Pause a noisy tenant
+
+The queue already caps how many slots one tenant holds per worker
+([Pools and fairness](./background-jobs.mdx#pools-and-fairness)). When one tenant still crowds
+others out, find it in `tenants` of `GET /v1/ops/jobs` and hold its waiting jobs back:
+
+```sql
+UPDATE apiome.job
+SET retry_at = now() + interval '1 hour', updated_at = now()
+WHERE state = 'queued' AND tenant_id = '<tenant id>'
+RETURNING id, kind;
+```
+
+- Jobs it is running carry on. Cancel one with `POST /v1/jobs/{id}/cancel`.
+- Jobs the tenant queues after this run as usual. Run the statement again if needed.
+- To resume early, set `retry_at = now()` for the same rows.
+- Held-back jobs are not due, so they do not fire `queue_age`.
+
+### Pause a schedule or a kind
+
+Turn a schedule off, and back on, in `apiome.job_schedule`:
+
+```sql
+UPDATE apiome.job_schedule SET enabled = false, updated_at = now() WHERE name = 'mcp_discovery';
+UPDATE apiome.job_schedule SET enabled = true, updated_at = now() WHERE name = 'mcp_discovery';
+```
+
+A schedule that comes back on runs once for the time it was off. The schedule names are in
+[Scheduled jobs](./background-jobs.mdx#scheduled-jobs).
+
+To hold back one kind, run the tenant statement above with `kind = '<kind>'` in place of the
+tenant. To stop running a kind's pool at all, leave its pool out of `APIOME_JOB_WORKER_POOLS` on
+every worker ([Pools and fairness](./background-jobs.mdx#pools-and-fairness)). That kind's
+`no_worker` alert then fires once its jobs wait, as it should.
+
+### When an alert fires
+
+| Alert | Check | Then |
+| --- | --- | --- |
+| `queue_age` | `running` of the kind and its pool's size on a worker's `/metrics` | Add workers or slots (`APIOME_JOB_POOLS`), or hold back a noisy tenant |
+| `lease_expiries` | The workers' logs and restarts around the time: memory kills, out-of-memory, crashes | Raise the worker's memory, or the kind's limits |
+| `no_worker` | Are workers up, and does one run the kind's pool? | Start a worker, or fix `APIOME_JOB_WORKER_POOLS` |
+| `scheduler_lag` | Is a scheduler up? Its `/metrics` shows `scheduler.leader` and `last_tick_at` | Start or restart the scheduler. A standby takes over within `APIOME_JOB_SCHEDULER_STANDBY_SECONDS`. |

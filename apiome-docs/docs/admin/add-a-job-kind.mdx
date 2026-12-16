@@ -381,3 +381,11 @@ await runner.drain(5)     # wait for the jobs to end
 
 `tests/test_job_runner.py` and `tests/test_job_child.py` show time limits, cancel requests, caps
 and child processes.
+
+## Watch it
+
+A registered kind shows up on the ops dashboard's **Jobs by kind** card and in `GET /v1/ops/jobs`
+with no extra code, and its `queue_age`, `lease_expiries` and `no_worker` alerts are on. If people
+wait for the kind, or it is slow by nature, give it its own queue-age limit in
+`APIOME_JOB_ALERT_QUEUE_AGE_BY_KIND` (for example `{"export.run": 1800}`). See
+[Watch and run the job queue](./watch-the-job-queue.mdx).

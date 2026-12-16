@@ -174,7 +174,9 @@ object storage and `GET /v1/jobs/{id}/result` serves), large and live contract r
 pact commit-status sends (`app/pact_commit_status_jobs.py`), MCP discovery, uptime checks and active probes
 (`app/mcp_discovery_jobs.py`, `app/mcp_health_sweep.py`, `app/mcp_probe_jobs.py`), and the notification, e-mail
 and publish follow-ups (`app/notification_jobs.py`) run this way, so they need a worker — or role `all`. No route
-uses FastAPI `BackgroundTasks`.
+uses FastAPI `BackgroundTasks`. `app/job_metrics.py` reads the queue for `GET /v1/ops/jobs` and the ops dashboard:
+per kind, tenant and schedule, with the `queue_age`, `lease_expiries`, `no_worker` and `scheduler_lag` alerts
+(**Watch and run the job queue** in the docs).
 See **Operating Apiome → Process roles**, **The job runner**, **Specification imports**, **Lint runs** and
 **Conversions and round-trips** in the docs.
 

@@ -1237,6 +1237,9 @@ only scheduler is down, nothing new is queued until one is back; each schedule t
 | `APIOME_ROLE_HEALTH_PORT` | `8001` | Port of the worker's and scheduler's health and metrics |
 | `APIOME_SHUTDOWN_GRACE_SECONDS` | `25` | Seconds shutdown waits for running jobs and queue passes |
 
+The queue's metrics and alerts — per kind, tenant and schedule, for the whole installation — are
+on the ops dashboard and `GET /v1/ops/jobs`; see [Watch and run the job queue](./watch-the-job-queue.mdx).
+
 The database already holds the shared job table (`apiome.job`), the scheduler's table
 (`apiome.job_schedule`) and the history of finished jobs (`apiome.job_history`), from migration
 `V496`. The scheduler writes the schedules and queues the scheduled jobs; the worker runs them.
@@ -1249,6 +1252,7 @@ Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel.
 | Production deployment (`docs/runbooks/PRODUCTION_DEPLOY.md`) | Promote the Compose stack to an HTTPS deployment with gated migrations and a rollback |
 | Backup and disaster recovery (`docs/runbooks/BACKUP_AND_DR.md`) | Take, verify and restore backups, and run DR drills |
 | Private beta triage (`docs/runbooks/BETA_TRIAGE.md`) | Triage feedback and incidents from beta and dogfood users |
+| [Watch and run the job queue](./watch-the-job-queue.mdx#runbook) | Drain the workers before a deploy, replay failed jobs, pause a noisy tenant, a schedule or a kind, and answer a queue alert |
 
 ## Database performance
 
@@ -2137,9 +2141,9 @@ from zero when it restarts, so with several replicas, check each one.
 
 Since exports run in a worker's child process ([Exports](#exports)), each export records these
 numbers in that child, which ends with the job: the API's card shows only what that API process
-ran itself. Until the queue's own metrics replace them (JOB-1.9), follow export outcomes in the
-worker's log (`job succeeded` / `job attempt failed` with `"kind": "export.run"`) or with
-`GET /v1/tenants/{tenant}/jobs?kind=export.run`.
+ran itself. For every export, read the queue's own numbers: the `export.run` row of the **Jobs by
+kind** card, or `GET /v1/ops/jobs`, gives its waiting and running jobs, failures in the window and
+run-time percentiles across all workers. See [Watch and run the job queue](./watch-the-job-queue.mdx).
 
 ### The failure-rate alert
 

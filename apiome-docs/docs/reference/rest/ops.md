@@ -1,6 +1,6 @@
 ---
 title: "Ops"
-description: "REST endpoints tagged ops: 16 operations."
+description: "REST endpoints tagged ops: 17 operations."
 sidebar_position: 72
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.791.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.792.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `ops` · 16 operations
+Tag: `ops` · 17 operations
 
 ## `GET /health` {#health-check-health-get}
 
@@ -316,6 +316,46 @@ Operation id: `ops_import_export_v1_ops_import_export_get`
 | 200 | Successful response for ops import export. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `GET /v1/ops/jobs` {#ops-jobs-v1-ops-jobs-get}
+
+**Ops Jobs**
+
+The shared job queue: metrics per kind, tenant and schedule, and its alerts (JOB-1.9). Platform-admin only.
+
+Read from the job table, so the numbers are the whole installation's, not this replica's:
+
+* ``kinds`` — every job kind, with ``queued``, ``queued_due``, ``running``,
+  ``oldest_queued_seconds`` (how long the oldest due job has waited) and, over the last
+  ``window_seconds``, ``succeeded``, ``failed``, ``cancelled``, ``attempts``, ``retried``,
+  ``lease_expiries`` and ``duration_seconds`` (``p50``, ``p95``, ``p99``, ``max``), plus the
+  state of its ``queue_age``, ``lease_expiries`` and ``no_worker`` alerts;
+* ``tenants`` — the same numbers per kind and tenant, busiest first (``tenant_id`` is ``null``
+  for installation-wide work), with ``tenants_total`` and ``tenants_truncated``;
+* ``schedules`` — each schedule's ``enabled``, ``next_run_at``, ``last_run_at``, ``lag_seconds``
+  and the state of its ``scheduler_lag`` alert;
+* ``alerts`` — the alerts firing now; ``status`` is ``firing`` when there is one, else ``ok``;
+* ``thresholds`` — the settings the alerts use.
+
+Each alert that starts or stops firing logs one ``job.queue_alert`` line.
+
+Operation id: `ops_jobs_v1_ops_jobs_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_limit` | query | integer | no | Most (kind, tenant) rows to return, busiest first. 0 returns none. |
+| `tenant_slug` | query | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for ops jobs. | `application/json` any |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `GET /v1/ops/mcp-discovery-sweep` {#ops-mcp-discovery-sweep-v1-ops-mcp-discovery-sweep-get}
 
 **Ops Mcp Discovery Sweep**
@@ -373,7 +413,10 @@ Operation id: `ops_metrics_v1_ops_metrics_get`
 
 **Ops Status**
 
-Combined metrics + backup status — one call backing the dashboard. Platform-admin only.
+Combined metrics, backup status and job queue — one call backing the dashboard. Platform-admin only.
+
+``jobs`` is the snapshot of ``GET /v1/ops/jobs`` without the per-tenant rows; it is
+``{"status": "unavailable"}`` when the job table cannot be read.
 
 Operation id: `ops_status_v1_ops_status_get`
 

@@ -124,7 +124,7 @@ Move background work out of apiome-rest before building more features on it. Fro
 | 77 | ✅ [#7572](https://github.com/apiome/apiome/issues/7572) | — | ? | Contracts draft-change sweep joins every automatic contract to every unpublished version…; Key: RCH-49; Effort: S |
 | 78 | ✅ [#7787](https://github.com/apiome/apiome/issues/7787) | — | ? | Retention exists on paper: nine purge functions are never scheduled, several delete…; Key: RDB-18; Effort: S |
 | 79 | ⬜ [#7792](https://github.com/apiome/apiome/issues/7792) | — | ? | The usage sweep (V290) missed the treatment its agent twin got in V429; small…; Key: RDB-23; Effort: S |
-| 80 | ⬜ [#7907](https://github.com/apiome/apiome/issues/7907) | — | ? | See and operate the queue: metrics, an admin view, alerts and a runbook; Key: JOB-1.9; Effort: M; Notes: Metrics and alerts only; the admin pages are below. |
+| 80 | ✅ [#7907](https://github.com/apiome/apiome/issues/7907) | — | ? | See and operate the queue: metrics, an admin view, alerts and a runbook; Key: JOB-1.9; Effort: M; Notes: Metrics and alerts only; the admin pages are below. |
 | 81 | ⬜ [#7909](https://github.com/apiome/apiome/issues/7909) | — | ? | Tests for job handling against a real database: crash, retry, idempotency, fairness, deploy skew; Key: JOB-1.11; Effort: M |
 | 82 | ✅ [#7910](https://github.com/apiome/apiome/issues/7910) | — | ? | Documentation and upgrade notes for job handling; Key: JOB-1.12; Effort: S |
 | 83 | ⬜ [#7912](https://github.com/apiome/apiome/issues/7912) | — | ? | Record what every job did: attempts, events and captured logs; Key: JOB-2.1; Effort: M |
