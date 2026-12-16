@@ -1,4 +1,4 @@
-"""Retention that runs (RDB-18, #7787): the scheduled purges against migration V500.
+"""Retention that runs (RDB-18, #7787): the scheduled purges against migration V502.
 
 DB-free: the scheduled jobs and the migration are read side by side, so a purge the worker calls
 always exists with the arguments the worker passes; and the statement that closes an export webhook
@@ -18,7 +18,7 @@ from app import scheduled_jobs
 from app.database import Database
 from app.scheduled_jobs import RETENTION_LANE, SCHEDULED_JOBS
 
-_MIGRATION = Path(__file__).resolve().parents[2] / "apiome-db/scripts/V500__retention_purges_7787.sql"
+_MIGRATION = Path(__file__).resolve().parents[2] / "apiome-db/scripts/V502__retention_purges_7787.sql"
 
 _RUN = "11111111-1111-4111-8111-111111111111"
 
@@ -30,9 +30,9 @@ def _code() -> str:
 
 
 def _signature(code: str, function: str) -> List[str]:
-    """The parameter names of ``function`` as V500 creates it."""
+    """The parameter names of ``function`` as V502 creates it."""
     match = re.search(rf"create or replace function {function}\((.*?)\) returns", code)
-    assert match, f"V500 does not create {function}"
+    assert match, f"V502 does not create {function}"
     return [part.split()[0] for part in match.group(1).split(",") if part.strip()]
 
 

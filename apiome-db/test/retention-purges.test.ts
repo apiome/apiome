@@ -1,5 +1,5 @@
 /**
- * RDB-18 (#7787), migration V500: retention that runs.
+ * RDB-18 (#7787), migration V502: retention that runs.
  *
  * Two layers:
  *   1. Structural promises of the migration: order, conventions, every purge batched and clamped,
@@ -28,8 +28,8 @@ import { listMigrationFiles } from "../src/migrate.js";
 import { defaultQueriesFile, loadPlanCheckSpec } from "../src/plan-check.js";
 
 const SCRIPTS_DIR = new URL("../scripts", import.meta.url).pathname;
-const MIGRATION = "V500__retention_purges_7787.sql";
-const PREVIOUS = "V499__style_guide_builtin_reseed_without_data_contract_8016.sql";
+const MIGRATION = "V502__retention_purges_7787.sql";
+const PREVIOUS = "V501__contract_draft_sweep_watermark_7572.sql";
 const V184 = "V184__preservation_envelope_2352.sql";
 const SCHEMA_TEST_URL = process.env.APIOME_DB_SCHEMA_TEST_URL?.trim() ?? "";
 
@@ -52,7 +52,7 @@ const AGE_PURGES: Readonly<Record<string, string>> = {
   purge_email_verification_tokens: "expires_at",
 };
 
-/** The nine purges that existed before V500 and the signature each had. */
+/** The nine purges that existed before V502 and the signature each had. */
 const REPLACED: Readonly<Record<string, string>> = {
   purge_verification_evidence: "integer",
   purge_verification_target_audit: "integer",
@@ -83,7 +83,7 @@ function bodyOf(code: string, name: string): string {
   return code.slice(start, code.indexOf("$$ language", start));
 }
 
-describe("V500: retention purges (#7787)", () => {
+describe("V502: retention purges (#7787)", () => {
   let code = "";
   let raw = "";
   beforeAll(async () => {
@@ -91,7 +91,7 @@ describe("V500: retention purges (#7787)", () => {
     raw = (await fs.readFile(path.join(SCRIPTS_DIR, MIGRATION), "utf8")).toLowerCase();
   });
 
-  it("follows V499 in order", async () => {
+  it("follows V501 in order", async () => {
     const files = await listMigrationFiles(SCRIPTS_DIR);
     expect(files.indexOf(MIGRATION)).toBe(files.indexOf(PREVIOUS) + 1);
   });
@@ -220,7 +220,7 @@ describe("V500: retention purges (#7787)", () => {
   });
 });
 
-describe.skipIf(!SCHEMA_TEST_URL)("V500 on a migrated database", () => {
+describe.skipIf(!SCHEMA_TEST_URL)("V502 on a migrated database", () => {
   let client: pg.Client;
   let tenant = "";
   let user = "";

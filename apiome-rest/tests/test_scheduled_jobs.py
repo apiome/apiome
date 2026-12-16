@@ -42,6 +42,8 @@ SWEEP_CALLS = {
         ("app.contract_automation", "process_contract_automation_sweep"),
         ("app.contract_events", "process_contract_events"),
     ],
+    # #7572: the draft-change step of contract_automation, split out on its own longer interval.
+    "contract_draft_changes": [("app.contract_automation", "process_contract_draft_sweep")],
     "pact_remediation": [("app.pact_remediation_sweep", "process_pact_remediation_sweep")],
     "pact_migration_sync": [("app.pact_migration_sync", "process_migration_sync_sweep")],
     "async_job_retention": [
@@ -160,9 +162,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 38
+    assert len(set(names)) == len(names) == 39
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 38
+    assert len(scheduled_kinds()) == 39
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -171,14 +173,14 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_twenty_sweeps_job_retention_and_the_seventeen_purges():
+def test_the_table_is_the_twenty_one_sweeps_job_retention_and_the_seventeen_purges():
     names = {job.name for job in SCHEDULED_JOBS}
-    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 20
+    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 21
     assert "retention_jobs" in names
     assert set(PURGES) | set(ARGLESS_PURGES) <= names
-    # The nine purges nothing called, and the eight V500 added (#7787).
+    # The nine purges nothing called, and the eight V502 added (#7787).
     assert len(PURGES) + len(ARGLESS_PURGES) == 9 + 8
-    assert len(names) == 20 + 1 + 17
+    assert len(names) == 21 + 1 + 17
 
 
 def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):
@@ -236,6 +238,7 @@ def _settings(**overrides):
         usage_sweep_interval_seconds=3600,
         verification_schedule_interval_seconds=60,
         contracts_automation_interval_seconds=10,
+        contracts_draft_sweep_interval_seconds=60,
         pact_remediation_interval_seconds=300,
         pact_migration_sync_interval_seconds=60,
         document_lifecycle_interval_seconds=3600,
@@ -255,6 +258,8 @@ def _settings(**overrides):
         ("pact_remediation", "pact_remediation_interval_seconds", 5, 30),
         ("pact_migration_sync", "pact_migration_sync_interval_seconds", 1, 15),
         ("contract_automation", "contracts_automation_interval_seconds", 45, 45),
+        ("contract_draft_changes", "contracts_draft_sweep_interval_seconds", 300, 300),
+        ("contract_draft_changes", "contracts_draft_sweep_interval_seconds", 0, 1),
         ("usage_index", "usage_sweep_interval_seconds", 900, 900),
         ("mcp_discovery", "mcp_discovery_min_interval_seconds", 120, 120),
         ("mcp_discovery", "mcp_discovery_min_interval_seconds", 0, 1),

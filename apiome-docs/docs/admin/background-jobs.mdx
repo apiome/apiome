@@ -310,6 +310,7 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_lint_waiver_expiry_sweep` | `lint_waiver_expiry` | `sweep.lint_waiver_expiry` | 5 min | — |
 | `_verification_schedule_sweep` | `verification_schedule` | `sweep.verification_schedule` | 60 s | `APIOME_VERIFICATION_SCHEDULE_INTERVAL` |
 | `_contract_automation_sweep` | `contract_automation` | `sweep.contract_automation` | 10 s | `APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS` |
+| The draft-change step of `_contract_automation_sweep` (its own job since #7572) | `contract_draft_changes` | `sweep.contract_draft_changes` | 60 s | `APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS` |
 | `_pact_remediation_sweep` | `pact_remediation` | `sweep.pact_remediation` | 5 min (at least 30 s) | `APIOME_PACT_REMEDIATION_INTERVAL` |
 | `_pact_migration_sync_sweep` | `pact_migration_sync` | `sweep.pact_migration_sync` | 60 s (at least 15 s) | `APIOME_PACT_MIGRATION_SYNC_INTERVAL` |
 | `_async_job_retention_sweep` | `async_job_retention` | `sweep.async_job_retention` | 5 min | — |
@@ -318,6 +319,12 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_repository_webhook_ip_range_sweep` | `repository_webhook_ip_range` | `sweep.repository_webhook_ip_range` | 1 h; first run 20 s after the row is created | — |
 | `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
 | `_sdk_regen_sweep` (a worker loop until JOB-1.17) | `sdk_regen` | `sweep.sdk_regen` | 30 s (at least 1 s) | `APIOME_SDK_REGEN_INTERVAL` |
+
+`sweep.contract_draft_changes` queues a contract run when a draft of a project with an automatic
+contract changes. Each pass looks only at the drafts whose content changed, and the automatic
+contracts created or edited, since its last complete pass (less a 15-minute look-back plus the
+draft debounce). It never looks at every contract against every draft. The watermark is the one
+row of `apiome.contract_draft_sweep`. `sweep.contract_automation` runs the queued runs.
 
 New in RC10, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
 the seventeen daily purges `retention_<name>` (`retention.<name>`), listed under
@@ -891,7 +898,7 @@ Each queue table that exists today moves onto the contract in one of three ways:
 | `contract_run_queue` | `queued`, `running`, `done`, `skipped`, `error` | None | **Migrate** to kind `contract.run`; the run id goes in the payload. `skipped` is `succeeded` with a result that says so; `error` is `failed`. The runs a person or CI starts already run as `contract.run` (JOB-1.18, #8001); the automatic runs this table queues are still drained by the scheduled `sweep.contract_automation`, which runs in the worker. |
 | `mcp_discovery_jobs` | `queued`, `running`, `completed`, `failed` | None — a stuck row blocks its endpoint (#7539) | **Wrap.** The rows stay as the endpoint's discovery history; each discovery runs as kind `mcp.discovery`, keyed by the row id. |
 | `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |
-| `tenant_repository_file_scan_jobs` | `queued`, `running`, `succeeded`, `failed` | None — a crashed scan blocks its branch (#7538) | **Migrate** to kind `repository.file_scan`, keyed by repository, branch and commit. |
+| `tenant_repository_file_scan_jobs` | `queued`, `running`, `succeeded`, `failed` | The stuck-job rule, applied to the table (JOB-1.8, #7538): a `running` scan older than its workspace's scan budget plus `APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` goes back to `queued` when it can resume (the lost pass counts against its resume cap), or to `failed` | **Migrate** to kind `repository.file_scan`, keyed by repository, branch and commit. |
 | `sdk_regen_jobs` | `pending`, `running`, `retrying`, `succeeded`, `dead_letter`, `cancelled`; attempts, `next_attempt_at`, claim token | Claim token and retries | **Wrap** (JOB-1.17, #8000). The table keeps its states, retries and dead letter, which the regen history shows; its drain runs as the scheduled job `sweep.sdk_regen` instead of a worker loop. Mapping each row onto its own job (`pending` and `retrying` → `queued`, `dead_letter` → `failed`) is left for when the regen history reads the job table. |
 | Delivery runs: `export_webhook_delivery_runs`, `export_git_delivery_runs`, `export_object_storage_delivery_runs`, `sdk_git_delivery_runs` | Per table (`pending` … `delivered` / `failed`, or `in_progress` … `failed`), with an attempts log | Retries on the webhook table, and a `delivering` run older than `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` is taken again; none on the others | **Wrap.** The run keeps its status and attempts log, which customers see. Each delivery runs as a job (`export.webhook_delivery`, `export.git_delivery`, `export.object_storage_delivery`, `sdk.git_delivery`) keyed by the run id. |
 | `push_webhook_delivery_events` | `pending`, `retrying`, `processing`, `delivered`, `dead_letter` | The stuck-job rule, applied to the table (JOB-1.8, #7537): a `processing` row older than `APIOME_WEBHOOK_DELIVERY_LEASE_SECONDS` counts the lost attempt and goes back to `retrying`, or to `dead_letter` after its last | **Wrap.** The event keeps its attempts; delivery runs as kind `webhook.push_delivery` keyed by the event id. |
@@ -910,6 +917,9 @@ at a time; done so far:
   discovery whose worker was lost no longer blocks its endpoint, and a probe run left `running`
   no longer holds the workspace's probe budget (#7539). See
   [How MCP discovery, probes and health checks run](#how-mcp-discovery-probes-and-health-checks-run).
+- **Repository file scans** (`tenant_repository_file_scan_jobs`). A scan whose worker was lost is
+  taken back by the stuck-job rule above, so it no longer stops push webhooks from scanning its
+  branch (#7538). See [Repository file scans](./operating-apiome.mdx#repository-file-scans).
 
 ## Rule for new work
 

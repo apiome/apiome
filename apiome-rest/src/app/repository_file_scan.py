@@ -17,6 +17,11 @@ Large monorepos (REPO-2.5, #2766) are walked in bounded, resumable passes:
   provider's own signal that the repository is too large for one call — the walk
   falls back to a per-directory breadth-first descent using the non-recursive
   Trees primitive, which is both bounded and resumable.
+
+**Lost scans are taken back** (#7538): a job left ``running`` by a worker that stopped is
+re-queued (or failed, with nothing to resume from) once its lease — the tenant's scan budget plus
+``APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS`` — runs out
+(:func:`reclaim_lost_repository_file_scan_jobs`), so it no longer blocks its branch's webhook scans.
 """
 
 from __future__ import annotations
@@ -1202,6 +1207,17 @@ def _fail_job_and_repo(
     db.mark_repository_file_scan_job_failed(job_id, message)
     if not fail_repository:
         return
+    _mark_repository_scan_error(db, tenant_id, repository_id)
+
+
+def _mark_repository_scan_error(db: Database, tenant_id: str, repository_id: str) -> None:
+    """Show a repository's failed default-branch scan on the repository itself.
+
+    Args:
+        db: Database handle.
+        tenant_id: Owning tenant id.
+        repository_id: The repository whose scan failed.
+    """
     db.update_tenant_repository_after_file_scan(
         tenant_id=tenant_id,
         repository_id=repository_id,
@@ -1210,6 +1226,72 @@ def _fail_job_and_repo(
         status="error",
         touch_last_scanned_at=True,
     )
+
+
+#: Most lost scan jobs one tick takes back; the rest wait for the next tick.
+RECLAIM_BATCH = 100
+#: ``error_message`` of a scan job whose lease ran out (#7538).
+LEASE_EXPIRED_ERROR = (
+    "lease expired: the worker running this scan stopped (restart, crash or deploy) "
+    "before the pass finished"
+)
+
+
+def reclaim_lost_repository_file_scan_jobs(db: Database) -> int:
+    """Take back scan jobs left ``running`` by a worker that stopped (#7538).
+
+    The job contract's stuck-job rule (JOB-1.1) applied to ``tenant_repository_file_scan_jobs``.
+    A job still ``running`` longer than its tenant's scan budget plus
+    ``APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS`` is re-queued when its branch has a resume
+    cursor (the lost pass counts against the cursor's resume-attempt cap), and failed otherwise.
+    A failed job whose branch owns the repository's status (:func:`_branch_owns_repository_status`)
+    marks the repository ``error`` as well, as any other failed scan does, so it does not stay
+    ``scanning``. Without this, the stuck job blocked every webhook-triggered scan of its branch.
+
+    A fault here is logged and never stops the tick.
+
+    Args:
+        db: Database handle for this tick.
+
+    Returns:
+        How many jobs were taken back.
+    """
+    from .config import settings
+
+    try:
+        rows = db.reclaim_stale_repository_file_scan_jobs(
+            default_budget_seconds=settings.repository_scan_budget_seconds,
+            min_budget_seconds=settings.repository_scan_budget_min_seconds,
+            max_budget_seconds=settings.repository_scan_budget_max_seconds,
+            margin_seconds=settings.repository_file_scan_lease_margin_seconds,
+            limit=RECLAIM_BATCH,
+            error=LEASE_EXPIRED_ERROR,
+        )
+    except Exception:  # noqa: BLE001 - the claim still runs; the next tick tries again
+        _logger.exception("repository file scan: could not take back lost scan jobs")
+        return 0
+
+    for row in rows or []:
+        _logger.warning(
+            "repository file scan: lease expired, job %s job_id=%s repository_id=%s branch=%s",
+            "re-queued" if row.get("status") == "queued" else "failed",
+            row.get("id"),
+            row.get("repository_id"),
+            row.get("branch"),
+        )
+        if row.get("status") != "failed":
+            continue
+        tenant_id = str(row["tenant_id"])
+        repository_id = str(row["repository_id"])
+        try:
+            repo_row = db.get_tenant_repository(tenant_id, repository_id)
+            if repo_row and _branch_owns_repository_status(repo_row, str(row["branch"])):
+                _mark_repository_scan_error(db, tenant_id, repository_id)
+        except Exception:  # noqa: BLE001 - the job is already failed; the status is best effort
+            _logger.exception(
+                "repository file scan: could not mark repository_id=%s errored", repository_id
+            )
+    return len(rows or [])
 
 
 def process_next_repository_file_scan_job(db: Database) -> int:
@@ -1226,12 +1308,16 @@ def process_next_repository_file_scan_job(db: Database) -> int:
     default branch, so a side branch — including the ephemeral pull-request heads
     REPO-4.3 queues — fails its own job without zeroing the repository's counts.
 
+    Before claiming, the tick takes back jobs left ``running`` by a worker that stopped
+    (:func:`reclaim_lost_repository_file_scan_jobs`, #7538).
+
     Args:
         db: Database handle for this tick.
 
     Returns:
         1 if a job ran, 0 if the queue was empty.
     """
+    reclaim_lost_repository_file_scan_jobs(db)
     job = db.claim_next_repository_file_scan_job()
     if not job:
         return 0

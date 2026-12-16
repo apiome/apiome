@@ -77,7 +77,10 @@ JS_CONSUMER, JS_PROVIDER = "ConformanceJsWeb", "ConformanceJsAPI"
 JVM_CONSUMER, JVM_PROVIDER = "ConformanceJvmWeb", "ConformanceJvmAPI"
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+#: A uuid, with the single quotes the CLI's YAML output puts around one only when it starts like
+#: a number (``'09aba407-…'``, but bare ``c1f0…``): the quoting follows the random uuid, not the broker.
+_UUID_TEXT = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_UUID = re.compile(rf"'{_UUID_TEXT}'|{_UUID_TEXT}")
 _TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?")
 _HTTP_DATE = re.compile(r"[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT")
 #: The stub provider's ``Server`` header names the runner's Python version.

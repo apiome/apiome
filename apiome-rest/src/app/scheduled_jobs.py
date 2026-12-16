@@ -13,7 +13,7 @@ One slot is one installation-wide job (no tenant): the sweep's own due-selection
 tenants and rows the pass touches. Per-tenant jobs come when each engine moves (JOB-1.6, #7904).
 
 The module also holds the retention jobs of #7787 — purge functions that shipped as "run from cron"
-and that nothing called, and the purges V500 added for tables that had no retention — and the
+and that nothing called, and the purges V502 added for tables that had no retention — and the
 retention of the job table itself. Every purge deletes in batches (:func:`_purge`).
 
 **Missed slots.** Every schedule follows one rule, :data:`MISSED_RUN_ONCE`: a slot that comes due
@@ -276,6 +276,13 @@ def _contract_automation(db: Any) -> Any:
     return {**counts, "events": process_contract_events(db)}
 
 
+def _contract_draft_changes(db: Any) -> Any:
+    """Queue a contract run for each changed draft of an automatic contract (SCT-3.4, #7572)."""
+    from .contract_automation import process_contract_draft_sweep
+
+    return process_contract_draft_sweep(db)
+
+
 def _pact_remediation(db: Any) -> Any:
     """Remediate stale pacts and run the due scheduled Pact verifications (PFX-6.2, #6954)."""
     from .pact_remediation_sweep import process_pact_remediation_sweep
@@ -411,7 +418,7 @@ RETENTION_PURGE_MAX_BATCHES = 50
 
 
 def _purge(function: str, days_setting: Optional[str], default_days: int) -> Callable[[Any], Dict[str, int]]:
-    """Build the handler that calls one batched ``apiome.purge_*`` function (V500).
+    """Build the handler that calls one batched ``apiome.purge_*`` function (V502).
 
     Each call deletes at most one batch and commits; the handler repeats it until a call comes
     back short or :data:`RETENTION_PURGE_MAX_BATCHES` were taken, so no purge holds one long
@@ -595,6 +602,14 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         _floor("contracts_automation_interval_seconds", 1),
         "Queue and check contract runs; send their notifications",
         setting="APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS",
+    ),
+    ScheduledJob(
+        "contract_draft_changes",
+        "sweep.contract_draft_changes",
+        _contract_draft_changes,
+        _floor("contracts_draft_sweep_interval_seconds", 1),
+        "Queue contract runs for drafts changed since the last pass",
+        setting="APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS",
     ),
     ScheduledJob(
         "pact_remediation",

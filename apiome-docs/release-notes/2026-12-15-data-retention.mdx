@@ -28,7 +28,7 @@ purges run on the worker, each in batches, and a new page — [Data retention](/
   `apiome.legacy_signup_invitation` go with their rows. To keep a copy, export them before you
   upgrade.
 
-**Upgrading.** Migration `V500` adds 13 indexes; on a large database build them first with
+**Upgrading.** Migration `V502` adds 13 indexes; on a large database build them first with
 `CREATE INDEX CONCURRENTLY`. A day after the scheduler first starts, the new purges start deleting
 what has built up, so raise a setting before you upgrade if you want to keep more. See
 [Upgrading to this release](/admin/data-retention#upgrading-to-this-release).

@@ -104,9 +104,6 @@ def test_enqueue_on_publish_is_one_statement_scoped_to_the_tenant() -> None:
 def test_one_failing_row_never_stops_the_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.config.settings.contracts_automation_enabled", True)
     monkeypatch.setattr(automation, "enqueue_due_schedules", lambda db, limit: {"ticked": 0, "queued": 0})
-    monkeypatch.setattr(
-        automation, "enqueue_draft_changes", lambda db, debounce_seconds, limit: {"queued": 1, "baselines": 2}
-    )
     rows = [{"id": "1", "tenant_id": "t"}, {"id": "2", "tenant_id": "t"}, {"id": "3", "tenant_id": "t"}]
     monkeypatch.setattr(automation, "claim_queued", lambda db, limit: rows)
     closed: List[tuple] = []
@@ -119,7 +116,7 @@ def test_one_failing_row_never_stops_the_sweep(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(automation, "process_queue_item", process)
     counts = automation.process_contract_automation_sweep(object())
-    assert (counts["done"], counts["error"], counts["drafts"], counts["baselines"]) == (2, 1, 1, 2)
+    assert (counts["done"], counts["error"]) == (2, 1)
     assert closed == [("2", "error")]
 
 
@@ -136,10 +133,90 @@ def test_a_failing_selection_still_drains_the_queue(monkeypatch: pytest.MonkeyPa
         raise RuntimeError("selection failed")
 
     monkeypatch.setattr(automation, "enqueue_due_schedules", broken)
-    monkeypatch.setattr(automation, "enqueue_draft_changes", broken)
     monkeypatch.setattr(automation, "claim_queued", lambda db, limit: [{"id": "1", "tenant_id": "t"}])
     monkeypatch.setattr(automation, "process_queue_item", lambda db, row: automation.OUTCOME_SKIPPED)
     assert automation.process_contract_automation_sweep(object())["skipped"] == 1
+
+
+class _Recorder:
+    """A database handle that records each statement and answers with ``rows``."""
+
+    def __init__(self, rows: List[Dict[str, Any]]) -> None:
+        self.calls: List[tuple] = []
+        self.rows = rows
+
+    def execute_query(self, query: str, params: Any = None) -> List[Dict[str, Any]]:
+        self.calls.append((query, params))
+        return self.rows
+
+
+def test_the_queue_drain_never_selects_drafts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#7572: the 10-second drain no longer runs the draft selection; its own job does."""
+    monkeypatch.setattr("app.config.settings.contracts_automation_enabled", True)
+    monkeypatch.setattr(automation, "enqueue_due_schedules", lambda db, limit: {"ticked": 0, "queued": 0})
+    monkeypatch.setattr(automation, "claim_queued", lambda db, limit: [])
+    monkeypatch.setattr(
+        automation, "enqueue_draft_changes", lambda *a, **k: pytest.fail("the drain selected drafts")
+    )
+    counts = automation.process_contract_automation_sweep(object())
+    assert "drafts" not in counts and "baselines" not in counts
+
+
+def test_the_draft_selection_is_change_driven() -> None:
+    """#7572: candidates come from changed drafts and edited contracts since a watermark."""
+    sql = " ".join(automation._ENQUEUE_DRAFT_SQL.split())
+    assert "JOIN apiome.version_content_changes ch ON ch.changed_at >= b.since" in sql
+    assert "c.updated_at >= b.since" in sql
+    assert "FROM apiome.contract_draft_sweep s" in sql
+    # The pair probe and the debounce read only the candidates, never contract × every draft.
+    assert "FROM candidates k" in sql
+    assert sql.count("LEFT JOIN LATERAL") == 1
+
+
+def test_enqueue_draft_changes_passes_the_window_and_the_limit_twice() -> None:
+    db = _Recorder([{"due": 3, "queued": 2, "baselines": 1, "moved": 1}])
+    assert automation.enqueue_draft_changes(db, debounce_seconds=300, limit=50, lookback_seconds=900) == {
+        "queued": 2,
+        "baselines": 1,
+    }
+    # (look-back window, debounce, limit for the pairs, limit for the watermark's "not cut short").
+    assert db.calls[0][1] == (1200, 300, 50, 50)
+
+
+def test_enqueue_draft_changes_clamps_its_arguments() -> None:
+    db = _Recorder([])
+    assert automation.enqueue_draft_changes(db, debounce_seconds=-5, limit=0, lookback_seconds=-1) == {
+        "queued": 0,
+        "baselines": 0,
+    }
+    assert db.calls[0][1] == (0, 0, 1, 1)
+
+
+@pytest.mark.parametrize(("interval", "expected"), [(1, 900), (60, 900), (450, 900), (600, 1200), (0, 900)])
+def test_the_look_back_covers_two_passes(interval: int, expected: int) -> None:
+    assert automation.draft_lookback_seconds(interval) == expected
+
+
+def test_the_draft_sweep_reads_its_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.config.settings.contracts_automation_enabled", True)
+    monkeypatch.setattr("app.config.settings.contracts_automation_batch_size", 7)
+    monkeypatch.setattr("app.config.settings.contracts_draft_debounce_seconds", 120)
+    monkeypatch.setattr("app.config.settings.contracts_draft_sweep_interval_seconds", 600)
+    seen: List[Dict[str, Any]] = []
+
+    def enqueue(db: Any, **kwargs: Any) -> Dict[str, int]:
+        seen.append(kwargs)
+        return {"queued": 4, "baselines": 5}
+
+    monkeypatch.setattr(automation, "enqueue_draft_changes", enqueue)
+    assert automation.process_contract_draft_sweep(object()) == {"drafts": 4, "baselines": 5}
+    assert seen == [{"debounce_seconds": 120, "limit": 70, "lookback_seconds": 1200}]
+
+
+def test_the_draft_sweep_honours_the_kill_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.config.settings.contracts_automation_enabled", False)
+    monkeypatch.setattr(automation, "enqueue_draft_changes", lambda *a, **k: pytest.fail("selected while disabled"))
+    assert automation.process_contract_draft_sweep(object()) == {"drafts": 0, "baselines": 0}
 
 
 # ------------------------------------------------------------------------------------ schedules

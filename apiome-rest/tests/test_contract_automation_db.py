@@ -9,6 +9,8 @@ Over the real schema (apiome-db V470), inside one always-rolled-back transaction
   ``publish`` trigger and the policy target, and raises ``contract.verdict.changed``;
 * identical (revision, spec stamp) pairs are skipped as ``duplicate``;
 * a draft's first sighting is a baseline; a stamp change queues a run, debounced to one per 5 minutes;
+* the draft sweep only looks at drafts and contracts changed since its watermark (#7572): an
+  unchanged pair is never looked at again, a pass cut short by its limit keeps the watermark;
 * a contract schedule lives in ``verification_schedule``, is invisible to provider-verification reads,
   ticks on its cadence and records the result; the schedule routes;
 * skipped rows (deleted contract, policy no longer automatic), stale rows, retention;
@@ -33,6 +35,7 @@ from app.contract_automation import (
     enqueue_on_publish,
     fail_stale_queue,
     process_contract_automation_sweep,
+    process_contract_draft_sweep,
     process_queue_item,
     prune_contract_automation,
 )
@@ -229,6 +232,89 @@ def test_a_draft_change_is_debounced_after_a_baseline(auto: Dict[str, Any]) -> N
     assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50)["queued"] == 1
 
 
+def _age(env: Dict[str, Any], label: str, contract_id: str) -> None:
+    """Make a draft and a contract look untouched for a day, as if the sweep had long seen them."""
+    env["cursor"].execute(
+        "UPDATE apiome.version_content_changes SET changed_at = now() - interval '1 day' WHERE version_id = %s",
+        (env["versions"][label],),
+    )
+    env["cursor"].execute(
+        "UPDATE apiome.contract SET updated_at = now() - interval '1 day' WHERE id = %s", (contract_id,)
+    )
+    env["cursor"].execute(
+        "UPDATE apiome.contract_draft_sweep SET watermark = now() - interval '2 seconds'"
+    )
+
+
+def test_the_draft_sweep_never_looks_at_an_unchanged_pair(auto: Dict[str, Any]) -> None:
+    """#7572: a pair whose draft and contract did not change since the watermark is not a candidate.
+
+    The pair is made "due" by removing its baseline row; the old selection (every automatic contract
+    against every draft) found it again on every tick, the change-driven one never looks at it.
+    """
+    env = auto
+    contract = _contract(env, [_case("Rex")], slug="latest")
+    draft = env["versions"]["2.0.0"]
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50) == {"queued": 0, "baselines": 1}
+    env["cursor"].execute("DELETE FROM apiome.contract_run_queue WHERE version_id = %s", (draft,))
+    _age(env, "2.0.0", contract["id"])
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50) == {"queued": 0, "baselines": 0}
+    assert _queue(env) == []
+    # A change to the draft makes it a candidate again (no row: a baseline).
+    _bump(env, "2.0.0")
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50) == {"queued": 0, "baselines": 1}
+
+
+def test_an_edited_contract_baselines_its_drafts(auto: Dict[str, Any]) -> None:
+    env = auto
+    contract = _contract(env, [_case("Rex")], slug="latest")
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50)["baselines"] == 1
+    env["cursor"].execute("DELETE FROM apiome.contract_run_queue WHERE tenant_id = %s", (env["tenant"]["tenant"],))
+    _age(env, "2.0.0", contract["id"])
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50)["baselines"] == 0
+    env["cursor"].execute("UPDATE apiome.contract SET updated_at = now() WHERE id = %s", (contract["id"],))
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50)["baselines"] == 1
+
+
+def test_a_draft_change_records_when_and_a_full_pass_moves_the_watermark(auto: Dict[str, Any]) -> None:
+    env = auto
+    _contract(env, [_case("Rex")], slug="latest")
+    draft = env["versions"]["2.0.0"]
+    changed = "SELECT changed_at FROM apiome.version_content_changes WHERE version_id = %s"
+    # A new revision has its row.
+    env["cursor"].execute(changed, (draft,))
+    assert env["cursor"].fetchone() is not None
+    env["cursor"].execute("DELETE FROM apiome.version_content_changes WHERE version_id = %s", (draft,))
+    # A write that leaves the stamp alone records nothing.
+    env["cursor"].execute("UPDATE apiome.versions SET updated_at = now() WHERE id = %s", (draft,))
+    env["cursor"].execute(changed, (draft,))
+    assert env["cursor"].fetchone() is None
+    # A write that moves the stamp records when.
+    _bump(env, "2.0.0")
+    env["cursor"].execute(changed, (draft,))
+    assert env["cursor"].fetchone()["changed_at"] is not None
+
+    env["cursor"].execute("DELETE FROM apiome.contract_draft_sweep")
+    enqueue_draft_changes(env["db"], debounce_seconds=300, limit=50)
+    env["cursor"].execute("SELECT watermark FROM apiome.contract_draft_sweep")
+    assert env["cursor"].fetchone()["watermark"] is not None
+
+
+def test_a_pass_cut_short_keeps_the_watermark(auto: Dict[str, Any]) -> None:
+    env = auto
+    _contract(env, [_case("Rex")], slug="one")
+    _contract(env, [_case("Rex")], slug="two")
+    env["cursor"].execute("DELETE FROM apiome.contract_draft_sweep")
+    # Two due pairs, a limit of one: the pass is cut short and records no watermark.
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=1)["baselines"] == 1
+    env["cursor"].execute("SELECT COUNT(*) AS n FROM apiome.contract_draft_sweep")
+    assert env["cursor"].fetchone()["n"] == 0
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=1)["baselines"] == 1
+    assert enqueue_draft_changes(env["db"], debounce_seconds=300, limit=1)["baselines"] == 0
+    env["cursor"].execute("SELECT COUNT(*) AS n FROM apiome.contract_draft_sweep")
+    assert env["cursor"].fetchone()["n"] == 1
+
+
 # ---------------------------------------------------------------------------------------- schedule
 
 
@@ -291,8 +377,9 @@ def test_the_sweep_queues_and_runs_in_one_tick(auto: Dict[str, Any]) -> None:
     env = auto
     _contract(env, [_case("Rex")], slug="latest")
     _publish(env, "1.0.0")
+    assert process_contract_draft_sweep(env["db"]) == {"drafts": 0, "baselines": 1}  # 2.0.0's first sighting
     counts = process_contract_automation_sweep(env["db"])
-    assert counts["done"] == 1 and counts["baselines"] == 1  # the 2.0.0 draft's first sighting
+    assert counts["done"] == 1
 
 
 def test_stale_rows_and_retention(auto: Dict[str, Any]) -> None:

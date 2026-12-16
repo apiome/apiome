@@ -1,0 +1,49 @@
+---
+title: Upgrade notes — job handling (RC10)
+description: "New roles, the job table and the 202 answer: what changes when you upgrade."
+sidebar_position: 2.66
+tags: [admin, operations]
+---
+
+RC10 moves background work out of the API process. Read this before you upgrade a running
+installation.
+
+## Before you upgrade
+
+1. **Back up**, then apply the migrations as the gated step in the
+   [production runbook](./operating-apiome.mdx#runbooks). RC10 adds the shared job table
+   (migration `V496`).
+2. **Add the two roles to your deployment.** The Compose files already define `apiome-worker` and
+   `apiome-scheduler`. If you deploy another way, start the same image as
+   `python -m app worker` and `python -m app scheduler`. See
+   [Deploy the API, worker and scheduler](./deploy-the-job-roles.mdx).
+3. **Raise PostgreSQL `max_connections`** if you run more than one replica of a role; the
+   [connection budget](./deploy-the-job-roles.mdx#connection-budget) has the arithmetic.
+
+## What changes
+
+- **`rest` now runs as `api`.** It starts no sweep, import or delivery. Without a worker those
+  stay `queued`. To keep a single container, set `APIOME_REST_ROLE=all` and do not start the
+  other two.
+- **Scheduled work is jobs.** Each sweep is a row of `apiome.job_schedule`; after the first run
+  the row, not the setting, decides the interval. See
+  [Scheduled jobs](./operating-apiome.mdx#scheduled-jobs).
+- **Job-creating requests can answer `202`.** An import waits up to two seconds, then answers
+  `202 Accepted` with `Location: /v1/jobs/{id}` and `Retry-After`. Clients that read only `200`
+  must follow the `Location` address, or send `Prefer: wait=N` (up to 10 seconds).
+  `apiome import` and `apiome jobs show --wait` already do. See the
+  [Jobs REST reference](../reference/rest/jobs.md) and the
+  [`apiome jobs` reference](../reference/cli/jobs.md).
+- **The worker's poll interval** `APIOME_JOB_RUNNER_POLL_SECONDS` is now `5` (was `2`): a worker
+  also wakes when a job is queued.
+
+## Rolling upgrade
+
+Upgrade the worker and scheduler first, then the API. A job queued by a newer API that an older
+worker does not know is left in the queue until a worker that knows it runs it; the
+[version tolerance rule](./background-jobs.mdx#version-tolerance) covers payloads.
+
+## Roll back
+
+Stop the new roles and start the previous image as role `all`. Jobs still `queued` stay in the
+table and run again once the new roles return.
