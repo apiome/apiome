@@ -310,6 +310,7 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_lint_waiver_expiry_sweep` | `lint_waiver_expiry` | `sweep.lint_waiver_expiry` | 5 min | — |
 | `_verification_schedule_sweep` | `verification_schedule` | `sweep.verification_schedule` | 60 s | `APIOME_VERIFICATION_SCHEDULE_INTERVAL` |
 | `_contract_automation_sweep` | `contract_automation` | `sweep.contract_automation` | 10 s | `APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS` |
+| The draft-change step of `_contract_automation_sweep` (its own job since #7572) | `contract_draft_changes` | `sweep.contract_draft_changes` | 60 s | `APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS` |
 | `_pact_remediation_sweep` | `pact_remediation` | `sweep.pact_remediation` | 5 min (at least 30 s) | `APIOME_PACT_REMEDIATION_INTERVAL` |
 | `_pact_migration_sync_sweep` | `pact_migration_sync` | `sweep.pact_migration_sync` | 60 s (at least 15 s) | `APIOME_PACT_MIGRATION_SYNC_INTERVAL` |
 | `_async_job_retention_sweep` | `async_job_retention` | `sweep.async_job_retention` | 5 min | — |
@@ -318,6 +319,12 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_repository_webhook_ip_range_sweep` | `repository_webhook_ip_range` | `sweep.repository_webhook_ip_range` | 1 h; first run 20 s after the row is created | — |
 | `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
 | `_sdk_regen_sweep` (a worker loop until JOB-1.17) | `sdk_regen` | `sweep.sdk_regen` | 30 s (at least 1 s) | `APIOME_SDK_REGEN_INTERVAL` |
+
+`sweep.contract_draft_changes` queues a contract run when a draft of a project with an automatic
+contract changes. Each pass looks only at the drafts whose content changed, and the automatic
+contracts created or edited, since its last complete pass (less a 15-minute look-back plus the
+draft debounce). It never looks at every contract against every draft. The watermark is the one
+row of `apiome.contract_draft_sweep`. `sweep.contract_automation` runs the queued runs.
 
 New in RC10, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
 the nine daily purges `retention_<name>` (`retention.<name>`), listed under

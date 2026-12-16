@@ -1,0 +1,27 @@
+---
+slug: change-driven-contract-draft-sweep
+title: "Contracts: the draft-change sweep only looks at what changed"
+description: "Finding changed drafts for automatic contracts no longer joins every contract to every draft every 10 seconds."
+authors: [apiome]
+---
+
+**Fixed.** A contract whose version policy is `latest-published` or `every-version` runs again when
+a draft of its project changes. To find those drafts, the queue drain checked every automatic
+contract against every unpublished version of its project, across all workspaces, every 10
+seconds. It did so even when nothing had changed, so its database cost grew with contracts ×
+drafts.
+
+{/* truncate */}
+
+- The draft step is now its own scheduled job, `sweep.contract_draft_changes`, every 60 seconds by
+  default (`APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS`). The scheduler enqueues one job per slot
+  for the whole installation. `sweep.contract_automation` still drains the queue every 10 seconds.
+- Each pass looks only at the drafts whose content changed, and the automatic contracts created
+  or edited, since its last complete pass. It looks back an extra 15 minutes plus the draft debounce
+  to catch late commits. The watermark is the one row of `apiome.contract_draft_sweep`. The time of
+  each revision's last content change is in `apiome.version_content_changes`.
+- What runs is unchanged: a draft's first sighting is a baseline, and a change after that queues
+  one run per contract per draft per `APIOME_CONTRACTS_DRAFT_DEBOUNCE_SECONDS`. The Publish dialog
+  still queues its own runs at once.
+- See [Background jobs → Scheduled jobs](/admin/background-jobs#scheduled-jobs). apiome-rest
+  1.978.0, OpenAPI 1.790.0, apiome-db 0.332.0 (migration V501).

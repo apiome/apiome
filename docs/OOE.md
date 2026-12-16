@@ -121,7 +121,7 @@ Move background work out of apiome-rest before building more features on it. Fro
 | 74 | ✅ [#7538](https://github.com/apiome/apiome/issues/7538) | — | ? | A crashed repository file scan leaves its job `running` forever and silently blocks…; Key: RCH-15; Effort: S; Notes: Rest of #7906: one queue per PR. |
 | 75 | ✅ [#7539](https://github.com/apiome/apiome/issues/7539) | — | ? | An MCP discovery job left `queued` / `running` blocks its endpoint from ever being…; Key: RCH-16; Effort: S; Notes: High severity. Can land with #8002. |
 | 76 | ⬜ [#7545](https://github.com/apiome/apiome/issues/7545) | — | ? | Auto-export queue: one tenant at its export-slot cap starves every other tenant; Key: RCH-22; Effort: S |
-| 77 | ⬜ [#7572](https://github.com/apiome/apiome/issues/7572) | — | ? | Contracts draft-change sweep joins every automatic contract to every unpublished version…; Key: RCH-49; Effort: S |
+| 77 | ✅ [#7572](https://github.com/apiome/apiome/issues/7572) | — | ? | Contracts draft-change sweep joins every automatic contract to every unpublished version…; Key: RCH-49; Effort: S |
 | 78 | ⬜ [#7787](https://github.com/apiome/apiome/issues/7787) | — | ? | Retention exists on paper: nine purge functions are never scheduled, several delete…; Key: RDB-18; Effort: S |
 | 79 | ⬜ [#7792](https://github.com/apiome/apiome/issues/7792) | — | ? | The usage sweep (V290) missed the treatment its agent twin got in V429; small…; Key: RDB-23; Effort: S |
 | 80 | ⬜ [#7907](https://github.com/apiome/apiome/issues/7907) | — | ? | See and operate the queue: metrics, an admin view, alerts and a runbook; Key: JOB-1.9; Effort: M; Notes: Metrics and alerts only; the admin pages are below. |

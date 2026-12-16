@@ -14,12 +14,15 @@ itself and carries them out:
   against the draft — at most one per contract per draft per ``contracts_draft_debounce_seconds``
   (5 minutes) — so the Publish dialog (SCT-7.1) has a fresh answer. The first time a contract sees a
   draft it records the stamp as a **baseline** and runs nothing: only a change after that counts.
+  The draft sweep (:func:`process_contract_draft_sweep`, #7572) is its own scheduled job, every
+  ``contracts_draft_sweep_interval_seconds`` (60 s), and only looks at drafts and contracts changed
+  since its watermark — never every contract against every draft.
 * **On a schedule** (:func:`enqueue_due_schedules`): a contract's optional schedule lives in
   ``verification_schedule`` (V253, ``contract_id`` since V470; :mod:`app.contract_schedule`) and,
   every ``cadence_seconds``, queues a run against the project's latest published version.
 
 The **queue** (``contract_run_queue``) is drained by :func:`process_contract_automation_sweep`, which
-the API process runs every ``contracts_automation_interval_seconds`` (10 s), so a publish that breaks
+the worker runs every ``contracts_automation_interval_seconds`` (10 s), so a publish that breaks
 a bound contract has its failed run within a minute. Queueing is idempotent twice over: one open row
 per (contract, version, content stamp), and a claimed row whose (contract revision, spec stamp) pair
 already has a run is ``skipped`` as ``duplicate`` — the same pair is never run twice.
@@ -53,6 +56,7 @@ from .contract_store import ContractNotFoundError, list_cases, read_contract, re
 __all__ = [
     "ACTOR_KIND_SYSTEM",
     "AUTOMATIC_POLICIES",
+    "DRAFT_LOOKBACK_SECONDS",
     "OUTCOME_DONE",
     "OUTCOME_ERROR",
     "OUTCOME_SKIPPED",
@@ -66,6 +70,7 @@ __all__ = [
     "TRIGGER_PUBLISH",
     "TRIGGER_SCHEDULE",
     "claim_queued",
+    "draft_lookback_seconds",
     "enqueue_draft_changes",
     "enqueue_due_schedules",
     "enqueue_for_gate",
@@ -73,6 +78,7 @@ __all__ = [
     "fail_stale_queue",
     "policy_target_key",
     "process_contract_automation_sweep",
+    "process_contract_draft_sweep",
     "process_queue_item",
     "prune_contract_automation",
     "run_on_publish",
@@ -206,14 +212,44 @@ def run_on_publish(*, tenant_id: str, project_id: str, version_record_id: str) -
         log.exception("could not queue contract runs after the publish of version %s", version_record_id)
 
 
+#: Seconds the draft sweep looks back past its watermark, at the least: a change whose transaction
+#: commits after a pass started is still seen, and so is a pair the debounce held back (#7572).
+DRAFT_LOOKBACK_SECONDS = 900
+
 _ENQUEUE_DRAFT_SQL = f"""
-WITH pairs AS (
+WITH bounds AS (
+    -- The watermark (minus infinity before the first complete pass), widened by the look-back.
+    SELECT LEAST(
+               COALESCE((SELECT s.watermark FROM apiome.contract_draft_sweep s WHERE s.id), '-infinity'::timestamptz),
+               clock_timestamp() - make_interval(secs => %s)
+           ) AS since,
+           clock_timestamp() AS started
+),
+candidates AS (
+    -- Drafts changed since then, with the automatic contracts of their project.
+    SELECT c.id AS contract_id, v.id AS version_id
+    FROM bounds b
+    JOIN apiome.version_content_changes ch ON ch.changed_at >= b.since
+    JOIN apiome.versions v
+      ON v.id = ch.version_id AND v.published IS NOT TRUE AND v.deleted_at IS NULL
+    JOIN apiome.contract c
+      ON c.project_id = v.project_id AND c.deleted_at IS NULL AND c.version_policy IN {_AUTOMATIC_SQL}
+    UNION
+    -- Automatic contracts created or edited since then, with the drafts of their project.
+    SELECT c.id, v.id
+    FROM bounds b
+    JOIN apiome.contract c
+      ON c.updated_at >= b.since AND c.deleted_at IS NULL AND c.version_policy IN {_AUTOMATIC_SQL}
+    JOIN apiome.versions v
+      ON v.project_id = c.project_id AND v.published IS NOT TRUE AND v.deleted_at IS NULL
+),
+pairs AS (
     SELECT c.tenant_id, c.id AS contract_id, v.id AS version_id, v.content_stamp,
            last.version_stamp AS last_stamp
-    FROM apiome.contract c
+    FROM candidates k
+    JOIN apiome.contract c ON c.id = k.contract_id
+    JOIN apiome.versions v ON v.id = k.version_id
     JOIN apiome.projects p ON p.id = c.project_id AND p.deleted_at IS NULL
-    JOIN apiome.versions v
-      ON v.project_id = c.project_id AND v.deleted_at IS NULL AND v.published IS NOT TRUE
     LEFT JOIN LATERAL (
         SELECT q.version_stamp, q.created_at, q.reason
         FROM apiome.contract_run_queue q
@@ -222,8 +258,7 @@ WITH pairs AS (
         ORDER BY q.created_at DESC, (q.reason IS NOT DISTINCT FROM 'baseline') ASC
         LIMIT 1
     ) last ON TRUE
-    WHERE c.deleted_at IS NULL AND c.version_policy IN {_AUTOMATIC_SQL}
-      AND (last.version_stamp IS NULL OR last.version_stamp <> v.content_stamp)
+    WHERE (last.version_stamp IS NULL OR last.version_stamp <> v.content_stamp)
       AND (
             last.created_at IS NULL
          OR last.reason IS NOT DISTINCT FROM 'baseline'
@@ -231,20 +266,39 @@ WITH pairs AS (
       )
     ORDER BY last.created_at ASC NULLS FIRST
     LIMIT %s
+),
+queued AS (
+    INSERT INTO apiome.contract_run_queue
+        (tenant_id, contract_id, version_id, version_stamp, trigger, state, reason, finished_at)
+    SELECT tenant_id, contract_id, version_id, content_stamp, 'draft-change',
+           CASE WHEN last_stamp IS NULL THEN 'skipped' ELSE 'queued' END,
+           CASE WHEN last_stamp IS NULL THEN 'baseline' END,
+           CASE WHEN last_stamp IS NULL THEN CURRENT_TIMESTAMP END
+    FROM pairs
+    ON CONFLICT (contract_id, version_id, version_stamp) WHERE state IN ('queued', 'running') DO NOTHING
+    RETURNING state
+),
+moved AS (
+    -- A pass the limit did not cut short has seen every due pair: the next one starts from here.
+    INSERT INTO apiome.contract_draft_sweep AS s (id, watermark, swept_at)
+    SELECT TRUE, b.started, CURRENT_TIMESTAMP
+    FROM bounds b
+    WHERE (SELECT COUNT(*) FROM pairs) < %s
+    ON CONFLICT (id) DO UPDATE
+        SET watermark = GREATEST(s.watermark, EXCLUDED.watermark),
+            swept_at = EXCLUDED.swept_at
+    RETURNING watermark
 )
-INSERT INTO apiome.contract_run_queue
-    (tenant_id, contract_id, version_id, version_stamp, trigger, state, reason, finished_at)
-SELECT tenant_id, contract_id, version_id, content_stamp, 'draft-change',
-       CASE WHEN last_stamp IS NULL THEN 'skipped' ELSE 'queued' END,
-       CASE WHEN last_stamp IS NULL THEN 'baseline' END,
-       CASE WHEN last_stamp IS NULL THEN CURRENT_TIMESTAMP END
-FROM pairs
-ON CONFLICT (contract_id, version_id, version_stamp) WHERE state IN ('queued', 'running') DO NOTHING
-RETURNING state
+SELECT (SELECT COUNT(*) FROM pairs) AS due,
+       (SELECT COUNT(*) FROM queued WHERE state = 'queued') AS queued,
+       (SELECT COUNT(*) FROM queued WHERE state = 'skipped') AS baselines,
+       (SELECT COUNT(*) FROM moved) AS moved
 """
 
 
-def enqueue_draft_changes(database: Any, *, debounce_seconds: int, limit: int) -> Dict[str, int]:
+def enqueue_draft_changes(
+    database: Any, *, debounce_seconds: int, limit: int, lookback_seconds: int = DRAFT_LOOKBACK_SECONDS
+) -> Dict[str, int]:
     """Queue a run for each (automatic contract, draft) whose draft content stamp moved.
 
     A pair is due when the draft's ``content_stamp`` differs from the stamp of the pair's newest
@@ -252,17 +306,29 @@ def enqueue_draft_changes(database: Any, *, debounce_seconds: int, limit: int) -
     yields one run now and one more, at the latest stamp, once the window has passed. A pair with no
     row yet gets a **baseline** row (``skipped``, reason ``baseline``) and no run.
 
+    **Change-driven (#7572).** Only pairs that can be due are looked at: drafts whose content
+    changed (``apiome.version_content_changes``, V501) and automatic contracts created or edited
+    (``contract.updated_at``) since the sweep's watermark (``apiome.contract_draft_sweep``), less
+    ``debounce_seconds + lookback_seconds``. A pass with fewer due pairs than ``limit`` moves the
+    watermark to when it started; a pass cut short leaves it, so the next pass sees the rest. Before
+    the first complete pass every pair is looked at once.
+
     Args:
         database: The database layer.
         debounce_seconds: At most one run per contract per draft per this many seconds.
-        limit: Pairs looked at per call (the rest wait for the next tick).
+        limit: Due pairs handled per call (the rest wait for the next pass).
+        lookback_seconds: How far before the watermark (and the debounce window) changes are still
+            looked at; covers late commits and the time between passes.
 
     Returns:
         ``{"queued": n, "baselines": m}``.
     """
-    rows = database.execute_query(_ENQUEUE_DRAFT_SQL, (max(0, int(debounce_seconds)), max(1, int(limit))))
-    states = [str(row.get("state")) for row in rows or []]
-    return {"queued": states.count("queued"), "baselines": states.count("skipped")}
+    debounce = max(0, int(debounce_seconds))
+    batch = max(1, int(limit))
+    window = debounce + max(0, int(lookback_seconds))
+    rows = database.execute_query(_ENQUEUE_DRAFT_SQL, (window, debounce, batch, batch))
+    row = dict(rows[0]) if rows else {}
+    return {"queued": int(row.get("queued") or 0), "baselines": int(row.get("baselines") or 0)}
 
 
 _ENQUEUE_FOR_GATE_SQL = """
@@ -520,21 +586,65 @@ def process_queue_item(database: Any, row: Mapping[str, Any]) -> str:
 # ------------------------------------------------------------------------------------ the sweep
 
 
-def process_contract_automation_sweep(database: Any) -> Dict[str, int]:
-    """One tick: queue due schedules and changed drafts, then run what is queued.
+def draft_lookback_seconds(interval_seconds: int) -> int:
+    """How far past its watermark the draft sweep looks, for a given time between passes.
 
-    Each step is independent: a fault in one is logged and the next still runs; one queue row's
-    failure closes that row as ``error`` and never stops the rest.
+    At least :data:`DRAFT_LOOKBACK_SECONDS`, and at least two passes' worth, so a pair the debounce
+    holds back is still looked at by a pass after its window ends.
+
+    Args:
+        interval_seconds: Seconds between draft sweep passes.
+
+    Returns:
+        The look-back in seconds (added to the debounce window).
+    """
+    return max(DRAFT_LOOKBACK_SECONDS, 2 * max(1, int(interval_seconds)))
+
+
+def process_contract_draft_sweep(database: Any) -> Dict[str, int]:
+    """One pass of the draft sweep (#7572): queue a run for each changed draft of an automatic contract.
+
+    Its own scheduled job (``sweep.contract_draft_changes``, every
+    ``contracts_draft_sweep_interval_seconds``), so one scheduler enqueues it once per slot for the
+    whole installation; the queue drain (:func:`process_contract_automation_sweep`) runs what it
+    queues. A fault is raised: the job fails and the next slot retries.
 
     Args:
         database: The sweep's database handle.
 
     Returns:
-        Counts: ``scheduled``, ``drafts``, ``baselines``, ``done``, ``skipped``, ``error``.
+        Counts: ``drafts`` (runs queued) and ``baselines``.
     """
     from .config import settings
 
-    counts = {"scheduled": 0, "drafts": 0, "baselines": 0, OUTCOME_DONE: 0, OUTCOME_SKIPPED: 0, OUTCOME_ERROR: 0}
+    if not settings.contracts_automation_enabled:
+        return {"drafts": 0, "baselines": 0}
+    batch = max(1, int(settings.contracts_automation_batch_size))
+    drafts = enqueue_draft_changes(
+        database,
+        debounce_seconds=settings.contracts_draft_debounce_seconds,
+        limit=batch * 10,
+        lookback_seconds=draft_lookback_seconds(settings.contracts_draft_sweep_interval_seconds),
+    )
+    return {"drafts": drafts["queued"], "baselines": drafts["baselines"]}
+
+
+def process_contract_automation_sweep(database: Any) -> Dict[str, int]:
+    """One tick: queue due schedules, then run what is queued.
+
+    Changed drafts are queued by their own job (:func:`process_contract_draft_sweep`, #7572). Each
+    step is independent: a fault in one is logged and the next still runs; one queue row's failure
+    closes that row as ``error`` and never stops the rest.
+
+    Args:
+        database: The sweep's database handle.
+
+    Returns:
+        Counts: ``scheduled``, ``done``, ``skipped``, ``error``.
+    """
+    from .config import settings
+
+    counts = {"scheduled": 0, OUTCOME_DONE: 0, OUTCOME_SKIPPED: 0, OUTCOME_ERROR: 0}
     if not settings.contracts_automation_enabled:
         return counts
     batch = max(1, int(settings.contracts_automation_batch_size))
@@ -542,13 +652,6 @@ def process_contract_automation_sweep(database: Any) -> Dict[str, int]:
         counts["scheduled"] = enqueue_due_schedules(database, limit=batch)["queued"]
     except Exception:  # noqa: BLE001 - the next tick retries
         log.exception("contract automation: schedule selection failed")
-    try:
-        drafts = enqueue_draft_changes(
-            database, debounce_seconds=settings.contracts_draft_debounce_seconds, limit=batch * 10
-        )
-        counts["drafts"], counts["baselines"] = drafts["queued"], drafts["baselines"]
-    except Exception:  # noqa: BLE001 - the next tick retries
-        log.exception("contract automation: draft-change selection failed")
     try:
         claimed = claim_queued(database, limit=batch)
     except Exception:  # noqa: BLE001 - the next tick retries
