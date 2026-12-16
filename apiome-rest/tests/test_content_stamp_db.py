@@ -47,6 +47,7 @@ NOT_RENDERED: Dict[str, str] = {
     "version_import_snapshots": "captured import source, not the normalized model",
     "version_overlay_renders": "render cache of an overlay",
     "version_content_counts": "Home's count rollup (DBP-1.15) — derived from the content, keyed by its stamp",
+    "version_content_changes": "when the stamp last moved (#7572) — written by a trigger on the stamp itself",
     "version_overlays": "applied on top of the rendered document, not part of the revision's model",
     "version_entity_sources": "per-entity source provenance",
     "version_source_edits": "source workspace edit log",

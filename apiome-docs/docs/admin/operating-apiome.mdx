@@ -1195,36 +1195,27 @@ running worker, every submit waits the full time and then answers `202`.
 
 #### Retention jobs
 
-Ten of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of `apiome.job`
-into `apiome.job_history` and prunes old history; the other nine each call one of the database's
-purge functions once a day. Until RC10 nothing called those nine, so their tables only grew.
+Eighteen of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
+`apiome.job` into `apiome.job_history` and prunes old history, with `APIOME_JOB_RETENTION_HOURS`
+(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other seventeen,
+`retention_<name>`, each call one of the database's purge functions once a day, in batches.
+[Data retention](./data-retention.mdx#what-is-kept-for-how-long) lists every one of them: the rows
+it deletes, how long they are kept and the setting.
 
 :::caution The first run deletes what has built up
-A day after the scheduler first starts on this release, each purge deletes every row older than its
-retention — everything those tables have kept since they were created. To keep more, raise the
-setting **before** you upgrade. To hold a purge back, turn its schedule off
+A day after the scheduler first starts on this release, each purge starts deleting every row older
+than its retention — everything those tables have kept since they were created. To keep more, raise
+the setting **before** you upgrade. To hold a purge back, turn its schedule off
 (`UPDATE apiome.job_schedule SET enabled = false WHERE name = 'retention_verification_evidence'`),
-or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all nine turned
-off.
+or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all seventeen
+turned off.
 :::
 
-| Schedule | Deletes | Setting | Default |
-| --- | --- | --- | --- |
-| `retention_jobs` | Finished jobs, into the job history; then old history | `APIOME_JOB_RETENTION_HOURS`, `APIOME_JOB_HISTORY_RETENTION_DAYS` | `24` hours, `30` days |
-| `retention_verification_evidence` | Verification runs with their operations and assertions | `APIOME_VERIFICATION_EVIDENCE_RETENTION_DAYS` | `365` days |
-| `retention_verification_target_audit` | Verification-target audit entries | `APIOME_VERIFICATION_TARGET_AUDIT_RETENTION_DAYS` | `365` days |
-| `retention_payload_analysis` | Payload analyses a newer one replaced, or of a deleted revision | `APIOME_PAYLOAD_ANALYSIS_RETENTION_DAYS` | `90` days |
-| `retention_conversion_evidence_snapshots` | Conversion evidence snapshots nothing refers to | `APIOME_CONVERSION_EVIDENCE_SNAPSHOT_RETENTION_DAYS` | `90` days |
-| `retention_preservation_claims` | Preservation claims removed that long ago | `APIOME_PRESERVATION_CLAIM_RETENTION_DAYS` | `30` days |
-| `retention_mock_capture_exchanges` | Captured mock traffic past its own expiry | — | — |
-| `retention_provider_verification_reports` | Provider verification reports | `APIOME_PROVIDER_VERIFICATION_REPORT_RETENTION_DAYS` | `365` days |
-| `retention_verification_schedule_runs` | Verification schedule runs | `APIOME_VERIFICATION_SCHEDULE_RUN_RETENTION_DAYS` | `365` days |
-| `retention_security_probe_reports` | Security probe reports | `APIOME_SECURITY_PROBE_REPORT_RETENTION_DAYS` | `365` days |
-
-A retention of `0` or less counts as `1` day, so no value deletes everything. The nine purges run
-one after another, never side by side. `APIOME_JOB_RETENTION_INTERVAL_SECONDS` (default `900`) and
-`APIOME_RETENTION_PURGE_INTERVAL_SECONDS` (default `86400`) are the default intervals of their
-schedules.
+A retention of `0` or less counts as `1` day, so no value deletes everything. The purges run one
+after another, never side by side, and each deletes `APIOME_RETENTION_PURGE_BATCH_SIZE` rows
+(default `10000`) at a time, up to 50 batches a run. `APIOME_JOB_RETENTION_INTERVAL_SECONDS`
+(default `900`) and `APIOME_RETENTION_PURGE_INTERVAL_SECONDS` (default `86400`) are the default
+intervals of their schedules.
 
 #### Stopping a worker or the scheduler
 
@@ -2351,6 +2342,31 @@ counts as one of the four, the delivery log shows it with the error `lease expir
 delivery that loses its last attempt this way is dead-lettered. The delivery keeps its id
 (`X-Apiome-Delivery` for contract webhooks), so a receiver that got the lost attempt can tell the
 repeat apart. Export webhooks are taken back after the same lease.
+
+### Repository file scans
+
+The worker indexes a repository branch's files (when a repository is added, and when a push webhook
+arrives for it) by taking one scan from the queue every 5 seconds. A scan pass stops itself when its
+workspace's scan budget runs out and continues from where it stopped on a later tick.
+
+| Setting | Default | Means |
+| --- | --- | --- |
+| `APIOME_REPOSITORY_SCAN_BUDGET_DEFAULT` | `300` | Seconds one scan pass may run, for a workspace without its own budget |
+| `APIOME_REPOSITORY_SCAN_BUDGET_MIN` | `5` | Shortest budget a workspace may have; a smaller one counts as this |
+| `APIOME_REPOSITORY_SCAN_BUDGET_MAX` | `3600` | Longest budget a workspace may have; a larger one counts as this |
+| `APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` | `600` | How long past its budget a scan may stay in flight before it is presumed lost (the worker restarted or crashed) and taken back. Below 0 counts as 0. |
+
+**A scan lost in a restart no longer blocks its branch.** A worker that is restarted, killed or
+redeployed in the middle of a scan leaves it in flight, and while it stays there, push webhooks for
+that branch queue no new scan. Once the workspace's scan budget plus
+`APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` have passed, the next tick takes it back:
+
+- If the scan had saved where it was, it goes back on the queue and continues from there. The lost
+  pass counts as one that indexed nothing, so a scan that keeps stopping its worker fails after 20
+  such passes in a row instead of looping.
+- Otherwise the scan fails, with the error `lease expired: …`. A failed scan of the default branch
+  shows the repository as errored, as any failed scan does. The next push, or **Rescan**, starts a
+  new one.
 
 ### API Library graph edges
 

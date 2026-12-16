@@ -1,0 +1,20 @@
+---
+slug: repository-scans-recover-after-restart
+title: "A repository scan cut off by a restart no longer stops its branch syncing"
+description: "Fixed: a file scan left running by a stopped worker is taken back, so push webhooks scan the branch again."
+authors: [apiome]
+---
+
+**Fixed.** A repository file scan that `apiome-worker` was running when it restarted, crashed or was
+redeployed no longer stops its branch from syncing. See
+[Repository file scans](/admin/operating-apiome#repository-file-scans).
+
+{/* truncate */}
+
+- Before, the scan stayed "running" forever, and every later push to that branch queued nothing,
+  with no error, until someone edited the database by hand.
+- Now the next scan round takes it back once the workspace's scan budget plus
+  `APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` (10 minutes by default) have passed. A scan
+  that had saved where it was carries on from there; any other fails with `lease expired`, and the
+  next push scans the branch again.
+- A scan that keeps stopping its worker fails after 20 such passes in a row instead of looping.

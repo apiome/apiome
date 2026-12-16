@@ -416,14 +416,47 @@ class Settings(BaseSettings):
     )
     # Retention purges (#7787): database purge functions that nothing called until JOB-1.4. Each
     # is a daily scheduled job (``retention_<name>``). Days are clamped to at least 1 before the
-    # call, so no value can delete everything.
+    # call and again inside each function, so no value can delete everything.
     #
     # retention_purge_interval_seconds  Default interval of every purge schedule (one day); 0
     #                                   creates them disabled.
+    # retention_purge_batch_size        Rows one purge statement deletes; a run repeats full
+    #                                   batches, up to 50 of them.
     retention_purge_interval_seconds: int = Field(
         default=86400,
         validation_alias=AliasChoices(
             "APIOME_RETENTION_PURGE_INTERVAL_SECONDS", "retention_purge_interval_seconds"
+        ),
+    )
+    retention_purge_batch_size: int = Field(
+        default=10000,
+        ge=1,
+        le=100000,
+        validation_alias=AliasChoices("APIOME_RETENTION_PURGE_BATCH_SIZE", "retention_purge_batch_size"),
+    )
+    # Export delivery runs (git, webhook, object storage) and auto-export runs, by start time.
+    export_run_retention_days: int = Field(
+        default=90,
+        validation_alias=AliasChoices("APIOME_EXPORT_RUN_RETENTION_DAYS", "export_run_retention_days"),
+    )
+    # Portal sign-in links, portal reader sessions and e-mail verification links: days kept after
+    # the row's own expiry.
+    portal_magic_link_retention_days: int = Field(
+        default=7,
+        validation_alias=AliasChoices(
+            "APIOME_PORTAL_MAGIC_LINK_RETENTION_DAYS", "portal_magic_link_retention_days"
+        ),
+    )
+    portal_reader_session_retention_days: int = Field(
+        default=30,
+        validation_alias=AliasChoices(
+            "APIOME_PORTAL_READER_SESSION_RETENTION_DAYS", "portal_reader_session_retention_days"
+        ),
+    )
+    email_verification_token_retention_days: int = Field(
+        default=7,
+        validation_alias=AliasChoices(
+            "APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS", "email_verification_token_retention_days"
         ),
     )
     verification_evidence_retention_days: int = Field(
@@ -1035,6 +1068,16 @@ class Settings(BaseSettings):
             "repository_scan_budget_max_seconds",
         ),
     )
+    # repository_file_scan_lease_margin_seconds  Slack past a tenant's scan budget before a scan
+    #   job still `running` is presumed lost (its worker restarted or crashed) and taken back:
+    #   re-queued when a resume cursor exists, failed otherwise (#7538). Below 0 counts as 0.
+    repository_file_scan_lease_margin_seconds: int = Field(
+        default=600,
+        validation_alias=AliasChoices(
+            "APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS",
+            "repository_file_scan_lease_margin_seconds",
+        ),
+    )
     repository_scan_chunk_size: int = Field(
         default=1000,
         validation_alias=AliasChoices(
@@ -1444,13 +1487,16 @@ class Settings(BaseSettings):
     # SCT-3.4 (#7388): contracts whose policy is `latest-published` / `every-version` run themselves
     # on publish, on a draft change and on their schedule (app.contract_automation).
     #   contracts_automation_enabled           Kill switch: no runs are queued or drained when False.
-    #   contracts_automation_interval_seconds  How often the API process drains the queue (and looks
-    #                                          for changed drafts and due schedules); a publish that
-    #                                          breaks a bound contract has its run within a minute.
+    #   contracts_automation_interval_seconds  How often the worker drains the queue (and looks for
+    #                                          due schedules); a publish that breaks a bound
+    #                                          contract has its run within a minute.
     #   contracts_automation_batch_size        Queued runs checked per tick (schedules looked at per
-    #                                          tick; ten times as many drafts).
+    #                                          tick; ten times as many draft pairs per draft sweep).
     #   contracts_draft_debounce_seconds       At most one draft-change run per contract per draft
     #                                          per this many seconds.
+    #   contracts_draft_sweep_interval_seconds How often the draft sweep looks for changed drafts
+    #                                          (#7572: its own scheduled job, only the drafts and
+    #                                          contracts changed since its last pass).
     contracts_automation_enabled: bool = Field(
         default=True,
         validation_alias=AliasChoices("APIOME_CONTRACTS_AUTOMATION_ENABLED", "contracts_automation_enabled"),
@@ -1473,6 +1519,14 @@ class Settings(BaseSettings):
         default=300,
         ge=0,
         validation_alias=AliasChoices("APIOME_CONTRACTS_DRAFT_DEBOUNCE_SECONDS", "contracts_draft_debounce_seconds"),
+    )
+    contracts_draft_sweep_interval_seconds: int = Field(
+        default=60,
+        ge=1,
+        le=3600,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS", "contracts_draft_sweep_interval_seconds"
+        ),
     )
     # The largest Pact document accepted, in bytes. A bulk publish request may be this large per
     # contract (base64 included).

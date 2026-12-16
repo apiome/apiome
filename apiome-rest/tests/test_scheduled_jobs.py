@@ -14,6 +14,7 @@ from app.job_contract import PRIORITY_BACKGROUND
 from app.scheduled_jobs import (
     JOB_RETENTION_MAX_BATCHES,
     RETENTION_LANE,
+    RETENTION_PURGE_MAX_BATCHES,
     SCHEDULED_JOBS,
     clamp_retention_days,
     scheduled_job,
@@ -41,6 +42,8 @@ SWEEP_CALLS = {
         ("app.contract_automation", "process_contract_automation_sweep"),
         ("app.contract_events", "process_contract_events"),
     ],
+    # #7572: the draft-change step of contract_automation, split out on its own longer interval.
+    "contract_draft_changes": [("app.contract_automation", "process_contract_draft_sweep")],
     "pact_remediation": [("app.pact_remediation_sweep", "process_pact_remediation_sweep")],
     "pact_migration_sync": [("app.pact_migration_sync", "process_migration_sync_sweep")],
     "async_job_retention": [
@@ -85,6 +88,26 @@ PURGES = {
         "verification_schedule_run_retention_days",
     ),
     "retention_security_probe_reports": ("purge_security_probe_reports", "security_probe_report_retention_days"),
+    # V500 (#7787): tables that had no retention.
+    "retention_export_git_delivery_runs": ("purge_export_git_delivery_runs", "export_run_retention_days"),
+    "retention_export_webhook_delivery_runs": ("purge_export_webhook_delivery_runs", "export_run_retention_days"),
+    "retention_export_object_storage_delivery_runs": (
+        "purge_export_object_storage_delivery_runs",
+        "export_run_retention_days",
+    ),
+    "retention_export_auto_runs": ("purge_export_auto_runs", "export_run_retention_days"),
+    "retention_portal_magic_links": ("purge_portal_magic_links", "portal_magic_link_retention_days"),
+    "retention_portal_reader_sessions": ("purge_portal_reader_sessions", "portal_reader_session_retention_days"),
+    "retention_email_verification_tokens": (
+        "purge_email_verification_tokens",
+        "email_verification_token_retention_days",
+    ),
+}
+
+#: Purges without a retention argument: they work by the rows' own expiry or state.
+ARGLESS_PURGES = {
+    "retention_mock_capture_exchanges": "purge_mock_capture_exchanges",
+    "retention_export_webhook_payloads": "scrub_export_webhook_delivery_runs",
 }
 
 
@@ -139,9 +162,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 30
+    assert len(set(names)) == len(names) == 39
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 30
+    assert len(scheduled_kinds()) == 39
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -150,12 +173,14 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_twenty_sweeps_job_retention_and_the_nine_purges():
+def test_the_table_is_the_twenty_one_sweeps_job_retention_and_the_seventeen_purges():
     names = {job.name for job in SCHEDULED_JOBS}
-    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 20
+    assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 21
     assert "retention_jobs" in names
-    assert set(PURGES) | {"retention_mock_capture_exchanges"} <= names
-    assert len(names) == 20 + 1 + 9
+    assert set(PURGES) | set(ARGLESS_PURGES) <= names
+    # The nine purges nothing called, and the eight V502 added (#7787).
+    assert len(PURGES) + len(ARGLESS_PURGES) == 9 + 8
+    assert len(names) == 21 + 1 + 17
 
 
 def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):
@@ -213,6 +238,7 @@ def _settings(**overrides):
         usage_sweep_interval_seconds=3600,
         verification_schedule_interval_seconds=60,
         contracts_automation_interval_seconds=10,
+        contracts_draft_sweep_interval_seconds=60,
         pact_remediation_interval_seconds=300,
         pact_migration_sync_interval_seconds=60,
         document_lifecycle_interval_seconds=3600,
@@ -232,6 +258,8 @@ def _settings(**overrides):
         ("pact_remediation", "pact_remediation_interval_seconds", 5, 30),
         ("pact_migration_sync", "pact_migration_sync_interval_seconds", 1, 15),
         ("contract_automation", "contracts_automation_interval_seconds", 45, 45),
+        ("contract_draft_changes", "contracts_draft_sweep_interval_seconds", 300, 300),
+        ("contract_draft_changes", "contracts_draft_sweep_interval_seconds", 0, 1),
         ("usage_index", "usage_sweep_interval_seconds", 900, 900),
         ("mcp_discovery", "mcp_discovery_min_interval_seconds", 120, 120),
         ("mcp_discovery", "mcp_discovery_min_interval_seconds", 0, 1),
@@ -362,12 +390,13 @@ def test_clamp_retention_days(value, default, expected):
 
 
 @pytest.mark.parametrize("name", sorted(PURGES))
-def test_a_purge_calls_its_function_with_its_days(name, monkeypatch):
+def test_a_purge_calls_its_function_with_its_days_and_the_batch_size(name, monkeypatch):
     function, setting = PURGES[name]
     monkeypatch.setattr(scheduled_jobs.settings, setting, 120)
+    monkeypatch.setattr(scheduled_jobs.settings, "retention_purge_batch_size", 500)
     db = FakeDb([{"purged": 9}])
-    assert scheduled_job(name).handler(db) == {"purged": 9}
-    assert db.calls == [(f"SELECT apiome.{function}(%s) AS purged", (120,))]
+    assert scheduled_job(name).handler(db) == {"purged": 9, "batches": 1}
+    assert db.calls == [(f"SELECT apiome.{function}(%s, %s) AS purged", (120, 500))]
 
 
 @pytest.mark.parametrize("name", sorted(PURGES))
@@ -378,13 +407,52 @@ def test_a_purge_never_passes_a_window_that_deletes_everything(name, days, monke
     monkeypatch.setattr(scheduled_jobs.settings, setting, days)
     db = FakeDb()
     scheduled_job(name).handler(db)
-    assert db.calls[0][1] == (1,)
+    assert db.calls[0][1][0] == 1
 
 
-def test_the_capture_purge_takes_no_argument():
+@pytest.mark.parametrize("name", sorted(ARGLESS_PURGES))
+def test_a_purge_by_expiry_or_state_passes_only_the_batch_size(name, monkeypatch):
+    monkeypatch.setattr(scheduled_jobs.settings, "retention_purge_batch_size", 250)
     db = FakeDb([{"purged": 3}])
-    assert scheduled_job("retention_mock_capture_exchanges").handler(db) == {"purged": 3}
-    assert db.calls == [("SELECT apiome.purge_mock_capture_exchanges() AS purged", None)]
+    assert scheduled_job(name).handler(db) == {"purged": 3, "batches": 1}
+    assert db.calls == [(f"SELECT apiome.{ARGLESS_PURGES[name]}(%s) AS purged", (250,))]
+
+
+def test_a_purge_takes_batches_until_one_comes_back_short(monkeypatch):
+    # #7787: one unbatched DELETE held its locks for as long as the whole backlog took.
+    monkeypatch.setattr(scheduled_jobs.settings, "retention_purge_batch_size", 100)
+    batches = {1: 100, 2: 100, 3: 40}
+    db = FakeDb(lambda n: [{"purged": batches[n]}])
+    assert scheduled_job("retention_export_auto_runs").handler(db) == {"purged": 240, "batches": 3}
+    assert len(db.calls) == 3
+    assert len({call for call in db.calls}) == 1  # the same statement each time
+
+
+def test_a_purge_stops_after_its_batch_limit(monkeypatch):
+    monkeypatch.setattr(scheduled_jobs.settings, "retention_purge_batch_size", 10)
+    db = FakeDb([{"purged": 10}])
+    result = scheduled_job("retention_mock_capture_exchanges").handler(db)
+    assert len(db.calls) == RETENTION_PURGE_MAX_BATCHES
+    assert result == {"purged": 10 * RETENTION_PURGE_MAX_BATCHES, "batches": RETENTION_PURGE_MAX_BATCHES}
+
+
+@pytest.mark.parametrize("size", [0, -5, "x", None])
+def test_a_purge_never_asks_for_an_empty_batch(size, monkeypatch):
+    monkeypatch.setattr(scheduled_jobs.settings, "retention_purge_batch_size", size)
+    db = FakeDb()
+    scheduled_job("retention_portal_magic_links").handler(db)
+    assert db.calls[0][1][1] >= 1
+    assert len(db.calls) == 1
+
+
+def test_real_settings_carry_every_retention_setting_the_purges_read():
+    from app.config import Settings
+
+    fields = Settings.model_fields
+    assert fields["retention_purge_batch_size"].default == 10000
+    for _, setting in PURGES.values():
+        assert setting in fields, setting
+        assert fields[setting].default >= 1
 
 
 def test_job_retention_takes_batches_until_one_comes_back_short(monkeypatch):

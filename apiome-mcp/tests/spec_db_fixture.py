@@ -248,7 +248,7 @@ def seed_catalog(conn: Any, *, label: str, projects_per_tenant: int = 12) -> dic
                         project,
                         tenant,
                         user,
-                        f"API Library {label} {['payments', 'orders', 'billing'][ordinal % 3]} {ordinal}",
+                        f"Catalog {label} {['payments', 'orders', 'billing'][ordinal % 3]} {ordinal}",
                         f"p-{label}-{ordinal}",
                         ordinal % 6 != 2,
                         ordinal % 6 == 5,

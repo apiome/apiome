@@ -23474,6 +23474,118 @@ class Database:
             conn.rollback()
             raise e
 
+    def reclaim_stale_repository_file_scan_jobs(
+        self,
+        *,
+        default_budget_seconds: int,
+        min_budget_seconds: int,
+        max_budget_seconds: int,
+        margin_seconds: int,
+        limit: int,
+        error: str,
+    ) -> List[Dict[str, Any]]:
+        """Take back scan jobs left ``running`` by a worker that stopped (#7538).
+
+        The claim stamps ``started_at``, and only the pass's own write moves a job out of
+        ``running``. A pass stops itself on its tenant's wall-clock budget, so a job still
+        ``running`` longer than that budget plus ``margin_seconds`` belongs to a worker that died
+        (restart, OOM kill, deploy). Left alone, it blocked every later webhook-triggered scan of
+        its (repository, branch): :meth:`enqueue_repository_file_scan_job_if_idle` skips a branch
+        with a ``running`` job.
+
+        Each such job follows the job contract's stuck-job rule (JOB-1.1):
+
+        * **A resume cursor exists** for the branch: the job goes back to ``queued`` (to the back
+          of the claim order, like :meth:`requeue_repository_file_scan_job`), and the cursor's
+          ``attempt_count`` counts the lost pass. A pass that keeps killing its worker therefore
+          trips the resume-attempt cap and fails instead of looping.
+        * **No cursor:** nothing to resume from, so the job is ``failed``.
+
+        Both carry ``error`` in ``error_message``. The budget is resolved per tenant in SQL the way
+        :func:`app.repository_scan_budget.resolve_scan_budget_seconds` does it: a missing or
+        non-positive ``tenants.repository_scan_budget_seconds`` takes the default, then the value
+        is clamped into ``[min, max]``.
+
+        Reads ``idx_tenant_repo_file_scan_jobs_running`` (V500) oldest first under
+        ``FOR UPDATE SKIP LOCKED``, so two workers never take one job back twice.
+
+        Args:
+            default_budget_seconds: Budget of a tenant without its own.
+            min_budget_seconds: Floor of the budget; values below 1 count as 1.
+            max_budget_seconds: Ceiling of the budget; never below the floor.
+            margin_seconds: Slack past the budget before a job counts as lost; values below 0
+                count as 0.
+            limit: The most jobs taken back; values below 1 count as 1.
+            error: Recorded in the job's ``error_message`` and the cursor's ``last_error``.
+
+        Returns:
+            One dict per job taken back: ``id``, ``tenant_id``, ``repository_id``, ``branch`` and
+            ``status`` (``'queued'`` or ``'failed'``).
+        """
+        floor = max(1, int(min_budget_seconds))
+        ceiling = max(floor, int(max_budget_seconds))
+        default = int(default_budget_seconds)
+        margin = max(0, int(margin_seconds))
+        batch = max(1, int(limit))
+        message = (error or "")[:4000]
+        q = """
+            WITH lost AS (
+                SELECT j.id, j.repository_id, j.branch,
+                       EXISTS (
+                           SELECT 1 FROM apiome.tenant_repository_scan_cursors c
+                           WHERE c.repository_id = j.repository_id AND c.branch = j.branch
+                       ) AS resumable
+                FROM apiome.tenant_repository_file_scan_jobs j
+                LEFT JOIN apiome.tenants t ON t.id = j.tenant_id
+                WHERE j.status = 'running'
+                  AND j.started_at < CURRENT_TIMESTAMP - make_interval(secs => (
+                        LEAST(
+                            GREATEST(
+                                COALESCE(
+                                    CASE WHEN t.repository_scan_budget_seconds > 0
+                                         THEN t.repository_scan_budget_seconds END,
+                                    %s
+                                ),
+                                %s
+                            ),
+                            %s
+                        ) + %s
+                      )::int)
+                ORDER BY j.started_at ASC
+                FOR UPDATE OF j SKIP LOCKED
+                LIMIT %s
+            ),
+            counted AS (
+                UPDATE apiome.tenant_repository_scan_cursors c
+                SET attempt_count = c.attempt_count + 1,
+                    last_error = %s
+                FROM lost
+                WHERE lost.resumable
+                  AND c.repository_id = lost.repository_id
+                  AND c.branch = lost.branch
+                RETURNING c.id
+            )
+            UPDATE apiome.tenant_repository_file_scan_jobs j
+            SET status = CASE WHEN lost.resumable THEN 'queued' ELSE 'failed' END,
+                started_at = CASE WHEN lost.resumable THEN NULL ELSE j.started_at END,
+                requeued_at = CASE WHEN lost.resumable THEN CURRENT_TIMESTAMP ELSE j.requeued_at END,
+                finished_at = CASE WHEN lost.resumable THEN NULL ELSE CURRENT_TIMESTAMP END,
+                error_message = %s
+            FROM lost
+            WHERE j.id = lost.id
+            RETURNING j.id, j.tenant_id, j.repository_id, j.branch, j.status
+        """
+        conn = self.connect()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(q, (default, floor, ceiling, margin, batch, message, message))
+                rows = cursor.fetchall() or []
+                conn.commit()
+                return [dict(r) for r in rows]
+        except Exception as e:
+            conn.rollback()
+            raise e
+
     def delete_tenant_repository_files(self, repository_id: str, branch: str) -> None:
         """Drop every indexed file row for one branch (start of a fresh walk).
 
@@ -41546,7 +41658,9 @@ class Database:
         """Record one attempt of an export webhook delivery and the run's new state (MFX-38.2).
 
         Appends ``attempt`` to ``attempts``, counts it, and closes the run (``finished_at``) when the
-        new status is ``delivered`` or ``failed``.
+        new status is ``delivered`` or ``failed``. A closed run is never sent again, so closing it
+        also clears its signed body (``payload``) and redacts the query string of ``target_url``,
+        which may carry a token (``apiome.export_webhook_scrubbed_url``, V502, #7787).
 
         Args:
             run_id: The run.
@@ -41572,7 +41686,11 @@ class Database:
                 error_code = %s,
                 error_message = %s,
                 updated_at = CURRENT_TIMESTAMP,
-                finished_at = CASE WHEN %s IN ('delivered', 'failed') THEN CURRENT_TIMESTAMP END
+                finished_at = CASE WHEN %s IN ('delivered', 'failed') THEN CURRENT_TIMESTAMP END,
+                payload = CASE WHEN %s IN ('delivered', 'failed') THEN NULL ELSE payload END,
+                target_url = CASE WHEN %s IN ('delivered', 'failed')
+                                  THEN apiome.export_webhook_scrubbed_url(target_url)
+                                  ELSE target_url END
             WHERE id = %s::uuid
             RETURNING {self._EXPORT_WEBHOOK_DELIVERY_RUN_COLUMNS}
         """
@@ -41583,6 +41701,8 @@ class Database:
             http_status,
             error_code,
             error_message,
+            status,
+            status,
             status,
             run_id,
         )

@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.977.0] - 2026-12-15
+## [1.980.0] - 2026-12-15
 
 ### Added
-- **Job queue metrics and alerts (JOB-1.9, #7907).** OpenAPI 1.790.0.
+- **Job queue metrics and alerts (JOB-1.9, #7907).** OpenAPI 1.792.0.
   - `GET /v1/ops/jobs` (platform admin): per job kind, per kind and tenant, and per schedule, read from `apiome.job`
     and `apiome.job_schedule`, so the numbers are installation-wide. Each kind reports `queued`, `queued_due`,
     `running`, `oldest_queued_seconds` and, over `APIOME_JOB_ALERT_WINDOW_SECONDS` (900), `succeeded`, `failed`,
@@ -22,6 +22,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     one `job.queue_alert` line (`app.job_metrics`).
   - `GET /v1/ops/status` carries the snapshot under `jobs` (no tenant rows; `{"status": "unavailable"}` when the
     table cannot be read), and the ops dashboard has **Job queue**, **Job alerts** and **Jobs by kind** cards.
+
+## [1.979.0] - 2026-12-15
+
+### Fixed
+- **Retention that runs (RDB-18, #7787).** OpenAPI 1.791.0 (no endpoint changes). Needs `apiome-db` migration `V502`.
+  - Every `retention_<name>` job deletes in batches: `APIOME_RETENTION_PURGE_BATCH_SIZE` rows (10,000) per statement,
+    each committed on its own, up to 50 batches a run. A retention of `0` or less counts as one day, in the worker and
+    in each database function; four functions deleted every row on a negative value.
+  - Eight new daily jobs for rows that had no retention: export delivery runs (git, webhook, object storage) and
+    auto-export runs (`APIOME_EXPORT_RUN_RETENTION_DAYS`, 90), portal sign-in links
+    (`APIOME_PORTAL_MAGIC_LINK_RETENTION_DAYS`, 7), portal reader sessions
+    (`APIOME_PORTAL_READER_SESSION_RETENTION_DAYS`, 30), e-mail verification links
+    (`APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS`, 7), and `retention_export_webhook_payloads`.
+  - An export webhook delivery that is `delivered` or `failed` no longer keeps its signed body, and the query string
+    of its URL is stored as `?redacted`.
+
+## [1.978.0] - 2026-12-15
+
+### Fixed
+- **The contract draft sweep only looks at what changed (RCH-49, #7572).** OpenAPI 1.790.0; needs apiome-db V501.
+  - The draft-change step left the 10-second queue drain (`sweep.contract_automation`) for its own scheduled job,
+    `sweep.contract_draft_changes`, every `APIOME_CONTRACTS_DRAFT_SWEEP_INTERVAL_SECONDS` (60 s by default).
+  - `enqueue_draft_changes` no longer joins every automatic contract to every draft: it reads the revisions changed
+    (`apiome.version_content_changes`) and the automatic contracts edited since its watermark
+    (`apiome.contract_draft_sweep`), less the draft debounce and a 15-minute look-back. A pass its limit cut short
+    keeps the watermark. Baselines, the debounce and the runs queued are unchanged.
+
+## [1.977.0] - 2026-12-15
+
+### Fixed
+- **A crashed repository file scan no longer blocks its branch (#7538; JOB-1.8 #7906).** OpenAPI 1.789.1 (version
+  line only; no route changed).
+  - A `tenant_repository_file_scan_jobs` row left `running` by a worker that stopped made
+    `enqueue_repository_file_scan_job_if_idle` skip its (repository, branch), so every push webhook queued nothing.
+  - Each scan tick now begins with `reclaim_lost_repository_file_scan_jobs`, which calls the new
+    `Database.reclaim_stale_repository_file_scan_jobs`. A job `running` longer than its tenant's scan budget (resolved
+    as `resolve_scan_budget_seconds` does) plus `APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS` (default 600) goes
+    back to `queued` when its branch has a resume cursor, counting the lost pass on the cursor's `attempt_count`, or to
+    `failed` otherwise, with `error_message` `lease expired: …`. A failed default-branch job marks the repository
+    `error`, as any failed scan does. `FOR UPDATE SKIP LOCKED`, so replicas never take one job back twice.
+  - **apiome-db V500** adds the partial index `idx_tenant_repo_file_scan_jobs_running (started_at) WHERE status =
+    'running'`, with a plan-check entry `sweep.repository_file_scan_reclaim_stale`.
 
 ## [1.976.0] - 2026-12-14
 
