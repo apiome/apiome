@@ -1093,8 +1093,20 @@
       ]
     },
     {
+      "name": "sweep.repository_file_scan_reclaim_stale",
+      "source": "apiome-rest/src/app/database.py Database.reclaim_stale_repository_file_scan_jobs, the lease-expiry scan at the start of every repository file-scan tick (V500 idx_tenant_repo_file_scan_jobs_running, JOB-1.8 #7906, #7538)",
+      "sql": "SELECT j.id, j.repository_id, j.branch, EXISTS (SELECT 1 FROM apiome.tenant_repository_scan_cursors c WHERE c.repository_id = j.repository_id AND c.branch = j.branch) AS resumable FROM apiome.tenant_repository_file_scan_jobs j LEFT JOIN apiome.tenants t ON t.id = j.tenant_id WHERE j.status = 'running' AND j.started_at < CURRENT_TIMESTAMP - make_interval(secs => (LEAST(GREATEST(COALESCE(CASE WHEN t.repository_scan_budget_seconds > 0 THEN t.repository_scan_budget_seconds END, $1::int), $2::int), $3::int) + $4::int)::int) ORDER BY j.started_at ASC FOR UPDATE OF j SKIP LOCKED LIMIT $5::int",
+      "params": [
+        300,
+        5,
+        3600,
+        600,
+        100
+      ]
+    },
+    {
       "name": "sweep.contract_draft_candidates",
-      "source": "apiome-rest/src/app/contract_automation.py _ENQUEUE_DRAFT_SQL, the candidates of the change-driven contract draft sweep (sweep.contract_draft_changes): revisions changed and automatic contracts edited since the watermark (V500 idx_version_content_changes_changed_at, idx_contract_automatic_updated_at, #7572). The parameter is a watermark after the seed: the steady state, where nothing changed since the last pass",
+      "source": "apiome-rest/src/app/contract_automation.py _ENQUEUE_DRAFT_SQL, the candidates of the change-driven contract draft sweep (sweep.contract_draft_changes): revisions changed and automatic contracts edited since the watermark (V501 idx_version_content_changes_changed_at, idx_contract_automatic_updated_at, #7572). The parameter is a watermark after the seed: the steady state, where nothing changed since the last pass",
       "sql": "WITH candidates AS ( SELECT c.id AS contract_id, v.id AS version_id FROM ( SELECT ch.version_id FROM apiome.version_content_changes ch WHERE ch.changed_at >= $1::timestamptz ) ch JOIN apiome.versions v ON v.id = ch.version_id AND v.published IS NOT TRUE AND v.deleted_at IS NULL JOIN apiome.contract c ON c.project_id = v.project_id AND c.deleted_at IS NULL AND c.version_policy IN ('latest-published', 'every-version') UNION SELECT c.id, v.id FROM apiome.contract c JOIN apiome.versions v ON v.project_id = c.project_id AND v.published IS NOT TRUE AND v.deleted_at IS NULL WHERE c.updated_at >= $1::timestamptz AND c.deleted_at IS NULL AND c.version_policy IN ('latest-published', 'every-version') ) SELECT contract_id, version_id FROM candidates LIMIT $2::int",
       "params": [
         "infinity",

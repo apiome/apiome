@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS idx_version_content_changes_changed_at
     ON apiome.version_content_changes (changed_at);
 
 COMMENT ON TABLE apiome.version_content_changes IS
-    'When each revision was created or its content_stamp last moved (#7572); no row when unchanged since V500. Drives the contract draft sweep.';
+    'When each revision was created or its content_stamp last moved (#7572); no row when unchanged since V501. Drives the contract draft sweep.';
 COMMENT ON COLUMN apiome.version_content_changes.changed_at IS
     'clock_timestamp() of the write that created the revision or moved its content_stamp';
 

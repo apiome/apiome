@@ -307,7 +307,7 @@ def enqueue_draft_changes(
     row yet gets a **baseline** row (``skipped``, reason ``baseline``) and no run.
 
     **Change-driven (#7572).** Only pairs that can be due are looked at: drafts whose content
-    changed (``apiome.version_content_changes``, V500) and automatic contracts created or edited
+    changed (``apiome.version_content_changes``, V501) and automatic contracts created or edited
     (``contract.updated_at``) since the sweep's watermark (``apiome.contract_draft_sweep``), less
     ``debounce_seconds + lookback_seconds``. A pass with fewer due pairs than ``limit`` moves the
     watermark to when it started; a pass cut short leaves it, so the next pass sees the rest. Before

@@ -1,5 +1,5 @@
 /**
- * #7572, migration V500: what the change-driven contract draft sweep reads.
+ * #7572, migration V501: what the change-driven contract draft sweep reads.
  *
  * apiome-rest's draft sweep (`app.contract_automation.enqueue_draft_changes`) used to join every
  * automatic contract to every draft on every tick. It now reads only the revisions whose content
@@ -17,8 +17,8 @@ import { listMigrationFiles } from "../src/migrate.js";
 import { defaultQueriesFile, loadPlanCheckSpec } from "../src/plan-check.js";
 
 const SCRIPTS_DIR = new URL("../scripts", import.meta.url).pathname;
-const MIGRATION = "V500__contract_draft_sweep_watermark_7572.sql";
-const PREVIOUS = "V499__style_guide_builtin_reseed_without_data_contract_8016.sql";
+const MIGRATION = "V501__contract_draft_sweep_watermark_7572.sql";
+const PREVIOUS = "V500__repository_file_scan_lease_7538.sql";
 
 /** The migration's SQL with `--` comments and `COMMENT ON` prose stripped, whitespace collapsed, lower-cased. */
 async function codeOf(file: string): Promise<string> {
@@ -32,7 +32,7 @@ async function codeOf(file: string): Promise<string> {
     .toLowerCase();
 }
 
-describe("V500: contract draft sweep watermark (#7572)", () => {
+describe("V501: contract draft sweep watermark (#7572)", () => {
   let code = "";
   let raw = "";
   beforeAll(async () => {
@@ -40,7 +40,7 @@ describe("V500: contract draft sweep watermark (#7572)", () => {
     raw = (await fs.readFile(path.join(SCRIPTS_DIR, MIGRATION), "utf8")).toLowerCase();
   });
 
-  it("follows V499 in order", async () => {
+  it("follows V500 in order", async () => {
     const files = await listMigrationFiles(SCRIPTS_DIR);
     expect(files.indexOf(MIGRATION)).toBe(files.indexOf(PREVIOUS) + 1);
   });

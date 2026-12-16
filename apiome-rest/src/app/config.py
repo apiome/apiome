@@ -992,6 +992,16 @@ class Settings(BaseSettings):
             "repository_scan_budget_max_seconds",
         ),
     )
+    # repository_file_scan_lease_margin_seconds  Slack past a tenant's scan budget before a scan
+    #   job still `running` is presumed lost (its worker restarted or crashed) and taken back:
+    #   re-queued when a resume cursor exists, failed otherwise (#7538). Below 0 counts as 0.
+    repository_file_scan_lease_margin_seconds: int = Field(
+        default=600,
+        validation_alias=AliasChoices(
+            "APIOME_REPOSITORY_FILE_SCAN_LEASE_MARGIN_SECONDS",
+            "repository_file_scan_lease_margin_seconds",
+        ),
+    )
     repository_scan_chunk_size: int = Field(
         default=1000,
         validation_alias=AliasChoices(
