@@ -1354,6 +1354,84 @@
         "90 days",
         1000
       ]
+    },
+    {
+      "name": "retention.verification_evidence",
+      "source": "apiome.purge_verification_evidence batch selection (V502 idx_verification_run_created_at, RDB-18 #7787)",
+      "sql": "SELECT v.id FROM apiome.verification_run v WHERE v.created_at < $1::timestamptz ORDER BY v.created_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.verification_target_audit",
+      "source": "apiome.purge_verification_target_audit batch selection (V502 idx_verification_target_audit_created_at, RDB-18 #7787)",
+      "sql": "SELECT a.id FROM apiome.verification_target_audit a WHERE a.created_at < $1::timestamptz ORDER BY a.created_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.provider_verification_reports",
+      "source": "apiome.purge_provider_verification_reports batch selection (V502 idx_provider_verification_report_created_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.provider_verification_report r WHERE r.created_at < $1::timestamptz ORDER BY r.created_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.verification_schedule_runs",
+      "source": "apiome.purge_verification_schedule_runs batch selection (V502 idx_verification_schedule_run_created_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.verification_schedule_run r WHERE r.created_at < $1::timestamptz ORDER BY r.created_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.security_probe_reports",
+      "source": "apiome.purge_security_probe_reports batch selection (V502 idx_security_probe_reports_created_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.security_probe_reports r WHERE r.created_at < $1::timestamptz ORDER BY r.created_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.export_git_delivery_runs",
+      "source": "apiome.purge_export_git_delivery_runs batch selection (V502 idx_export_git_delivery_runs_started_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.export_git_delivery_runs r WHERE r.started_at < $1::timestamptz ORDER BY r.started_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.export_webhook_delivery_runs",
+      "source": "apiome.purge_export_webhook_delivery_runs batch selection (V502 idx_export_webhook_delivery_runs_started_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.export_webhook_delivery_runs r WHERE r.started_at < $1::timestamptz ORDER BY r.started_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.export_webhook_payloads",
+      "source": "apiome.scrub_export_webhook_delivery_runs batch selection (V502 idx_export_webhook_delivery_runs_unscrubbed, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.export_webhook_delivery_runs r WHERE r.payload IS NOT NULL AND r.status IN ('delivered', 'failed') ORDER BY r.started_at LIMIT $1",
+      "params": [10000]
+    },
+    {
+      "name": "retention.export_object_storage_delivery_runs",
+      "source": "apiome.purge_export_object_storage_delivery_runs batch selection (V502 idx_export_object_storage_delivery_runs_started_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.export_object_storage_delivery_runs r WHERE r.started_at < $1::timestamptz ORDER BY r.started_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.export_auto_runs",
+      "source": "apiome.purge_export_auto_runs batch selection (V502 idx_export_auto_runs_created_at, RDB-18 #7787)",
+      "sql": "SELECT r.id FROM apiome.export_auto_runs r WHERE r.created_at < $1::timestamptz ORDER BY r.created_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.portal_magic_links",
+      "source": "apiome.purge_portal_magic_links batch selection (V502 idx_portal_magic_links_expires_at, RDB-18 #7787)",
+      "sql": "SELECT l.id FROM apiome.portal_magic_links l WHERE l.expires_at < $1::timestamptz ORDER BY l.expires_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.portal_reader_sessions",
+      "source": "apiome.purge_portal_reader_sessions batch selection (V502 idx_portal_reader_sessions_expires_at, RDB-18 #7787)",
+      "sql": "SELECT s.id FROM apiome.portal_reader_sessions s WHERE s.expires_at < $1::timestamptz ORDER BY s.expires_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "retention.email_verification_tokens",
+      "source": "apiome.purge_email_verification_tokens batch selection (V502 idx_email_verification_token_expires_at, RDB-18 #7787)",
+      "sql": "SELECT t.id FROM apiome.email_verification_token t WHERE t.expires_at < $1::timestamptz ORDER BY t.expires_at LIMIT $2",
+      "params": ["2026-01-01T00:00:00Z", 10000]
     }
   ]
 }

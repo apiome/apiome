@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.979.0] - 2026-12-15
+
+### Fixed
+- **Retention that runs (RDB-18, #7787).** OpenAPI 1.791.0 (no endpoint changes). Needs `apiome-db` migration `V502`.
+  - Every `retention_<name>` job deletes in batches: `APIOME_RETENTION_PURGE_BATCH_SIZE` rows (10,000) per statement,
+    each committed on its own, up to 50 batches a run. A retention of `0` or less counts as one day, in the worker and
+    in each database function; four functions deleted every row on a negative value.
+  - Eight new daily jobs for rows that had no retention: export delivery runs (git, webhook, object storage) and
+    auto-export runs (`APIOME_EXPORT_RUN_RETENTION_DAYS`, 90), portal sign-in links
+    (`APIOME_PORTAL_MAGIC_LINK_RETENTION_DAYS`, 7), portal reader sessions
+    (`APIOME_PORTAL_READER_SESSION_RETENTION_DAYS`, 30), e-mail verification links
+    (`APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS`, 7), and `retention_export_webhook_payloads`.
+  - An export webhook delivery that is `delivered` or `failed` no longer keeps its signed body, and the query string
+    of its URL is stored as `?redacted`.
+
 ## [1.978.0] - 2026-12-15
 
 ### Fixed

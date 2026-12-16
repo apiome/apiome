@@ -203,9 +203,9 @@ kinds can keep their jobs for different times. Rows locked by another run are sk
 number of processes can call it.
 
 The scheduled job `retention_jobs` calls it every 15 minutes, in batches, with
-`APIOME_JOB_RETENTION_HOURS` (default 24) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default 30). Nine
-more retention jobs call the database's other purge functions once a day; they are listed under
-[Retention jobs](./operating-apiome.mdx#retention-jobs).
+`APIOME_JOB_RETENTION_HOURS` (default 24) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default 30).
+Seventeen more retention jobs call the database's other purge functions once a day; they are listed
+under [Data retention](./data-retention.mdx#what-is-kept-for-how-long).
 
 Deleting a tenant deletes its jobs and their history.
 
@@ -327,8 +327,8 @@ draft debounce). It never looks at every contract against every draft. The water
 row of `apiome.contract_draft_sweep`. `sweep.contract_automation` runs the queued runs.
 
 New in RC10, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
-the nine daily purges `retention_<name>` (`retention.<name>`), listed under
-[Retention jobs](./operating-apiome.mdx#retention-jobs).
+the seventeen daily purges `retention_<name>` (`retention.<name>`), listed under
+[Data retention](./data-retention.mdx#what-is-kept-for-how-long).
 
 A scheduled kind has **one attempt** and background priority (`200`): a job that fails, or whose
 worker dies, ends as `failed`, and the schedule's next slot is the retry.

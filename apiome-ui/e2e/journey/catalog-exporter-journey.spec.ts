@@ -115,7 +115,7 @@ test.describe('X2 — Catalog Exporter journey', () => {
     await page.goto('/ade/dashboard/api-library');
     await page.getByTestId('catalog-search').fill(TITLES[0]);
     await page.getByText(TITLES[0], { exact: true }).first().click();
-    await page.waitForURL(/\/ade\/dashboard\/catalog\/[^/?]+/, { timeout: 60_000 });
+    await page.waitForURL(/\/ade\/dashboard\/api-library\/[^/?]+/, { timeout: 60_000 });
     itemId = new URL(page.url()).pathname.split('/').at(-1) ?? null;
     expect(itemId).toBeTruthy();
   });
