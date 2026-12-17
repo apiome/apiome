@@ -18,6 +18,7 @@ import {
 import {
   applyAuthToRequest,
   authSecretPlaceholders,
+  credentialTargetOrigin,
   loadAuthCredentials,
   resolveOperationAuth,
   saveAuthCredentials,
@@ -136,10 +137,17 @@ export function TryItPanel({
     message: string;
   } | null>(null);
 
-  // Hydrate auth credentials from sessionStorage when the operation's schemes change.
+  // RCB-5 (#7584): stored credentials belong to this tenant / project only, never to another
+  // publisher that happens to declare a scheme with the same name.
+  const authScope = useMemo(
+    () => ({ tenantSlug, projectSlug }),
+    [tenantSlug, projectSlug]
+  );
+
+  // Hydrate auth credentials from sessionStorage when the project or the operation's schemes change.
   useEffect(() => {
-    setAuthCredentials(loadAuthCredentials(authSchemeNames));
-  }, [authSchemeNames]);
+    setAuthCredentials(loadAuthCredentials(authScope, authSchemeNames));
+  }, [authScope, authSchemeNames]);
 
   // Reset the server choice if the option list changes shape (e.g. spec reloads).
   useEffect(() => {
@@ -300,10 +308,13 @@ export function TryItPanel({
     });
   }, []);
 
-  const onAuthChange = useCallback((schemeName: string, next: AuthCredentialValues) => {
-    setAuthCredentials((prev) => ({ ...prev, [schemeName]: next }));
-    saveAuthCredentials(schemeName, next);
-  }, []);
+  const onAuthChange = useCallback(
+    (schemeName: string, next: AuthCredentialValues) => {
+      setAuthCredentials((prev) => ({ ...prev, [schemeName]: next }));
+      saveAuthCredentials(authScope, schemeName, next);
+    },
+    [authScope]
+  );
 
   const secretPlaceholders = useMemo(
     () => authSecretPlaceholders(operationAuth.schemes, authCredentials),
@@ -502,6 +513,7 @@ export function TryItPanel({
         credentials={authCredentials}
         onChange={onAuthChange}
         isCustomHost={isCustom}
+        targetOrigin={credentialTargetOrigin(serverUrl)}
       />
 
       {/* User-added headers */}

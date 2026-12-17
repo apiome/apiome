@@ -35,7 +35,7 @@ Done when pull-request code can no longer reach the release runners, credentials
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 7 | ⬜ [#7676](https://github.com/apiome/apiome/issues/7676) | M | R13.1 · ci | Y | All 31 workflows use self-hosted runners in a public repository; 18 run pull-request code on them with approval only for first-time contributors (RCC-11). **Needs you:** the fork-PR approval setting and the runners themselves. |
-| 8 | ⬜ [#7584](https://github.com/apiome/apiome/issues/7584) | S | R13.2 · browse | Y | Try It credentials are stored per scheme name, so one publisher's token is sent to another publisher's server (RCB-5). |
+| 8 | ✅ [#7584](https://github.com/apiome/apiome/issues/7584) | S | R13.2 · browse | Y | Try It credentials are stored per scheme name, so one publisher's token is sent to another publisher's server (RCB-5). |
 | 9 | ⬜ [#7819](https://github.com/apiome/apiome/issues/7819) | S | R13.3 · ui | Y | The app sends no security headers: a content security policy (report-only first), frame protection and HSTS (RCU-15). |
 
 > **Checkpoint:** No known security finding is open.

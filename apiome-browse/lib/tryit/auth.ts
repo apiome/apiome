@@ -104,8 +104,28 @@ export interface AuthStorage {
   removeItem(key: string): void;
 }
 
-/** Prefix for all Try It auth keys in sessionStorage. */
-export const AUTH_STORAGE_PREFIX = 'apiome.tryit.auth.';
+/**
+ * Prefix for all Try It auth keys in sessionStorage. Keys are scoped by tenant and project
+ * (RCB-5, #7584) so one publisher's credential is never prefilled on another publisher's listing.
+ */
+export const AUTH_STORAGE_PREFIX = 'apiome.tryit.creds.';
+
+/**
+ * Prefix of the pre-RCB-5 keys, which held one credential per scheme name for the whole Browse
+ * origin. Nothing is migrated from them: they are removed whenever the same scheme is loaded.
+ */
+export const LEGACY_AUTH_STORAGE_PREFIX = 'apiome.tryit.auth.';
+
+/**
+ * The project a stored credential belongs to. Credentials are only ever shared between
+ * operations of the same tenant and project (across its versions), never between publishers.
+ */
+export interface AuthStorageScope {
+  /** Tenant (publisher) slug of the browsed listing. */
+  tenantSlug: string;
+  /** Project slug of the browsed listing. */
+  projectSlug: string;
+}
 
 /**
  * Encode `username:password` as Base64 for an `Authorization: Basic …` header.
@@ -443,21 +463,43 @@ export function authSecretPlaceholders(
 }
 
 /**
- * sessionStorage key for one scheme's credentials.
+ * sessionStorage key for one scheme's credentials within one tenant / project.
  *
+ * Each part is URI-encoded so a slash or dot in a slug or scheme name cannot make two
+ * different coordinates produce the same key.
+ *
+ * @param scope - Tenant and project the credential belongs to.
  * @param schemeName - The OpenAPI security scheme name.
+ * @returns `apiome.tryit.creds.<tenant>/<project>/<scheme>`.
  */
-export function authStorageKey(schemeName: string): string {
-  return `${AUTH_STORAGE_PREFIX}${schemeName}`;
+export function authStorageKey(scope: AuthStorageScope, schemeName: string): string {
+  const parts = [scope.tenantSlug, scope.projectSlug, schemeName].map(encodeURIComponent);
+  return `${AUTH_STORAGE_PREFIX}${parts.join('/')}`;
 }
 
 /**
- * Load credential values for the given schemes from session storage.
+ * The pre-RCB-5 unscoped key for a scheme, kept only so it can be removed.
  *
+ * @param schemeName - The OpenAPI security scheme name.
+ * @returns `apiome.tryit.auth.<scheme>`.
+ */
+export function legacyAuthStorageKey(schemeName: string): string {
+  return `${LEGACY_AUTH_STORAGE_PREFIX}${schemeName}`;
+}
+
+/**
+ * Load credential values for the given schemes of one project from session storage.
+ *
+ * Also removes any pre-RCB-5 unscoped key for those schemes, unread: a value stored under it
+ * could belong to any publisher.
+ *
+ * @param scope - Tenant and project of the browsed listing.
  * @param schemeNames - Scheme names to load.
  * @param storage - Storage backend; defaults to `sessionStorage` when available.
+ * @returns Stored values keyed by scheme name; schemes with nothing stored are left out.
  */
 export function loadAuthCredentials(
+  scope: AuthStorageScope,
   schemeNames: string[],
   storage?: AuthStorage | null
 ): AuthCredentialsMap {
@@ -467,7 +509,8 @@ export function loadAuthCredentials(
 
   for (const name of schemeNames) {
     try {
-      const raw = store.getItem(authStorageKey(name));
+      store.removeItem(legacyAuthStorageKey(name));
+      const raw = store.getItem(authStorageKey(scope, name));
       if (!raw) continue;
       const parsed: unknown = JSON.parse(raw);
       if (!isObject(parsed)) continue;
@@ -485,13 +528,16 @@ export function loadAuthCredentials(
 }
 
 /**
- * Persist one scheme's credentials to session storage (or remove the key when all fields empty).
+ * Persist one scheme's credentials for one project to session storage (or remove the key when
+ * all fields are empty).
  *
+ * @param scope - Tenant and project of the browsed listing.
  * @param schemeName - The OpenAPI security scheme name.
  * @param values - Credential fields for the scheme.
  * @param storage - Storage backend; defaults to `sessionStorage` when available.
  */
 export function saveAuthCredentials(
+  scope: AuthStorageScope,
   schemeName: string,
   values: AuthCredentialValues,
   storage?: AuthStorage | null
@@ -505,7 +551,7 @@ export function saveAuthCredentials(
   if (values.username != null && values.username !== '') trimmed.username = values.username;
   if (values.password != null && values.password !== '') trimmed.password = values.password;
 
-  const key = authStorageKey(schemeName);
+  const key = authStorageKey(scope, schemeName);
   if (Object.keys(trimmed).length === 0) {
     store.removeItem(key);
     return;
@@ -514,19 +560,41 @@ export function saveAuthCredentials(
 }
 
 /**
- * Remove stored credentials for the given schemes.
+ * Remove stored credentials for the given schemes of one project (and any legacy unscoped key).
  *
+ * @param scope - Tenant and project of the browsed listing.
  * @param schemeNames - Scheme names to clear.
  * @param storage - Storage backend; defaults to `sessionStorage` when available.
  */
 export function clearAuthCredentials(
+  scope: AuthStorageScope,
   schemeNames: string[],
   storage?: AuthStorage | null
 ): void {
   const store = storage ?? getDefaultSessionStorage();
   if (!store) return;
   for (const name of schemeNames) {
-    store.removeItem(authStorageKey(name));
+    store.removeItem(authStorageKey(scope, name));
+    store.removeItem(legacyAuthStorageKey(name));
+  }
+}
+
+/**
+ * The origin (`scheme://host[:port]`) a Try It request to `serverUrl` is sent to, for showing
+ * the reader where their credentials will go.
+ *
+ * @param serverUrl - The selected server URL (spec, mock or custom).
+ * @returns The URL's origin, or null when it is empty or not an absolute http(s) URL.
+ */
+export function credentialTargetOrigin(serverUrl: string): string | null {
+  const trimmed = serverUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.origin;
+  } catch {
+    return null;
   }
 }
 
