@@ -116,5 +116,6 @@ curl -X POST "$APIOME/v1/export/acme/auto-exports" \
 | `POST /v1/export/{tenant}/auto-export-runs/{id}/release` | Deliver a halted export anyway. |
 
 A publish never fails because of an auto-export: the exports are queued after the publish answers and run
-in the background. Every subscription change, halt, delivery and release is recorded in the audit log as
+in the background. When every export slot of a workspace is busy, its auto-exports wait in the queue for
+the next round, and other workspaces' auto-exports run meanwhile. Every subscription change, halt, delivery and release is recorded in the audit log as
 `export.auto_export.*`. Every field is in the [auto-export reference](/reference/rest/export-auto).
