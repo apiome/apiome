@@ -4,12 +4,46 @@
 
 import {
   API_KEY_SCOPE_PRESETS,
+  allowedApiKeyScopes,
   formatApiKeyScopes,
+  isApiKeyScopeAllowed,
   normalizeApiKeyScopes,
   presetFromScopes,
 } from '../src/app/utils/apiKeyScopes';
 
 describe('apiKeyScopes', () => {
+  const ORIGINAL_PREVIEW = process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+
+  afterEach(() => {
+    if (ORIGINAL_PREVIEW === undefined) delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    else process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = ORIGINAL_PREVIEW;
+  });
+
+  test('the agreements scopes are refused while Contract Agreements are held back (SCP-7)', () => {
+    delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    expect(isApiKeyScopeAllowed('agreements:read')).toBe(false);
+    expect(isApiKeyScopeAllowed('agreements:write')).toBe(false);
+    expect(isApiKeyScopeAllowed('contracts:read')).toBe(true);
+    expect(allowedApiKeyScopes()).not.toContain('agreements:read');
+    expect(allowedApiKeyScopes()).not.toContain('agreements:write');
+    expect(() => normalizeApiKeyScopes('agreements:read')).toThrow(/Invalid API key scope "agreements:read"/);
+    // The message lists what is allowed, and never offers the held-back scopes.
+    expect(() => normalizeApiKeyScopes('agreements:write')).toThrow(/Allowed: (?!.*agreements)/);
+    // No preset offers them.
+    expect(Object.values(API_KEY_SCOPE_PRESETS).flat()).not.toContain('agreements:read');
+  });
+
+  test('the agreements scopes read fine with the preview variable set (CAG-1.1)', () => {
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'agreements';
+    expect(normalizeApiKeyScopes('agreements:read,agreements:write')).toEqual([
+      'agreements:read',
+      'agreements:write',
+    ]);
+    expect(formatApiKeyScopes(['agreements:read'])).toBe('agreements:read');
+    expect(isApiKeyScopeAllowed('agreements:read', 'all')).toBe(true);
+    expect(isApiKeyScopeAllowed('agreements:read', '')).toBe(false);
+  });
+
   test('normalizeApiKeyScopes defaults to full access', () => {
     expect(normalizeApiKeyScopes(null)).toEqual(['*']);
     expect(normalizeApiKeyScopes(undefined)).toEqual(['*']);
@@ -49,12 +83,6 @@ describe('apiKeyScopes', () => {
 
   test('the Contracts scopes stand on their own (SCT-1.4)', () => {
     expect(normalizeApiKeyScopes('contracts:check')).toEqual(['contracts:check']);
-    // CAG-1.1 (#6975): the agreements scopes read fine (no preset yet).
-    expect(normalizeApiKeyScopes('agreements:read,agreements:write')).toEqual([
-      'agreements:read',
-      'agreements:write',
-    ]);
-    expect(formatApiKeyScopes(['agreements:read'])).toBe('agreements:read');
     expect(normalizeApiKeyScopes('contracts:read,contracts:write')).toEqual([
       'contracts:read',
       'contracts:write',

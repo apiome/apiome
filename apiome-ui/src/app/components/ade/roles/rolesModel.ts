@@ -17,6 +17,8 @@
  * the API does not publish the vocabulary. Adding a resource means editing all four.
  */
 
+import { isFeatureReleased } from '@lib/feature-release';
+
 import type { MemberRecord } from '../members/membersModel';
 import type { MyPermissions, RolePermissionCell, RoleRecord } from '../access/accessApi';
 
@@ -41,11 +43,15 @@ export interface PermissionAction {
 }
 
 /**
- * The resources the matrix grants against — **must match the REST guard exactly**
+ * Every resource the REST guard knows — **must match the REST guard exactly**
  * (`apiome-rest/src/app/permissions.py`, both `class Resource` and the `RESOURCES`
  * frozenset). A key that is not in the guard stores fine and never matches anything.
+ *
+ * The matrix draws {@link RESOURCES}: this list less the resources of a feature the release gate
+ * holds back. Saving a role still sends this whole vocabulary ({@link gridToPermissions}), so a
+ * grant on a held-back resource survives an edit made while it is hidden.
  */
-export const RESOURCES: readonly PermissionResource[] = [
+export const PERMISSION_VOCABULARY: readonly PermissionResource[] = [
   { key: 'projects', label: 'Projects' },
   { key: 'versions', label: 'Versions' },
   { key: 'classes', label: 'Classes' },
@@ -75,6 +81,39 @@ export const RESOURCES: readonly PermissionResource[] = [
   // COA-5.15 (#7092): where the workspace's documents are kept. Its only action is `manage`.
   { key: 'document_store', label: 'Document storage' },
 ];
+
+/**
+ * The resources that belong to a feature the release gate can hold back
+ * (`UNRELEASED_FEATURE_IDS` in `lib/feature-release.ts`), by resource key → feature id.
+ * SCP-7 (#8042): Contract Agreements are held back for 1.0.
+ */
+export const RESOURCE_FEATURES: Readonly<Record<string, string>> = {
+  agreements: 'agreements',
+};
+
+/**
+ * Is this resource offered in the matrix for this build?
+ *
+ * @param key The resource key.
+ * @param previewFeatures Override value; defaults to the build's
+ *   `NEXT_PUBLIC_APIOME_PREVIEW_FEATURES` (see `isFeatureReleased`).
+ * @returns False only for a resource whose feature is held back.
+ */
+export function isResourceReleased(
+  key: string,
+  previewFeatures: string | undefined | null = process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES
+): boolean {
+  const feature = RESOURCE_FEATURES[key];
+  return !feature || isFeatureReleased(feature, previewFeatures);
+}
+
+/**
+ * The resources the matrix grants against: {@link PERMISSION_VOCABULARY} less the resources of a
+ * held-back feature ({@link isResourceReleased}). Fixed per build, as the preview override is.
+ */
+export const RESOURCES: readonly PermissionResource[] = PERMISSION_VOCABULARY.filter((resource) =>
+  isResourceReleased(resource.key)
+);
 
 /**
  * The actions, in the order the guard and the mockup both read them. `manage` is a setting, not
@@ -113,8 +152,8 @@ function actionsFor(resource: string): PermissionAction[] {
 }
 
 /**
- * How many cells a complete matrix has — 20 content resources × 5 actions, plus `manage` on each
- * setting resource.
+ * How many cells the matrix draws — each content resource × 5 actions, plus `manage` on each
+ * setting resource (19 × 5 + 1 = 96 while Contract Agreements are held back; 101 with them).
  */
 export const TOTAL_CELLS = RESOURCES.reduce((total, resource) => total + actionsFor(resource.key).length, 0);
 
@@ -156,13 +195,15 @@ export function roleGrid(role: RoleRecord | null | undefined): Set<string> {
  * request body, which is what makes the audit ledger's `granted`/`revoked` diff readable.
  * Keys the vocabulary does not know are dropped: the server would reject the whole request
  * for one of them, and a stale key can only come from a resource this build no longer has.
+ * Grants on a resource the matrix hides (a held-back feature) are kept: the whole
+ * {@link PERMISSION_VOCABULARY} is walked, so saving a role never revokes what it cannot show.
  *
  * @param grid The draft grid.
  * @returns The cells, resource-major then action-major.
  */
 export function gridToPermissions(grid: PermissionGrid): RolePermissionCell[] {
   const cells: RolePermissionCell[] = [];
-  for (const resource of RESOURCES) {
+  for (const resource of PERMISSION_VOCABULARY) {
     for (const action of actionsFor(resource.key)) {
       if (grid.has(cellKey(resource.key, action.key))) {
         cells.push({ resource: resource.key, action: action.key });
@@ -254,13 +295,28 @@ export function describeDirty(count: number): string {
 }
 
 /**
+ * How many of the grid's cells the matrix draws: grants on a resource it hides (a held-back
+ * feature) are not counted, so the count never exceeds {@link TOTAL_CELLS}.
+ *
+ * @param grid The draft grid.
+ * @returns The number of granted cells on shown resources.
+ */
+export function shownCellCount(grid: PermissionGrid): number {
+  let count = 0;
+  for (const key of grid) {
+    if (isResourceReleased(key.split(':')[0])) count += 1;
+  }
+  return count;
+}
+
+/**
  * The matrix header's count.
  *
  * @param grid The draft grid.
  * @returns e.g. `"23 of 75 cells on"`.
  */
 export function describeCellsOn(grid: PermissionGrid): string {
-  return `${grid.size} of ${TOTAL_CELLS} cells on`;
+  return `${shownCellCount(grid)} of ${TOTAL_CELLS} cells on`;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -523,6 +579,19 @@ export function grantActionEverywhere(grid: PermissionGrid, action: string): Set
     if (cellApplies(resource.key, action)) next.add(cellKey(resource.key, action));
   }
   return next;
+}
+
+/**
+ * Turn off every cell the matrix shows — the mockup's "Clear all".
+ *
+ * Grants on a resource the matrix hides (a held-back feature, {@link isResourceReleased}) are
+ * kept, so clearing a role never revokes what the reader cannot see.
+ *
+ * @param grid The draft grid.
+ * @returns A new grid holding only the hidden grants.
+ */
+export function clearShownCells(grid: PermissionGrid): Set<string> {
+  return new Set([...grid].filter((key) => !isResourceReleased(key.split(':')[0])));
 }
 
 // ---------------------------------------------------------------------------------------

@@ -34,6 +34,10 @@ export const UNRELEASED_FEATURE_IDS = [
   'api-sources', //      Enable: API Sources       — https://github.com/orgs/apiome/projects/129
   'shadow-apis', //      Enable: Shadow APIs       — https://github.com/orgs/apiome/projects/130 (needs api-sources)
   'products', //         Enable: Products          — https://github.com/orgs/apiome/projects/131
+  // SCP-7 (#8042): Contract Agreements are off for 1.0 (the server switch `FEATURE_AGREEMENTS`,
+  // SCP-6 #8041). They come back when the Contract Agreements roadmap is finished
+  // (`docs/ROADMAP_CONTRACT_AGREEMENTS.md`); its umbrella issue stands in for an Enable project.
+  'agreements', //       Enable: Contract Agreements — https://github.com/apiome/apiome/issues/6966
 ] as const;
 
 /** One of {@link UNRELEASED_FEATURE_IDS}. */
@@ -42,6 +46,7 @@ export type UnreleasedFeatureId = (typeof UNRELEASED_FEATURE_IDS)[number];
 /**
  * The GitHub Project that tracks each held-back feature to completion. A feature is released
  * (its id removed from {@link UNRELEASED_FEATURE_IDS}) once every item in its project is Done.
+ * Contract Agreements have no Enable project: their roadmap's umbrella issue tracks them.
  */
 export const ENABLE_PROJECTS: Readonly<Record<UnreleasedFeatureId, { label: string; url: string }>> = {
   'dependency-graph': { label: 'Dependency graph', url: 'https://github.com/orgs/apiome/projects/127' },
@@ -49,6 +54,7 @@ export const ENABLE_PROJECTS: Readonly<Record<UnreleasedFeatureId, { label: stri
   'api-sources': { label: 'API Sources', url: 'https://github.com/orgs/apiome/projects/129' },
   'shadow-apis': { label: 'Shadow APIs', url: 'https://github.com/orgs/apiome/projects/130' },
   products: { label: 'Products', url: 'https://github.com/orgs/apiome/projects/131' },
+  agreements: { label: 'Contract Agreements', url: 'https://github.com/apiome/apiome/issues/6966' },
 };
 
 /** The build-time override that re-opens gated features (`all`, or a comma-separated id list). */
