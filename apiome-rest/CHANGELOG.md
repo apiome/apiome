@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.981.1] - 2026-12-17
+
+### Fixed
+- **One tenant at its export-slot cap no longer starves other tenants' auto-exports (RCH-22, #7545).**
+  OpenAPI 1.794.0 (no surface change). The sweep skips a saturated tenant for the rest of the tick
+  (`claim_next_export_auto_run(exclude_tenant_ids=…)`) instead of stopping the tick.
+
 ## [1.981.0] - 2026-12-17
 
 ### Changed
