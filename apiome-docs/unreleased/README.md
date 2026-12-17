@@ -43,7 +43,20 @@ Rollout order: Dependency graph, Schema registry, API Sources, Shadow APIs (need
 ## What is held back now (1.0): Contract Agreements
 
 Contract Agreements are off for the 1.0 release (SCP-8, #8043; see `docs/SCOPE_BOUNDARY.md`). Gate:
-`FEATURE_AGREEMENTS` (server) and the UI hold (#8041, #8042). They come back with the CAG roadmap.
+`FEATURE_AGREEMENTS` (server) and the UI hold (#8041, #8042).
+
+**Contract Agreements** (`agreements`) are held back for 1.0 (SCP-7,
+[#8042](https://github.com/apiome/apiome/issues/8042)): REST turns them off with one switch,
+`FEATURE_AGREEMENTS` (SCP-6, [#8041](https://github.com/apiome/apiome/issues/8041)), and apiome-ui
+holds them back with the gate id `agreements`. The rail item is gone, the
+`ade/dashboard/agreements/` route has its `layout.tsx` gate, the app's `/api/agreements/…` and
+`/api/agreement-templates/…` proxies answer `404` (`apiome-ui/lib/unreleased-api-guard.ts`, from
+`src/middleware.ts`), the roles matrix hides the `agreements` resource but keeps its grants, a new
+API key can't hold the `agreements:*` scopes, and the Help search leaves out the guides tagged
+`feature: 'agreements'`. They come back when the Contract Agreements roadmap
+(`docs/ROADMAP_CONTRACT_AGREEMENTS.md`, umbrella [#6966](https://github.com/apiome/apiome/issues/6966))
+is finished; that issue stands in for an Enable project in `ENABLE_PROJECTS`. SCP-8
+([#8043](https://github.com/apiome/apiome/issues/8043)) moved the guide pages here:
 
 - `unreleased/docs/ship/agreements/`: the 12 guide pages and the section's `_category_.json`.
 - `unreleased/release-notes/`: the 12 posts that announced them (2026-12-03 and 2026-12-04).

@@ -1,0 +1,27 @@
+---
+slug: contract-agreements-off
+title: "Contract Agreements are off by default"
+description: "One server setting, FEATURE_AGREEMENTS, turns the unfinished Contract Agreements on. It is off unless you set it."
+authors: [apiome]
+---
+
+Contract Agreements are not finished, so this release ships them turned off. The REST API has one
+setting for them, `FEATURE_AGREEMENTS`, and it is `false` by default. See
+[Unreleased features](/admin/operating-apiome#unreleased-features).
+
+{/* truncate */}
+
+- **Routes.** Every `/v1/tenants/{t}/agreements…` and `/v1/tenants/{t}/agreement-templates…` path
+  answers `404`, and the OpenAPI document and the REST reference leave the agreement operations
+  out.
+- **Background work.** The agreement lifecycle sweep does not run and agreement e-mails are not
+  sent. A job of either kind that was already queued ends `cancelled` with the reason in its
+  `last_error`, and is not retried.
+- **Roles.** A new role is not given the `agreements` permission. Saving a role keeps any
+  agreements grants it already has.
+- **Nothing is deleted.** Stored agreements, their tables and existing grants and API-key scopes
+  are kept. Set `FEATURE_AGREEMENTS=true` and restart the REST API to turn the feature back on.
+- **Unchanged.** Pact migration, provider verification and can-i-deploy work the same.
+- **Docker image dependencies.** The REST API image now installs fastapi 0.121.1, pydantic 2.12.4
+  and pydantic-settings 2.11.0, the same versions as `uv sync`. With the older pydantic it had,
+  `/docs` and the OpenAPI document failed to load.

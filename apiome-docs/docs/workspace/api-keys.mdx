@@ -129,6 +129,13 @@ project a check is run against.
 
 <Screenshot id="api-keys-contracts-scope" alt="The Create API key dialog with the CI: contract tests preset chosen: the contracts:check, contracts:read and contracts:write scopes, an Orders contract tests name and 365 days to expiry" />
 
+### Agreements scopes
+
+Contract Agreements are not in this release, so a new key can't hold the `agreements:read` or
+`agreements:write` scope: creating one with either scope is refused as an invalid scope. A key
+created earlier with one of them is shown in the keys table as **Full access**, the way the table
+shows any scope this release does not accept. Delete such a key if you no longer need it.
+
 ## Create a key
 
 1. **Click “Create API key”** (or press <Kbd keys="N"/>).

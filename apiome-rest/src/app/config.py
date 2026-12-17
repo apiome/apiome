@@ -2516,6 +2516,21 @@ class Settings(BaseSettings):
             "repository_webhook_trusted_proxy_hops",
         ),
     )
+    # SCP-6 (#8041): Contract Agreements, the one server switch. Off by default: the agreement
+    # routes are not mounted (every /v1/tenants/{t}/agreements… path answers 404 and the OpenAPI
+    # document leaves them out), the agreement lifecycle sweep is not scheduled, the agreement
+    # e-mails are not queued (one already queued ends cancelled, with a reason) and new roles are
+    # not given the agreements permission. Stored agreements, their tables and existing grants are
+    # kept as they are. Set FEATURE_AGREEMENTS=true to serve the feature (see
+    # app.agreements_feature).
+    feature_agreements: bool = Field(
+        default=False,
+        validation_alias=AliasChoices(
+            "FEATURE_AGREEMENTS",
+            "APIOME_FEATURE_AGREEMENTS",
+            "feature_agreements",
+        ),
+    )
     # CAG-1.5 (#6979): the address recorded with an agreement signature. apiome-ui (the BFF) calls
     # this service on the signer's behalf and names the signer's address as the last
     # X-Forwarded-For entry, so the default 1 reads that entry. Raise it by one for each reverse

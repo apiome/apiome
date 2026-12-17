@@ -24,7 +24,9 @@ import {
   describeDirty,
   describeRoleMemberImpact,
   duplicateRoleName,
+  roleGrid,
   roleMemberImpact,
+  shownCellCount,
   validateRoleName,
 } from './rolesModel';
 
@@ -273,7 +275,8 @@ export function DuplicateRoleDialog({
     void run(name.trim(), onSubmit);
   }, [name, onSubmit, roles, run, setError]);
 
-  const granted = role?.permissions?.length ?? 0;
+  // Counted the way the matrix counts: a grant on a held-back resource is copied but not shown.
+  const granted = shownCellCount(roleGrid(role));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>

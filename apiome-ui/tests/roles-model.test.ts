@@ -19,10 +19,12 @@ import {
   ACTIONS,
   BUILTIN_NAME_REASON,
   IMPACT_NAME_LIMIT,
+  PERMISSION_VOCABULARY,
   READ_ONLY_REASON,
   RESOURCES,
   TOTAL_CELLS,
   cellApplies,
+  clearShownCells,
   cellKey,
   describeCellsOn,
   describeDirty,
@@ -34,12 +36,14 @@ import {
   filterRoles,
   grantActionEverywhere,
   gridToPermissions,
+  isResourceReleased,
   partitionRoles,
   resourceState,
   roleCapabilities,
   roleEditability,
   roleGrid,
   roleMemberImpact,
+  shownCellCount,
   toggleCell,
   toggleResource,
   validateRoleName,
@@ -103,7 +107,7 @@ const VIEWER = { is_admin: false, permissions: ['members:view'] };
 
 describe('the permission vocabulary', () => {
   it('is the resources and actions the REST guard checks', () => {
-    expect(RESOURCES.map((resource) => resource.key)).toEqual([
+    expect(PERMISSION_VOCABULARY.map((resource) => resource.key)).toEqual([
       'projects',
       'versions',
       'classes',
@@ -134,8 +138,12 @@ describe('the permission vocabulary', () => {
       'publish',
       'manage',
     ]);
-    // 20 content resources × 5 actions, plus document_store:manage.
-    expect(TOTAL_CELLS).toBe(101);
+    // SCP-7 (#8042): the matrix leaves Agreements out while they are held back —
+    // 19 content resources × 5 actions, plus document_store:manage.
+    expect(RESOURCES.map((resource) => resource.key)).toEqual(
+      PERMISSION_VOCABULARY.map((resource) => resource.key).filter((key) => key !== 'agreements')
+    );
+    expect(TOTAL_CELLS).toBe(96);
   });
 
   it('gives a setting resource one action, manage, and content resources none of it (COA-5.15)', () => {
@@ -250,7 +258,52 @@ describe('what makes a draft dirty', () => {
   });
 
   it('counts the cells that are on against the whole matrix', () => {
-    expect(describeCellsOn(new Set(['projects:view']))).toBe('1 of 101 cells on');
+    expect(describeCellsOn(new Set(['projects:view']))).toBe('1 of 96 cells on');
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// Held-back resources (SCP-7, #8042)
+// ---------------------------------------------------------------------------------------
+
+describe('a resource of a held-back feature', () => {
+  const ORIGINAL = process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+
+  afterEach(() => {
+    if (ORIGINAL === undefined) delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    else process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = ORIGINAL;
+  });
+
+  it('is hidden while Contract Agreements are held back, and shown when previewed', () => {
+    expect(isResourceReleased('agreements', '')).toBe(false);
+    expect(isResourceReleased('agreements', 'agreements')).toBe(true);
+    expect(isResourceReleased('agreements', 'all')).toBe(true);
+    expect(isResourceReleased('projects', '')).toBe(true);
+    expect(RESOURCES.some((resource) => resource.key === 'agreements')).toBe(false);
+    expect(grantActionEverywhere(new Set(), 'view').has('agreements:view')).toBe(false);
+  });
+
+  it('is drawn again by a build with the preview variable set', () => {
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'agreements';
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const model = require('../src/app/components/ade/roles/rolesModel');
+      expect(model.RESOURCES.map((resource: { key: string }) => resource.key)).toContain('agreements');
+      expect(model.TOTAL_CELLS).toBe(101);
+      expect(model.describeCellsOn(new Set(['agreements:view']))).toBe('1 of 101 cells on');
+    });
+  });
+
+  it('keeps its grants through a save and a "Clear all", without counting them', () => {
+    const grid = new Set(['agreements:view', 'agreements:edit', 'projects:view']);
+    expect(gridToPermissions(grid)).toEqual([
+      { resource: 'projects', action: 'view' },
+      { resource: 'agreements', action: 'view' },
+      { resource: 'agreements', action: 'edit' },
+    ]);
+    expect([...clearShownCells(grid)].sort()).toEqual(['agreements:edit', 'agreements:view']);
+    expect(shownCellCount(grid)).toBe(1);
+    expect(describeCellsOn(grid)).toBe('1 of 96 cells on');
   });
 });
 

@@ -30,6 +30,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from .agreements_feature import offered_resources, role_pairs_to_store
 from .auth import validate_authentication, validate_session_credentials
 from .config import settings
 from .database import LastTenantAdministratorError, db, normalize_email
@@ -166,6 +167,14 @@ def _role_to_response(role: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _granted_everything() -> List[str]:
+    """Every ``resource:action`` a tenant administrator is reported as having.
+
+    The ``agreements`` resource is left out while Contract Agreements are off (SCP-6, #8041).
+    """
+    return sorted({f"{r}:{a}" for r in offered_resources(RESOURCES) for a in ACTIONS})
+
+
 def _validated_pairs(cells: List[PermissionCell]) -> List[tuple]:
     """Validate and de-duplicate permission cells against the canonical vocabulary."""
     pairs: set = set()
@@ -201,7 +210,7 @@ def get_my_permissions(
     user_id = auth_data.get("user_id")
     is_admin = bool(user_id and db.is_user_tenant_admin(tenant_id, user_id))
     if is_admin:
-        granted = sorted({f"{r}:{a}" for r in RESOURCES for a in ACTIONS})
+        granted = _granted_everything()
     else:
         granted = sorted(db.get_effective_permissions(tenant_id, user_id) if user_id else set())
     return {"is_admin": is_admin, "permissions": granted}
@@ -259,7 +268,8 @@ def create_role(
     user_id = enforce_permission(db, auth_data, Resource.MEMBERS, Action.CREATE)
     tenant_id = auth_data["tenant_id"]
     db.ensure_builtin_roles(tenant_id)
-    pairs = _validated_pairs(request.permissions)
+    # While Contract Agreements are off (SCP-6, #8041) a new role is not given the agreements permission.
+    pairs = role_pairs_to_store(_validated_pairs(request.permissions))
     slug = _slugify(request.name)
     try:
         role = db.create_role(tenant_id, slug, request.name, request.description)
@@ -298,8 +308,11 @@ def update_role(
     if not existing:
         raise HTTPException(status_code=404, detail=f"Role not found: {role_id}")
 
-    pairs = _validated_pairs(request.permissions)
-    before = {f"{p['resource']}:{p['action']}" for p in db.get_role_permissions(role_id)}
+    current = [(p["resource"], p["action"]) for p in db.get_role_permissions(role_id)]
+    # While Contract Agreements are off (SCP-6, #8041) agreements cells sent are ignored and the
+    # role's existing agreements grants are kept.
+    pairs = role_pairs_to_store(_validated_pairs(request.permissions), current)
+    before = {f"{r}:{a}" for r, a in current}
     after = {f"{r}:{a}" for r, a in pairs}
 
     name = existing["name"] if existing.get("is_builtin") else request.name

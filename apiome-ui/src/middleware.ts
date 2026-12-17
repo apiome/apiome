@@ -15,20 +15,37 @@
  *   etc.) are passed through unchanged.
  *
  * To re-enable git-like APIs, flip `FEATURE_GITLIKE` in `lib/feature-flags.ts`.
+ *
+ * It also answers `404 Not Found` for the API proxies of a feature the release gate holds back
+ * (`lib/feature-release.ts`, `lib/unreleased-api-guard.ts`) — Contract Agreements for 1.0
+ * (SCP-7, #8042) — whatever `FEATURE_GITLIKE` says. `NEXT_PUBLIC_APIOME_PREVIEW_FEATURES`
+ * re-opens them, as it re-opens their pages.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { FEATURE_GITLIKE } from '@lib/feature-flags';
 import { isApiRouteDisabled } from '@lib/gitlike-route-guard';
+import { unreleasedApiFeature } from '@lib/unreleased-api-guard';
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next();
 
-  if (FEATURE_GITLIKE) {
+  const { pathname } = request.nextUrl;
+  if (!pathname.startsWith('/api/')) {
     return response;
   }
 
-  const { pathname } = request.nextUrl;
-  if (!pathname.startsWith('/api/')) {
+  if (unreleasedApiFeature(pathname)) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Not found',
+        detail: 'This feature is not available in this release.',
+      },
+      { status: 404 }
+    );
+  }
+
+  if (FEATURE_GITLIKE) {
     return response;
   }
 

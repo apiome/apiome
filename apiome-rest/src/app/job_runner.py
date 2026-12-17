@@ -57,6 +57,7 @@ from .job_handlers import (
     MODE_THREAD,
     ON_LIMIT_RETRY,
     HandlerRegistry,
+    JobCancelledError,
     JobContext,
     JobHandler,
     NonRetryableJobError,
@@ -565,6 +566,12 @@ class JobRunner:
                 self._queue_threads, job_outcome, work.result(), claimed.job.tenant_id
             )
             await self._finish(claimed, self._queue.complete, result, result_ref)
+            return
+        if isinstance(error, JobCancelledError):
+            # The handler refused the job (its work is switched off here): cancelled, never retried.
+            _count("cancelled_total")
+            log.info("job cancelled by its handler: %s", error)
+            await self._finish(claimed, self._queue.cancelled, str(error))
             return
         _count("failed_total")
         retryable = not isinstance(error, NonRetryableJobError)

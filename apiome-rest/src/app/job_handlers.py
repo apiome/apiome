@@ -48,6 +48,7 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "HandlerRegistry",
+    "JobCancelledError",
     "JobContext",
     "JobHandler",
     "MODES",
@@ -92,6 +93,15 @@ class NonRetryableJobError(Exception):
 
     A payload that does not validate, a resource that was deleted, a receiver that refused the
     request for good. The job ends ``failed`` at once, whatever attempts it has left.
+    """
+
+
+class JobCancelledError(Exception):
+    """Raised by a handler that will not run a job, and why (its message).
+
+    The work the job stands for is switched off on this server (Contract Agreements while
+    ``FEATURE_AGREEMENTS`` is off, SCP-6 #8041). The job ends ``cancelled`` at once, its message
+    kept as ``last_error``, and it is never retried.
     """
 
 

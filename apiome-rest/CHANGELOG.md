@@ -9,9 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.981.0] - 2026-12-17
 
 ### Changed
-- **Contract Agreements left out of the REST reference (SCP-8, #8043).** OpenAPI 1.793.0.
+- **Contract Agreements off by default (SCP-6, #8041).** OpenAPI 1.793.0 (the agreement operations are left out).
+  - New setting `FEATURE_AGREEMENTS` (default `false`). While off, the ten agreement routers are not mounted: every
+    `/v1/tenants/{t}/agreements…` and `…/agreement-templates…` path answers `404`.
+  - The `agreement_lifecycle` schedule is not run and the `agreement.*` e-mail steps of `notify.follow_up` are not
+    queued. A job of either kind already queued ends `cancelled`, its reason in `last_error`, and is not retried.
+  - A new role is not given the `agreements` permission; saving a role keeps the agreements grants it has. Data,
+    tables and existing grants and API-key scopes are untouched; `FEATURE_AGREEMENTS=true` brings it all back.
+  - Job handlers can raise `JobCancelledError(reason)` to end a job `cancelled` with a reason
+    (`JobQueue.cancelled` takes an optional `reason`).
 
-## [1.980.0] - 2026-12-15
+### Fixed
+- **`requirements.txt` pins match `uv.lock`.** fastapi 0.121.1, pydantic 2.12.4 and pydantic-settings 2.11.0 (were
+  0.115.0, 2.9.2 and 2.5.2). The models use `Field(exclude_if=…)`, which needs pydantic 2.11 or later. On 2.9 it was
+  copied into the JSON schema as a function, so `app.openapi()` and `/docs` failed in an environment installed from
+  `requirements.txt` (the Docker image).
 
 ### Added
 - **Job queue metrics and alerts (JOB-1.9, #7907).** OpenAPI 1.792.0.

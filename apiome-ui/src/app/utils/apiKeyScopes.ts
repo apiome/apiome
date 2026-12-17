@@ -15,6 +15,8 @@
  * only `/v1/tenants/{tenant}/contracts`.
  */
 
+import { isFeatureReleased } from '@lib/feature-release';
+
 export const API_KEY_SCOPE_FULL = '*';
 export const API_KEY_SCOPE_DIFF_READ = 'diff:read';
 export const API_KEY_SCOPE_LINT_READ = 'lint:read';
@@ -29,8 +31,12 @@ export const API_KEY_SCOPE_CONTRACTS_READ = 'contracts:read';
 export const API_KEY_SCOPE_CONTRACTS_WRITE = 'contracts:write';
 /**
  * CAG-1.1 (#6975): agreements (`/v1/tenants/{tenant}/agreements`) — `agreements:read` for reads,
- * `agreements:write` for drafts and status moves. Accepted here so a key holding them reads fine in
- * the keys table; the create dialog has no preset for them yet.
+ * `agreements:write` for drafts and status moves. The create dialog has no preset for them.
+ *
+ * SCP-7 (#8042): Contract Agreements are held back for 1.0 (`lib/feature-release.ts`), so these
+ * two are accepted only while the `agreements` feature is released or previewed
+ * ({@link isApiKeyScopeAllowed}). Meanwhile a stored key holding one is drawn as full access by
+ * the keys table (`apiKeyScopeList`), the way it draws any scope this build does not accept.
  */
 export const API_KEY_SCOPE_AGREEMENTS_READ = 'agreements:read';
 export const API_KEY_SCOPE_AGREEMENTS_WRITE = 'agreements:write';
@@ -51,6 +57,42 @@ export const API_KEY_SCOPE_VOCAB = new Set([
   API_KEY_SCOPE_AGREEMENTS_READ,
   API_KEY_SCOPE_AGREEMENTS_WRITE,
 ]);
+
+/**
+ * The scopes that belong to a feature the release gate can hold back
+ * (`UNRELEASED_FEATURE_IDS` in `lib/feature-release.ts`), by scope → feature id.
+ */
+export const API_KEY_SCOPE_FEATURES: Readonly<Record<string, string>> = {
+  [API_KEY_SCOPE_AGREEMENTS_READ]: 'agreements',
+  [API_KEY_SCOPE_AGREEMENTS_WRITE]: 'agreements',
+};
+
+/**
+ * Is this scope one a key may hold in this build: in {@link API_KEY_SCOPE_VOCAB}, and not the
+ * scope of a held-back feature?
+ *
+ * @param scope - The scope string.
+ * @param previewFeatures - Override value; defaults to the build's
+ *   `NEXT_PUBLIC_APIOME_PREVIEW_FEATURES` (see `isFeatureReleased`).
+ * @returns True when the scope is accepted.
+ */
+export function isApiKeyScopeAllowed(
+  scope: string,
+  previewFeatures: string | undefined | null = process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES,
+): boolean {
+  if (!API_KEY_SCOPE_VOCAB.has(scope)) return false;
+  const feature = API_KEY_SCOPE_FEATURES[scope];
+  return !feature || isFeatureReleased(feature, previewFeatures);
+}
+
+/**
+ * The scopes a key may hold in this build, in vocabulary order ({@link isApiKeyScopeAllowed}).
+ *
+ * @returns The accepted scope strings.
+ */
+export function allowedApiKeyScopes(): string[] {
+  return [...API_KEY_SCOPE_VOCAB].filter((scope) => isApiKeyScopeAllowed(scope));
+}
 
 /** Preset ids for the Control Panel create-key scope picker. */
 export type ApiKeyScopePreset =
@@ -106,10 +148,8 @@ export function normalizeApiKeyScopes(raw?: string[] | string | null): string[] 
     parts = [API_KEY_SCOPE_FULL];
   }
   for (const s of parts) {
-    if (!API_KEY_SCOPE_VOCAB.has(s)) {
-      throw new Error(
-        `Invalid API key scope "${s}". Allowed: ${[...API_KEY_SCOPE_VOCAB].join(', ')}.`,
-      );
+    if (!isApiKeyScopeAllowed(s)) {
+      throw new Error(`Invalid API key scope "${s}". Allowed: ${allowedApiKeyScopes().join(', ')}.`);
     }
   }
   if (parts.includes(API_KEY_SCOPE_FULL) && parts.length > 1) {

@@ -10,6 +10,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import UnreleasedFeatureGate from '../src/app/components/shell/UnreleasedFeatureGate';
+// The Agreements route's own layout, rendered as Next.js renders it around any agreement page.
+import AgreementsLayout from '../src/app/ade/dashboard/agreements/layout';
 import { UNRELEASED_FEATURE_IDS } from '../lib/feature-release';
 
 jest.mock('next/navigation', () => ({
@@ -55,6 +57,32 @@ describe('UnreleasedFeatureGate', () => {
   });
 });
 
+describe('the Agreements layout (SCP-7, #8042)', () => {
+  it('withholds every agreement page while Contract Agreements are held back', () => {
+    render(
+      <AgreementsLayout>
+        <p>agreements dashboard</p>
+      </AgreementsLayout>
+    );
+
+    expect(screen.queryByText('agreements dashboard')).not.toBeInTheDocument();
+    expect(screen.getByTestId('unreleased-feature-gate')).toHaveTextContent(
+      'Agreements opens in a later release, once it is finished.'
+    );
+  });
+
+  it('renders the pages with the preview variable set', () => {
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'agreements';
+    render(
+      <AgreementsLayout>
+        <p>agreements dashboard</p>
+      </AgreementsLayout>
+    );
+
+    expect(screen.getByText('agreements dashboard')).toBeInTheDocument();
+  });
+});
+
 describe('route layouts', () => {
   /** The route folder each held-back id gates, under `src/app/ade/dashboard`. */
   const ROUTES: Record<string, string> = {
@@ -63,6 +91,7 @@ describe('route layouts', () => {
     'api-sources': 'api-sources',
     'shadow-apis': 'api-sources/shadow',
     products: 'products',
+    agreements: 'agreements',
   };
 
   it.each(UNRELEASED_FEATURE_IDS)('wraps the %s route in the gate', (id) => {

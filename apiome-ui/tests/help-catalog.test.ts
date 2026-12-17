@@ -23,6 +23,7 @@ import {
   GUIDE_RESULT_LIMIT,
   GUIDE_SECTION_LABELS,
   guideHref,
+  releasedGuides,
   searchGuides,
   type GuideEntry,
 } from '@/app/components/ade/help/helpCatalog';
@@ -247,5 +248,40 @@ describe('searchGuides', () => {
       'title-hit',
       'summary-hit',
     ]);
+  });
+});
+
+describe('guides of a held-back feature (SCP-7, #8042)', () => {
+  const ORIGINAL = process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+
+  afterEach(() => {
+    if (ORIGINAL === undefined) delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    else process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = ORIGINAL;
+  });
+
+  /** Every catalogued guide about Contract Agreements. */
+  const AGREEMENT_GUIDES = GUIDE_ENTRIES.filter((guide) => guide.page.includes('/ship/agreements/'));
+
+  it('tags every agreements page with its feature', () => {
+    expect(AGREEMENT_GUIDES.length).toBeGreaterThan(0);
+    for (const guide of AGREEMENT_GUIDES) expect(guide.feature).toBe('agreements');
+    expect(GUIDE_ENTRIES.filter((guide) => guide.feature === 'agreements')).toEqual(AGREEMENT_GUIDES);
+  });
+
+  it('leaves the agreement guides out of the search while Contract Agreements are held back', () => {
+    delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    const released = releasedGuides();
+    expect(released.filter((guide) => guide.feature === 'agreements')).toEqual([]);
+    expect(released.length).toBe(GUIDE_ENTRIES.length - AGREEMENT_GUIDES.length);
+    for (const query of ['agreements', 'agreement templates', 'sign an agreement', 'consent tracking']) {
+      expect(searchGuides(query).filter((guide) => guide.feature === 'agreements')).toEqual([]);
+    }
+  });
+
+  it('offers them again with the preview variable set', () => {
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'agreements';
+    expect(releasedGuides()).toEqual(GUIDE_ENTRIES);
+    expect(searchGuides('agreement templates')[0]?.id).toBe('agreement-templates');
+    expect(releasedGuides(GUIDE_ENTRIES, '')).toHaveLength(GUIDE_ENTRIES.length - AGREEMENT_GUIDES.length);
   });
 });

@@ -501,9 +501,16 @@ describe('platform-nav model — release gate', () => {
       .filter((id) => !shown.has(id));
   }
 
-  const HELD_BACK = ['dependency-graph', 'schema-registry', 'api-sources', 'shadow-apis', 'products'];
+  const HELD_BACK = [
+    'dependency-graph',
+    'schema-registry',
+    'api-sources',
+    'shadow-apis',
+    'products',
+    'agreements',
+  ];
 
-  it('holds back exactly the five features RC8 releases one at a time', () => {
+  it('holds back exactly the five features RC8 releases one at a time, and Contract Agreements (SCP-7)', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
     expect([...UNRELEASED_FEATURE_IDS].sort()).toEqual([...HELD_BACK].sort());
     expect(hiddenWithTenant().sort()).toEqual([...HELD_BACK].sort());
@@ -511,7 +518,10 @@ describe('platform-nav model — release gate', () => {
 
   it('names an Enable project for every held-back feature', () => {
     for (const id of UNRELEASED_FEATURE_IDS) {
-      expect(ENABLE_PROJECTS[id].url).toMatch(/^https:\/\/github\.com\/orgs\/apiome\/projects\/\d+$/);
+      // Contract Agreements have no Enable project: their roadmap's umbrella issue tracks them.
+      expect(ENABLE_PROJECTS[id].url).toMatch(
+        /^https:\/\/github\.com\/(orgs\/apiome\/projects|apiome\/apiome\/issues)\/\d+$/
+      );
     }
   });
 
@@ -527,6 +537,19 @@ describe('platform-nav model — release gate', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
     expect(isFeatureReleased('catalog')).toBe(true);
     expect(isFeatureReleased('projects')).toBe(true);
+  });
+
+  it('leaves Agreements out of the rail, and lets the preview variable open them alone (SCP-7)', () => {
+    delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
+    const railIds = () =>
+      getPlatformNavGroups({ currentTenantId: TENANT })
+        .flatMap((group) => group.items)
+        .map((navItem) => navItem.id);
+    expect(railIds()).not.toContain('agreements');
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'agreements';
+    expect(railIds()).toContain('agreements');
+    expect(isFeatureReleased('agreements')).toBe(true);
+    expect(isFeatureReleased('products')).toBe(false);
   });
 
   it('reads the preview override only for an id the gate lists', () => {
@@ -559,9 +582,9 @@ describe('platform-nav model — off-rail destinations (HIVE-12.2)', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
   });
 
-  it('leaves 20 of the 25 modelled destinations in the rail while five features are held back; the preview override restores them', () => {
+  it('leaves 19 of the 25 modelled destinations in the rail while six features are held back; the preview override restores them', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
-    expect(releasedRailCount()).toBe(20);
+    expect(releasedRailCount()).toBe(19);
     process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'all';
     expect(releasedRailCount()).toBe(25);
   });

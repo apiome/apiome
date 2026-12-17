@@ -26,6 +26,8 @@
  * and a title hit outranks a summary hit, which outranks a keyword hit.
  */
 
+import { isFeatureReleased } from '@lib/feature-release';
+
 import { FORMAT_COUNTS } from '@/app/generated/formatCounts';
 import { buildDocsHref } from '@/app/utils/docsLinks';
 
@@ -55,6 +57,12 @@ export interface GuideEntry {
   page: string;
   /** Which table of the guide index the page sits in. */
   section: GuideSection;
+  /**
+   * The feature the page documents, when the release gate can hold it back
+   * (`UNRELEASED_FEATURE_IDS` in `lib/feature-release.ts`). The search leaves the guide out while
+   * that feature is not released ({@link releasedGuides}); absent for every always-on guide.
+   */
+  feature?: string;
   /**
    * Words a reader might search for that the title and summary do not contain — the format
    * names, the product vocabulary, the synonyms. Never a repeat of the title: a term already
@@ -1298,6 +1306,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Agreements overview',
     summary: 'SLA agreements between organizations: parties, typed terms, dates, lifecycle, versions and events.',
     page: 'apiome-docs/docs/ship/agreements/agreements-overview.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['sla', 'uptime', 'latency', 'error rate', 'rate limit', 'data retention', 'breach', 'provider', 'consumer', 'observer', 'submit', 'activate', 'terminate', 'draft', 'agreements:read', 'agreements:write'],
   },
@@ -1306,6 +1315,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'SLA terms editor',
     summary: 'Add, edit, remove and reorder an agreement’s clauses, then read them as a document.',
     page: 'apiome-docs/docs/ship/agreements/sla-terms-editor.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['agreements', 'clause', 'uptime', 'latency', 'error rate', 'rate limit', 'data retention', 'breach', 'service credit', 'window', 'preview', 'drag and drop'],
   },
@@ -1314,6 +1324,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Agreement templates',
     summary: 'Start draft agreements from ready-made SLA clauses and legal text, or save your own.',
     page: 'apiome-docs/docs/ship/agreements/agreement-templates.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['agreements', 'placeholders', 'legal text', 'save as template', 'DPA', 'data sharing', 'partner', 'internal SLA', 'boilerplate', 'gallery'],
   },
@@ -1322,6 +1333,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Negotiate an agreement',
     summary: 'Comment on clauses, propose changes and collect each party’s approval before signing.',
     page: 'apiome-docs/docs/ship/agreements/negotiate-an-agreement.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['agreements', 'negotiation', 'comment', 'thread', 'propose', 'proposal', 'approve', 'approval', 'submit for review', 'in review', 'activate', 'diff', 'history', 'email'],
   },
@@ -1330,6 +1342,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Sign an agreement',
     summary: 'Sign an approved agreement for each party; the last signature activates it.',
     page: 'apiome-docs/docs/ship/agreements/sign-an-agreement.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['agreements', 'signature', 'signing', 'acknowledgment', 'activate', 'active', 'signed PDF', 'download', 'IP address', 'click-to-sign'],
   },
@@ -1338,6 +1351,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Agreements dashboard',
     summary: 'See every agreement’s status, dates and compliance; track expirations, violations and renewals.',
     page: 'apiome-docs/docs/ship/agreements/agreements-dashboard.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['expiring soon', 'expired', 'breach', 'violated', 'compliance score', 'renewal notice', 'lifecycle engine', 'summary', 'status badge', 'sla'],
   },
@@ -1346,6 +1360,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Data sharing and consent',
     summary: 'Share schema data under an agreement, prove consent, watch usage and recall data.',
     page: 'apiome-docs/docs/ship/agreements/data-sharing-and-consent.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['agreements', 'overview', 'schema', 'spec', 'grant', 'revoke', 'recall', 'usage limits', 'gateway', 'suspended', 'partially active', 'compliance', 'gdpr'],
   },
@@ -1354,6 +1369,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Data sharing agreements',
     summary: 'Name the schema classes and properties an agreement shares, with access and handling rules.',
     page: 'apiome-docs/docs/ship/agreements/data-sharing-agreements.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['schema', 'class', 'property', 'access level', 'aggregate only', 'encryption at rest', 'no export', 'retention', 'spec', 'export'],
   },
@@ -1362,6 +1378,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Consent tracking',
     summary: 'Record, revoke and export consent for the data an agreement shares.',
     page: 'apiome-docs/docs/ship/agreements/consent-tracking.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['data subject', 'granting party', 'opt-in', 'revoke', 'expiry', 'evidence', 'audit trail', 'export', 'compliance'],
   },
@@ -1370,6 +1387,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Consent revocation and data recall',
     summary: 'Withdraw consent, recall shared data by a deadline and escalate overdue deletions.',
     page: 'apiome-docs/docs/ship/agreements/consent-revocation-and-data-recall.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['revoke', 'withdraw', 'deadline', 'acknowledge', 'deletion', 'partially active', 'suspended', 'escalation', 'compliance violation', 'consumer party'],
   },
@@ -1378,6 +1396,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Data usage monitoring',
     summary: 'Track reads, writes and exports of shared data against an agreement’s daily limits.',
     page: 'apiome-docs/docs/ship/agreements/data-usage-monitoring.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['usage limits', 'reads', 'writes', 'exports', 'access log', 'gateway', 'compliance', 'warning', 'exceeded', 'breach', 'retention', 'archive'],
   },
@@ -1386,6 +1405,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: 'Expiration and renewal',
     summary: 'Renew agreements by hand or automatically, with notices and a 14-day opt-out.',
     page: 'apiome-docs/docs/ship/agreements/expiration-and-renewal.mdx',
+    feature: 'agreements',
     section: 'reference',
     keywords: ['automatic', 'expire', 'opt out', 'notice', 'deadline', 'end date', 'successor'],
   },
@@ -3083,6 +3103,25 @@ export const UNRELEASED_GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
 ] as const;
 
+/**
+ * The guides the search offers in this build: every entry whose `feature` is released.
+ *
+ * SCP-7 (#8042): Contract Agreements are held back for 1.0, but their pages are still on the
+ * site until the docs move them (SCP-8, #8043), so their entries stay in {@link GUIDE_ENTRIES}
+ * (which `tests/help-catalog.test.ts` checks against the docs tree) and are filtered here.
+ *
+ * @param entries The set to filter. Defaults to {@link GUIDE_ENTRIES}.
+ * @param previewFeatures Override value; defaults to the build's
+ *   `NEXT_PUBLIC_APIOME_PREVIEW_FEATURES` (see `isFeatureReleased`).
+ * @returns The released entries, in catalog order.
+ */
+export function releasedGuides(
+  entries: readonly GuideEntry[] = GUIDE_ENTRIES,
+  previewFeatures: string | undefined | null = process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES
+): readonly GuideEntry[] {
+  return entries.filter((entry) => !entry.feature || isFeatureReleased(entry.feature, previewFeatures));
+}
+
 /** How many results the search shows at once. */
 export const GUIDE_RESULT_LIMIT = 8;
 
@@ -3154,12 +3193,13 @@ function scoreTerm(entry: GuideEntry, term: string): number {
  *
  * @param query What the reader typed. Shorter than {@link GUIDE_QUERY_MIN_LENGTH} returns
  *   nothing, which is how the page knows to show its cards instead of a result list.
- * @param entries The set to search. Defaults to {@link GUIDE_ENTRIES}; a test passes its own.
+ * @param entries The set to search. Defaults to the released guides ({@link releasedGuides});
+ *   a test passes its own.
  * @returns At most {@link GUIDE_RESULT_LIMIT} guides, best match first.
  */
 export function searchGuides(
   query: string,
-  entries: readonly GuideEntry[] = GUIDE_ENTRIES
+  entries: readonly GuideEntry[] = releasedGuides()
 ): readonly GuideEntry[] {
   const terms = queryTerms(query);
   if (terms.length === 0) return [];

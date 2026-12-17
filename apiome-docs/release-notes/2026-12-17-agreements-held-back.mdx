@@ -1,0 +1,23 @@
+---
+slug: agreements-held-back
+title: Contract Agreements are held back in the app
+description: Agreements leave the navigation, their pages and app API routes close, and roles, API keys and Help stop offering them.
+authors: [apiome]
+---
+
+Contract Agreements are not in this release, and the app no longer offers them. **Agreements**
+is gone from the navigation rail, the command palette and the `G` shortcuts. Opening an agreement
+address directly, including the template gallery and every agreement tab, shows a **Not available yet** page.
+
+{/* truncate */}
+
+- **The app's agreement API routes answer `404`.** Every `/api/agreements/…` and
+  `/api/agreement-templates/…` route answers `404 Not found` without calling the server.
+- **Roles.** The [permission matrix](/workspace/roles#the-permission-matrix) has no **Agreements**
+  row, so it counts 96 cells. A role that already grants agreement permissions keeps them when you
+  save it or press **Clear all**.
+- **API keys.** A new key can't hold the `agreements:read` or `agreements:write` scope
+  ([API keys](/workspace/api-keys#agreements-scopes)).
+- **Help.** The guide search no longer lists the agreement guides.
+- **Nothing is deleted.** The code and every agreement's data are kept. A build made with
+  `NEXT_PUBLIC_APIOME_PREVIEW_FEATURES=agreements` opens all of it again for development.

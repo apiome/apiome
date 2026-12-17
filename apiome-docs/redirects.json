@@ -6,6 +6,7 @@
     {"from": "/bring-in/catalog-refresh", "to": "/bring-in/library-item-refresh"},
     {"from": "/getting-started/projects-catalog-openapi-arazzo", "to": "/getting-started/projects-api-library-openapi-arazzo"},
     {"from": "/reference/catalog-journey", "to": "/reference/api-library-journey"},
-    {"from": "/ship/export-catalog-items", "to": "/ship/export-library-items"}
+    {"from": "/ship/export-catalog-items", "to": "/ship/export-library-items"},
+    {"from": "/reference/rest/agreements", "to": "/admin/operating-apiome"}
   ]
 }
