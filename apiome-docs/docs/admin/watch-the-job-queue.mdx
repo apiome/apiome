@@ -115,7 +115,10 @@ docker compose exec postgres psql -U postgres -d apiome
 ### Drain before a deploy
 
 A deploy loses no job: queued jobs wait in the table, and a stopped worker hands back what it was
-running. Drain first when you want no job interrupted:
+running. A killed worker's jobs go to another worker once their lease runs out, and an old worker
+leaves jobs written by the new release alone. See
+[What you can rely on](./deploy-the-job-roles.mdx#what-you-can-rely-on), which CI checks on every
+change to the job code. Drain first when you want no job interrupted:
 
 1. **Stop the scheduler**, so nothing new is scheduled: `docker compose stop apiome-scheduler`.
 2. **Watch `running`** fall: `GET /v1/ops/jobs` → `totals.running`, or the **Job queue** card.

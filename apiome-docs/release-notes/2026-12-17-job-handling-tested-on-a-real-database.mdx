@@ -1,0 +1,34 @@
+---
+slug: job-handling-tested-on-a-real-database
+title: "Job handling is tested against a real database on every change"
+description: "Crash, retry, idempotency, fairness, two schedulers, deploy skew and submit-and-wait now run against PostgreSQL in CI."
+authors: [apiome]
+---
+
+The job queue was the least-tested part of the service, and most of its database tests never ran in
+CI. Now every pull request that changes the job code, the worker or the scheduler runs a suite
+against a migrated PostgreSQL. If any scenario fails, the pull request fails. See
+[What you can rely on](/admin/deploy-the-job-roles#what-you-can-rely-on).
+
+{/* truncate */}
+
+- **Crash.** A worker process is killed mid-job. The job finishes once, on another worker, and the
+  killed worker can no longer write to it.
+- **Duplicate submit.** Eight requests race with one idempotency key and make one job. Submitting
+  again after it finished returns that job.
+- **Retry.** A failing handler is retried after 30 s, then 60 s, then fails with its error recorded.
+  A non-retryable error fails the job at once.
+- **Lease expiry mid-run.** The stalled worker's `async` handler is stopped before its effect. A
+  `thread` handler's late outcome is refused. The job records one outcome.
+- **Two schedulers.** One job per due slot, also when both schedulers think they lead.
+- **Fairness.** A tenant with 60 queued jobs does not hold back another tenant's job: it starts in
+  the same claim pass.
+- **Deploy skew.** An old worker leaves a newer payload version queued, with no attempt spent, for
+  a newer worker.
+- **Submit-and-wait.** `200` when the job finishes inside the wait. `202` with `Location` and
+  `Retry-After` when it does not, then `200` once it has finished.
+- The suite is `apiome-rest/tests/test_job_handling_db.py`, run by the **Apiome REST Job Handling
+  (database)** workflow. That workflow also runs the PostgreSQL halves of the queue, scheduler and
+  listener tests, and fails rather than skips when it has no database. See
+  [Add a job kind](/admin/add-a-job-kind#against-a-real-database).
+- apiome-rest 1.982.1.

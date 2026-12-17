@@ -1,0 +1,168 @@
+name: Apiome REST Job Handling (database)
+
+# JOB-1.11 (#7909): the job handling suite against a migrated PostgreSQL, on every PR that touches
+# the job module, the worker or the scheduler.
+#
+# 1. Start PostgreSQL (the docker-compose.yml image) on a random free port.
+# 2. Migrate it with apiome-db (apiome.job, apiome.job_schedule: V496 and later).
+# 3. Run, with APIOME_JOB_DB_TESTS_REQUIRED=1 so a missing database fails instead of skipping:
+#    - tests/test_job_handling_db.py: crash, duplicate submit, retry and back-off, lease expiry
+#      mid-run, two schedulers, tenant fairness, deploy skew, submit-and-wait 200 / 202;
+#    - the PostgreSQL halves of the contract, scheduler and listener tests (test_job_queue.py,
+#      test_job_scheduler.py, test_job_listener.py), which skip in the nightly suite (no database).
+#
+# Any failing scenario fails the job. The full REST suite still runs nightly (apiome-rest-test.yml).
+
+on:
+  pull_request:
+    paths:
+      # The job module (contract, queues, submit, API and routes, results, metrics, handlers, pools,
+      # runner, child processes, listener) and its tests.
+      - 'apiome-rest/src/app/job_*.py'
+      - 'apiome-rest/tests/test_job_*.py'
+      # The worker role.
+      - 'apiome-rest/src/app/worker_loops.py'
+      - 'apiome-rest/src/app/role_runner.py'
+      - 'apiome-rest/src/app/process_role.py'
+      - 'apiome-rest/src/app/sweep_runtime.py'
+      # The scheduler.
+      - 'apiome-rest/src/app/scheduled_jobs.py'
+      # The tables the suite runs on.
+      - 'apiome-db/scripts/*job*.sql'
+      - '.github/workflows/apiome-rest-job-handling-db.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'apiome-rest/src/app/job_*.py'
+      - 'apiome-rest/tests/test_job_*.py'
+      - 'apiome-rest/src/app/worker_loops.py'
+      - 'apiome-rest/src/app/role_runner.py'
+      - 'apiome-rest/src/app/process_role.py'
+      - 'apiome-rest/src/app/sweep_runtime.py'
+      - 'apiome-rest/src/app/scheduled_jobs.py'
+      - 'apiome-db/scripts/*job*.sql'
+      - '.github/workflows/apiome-rest-job-handling-db.yml'
+  workflow_dispatch:
+
+jobs:
+  job-handling:
+    name: Job handling on a migrated database
+    runs-on: self-hosted
+    timeout-minutes: 25
+    env:
+      POSTGRES_DB: apiome_jobs
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      APIOME_JOB_DB_TESTS_REQUIRED: "1"
+      PG_CONTAINER: apiome-rest-jobs-pg-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Start PostgreSQL
+        run: |
+          set -euo pipefail
+          pick_free_port() {
+            python3 -c 'import socket; s=socket.socket(); s.bind(("", 0)); print(s.getsockname()[1]); s.close()'
+          }
+          started=""
+          for attempt in $(seq 1 10); do
+            port="$(pick_free_port)"
+            echo "Attempt ${attempt}: starting postgres on host port ${port}"
+            # Same image as docker-compose.yml; memory capped for the shared runner.
+            if docker run -d \
+                --name "$PG_CONTAINER" \
+                --memory 1g \
+                -e POSTGRES_DB="$POSTGRES_DB" \
+                -e POSTGRES_USER="$POSTGRES_USER" \
+                -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+                -p "${port}:5432" \
+                --health-cmd "pg_isready -U postgres -d $POSTGRES_DB" \
+                --health-interval 5s --health-timeout 5s --health-retries 20 \
+                pgvector/pgvector:pg16-bookworm >/dev/null 2>docker-run.err; then
+              echo "DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${port}/${POSTGRES_DB}" >> "$GITHUB_ENV"
+              started="yes"
+              break
+            fi
+            cat docker-run.err || true
+            docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+            sleep 1
+          done
+          [ -n "$started" ] || { echo "Failed to start PostgreSQL" >&2; exit 1; }
+          for i in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "$PG_CONTAINER" 2>/dev/null || echo unknown)"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker logs "$PG_CONTAINER" || true
+          exit 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      - name: Install dependencies and build apiome-db
+        run: |
+          yarn install --immutable
+          yarn workspace apiome-db build
+
+      - name: Migrate
+        run: node apiome-db/dist/cli.js migrate --database-url "$DATABASE_URL"
+
+      # Python comes from uv, not actions/setup-python (see apiome-rest-test.yml).
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install apiome-rest
+        working-directory: apiome-rest
+        run: uv sync
+
+      # One process, no parallel workers: the scenarios share apiome.job and the runner's own
+      # threads are the concurrency under test.
+      - name: Job handling suite
+        working-directory: apiome-rest
+        run: |
+          uv run pytest -v -rs -p no:cacheprovider --junitxml=job-handling-report.xml \
+            tests/test_job_handling_db.py \
+            tests/test_job_queue.py \
+            tests/test_job_scheduler.py \
+            tests/test_job_listener.py
+
+      # A skip in the scenario suite means a scenario did not run; treat it as a failure.
+      - name: Every job handling scenario ran
+        working-directory: apiome-rest
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("job-handling-report.xml").getroot()
+          cases = [c for c in root.iter("testcase") if c.get("classname", "").endswith("test_job_handling_db")]
+          skipped = [c.get("name") for c in cases if c.find("skipped") is not None]
+          if not cases:
+              sys.exit("tests/test_job_handling_db.py ran no tests")
+          if skipped:
+              sys.exit("job handling scenarios skipped: " + ", ".join(skipped))
+          print(f"{len(cases)} job handling scenarios ran")
+          PY
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: apiome-rest-job-handling-report
+          path: apiome-rest/job-handling-report.xml
+          if-no-files-found: ignore
+        continue-on-error: true
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true

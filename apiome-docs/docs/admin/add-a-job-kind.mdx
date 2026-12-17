@@ -385,6 +385,30 @@ await runner.drain(5)     # wait for the jobs to end
 `tests/test_job_runner.py` and `tests/test_job_child.py` show time limits, cancel requests, caps
 and child processes.
 
+### Against a real database
+
+`tests/test_job_handling_db.py` runs the shipped runner, scheduler and submit-and-wait against a
+migrated PostgreSQL (`apiome.job`, `apiome.job_schedule`). It covers a worker killed mid-job, a
+duplicate submit, retry with back-off, a lease that runs out while the handler runs, two schedulers,
+a flooding tenant, an old worker meeting a newer payload version, and `200` / `202` on both sides
+of the wait. Its helpers (`_runner`, `_enqueue`, `Env.expire_lease`, `Env.make_due`) build a
+runner on the real queue and move a row's timestamps instead of sleeping. Copy them when a kind
+needs the same proof:
+
+```bash
+cd apiome-rest
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/apiome \
+  uv run pytest tests/test_job_handling_db.py -v
+```
+
+Without `DATABASE_URL` the tests skip. With `APIOME_JOB_DB_TESTS_REQUIRED=1` they fail instead.
+The **Apiome REST Job Handling (database)** workflow
+(`.github/workflows/apiome-rest-job-handling-db.yml`) sets that flag. It runs this suite and the
+PostgreSQL half of `test_job_queue.py`, `test_job_scheduler.py` and `test_job_listener.py` on every
+pull request that changes `app/job_*.py`, the worker (`worker_loops.py`, `role_runner.py`,
+`process_role.py`, `sweep_runtime.py`), the scheduler (`scheduled_jobs.py`) or a job migration.
+Any failing scenario fails the pull request.
+
 ## Watch it
 
 A registered kind shows up on the ops dashboard's **Jobs by kind** card and in `GET /v1/ops/jobs`
