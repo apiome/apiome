@@ -6,7 +6,8 @@
 * :func:`process_auto_export_sweep` — the sweep ``main.py`` ticks. It fails runs whose worker outlived
   ``APIOME_EXPORT_AUTO_LEASE_SECONDS`` (their export job lived on a lost instance), then claims up to
   ``APIOME_EXPORT_AUTO_BATCH_SIZE`` pending runs (``FOR UPDATE SKIP LOCKED``, so replicas share the queue)
-  and runs each with :func:`run_auto_export`.
+  and runs each with :func:`run_auto_export`. A tenant whose export slots are full is skipped for the
+  rest of the tick, so it cannot starve the other tenants (#7545).
 * :func:`run_auto_export` — one run: apply the preset to the published revision, run the export job on this
   instance's engine, measure its loss (:func:`app.export_auto.measure_loss`), and then either **halt** —
   nothing delivered, the publisher and the subscription's owner notified — or deliver through the preset's
@@ -236,11 +237,16 @@ async def run_auto_export(db: Any, run: Dict[str, Any]) -> Dict[str, Any]:
 async def process_auto_export_sweep(db: Any) -> int:
     """One tick: reap lost runs, then run up to a batch of pending ones.
 
+    A run whose tenant has every export slot busy is handed back to the queue, and that tenant is
+    skipped for the rest of the tick, so the sweep goes on with the other tenants' runs instead of
+    claiming the same run again (RCH-22, #7545). Each claim, handed back or not, counts toward the
+    batch, so a tick still ends after ``export_auto_batch_size`` claims.
+
     Args:
         db: The database.
 
     Returns:
-        How many runs this tick ran.
+        How many runs this tick ran (a run handed back to the queue is not counted).
     """
     if not settings.export_auto_enabled:
         return 0
@@ -248,9 +254,10 @@ async def process_auto_export_sweep(db: Any) -> int:
         _audit(lost, AUDIT_FAILED, errorCode=lost.get("error_code"))
         await asyncio.to_thread(_notify, db, lost)
     ran = 0
+    saturated: List[str] = []
     for _ in range(max(1, int(settings.export_auto_batch_size))):
         token = str(uuid.uuid4())
-        run = await asyncio.to_thread(db.claim_next_export_auto_run, token)
+        run = await asyncio.to_thread(db.claim_next_export_auto_run, token, list(saturated))
         if not run:
             break
         run["claim_token"] = token
@@ -262,9 +269,13 @@ async def process_auto_export_sweep(db: Any) -> int:
                                     error_code="export-auto-internal-error",
                                     error_message="The auto-export failed unexpectedly.")
             continue
-        ran += 1
         if closed.get("status") == "pending":
-            break  # export slots are full; try again next tick
+            # The tenant's export slots are full: skip its runs for the rest of this tick.
+            tenant_id = str(run.get("tenant_id") or "")
+            if tenant_id and tenant_id not in saturated:
+                saturated.append(tenant_id)
+            continue
+        ran += 1
     return ran
 
 

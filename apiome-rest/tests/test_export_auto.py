@@ -334,6 +334,75 @@ async def test_the_sweep_reaps_then_claims(monkeypatch) -> None:
     assert await worker.process_auto_export_sweep(database) == 0
 
 
+_OTHER_TENANT = "66666666-6666-4666-8666-666666666666"
+
+
+def _claims_skipping_excluded(*runs: Dict[str, Any]):
+    """A fake ``claim_next_export_auto_run``: the oldest queued run outside the excluded tenants.
+
+    Tenant A's run is the oldest and its slots stay full, so it is handed back on every claim and
+    stays the oldest — as in the database, where the hand-back keeps ``created_at``.
+    """
+    queue = list(runs)
+
+    def claim(_token: str, exclude_tenant_ids=()) -> Any:
+        for run in queue:
+            if run["tenant_id"] not in exclude_tenant_ids:
+                if run["tenant_id"] != _TENANT:
+                    queue.remove(run)
+                return dict(run)
+        return None
+
+    return claim
+
+
+async def test_a_tenant_with_full_export_slots_does_not_starve_the_others(monkeypatch) -> None:
+    """RCH-22 (#7545): the saturated tenant's oldest run is skipped and the others still run."""
+    monkeypatch.setattr(worker.settings, "export_auto_enabled", True)
+    monkeypatch.setattr(worker.settings, "export_auto_batch_size", 5)
+    database = _database()
+    database.reap_stale_export_auto_runs.return_value = []
+    saturated = _claimed(id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    others = [_claimed(id=f"bbbbbbbb-bbbb-4bbb-8bbb-00000000000{i}", tenant_id=_OTHER_TENANT) for i in (1, 2)]
+    database.claim_next_export_auto_run.side_effect = _claims_skipping_excluded(saturated, *others)
+
+    async def fake_run(_db: Any, run: Dict[str, Any]) -> Dict[str, Any]:
+        return {"status": "pending" if run["tenant_id"] == _TENANT else "delivered"}
+
+    with patch.object(worker, "run_auto_export", new=AsyncMock(side_effect=fake_run)) as run:
+        assert await worker.process_auto_export_sweep(database) == 2
+    assert [c.args[1]["id"] for c in run.call_args_list] == [saturated["id"], *(o["id"] for o in others)]
+    excluded = [list(c.args[1]) for c in database.claim_next_export_auto_run.call_args_list]
+    assert excluded == [[], [_TENANT], [_TENANT], [_TENANT]]
+
+
+async def test_the_sweep_stops_at_its_batch_when_every_claim_is_handed_back(monkeypatch) -> None:
+    monkeypatch.setattr(worker.settings, "export_auto_enabled", True)
+    monkeypatch.setattr(worker.settings, "export_auto_batch_size", 3)
+    database = _database()
+    database.reap_stale_export_auto_runs.return_value = []
+    database.claim_next_export_auto_run.side_effect = lambda _t, excluded: _claimed()
+    with patch.object(worker, "run_auto_export", new=AsyncMock(return_value={"status": "pending"})):
+        assert await worker.process_auto_export_sweep(database) == 0
+    assert database.claim_next_export_auto_run.call_count == 3
+
+
+def test_the_claim_skips_excluded_tenants_in_sql() -> None:
+    from app.database import Database
+
+    db = Database()
+    with patch.object(db, "execute_query", return_value=[]) as query:
+        assert db.claim_next_export_auto_run(_RUN, [_TENANT, "not-a-uuid"]) is None
+        sql, params = query.call_args.args
+        assert "NOT (tenant_id = ANY(%s::uuid[]))" in sql
+        assert params == ([_TENANT], _RUN)
+        db.claim_next_export_auto_run(_RUN)
+        assert query.call_args.args[1] == ([], _RUN)
+        query.reset_mock()
+        assert db.claim_next_export_auto_run("not-a-token", [_TENANT]) is None
+        query.assert_not_called()
+
+
 async def test_releasing_a_halted_run() -> None:
     database = _database()
     database.get_export_preset.return_value = {"delivery_profile_id": _PROFILE}

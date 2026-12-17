@@ -43002,21 +43002,31 @@ class Database:
             conn.rollback()
             raise e
 
-    def claim_next_export_auto_run(self, claim_token: str) -> Optional[Dict[str, Any]]:
+    def claim_next_export_auto_run(
+        self, claim_token: str, exclude_tenant_ids: Sequence[str] = ()
+    ) -> Optional[Dict[str, Any]]:
         """Claim the oldest pending auto-export run (``FOR UPDATE SKIP LOCKED``; MFX-39.4).
+
+        Args:
+            claim_token: The claim's token (a UUID); anything else claims nothing.
+            exclude_tenant_ids: Tenants whose runs are skipped this time: the sweep's tenants whose
+                export slots are full, so one saturated tenant's oldest run cannot win every claim
+                and starve the others (RCH-22, #7545). Malformed ids are ignored.
 
         Returns:
             The run, now ``running``, with ``tenant_slug``, ``project_name`` and the preset's current
             ``preset_targets`` / ``preset_delivery_profile_id`` (``NULL`` when the preset was deleted) —
-            or ``None`` when nothing is pending.
+            or ``None`` when nothing is pending outside the excluded tenants.
         """
         if not is_uuid_string(str(claim_token or "")):
             return None
+        excluded = [str(t) for t in exclude_tenant_ids if is_uuid_string(str(t or ""))]
         rows = self.execute_query(
             f"""
             WITH next_run AS (
                 SELECT id FROM apiome.export_auto_runs
                 WHERE status = 'pending'
+                  AND NOT (tenant_id = ANY(%s::uuid[]))
                 ORDER BY created_at ASC, id ASC
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
@@ -43041,7 +43051,7 @@ class Database:
             JOIN apiome.projects p ON p.id = r.project_id
             LEFT JOIN apiome.export_presets x ON x.id = r.preset_id
             """,
-            (claim_token,),
+            (excluded, claim_token),
         )
         return dict(rows[0]) if rows else None
 

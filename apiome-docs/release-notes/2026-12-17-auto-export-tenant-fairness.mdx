@@ -1,0 +1,18 @@
+---
+slug: auto-export-tenant-fairness
+title: "One busy workspace no longer holds up every other workspace's auto-exports"
+description: "Fixed: a workspace whose export slots are full is skipped for the round, so other workspaces' auto-exports still run."
+authors: [apiome]
+---
+
+**Fixed.** A workspace that keeps every export slot busy no longer stops the other workspaces'
+[auto-exports on publish](/ship/auto-export-on-publish).
+
+{/* truncate */}
+
+- Before, when the oldest queued auto-export belonged to a workspace with no free export slot, each
+  round of the queue took that same auto-export, handed it back and stopped. No other workspace's
+  auto-export ran until that workspace's slots freed, which a busy CI pipeline could put off for good.
+- Now that workspace is skipped for the rest of the round, and the round goes on with the other
+  workspaces' auto-exports. The skipped auto-export keeps its place in the queue and runs once a
+  slot frees.
