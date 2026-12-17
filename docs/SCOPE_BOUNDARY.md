@@ -71,3 +71,20 @@ Ask one question: **does a program call it, or exchange messages through it?**
 - It is the schema of a payload an API carries: in scope as a schema language.
 - It describes a table, a file, a pipeline, a transformation or a policy over stored data: out
   of scope, whatever tooling surrounds it.
+
+## Held back for the MVP
+
+### Contract Agreements (SCP-8, #8043)
+
+Contract Agreements (SLA agreements, data sharing, consent, renewal and the dashboard) are **off
+for the 1.0 release**, decided on 2026-12-16. Unlike the removed formats above, the feature is held
+back, not deleted: it is switched off behind `FEATURE_AGREEMENTS` (server, #8041) and hidden in the
+UI (#8042), and it comes back once it is finished (the Contract Agreements roadmap, CAG).
+
+- The guide pages, their screenshots and their release notes sit in `apiome-docs/unreleased/`
+  (see its README), outside the built site.
+- The agreement and agreement-template operations are left out of `apiome-rest/openapi.yaml`, so the
+  REST reference has none.
+- The README and the release notes say agreements are not part of this release.
+- The open CAG issues (#6966 and its epics, #7031, #7174, #7801) are labelled `triage:deferred`.
+

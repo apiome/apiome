@@ -40,7 +40,10 @@ points them back. The REST, CLI and MCP surfaces of all five stay released.
 
 Rollout order: Dependency graph, Schema registry, API Sources, Shadow APIs (needs API Sources), Products.
 
-### Contract Agreements (1.0)
+## What is held back now (1.0): Contract Agreements
+
+Contract Agreements are off for the 1.0 release (SCP-8, #8043; see `docs/SCOPE_BOUNDARY.md`). Gate:
+`FEATURE_AGREEMENTS` (server) and the UI hold (#8041, #8042).
 
 **Contract Agreements** (`agreements`) are held back for 1.0 (SCP-7,
 [#8042](https://github.com/apiome/apiome/issues/8042)): REST turns them off with one switch,
@@ -52,8 +55,16 @@ holds them back with the gate id `agreements`. The rail item is gone, the
 API key can't hold the `agreements:*` scopes, and the Help search leaves out the guides tagged
 `feature: 'agreements'`. They come back when the Contract Agreements roadmap
 (`docs/ROADMAP_CONTRACT_AGREEMENTS.md`, umbrella [#6966](https://github.com/apiome/apiome/issues/6966))
-is finished; that issue stands in for an Enable project in `ENABLE_PROJECTS`. The guide pages under
-`docs/ship/agreements/` move here with SCP-8 ([#8043](https://github.com/apiome/apiome/issues/8043)).
+is finished; that issue stands in for an Enable project in `ENABLE_PROJECTS`. SCP-8
+([#8043](https://github.com/apiome/apiome/issues/8043)) moved the guide pages here:
+
+- `unreleased/docs/ship/agreements/`: the 12 guide pages and the section's `_category_.json`.
+- `unreleased/release-notes/`: the 12 posts that announced them (2026-12-03 and 2026-12-04).
+- `unreleased/screens.json` and `unreleased/static/img/screens/`: their 28 screenshots.
+- Sections cut from pages that stayed (Roles, API keys, Access audit, Ship index, Operating Apiome,
+  Background jobs, Contract health) and the REST reference page `reference/rest/agreements.md` are
+  not kept here: `git log -p` shows them, and `apiome-rest/scripts/generate_rest_reference_docs.py`
+  regenerates the REST page once the operations are back in `openapi.yaml`.
 
 ## What was held back earlier
 

@@ -278,9 +278,8 @@ Handlers and runners use these calls on a `JobQueue`:
 
 ## Scheduled jobs and worker loops
 
-Until RC10 the API process started 24 background loops at startup: the 19 sweeps and the five
-added after them (API Library refresh, document lifecycle, webhook secret rotation, webhook IP ranges
-and agreement lifecycle). None of them starts there now. Each has one of three homes:
+Until RC10 the API process started 23 background loops at startup: the 19 sweeps and the four
+added after them (API Library refresh, document lifecycle, webhook secret rotation and webhook IP ranges). None of them starts there now. Each has one of three homes:
 
 - **A scheduled job** — a schedule row and a job kind. The scheduler enqueues it; the worker's
   runner calls its handler, which is the old loop's pass, unchanged.
@@ -317,7 +316,6 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_document_lifecycle_sweep` | `document_lifecycle` | `sweep.document_lifecycle` | 1 h; `0` creates it off | `APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS` |
 | `_repository_webhook_secret_sweep` | `repository_webhook_secret` | `sweep.repository_webhook_secret` | 5 min | — |
 | `_repository_webhook_ip_range_sweep` | `repository_webhook_ip_range` | `sweep.repository_webhook_ip_range` | 1 h; first run 20 s after the row is created | — |
-| `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off. Only runs with `FEATURE_AGREEMENTS=true` | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
 | `_sdk_regen_sweep` (a worker loop until JOB-1.17) | `sdk_regen` | `sweep.sdk_regen` | 30 s (at least 1 s) | `APIOME_SDK_REGEN_INTERVAL` |
 
 `sweep.contract_draft_changes` queues a contract run when a draft of a project with an automatic
@@ -487,7 +485,7 @@ The engines move one family at a time. This is what has moved:
 | `mcp.discovery` | One discovery of an MCP server (connect, handshake, list its tools, prompts and resources, record a version when they changed): `POST /v1/mcp/{tenant}/endpoints/{endpoint}/discover`, the registry connector, and each server `sweep.mcp_discovery` finds due | The worker's event loop | `APIOME_MCP_DISCOVERY_MAX_CONCURRENCY` (4) per worker; the pool's tenant share; stopped and failed at `APIOME_MCP_DISCOVERY_ENDPOINT_TIMEOUT` (150 s) plus 60 s | 3 (a retry finishes from the version the first attempt recorded; see [How MCP discovery, probes and health checks run](#how-mcp-discovery-probes-and-health-checks-run)) |
 | `mcp.health_check` | One uptime check (the `initialize` handshake only) of an MCP server whose check is due, queued by `sweep.mcp_health` | The worker's event loop | `APIOME_MCP_HEALTH_MAX_CONCURRENCY` (4) per worker; stopped and failed at `APIOME_MCP_HEALTH_TIMEOUT` (10 s) plus 30 s | 2 |
 | `mcp.probe` | One active probe run (`safe-active` or `payload-fuzzing`) that passed its gates: `POST /v1/mcp/{tenant}/endpoints/{endpoint}/versions/{version}/probe` | The worker's event loop | 4 per worker; the tenant's probe budget; stopped and failed at 5 minutes | 1 (a probe sends calls to a live server, so a run cut off part-way is closed, never repeated) |
-| `notify.follow_up` | One follow-up of an event: a publish's documents to warm, overlay render, change report, changelog, webhooks, SDK regen, auto-exports, provider contract auto-publish and contract runs; an unpublish's webhooks; an agreement's e-mails (comment, proposal, approval request, renewal opt-out, usage alert, data recall); a repository push's contract auto-publish and instant refresh | A worker thread | 4 per worker; 15 minutes per attempt | 3, but a send or an enqueue runs only on its first (see [How follow-ups and e-mails run](#how-follow-ups-and-e-mails-run)) |
+| `notify.follow_up` | One follow-up of an event: a publish's documents to warm, overlay render, change report, changelog, webhooks, SDK regen, auto-exports, provider contract auto-publish and contract runs; an unpublish's webhooks; a repository push's contract auto-publish and instant refresh | A worker thread | 4 per worker; 15 minutes per attempt | 3, but a send or an enqueue runs only on its first (see [How follow-ups and e-mails run](#how-follow-ups-and-e-mails-run)) |
 
 Still run where they are started, and moving next, in this order: SDK git delivery, schema-suite
 runs and hosted pact verification runs (the rest of JOB-1.18). No route uses `BackgroundTasks` any
@@ -769,7 +767,7 @@ decide what is still alive:
 
 ### How follow-ups and e-mails run
 
-Until JOB-1.20 (#8003) a publish, an unpublish, an agreement event and a repository push webhook ran
+Until JOB-1.20 (#8003) a publish, an unpublish and a repository push webhook ran
 their follow-ups as FastAPI `BackgroundTasks`: after the response, inside the API process, so a
 restart lost them. Now the route submits one `notify.follow_up` job per follow-up
 (`app/notification_jobs.py`) and a worker runs it. Responses are unchanged.
@@ -778,8 +776,7 @@ restart lost them. Now the route submits one `notify.follow_up` job per follow-u
   are `publish.warm_documents`, `publish.overlay_render`, `publish.change_report`,
   `publish.changelog`, `publish.webhooks`, `publish.sdk_regen`, `publish.auto_export`,
   `publish.contract_auto_publish`, `publish.contract_runs`, `unpublish.webhooks`,
-  `agreement.negotiation_email`, `agreement.renewal_email`, `agreement.usage_alert_email`,
-  `agreement.recall_email`, `repository.contract_auto_publish` and `repository.instant_refresh`.
+  `repository.contract_auto_publish` and `repository.instant_refresh`.
 - **Order.** A publish submits its steps together, except the webhooks: `publish.changelog` submits
   `publish.webhooks` once the changelog is written, so the `version.published` payload still
   carries it. If the webhook job cannot be queued, the changelog job fails and is retried, so the
@@ -798,11 +795,6 @@ restart lost them. Now the route submits one `notify.follow_up` job per follow-u
   is logged and the request still succeeds, as before.
 - **Cancel.** `POST /v1/jobs/{id}/cancel` stops a follow-up that has not started; it needs
   `projects:edit`.
-- **Contract Agreements off.** While `FEATURE_AGREEMENTS` is `false` (the default) the
-  `agreement.*` steps are not queued. One queued before the switch went off ends `cancelled`, with
-  the reason in `last_error`, and is not retried. A handler refuses a job this way by raising
-  `JobCancelledError` (`app/job_handlers.py`). See
-  [Unreleased features](./operating-apiome.mdx#unreleased-features).
 
 ### What may still run in a request
 

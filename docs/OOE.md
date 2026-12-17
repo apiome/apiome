@@ -12,7 +12,7 @@ Done when Contract Agreements are off everywhere, behind one switch, with their 
 | --- | --- | --- | --- | --- | --- |
 | 1 | ✅ [#8041](https://github.com/apiome/apiome/issues/8041) | M | R11.1 · rest | N | Turn Contract Agreements off: one server switch; the agreement routes answer 404, the lifecycle sweep and agreement jobs stop; pact and can-i-deploy… (SCP-6). |
 | 2 | ✅ [#8042](https://github.com/apiome/apiome/issues/8042) | S | R11.2 · ui | N | Hold Contract Agreements back in the UI: `agreements` in `UNRELEASED_FEATURE_IDS`, its pages and proxies 404, no roles, scopes or help entries (SCP-7). After #8041. |
-| 3 | ⬜ [#8043](https://github.com/apiome/apiome/issues/8043) | S | R11.3 · docs | N | Docs: Contract Agreements are not in this release; REST reference, README, release notes, `SCOPE_BOUNDARY.md`; the CAG issues deferred (SCP-8). After #8041, #8042. |
+| 3 | ✅ [#8043](https://github.com/apiome/apiome/issues/8043) | S | R11.3 · docs | N | Docs: Contract Agreements are not in this release; REST reference, README, release notes, `SCOPE_BOUNDARY.md`; the CAG issues deferred (SCP-8). After #8041, #8042. |
 
 > **Checkpoint:** No page, route, job, scope or doc offers agreements; turning the switch on brings them back.
 
