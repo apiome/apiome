@@ -65,6 +65,18 @@ API_HOST=0.0.0.0
 API_PORT=8000
 ```
 
+#### Contract Agreements switch (SCP-6)
+
+Contract Agreements are not finished and are **off by default**. `FEATURE_AGREEMENTS=true` turns them
+on: it mounts the agreement routes (`/v1/tenants/{t}/agreements…`, `…/agreement-templates…`), runs the
+`agreement_lifecycle` schedule and sends the agreement e-mails. While off, those paths answer `404` and
+are left out of the OpenAPI document, and a queued agreement job ends `cancelled` with a reason. Stored
+agreements are never touched. See `app/agreements_feature.py`.
+
+```env
+FEATURE_AGREEMENTS=false
+```
+
 #### MCP credential encryption-at-rest (MCAT-6.2)
 
 Outbound MCP credentials (bearer tokens, custom-header values, OAuth2 token sets) are stored as

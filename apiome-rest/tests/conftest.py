@@ -15,6 +15,11 @@ import pytest
 # machine with ``tsp`` as on one without; tests of the compiled single-file path turn it back on.
 os.environ.setdefault("APIOME_TYPESPEC_COMPILE_SINGLE_FILES", "0")
 
+# SCP-6 (#8041): Contract Agreements are off by default on a server. The suite runs with them on, so
+# the agreement routes are mounted and their tests run unchanged; the switch-off behaviour is tested
+# in ``tests/test_agreements_feature.py`` (a fresh process for the routes, ``monkeypatch`` for the rest).
+os.environ.setdefault("FEATURE_AGREEMENTS", "true")
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register repo-wide test options.

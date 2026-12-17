@@ -28,6 +28,10 @@ or ran past the time limit mid-step:
   cannot tell whether the first attempt already delivered, so a later attempt skips it — at most
   one delivery, never two.
 
+**Contract Agreements off.** While ``FEATURE_AGREEMENTS`` is off (SCP-6, #8041) an ``agreement.*``
+step is not queued, and one queued before the switch went off ends ``cancelled`` with the reason
+(:class:`app.job_handlers.JobCancelledError`), never retried.
+
 **The result.** ``{"step", "value"}`` — what the step function returned, as JSON — plus
 ``"skipped": true`` when the step did not run. A result over the row limit goes to object storage
 (``result_ref``), as for every kind (:func:`app.job_handlers.job_outcome`).
@@ -44,8 +48,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Dict, List, Mapping, Optional
 
+from .agreements_feature import OFF_REASON, follow_up_allowed
 from .job_contract import BackoffPolicy, JobKind
-from .job_handlers import JobContext, JobHandler, NonRetryableJobError
+from .job_handlers import JobCancelledError, JobContext, JobHandler, NonRetryableJobError
 
 __all__ = [
     "DB_FIRST",
@@ -192,7 +197,8 @@ def submit_follow_up(
         db: The caller's database handle; used only by the test hook that plays the worker.
 
     Returns:
-        The job, or ``None`` when it could not be queued.
+        The job, or ``None`` when it could not be queued, or when it is an agreement step and
+        Contract Agreements are off (``FEATURE_AGREEMENTS``, SCP-6 #8041).
 
     Raises:
         KeyError: ``step`` is not a step (a programming error, so it is not swallowed).
@@ -200,6 +206,10 @@ def submit_follow_up(
     from .job_submit import submit_job
 
     STEPS[step]  # noqa: B018 - an unknown step is a bug in the caller
+    if not follow_up_allowed(step):
+        # Contract Agreements are off on this server (SCP-6, #8041): their e-mails are not queued.
+        log.info("notify.follow_up: %s not queued: Contract Agreements are off", step)
+        return None
     event = event_id or uuid.uuid4().hex
     try:
         job = submit_job(
@@ -314,6 +324,9 @@ def _play_worker(db: Any = None) -> None:
                 )
                 try:
                     result = run_follow_up_job(context)
+                except JobCancelledError as exc:
+                    queue.cancelled(claimed, str(exc))
+                    continue
                 except Exception as exc:  # noqa: BLE001 - recorded as the job's failure, as the runner does
                     queue.fail(claimed, truncate_error(exc), retryable=False)
                     continue
@@ -348,6 +361,8 @@ def run_follow_up_job(context: JobContext) -> Optional[Dict[str, Any]]:
     Raises:
         NonRetryableJobError: The payload is missing a field, names an unknown step, or its
             arguments are not an object.
+        JobCancelledError: An agreement step while Contract Agreements are off: the job ends
+            ``cancelled`` with the reason.
         RuntimeError: The step's ``then`` step could not be queued (retryable: the runner runs the
             step again).
     """
@@ -361,6 +376,9 @@ def run_follow_up_job(context: JobContext) -> Optional[Dict[str, Any]]:
     step = STEPS.get(name)
     if step is None:
         raise NonRetryableJobError(f"notify.follow_up: unknown step {name!r}")
+    if not follow_up_allowed(name):
+        # Queued before Contract Agreements were turned off (SCP-6, #8041): cancelled, not retried.
+        raise JobCancelledError(f"notify.follow_up: {name} not sent: {OFF_REASON}")
     args = payload.get("args") or {}
     if not isinstance(args, Mapping):
         raise NonRetryableJobError("notify.follow_up: args must be an object")

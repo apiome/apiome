@@ -6,7 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.980.0] - 2026-12-15
+## [1.981.0] - 2026-12-17
+
+### Changed
+- **Contract Agreements off by default (SCP-6, #8041).** OpenAPI 1.793.0 (the agreement operations are left out).
+  - New setting `FEATURE_AGREEMENTS` (default `false`). While off, the ten agreement routers are not mounted: every
+    `/v1/tenants/{t}/agreements…` and `…/agreement-templates…` path answers `404`.
+  - The `agreement_lifecycle` schedule is not run and the `agreement.*` e-mail steps of `notify.follow_up` are not
+    queued. A job of either kind already queued ends `cancelled`, its reason in `last_error`, and is not retried.
+  - A new role is not given the `agreements` permission; saving a role keeps the agreements grants it has. Data,
+    tables and existing grants and API-key scopes are untouched; `FEATURE_AGREEMENTS=true` brings it all back.
+  - Job handlers can raise `JobCancelledError(reason)` to end a job `cancelled` with a reason
+    (`JobQueue.cancelled` takes an optional `reason`).
 
 ### Added
 - **Job queue metrics and alerts (JOB-1.9, #7907).** OpenAPI 1.792.0.

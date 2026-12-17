@@ -317,7 +317,7 @@ overlapping: skip — described under [Schedules](#schedules).
 | `_document_lifecycle_sweep` | `document_lifecycle` | `sweep.document_lifecycle` | 1 h; `0` creates it off | `APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS` |
 | `_repository_webhook_secret_sweep` | `repository_webhook_secret` | `sweep.repository_webhook_secret` | 5 min | — |
 | `_repository_webhook_ip_range_sweep` | `repository_webhook_ip_range` | `sweep.repository_webhook_ip_range` | 1 h; first run 20 s after the row is created | — |
-| `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
+| `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off. Only runs with `FEATURE_AGREEMENTS=true` | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
 | `_sdk_regen_sweep` (a worker loop until JOB-1.17) | `sdk_regen` | `sweep.sdk_regen` | 30 s (at least 1 s) | `APIOME_SDK_REGEN_INTERVAL` |
 
 `sweep.contract_draft_changes` queues a contract run when a draft of a project with an automatic
@@ -798,6 +798,11 @@ restart lost them. Now the route submits one `notify.follow_up` job per follow-u
   is logged and the request still succeeds, as before.
 - **Cancel.** `POST /v1/jobs/{id}/cancel` stops a follow-up that has not started; it needs
   `projects:edit`.
+- **Contract Agreements off.** While `FEATURE_AGREEMENTS` is `false` (the default) the
+  `agreement.*` steps are not queued. One queued before the switch went off ends `cancelled`, with
+  the reason in `last_error`, and is not retried. A handler refuses a job this way by raising
+  `JobCancelledError` (`app/job_handlers.py`). See
+  [Unreleased features](./operating-apiome.mdx#unreleased-features).
 
 ### What may still run in a request
 

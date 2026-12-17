@@ -292,13 +292,16 @@ def registered_kind_names() -> Tuple[str, ...]:
         return ()
 
 
-@lru_cache(maxsize=1)
 def scheduled_names() -> Tuple[str, ...]:
-    """Names of the schedules this release's scheduler runs (:data:`app.scheduled_jobs.SCHEDULED_JOBS`)."""
-    try:
-        from .scheduled_jobs import SCHEDULED_JOBS
+    """Names of the schedules this server's scheduler runs (:func:`app.scheduled_jobs.scheduled_jobs_in_service`).
 
-        return tuple(sorted(job.name for job in SCHEDULED_JOBS))
+    A schedule a server switch turns off (the agreement lifecycle while ``FEATURE_AGREEMENTS`` is off,
+    SCP-6 #8041) is left out, so its row is not watched for ``scheduler_lag``.
+    """
+    try:
+        from .scheduled_jobs import scheduled_jobs_in_service
+
+        return tuple(sorted(job.name for job in scheduled_jobs_in_service()))
     except Exception:  # noqa: BLE001 - see registered_kind_names
         return ()
 

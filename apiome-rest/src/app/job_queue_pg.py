@@ -357,10 +357,13 @@ class PostgresJobQueue:
         )
         return _to_job(row)
 
-    def cancelled(self, claimed: ClaimedJob) -> Job:
+    def cancelled(self, claimed: ClaimedJob, reason: Optional[str] = None) -> Job:
         """See :meth:`app.job_contract.JobQueue.cancelled`."""
         row = self._fenced(
-            claimed, "state = 'cancelled', leased_by = NULL, leased_until = NULL, finished_at = now()", {}
+            claimed,
+            "state = 'cancelled', leased_by = NULL, leased_until = NULL, finished_at = now(), "
+            "last_error = COALESCE(%(reason)s, j.last_error)",
+            {"reason": None if reason is None else truncate_error(reason)},
         )
         return _to_job(row)
 

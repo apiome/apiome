@@ -19,16 +19,7 @@ from .agent_invocation_export_routes import router as agent_invocation_export_ro
 from .agent_key_routes import router as agent_key_router
 from .agent_toolset_routes import router as agent_toolset_router
 from .agent_usage_routes import router as agent_usage_router
-from .agreement_consent_routes import router as agreement_consent_router
-from .agreement_data_sharing_routes import router as agreement_data_sharing_router
-from .agreement_lifecycle_routes import router as agreement_lifecycle_router
-from .agreement_negotiation_routes import router as agreement_negotiation_router
-from .agreement_recall_routes import router as agreement_recall_router
-from .agreement_renewal_routes import router as agreement_renewal_router
-from .agreement_routes import router as agreement_router
-from .agreement_signing_routes import router as agreement_signing_router
-from .agreement_template_routes import router as agreement_template_router
-from .agreement_usage_routes import router as agreement_usage_router
+from .agreements_feature import mount_agreement_routers
 from .api_check_suite_routes import router as api_check_suite_router
 from .api_plan_routes import router as api_plan_router
 from .api_product_routes import router as api_product_router
@@ -335,7 +326,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.649.0",
+    version="1.650.0",
 )
 
 
@@ -527,28 +518,10 @@ app.include_router(contract_workspace_run_router)
 app.include_router(contract_settings_router)
 # contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
 app.include_router(contract_router)
-# agreement_lifecycle_router: the agreements dashboard counts and reported breaches (CAG-1.6, #6980). Mounted
-# before agreement_router so GET …/agreements/dashboard is not read as an agreement id.
-app.include_router(agreement_lifecycle_router)
-# agreement_data_sharing_router: schema-based data sharing of an agreement (CAG-2.1, #6981). Mounted before
-# agreement_router so GET …/agreements/shareable-schemas is not read as an agreement id.
-app.include_router(agreement_data_sharing_router)
-# agreement_consent_router: the append-only consent log of an agreement's data sharing (CAG-2.2, #6982).
-app.include_router(agreement_consent_router)
-# agreement_renewal_router: renewal settings, renewing, opting out and history of an agreement (CAG-2.3, #6983).
-app.include_router(agreement_renewal_router)
-# agreement_usage_router: data usage monitoring against an agreement's data sharing (CAG-2.4, #6984).
-app.include_router(agreement_usage_router)
-# agreement_recall_router: data recall notices a consent revocation sends (CAG-2.5, #6985).
-app.include_router(agreement_recall_router)
-# agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
-app.include_router(agreement_router)
-# agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).
-app.include_router(agreement_negotiation_router)
-# agreement_signing_router: click-to-sign signatures, automatic activation and the signed PDF (CAG-1.5, #6979).
-app.include_router(agreement_signing_router)
-# agreement_template_router: the Contract Template Library at /v1/tenants/{t}/agreement-templates (CAG-1.3, #6977).
-app.include_router(agreement_template_router)
+# The ten Contract Agreements routers (CAG-1, CAG-2), only while FEATURE_AGREEMENTS is on (SCP-6, #8041).
+# Off by default: every /v1/tenants/{t}/agreements… path answers 404 and the OpenAPI document leaves them
+# out. The order they mount in is kept in app.agreements_feature.agreement_routers.
+mount_agreement_routers(app)
 # contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).
 app.include_router(contract_run_router)
 # contract_badge_router: where a saved contract's README badge is (SCT-7.3, #7414).
