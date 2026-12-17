@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.981.2] - 2026-12-17
+
+### Added
+- **Job handling tests on a real database (JOB-1.11, #7909).** OpenAPI 1.794.1 (no surface change).
+  `tests/test_job_handling_db.py` runs the runner, scheduler and submit-and-wait on a migrated PostgreSQL: a worker
+  killed mid-job, duplicate submits, retry with back-off, lease expiry mid-run, two schedulers, a flooding tenant,
+  deploy skew, and `200` / `202` on both sides of the wait. The new workflow `apiome-rest-job-handling-db.yml` runs
+  it, with the PostgreSQL halves of the queue, scheduler and listener tests, on every PR that touches the job
+  module, the worker or the scheduler; `APIOME_JOB_DB_TESTS_REQUIRED=1` turns a skip into a failure.
+
 ## [1.981.1] - 2026-12-17
 
 ### Fixed

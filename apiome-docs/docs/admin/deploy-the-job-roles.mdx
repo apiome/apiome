@@ -65,6 +65,26 @@ The startup log states the budget: `process role: worker (DB_POOL_MAX_IN_USE=25)
 - Keep the orchestrator's stop timeout above `APIOME_SHUTDOWN_GRACE_SECONDS` (default `25`); the
   Compose files use `30s`. A worker stopped inside that time hands its running jobs back.
 
+## What you can rely on
+
+Every change to the job code, the worker or the scheduler is tested against a migrated PostgreSQL
+before it merges (the **Apiome REST Job Handling (database)** workflow). These are the guarantees
+it checks, so you can plan a deploy around them:
+
+| When | What happens |
+| --- | --- |
+| A worker is killed mid-job (`SIGKILL`, a lost node) | The job stays `running` until its lease runs out, then another worker runs it. It finishes once, and the killed worker can no longer write to it |
+| A worker stalls past its lease while its job still runs | The job goes to another worker. The stalled worker's handler is stopped at its next heartbeat (a `thread` handler is not stopped, but its outcome is refused). The job records one outcome |
+| A job's handler raises | The job is retried after the kind's back-off, which doubles each time, then ends `failed` with the last error in `last_error`. A non-retryable error fails it at once |
+| The same work is submitted twice with one idempotency key | One job. The second submit gets the first job back, also once it has finished |
+| Two schedulers run, or both think they lead | One job per due slot |
+| One tenant floods the queue | Another tenant's job starts in the same claim pass. The flooding tenant holds at most the pool's `per_tenant` slots |
+| Old and new workers run side by side during a rolling deploy | An old worker never claims a job with a newer payload version. The job waits for a new worker and loses no attempt |
+| A request waits for its job (`Prefer: wait=N`) | `200` with the result when the job finishes inside the wait. Otherwise `202` with `Location` and `Retry-After` |
+
+So a rolling deploy is safe in any order: start the new workers, then stop the old ones. A worker
+that dies takes no job with it; it only delays the job by its kind's lease (60 seconds by default).
+
 ## Check it
 
 ```bash
