@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Job handlers can raise `JobCancelledError(reason)` to end a job `cancelled` with a reason
     (`JobQueue.cancelled` takes an optional `reason`).
 
+### Fixed
+- **`requirements.txt` pins match `uv.lock`.** fastapi 0.121.1, pydantic 2.12.4 and pydantic-settings 2.11.0 (were
+  0.115.0, 2.9.2 and 2.5.2). The models use `Field(exclude_if=…)`, which needs pydantic 2.11 or later. On 2.9 it was
+  copied into the JSON schema as a function, so `app.openapi()` and `/docs` failed in an environment installed from
+  `requirements.txt` (the Docker image).
+
 ### Added
 - **Job queue metrics and alerts (JOB-1.9, #7907).** OpenAPI 1.792.0.
   - `GET /v1/ops/jobs` (platform admin): per job kind, per kind and tenant, and per schedule, read from `apiome.job`

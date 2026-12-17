@@ -22,3 +22,6 @@ setting for them, `FEATURE_AGREEMENTS`, and it is `false` by default. See
 - **Nothing is deleted.** Stored agreements, their tables and existing grants and API-key scopes
   are kept. Set `FEATURE_AGREEMENTS=true` and restart the REST API to turn the feature back on.
 - **Unchanged.** Pact migration, provider verification and can-i-deploy work the same.
+- **Docker image dependencies.** The REST API image now installs fastapi 0.121.1, pydantic 2.12.4
+  and pydantic-settings 2.11.0, the same versions as `uv sync`. With the older pydantic it had,
+  `/docs` and the OpenAPI document failed to load.

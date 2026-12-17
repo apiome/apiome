@@ -1,9 +1,11 @@
 # Runtime dependencies for the Docker image.
 # Keep in sync with [project.dependencies] in pyproject.toml.
-fastapi==0.115.0
+# fastapi / pydantic / pydantic-settings match uv.lock. Field(exclude_if=...) needs pydantic >= 2.11:
+# on 2.9 it lands in the JSON schema as a function and app.openapi() (and /docs) fails.
+fastapi==0.121.1
 uvicorn[standard]==0.31.0
-pydantic==2.9.2
-pydantic-settings==2.5.2
+pydantic==2.12.4
+pydantic-settings==2.11.0
 psycopg2-binary==2.9.9
 pyyaml==6.0.2
 python-dotenv==1.0.1
