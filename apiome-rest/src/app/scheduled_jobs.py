@@ -39,6 +39,7 @@ __all__ = [
     "ScheduledJob",
     "clamp_retention_days",
     "scheduled_job",
+    "scheduled_jobs_in_service",
     "scheduled_kinds",
 ]
 
@@ -369,7 +370,14 @@ def _repository_webhook_ip_range(db: Any) -> Any:
 
 
 def _agreement_lifecycle(db: Any) -> Any:
-    """Run the agreement lifecycle engine (CAG-1.6, #6980)."""
+    """Run the agreement lifecycle engine (CAG-1.6, #6980).
+
+    While ``FEATURE_AGREEMENTS`` is off (SCP-6, #8041) the scheduler does not run this sweep; a job
+    of it still queued from before ends ``cancelled`` with the reason, not retried.
+    """
+    from .agreements_feature import refuse_when_off
+
+    refuse_when_off()
     off = _setting_off("agreement_lifecycle_interval_seconds")
     if off:
         return off
@@ -817,6 +825,24 @@ _BY_NAME: Dict[str, ScheduledJob] = {job.name: job for job in SCHEDULED_JOBS}
 def scheduled_job(name: str) -> Optional[ScheduledJob]:
     """The scheduled job whose schedule row is ``name``, or ``None`` (a newer release's row)."""
     return _BY_NAME.get(name)
+
+
+def scheduled_jobs_in_service(source: Any = None) -> List[ScheduledJob]:
+    """The scheduled jobs the scheduler runs on this server.
+
+    Every job of :data:`SCHEDULED_JOBS` except the ones a server switch turns off: the agreement
+    lifecycle sweep while ``FEATURE_AGREEMENTS`` is off (SCP-6, #8041). Its handler stays
+    registered, so a job of it queued before the switch went off is cancelled, not left waiting.
+
+    Args:
+        source: A settings object; :data:`app.config.settings` when left out.
+
+    Returns:
+        The jobs, in :data:`SCHEDULED_JOBS` order.
+    """
+    from .agreements_feature import scheduled_jobs_in_service as in_service
+
+    return in_service(SCHEDULED_JOBS, source)
 
 
 def scheduled_kinds() -> JobKindRegistry:

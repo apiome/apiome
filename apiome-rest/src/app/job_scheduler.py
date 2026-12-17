@@ -44,7 +44,7 @@ from typing import Any, Dict, List, Optional, Protocol, Sequence
 
 from .config import settings
 from .job_contract import TERMINAL_STATES, Job, JobQueue, NewJob, idempotency_key
-from .scheduled_jobs import SCHEDULED_JOBS, ScheduledJob
+from .scheduled_jobs import ScheduledJob, scheduled_jobs_in_service
 
 __all__ = [
     "DueSchedule",
@@ -249,7 +249,8 @@ class JobScheduler:
     Args:
         store: The schedule table.
         queue: The job queue to enqueue on.
-        jobs: The scheduled jobs this release knows.
+        jobs: The scheduled jobs to run; every one this server runs when left out
+            (:func:`app.scheduled_jobs.scheduled_jobs_in_service`).
         source: The settings object the default intervals are read from.
     """
 
@@ -258,13 +259,16 @@ class JobScheduler:
         store: ScheduleStore,
         queue: JobQueue,
         *,
-        jobs: Sequence[ScheduledJob] = tuple(SCHEDULED_JOBS),
+        jobs: Optional[Sequence[ScheduledJob]] = None,
         source: Any = None,
     ) -> None:
         self._store = store
         self._queue = queue
-        self._jobs: Dict[str, ScheduledJob] = {job.name: job for job in jobs}
         self._source = source if source is not None else settings
+        if jobs is None:
+            # Every scheduled job this server runs: a switched-off feature's sweep is left out.
+            jobs = scheduled_jobs_in_service(self._source)
+        self._jobs: Dict[str, ScheduledJob] = {job.name: job for job in jobs}
         self._seeded = False
         # Schedule name → id of the job its last slot produced (the overlap rule).
         self._last_job: Dict[str, str] = {}

@@ -770,6 +770,24 @@ access log's `client` all use that address. The production Compose file sets it 
 Docker ranges, since only Caddy and the stack's own services can reach the API there. Never list
 an address that clients can connect from directly, or they can choose their own address.
 
+### Unreleased features
+
+Contract Agreements are not finished, so they are off unless you turn them on. One setting on the
+REST API, `FEATURE_AGREEMENTS` (`false` by default), switches them:
+
+| | `FEATURE_AGREEMENTS=false` (default) | `FEATURE_AGREEMENTS=true` |
+| --- | --- | --- |
+| `/v1/tenants/{t}/agreements…` and `/v1/tenants/{t}/agreement-templates…` | `404`, and left out of the OpenAPI document | Served |
+| The `agreement_lifecycle` schedule (`sweep.agreement_lifecycle`) | Not run. A job of it still queued ends `cancelled` | Runs every `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
+| Agreement e-mails (`agreement.*` steps of `notify.follow_up`) | Not queued. One still queued ends `cancelled` | Sent |
+| The `agreements` permission of a role | Not given to a new role, and ignored when a role is saved; a role keeps the grants it has | Offered |
+
+A job that ends `cancelled` this way has the reason in its `last_error`. Nothing is deleted:
+agreements, their tables and existing role grants and API-key scopes stay as they are, so setting
+`FEATURE_AGREEMENTS=true` and restarting the REST API brings the feature back. Pact migration,
+provider verification and can-i-deploy do not use agreements and work the same with the switch
+off. The web app hides agreements separately.
+
 ## Background work
 
 Apiome's background work — its scheduled jobs and the queues for deliveries, scans and runs —

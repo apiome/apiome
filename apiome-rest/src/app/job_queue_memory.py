@@ -170,10 +170,11 @@ class InMemoryJobQueue:
             job = self._held(claimed)
             return self._requeue(replace(job, attempts=max(0, job.attempts - 1)), retry_at=job.retry_at)
 
-    def cancelled(self, claimed: ClaimedJob) -> Job:
+    def cancelled(self, claimed: ClaimedJob, reason: Optional[str] = None) -> Job:
         """See :meth:`app.job_contract.JobQueue.cancelled`."""
         with self._lock:
-            return self._finish(self._held(claimed), JobState.CANCELLED)
+            changes = {} if reason is None else {"last_error": truncate_error(reason)}
+            return self._finish(self._held(claimed), JobState.CANCELLED, **changes)
 
     def request_cancel(self, job_id: str, tenant_id: Optional[str] = None) -> Optional[Job]:
         """See :meth:`app.job_contract.JobQueue.request_cancel`."""

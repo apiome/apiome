@@ -399,7 +399,8 @@ class Job:
         leased_by: The worker holding it while running.
         leased_until: When that lease runs out.
         cancel_requested: Someone asked for it to stop.
-        last_error: The error of the last failed attempt.
+        last_error: The error of the last failed attempt, or why the job was cancelled when the
+            handler gave a reason (:class:`app.job_handlers.JobCancelledError`).
         result: Small JSON result, once succeeded.
         result_ref: Object-storage reference for a large result.
         created_at: When it was enqueued.
@@ -558,8 +559,14 @@ class JobQueue(Protocol):
         and the attempt is not counted."""
         ...
 
-    def cancelled(self, claimed: ClaimedJob) -> Job:
-        """Finish a running job as ``cancelled`` after its handler stopped on ``cancel_requested``."""
+    def cancelled(self, claimed: ClaimedJob, reason: Optional[str] = None) -> Job:
+        """Finish a running job as ``cancelled`` after its handler stopped on ``cancel_requested``,
+        or refused to run it (:class:`app.job_handlers.JobCancelledError`).
+
+        Args:
+            claimed: The job and the attempt the worker holds.
+            reason: Why it was cancelled, kept as ``last_error``; ``None`` leaves ``last_error`` as is.
+        """
         ...
 
     def request_cancel(self, job_id: str, tenant_id: Optional[str] = None) -> Optional[Job]:

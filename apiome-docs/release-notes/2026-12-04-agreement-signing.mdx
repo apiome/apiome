@@ -24,6 +24,6 @@ Agreements are now signed: an agreement has a **Sign** tab, and the last signatu
   [Activation and the signed PDF](/ship/agreements/sign-an-agreement#activation-and-the-signed-pdf).
 - **REST API**: `POST …/agreements/{id}/sign` (signed-in members only), `GET …/signatures` and
   `GET …/signed-document`. `POST …/activate` now answers `409 signatures_incomplete` until every
-  required party has signed. See the [REST reference](/reference/rest/agreements).
+  required party has signed. See the REST reference.
 - **Changed**: an agreement in review can no longer be activated by approvals alone. API-only
   flows that called `POST …/activate` after the approvals need the parties to sign in the app.
