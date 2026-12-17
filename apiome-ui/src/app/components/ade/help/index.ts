@@ -18,6 +18,7 @@ export {
   GUIDE_RESULT_LIMIT,
   GUIDE_SECTION_LABELS,
   guideHref,
+  releasedGuides,
   searchGuides,
 } from './helpCatalog';
 export type { GuideEntry, GuideSection } from './helpCatalog';

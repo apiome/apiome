@@ -26,6 +26,7 @@ import {
   RoleEditor,
   RolesList,
   UnsavedChangesDialog,
+  clearShownCells,
   createRole,
   deleteRole,
   diffRole,
@@ -294,7 +295,7 @@ export default function RolesClient() {
     []
   );
   const handleClearAll = React.useCallback(
-    () => setDraft((previous) => ({ ...previous, grid: new Set<string>() })),
+    () => setDraft((previous) => ({ ...previous, grid: clearShownCells(previous.grid) })),
     []
   );
   const handleDiscard = React.useCallback(

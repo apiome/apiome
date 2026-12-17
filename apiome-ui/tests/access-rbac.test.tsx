@@ -184,13 +184,13 @@ describe('RolesClient (#3611)', () => {
     const headers = within(matrix).getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual(['Resource', 'View', 'Create', 'Edit', 'Delete', 'Publish', 'Manage']);
 
-    // 20 content resources x 5 actions + Document storage's Manage (COA-5.15) = 101 toggle cells,
-    // plus the 21 row toggles HIVE-5.3 added — the tri-state control that grants or revokes a
-    // whole resource at once.
+    // 19 content resources x 5 actions + Document storage's Manage (COA-5.15) = 96 toggle cells,
+    // plus the 20 row toggles HIVE-5.3 added — the tri-state control that grants or revokes a
+    // whole resource at once. Agreements are held back (SCP-7, #8042), so their row is not drawn.
     const toggles = within(matrix).getAllByRole('button');
-    expect(toggles).toHaveLength(122);
+    expect(toggles).toHaveLength(116);
     expect(toggles.filter((button) => button.getAttribute('aria-pressed') !== null)).toHaveLength(
-      122
+      116
     );
   });
 });
