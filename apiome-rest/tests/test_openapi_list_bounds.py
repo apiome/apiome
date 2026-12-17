@@ -10,6 +10,7 @@ reason it cannot grow. A new list endpoint therefore fails here until it pages o
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -54,8 +55,18 @@ def test_every_allowlist_entry_gives_a_known_reason(allowlist):
     assert not unknown, f"allowlist reasons must be one of {sorted(REASONS)}: {unknown}"
 
 
+#: Contract Agreements paths (SCP-6, #8041): left out of ``openapi.json`` while ``FEATURE_AGREEMENTS`` is
+#: off, so their allowlist entries are checked against the live app, which the suite runs with it on.
+_AGREEMENT_PATH = re.compile(r"^/v1/tenants/[^/]+/agreement")
+
+
 def test_the_allowlist_holds_no_stale_or_needless_entry(spec, allowlist):
+    from app.main import app
+
     operations = {op.path: op for op in list_operations(spec)}
+    operations.update(
+        {op.path: op for op in list_operations(app.openapi()) if _AGREEMENT_PATH.match(op.path)}
+    )
     stale = sorted(path for path in allowlist if path not in operations)
     needless = sorted(
         path for path in allowlist if path in operations and operations[path].limit_maximum is not None

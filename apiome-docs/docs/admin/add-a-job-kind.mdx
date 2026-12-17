@@ -188,6 +188,9 @@ def deliver(context: JobContext) -> dict:
   attempts are used. Raise `NonRetryableJobError` for an error another attempt cannot fix: a
   payload that does not validate, a resource that was deleted, a receiver that refused the request
   for good. The job then ends as `failed` at once.
+- **Raise `JobCancelledError(reason)`** when the job must not run at all on this server, such as
+  work of a feature that is switched off (`FEATURE_AGREEMENTS`). The job ends as `cancelled` at
+  once, with `reason` as its `last_error`, and is never retried.
 - **Check `context.cancel_requested` between steps** in a long `thread` handler and return early.
   The runner ends the job as `cancelled`. An `async` handler is cancelled for you.
 - **Log normally.** Every line already carries `job_id`, `kind`, `tenant_id` and `attempt`.
