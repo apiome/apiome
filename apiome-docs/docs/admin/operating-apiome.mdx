@@ -1917,7 +1917,9 @@ second, up from about 2,250. Four senders for the same workspace ingest about 20
 about 1,450. The check under the lock is in the plan check as `usage.ingest_admission`.
 
 The usage tables aren't partitioned. Retention removes old rows in batches of 10,000 per table during
-the usage sweep, which takes 85 to 140 ms a pass on 1.2 million hourly rows. Each workspace keeps its
+the usage sweep, each batch committed on its own and repeated until one comes back short or the
+sweep's time budget runs out (see [Runtime usage → For operators](../govern/runtime-usage.mdx#for-operators)).
+Each batch reads the oldest rows of each workspace from an index range. Each workspace keeps its
 data for its own retention period. Dropping a whole day's partition would only work for days past the
 longest retention of any workspace, so the per-workspace deletes would still be needed.
 

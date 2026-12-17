@@ -23,7 +23,7 @@ Done when the job system that replaced the in-process sweeps is fair across tena
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 4 | ✅ [#7545](https://github.com/apiome/apiome/issues/7545) | S | R12.1 · rest | Y | Auto-export queue: one tenant at its export-slot cap starves every other tenant (RCH-22). |
-| 5 | ⬜ [#7792](https://github.com/apiome/apiome/issues/7792) | S | R12.2 · db | Y | The usage sweep (V290) missed the treatment its agent twin got in V429 (RDB-23). |
+| 5 | ✅ [#7792](https://github.com/apiome/apiome/issues/7792) | S | R12.2 · db | Y | The usage sweep (V290) missed the treatment its agent twin got in V429 (RDB-23). |
 | 6 | ⬜ [#7909](https://github.com/apiome/apiome/issues/7909) | M | R12.3 · rest | Y | Tests for job handling against a real database: crash, retry, idempotency, fairness, deploy skew (JOB-1.11). |
 
 > **Checkpoint:** Job handling is tested against a real database, and no tenant can starve another.

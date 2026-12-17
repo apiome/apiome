@@ -259,6 +259,72 @@ def test_a_live_session_resolves_and_is_touched(repo, mailer, clock):
     assert repo.sessions[session.session_id]["last_seen_at"] == clock.now
 
 
+def test_requests_inside_the_touch_interval_do_not_rewrite_the_session(repo, mailer, clock):
+    """RDB-23 (#7792): last_seen_at is rewritten at most once per SESSION_TOUCH_INTERVAL."""
+    grant = _sign_in(repo, mailer, clock)
+    session_id = store.resolve_session(repo, grant.session_token, now=clock).session_id
+    assert repo.touches == 1
+    for minutes in (1, 2, 4):
+        clock.now = T0 + timedelta(minutes=minutes)
+        store.resolve_session(repo, grant.session_token, now=clock)
+    assert repo.touches == 1 and repo.sessions[session_id]["last_seen_at"] == T0
+    clock.now = T0 + store.SESSION_TOUCH_INTERVAL + timedelta(seconds=1)
+    store.resolve_session(repo, grant.session_token, now=clock)
+    assert repo.touches == 2 and repo.sessions[session_id]["last_seen_at"] == clock.now
+
+
+class _RecordingCursor:
+    """Records the statements a :class:`store.SqlPortalAuthRepository` write sends."""
+
+    def __init__(self, statements):
+        self.statements = statements
+        self.description = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def execute(self, query, params):
+        self.statements.append((" ".join(query.split()), params))
+
+
+class _RecordingDatabase:
+    """A ``Database`` stand-in whose connection records statements and commits."""
+
+    def __init__(self):
+        self.statements = []
+        self.commits = 0
+
+    def connect(self):
+        return self
+
+    def cursor(self):
+        return _RecordingCursor(self.statements)
+
+    def commit(self):
+        self.commits += 1
+
+    def rollback(self):  # pragma: no cover - only on a failed write
+        pass
+
+
+def test_the_sql_touch_only_writes_a_session_unseen_for_the_interval():
+    """RDB-23 (#7792): the UPDATE is guarded in SQL, so a fresh session's row is not rewritten."""
+    database = _RecordingDatabase()
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    store.SqlPortalAuthRepository(database).touch_session("00000000-0000-4000-8000-000000000001", now)
+    [(query, params)] = database.statements
+    assert query == (
+        "UPDATE apiome.portal_reader_sessions SET last_seen_at = %s "
+        "WHERE id = %s::uuid AND (last_seen_at IS NULL OR last_seen_at < %s)"
+    )
+    assert params == (now, "00000000-0000-4000-8000-000000000001", now - timedelta(minutes=5))
+    assert store.SESSION_TOUCH_INTERVAL == timedelta(minutes=5)
+    assert database.commits == 1
+
+
 def test_sign_out_takes_effect_on_the_next_request(repo, mailer, clock):
     grant = _sign_in(repo, mailer, clock)
     assert store.revoke_session(repo, grant.session_token, now=clock) is True

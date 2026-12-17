@@ -68,6 +68,7 @@ _logger = logging.getLogger(__name__)
 __all__ = [
     "PortalAuthRepository",
     "ReaderSession",
+    "SESSION_TOUCH_INTERVAL",
     "SqlPortalAuthRepository",
     "default_repository",
     "exchange_token",
@@ -78,6 +79,11 @@ __all__ = [
 
 #: The access-audit ``source`` for reader events.
 AUDIT_SOURCE = "portal"
+
+#: How stale ``portal_reader_sessions.last_seen_at`` may get before a request rewrites it (RDB-23,
+#: #7792). Every request with a reader token resolves the session; writing the row each time would
+#: turn every read into an ``UPDATE``. ``last_seen_at`` is therefore accurate to this interval.
+SESSION_TOUCH_INTERVAL = timedelta(minutes=5)
 
 Clock = Callable[[], datetime]
 
@@ -160,7 +166,8 @@ class PortalAuthRepository(Protocol):
         ...
 
     def touch_session(self, session_id: str, now: datetime) -> None:
-        """Record the session was just used."""
+        """Record the session was just used: set ``last_seen_at`` to ``now`` when it is unset or
+        older than :data:`SESSION_TOUCH_INTERVAL`, and leave the row alone otherwise."""
         ...
 
     def revoke_session(self, session_id: str, now: datetime) -> bool:
@@ -665,9 +672,13 @@ class SqlPortalAuthRepository:
         )
 
     def touch_session(self, session_id: str, now: datetime) -> None:
+        # The guard keeps a busy session from rewriting its row (and WAL) on every request.
         self._write(
-            "UPDATE apiome.portal_reader_sessions SET last_seen_at = %s WHERE id = %s::uuid",
-            (now, session_id),
+            """
+            UPDATE apiome.portal_reader_sessions SET last_seen_at = %s
+            WHERE id = %s::uuid AND (last_seen_at IS NULL OR last_seen_at < %s)
+            """,
+            (now, session_id, now - SESSION_TOUCH_INTERVAL),
         )
 
     def revoke_session(self, session_id: str, now: datetime) -> bool:
