@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { securityHeaderRules } from "./lib/security-headers";
 
 // Yarn workspaces hoist dependencies to the repo root; Turbopack must use the
 // same root (not infer it from stray package-lock.json files in the monorepo).
@@ -23,6 +24,8 @@ const serverActionBodySizeLimit = (process.env.APIOME_SERVER_ACTION_BODY_LIMIT?.
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // RCU-15 (#7819): don't advertise the framework (`X-Powered-By: Next.js`).
+  poweredByHeader: false,
   // Enable standalone output for Docker
   output: "standalone",
   outputFileTracingRoot: monorepoRoot,
@@ -46,6 +49,16 @@ const nextConfig: NextConfig = {
     },
     cpus: 4,
     memoryBasedWorkersCount: true,
+  },
+  /**
+   * Security headers on every page and API route (RCU-15, #7819): frame denial, HSTS, nosniff,
+   * referrer and permissions policies, and a report-only CSP. `lib/security-headers.ts` is the one
+   * source of truth; the `/test-drive/*` viewers keep the headers their route handlers set.
+   *
+   * @returns The header rules Next applies to responses.
+   */
+  async headers() {
+    return securityHeaderRules({ dev: process.env.NODE_ENV === "development" });
   },
   /**
    * Permanent redirects for renamed screens. ENF-1.3 (#7989): Connectors became API Sources, so
