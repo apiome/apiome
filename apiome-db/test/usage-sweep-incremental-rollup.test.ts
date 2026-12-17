@@ -390,7 +390,7 @@ describe.skipIf(!SCHEMA_TEST_URL)("V503 on a migrated database", () => {
         `INSERT INTO apiome.usage_ingest_batch (tenant_id, source_id, received_at, received, accepted, sampled_out,
            unmatched, rejected, batch_digest)
          SELECT $1, $2, ((date '2026-06-15' - g)::timestamp AT TIME ZONE 'UTC') + INTERVAL '12 hours', 4, 4, 0, 0, 0,
-                md5($1::text || g) || md5(g || $1::text)
+                md5($1::uuid::text || g) || md5(g || $1::uuid::text)
          FROM generate_series(0, $3 - 1) g`,
         [seed.tenant, seed.source, days],
       );
