@@ -1,7 +1,7 @@
 ---
 title: "Catalog"
 description: "REST endpoints tagged catalog: 12 operations."
-sidebar_position: 15
+sidebar_position: 14
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

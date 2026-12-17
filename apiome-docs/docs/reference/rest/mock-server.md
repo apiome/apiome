@@ -1,7 +1,7 @@
 ---
 title: "Mock server"
 description: "REST endpoints tagged mock-server: 25 operations."
-sidebar_position: 67
+sidebar_position: 66
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Slate insights"
 description: "REST endpoints tagged slate-insights: 29 operations."
-sidebar_position: 107
+sidebar_position: 106
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

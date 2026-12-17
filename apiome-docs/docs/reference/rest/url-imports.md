@@ -1,7 +1,7 @@
 ---
 title: "URL imports"
 description: "REST endpoints tagged url-imports: 3 operations."
-sidebar_position: 121
+sidebar_position: 120
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Workspace"
 description: "REST endpoints tagged workspace: 10 operations."
-sidebar_position: 129
+sidebar_position: 128
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

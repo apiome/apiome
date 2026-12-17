@@ -1,7 +1,7 @@
 ---
 title: "Catalog agents"
 description: "REST endpoints tagged catalog-agents: 12 operations."
-sidebar_position: 16
+sidebar_position: 15
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

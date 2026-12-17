@@ -1,7 +1,7 @@
 ---
 title: "Search"
 description: "REST endpoints tagged search: 1 operation."
-sidebar_position: 101
+sidebar_position: 100
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Project repository sources"
 description: "REST endpoints tagged project-repository-sources: 1 operation."
-sidebar_position: 84
+sidebar_position: 83
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

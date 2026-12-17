@@ -1,7 +1,7 @@
 ---
 title: "OpenAPI upgrade"
 description: "REST endpoints tagged openapi-upgrade: 2 operations."
-sidebar_position: 71
+sidebar_position: 70
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

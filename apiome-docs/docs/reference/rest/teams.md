@@ -1,7 +1,7 @@
 ---
 title: "Teams"
 description: "REST endpoints tagged teams: 7 operations."
-sidebar_position: 115
+sidebar_position: 114
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

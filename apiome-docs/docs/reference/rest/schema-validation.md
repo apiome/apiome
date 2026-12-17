@@ -1,7 +1,7 @@
 ---
 title: "Schema validation"
 description: "REST endpoints tagged schema-validation: 3 operations."
-sidebar_position: 96
+sidebar_position: 95
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

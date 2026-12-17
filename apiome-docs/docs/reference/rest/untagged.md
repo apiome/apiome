@@ -1,7 +1,7 @@
 ---
 title: "Untagged"
 description: "REST endpoints that declare no tag: 8 operations."
-sidebar_position: 120
+sidebar_position: 119
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Usage"
 description: "REST endpoints tagged usage: 10 operations."
-sidebar_position: 122
+sidebar_position: 121
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

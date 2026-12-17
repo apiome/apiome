@@ -1,7 +1,7 @@
 ---
 title: "OpenAPI change report"
 description: "REST endpoints tagged openapi-change-report: 1 operation."
-sidebar_position: 70
+sidebar_position: 69
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

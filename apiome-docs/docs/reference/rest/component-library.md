@@ -1,7 +1,7 @@
 ---
 title: "Component library"
 description: "REST endpoints tagged component-library: 22 operations."
-sidebar_position: 29
+sidebar_position: 28
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

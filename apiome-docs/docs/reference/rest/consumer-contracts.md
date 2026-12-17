@@ -1,7 +1,7 @@
 ---
 title: "Consumer contracts"
 description: "REST endpoints tagged consumer-contracts: 20 operations."
-sidebar_position: 30
+sidebar_position: 29
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Compatibility"
 description: "REST endpoints tagged compatibility: 4 operations."
-sidebar_position: 28
+sidebar_position: 27
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

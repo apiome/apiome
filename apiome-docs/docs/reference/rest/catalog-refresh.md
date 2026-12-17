@@ -1,7 +1,7 @@
 ---
 title: "Catalog refresh"
 description: "REST endpoints tagged catalog-refresh: 6 operations."
-sidebar_position: 20
+sidebar_position: 19
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

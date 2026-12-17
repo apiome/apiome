@@ -1,7 +1,7 @@
 ---
 title: "License"
 description: "REST endpoints tagged license: 1 operation."
-sidebar_position: 55
+sidebar_position: 54
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

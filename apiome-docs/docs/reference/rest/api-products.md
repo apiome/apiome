@@ -1,7 +1,7 @@
 ---
 title: "API products"
 description: "REST endpoints tagged api-products: 14 operations."
-sidebar_position: 11
+sidebar_position: 10
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

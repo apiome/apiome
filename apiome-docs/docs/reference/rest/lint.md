@@ -1,7 +1,7 @@
 ---
 title: "Lint"
 description: "REST endpoints tagged lint: 18 operations."
-sidebar_position: 56
+sidebar_position: 55
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Platform admin"
 description: "REST endpoints tagged platform-admin: 1 operation."
-sidebar_position: 77
+sidebar_position: 76
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

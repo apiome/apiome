@@ -1,7 +1,7 @@
 ---
 title: "Schema test suites"
 description: "REST endpoints tagged schema-test-suites: 11 operations."
-sidebar_position: 95
+sidebar_position: 94
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

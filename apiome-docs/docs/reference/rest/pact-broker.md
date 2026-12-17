@@ -1,7 +1,7 @@
 ---
 title: "Pact broker"
 description: "REST endpoints tagged pact-broker: 140 operations."
-sidebar_position: 74
+sidebar_position: 73
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Spec sync"
 description: "REST endpoints tagged spec-sync: 4 operations."
-sidebar_position: 112
+sidebar_position: 111
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

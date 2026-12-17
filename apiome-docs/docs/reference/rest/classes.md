@@ -1,7 +1,7 @@
 ---
 title: "Classes"
 description: "REST endpoints tagged classes: 11 operations."
-sidebar_position: 24
+sidebar_position: 23
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

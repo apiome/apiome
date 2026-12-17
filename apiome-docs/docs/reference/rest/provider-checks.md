@@ -1,7 +1,7 @@
 ---
 title: "Provider checks"
 description: "REST endpoints tagged provider-checks: 4 operations."
-sidebar_position: 88
+sidebar_position: 87
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

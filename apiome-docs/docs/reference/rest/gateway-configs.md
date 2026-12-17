@@ -1,7 +1,7 @@
 ---
 title: "Gateway configs"
 description: "REST endpoints tagged gateway-configs: 2 operations."
-sidebar_position: 43
+sidebar_position: 42
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

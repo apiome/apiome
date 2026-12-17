@@ -1,7 +1,7 @@
 ---
 title: "Registry audit"
 description: "REST endpoints tagged registry-audit: 1 operation."
-sidebar_position: 89
+sidebar_position: 88
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

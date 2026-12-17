@@ -1,7 +1,7 @@
 ---
 title: "Browse"
 description: "REST endpoints tagged browse: 20 operations."
-sidebar_position: 14
+sidebar_position: 13
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

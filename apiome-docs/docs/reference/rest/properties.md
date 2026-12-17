@@ -1,7 +1,7 @@
 ---
 title: "Properties"
 description: "REST endpoints tagged properties: 5 operations."
-sidebar_position: 87
+sidebar_position: 86
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Draft bindings"
 description: "REST endpoints tagged draft-bindings: 7 operations."
-sidebar_position: 35
+sidebar_position: 34
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

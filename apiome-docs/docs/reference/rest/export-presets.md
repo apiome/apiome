@@ -1,7 +1,7 @@
 ---
 title: "Export presets"
 description: "REST endpoints tagged export-presets: 5 operations."
-sidebar_position: 41
+sidebar_position: 40
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

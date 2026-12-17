@@ -1,7 +1,7 @@
 ---
 title: "Schema registry"
 description: "REST endpoints tagged schema-registry: 32 operations."
-sidebar_position: 94
+sidebar_position: 93
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

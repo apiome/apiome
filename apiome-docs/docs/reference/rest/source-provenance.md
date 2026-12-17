@@ -1,7 +1,7 @@
 ---
 title: "Source provenance"
 description: "REST endpoints tagged source-provenance: 1 operation."
-sidebar_position: 110
+sidebar_position: 109
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

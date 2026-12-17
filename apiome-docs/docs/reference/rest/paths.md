@@ -1,7 +1,7 @@
 ---
 title: "Paths"
 description: "REST endpoints tagged paths: 33 operations."
-sidebar_position: 76
+sidebar_position: 75
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

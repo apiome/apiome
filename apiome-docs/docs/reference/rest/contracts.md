@@ -1,7 +1,7 @@
 ---
 title: "Contracts"
 description: "REST endpoints tagged contracts: 33 operations."
-sidebar_position: 32
+sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

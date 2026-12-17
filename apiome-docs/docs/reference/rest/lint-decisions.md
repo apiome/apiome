@@ -1,7 +1,7 @@
 ---
 title: "Lint decisions"
 description: "REST endpoints tagged lint-decisions: 4 operations."
-sidebar_position: 57
+sidebar_position: 56
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

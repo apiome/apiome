@@ -1,7 +1,7 @@
 ---
 title: "Export"
 description: "REST endpoints tagged export: 19 operations."
-sidebar_position: 36
+sidebar_position: 35
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

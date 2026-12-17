@@ -1,7 +1,7 @@
 ---
 title: "Internal auth events"
 description: "REST endpoints tagged internal-auth-events: 1 operation."
-sidebar_position: 48
+sidebar_position: 47
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

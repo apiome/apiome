@@ -1,7 +1,7 @@
 ---
 title: "PR back"
 description: "REST endpoints tagged pr-back: 4 operations."
-sidebar_position: 80
+sidebar_position: 79
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

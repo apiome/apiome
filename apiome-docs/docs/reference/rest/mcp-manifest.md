@@ -1,7 +1,7 @@
 ---
 title: "MCP manifest"
 description: "REST endpoints tagged mcp-manifest: 3 operations."
-sidebar_position: 61
+sidebar_position: 60
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

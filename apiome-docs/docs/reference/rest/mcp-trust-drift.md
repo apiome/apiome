@@ -1,7 +1,7 @@
 ---
 title: "MCP trust drift"
 description: "REST endpoints tagged mcp-trust-drift: 4 operations."
-sidebar_position: 65
+sidebar_position: 64
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

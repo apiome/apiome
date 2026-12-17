@@ -1,7 +1,7 @@
 ---
 title: "MCP probe"
 description: "REST endpoints tagged mcp-probe: 6 operations."
-sidebar_position: 63
+sidebar_position: 62
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Slate git preview"
 description: "REST endpoints tagged slate-git-preview: 8 operations."
-sidebar_position: 106
+sidebar_position: 105
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "SDK publishing"
 description: "REST endpoints tagged sdk-publishing: 6 operations."
-sidebar_position: 99
+sidebar_position: 98
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Notifications"
 description: "REST endpoints tagged notifications: 3 operations."
-sidebar_position: 68
+sidebar_position: 67
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

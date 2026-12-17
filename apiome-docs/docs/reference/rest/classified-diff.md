@@ -1,7 +1,7 @@
 ---
 title: "Classified diff"
 description: "REST endpoints tagged classified-diff: 1 operation."
-sidebar_position: 25
+sidebar_position: 24
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

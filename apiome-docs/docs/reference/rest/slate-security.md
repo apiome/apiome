@@ -1,7 +1,7 @@
 ---
 title: "Slate security"
 description: "REST endpoints tagged slate-security: 19 operations."
-sidebar_position: 108
+sidebar_position: 107
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

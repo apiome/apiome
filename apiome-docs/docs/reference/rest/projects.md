@@ -1,7 +1,7 @@
 ---
 title: "Projects"
 description: "REST endpoints tagged projects: 21 operations."
-sidebar_position: 86
+sidebar_position: 85
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

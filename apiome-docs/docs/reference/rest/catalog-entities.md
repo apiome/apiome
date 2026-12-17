@@ -1,7 +1,7 @@
 ---
 title: "Catalog entities"
 description: "REST endpoints tagged catalog-entities: 3 operations."
-sidebar_position: 18
+sidebar_position: 17
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

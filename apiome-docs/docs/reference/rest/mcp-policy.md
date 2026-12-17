@@ -1,7 +1,7 @@
 ---
 title: "MCP policy"
 description: "REST endpoints tagged mcp-policy: 3 operations."
-sidebar_position: 62
+sidebar_position: 61
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

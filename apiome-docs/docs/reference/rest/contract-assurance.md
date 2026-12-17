@@ -1,7 +1,7 @@
 ---
 title: "Contract assurance"
 description: "REST endpoints tagged contract-assurance: 28 operations."
-sidebar_position: 31
+sidebar_position: 30
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Presence"
 description: "REST endpoints tagged presence: 7 operations."
-sidebar_position: 81
+sidebar_position: 80
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

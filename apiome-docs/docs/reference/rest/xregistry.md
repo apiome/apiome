@@ -1,7 +1,7 @@
 ---
 title: "Xregistry"
 description: "REST endpoints tagged xregistry: 18 operations."
-sidebar_position: 130
+sidebar_position: 129
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

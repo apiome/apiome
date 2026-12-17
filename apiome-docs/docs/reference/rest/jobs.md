@@ -1,7 +1,7 @@
 ---
 title: "Jobs"
 description: "REST endpoints tagged jobs: 5 operations."
-sidebar_position: 54
+sidebar_position: 53
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

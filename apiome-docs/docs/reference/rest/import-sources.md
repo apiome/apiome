@@ -1,7 +1,7 @@
 ---
 title: "Import sources"
 description: "REST endpoints tagged import-sources: 5 operations."
-sidebar_position: 47
+sidebar_position: 46
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

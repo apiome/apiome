@@ -1,7 +1,7 @@
 ---
 title: "Slate cdn"
 description: "REST endpoints tagged slate-cdn: 4 operations."
-sidebar_position: 104
+sidebar_position: 103
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

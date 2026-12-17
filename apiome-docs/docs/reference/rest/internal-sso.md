@@ -1,7 +1,7 @@
 ---
 title: "Internal sso"
 description: "REST endpoints tagged internal-sso: 1 operation."
-sidebar_position: 53
+sidebar_position: 52
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

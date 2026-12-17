@@ -1,7 +1,7 @@
 ---
 title: "MCP registry"
 description: "REST endpoints tagged mcp-registry: 8 operations."
-sidebar_position: 64
+sidebar_position: 63
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "API keys"
 description: "REST endpoints tagged api-keys: 2 operations."
-sidebar_position: 10
+sidebar_position: 9
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

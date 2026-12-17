@@ -1,7 +1,7 @@
 ---
 title: "Primitives"
 description: "REST endpoints tagged primitives: 14 operations."
-sidebar_position: 82
+sidebar_position: 81
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

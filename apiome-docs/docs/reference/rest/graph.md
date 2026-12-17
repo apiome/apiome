@@ -1,7 +1,7 @@
 ---
 title: "Graph"
 description: "REST endpoints tagged graph: 6 operations."
-sidebar_position: 45
+sidebar_position: 44
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

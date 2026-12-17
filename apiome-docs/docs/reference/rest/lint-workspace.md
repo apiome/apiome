@@ -1,7 +1,7 @@
 ---
 title: "Lint workspace"
 description: "REST endpoints tagged lint-workspace: 9 operations."
-sidebar_position: 58
+sidebar_position: 57
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

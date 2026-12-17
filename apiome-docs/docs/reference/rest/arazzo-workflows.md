@@ -1,7 +1,7 @@
 ---
 title: "Arazzo workflows"
 description: "REST endpoints tagged arazzo-workflows: 8 operations."
-sidebar_position: 13
+sidebar_position: 12
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

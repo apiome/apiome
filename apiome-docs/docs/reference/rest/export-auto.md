@@ -1,7 +1,7 @@
 ---
 title: "Export auto"
 description: "REST endpoints tagged export-auto: 6 operations."
-sidebar_position: 37
+sidebar_position: 36
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

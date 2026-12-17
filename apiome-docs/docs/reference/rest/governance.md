@@ -1,7 +1,7 @@
 ---
 title: "Governance"
 description: "REST endpoints tagged governance: 25 operations."
-sidebar_position: 44
+sidebar_position: 43
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

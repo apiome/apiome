@@ -1,7 +1,7 @@
 ---
 title: "Review suggestions"
 description: "REST endpoints tagged review-suggestions: 4 operations."
-sidebar_position: 92
+sidebar_position: 91
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

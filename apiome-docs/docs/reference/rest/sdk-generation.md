@@ -1,7 +1,7 @@
 ---
 title: "SDK generation"
 description: "REST endpoints tagged sdk-generation: 4 operations."
-sidebar_position: 97
+sidebar_position: 96
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

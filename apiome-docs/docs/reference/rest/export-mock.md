@@ -1,7 +1,7 @@
 ---
 title: "Export mock"
 description: "REST endpoints tagged export-mock: 6 operations."
-sidebar_position: 40
+sidebar_position: 39
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Portal feedback"
 description: "REST endpoints tagged portal-feedback: 5 operations."
-sidebar_position: 79
+sidebar_position: 78
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

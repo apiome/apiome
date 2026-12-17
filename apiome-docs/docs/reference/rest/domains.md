@@ -1,7 +1,7 @@
 ---
 title: "Domains"
 description: "REST endpoints tagged domains: 6 operations."
-sidebar_position: 34
+sidebar_position: 33
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "SDK regen"
 description: "REST endpoints tagged sdk-regen: 7 operations."
-sidebar_position: 100
+sidebar_position: 99
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

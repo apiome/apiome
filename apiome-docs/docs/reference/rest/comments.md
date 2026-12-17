@@ -1,7 +1,7 @@
 ---
 title: "Comments"
 description: "REST endpoints tagged comments: 10 operations."
-sidebar_position: 27
+sidebar_position: 26
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "MCP keys"
 description: "REST endpoints tagged mcp-keys: 8 operations."
-sidebar_position: 60
+sidebar_position: 59
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

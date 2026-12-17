@@ -1,7 +1,7 @@
 ---
 title: "Owners"
 description: "REST endpoints tagged owners: 10 operations."
-sidebar_position: 73
+sidebar_position: 72
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

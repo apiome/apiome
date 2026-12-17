@@ -1,7 +1,7 @@
 ---
 title: "Internal MCP export"
 description: "REST endpoints tagged internal-mcp-export: 2 operations."
-sidebar_position: 51
+sidebar_position: 50
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

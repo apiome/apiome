@@ -1,7 +1,7 @@
 ---
 title: "MCP catalog"
 description: "REST endpoints tagged mcp-catalog: 98 operations."
-sidebar_position: 59
+sidebar_position: 58
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

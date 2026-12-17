@@ -1,7 +1,7 @@
 ---
 title: "Tenants"
 description: "REST endpoints tagged tenants: 7 operations."
-sidebar_position: 117
+sidebar_position: 116
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

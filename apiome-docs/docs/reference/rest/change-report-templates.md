@@ -1,7 +1,7 @@
 ---
 title: "Change report templates"
 description: "REST endpoints tagged change-report-templates: 4 operations."
-sidebar_position: 23
+sidebar_position: 22
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

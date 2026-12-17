@@ -1,7 +1,7 @@
 ---
 title: "Merge requests"
 description: "REST endpoints tagged merge-requests: 9 operations."
-sidebar_position: 66
+sidebar_position: 65
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Tenant repositories"
 description: "REST endpoints tagged tenant-repositories: 32 operations."
-sidebar_position: 116
+sidebar_position: 115
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

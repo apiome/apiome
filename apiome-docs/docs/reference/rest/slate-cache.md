@@ -1,7 +1,7 @@
 ---
 title: "Slate cache"
 description: "REST endpoints tagged slate-cache: 10 operations."
-sidebar_position: 103
+sidebar_position: 102
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

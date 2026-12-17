@@ -1,7 +1,7 @@
 ---
 title: "Deploy gate"
 description: "REST endpoints tagged deploy-gate: 4 operations."
-sidebar_position: 33
+sidebar_position: 32
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

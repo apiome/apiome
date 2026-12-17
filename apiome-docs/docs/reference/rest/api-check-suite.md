@@ -1,7 +1,7 @@
 ---
 title: "API check suite"
 description: "REST endpoints tagged api-check-suite: 10 operations."
-sidebar_position: 9
+sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

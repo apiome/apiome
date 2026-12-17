@@ -1,7 +1,7 @@
 ---
 title: "Internal MCP pacts"
 description: "REST endpoints tagged internal-mcp-pacts: 4 operations."
-sidebar_position: 52
+sidebar_position: 51
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

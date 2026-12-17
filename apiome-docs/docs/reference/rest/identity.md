@@ -1,7 +1,7 @@
 ---
 title: "Identity"
 description: "REST endpoints tagged identity: 4 operations."
-sidebar_position: 46
+sidebar_position: 45
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

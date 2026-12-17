@@ -1,7 +1,7 @@
 ---
 title: "Cli login"
 description: "REST endpoints tagged cli-login: 6 operations."
-sidebar_position: 26
+sidebar_position: 25
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Types public"
 description: "REST endpoints tagged types-public: 1 operation."
-sidebar_position: 119
+sidebar_position: 118
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---
