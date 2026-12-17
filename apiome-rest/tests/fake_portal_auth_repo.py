@@ -12,6 +12,8 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Mapping, Optional
 
+from app.portal_auth_store import SESSION_TOUCH_INTERVAL
+
 TENANT_ID = "11111111-1111-4111-8111-111111111111"
 OTHER_TENANT_ID = "22222222-2222-4222-8222-222222222222"
 
@@ -30,6 +32,8 @@ class FakePortalAuthRepository:
         self.sessions: Dict[str, Dict[str, Any]] = {}
         self.audit: List[Dict[str, Any]] = []
         self.fail_audit = False
+        #: How many times touch_session rewrote a session row.
+        self.touches = 0
 
     # -- helpers for tests ------------------------------------------------------------------
     def add_user(
@@ -175,7 +179,12 @@ class FakePortalAuthRepository:
         return None
 
     def touch_session(self, session_id: str, now: datetime) -> None:
-        self.sessions[session_id]["last_seen_at"] = now
+        # As the SQL guard (RDB-23): only a session unseen for SESSION_TOUCH_INTERVAL is rewritten.
+        session = self.sessions[session_id]
+        seen = session.get("last_seen_at")
+        if seen is None or seen < now - SESSION_TOUCH_INTERVAL:
+            session["last_seen_at"] = now
+            self.touches += 1
 
     def revoke_session(self, session_id: str, now: datetime) -> bool:
         session = self.sessions[session_id]

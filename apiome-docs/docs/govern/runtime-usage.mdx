@@ -468,19 +468,27 @@ closed ones, deletes what is past retention (the plan's limit, or the workspace'
 [lower value](#keep-less)), then refreshes the dependency graph's
 [runtime edges](/reference/rest/graph). Only one replica sweeps at a time.
 
+A run rolls up one day at a time and recomputes only the counts that changed since the previous
+run, so its cost follows the traffic since then, not the size of the history. It deletes in
+batches, each committed on its own, and keeps deleting until a batch comes back short or its time
+budget runs out; whatever is left goes on the next run.
+
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `APIOME_USAGE_SWEEP_INTERVAL_SECONDS` | `3600` | Time between sweeps; `0` turns the background sweep off |
 | `APIOME_USAGE_FINALIZE_GRACE_HOURS` | `6` | Hours after a UTC day ends before it is final. Must exceed the longest delay between a call and its ingest |
-| `APIOME_USAGE_SWEEP_BATCH_SIZE` | `10000` | The most rows each sweep deletes per table; the rest go on the next run |
+| `APIOME_USAGE_SWEEP_BATCH_SIZE` | `10000` | The most rows one delete batch removes per table |
+| `APIOME_USAGE_SWEEP_TIME_BUDGET_SECONDS` | `300` | How long a run keeps repeating full delete batches. Every table still gets at least one batch per run |
 
 To run one sweep yourself, for example from cron with the background sweep off:
 
 ```bash
-docker compose exec rest python -m app.usage_sweep --grace-hours 6 --batch-size 10000
+docker compose exec rest python -m app.usage_sweep --grace-hours 6 --batch-size 10000 --time-budget-seconds 300
 ```
 
 It prints what it did as JSON, or `{"skipped": true}` when another replica is already sweeping.
+`"budget_exhausted": true` means the run stopped on its time budget with rows past retention still
+to delete; the next run continues.
 
 ## Where next
 

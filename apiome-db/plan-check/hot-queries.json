@@ -1432,6 +1432,54 @@
       "source": "apiome.purge_email_verification_tokens batch selection (V502 idx_email_verification_token_expires_at, RDB-18 #7787)",
       "sql": "SELECT t.id FROM apiome.email_verification_token t WHERE t.expires_at < $1::timestamptz ORDER BY t.expires_at LIMIT $2",
       "params": ["2026-01-01T00:00:00Z", 10000]
+    },
+    {
+      "name": "usage.rollup_active_grains",
+      "source": "apiome.rollup_usage_day incremental grain selection (V503 idx_usage_hourly_day_updated, RDB-23 #7792)",
+      "sql": "SELECT DISTINCT a.tenant_id, a.project_id, a.source_id, a.environment, a.version_record_id, a.operation_key, a.status_code, a.consumer_binding_id FROM apiome.usage_hourly a WHERE a.day = $1::date AND a.updated_at >= $2::timestamptz",
+      "params": ["2026-06-15", "2026-06-15T04:00:00Z"]
+    },
+    {
+      "name": "usage.open_days_next_day",
+      "source": "apiome.usage_open_days loose scan step over the distinct hourly days (V503 idx_usage_hourly_day_updated, RDB-23 #7792)",
+      "sql": "SELECT h.day FROM apiome.usage_hourly h WHERE h.day > $1::date ORDER BY h.day LIMIT 1",
+      "params": ["2026-06-01"]
+    },
+    {
+      "name": "usage.purge_hourly_batch",
+      "source": "apiome.purge_usage hourly batch selection for one (tenant, project) (idx_usage_hourly_project_hour, RDB-23 #7792)",
+      "sql": "SELECT h.id FROM apiome.usage_hourly h WHERE h.tenant_id = $1::uuid AND h.project_id = $2::uuid AND h.hour < $3::timestamptz ORDER BY h.hour LIMIT $4",
+      "params": ["scale:tenant:0", "scale:project:0", "2026-06-08T00:00:00Z", 10000]
+    },
+    {
+      "name": "usage.purge_daily_batch",
+      "source": "apiome.purge_usage daily batch selection for one (tenant, project) (idx_usage_daily_project_day, RDB-23 #7792)",
+      "sql": "SELECT u.id FROM apiome.usage_daily u WHERE u.tenant_id = $1::uuid AND u.project_id = $2::uuid AND u.day < $3::date ORDER BY u.day LIMIT $4",
+      "params": ["scale:tenant:0", "scale:project:0", "2026-03-01", 10000]
+    },
+    {
+      "name": "usage.purge_field_daily_batch",
+      "source": "apiome.purge_usage_tenant_days('usage_field_daily') batch selection for one tenant (V503 idx_usage_field_daily_tenant_day, RDB-23 #7792)",
+      "sql": "SELECT t.ctid FROM apiome.usage_field_daily t WHERE t.tenant_id = $1::uuid AND t.day < $2::date ORDER BY t.day LIMIT $3",
+      "params": ["scale:tenant:0", "2026-03-01", 10000]
+    },
+    {
+      "name": "usage.purge_unmatched_daily_batch",
+      "source": "apiome.purge_usage_tenant_days('usage_unmatched_daily') batch selection for one tenant (V503 idx_usage_unmatched_daily_tenant_day, RDB-23 #7792)",
+      "sql": "SELECT t.ctid FROM apiome.usage_unmatched_daily t WHERE t.tenant_id = $1::uuid AND t.day < $2::date ORDER BY t.day LIMIT $3",
+      "params": ["scale:tenant:0", "2026-03-01", 10000]
+    },
+    {
+      "name": "usage.purge_ingest_batch_batch",
+      "source": "apiome.purge_usage_tenant_days('usage_ingest_batch') batch selection for one tenant (idx_usage_ingest_batch_tenant_day, RDB-23 #7792)",
+      "sql": "SELECT t.ctid FROM apiome.usage_ingest_batch t WHERE t.tenant_id = $1::uuid AND t.received_day < $2::date ORDER BY t.received_day LIMIT $3",
+      "params": ["scale:tenant:0", "2026-03-01", 10000]
+    },
+    {
+      "name": "usage.purge_samples_batch",
+      "source": "apiome.purge_usage usage_sample batch selection (idx_usage_sample_captured, RDB-23 #7792)",
+      "sql": "SELECT s.id FROM apiome.usage_sample s WHERE s.captured_at < $1::timestamptz ORDER BY s.captured_at LIMIT $2",
+      "params": ["2026-06-08T00:00:00Z", 10000]
     }
   ]
 }

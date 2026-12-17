@@ -118,3 +118,22 @@ def test_an_unverified_account_holding_a_password_is_never_verified(repo, where)
     _, grant = _sign_in(sql, slug, email)
     assert grant.reader.email == email  # the real owner still reads the portal …
     assert _user(cursor, email)["verified"] is False  # … but the stranger's password stays locked
+
+
+def test_a_session_is_touched_at_most_once_per_interval(repo):
+    """RDB-23 (#7792): a request inside SESSION_TOUCH_INTERVAL of the last touch writes nothing."""
+    sql, cursor, slug = repo
+    _, grant = _sign_in(sql, slug, f"r-{uuid.uuid4().hex[:8]}@example.com")
+    session_id = store.resolve_session(sql, grant.session_token).session_id
+
+    def seen():
+        cursor.execute("SELECT last_seen_at FROM apiome.portal_reader_sessions WHERE id = %s::uuid", (session_id,))
+        return cursor.fetchone()["last_seen_at"]
+
+    first = seen()
+    assert first is not None
+    store.resolve_session(sql, grant.session_token, now=lambda: first + timedelta(minutes=4))
+    assert seen() == first
+    later = first + store.SESSION_TOUCH_INTERVAL + timedelta(seconds=1)
+    store.resolve_session(sql, grant.session_token, now=lambda: later)
+    assert seen() == later

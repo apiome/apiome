@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.981.2] - 2026-12-17
+## [1.982.1] - 2026-12-17
 
 ### Added
 - **Job handling tests on a real database (JOB-1.11, #7909).** OpenAPI 1.794.1 (no surface change).
@@ -15,6 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deploy skew, and `200` / `202` on both sides of the wait. The new workflow `apiome-rest-job-handling-db.yml` runs
   it, with the PostgreSQL halves of the queue, scheduler and listener tests, on every PR that touches the job
   module, the worker or the scheduler; `APIOME_JOB_DB_TESTS_REQUIRED=1` turns a skip into a failure.
+
+## [1.982.0] - 2026-12-17
+
+### Fixed
+- **The usage sweep keeps up (RDB-23, #7792).** OpenAPI 1.794.0 (no endpoint changes). Needs `apiome-db` migration `V503`.
+  - Rollups run one UTC day per statement (`usage_open_days`, `rollup_usage_open_day`) and recompute only the
+    `usage_daily` grains with hourly counts written since the previous rollup minus the grace period.
+  - Each purge repeats its batch, committed on its own, until it comes back short or the new
+    `APIOME_USAGE_SWEEP_TIME_BUDGET_SECONDS` (300) runs out; `python -m app.usage_sweep --time-budget-seconds`.
+    The tick reports `budget_exhausted`. The tick reads the database clock once and uses it for every step.
+  - A portal reader session's `last_seen_at` is written at most once per five minutes
+    (`SESSION_TOUCH_INTERVAL`), not on every request.
 
 ## [1.981.1] - 2026-12-17
 

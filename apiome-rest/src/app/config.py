@@ -3328,7 +3328,9 @@ class Settings(BaseSettings):
     # usage_finalize_grace_hours      How long after a UTC day ends before it is final (no longer
     #                                 recomputed, and closed to new counts). Must exceed the longest
     #                                 delay between a call and its ingest.
-    # usage_sweep_batch_size          Most rows each prune deletes per table per tick.
+    # usage_sweep_batch_size          Most rows one prune batch deletes per table (one transaction).
+    # usage_sweep_time_budget_seconds How long a tick keeps repeating full prune batches (RDB-23,
+    #                                 #7792). Each prune still runs at least one batch per tick.
     usage_sweep_interval_seconds: int = Field(
         default=3600,
         validation_alias=AliasChoices(
@@ -3348,6 +3350,13 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices(
             "APIOME_USAGE_SWEEP_BATCH_SIZE",
             "usage_sweep_batch_size",
+        ),
+    )
+    usage_sweep_time_budget_seconds: float = Field(
+        default=300,
+        validation_alias=AliasChoices(
+            "APIOME_USAGE_SWEEP_TIME_BUDGET_SECONDS",
+            "usage_sweep_time_budget_seconds",
         ),
     )
 
