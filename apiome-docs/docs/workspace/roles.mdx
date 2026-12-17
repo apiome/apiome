@@ -40,7 +40,7 @@ it; the editor says so above the description.
 Rows are resources — **Projects**, **Versions**, **Classes**, **Properties**, **Paths**,
 **Primitives / Types**, **Imports**, **Members**, **API keys**, **Billing**, **Lint findings**,
 **Verification targets**, **Verification evidence**, **Consumer contracts**, **Teams**, **Pacts**,
-**Contracts**, **Agreements**, **MCP library**, **Mocks** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
+**Contracts**, **MCP library**, **Mocks** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
 Columns are the actions: **View**, **Create**, **Edit**, **Delete**, **Publish** and **Manage**.
 **Manage** applies to **Document storage** only, which has no other action; a cell that is not a
 permission shows a dash. Each cell is a
@@ -86,14 +86,6 @@ contract and saving the Contracts settings. The built-in **Owner** and **Admin**
 it; **Editor** can view, create and edit but not delete; **Viewer** can only view. Custom roles do
 not get it automatically. Every change it allows is recorded in the
 [Access audit](../govern/access-audit.mdx#contracts-events).
-
-**Agreements** (`agreements`) controls [agreements](../ship/agreements/agreements-overview.mdx): SLA
-agreements between organizations, their versions and their events. Reading an agreement needs
-**View**; creating a draft needs **Create**; editing a draft and submitting, activating or
-terminating an agreement needs **Edit**; deleting a draft needs **Delete**. The built-in **Owner**
-and **Admin** roles hold all of it; **Editor** can view, create and edit but not delete; **Viewer**
-can only view. Custom roles do not get it automatically. Every change it allows is recorded in the
-[Access audit](../govern/access-audit.mdx#agreements-events).
 
 **MCP library** (`mcp_catalog`) controls [MCP servers](../bring-in/mcp-servers.mdx#who-can-do-what):
 the catalogued servers, their sources, tags, categories, collections, probes and the digest

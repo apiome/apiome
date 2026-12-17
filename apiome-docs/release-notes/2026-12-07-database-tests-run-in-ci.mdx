@@ -22,7 +22,7 @@ database at all.
 - `apiome-db clean` failed with "out of shared memory" on a server with default settings. It
   dropped the whole schema in one transaction, which needs more locks than a default lock table
   holds. It now drops the history table, then the tables in batches, then the schema.
-- Migration V493 indexes five foreign keys added in RC10 without an index: on agreement comments,
-  signed agreement documents, the contract run queue (two) and verification schedules. Deleting the
+- Migration V493 indexes three foreign keys added in RC10 without an index: on the contract run
+  queue (two) and verification schedules. Deleting the
   row they point at no longer scans the whole child table.
 - apiome-db 0.324.0.

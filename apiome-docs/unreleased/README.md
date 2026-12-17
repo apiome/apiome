@@ -40,6 +40,19 @@ points them back. The REST, CLI and MCP surfaces of all five stay released.
 
 Rollout order: Dependency graph, Schema registry, API Sources, Shadow APIs (needs API Sources), Products.
 
+## What is held back now (1.0): Contract Agreements
+
+Contract Agreements are off for the 1.0 release (SCP-8, #8043; see `docs/SCOPE_BOUNDARY.md`). Gate:
+`FEATURE_AGREEMENTS` (server) and the UI hold (#8041, #8042). They come back with the CAG roadmap.
+
+- `unreleased/docs/ship/agreements/`: the 12 guide pages and the section's `_category_.json`.
+- `unreleased/release-notes/`: the 12 posts that announced them (2026-12-03 and 2026-12-04).
+- `unreleased/screens.json` and `unreleased/static/img/screens/`: their 28 screenshots.
+- Sections cut from pages that stayed (Roles, API keys, Access audit, Ship index, Operating Apiome,
+  Background jobs, Contract health) and the REST reference page `reference/rest/agreements.md` are
+  not kept here: `git log -p` shows them, and `apiome-rest/scripts/generate_rest_reference_docs.py`
+  regenerates the REST page once the operations are back in `openapi.yaml`.
+
 ## What was held back earlier
 
 Nothing. No feature is held back, so there are no pages, fragments or screenshots in this folder.

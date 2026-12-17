@@ -871,11 +871,10 @@ UPDATE apiome.job_schedule SET enabled = false WHERE name = 'mcp_catalog_digest'
 UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'retention_jobs';
 ```
 
-The scheduler picks a change up on its next look, within `APIOME_JOB_SCHEDULER_POLL_SECONDS`. Four
+The scheduler picks a change up on its next look, within `APIOME_JOB_SCHEDULER_POLL_SECONDS`. Three
 jobs also stay off while their interval setting is `0`, whatever the row says: API Library refresh
-(`APIOME_CATALOG_REFRESH_TICK`), the usage roll-up (`APIOME_USAGE_SWEEP_INTERVAL_SECONDS`), the
-document lifecycle (`APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS`) and the agreement lifecycle
-(`APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`).
+(`APIOME_CATALOG_REFRESH_TICK`), the usage roll-up (`APIOME_USAGE_SWEEP_INTERVAL_SECONDS`) and the
+document lifecycle (`APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS`).
 
 See what ran:
 

@@ -1,0 +1,20 @@
+---
+slug: contract-agreements-not-in-this-release
+title: "Contract Agreements are not part of Apiome 1.0"
+description: "Agreements are off for this release: their pages and REST operations leave the docs, and come back when the feature is finished."
+authors: [apiome]
+---
+
+Contract Agreements are **not part of Apiome 1.0**. The feature is switched off behind
+`FEATURE_AGREEMENTS` and is not documented in this release.
+
+{/* truncate */}
+
+- **Docs.** The Agreements section of the Ship guide, its screenshots and the earlier release notes
+  that announced it are withdrawn from the site. Pages that mentioned agreements (Roles, API keys,
+  Access audit, Background jobs, Operating Apiome) no longer do.
+- **REST reference.** The agreement and agreement-template operations are gone from the OpenAPI
+  description (version 1.793.0) and from the generated reference.
+- **What stays.** Everything else is unchanged: contracts, the Pact Broker, mocks and exports.
+- **Coming back.** Agreements return, with their pages, when they are finished (the Contract
+  Agreements roadmap). `docs/SCOPE_BOUNDARY.md` records the decision.

@@ -53,6 +53,8 @@ The goals of the project are:
 
 Apiome works on API descriptions. It does not store, move, transform or catalog the data those APIs carry.
 
+**Contract Agreements are not part of this release (1.0).** They are switched off and left out of the docs until they are finished; see [the scope boundary](docs/SCOPE_BOUNDARY.md#contract-agreements-scp-8-8043).
+
 ## The Story
 
 This is the 5th iteration of the project, effectively started in 2001 with Webplasm (see Webplasm
