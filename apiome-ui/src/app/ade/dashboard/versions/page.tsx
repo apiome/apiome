@@ -88,6 +88,7 @@ import { usePresence } from '../../../components/ade/presence/usePresence';
 import { VersionBindingPanel } from '../../../components/ade/bindings';
 import { RepositorySourcesPanel } from '../../../components/ade/versions/RepositorySourcesPanel';
 import { isUuid } from '@lib/comment-discussion';
+import { useLatestRequest } from '../../../hooks/useLatestRequest';
 import { useProjectUnresolvedTotal } from '../../../components/ade/discussion/useProjectUnresolvedTotal';
 import { getStudioWorkspaceRoute } from '@lib/external-links';
 import PageHeader from '../../../components/shell/PageHeader';
@@ -119,7 +120,10 @@ import {
   NewVersionDialog,
   ProjectFactsCard,
   PublishVersionDialog,
+  appendToChangelog,
+  buildVersionEditMetadata,
   defaultCopySource,
+  filterVersionsByLifecycle,
   SUNSET_TIMELINE_ROUTE,
   SpecViewerDialog,
   SunsetScheduleDialog,
@@ -235,10 +239,7 @@ import { isProjectPublishable } from '@/app/utils/catalog-publishable';
 import { suggestBranchNameFromRevision } from '../../../../../lib/version-branch-utils';
 import { projectHeadRevisionId } from '../../../utils/project-head-revision';
 import { projectLatestRevisionId } from '../../../utils/versions-dashboard-sort';
-import {
-  normalizeMergeConflictRows,
-  type MergeConflictResolutionChoice,
-} from '../../../../../lib/version-merge';
+import { normalizeMergeConflictRows } from '../../../../../lib/version-merge';
 import { VersionMergeConflictList } from '../../../components/ade/dashboard/VersionMergeConflictList';
 import { CompatibilityReportPanel } from '../../../components/ade/dashboard/CompatibilityReportPanel';
 import { ExternalCompatEvidencePanel } from '../../../components/ade/dashboard/ExternalCompatEvidencePanel';
@@ -615,6 +616,8 @@ const Versions = () => {
   const [relationshipGraphVersion, setRelationshipGraphVersion] = useState<Version | null>(null);
   const [relationshipGraphClasses, setRelationshipGraphClasses] = useState<Array<{ id: string; name: string; properties?: Array<{ id: string; name: string; data: unknown }> }> | null>(null);
   const [isLoadingRelationshipGraph, setIsLoadingRelationshipGraph] = useState(false);
+  /** Why the graph's classes could not be read; `null` when they were, or are still loading. */
+  const [relationshipGraphError, setRelationshipGraphError] = useState<string | null>(null);
   // Class heatmap (#560) — not git-like, so it is never flag-gated.
   const [showHeatmapDialog, setShowHeatmapDialog] = useState(false);
   const [heatmapVersion, setHeatmapVersion] = useState<Version | null>(null);
@@ -622,6 +625,17 @@ const Versions = () => {
   const [isLoadingHeatmap, setIsLoadingHeatmap] = useState(false);
 
   const [hasClassSchemaMap, setHasClassSchemaMap] = useState<Record<string, boolean>>({});
+  /**
+   * The last read of {@link hasClassSchemaMap} failed, so a revision missing from the map is
+   * unknown, not unfrozen: Freeze schema is refused until the read succeeds (#7859).
+   */
+  const [classSchemaReadFailed, setClassSchemaReadFailed] = useState(false);
+  /* One sequence per loader, so a slow response for one project cannot land over the next
+     project's rows (#7859). */
+  const versionsRequest = useLatestRequest();
+  const branchesRequest = useLatestRequest();
+  const tagsRequest = useLatestRequest();
+  const relationshipGraphRequest = useLatestRequest();
   const [freezingSchemaVersionId, setFreezingSchemaVersionId] = useState<string | null>(null);
 
   const [versionBranches, setVersionBranches] = useState<VersionBranchRow[]>([]);
@@ -741,9 +755,6 @@ const Versions = () => {
     previewSourceBranch?: string;
     previewTargetBranch?: string;
   } | null>(null);
-  const [mergeConflictResolutions, setMergeConflictResolutions] = useState<
-    Record<string, MergeConflictResolutionChoice | null>
-  >({});
   const [mergeCompatLoading, setMergeCompatLoading] = useState(false);
   const [mergeCompat, setMergeCompat] = useState<{
     overall: string;
@@ -1008,15 +1019,20 @@ const Versions = () => {
     setFocusThreadId(thread && isUuid(thread) ? thread : null);
   }, [searchParams]);
 
+  /* The list is read once per project, unfiltered: the lifecycle filter narrows it on the client
+     (`lifecycleVersions`), so it cannot change which revision is the head (#7859). The previous
+     project's rows are dropped at once — until the new ones land there is nothing for a row
+     action to act on. */
   useEffect(() => {
+    setVersions([]);
     if (selectedProjectId) {
       setVersionsLoaded(false);
       loadVersions();
     } else {
-      setVersions([]);
+      versionsRequest.invalidate();
       setVersionsLoaded(true);
     }
-  }, [selectedProjectId, lifecycleFilter]);
+  }, [selectedProjectId, versionsRequest]);
 
   /**
    * The compatibility banner's data (HIVE-6.2): re-read when the project changes and when the
@@ -1089,6 +1105,7 @@ const Versions = () => {
     // With git-like features off, `src/middleware.ts` answers every branch route with 404, so
     // asking only drew a red "Couldn't load this project's branches — Not found" banner in
     // every New version dialog (#7060). A build without branches has none to list.
+    const isCurrent = branchesRequest.begin();
     if (isApiRouteDisabled(branchesPath, 'GET')) {
       setVersionBranches([]);
       setBranchListError(null);
@@ -1100,32 +1117,40 @@ const Versions = () => {
     setVersionBranches([]);
     try {
       const r = await fetch(branchesPath);
+      if (!isCurrent()) return;
       if (r.status === 401 || r.status === 403) {
         setBranchPermissionDenied(true);
         setBranchListError('You do not have permission to view branch metadata for this project.');
         return;
       }
       const d = await r.json();
+      if (!isCurrent()) return;
       if (d.success && Array.isArray(d.branches)) {
         setVersionBranches(d.branches);
       } else {
         setBranchListError(typeof d.error === 'string' ? d.error : 'Could not load branches');
       }
     } catch {
-      setBranchListError('Could not load branches');
+      if (isCurrent()) setBranchListError('Could not load branches');
     } finally {
-      setBranchListLoading(false);
+      // A superseded read leaves the flag to the read that replaced it.
+      if (isCurrent()) setBranchListLoading(false);
     }
   };
 
   useEffect(() => {
     if (selectedProjectId) loadBranches();
-    else setVersionBranches([]);
-  }, [selectedProjectId]);
+    else {
+      branchesRequest.invalidate();
+      setVersionBranches([]);
+      setBranchListLoading(false);
+    }
+  }, [selectedProjectId, branchesRequest]);
 
   const loadVersionTags = async () => {
     if (!selectedProjectId) return;
     const tagsPath = `/api/projects/${selectedProjectId}/version-tags`;
+    const isCurrent = tagsRequest.begin();
     // Switched off with git-like features (the middleware answers 404): no tags to list, and
     // no failed request on every Versions load (#7060).
     if (isApiRouteDisabled(tagsPath, 'GET')) {
@@ -1135,33 +1160,55 @@ const Versions = () => {
     try {
       const r = await fetch(tagsPath);
       const d = await r.json();
+      if (!isCurrent()) return;
       if (d.success && Array.isArray(d.tags)) setVersionTags(d.tags);
       else setVersionTags([]);
     } catch {
-      setVersionTags([]);
+      if (isCurrent()) setVersionTags([]);
     }
   };
 
   /* The tag and lifecycle filters are URL state now (HIVE-11.4): a project switch clears them
-     in `handleSelectedProjectChange`, so a shared link's filters survive the first load. */
+     in `handleSelectedProjectChange`, so a shared link's filters survive the first load. The
+     previous project's tags go with it, whichever project comes next (#7859). */
   useEffect(() => {
-    if (!selectedProjectId) setVersionTags([]);
-  }, [selectedProjectId]);
+    tagsRequest.invalidate();
+    setVersionTags([]);
+  }, [selectedProjectId, tagsRequest]);
 
+  /* Which revisions have a frozen schema. The ids go in a POST body: a project's few hundred
+     revisions in one query string exceed the header limits (#7859). A failed read keeps what was
+     known and marks the rest unknown — it never turns a frozen revision back into one that
+     "Freeze schema" would be offered on. */
   useEffect(() => {
     if (!currentTenantId || versions.length === 0) {
       setHasClassSchemaMap({});
+      setClassSchemaReadFailed(false);
       return;
     }
+    let cancelled = false;
     const versionIds = versions.map((v) => v.id);
-    const url = `/api/database/versions/has-class-schema?versionIds=${versionIds.join(',')}`;
-    fetch(url)
+    fetch('/api/database/versions/has-class-schema', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ versionIds }),
+    })
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.map) setHasClassSchemaMap(data.map);
-        else setHasClassSchemaMap({});
+        if (cancelled) return;
+        if (data.success && data.map) {
+          setHasClassSchemaMap(data.map);
+          setClassSchemaReadFailed(false);
+        } else {
+          setClassSchemaReadFailed(true);
+        }
       })
-      .catch(() => setHasClassSchemaMap({}));
+      .catch(() => {
+        if (!cancelled) setClassSchemaReadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [currentTenantId, versions]);
 
   /**
@@ -1222,16 +1269,28 @@ const Versions = () => {
     if (selectedProjectId) await loadVersions();
   };
 
+  /**
+   * Read the selected project's revisions — all of them, whatever the lifecycle filter says.
+   *
+   * Only the newest read writes state: a response that arrives after a later read began (the
+   * project was switched, or the list was reloaded) is dropped, so one project's revisions are
+   * never drawn under another's header (#7859).
+   *
+   * @returns `false` when this read failed. `true` when it loaded the list, and also when a later
+   *   read superseded it — that read owns the outcome and reports its own failure.
+   */
   const loadVersions = async (): Promise<boolean> => {
     if (!selectedProjectId) return false;
+    const isCurrent = versionsRequest.begin();
     try {
       const qs = new URLSearchParams({ projectId: selectedProjectId });
-      if (lifecycleFilter) qs.set('lifecycle', lifecycleFilter);
       const response = await fetch(`/api/versions?${qs.toString()}`);
+      if (!isCurrent()) return true;
       if (!response.ok) {
         throw new Error(`Failed to fetch versions: ${response.statusText}`);
       }
       const data = await response.json();
+      if (!isCurrent()) return true;
       if (data.success && data.versions) {
         setVersions(data.versions);
         setVersionsError(null);
@@ -1241,12 +1300,13 @@ const Versions = () => {
         throw new Error(data.error || 'Failed to load versions');
       }
     } catch (error) {
+      if (!isCurrent()) return true;
       console.error('Failed to load versions:', error);
       setVersions([]);
       setVersionsError(error instanceof Error ? error.message : 'Failed to load versions');
       return false;
     } finally {
-      setVersionsLoaded(true);
+      if (isCurrent()) setVersionsLoaded(true);
     }
   };
 
@@ -1561,30 +1621,21 @@ const Versions = () => {
 
   const performVersionUpdateSave = async (): Promise<boolean> => {
     if (!selectedVersion) return false;
-    const prevMeta = { ...(selectedVersion.metadata ?? {}) };
-    const metadata: Record<string, unknown> = { ...prevMeta };
-    metadata.lifecycle = editLifecycle;
-    if (editDeprecationMessage.trim()) {
-      metadata.deprecationMessage = editDeprecationMessage.trim();
-    } else {
-      delete metadata.deprecationMessage;
-    }
+    let sunsetAtIso: string | null = null;
     if (editSunsetLocal.trim()) {
-      const iso = localDatetimeLocalToUtcIso(editSunsetLocal.trim());
-      if (!iso) {
+      sunsetAtIso = localDatetimeLocalToUtcIso(editSunsetLocal.trim());
+      if (!sunsetAtIso) {
         setErrorMessage('Invalid sunset date/time');
         return false;
       }
-      metadata.sunsetAt = iso;
-    } else {
-      metadata.sunsetAt = null;
-      metadata.sunsetDate = null;
     }
-    if (editSuccessorRevisionId.trim()) {
-      metadata.successorRevisionId = editSuccessorRevisionId.trim();
-    } else {
-      metadata.successorRevisionId = null;
-    }
+    // Clears reach the older spellings of each key too, so a legacy row can be cleared (#7859).
+    const metadata = buildVersionEditMetadata(selectedVersion.metadata, {
+      lifecycle: editLifecycle,
+      deprecationMessage: editDeprecationMessage,
+      sunsetAtIso,
+      successorRevisionId: editSuccessorRevisionId,
+    });
 
     const body: Record<string, unknown> = {
       projectId: selectedProjectId,
@@ -1932,6 +1983,10 @@ const Versions = () => {
       toast.info('Schema is already frozen for this version.');
       return;
     }
+    if (classSchemaReadFailed && !(version.id in hasClassSchemaMap)) {
+      toast.error('Could not check whether this schema is already frozen. Reload the page and try again.');
+      return;
+    }
     const confirmed = await confirmDialog(freezeSchemaConfirm(version));
     if (!confirmed) return;
     setFreezingSchemaVersionId(version.id);
@@ -1992,11 +2047,18 @@ const Versions = () => {
     finally { setIsLoadingSpec(false); }
   };
 
+  /**
+   * Open the relationship graph for a revision: its classes, then every class's properties in
+   * one batch query. A failed read is an error with a retry, not "no classes yet" (#7859), and
+   * a read for a revision the reader has since left is dropped.
+   */
   const handleShowRelationshipGraph = async (version: Version) => {
+    const isCurrent = relationshipGraphRequest.begin();
     setRelationshipGraphVersion(version);
     setShowRelationshipGraphDialog(true);
     setIsLoadingRelationshipGraph(true);
     setRelationshipGraphClasses(null);
+    setRelationshipGraphError(null);
     try {
       const classesResult = await getClassesForVersion(version.id);
       const classesData = JSON.parse(classesResult) as Array<{ id: string; name: string }>;
@@ -2004,11 +2066,15 @@ const Versions = () => {
       const byClass = JSON.parse(
         await getPropertiesForClassesBatch(classesData.map((cls) => cls.id))
       ) as Record<string, Array<{ id: string; name: string; data: unknown }>>;
+      if (!isCurrent()) return;
       setRelationshipGraphClasses(classesData.map((cls) => ({ ...cls, properties: byClass[cls.id] ?? [] })));
-    } catch {
-      setRelationshipGraphClasses([]);
+    } catch (error) {
+      if (!isCurrent()) return;
+      setRelationshipGraphError(
+        error instanceof Error && error.message ? error.message : 'The classes could not be read.'
+      );
     } finally {
-      setIsLoadingRelationshipGraph(false);
+      if (isCurrent()) setIsLoadingRelationshipGraph(false);
     }
   };
 
@@ -2329,44 +2395,6 @@ const Versions = () => {
     mergePreviewData?.classification && !mergePreviewData.classification.canAutoMerge
   );
 
-  const mergeApplyBlockedByUnresolvedChoices = useMemo(() => {
-    if (!mergeHasEngineConflicts || mergeConflictRows.length === 0) return false;
-    return mergeConflictRows.some((r) => {
-      const c = mergeConflictResolutions[r.path];
-      return c !== 'mine' && c !== 'theirs' && c !== 'manual';
-    });
-  }, [mergeHasEngineConflicts, mergeConflictRows, mergeConflictResolutions]);
-
-  const mergeApplyBlockedByEngineWithoutRows = Boolean(
-    mergeHasEngineConflicts && mergeConflictRows.length === 0
-  );
-
-  const mergeUnresolvedChoiceCount = useMemo(() => {
-    if (!mergeHasEngineConflicts || mergeConflictRows.length === 0) return 0;
-    return mergeConflictRows.filter((r) => {
-      const c = mergeConflictResolutions[r.path];
-      return c !== 'mine' && c !== 'theirs' && c !== 'manual';
-    }).length;
-  }, [mergeHasEngineConflicts, mergeConflictRows, mergeConflictResolutions]);
-
-  const handleMergeConflictResolve = useCallback((path: string, choice: MergeConflictResolutionChoice) => {
-    setMergeConflictResolutions((prev) => ({ ...prev, [path]: choice }));
-  }, []);
-
-  const handleMergeConflictBulkResolve = useCallback(
-    (paths: string[], choice: MergeConflictResolutionChoice) => {
-      if (paths.length === 0) return;
-      setMergeConflictResolutions((prev) => {
-        const next = { ...prev };
-        for (const p of paths) {
-          next[p] = choice;
-        }
-        return next;
-      });
-    },
-    []
-  );
-
   const filteredClassDiffRows = useMemo(() => {
     if (!classDiffRows) return [];
     let rows = classDiffRows;
@@ -2458,9 +2486,21 @@ const Versions = () => {
     });
   }, [schemaDiffSummary, compareVersion1Id, compareVersion2Id, versions]);
 
-  const appendBreakingDocToCompareTargetChangelog = () => {
+  /**
+   * Open Edit version on the compare-to revision with a generated document appended to its
+   * changelog, for the reader to review and save.
+   *
+   * The whole edit form is filled from that revision first. Setting only the fields the append
+   * touches left the others holding the revision edited before: the save then wiped this
+   * revision's sunset schedule, wrote another revision's onto it, or — after an admin had
+   * opened a published revision — sent the metadata alone and dropped the changelog (#7859).
+   *
+   * @param markdown The generated Markdown to append.
+   * @param copyInstead What to copy when the revision is archived: `doc` or `guide`.
+   */
+  const appendToCompareTargetChangelog = (markdown: string, copyInstead: 'doc' | 'guide') => {
     const vTo = versions.find((v) => v.id === compareVersion2Id);
-    if (!vTo || !breakingChangesMarkdown.trim()) {
+    if (!vTo || !markdown.trim()) {
       toast.warning('Nothing to append');
       return;
     }
@@ -2468,57 +2508,24 @@ const Versions = () => {
       toast.warning('Cannot edit changelog on a published revision.');
       return;
     }
-    const lc = vTo.lifecycle ?? 'stable';
-    if (lc === 'archived') {
-      toast.warning('Archived revisions cannot update changelog here. Copy the generated doc instead.');
+    if ((vTo.lifecycle ?? 'stable') === 'archived') {
+      toast.warning(`Archived revisions cannot update changelog here. Copy the generated ${copyInstead} instead.`);
       return;
     }
-    const md = breakingChangesMarkdown.trim();
-    const existing = vTo.changelog?.trim() ?? '';
-    const sep = existing ? '\n\n---\n\n' : '';
-    const merged = `${existing}${sep}${md}`;
-    setSelectedVersion(vTo);
-    setVersionId(vTo.version_id);
-    setDescription(vTo.shortMessage || '');
-    setChangeLog(merged);
-    setEnabled(vTo.enabled);
-    setEditLifecycle(lc);
+    populateVersionEditForm(vTo);
+    setChangeLog(appendToChangelog(vTo.changelog, markdown));
     setErrorMessage('');
+    setShowSunsetScheduleDialog(false);
     setShowCompareDialog(false);
     setShowEditDialog(true);
     toast.success('Review changelog in Edit Version, then save.');
   };
 
-  const appendMigrationGuideToCompareTargetChangelog = () => {
-    const vTo = versions.find((v) => v.id === compareVersion2Id);
-    if (!vTo || !migrationGuideMarkdown.trim()) {
-      toast.warning('Nothing to append');
-      return;
-    }
-    if (vTo.published) {
-      toast.warning('Cannot edit changelog on a published revision.');
-      return;
-    }
-    const lc = vTo.lifecycle ?? 'stable';
-    if (lc === 'archived') {
-      toast.warning('Archived revisions cannot update changelog here. Copy the generated guide instead.');
-      return;
-    }
-    const md = migrationGuideMarkdown.trim();
-    const existing = vTo.changelog?.trim() ?? '';
-    const sep = existing ? '\n\n---\n\n' : '';
-    const merged = `${existing}${sep}${md}`;
-    setSelectedVersion(vTo);
-    setVersionId(vTo.version_id);
-    setDescription(vTo.shortMessage || '');
-    setChangeLog(merged);
-    setEnabled(vTo.enabled);
-    setEditLifecycle(lc);
-    setErrorMessage('');
-    setShowCompareDialog(false);
-    setShowEditDialog(true);
-    toast.success('Review changelog in Edit Version, then save.');
-  };
+  const appendBreakingDocToCompareTargetChangelog = () =>
+    appendToCompareTargetChangelog(breakingChangesMarkdown, 'doc');
+
+  const appendMigrationGuideToCompareTargetChangelog = () =>
+    appendToCompareTargetChangelog(migrationGuideMarkdown, 'guide');
 
   const downloadMigrationGuideMarkdownFile = () => {
     const vBase = versions.find((v) => v.id === compareVersion1Id);
@@ -2557,12 +2564,18 @@ const Versions = () => {
     };
   }, [expandedClassDiffId, filteredClassDiffRows, classListVirtual]);
 
+  /** The revisions the lifecycle filter keeps; `versions` stays the whole project (#7859). */
+  const lifecycleVersions = useMemo(
+    () => filterVersionsByLifecycle(versions, lifecycleFilter) as Version[],
+    [versions, lifecycleFilter]
+  );
+
   const tagFilteredVersions = useMemo(() => {
-    if (!historyTagFilter) return versions;
+    if (!historyTagFilter) return lifecycleVersions;
     const t = versionTags.find((x) => x.id === historyTagFilter);
-    if (!t) return versions;
-    return versions.filter((v) => v.id === t.version_id);
-  }, [versions, versionTags, historyTagFilter]);
+    if (!t) return lifecycleVersions;
+    return lifecycleVersions.filter((v) => v.id === t.version_id);
+  }, [lifecycleVersions, versionTags, historyTagFilter]);
 
   const historyAuthorOptions = useMemo(() => {
     const byId = new Map<string, string>();
@@ -3047,7 +3060,6 @@ const Versions = () => {
     }
     setMergePreviewLoading(true);
     setMergePreviewData(null);
-    setMergeConflictResolutions({});
     setMergeCompat(null);
     try {
       const r = await fetch(`/api/projects/${selectedProjectId}/version-branches/merge-preview`, {
@@ -3070,7 +3082,7 @@ const Versions = () => {
           previewTargetBranch: mergeTargetBranch.trim(),
         });
         if (!d.classification?.canAutoMerge) {
-          toast.info('Merge preview: conflicts detected — apply is blocked until resolved.');
+          toast.info('Merge preview: conflicts detected — this merge cannot be applied here.');
         }
         const targetTip = typeof d.targetTipVersionId === 'string' ? d.targetTipVersionId : '';
         const sourceTip = typeof d.sourceTipVersionId === 'string' ? d.sourceTipVersionId : '';
@@ -3132,7 +3144,7 @@ const Versions = () => {
       return;
     }
     if (mergeHasEngineConflicts) {
-      toast.warning('Merge preview reported conflicts — the server does not yet accept resolution choices. Resolve conflicts server-side before applying.');
+      toast.warning('Merge preview reported conflicts. Change one branch so the paths no longer conflict, then preview again.');
       return;
     }
     const target = versionBranches.find((b) => b.name === mergeTargetBranch.trim());
@@ -3168,7 +3180,6 @@ const Versions = () => {
         toast.success(`Merged into ${mergeTargetBranch.trim()} — new version ${d.version?.version_id ?? ''}`);
         setShowMergeDialog(false);
         setMergePreviewData(null);
-        setMergeConflictResolutions({});
         clearPushConflict();
         await loadVersions();
         await loadBranches();
@@ -3530,7 +3541,7 @@ const Versions = () => {
   const lastPublished = lastPublishedVersion(versions);
   const projectPublishable = isProjectPublishable(selectedProject);
   // A failed read is not "No versions yet": the table draws its error state instead (RC6-H3).
-  const noVersionsYet = versionsLoaded && !versionsError && versions.length === 0 && !lifecycleFilter;
+  const noVersionsYet = versionsLoaded && !versionsError && versions.length === 0;
 
   const headerBadges = (
     <span className="ver-header__badges">
@@ -4003,16 +4014,16 @@ const Versions = () => {
     </DataTableFoot>
   );
 
-  /* The four ways the table can have nothing to draw, each with the way out — lifecycle filter
-     (server-side), tag filter, timeline filters, and the quick chip. Same copy as before. */
+  /* The four ways the table can have nothing to draw, each with the way out — lifecycle filter,
+     tag filter, timeline filters, and the quick chip. Same copy as before. */
   const tableEmpty =
-    versions.length === 0 && lifecycleFilter ? (
+    lifecycleVersions.length === 0 && lifecycleFilter ? (
       <EmptyState
         variant="compact"
         surface={false}
         tone="neutral"
         title="No revisions match this lifecycle filter"
-        description="Choose a different lifecycle or select All lifecycles to load every revision again."
+        description="Choose a different lifecycle or select All lifecycles to see every revision again."
         data-testid="versions-empty-lifecycle"
         action={
           <Button variant="outline" size="sm" onClick={() => setLifecycleFilter('')}>
@@ -4020,7 +4031,7 @@ const Versions = () => {
           </Button>
         }
       />
-    ) : versions.length > 0 && tagFilteredVersions.length === 0 ? (
+    ) : lifecycleVersions.length > 0 && tagFilteredVersions.length === 0 ? (
       <EmptyState
         variant="compact"
         surface={false}
@@ -5746,7 +5757,7 @@ const Versions = () => {
             icon={<GitMerge aria-hidden />}
             tone="violet"
             title="Merge branches"
-            description="Preview uses a three-way merge of OpenAPI components against the merge-base (LCA) revision. Run Preview merge before Apply — when conflicts exist, choose a resolution for every path before applying."
+            description="Preview uses a three-way merge of OpenAPI components against the merge-base (LCA) revision. Run Preview merge before Apply. A merge with conflicting paths cannot be applied here."
           />
           <div className="vdlg-form">
             <div className="vdlg-field">
@@ -5777,7 +5788,7 @@ const Versions = () => {
               <Alert variant={mergePreviewData.classification.canAutoMerge ? 'ok' : 'danger'}>
                 {mergePreviewData.classification.canAutoMerge
                   ? 'No overlapping modified or removed paths — apply is allowed if the target tip has not moved.'
-                  : `Conflicts: ${mergePreviewData.classification.conflictPaths.length} path(s). Apply stays disabled until every conflict row has a resolution (mine / theirs / manual).`}
+                  : `Conflicts: ${mergePreviewData.classification.conflictPaths.length} path(s). This merge cannot be applied here: change one branch so the paths no longer conflict, then preview again.`}
               </Alert>
             )}
             {mergePreviewData?.classification &&
@@ -5787,9 +5798,8 @@ const Versions = () => {
                   conflicts={mergeConflictRows}
                   targetBranchName={mergeTargetBranch.trim()}
                   sourceBranchName={mergeSourceBranch.trim()}
-                  resolutions={mergeConflictResolutions}
-                  onResolve={handleMergeConflictResolve}
-                  onBulkResolve={handleMergeConflictBulkResolve}
+                  /* apiome-rest's merge takes no resolutions yet, so none are asked for (#7859). */
+                  readOnly
                 />
               )}
             {mergePreviewData?.mergeBaseVersionId != null && mergePreviewData?.classification && (
@@ -5890,7 +5900,7 @@ const Versions = () => {
             </Button>
             <Button
               onClick={runMergeApply}
-              title={mergeApplyLoading || mergePreviewLoading || mergeCompatLoading ? 'Wait for the preview to finish' : !mergeSourceBranch || !mergeTargetBranch ? 'Choose a source and a target branch first' : !mergePreviewMatchesBranches ? 'Preview this merge first' : mergeHasEngineConflicts ? 'Resolve the merge conflicts first' : mergeCompat?.mergeBlockedByCompatGate === true ? 'The compatibility gate blocks this merge; an admin can override it with a reason' : undefined}
+              title={mergeApplyLoading || mergePreviewLoading || mergeCompatLoading ? 'Wait for the preview to finish' : !mergeSourceBranch || !mergeTargetBranch ? 'Choose a source and a target branch first' : !mergePreviewMatchesBranches ? 'Preview this merge first' : mergeHasEngineConflicts ? 'A merge with conflicting paths cannot be applied here' : mergeCompat?.mergeBlockedByCompatGate === true ? 'The compatibility gate blocks this merge; an admin can override it with a reason' : undefined}
               disabled={
                 mergeApplyLoading ||
                 mergePreviewLoading ||
@@ -6120,6 +6130,8 @@ const Versions = () => {
         projectName={projects.find(p => p.id === relationshipGraphVersion?.project_id)?.name ?? ''}
         classesWithProperties={relationshipGraphClasses}
         isLoading={isLoadingRelationshipGraph}
+        error={relationshipGraphError}
+        onRetry={relationshipGraphVersion ? () => void handleShowRelationshipGraph(relationshipGraphVersion) : undefined}
       />
 
       {/* Class heatmap (#560). */}

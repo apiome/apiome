@@ -496,7 +496,7 @@ export function versionsSortLabel(sort: DataTableSortState): string {
  *
  * @param count How many revisions matched.
  * @param sort The sort in force.
- * @param lifecycleFilter The server-side lifecycle filter, `''` for all.
+ * @param lifecycleFilter The lifecycle filter, `''` for all.
  * @param page The 1-based page shown (ignored for a one-page table).
  * @param pageSize Revisions per page.
  * @returns The sentence.
@@ -680,6 +680,94 @@ export function revisionDeprecationMeta(version: Pick<Version, 'metadata'>): {
     successorRevisionId: pick('successorRevisionId', 'successor_revision_id'),
     message: pick('deprecationMessage', 'message'),
   };
+}
+
+/** The deprecation fields of the Edit version and Schedule sunset forms, as they are saved. */
+export interface VersionEditMetadataInput {
+  /** The lifecycle picked in the form. */
+  lifecycle: string;
+  /** The deprecation message; blank removes it. */
+  deprecationMessage: string;
+  /** The sunset instant as a UTC ISO string; `null` or blank removes it. */
+  sunsetAtIso: string | null;
+  /** The successor revision's id; blank removes it. */
+  successorRevisionId: string;
+}
+
+/**
+ * The `metadata` an edit of a revision sends, built from what is stored and what the form holds.
+ *
+ * apiome-rest merges the patch into the stored metadata: a key sent as `null` is removed, and a
+ * key left out is kept. Each deprecation field has older spellings (`sunsetDate`, `sunset_date`,
+ * `successor_revision_id`, `message`), so:
+ *
+ *   - **clearing a field sends `null` under every spelling.** Clearing only the current spelling
+ *     left the older one stored, and the field came back on the next read (#7859);
+ *   - **setting a field sends the current spelling only.** The older ones are left out of the
+ *     patch: sent as `null` beside the new value they would clear the whole group, sent with
+ *     their stored value they could be read in place of it.
+ *
+ * Every other stored key is passed through unchanged.
+ *
+ * @param stored The revision's stored metadata.
+ * @param input The form's values.
+ * @returns The metadata patch for `PUT /api/versions/{id}`.
+ */
+export function buildVersionEditMetadata(
+  stored: Record<string, unknown> | null | undefined,
+  input: VersionEditMetadataInput,
+): Record<string, unknown> {
+  const metadata: Record<string, unknown> = { ...(stored ?? {}) };
+  /** Write one field: `value` under `current` and no older spelling, or `null` under all. */
+  const write = (value: string | null, current: string, ...older: string[]) => {
+    const trimmed = value?.trim() ?? '';
+    if (trimmed) {
+      metadata[current] = trimmed;
+      for (const key of older) delete metadata[key];
+    } else {
+      for (const key of [current, ...older]) metadata[key] = null;
+    }
+  };
+  metadata.lifecycle = input.lifecycle;
+  write(input.deprecationMessage, 'deprecationMessage', 'message');
+  write(input.sunsetAtIso, 'sunsetAt', 'sunsetDate', 'sunset_date');
+  write(input.successorRevisionId, 'successorRevisionId', 'successor_revision_id');
+  return metadata;
+}
+
+/**
+ * A changelog with a generated document appended under a rule.
+ *
+ * @param existing The revision's changelog, if it has one.
+ * @param addition The Markdown to append.
+ * @returns The merged changelog: the addition alone when there was none before.
+ */
+export function appendToChangelog(existing: string | null | undefined, addition: string): string {
+  const before = existing?.trim() ?? '';
+  const after = addition.trim();
+  if (!before) return after;
+  if (!after) return before;
+  return `${before}\n\n---\n\n${after}`;
+}
+
+/**
+ * The revisions the lifecycle filter keeps.
+ *
+ * The filter narrows what the table and the timeline draw; it is applied here, to the whole
+ * loaded list, so the head, the tab counts, the Compare pickers and the New version default
+ * still read every revision (#7859).
+ *
+ * @param versions Every loaded revision of the project.
+ * @param lifecycleFilter The lifecycle picked in the toolbar; `''` for all.
+ * @returns The same array when no filter is set, else the revisions in that lifecycle.
+ */
+export function filterVersionsByLifecycle<T extends Pick<Version, 'lifecycle'>>(
+  versions: readonly T[],
+  lifecycleFilter: string,
+): readonly T[] {
+  const wanted = lifecycleFilter.trim().toLowerCase();
+  if (!wanted) return versions;
+  return versions.filter((version) => versionLifecycle(version) === wanted);
 }
 
 /**

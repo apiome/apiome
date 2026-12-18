@@ -24,6 +24,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { OPEN_ACTIONS, useOpenAction } from '@/app/components/shell/openActions';
 import { useShortcuts } from '@/app/hooks/useShortcuts';
+import { useLatestRequest } from '@/app/hooks/useLatestRequest';
 import { useOpenReviews } from '@/app/hooks/useOpenReviews';
 import { lookupReview } from '@lib/review-status';
 import { Button } from '@/app/components/ui/Button';
@@ -179,7 +180,12 @@ export default function ProjectsClient() {
    */
   const [historyEpoch, setHistoryEpoch] = React.useState(0);
 
+  /* Only the newest read writes the list: a slow response for the previous tenant, team filter
+     or "show deleted" setting must not land over the current one (#7859). */
+  const projectsRequest = useLatestRequest();
+
   const loadProjects = React.useCallback(async () => {
+    const isCurrent = projectsRequest.begin();
     if (!currentTenantId) {
       setProjects([]);
       setLoading(false);
@@ -191,8 +197,10 @@ export default function ProjectsClient() {
       if (showDeleted) params.set('include_deleted', 'true');
       withTeamParam(params, teamFilter);
       const response = await fetch(`/api/projects${params.toString() ? `?${params.toString()}` : ''}`);
+      if (!isCurrent()) return;
       if (!response.ok) throw new Error(`Failed to load projects: ${response.statusText}`);
       const data = await response.json();
+      if (!isCurrent()) return;
       if (!data.success || !data.projects) throw new Error(data.error || 'Failed to load projects');
       // Catalog items (non-OpenAPI imports, `publishable=false`) never list here (#4587):
       // they live in Dashboard → Catalog until converted to OpenAPI, which mints a project.
@@ -200,12 +208,14 @@ export default function ProjectsClient() {
       setProjects((data.projects as Project[]).filter(isProjectPublishable));
       setLoadError(null);
     } catch (error) {
+      if (!isCurrent()) return;
       setProjects([]);
       setLoadError(error instanceof Error ? error.message : 'Failed to load projects');
     } finally {
-      setLoading(false);
+      // A superseded read leaves the flag to the read that replaced it.
+      if (isCurrent()) setLoading(false);
     }
-  }, [currentTenantId, showDeleted, teamFilter]);
+  }, [currentTenantId, showDeleted, teamFilter, projectsRequest]);
 
   React.useEffect(() => {
     void loadProjects();
