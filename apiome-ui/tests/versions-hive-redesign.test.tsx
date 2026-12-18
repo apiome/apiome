@@ -455,7 +455,7 @@ function installFetch(extra: Route[] = []) {
     { test: /^\/api\/versions\?projectId=/, reply: () => ({ success: true, versions: VERSIONS }) },
     { test: /\/version-branches$/, reply: () => ({ success: true, branches: [] }) },
     { test: /\/version-tags$/, reply: () => ({ success: true, tags: [] }) },
-    { test: /\/has-class-schema/, reply: () => ({ success: true, map: {} }) },
+    { method: 'POST', test: /\/has-class-schema$/, reply: () => ({ success: true, map: {} }) },
     { test: /\/changelogs$/, reply: () => ({ success: true, changelogs: CHANGELOGS }) },
     {
       test: new RegExp(`^/api/projects/${PROJECT_ID}$`),
@@ -1246,17 +1246,46 @@ describe('the table', () => {
     expect(mockSearch.toString()).toBe(`projectId=${PROJECT_ID}`);
   });
 
-  it('re-reads the list with the lifecycle filter and offers to clear it when nothing matches', async () => {
+  it('narrows by lifecycle on the client: no re-read, and the head stays the head (RCU-55, #7859)', async () => {
+    await renderVersions();
+    const reads = () => calls.filter((c) => c.url.startsWith('/api/versions?projectId=')).length;
+    const before = reads();
+    fireEvent.keyDown(screen.getByTestId('versions-lifecycle-filter'), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Deprecated' }));
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    expect(dataRows()[0]).toHaveAttribute('data-row-id', V220_ID);
+    expect(screen.getByTestId('versions-table-foot')).toHaveTextContent('1 revision · sorted by version ↓ · lifecycle filter: deprecated');
+    // The filter is not sent to the server, and the list is not read again.
+    expect(reads()).toBe(before);
+    expect(calls.some((c) => c.url.includes('lifecycle='))).toBe(false);
+    // Head is still the newest revision of the project, not the newest deprecated one.
+    expect(screen.getByTestId('versions-table-foot-head')).toHaveTextContent('Head v2.4.0');
+    // New version still copies from the head.
+    fireEvent.click(screen.getByTestId('versions-new-button'));
+    const dialog = await screen.findByTestId('new-version-dialog');
+    fireEvent.change(within(dialog).getByTestId('new-version-message'), { target: { value: 'Next' } });
+    fireEvent.click(within(dialog).getByTestId('new-version-submit'));
+    await waitFor(() => {
+      const post = calls.find((c) => c.method === 'POST' && c.url === '/api/versions');
+      expect(post?.body).toMatchObject({ source_version_id: HEAD_ID, baseRevisionId: HEAD_ID });
+    });
+  });
+
+  it('offers to clear the lifecycle filter when nothing matches it', async () => {
     installFetch([
-      { test: /^\/api\/versions\?projectId=.*&lifecycle=beta$/, reply: () => ({ success: true, versions: [] }) },
+      {
+        test: /^\/api\/versions\?projectId=/,
+        reply: () => ({ success: true, versions: VERSIONS.filter((v) => v.id !== BETA_ID) }),
+      },
     ]);
     await renderVersions();
     fireEvent.keyDown(screen.getByTestId('versions-lifecycle-filter'), { key: 'Enter' });
     fireEvent.click(await screen.findByRole('option', { name: 'Beta' }));
     await screen.findByTestId('versions-empty-lifecycle');
-    expect(calls.some((c) => c.url.includes('lifecycle=beta'))).toBe(true);
+    expect(calls.some((c) => c.url.includes('lifecycle='))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Clear lifecycle filter' }));
     await waitFor(() => expect(screen.queryByTestId('versions-empty-lifecycle')).not.toBeInTheDocument());
+    expect(dataRows()).toHaveLength(5);
   });
 });
 
@@ -1685,6 +1714,140 @@ describe('the dialogs', () => {
 // ---------------------------------------------------------------------------------------
 // The empty and gated states
 // ---------------------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------------------
+// RCU-55 (#7859): wrong-revision saves and stale lists
+// ---------------------------------------------------------------------------------------
+
+describe('RCU-55 (#7859): saves reach the right revision, and late responses are dropped', () => {
+  /** A draft that is deprecated with a sunset schedule — the revision "Append" used to wipe. */
+  const SUNSET = {
+    lifecycle: 'deprecated',
+    sunsetAt: '2099-06-30T00:00:00.000Z',
+    successorRevisionId: V231_ID,
+    deprecationMessage: 'Move to 2.5.0 before the sunset.',
+  };
+  const DEPRECATED_DRAFT_VERSIONS = [
+    { ...VERSIONS[0], lifecycle: 'deprecated', metadata: SUNSET },
+    ...VERSIONS.slice(1),
+  ];
+
+  /** Two documents that differ by a removed schema, so the compare has a breaking change to write up. */
+  function specsWithABreakingChange() {
+    const doc = (schemas: Record<string, unknown>) =>
+      JSON.stringify({ openapi: '3.1.0', info: { title: 'Payments API', version: '1' }, paths: {}, components: { schemas } }, null, 2);
+    const refund = { type: 'object', required: ['amount'], properties: { amount: { type: 'number' } } };
+    mockBuildSpec.mockResolvedValueOnce(doc({ Refund: refund, Payout: { type: 'object' } }));
+    mockBuildSpec.mockResolvedValueOnce(doc({ Refund: refund }));
+  }
+
+  it.each([
+    ['Breaking doc', 'Append to compare-to changelog'],
+    ['Migration guide', 'Append to compare-to changelog'],
+  ])('%s → Append → Save keeps the revision\'s own sunset schedule and sends the changelog', async (tab, button) => {
+    installFetch([{ test: /^\/api\/versions\?projectId=/, reply: () => ({ success: true, versions: DEPRECATED_DRAFT_VERSIONS }) }]);
+    specsWithABreakingChange();
+    window.history.replaceState(null, '', `/ade/dashboard/versions?compareOpen=1&compareBase=${V231_ID}&compareHead=${HEAD_ID}`);
+    await renderVersions();
+    fireEvent.click(await screen.findByRole('tab', { name: tab }));
+    const append = await screen.findByRole('button', { name: button });
+    await waitFor(() => expect(append).toBeEnabled());
+    fireEvent.click(append);
+
+    const dialog = await screen.findByTestId('edit-version-dialog');
+    expect(within(dialog).getByTestId('edit-version-note')).toHaveValue('Add refund reasons and payout webhooks');
+    fireEvent.click(within(dialog).getByTestId('edit-version-submit'));
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url === `/api/versions/${HEAD_ID}`)).toBe(true));
+    const put = calls.find((c) => c.method === 'PUT' && c.url === `/api/versions/${HEAD_ID}`);
+    const body = put?.body as { changelog: string; metadata: Record<string, unknown> };
+    // The appended document is saved, under the changelog the revision already had.
+    expect(body.changelog.startsWith('- added: RefundReason enum · - added: payout.settled event\n\n---\n\n')).toBe(true);
+    // And the schedule is this revision's own — before the fix it was sent as null.
+    expect(body.metadata.lifecycle).toBe('deprecated');
+    expect(new Date(String(body.metadata.sunsetAt)).toISOString()).toBe(SUNSET.sunsetAt);
+    expect(body.metadata.successorRevisionId).toBe(V231_ID);
+    expect(body.metadata.deprecationMessage).toBe(SUNSET.deprecationMessage);
+  });
+
+  it('Append after an admin opened a published revision still saves the changelog, not metadata alone', async () => {
+    specsWithABreakingChange();
+    window.history.replaceState(null, '', `/ade/dashboard/versions?compareOpen=1&compareBase=${V231_ID}&compareHead=${HEAD_ID}`);
+    await renderVersions();
+    const breakingTab = await screen.findByRole('tab', { name: 'Breaking doc' });
+    // The Edit dialog of a published revision, opened by an admin, is metadata-only; the state
+    // it leaves behind used to decide what the append's save sent.
+    fireEvent.click(screen.getByTestId(`versions-quick-edit-${V231_ID}`));
+    const published = await screen.findByTestId('edit-version-dialog');
+    expect(within(published).getByTestId('edit-version-published-note')).toBeInTheDocument();
+    fireEvent.keyDown(published, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('edit-version-dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(breakingTab);
+    fireEvent.click(await screen.findByRole('button', { name: 'Append to compare-to changelog' }));
+    const dialog = await screen.findByTestId('edit-version-dialog');
+    expect(within(dialog).queryByTestId('edit-version-published-note')).toBeNull();
+    fireEvent.click(within(dialog).getByTestId('edit-version-submit'));
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === 'PUT' && c.url === `/api/versions/${HEAD_ID}`);
+      expect(put?.body).toMatchObject({ shortMessage: 'Add refund reasons and payout webhooks', enabled: true });
+      expect((put?.body as { changelog: string }).changelog).toContain('\n\n---\n\n');
+    });
+  });
+
+  it('a slow response for the previous project does not land over the next project\'s revisions', async () => {
+    const ORDERS_ID = PROJECTS[1].id;
+    const ORDER_REV_ID = '0d0e0000-0000-4000-8000-00000000000a';
+    const ORDERS_VERSIONS = [
+      { ...BASE, project_id: ORDERS_ID, id: ORDER_REV_ID, version_id: '9.9.0', shortMessage: 'Orders', created_at: '2026-05-01T00:00:00.000Z' },
+    ];
+    installFetch([
+      { test: new RegExp(`^/api/versions\\?projectId=${ORDERS_ID}`), reply: () => ({ success: true, versions: ORDERS_VERSIONS }) },
+    ]);
+    // The first project's read is slow: it answers only when the test lets it.
+    const answer = global.fetch;
+    let releasePayments: () => void = () => {};
+    let held = false;
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (!held && String(input).startsWith(`/api/versions?projectId=${PROJECT_ID}`)) {
+        held = true;
+        return new Promise<Response>((resolve) => {
+          releasePayments = () => resolve(answer(input, init));
+        });
+      }
+      return answer(input, init);
+    }) as unknown as typeof fetch;
+
+    render(<Versions />);
+    const trigger = await screen.findByTestId('versions-project-switch');
+    await waitFor(() => expect(held).toBe(true));
+    fireEvent.click(trigger);
+    const search = await screen.findByRole('searchbox', { name: 'Jump to project' });
+    fireEvent.change(search, { target: { value: 'orders' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(await screen.findByTestId(`versions-cell-${ORDER_REV_ID}`)).toBeInTheDocument();
+
+    await act(async () => {
+      releasePayments();
+      await Promise.resolve();
+    });
+    // Still the second project's rows: the late answer was dropped.
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    expect(dataRows()[0]).toHaveAttribute('data-row-id', ORDER_REV_ID);
+    expect(screen.queryByTestId(`versions-cell-${HEAD_ID}`)).toBeNull();
+  });
+
+  it('asks which revisions are frozen with the ids in a POST body, not in the query string', async () => {
+    await renderVersions();
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/has-class-schema'))).toBe(true));
+    const asked = calls.filter((c) => c.url.includes('/has-class-schema'));
+    for (const call of asked) {
+      expect(call.method).toBe('POST');
+      expect(call.url).toBe('/api/database/versions/has-class-schema');
+    }
+    expect((asked[asked.length - 1].body as { versionIds: string[] }).versionIds).toEqual(VERSIONS.map((v) => v.id));
+  });
+});
 
 describe('the states', () => {
   it('shows the no-versions state with New version and Import', async () => {

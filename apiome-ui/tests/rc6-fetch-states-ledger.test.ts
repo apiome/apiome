@@ -543,7 +543,7 @@ export const ENRICHMENT_READS: readonly EnrichmentRead[] = [
     surface: 'Versions → row menu "freeze schema" state',
     source: 'src/app/ade/dashboard/versions/page.tsx',
     needle: '/has-class-schema',
-    onFailure: 'The freeze action falls back to its default state.',
+    onFailure: 'The known states stay; Freeze schema is refused with a message for a revision whose state is unknown.',
   },
   {
     id: 'D5',

@@ -56,6 +56,12 @@ than the release named:
   three weeks; split by feature area). By 2.0, before the enterprise screens are built on the old one.
 - **Extract `apiome-jobs`** [#7908](https://github.com/apiome/apiome/issues/7908): only after the job
   system has run in production for a release. Not before 1.2.
+- **Split the Versions page** (the second half of [#7859](https://github.com/apiome/apiome/issues/7859),
+  whose bugs are fixed): `apiome-ui/src/app/ade/dashboard/versions/page.tsx` is one component of
+  about 6,100 lines that owns every dialog's state. Move the lists into a `useProjectVersions`
+  hook, the Compare dialog into its own component with a `useVersionCompare` hook, and replace the
+  inline merge, rollback, branch, tag and fork dialogs with the ones in
+  `components/ade/version-dialogs/`. Before the next feature is added to that page.
 - **Go for the concurrency-bound planes, a spike** [#7578](https://github.com/apiome/apiome/issues/7578):
   only if 1.0's event-loop fixes leave a plane that still can't keep up.
 

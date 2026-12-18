@@ -29,6 +29,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { Dialog, DialogContent } from '../../../components/ui/Dialog';
 import { Alert } from '../../../components/ui/Alert';
+import { ErrorState } from '../../../components/ui/ErrorState';
 import { VersionDialogHead } from '../../../components/ade/versions';
 import { buildRelationshipGraphData, type ClassWithProperties } from '@/app/utils/relationship-graph';
 import { applyAutoLayout } from '@/app/utils/canvas-auto-layout';
@@ -45,6 +46,13 @@ interface RelationshipGraphDialogProps {
   /** Classes with properties for the selected version; loaded when user opens the graph */
   classesWithProperties: ClassWithProperties[] | null;
   isLoading?: boolean;
+  /**
+   * Why the classes could not be read. Drawn as an error with {@link onRetry} — not as
+   * "no classes yet", which a failed read used to show (#7859).
+   */
+  error?: string | null;
+  /** Read the classes again. */
+  onRetry?: () => void;
 }
 
 export default function RelationshipGraphDialog({
@@ -54,6 +62,8 @@ export default function RelationshipGraphDialog({
   projectName,
   classesWithProperties,
   isLoading = false,
+  error = null,
+  onRetry,
 }: RelationshipGraphDialogProps) {
   const graphData = useMemo(
     () => (classesWithProperties?.length ? buildRelationshipGraphData(classesWithProperties) : { nodes: [], edges: [] }),
@@ -114,6 +124,14 @@ export default function RelationshipGraphDialog({
         <div className="vdlg-relgraph__frame">
           {isLoading ? (
             <p className="vdlg-relgraph__state">Loading schema…</p>
+          ) : error ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn't load this version's classes"
+              description={error}
+              onRetry={onRetry}
+              data-testid="relationship-graph-error"
+            />
           ) : empty ? (
             <div className="vdlg-relgraph__state">
               <p className="vdlg-relgraph__state-title">

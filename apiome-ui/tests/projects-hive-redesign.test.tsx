@@ -21,7 +21,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
@@ -760,6 +760,35 @@ describe('a pending or failed projects read', () => {
     expect(await screen.findByText('Loading projects…')).toBeInTheDocument();
     release({ ok: false, status: 500, statusText: 'Internal Server Error', json: async () => ({}) } as Response);
     expect(await screen.findByText("Couldn't load this list")).toBeInTheDocument();
+  });
+
+  it('drops a slow read that a later one superseded (RCU-55, #7859)', async () => {
+    await renderProjects();
+    // "Show deleted" on: that read is slow. Off again: the second read answers at once.
+    const answer = global.fetch;
+    let releaseWithDeleted: () => void = () => {};
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('include_deleted=true')
+        ? new Promise<Response>((resolve) => {
+            releaseWithDeleted = () => resolve(answer(input, init));
+          })
+        : answer(input, init)
+    ) as unknown as typeof fetch;
+    const toggle = document.getElementById('projects-show-deleted') as HTMLElement;
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect((global.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes('include_deleted=true'))).toBe(true)
+    );
+    fireEvent.click(toggle);
+    expect(await screen.findByText('Payments API')).toBeInTheDocument();
+
+    await act(async () => {
+      releaseWithDeleted();
+      await Promise.resolve();
+    });
+    // The late answer carried the deleted project; the list asked for is the one without it.
+    await waitFor(() => expect(screen.getByText('Payments API')).toBeInTheDocument());
+    expect(screen.queryByText('Legacy Gateway')).toBeNull();
   });
 });
 
