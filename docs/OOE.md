@@ -48,7 +48,7 @@ Done when no screen, editor or database rule writes the wrong data or refuses a 
 | --- | --- | --- | --- | --- | --- |
 | 10 | ✅ [#7775](https://github.com/apiome/apiome/issues/7775) | S | R14.1 · db | Y | `users create` and `users set-password` write a column that sign-in no longer reads (RDB-6). |
 | 11 | ✅ [#7781](https://github.com/apiome/apiome/issues/7781) | M | R14.2 · db | Y | Write-once triggers reject the database's own foreign-key actions: deleting a user, project or tenant fails, and verification retention can never run (RDB-12). |
-| 12 | ⬜ [#7536](https://github.com/apiome/apiome/issues/7536) | M | R14.3 · rest | Y | `publish_version` commits the publish before class schemas, notifications and the audit row are written (RCH-13). |
+| 12 | ✅ [#7536](https://github.com/apiome/apiome/issues/7536) | M | R14.3 · rest | Y | `publish_version` commits the publish before class schemas, notifications and the audit row are written (RCH-13). |
 | 13 | ✅ [#7859](https://github.com/apiome/apiome/issues/7859) | L | R14.4 · ui | Y | Versions page: "Append to changelog" saves with another revision's form state; late responses show one project's revisions under another (RCU-55). Split before building: fix the bugs, then split the Versions page. |
 | 14 | ⬜ [#7864](https://github.com/apiome/apiome/issues/7864) | M | R14.5 · ui | Y | Switching workspace leaves screens on the previous tenant's rows and permissions; a refused switch is shown as successful (RCU-60). |
 | 15 | ⬜ [#7874](https://github.com/apiome/apiome/issues/7874) | M | R14.6 · ui | Y | Editors that overwrite stored data: the primitive editor rewrites the schema from a lossy form; mock editors save an empty document after a failed… (RCU-70). |
