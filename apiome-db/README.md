@@ -229,7 +229,7 @@ users list     [--all]
 users set-password <email|id> (--password | --password-stdin | --random-password)
 users delete   <email|id> [--hard]
 
-tenants create      --name [--slug] [--description] [--disabled]
+tenants create      --name [--slug] [--description] [--disabled] [--sample-creator <email|id>]
 tenants list        [--all]
 tenants delete      <slug|id> [--hard]
 tenants add-user    <slug|id> <email|id> [--admin]
@@ -426,6 +426,12 @@ apiome-db --yes api-keys revoke sk_265e18808...
   …), matching `apiome-rest`.
 - `api-keys create` writes `created_by_user_id` when the column exists and transparently falls
   back for older databases (same behavior as the REST service).
+- `users create` and `users set-password` write the password to the Better Auth credential row
+  (`apiome.account`, `providerId = 'credential'`) that sign-in reads, as well as to
+  `users.password`. `users create` also gives the user the Free plan (`user_entitlements`), and
+  `users set-password` ends every session the user holds. Each runs in one transaction.
+- `tenants create --sample-creator <user>` makes the user a member and an administrator of the new
+  tenant, then provisions the sample project they own, in one transaction.
 
 ### Type registry (extends `apiome.primitives`)
 

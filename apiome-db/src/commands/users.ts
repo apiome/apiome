@@ -1,10 +1,11 @@
 import type pg from "pg";
 
 import { CliError } from "../errors.js";
-import { isUniqueViolation, resolveUser } from "../db.js";
+import { isUniqueViolation, resolveUser, withTransaction } from "../db.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
 import { hashPassword } from "../secrets.js";
 import { confirmDestructive, isValidEmail, normalizeEmail } from "../util.js";
+import { grantFreeTierEntitlement, revokeUserSessions, upsertCredentialAccount } from "./user-credentials.js";
 
 export type PasswordInput = { plaintext: string; generated: boolean };
 
@@ -16,6 +17,18 @@ export type CreateUserInput = {
   enabled: boolean;
 };
 
+/**
+ * Create a user who can sign in with the given password.
+ *
+ * One transaction writes the `users` row, the Better Auth credential `account` row that sign-in
+ * reads (RDB-6, #7775) and the Free-plan `user_entitlements` row self sign-up gives every user.
+ * The generated password, if any, is printed only after the commit.
+ *
+ * @param client - an open connection.
+ * @param input - the user's name, email, password and flags.
+ * @param mode - output mode.
+ * @throws CliError on an invalid email or an email already in use.
+ */
 export async function createUser(
   client: pg.Client,
   input: CreateUserInput,
@@ -26,25 +39,36 @@ export async function createUser(
   }
   const email = normalizeEmail(input.email);
   const passwordHash = await hashPassword(input.password.plaintext);
+  let row: Record<string, unknown>;
   try {
-    const res = await client.query(
-      `INSERT INTO apiome.users (name, email, password, verified, enabled)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, name, email, verified, enabled, created_at`,
-      [input.name, email, passwordHash, input.verified, input.enabled],
-    );
-    const row = res.rows[0] as Record<string, unknown>;
-    if (input.password.generated) {
-      note("Generated password (store it now — it is not recoverable):");
-      process.stdout.write(`${input.password.plaintext}\n`);
-    }
-    printRecord(mode, row);
+    row = await withTransaction(client, async (tx) => {
+      const res = await tx.query(
+        `INSERT INTO apiome.users (name, email, password, verified, enabled)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, name, email, verified, enabled, created_at`,
+        [input.name, email, passwordHash, input.verified, input.enabled],
+      );
+      const created = res.rows[0] as Record<string, unknown> & { id: string };
+      await upsertCredentialAccount(tx, {
+        userId: created.id,
+        passwordHash,
+        email,
+        verified: input.verified,
+      });
+      await grantFreeTierEntitlement(tx, created.id);
+      return created;
+    });
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new CliError(`A user with email ${input.email} already exists.`);
     }
     throw err;
   }
+  if (input.password.generated) {
+    note("Generated password (store it now — it is not recoverable):");
+    process.stdout.write(`${input.password.plaintext}\n`);
+  }
+  printRecord(mode, row);
 }
 
 export async function listUsers(
@@ -68,6 +92,19 @@ export async function listUsers(
   ]);
 }
 
+/**
+ * Replace a user's password (break-glass reset).
+ *
+ * One transaction writes the new hash to `users.password` and to the Better Auth credential
+ * `account` row sign-in reads (creating the row if the user has none), then ends every session the
+ * user holds, so the old password stops working and nobody stays signed in on it (RDB-6, #7775).
+ *
+ * @param client - an open connection.
+ * @param ref - the user's email or id.
+ * @param password - the new password.
+ * @param mode - output mode.
+ * @throws CliError when the user is not found.
+ */
 export async function setUserPassword(
   client: pg.Client,
   ref: string,
@@ -76,15 +113,27 @@ export async function setUserPassword(
 ): Promise<void> {
   const user = await resolveUser(client, ref);
   const passwordHash = await hashPassword(password.plaintext);
-  await client.query(
-    "UPDATE apiome.users SET password = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
-    [passwordHash, user.id],
-  );
+  const sessionsRevoked = await withTransaction(client, async (tx) => {
+    const res = await tx.query<{ email: string; verified: boolean | null }>(
+      `UPDATE apiome.users SET password = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING email, verified`,
+      [passwordHash, user.id],
+    );
+    const updated = res.rows[0];
+    await upsertCredentialAccount(tx, {
+      userId: user.id,
+      passwordHash,
+      email: updated?.email ?? user.email,
+      verified: Boolean(updated?.verified),
+    });
+    return revokeUserSessions(tx, user.id);
+  });
   if (password.generated) {
     note("Generated password (store it now — it is not recoverable):");
     process.stdout.write(`${password.plaintext}\n`);
   }
-  printRecord(mode, { id: user.id, email: user.email, updated: true });
+  printRecord(mode, { id: user.id, email: user.email, updated: true, sessions_revoked: sessionsRevoked });
 }
 
 export async function deleteUser(
