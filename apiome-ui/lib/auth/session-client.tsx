@@ -16,14 +16,11 @@
  * directly; `signIn`/`signOut` are also re-exported for the few non-hook call sites.
  */
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-} from 'react';
+import React, { useCallback, useContext, useMemo } from 'react';
 import type { AppSession } from './better-auth-session-shape';
 import { setActiveTenant } from './last-active-tenant-actions';
+import { AuthSessionContext, type AuthSessionContextValue, type AuthStatus } from './session-context';
+import { TenantSwitchRefusedError } from './tenant-switch-error';
 import { authClient } from './auth-client';
 import {
   mapBetterAuthSession,
@@ -32,8 +29,8 @@ import {
   updateUserNameBetterAuth,
 } from './better-auth-client-compat';
 
-/** Session status, mirroring NextAuth's `useSession().status`. */
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type { AuthStatus } from './session-context';
+export { useCurrentTenantId } from './session-context';
 
 /** Options accepted by {@link useAuthSession}'s `signIn`. */
 export interface AuthSignInOptions {
@@ -58,14 +55,6 @@ export interface AuthUpdatePayload {
   user?: { name?: string | null } & Record<string, unknown>;
   [key: string]: unknown;
 }
-
-interface AuthSessionContextValue {
-  data: AppSession | null;
-  status: AuthStatus;
-  refetch: () => Promise<void>;
-}
-
-const AuthSessionContext = createContext<AuthSessionContextValue | null>(null);
 
 /**
  * Provider for the session — the replacement for NextAuth's `SessionProvider`.
@@ -127,6 +116,8 @@ export function signOut(callbackUrl: string): Promise<void> {
  *
  * @returns `{ data, status, update, signIn, signOut }` — `data`/`status` mirror NextAuth; `update`
  *   persists a tenant switch (validated) or a name change; `signIn`/`signOut` are the sign-in helpers.
+ *   `update` rejects with a `TenantSwitchRefusedError` (`tenant-switch-error.ts`) when the server
+ *   refuses the tenant switch; the session is then left on the workspace it was already in.
  */
 export function useAuthSession(): {
   data: AppSession | null;
@@ -145,9 +136,14 @@ export function useAuthSession(): {
     async (payload: AuthUpdatePayload): Promise<void> => {
       // Tenant switch: passed top-level by the switcher / onboarding wizard. Persist through the
       // validated server action; the cookie is the source of truth for the derived tenant.
+      // A refusal (`null`: the membership was removed or suspended, or never existed) throws,
+      // so no caller can show a refused switch as a successful one (RCU-60, #7864).
       const tenantId = typeof payload.current_tenant_id === 'string' ? payload.current_tenant_id : undefined;
       if (tenantId) {
-        await setActiveTenant(tenantId);
+        const activated = await setActiveTenant(tenantId);
+        if (!activated) {
+          throw new TenantSwitchRefusedError(tenantId);
+        }
       }
 
       // Name change: profile passes it under `user.name` (the session reads `session.user.name`).
