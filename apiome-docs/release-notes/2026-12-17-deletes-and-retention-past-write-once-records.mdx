@@ -1,0 +1,33 @@
+---
+slug: deletes-and-retention-past-write-once-records
+title: "Users, projects and tenants can be deleted; verification retention runs"
+description: "Write-once records let the database's own clean-up through when what they point at is deleted."
+authors: [apiome]
+---
+
+**Fixed.** Deleting a user, permanently deleting a project, hard-deleting a tenant and the verification
+retention purges no longer fail on write-once records. (#7781)
+
+{/* truncate */}
+
+Audit and evidence records (verification runs and reports, policy versions, style-guide revisions,
+payload analyses, overlays, conversion records, Slate audit ledgers, repository webhook events, and
+others) cannot be changed once written. That rule also refused the clean-up the database does when a
+record they point at is deleted. Now:
+
+- **Deleting a user** keeps every record the user wrote and clears the reference to them. Before, the
+  delete failed once the user had written any of these records.
+- **Permanently deleting a project** that a conversion came from or went to works. The conversion
+  record of a deleted source project keeps its other details; that of a deleted target project goes
+  with it. Before, the delete failed with a server error.
+- **Hard-deleting a tenant** removes its Slate audit ledgers, webhook events and conversion records
+  with it.
+- **Verification retention** (`purge_verification_evidence`, `purge_provider_verification_reports`)
+  runs. A scheduled run whose report is purged keeps its record, without the report. Before, every
+  purge rolled back once a purged run had produced a scheduled report.
+
+Any other change to one of these records, and deleting one while what it belongs to still exists,
+is still refused.
+
+**Upgrading.** Apply `apiome-db` migration `V504`. It changes only trigger functions and triggers: no
+data is rewritten.

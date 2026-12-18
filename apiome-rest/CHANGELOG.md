@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.2] - 2026-12-17
+
+### Fixed
+- **A permanent project delete refused by a write-once guard is a 409, not a 500 (RDB-12, #7781).** OpenAPI 1.794.2
+  (no surface change). `permanently_delete_project` turns SQLSTATE 23001 (`RestrictViolation`) into
+  `ProjectDeleteBlocked`, as it does a foreign-key refusal. With `apiome-db` migration `V504` the guards let the
+  database's own cascades through, so a project that is the source or target of a conversion can be deleted.
+
 ## [1.982.1] - 2026-12-17
 
 ### Added
