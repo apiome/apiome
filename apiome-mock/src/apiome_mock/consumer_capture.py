@@ -33,6 +33,13 @@ transaction as the calls. A report for a consumer version with no session is cou
 tenant (``usage-without-session``); paths beyond the per-operation bound are counted on the
 session (``field-usage-full``).
 
+One call PostgreSQL cannot store never costs the others (RMK-14, #7738): NUL characters, which
+``text`` and ``jsonb`` refuse, are replaced (by U+FFFD) in a call's text at
+:meth:`ConsumerCaptureRecorder.submit` and in its redacted record at write time, and a call insert
+that still fails on a data or constraint error (an API key or capture link deleted between serve
+and flush, say) is bisected under savepoints, so only the offending call is left out — counted on
+its session as ``unstorable`` — and every other call, of every tenant, is stored in the same flush.
+
 Hosted only: the portable runtime has no database and never records.
 """
 
@@ -46,6 +53,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from uuid import UUID
 
+import psycopg
 import structlog
 from app.pact_capture import (
     CAPTURE_HEADER,
@@ -75,6 +83,7 @@ __all__ = [
     "PendingCall",
     "PendingUsage",
     "SessionKey",
+    "UNSTORABLE",
     "UsageAllocation",
     "allocate_usage",
     "SessionState",
@@ -99,8 +108,44 @@ DEFAULT_MAX_PENDING = 10_000
 #: A flush that fails puts its calls back for the next one, this many times, then drops them (logged).
 MAX_FLUSH_ATTEMPTS = 3
 
+#: The refusal counted on a session for a call the database would not store (RMK-14).
+UNSTORABLE = "unstorable"
+
+#: Errors that belong to one row's data, not to the database: a call failing with one of these is
+#: left out of the flush (counted as :data:`UNSTORABLE`) instead of failing it for every call.
+_ROW_ERRORS: tuple[type[Exception], ...] = (psycopg.DataError, psycopg.IntegrityError)
+
 #: ``(version_id, consumer, consumer_version)`` — one capture session.
 SessionKey = tuple[UUID, str, str]
+
+
+#: What a NUL character becomes in a stored call. Replaced, not deleted, so the text on each side
+#: of it is never joined into something redaction did not see (``Bear\x00er …``).
+NUL_REPLACEMENT = "\N{REPLACEMENT CHARACTER}"
+
+
+def _without_nul(value: Any) -> Any:
+    """Return ``value`` with every NUL character replaced by :data:`NUL_REPLACEMENT`, however deep.
+
+    PostgreSQL refuses NUL in ``text`` and (even escaped as ``\\u0000``) in ``jsonb``, so one NUL in
+    a captured path or body would make the whole flush fail.
+
+    Args:
+        value: A string, a mapping, a list or tuple of them, or any other value.
+
+    Returns:
+        The same shape with NUL replaced in strings and mapping keys; other values unchanged.
+        Mappings come back as ``dict``; lists stay lists and tuples stay tuples.
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", NUL_REPLACEMENT) if "\x00" in value else value
+    if isinstance(value, Mapping):
+        return {_without_nul(k): _without_nul(v) for k, v in value.items()}
+    if isinstance(value, tuple):
+        return tuple(_without_nul(item) for item in value)
+    if isinstance(value, list):
+        return [_without_nul(item) for item in value]
+    return value
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -273,6 +318,37 @@ class PendingCall:
         """The session this call belongs to."""
         return (self.version_id, self.tag.consumer, self.tag.version)
 
+    def make_storable(self) -> None:
+        """Replace NUL in every text field, in place, before the call is queued (RMK-14).
+
+        Bodies stay raw bytes (a binary body may hold NUL legitimately); the redacted record built
+        from them is cleaned at write time.
+        """
+        for name in _CALL_TEXT_FIELDS:
+            setattr(self, name, _without_nul(getattr(self, name)))
+        self.query = [(_without_nul(k), _without_nul(v)) for k, v in self.query]
+        self.request_headers = _without_nul(self.request_headers)
+        self.response_headers = _without_nul(self.response_headers)
+
+
+#: :class:`PendingCall` fields of type ``str | None`` that are stored as text.
+_CALL_TEXT_FIELDS = (
+    "project_slug",
+    "version_label",
+    "via",
+    "method",
+    "path",
+    "request_media_type",
+    "response_media_type",
+    "path_template",
+    "operation_key",
+    "origin",
+    "origin_detail",
+    "scenario",
+    "mock_session",
+    "protocol",
+)
+
 
 @dataclass
 class PendingUsage:
@@ -300,6 +376,12 @@ class PendingUsage:
     def session_key(self) -> SessionKey:
         """The session the report is about."""
         return (self.version_id, self.tag.consumer, self.tag.version)
+
+    def make_storable(self) -> None:
+        """Replace NUL in the operation, the paths and the source, in place (RMK-14)."""
+        self.operation = _without_nul(self.operation)
+        self.paths = _without_nul(tuple(self.paths))
+        self.source = _without_nul(self.source)
 
 
 @dataclass
@@ -604,6 +686,49 @@ def _session_from_row(row: Mapping[str, Any]) -> tuple[SessionKey, SessionState]
     )
 
 
+def _call_params(
+    rows: Sequence[tuple[UUID, PendingCall, RedactedCall]],
+    tenant_of: Mapping[UUID, UUID],
+    retention_of: Mapping[UUID, int],
+) -> dict[str, list[Any]]:
+    """The :data:`_INSERT_CALLS` parameters for ``rows``, one array per column.
+
+    The redacted records are cleaned of NUL (:func:`_without_nul`) here, since a JSON body can
+    carry one as ``\\u0000`` that only shows once parsed.
+
+    Args:
+        rows: ``(session id, call, redacted record)`` to insert.
+        tenant_of: Tenant id per version id.
+        retention_of: Retention days per version id.
+
+    Returns:
+        The parameters, keyed by placeholder name.
+    """
+    return {
+        "session_id": [sid for sid, _, _ in rows],
+        "tenant_id": [tenant_of[call.version_id] for _, call, _ in rows],
+        "captured_at": [call.captured_at for _, call, _ in rows],
+        "via": [call.via for _, call, _ in rows],
+        "link_id": [call.link_id for _, call, _ in rows],
+        "api_key_id": [call.api_key_id for _, call, _ in rows],
+        "method": [call.method.upper() for _, call, _ in rows],
+        "path": [call.path for _, call, _ in rows],
+        "path_template": [call.path_template for _, call, _ in rows],
+        "operation_key": [call.operation_key for _, call, _ in rows],
+        "status": [call.status for _, call, _ in rows],
+        "origin": [call.origin for _, call, _ in rows],
+        "origin_detail": [call.origin_detail for _, call, _ in rows],
+        "scenario": [call.scenario for _, call, _ in rows],
+        "mock_session": [call.mock_session for _, call, _ in rows],
+        "request": [json.dumps(_without_nul(record.request)) for _, _, record in rows],
+        "response": [json.dumps(_without_nul(record.response)) for _, _, record in rows],
+        "redactions": [json.dumps(_without_nul(record.redactions)) for _, _, record in rows],
+        "redaction_count": [len(record.redactions) for _, _, record in rows],
+        "retention": [retention_of[call.version_id] for _, call, _ in rows],
+        "protocol": [call.protocol for _, call, _ in rows],
+    }
+
+
 # ---------------------------------------------------------------------------------------------------
 # The recorder
 # ---------------------------------------------------------------------------------------------------
@@ -651,6 +776,7 @@ class ConsumerCaptureRecorder:
         if len(self._pending) + len(self._pending_usage) >= self.max_pending:
             _log.warning("mock_consumer_capture_queue_full", pending=len(self._pending) + len(self._pending_usage))
             return False
+        usage.make_storable()
         self._pending_usage.append(usage)
         self._ensure_running()
         return True
@@ -658,11 +784,13 @@ class ConsumerCaptureRecorder:
     def submit(self, call: PendingCall) -> bool:
         """Queue one call. ``False`` when the queue is full (the caller says ``queue-full``).
 
-        Costs no I/O: the call is appended and the periodic flush started if it is not running.
+        Costs no I/O: the call's text is made storable (NUL replaced), the call appended and the
+        periodic flush started if it is not running.
         """
         if len(self._pending) >= self.max_pending:
             _log.warning("mock_consumer_capture_queue_full", pending=len(self._pending))
             return False
+        call.make_storable()
         self._pending.append(call)
         self._ensure_running()
         return True
@@ -671,7 +799,9 @@ class ConsumerCaptureRecorder:
         """Redact and write every queued call in one transaction.
 
         A failed write puts the calls back (up to :data:`MAX_FLUSH_ATTEMPTS` times each) so a short
-        database outage loses nothing; calls that keep failing are dropped with a warning.
+        database outage loses nothing; calls that keep failing are dropped with a warning. One call
+        the database refuses does not fail the write: it is counted as :data:`UNSTORABLE` and the
+        others are stored (see :meth:`_insert_calls`).
         """
         if self._flush_lock is None:
             self._flush_lock = asyncio.Lock()
@@ -761,7 +891,7 @@ class ConsumerCaptureRecorder:
                         await self._upsert_usage(cur, usage_allocation, retention_of, sessions)
                         _merge_refusals(allocation.session_refusals, usage_allocation.session_refusals)
                         _merge_refusals(allocation.tenant_refusals, usage_allocation.tenant_refusals)
-                    await self._insert_calls(cur, allocation, sessions, tenant_of, retention_of)
+                    await self._insert_calls(conn, cur, allocation, tenant_of, retention_of)
                     await self._update_sessions(cur, allocation, batch, sessions, retention_of)
                     await self._count_tenant_refusals(cur, allocation)
 
@@ -856,42 +986,71 @@ class ConsumerCaptureRecorder:
 
     async def _insert_calls(
         self,
+        conn: Any,
         cur: Any,
         allocation: Allocation,
-        sessions: Mapping[SessionKey, SessionState],
         tenant_of: Mapping[UUID, UUID],
         retention_of: Mapping[UUID, int],
     ) -> None:
-        """Insert the stored calls in one statement."""
+        """Insert the stored calls — one statement when every call is storable (RMK-14).
+
+        The insert runs under a savepoint. When it fails on a row's data or a constraint
+        (:data:`_ROW_ERRORS`), the calls are bisected, each half under its own savepoint, until
+        every unstorable call is found; those are taken out of ``allocation.stored`` and counted on
+        their session as :data:`UNSTORABLE`, and the rest are stored. Any other error (the
+        connection, a timeout) still fails the whole flush, which is retried.
+
+        Args:
+            conn: The connection holding the flush's transaction (savepoints are opened on it).
+            cur: Its cursor.
+            allocation: The flush's allocation; ``stored`` and ``session_refusals`` are updated.
+            tenant_of: Tenant id per version id.
+            retention_of: Retention days per version id.
+        """
         rows = allocation.stored
         if not rows:
             return
-        await cur.execute(
-            _INSERT_CALLS,
-            {
-                "session_id": [sid for sid, _, _ in rows],
-                "tenant_id": [tenant_of[call.version_id] for _, call, _ in rows],
-                "captured_at": [call.captured_at for _, call, _ in rows],
-                "via": [call.via for _, call, _ in rows],
-                "link_id": [call.link_id for _, call, _ in rows],
-                "api_key_id": [call.api_key_id for _, call, _ in rows],
-                "method": [call.method.upper() for _, call, _ in rows],
-                "path": [call.path for _, call, _ in rows],
-                "path_template": [call.path_template for _, call, _ in rows],
-                "operation_key": [call.operation_key for _, call, _ in rows],
-                "status": [call.status for _, call, _ in rows],
-                "origin": [call.origin for _, call, _ in rows],
-                "origin_detail": [call.origin_detail for _, call, _ in rows],
-                "scenario": [call.scenario for _, call, _ in rows],
-                "mock_session": [call.mock_session for _, call, _ in rows],
-                "request": [json.dumps(record.request) for _, _, record in rows],
-                "response": [json.dumps(record.response) for _, _, record in rows],
-                "redactions": [json.dumps(record.redactions) for _, _, record in rows],
-                "redaction_count": [len(record.redactions) for _, _, record in rows],
-                "retention": [retention_of[call.version_id] for _, call, _ in rows],
-                "protocol": [call.protocol for _, call, _ in rows],
-            },
-        )
+        refused = await self._insert_isolating(conn, cur, rows, tenant_of, retention_of)
+        if not refused:
+            return
+        left_out = {id(row) for row in refused}
+        allocation.stored = [row for row in rows if id(row) not in left_out]
+        for sid, _, _ in refused:
+            allocation.session_refusals.setdefault(sid, Counter())[UNSTORABLE] += 1
+        _log.warning("mock_consumer_capture_unstorable", calls=len(refused), stored=len(allocation.stored))
+
+    async def _insert_isolating(
+        self,
+        conn: Any,
+        cur: Any,
+        rows: Sequence[tuple[UUID, PendingCall, RedactedCall]],
+        tenant_of: Mapping[UUID, UUID],
+        retention_of: Mapping[UUID, int],
+    ) -> list[tuple[UUID, PendingCall, RedactedCall]]:
+        """Insert ``rows`` under a savepoint, bisecting on a row error.
+
+        Args:
+            conn: The connection holding the flush's transaction.
+            cur: Its cursor.
+            rows: ``(session id, call, redacted record)`` to insert.
+            tenant_of: Tenant id per version id.
+            retention_of: Retention days per version id.
+
+        Returns:
+            The rows that could not be stored (empty when all were).
+        """
+        try:
+            async with conn.transaction():
+                await cur.execute(_INSERT_CALLS, _call_params(rows, tenant_of, retention_of))
+            return []
+        except _ROW_ERRORS as exc:
+            if len(rows) == 1:
+                _log.info("mock_consumer_capture_call_unstorable", error=type(exc).__name__)
+                return list(rows)
+        middle = len(rows) // 2
+        return await self._insert_isolating(
+            conn, cur, rows[:middle], tenant_of, retention_of
+        ) + await self._insert_isolating(conn, cur, rows[middle:], tenant_of, retention_of)
 
     async def _update_sessions(
         self,

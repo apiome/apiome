@@ -1,0 +1,25 @@
+---
+slug: consumer-capture-one-bad-call
+title: "Mock: one call the database refuses no longer loses everyone's captured calls"
+description: "Consumer capture stores every other call and counts the refused one as unstorable."
+authors: [apiome]
+---
+
+**Fixed.** The hosted mock writes consumer-tagged calls in batches. One call the database could not
+store failed the whole batch: a NUL character in its path or JSON body, or an API key or capture URL
+deleted before the write. Calls from every workspace in that batch were retried, then dropped, while
+callers had already been told `X-Mock-Capture: queued`. One such call every two seconds stopped all
+capture on that mock replica. (#7738)
+
+{/* truncate */}
+
+- **NUL is replaced.** A NUL character in a call's path, headers, query, body or a field-usage report
+  is stored as `�` (U+FFFD) instead of failing the write.
+- **Only the bad call is left out.** When the database still refuses a call, the mock finds it and
+  stores the others in the same write. The refused call is counted on its capture session as
+  `unstorable`.
+- **Outages are still retried.** A lost connection or a timeout still retries the whole batch, as
+  before.
+- apiome-mock 0.26.9.
+
+See [What is stored](/reference/mock-runtime/mock-consumer-capture#what-is-stored).

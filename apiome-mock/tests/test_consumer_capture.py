@@ -24,6 +24,7 @@ from typing import Any, Iterator
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
+import psycopg
 import pytest
 from app.pact_capture import (
     MAX_CALLS_PER_SESSION,
@@ -39,6 +40,7 @@ from apiome_mock.consumer_capture import (
     MAX_FLUSH_ATTEMPTS,
     ConsumerCaptureRecorder,
     PendingCall,
+    PendingUsage,
     SessionState,
     allocate_calls,
     configure_capture_link_cache,
@@ -60,6 +62,21 @@ NOW = datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc)
 # ---------------------------------------------------------------------------------------------
 
 
+def _refuse_like_postgres(params: dict[str, list[Any]], deleted_api_keys: set[UUID]) -> None:
+    """Fail the whole statement as PostgreSQL would for one bad row of an ``unnest`` insert.
+
+    NUL in a ``text`` value (psycopg refuses it) or ``\\u0000`` in a ``jsonb`` document raises
+    :class:`psycopg.DataError`; an ``api_key_id`` that no longer exists raises a foreign-key error.
+    """
+    for column, values in params.items():
+        for value in values:
+            if isinstance(value, str) and ("\x00" in value or "\\u0000" in value):
+                raise psycopg.DataError(f"{column}: PostgreSQL text fields cannot contain NUL (0x00) bytes")
+    for key in params["api_key_id"]:
+        if key in deleted_api_keys:
+            raise psycopg.errors.ForeignKeyViolation("insert violates foreign key constraint on api_key_id")
+
+
 class CaptureWorld(World):
     """:class:`World` plus the capture tables, answered from memory."""
 
@@ -74,6 +91,9 @@ class CaptureWorld(World):
         self.tenant_refusals: list[tuple[Any, ...]] = []
         self.live_sessions: int | None = None
         self.fail_inserts = 0
+        self.insert_attempts = 0
+        #: API keys deleted between serve and flush: a call naming one breaks the foreign key.
+        self.deleted_api_keys: set[UUID] = set()
 
     def respond(self, sql: str, params: Any) -> list[dict[str, Any]]:  # noqa: C901 - one branch per statement
         if "FROM apiome.mock_consumer_capture_link" in sql:
@@ -110,6 +130,8 @@ class CaptureWorld(World):
             if self.fail_inserts:
                 self.fail_inserts -= 1
                 raise RuntimeError("database went away")
+            self.insert_attempts += 1
+            _refuse_like_postgres(params, self.deleted_api_keys)
             names = list(params)
             self.calls.extend(dict(zip(names, row, strict=True)) for row in zip(*params.values(), strict=True))
             return []
@@ -579,6 +601,165 @@ def test_the_session_keeps_its_refusals_by_reason() -> None:
     asyncio.run(scenario())
     assert world.calls == []
     assert world.sessions[call.session_key]["refused"] == {"session-full": 5}
+
+
+# ---------------------------------------------------------------------------------------------
+# One unstorable call never costs the others (RMK-14, #7738)
+# ---------------------------------------------------------------------------------------------
+
+OTHER_TENANT = uuid4()
+
+
+def _two_tenant_world() -> CaptureWorld:
+    world = CaptureWorld()
+    world.versions[OTHER_VERSION] = {"version_id": OTHER_VERSION, "tenant_id": OTHER_TENANT, "retention_days": 7}
+    return world
+
+
+def test_a_call_naming_a_deleted_api_key_is_counted_unstorable_and_every_other_call_is_stored() -> None:
+    world = _two_tenant_world()
+    gone = uuid4()
+    world.deleted_api_keys.add(gone)
+    recorder, pool = _recorder(world)
+    poison = _pending("attacker")
+    poison.api_key_id = gone
+
+    async def scenario() -> None:
+        for _ in range(5):
+            recorder.submit(_pending())
+        recorder.submit(poison)
+        for _ in range(2):
+            recorder.submit(_pending(version_id=OTHER_VERSION))
+        await recorder.flush()
+
+    asyncio.run(scenario())
+    assert len(world.calls) == 7
+    assert gone not in [call["api_key_id"] for call in world.calls]
+    assert recorder.pending() == 0, "nothing is requeued: the flush succeeded"
+    assert pool.transactions == 1
+    assert world.sessions[poison.session_key]["refused"] == {"unstorable": 1}
+    assert world.sessions[poison.session_key]["call_count"] == 0
+    honest = world.sessions[_pending().session_key]
+    assert (honest["call_count"], honest["refused"]) == (5, {})
+    assert world.sessions[_pending(version_id=OTHER_VERSION).session_key]["call_count"] == 2
+
+
+def test_isolating_one_bad_call_bisects_instead_of_retrying_every_call() -> None:
+    world = CaptureWorld()
+    gone = uuid4()
+    world.deleted_api_keys.add(gone)
+    recorder, _ = _recorder(world)
+    calls = [_pending() for _ in range(16)]
+    calls[11].api_key_id = gone
+
+    async def scenario() -> None:
+        for call in calls:
+            recorder.submit(call)
+        await recorder.flush()
+
+    asyncio.run(scenario())
+    assert len(world.calls) == 15
+    # One whole-batch try, then two halves per level down to the bad call: 1 + 2 * log2(16).
+    assert world.insert_attempts <= 9
+
+
+def test_two_unstorable_calls_of_two_tenants_are_each_counted_on_their_own_session() -> None:
+    world = _two_tenant_world()
+    gone = uuid4()
+    world.deleted_api_keys.add(gone)
+    recorder, _ = _recorder(world)
+    mine, theirs = _pending(), _pending(version_id=OTHER_VERSION)
+    mine.api_key_id = theirs.api_key_id = gone
+
+    async def scenario() -> None:
+        recorder.submit(_pending())
+        recorder.submit(mine)
+        recorder.submit(theirs)
+        recorder.submit(_pending(version_id=OTHER_VERSION))
+        await recorder.flush()
+
+    asyncio.run(scenario())
+    assert len(world.calls) == 2
+    assert world.sessions[mine.session_key]["refused"] == {"unstorable": 1}
+    assert world.sessions[theirs.session_key]["refused"] == {"unstorable": 1}
+
+
+def test_nul_in_a_calls_text_and_json_body_is_replaced_so_the_call_is_stored() -> None:
+    world = CaptureWorld()
+    recorder, _ = _recorder(world)
+    call = _pending()
+    call.path = "/pets/x\x00"
+    call.origin_detail = "served\x00"
+    call.scenario = "s\x00"
+    call.query = [("q\x00", "v\x00")]
+    call.request_headers = {"x-note": "a\x00b"}
+    call.request_body = b'{"name": "\\u0000"}'
+    call.request_media_type = "application/json"
+    call.response_body = b'{"\\u0000key": ["\\u0000"]}'
+
+    async def scenario() -> None:
+        recorder.submit(call)
+        recorder.submit(_pending())
+        await recorder.flush()
+
+    asyncio.run(scenario())
+    assert recorder.pending() == 0
+    assert len(world.calls) == 2
+    stored = world.calls[0]
+    assert stored["path"] == "/pets/x\ufffd"
+    assert stored["origin_detail"] == "served\ufffd"
+    assert stored["scenario"] == "s\ufffd"
+    request, response = json.loads(stored["request"]), json.loads(stored["response"])
+    assert request["body"] == {"name": "\ufffd"}
+    assert response["body"] == {"\ufffdkey": ["\ufffd"]}
+    assert "\\u0000" not in stored["request"] + stored["response"] + stored["redactions"]
+
+
+def test_a_nul_is_replaced_not_deleted_so_redaction_sees_what_is_stored() -> None:
+    call = _pending()
+    call.request_headers = {"x-note": "Bear\x00er abc"}
+    call.make_storable()
+    assert call.request_headers == {"x-note": "Bear\ufffder abc"}
+    assert capture_module._without_nul({"k\x00": ("a\x00", ["b\x00", 1, None])}) == {
+        "k\ufffd": ("a\ufffd", ["b\ufffd", 1, None])
+    }
+
+
+def test_a_field_usage_report_has_nul_replaced_when_queued() -> None:
+    world = CaptureWorld()
+    recorder, _ = _recorder(world)
+    usage = PendingUsage(
+        version_id=VERSION_ID,
+        tag=ConsumerTag("orders-ui", "3.4.0"),
+        operation="GET /pets\x00",
+        paths=("id\x00", "name"),
+        source="sdk",
+        reported_at=NOW,
+    )
+    assert recorder.submit_usage(usage)
+    assert usage.operation == "GET /pets\ufffd"
+    assert usage.paths == ("id\ufffd", "name")
+
+
+def test_a_database_outage_still_fails_the_whole_flush_and_is_retried() -> None:
+    world = CaptureWorld()
+    recorder, pool = _recorder(world)
+
+    def outage(sql: str, params: Any) -> list[dict[str, Any]]:
+        if "INSERT INTO apiome.mock_consumer_capture_call" in sql:
+            raise psycopg.OperationalError("server closed the connection unexpectedly")
+        return world.respond(sql, params)
+
+    pool.responder = outage
+
+    async def scenario() -> None:
+        recorder.submit(_pending())
+        recorder.submit(_pending())
+        await recorder.flush()
+
+    asyncio.run(scenario())
+    assert recorder.pending() == 2, "an outage is not one row's fault: every call is requeued"
+    assert world.calls == []
 
 
 # ---------------------------------------------------------------------------------------------

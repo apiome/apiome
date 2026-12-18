@@ -105,6 +105,7 @@ REFUSAL_REASONS: Dict[str, str] = {
     "too-many-sessions": f"The workspace already has {MAX_LIVE_SESSIONS_PER_TENANT} live capture sessions.",
     "credential-residual": "Something credential-shaped survived redaction, so the call was not stored.",
     "write-failed": "The call could not be written.",
+    "unstorable": "The database refused this call's data, so it was not stored; the other calls were.",
     "field-usage-full": "An operation already holds 500 read paths; the extra ones were not stored.",
     "usage-without-session": (
         "A field-usage report named a consumer version with no captured calls; record its calls first."

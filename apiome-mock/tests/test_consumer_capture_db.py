@@ -236,6 +236,43 @@ def test_the_session_cap_counts_the_overflow_on_the_tenant() -> None:
     _run(body)
 
 
+def test_one_unstorable_call_is_counted_and_every_other_call_of_every_tenant_is_stored() -> None:
+    """RMK-14 (#7738): NUL is replaced, and a call whose API key is gone is the only one left out."""
+
+    async def body(pool: AsyncConnectionPool, seed: dict[str, Any], other: dict[str, Any]) -> None:
+        recorder = ConsumerCaptureRecorder(pool, flush_interval_seconds=60)
+        with_nul = _call(seed, path="/invoices/x\x00")
+        with_nul.request_body = b'{"note": "\\u0000"}'
+        with_nul.request_media_type = "application/json"
+        gone_key = _call(seed, "attacker")
+        gone_key.api_key_id = uuid.uuid4()  # no such key: the foreign key refuses the row
+        recorder.submit(with_nul)
+        recorder.submit(gone_key)
+        recorder.submit(_call(seed))
+        recorder.submit(_call(other))
+        await recorder.flush()
+        assert recorder.pending() == 0
+
+        calls = await _fetch(
+            pool,
+            "SELECT tenant_id, path, request FROM apiome.mock_consumer_capture_call "
+            "WHERE tenant_id = ANY(%s) ORDER BY id",
+            ([seed["tenant"], other["tenant"]],),
+        )
+        assert [c["tenant_id"] for c in calls] == [seed["tenant"], seed["tenant"], other["tenant"]]
+        assert calls[0]["path"] == "/invoices/x\ufffd"
+        assert calls[0]["request"]["body"] == {"note": "\ufffd"}
+        refused = await _fetch(
+            pool,
+            "SELECT call_count, refused_count, refused FROM apiome.mock_consumer_capture_session "
+            "WHERE tenant_id = %s AND consumer = 'attacker'",
+            (seed["tenant"],),
+        )
+        assert [(r["call_count"], r["refused_count"], r["refused"]) for r in refused] == [(0, 1, {"unstorable": 1})]
+
+    _run(body)
+
+
 def test_the_sweeper_deletes_only_what_expired() -> None:
     async def body(pool: AsyncConnectionPool, seed: dict[str, Any], other: dict[str, Any]) -> None:
         recorder = ConsumerCaptureRecorder(pool, flush_interval_seconds=60)
