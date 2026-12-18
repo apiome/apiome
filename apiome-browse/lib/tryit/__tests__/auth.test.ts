@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyAuthToRequest,
   authSecretPlaceholders,
+  AUTH_STORAGE_PREFIX,
   authStorageKey,
   clearAuthCredentials,
+  credentialTargetOrigin,
   encodeBasicCredentials,
   extractSecuritySchemes,
   hasFilledCredentials,
+  legacyAuthStorageKey,
   loadAuthCredentials,
   parseSecurityRequirements,
   resolveOperationAuth,
@@ -14,6 +17,7 @@ import {
   shouldWarnProxyCredentials,
   type AuthCredentialsMap,
   type AuthStorage,
+  type AuthStorageScope,
   type SupportedAuthScheme,
 } from '../auth';
 
@@ -368,39 +372,119 @@ describe('session storage helpers', () => {
     // no shared state
   });
 
+  const SCOPE: AuthStorageScope = { tenantSlug: 'acme', projectSlug: 'pets' };
+
   it('saves, loads, and clears credentials via the injectable store', () => {
     const store = memoryStorage();
-    saveAuthCredentials('BearerAuth', { bearerToken: 'tok' }, store);
-    expect(store.data[authStorageKey('BearerAuth')]).toBe(
+    saveAuthCredentials(SCOPE, 'BearerAuth', { bearerToken: 'tok' }, store);
+    expect(store.data[authStorageKey(SCOPE, 'BearerAuth')]).toBe(
       JSON.stringify({ bearerToken: 'tok' })
     );
 
-    expect(loadAuthCredentials(['BearerAuth', 'Missing'], store)).toEqual({
+    expect(loadAuthCredentials(SCOPE, ['BearerAuth', 'Missing'], store)).toEqual({
       BearerAuth: { bearerToken: 'tok' },
     });
 
-    clearAuthCredentials(['BearerAuth'], store);
-    expect(loadAuthCredentials(['BearerAuth'], store)).toEqual({});
+    clearAuthCredentials(SCOPE, ['BearerAuth'], store);
+    expect(loadAuthCredentials(SCOPE, ['BearerAuth'], store)).toEqual({});
   });
 
   it('removes the key when all fields are blank', () => {
     const store = memoryStorage({
-      [authStorageKey('BearerAuth')]: JSON.stringify({ bearerToken: 'tok' }),
+      [authStorageKey(SCOPE, 'BearerAuth')]: JSON.stringify({ bearerToken: 'tok' }),
     });
-    saveAuthCredentials('BearerAuth', { bearerToken: '  ' }, store);
-    expect(store.data).not.toHaveProperty(authStorageKey('BearerAuth'));
+    saveAuthCredentials(SCOPE, 'BearerAuth', { bearerToken: '  ' }, store);
+    expect(store.data).not.toHaveProperty(authStorageKey(SCOPE, 'BearerAuth'));
   });
 
   it('ignores corrupt JSON without throwing', () => {
     const store = memoryStorage({
-      [authStorageKey('BearerAuth')]: 'not-json',
+      [authStorageKey(SCOPE, 'BearerAuth')]: 'not-json',
     });
-    expect(loadAuthCredentials(['BearerAuth'], store)).toEqual({});
+    expect(loadAuthCredentials(SCOPE, ['BearerAuth'], store)).toEqual({});
   });
 
   it('no-ops when storage is null', () => {
-    expect(() => saveAuthCredentials('X', { apiKey: 'k' }, null)).not.toThrow();
-    expect(loadAuthCredentials(['X'], null)).toEqual({});
-    expect(() => clearAuthCredentials(['X'], null)).not.toThrow();
+    expect(() => saveAuthCredentials(SCOPE, 'X', { apiKey: 'k' }, null)).not.toThrow();
+    expect(loadAuthCredentials(SCOPE, ['X'], null)).toEqual({});
+    expect(() => clearAuthCredentials(SCOPE, ['X'], null)).not.toThrow();
+  });
+});
+
+describe('credential scoping (RCB-5, #7584)', () => {
+  const PUBLISHER_A: AuthStorageScope = { tenantSlug: 'publisher-a', projectSlug: 'payments' };
+  const PUBLISHER_B: AuthStorageScope = { tenantSlug: 'publisher-b', projectSlug: 'payments' };
+
+  it('does not share a scheme name between two publishers', () => {
+    const store = memoryStorage();
+    saveAuthCredentials(PUBLISHER_A, 'bearerAuth', { bearerToken: 'secret-a' }, store);
+
+    expect(loadAuthCredentials(PUBLISHER_B, ['bearerAuth'], store)).toEqual({});
+    expect(loadAuthCredentials(PUBLISHER_A, ['bearerAuth'], store)).toEqual({
+      bearerAuth: { bearerToken: 'secret-a' },
+    });
+  });
+
+  it('does not share a scheme name between two projects of the same tenant', () => {
+    const store = memoryStorage();
+    const orders: AuthStorageScope = { tenantSlug: 'acme', projectSlug: 'orders' };
+    const billing: AuthStorageScope = { tenantSlug: 'acme', projectSlug: 'billing' };
+    saveAuthCredentials(orders, 'ApiKeyAuth', { apiKey: 'orders-key' }, store);
+    saveAuthCredentials(billing, 'ApiKeyAuth', { apiKey: 'billing-key' }, store);
+
+    expect(loadAuthCredentials(orders, ['ApiKeyAuth'], store)).toEqual({
+      ApiKeyAuth: { apiKey: 'orders-key' },
+    });
+    expect(loadAuthCredentials(billing, ['ApiKeyAuth'], store)).toEqual({
+      ApiKeyAuth: { apiKey: 'billing-key' },
+    });
+  });
+
+  it('clearing one project leaves another project with the same scheme untouched', () => {
+    const store = memoryStorage();
+    saveAuthCredentials(PUBLISHER_A, 'bearerAuth', { bearerToken: 'a' }, store);
+    saveAuthCredentials(PUBLISHER_B, 'bearerAuth', { bearerToken: 'b' }, store);
+    clearAuthCredentials(PUBLISHER_A, ['bearerAuth'], store);
+
+    expect(loadAuthCredentials(PUBLISHER_A, ['bearerAuth'], store)).toEqual({});
+    expect(loadAuthCredentials(PUBLISHER_B, ['bearerAuth'], store)).toEqual({
+      bearerAuth: { bearerToken: 'b' },
+    });
+  });
+
+  it('keys by tenant, project and scheme, encoding each part', () => {
+    expect(authStorageKey(PUBLISHER_A, 'bearerAuth')).toBe(
+      `${AUTH_STORAGE_PREFIX}publisher-a/payments/bearerAuth`
+    );
+    // A slash in one part cannot make two different coordinates collide.
+    expect(authStorageKey({ tenantSlug: 'a/b', projectSlug: 'c' }, 'd')).not.toBe(
+      authStorageKey({ tenantSlug: 'a', projectSlug: 'b/c' }, 'd')
+    );
+  });
+
+  it('never reads a legacy unscoped key, and drops it on load', () => {
+    const store = memoryStorage({
+      [legacyAuthStorageKey('bearerAuth')]: JSON.stringify({ bearerToken: 'from-anyone' }),
+    });
+    expect(loadAuthCredentials(PUBLISHER_B, ['bearerAuth'], store)).toEqual({});
+    expect(store.data).not.toHaveProperty(legacyAuthStorageKey('bearerAuth'));
+  });
+
+  it('new keys never share the legacy prefix', () => {
+    expect(authStorageKey(PUBLISHER_A, 'x').startsWith(legacyAuthStorageKey(''))).toBe(false);
+  });
+});
+
+describe('credentialTargetOrigin', () => {
+  it('returns the origin of an absolute http(s) server URL', () => {
+    expect(credentialTargetOrigin('https://api.example.com/v1')).toBe('https://api.example.com');
+    expect(credentialTargetOrigin(' http://localhost:8080/base ')).toBe('http://localhost:8080');
+  });
+
+  it('returns null for empty, relative or non-http URLs', () => {
+    expect(credentialTargetOrigin('')).toBeNull();
+    expect(credentialTargetOrigin('/v1')).toBeNull();
+    expect(credentialTargetOrigin('ftp://files.example.com')).toBeNull();
+    expect(credentialTargetOrigin('not a url')).toBeNull();
   });
 });

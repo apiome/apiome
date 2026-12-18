@@ -19,16 +19,28 @@ interface AuthHelpersProps {
   onChange: (schemeName: string, values: AuthCredentialValues) => void;
   /** True when the server picker is on the custom-URL slot. */
   isCustomHost: boolean;
+  /**
+   * Origin of the selected server, where the credentials will be sent on Send (RCB-5, #7584);
+   * null when no valid server is selected yet.
+   */
+  targetOrigin: string | null;
 }
 
 /**
  * Scheme-aware auth inputs for the Try It panel — SIM-3.6 (#4452).
  *
  * Renders bearer / apiKey / basic helpers for the schemes the operation requires, with masked
- * inputs and a reveal toggle. Shows a red "credentials leave via proxy" notice when a custom
- * host is selected and any credential field is filled.
+ * inputs and a reveal toggle. Names the origin the credentials will be sent to (RCB-5), and
+ * shows a red "credentials leave via proxy" notice when a custom host is selected and any
+ * credential field is filled.
  */
-export function AuthHelpers({ auth, credentials, onChange, isCustomHost }: AuthHelpersProps) {
+export function AuthHelpers({
+  auth,
+  credentials,
+  onChange,
+  isCustomHost,
+  targetOrigin,
+}: AuthHelpersProps) {
   const idBase = useId();
   const showProxyWarning = shouldWarnProxyCredentials(
     isCustomHost,
@@ -59,6 +71,22 @@ export function AuthHelpers({ auth, credentials, onChange, isCustomHost }: AuthH
           Credentials leave via proxy — this custom host is relayed through Apiome&apos;s Try It
           proxy (cookies stripped; credentials are not logged). Prefer a mock or spec server when
           possible.
+        </p>
+      )}
+
+      {auth.schemes.length > 0 && (
+        <p
+          data-testid="tryit-auth-target"
+          className="mb-2 text-[11px] text-zinc-500 dark:text-zinc-400"
+        >
+          {targetOrigin ? (
+            <>
+              Credentials are saved for this project only and sent to{' '}
+              <span className="font-mono text-zinc-700 dark:text-zinc-300">{targetOrigin}</span>
+            </>
+          ) : (
+            'Credentials are saved for this project only. Pick a server to see where they are sent.'
+          )}
         </p>
       )}
 
