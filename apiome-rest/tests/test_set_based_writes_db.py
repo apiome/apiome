@@ -422,14 +422,15 @@ def test_publish_freezes_one_schema_per_class_and_republish_updates_it(ctx) -> N
     )
     assert sorted(row["name"] for row in frozen) == [class_name(i) for i in range(7)]
     assert all(set(row["schema"]["properties"]) == {"id", "name", "parent"} for row in frozen)
-    # Publishing again upserts the same rows (data records refer to them by id).
+    # Publishing again (after an unpublish) upserts the same rows (data records refer to them by id).
     with ctx["conn"].cursor() as cur:
         cur.execute(
             "UPDATE apiome.classes SET description = 'Changed' WHERE version_id = %s::uuid AND name = %s",
             (version, class_name(0)),
         )
+        cur.execute("UPDATE apiome.versions SET published = false WHERE id = %s::uuid", (version,))
     ctx["conn"].commit()
-    db.publish_version(version, ctx["tenant"], ctx["user"])
+    assert db.publish_version(version, ctx["tenant"], ctx["user"])["published"] is True
     again = _rows(ctx, "SELECT id::text AS id FROM apiome.class_schema WHERE version_id = %s::uuid", (version,))
     assert {row["id"] for row in again} == {row["id"] for row in frozen}
 
@@ -441,3 +442,88 @@ def test_freezing_a_version_with_no_classes_writes_nothing(ctx) -> None:
     assert (
         _rows(ctx, "SELECT count(*) AS n FROM apiome.class_schema WHERE version_id = %s::uuid", (version,))[0]["n"] == 0
     )
+
+
+# ───────────────────── publish is one transaction (RCH-13, #7536) ─────────────────────
+
+
+def _publish_state(ctx: Dict[str, Any], version: str) -> Dict[str, Any]:
+    """Whether a revision is published, and how many class schemas it has frozen."""
+    return _rows(
+        ctx,
+        "SELECT v.published, (SELECT count(*) FROM apiome.class_schema s WHERE s.version_id = v.id) AS schemas "
+        "FROM apiome.versions v WHERE v.id = %s::uuid",
+        (version,),
+    )[0]
+
+
+def test_a_publish_whose_schema_generation_fails_leaves_the_version_a_draft(ctx, monkeypatch) -> None:
+    import app.database as database_module
+
+    db = ctx["db"]
+    version = new_revision(ctx, db, "publish-fails", class_spec(3))
+
+    def broken(*_args: Any, **_kwargs: Any) -> Dict[str, Any]:
+        raise RuntimeError("schema generation failed")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(database_module, "generate_class_jsonschema_spec", broken)
+        with pytest.raises(RuntimeError, match="schema generation failed"):
+            db.publish_version(version, ctx["tenant"], ctx["user"])
+
+    assert _publish_state(ctx, version) == {"published": False, "schemas": 0}
+    # Nothing was left behind, so the publisher can simply try again.
+    assert db.publish_version(version, ctx["tenant"], ctx["user"])["published"] is True
+    assert _publish_state(ctx, version) == {"published": True, "schemas": 3}
+
+
+def test_publishing_a_published_version_again_is_a_conflict_that_writes_nothing(ctx) -> None:
+    from app.database import VersionAlreadyPublishedError
+
+    db = ctx["db"]
+    version = new_revision(ctx, db, "publish-twice", class_spec(2))
+    first = db.publish_version(version, ctx["tenant"], ctx["user"])
+    assert first["published"] is True
+    seen: List[Dict[str, Any]] = []
+
+    with pytest.raises(VersionAlreadyPublishedError):
+        db.publish_version(version, ctx["tenant"], ctx["user"], notify=lambda produced: seen.append(produced) or [])
+
+    assert seen == []
+    after = _rows(ctx, "SELECT published_at FROM apiome.versions WHERE id = %s::uuid", (version,))[0]
+    assert after["published_at"] == first["published_at"]
+
+
+def test_a_publish_the_permission_guard_turns_away_is_still_none(ctx) -> None:
+    db = ctx["db"]
+    version = new_revision(ctx, db, "publish-denied", class_spec(1))
+    stranger = "00000000-0000-0000-0000-000000000000"
+    assert db.publish_version(version, ctx["tenant"], stranger) is None
+    assert _publish_state(ctx, version) == {"published": False, "schemas": 0}
+
+
+def test_a_one_statement_read_inside_a_callers_transaction_is_logged(caplog) -> None:
+    """``_run_statement`` logs loudly when it is about to commit a transaction it did not open."""
+    import logging
+
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+
+    from app.config import settings
+    from app.database import Database
+
+    try:
+        conn = psycopg2.connect(settings.effective_database_url, cursor_factory=RealDictCursor, connect_timeout=3)
+    except psycopg2.OperationalError:
+        pytest.skip("no database reachable")
+    db = Database()
+    try:
+        assert db._warn_if_committing_foreign_tx(conn, "SELECT 1") is False  # idle: nothing to commit
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")  # the caller's transaction is now open
+        with caplog.at_level(logging.ERROR, logger="app.database"):
+            assert db._warn_if_committing_foreign_tx(conn, "SELECT 2") is True
+        assert "did not open" in caplog.text and "SELECT 2" in caplog.text
+    finally:
+        conn.rollback()
+        conn.close()

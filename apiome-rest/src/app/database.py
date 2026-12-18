@@ -278,6 +278,19 @@ class BranchNotFoundError(Exception):
         super().__init__(f"branch not found: {branch_id}")
 
 
+class VersionAlreadyPublishedError(Exception):
+    """The version was published by someone else between the caller's check and its publish (#7536).
+
+    :meth:`Database.publish_version` raises it when its guarded ``UPDATE`` changes no row because
+    the version is already published, so two concurrent publishes cannot both succeed and both
+    fan out notifications. The REST layer answers 409.
+    """
+
+    def __init__(self, version_record_id: str):
+        self.version_record_id = version_record_id
+        super().__init__(f"version already published: {version_record_id}")
+
+
 class BranchDefaultConflictError(Exception):
     """Concurrent default-branch promotion conflicted with unique default-per-project invariant."""
 
@@ -1054,6 +1067,48 @@ class Database:
         except Exception:
             return False
 
+    def _warn_if_committing_foreign_tx(self, conn: Any, query: str) -> bool:
+        """Log an error when a one-statement call is about to commit a transaction it did not open.
+
+        :meth:`_run_statement` commits after its statement unless it runs in autocommit or joins
+        :meth:`read_tx`. On a pooled connection that some caller left inside a transaction, that
+        commit ends the *caller's* transaction half-way: its later rollback has nothing left to
+        undo (#7536, where a publish was committed before its class schemas were written). Such a
+        caller must read on its own cursor instead. The commit still happens — existing callers
+        keep working — but the log names the statement and carries the stack, so the next one is
+        found.
+
+        The pinned connection of the DB test harnesses and connection doubles are left alone:
+        their transactions are the harness's own.
+
+        Args:
+            conn: The connection the statement is about to run on.
+            query: The statement, for the log.
+
+        Returns:
+            ``True`` when the warning was logged.
+        """
+        if not isinstance(conn, psycopg2.extensions.connection):
+            return False
+        if conn is self.__dict__.get("_pinned_connection") or conn.closed:
+            return False
+        try:
+            status = conn.info.transaction_status
+        except Exception:
+            return False
+        if status not in (
+            psycopg2.extensions.TRANSACTION_STATUS_INTRANS,
+            psycopg2.extensions.TRANSACTION_STATUS_INERROR,
+        ):
+            return False
+        _logger.error(
+            "execute_query/_execute_write is committing a transaction it did not open; read on the "
+            "open cursor instead (#7536). Statement: %s",
+            " ".join(query.split())[:200],
+            stack_info=True,
+        )
+        return True
+
     def _run_statement(self, query: str, params: Optional[tuple], fetch: bool) -> Any:
         """Run one statement the way ``execute_query`` / ``_execute_write`` promise.
 
@@ -1062,7 +1117,9 @@ class Database:
           flips ``autocommit`` client-side, without a round trip.
         * Inside :meth:`read_tx`: the statement joins that transaction.
         * Otherwise (a transaction some caller left open, a pinned connection, a test double):
-          the statement runs and is committed, as before.
+          the statement runs and is committed, as before. Committing a transaction a caller left
+          open on a pooled connection is logged as an error (#7536):
+          see :meth:`_warn_if_committing_foreign_tx`.
 
         Args:
             query: The SQL.
@@ -1089,6 +1146,8 @@ class Database:
                 if not conn.closed:
                     conn.autocommit = previous
         joined = self._in_read_tx()
+        if not joined:
+            self._warn_if_committing_foreign_tx(conn, query)
         try:
             with conn.cursor() as cursor:
                 cursor.execute(query, params)
@@ -1495,6 +1554,10 @@ class Database:
         rather than what the caller needs. Use :mod:`app.scoped_catalog_store` when the caller has
         a selection — an id set or a domain.
 
+        Each of its three reads runs through :meth:`execute_query`, so it must not be called while
+        this thread's connection holds a transaction open: it would commit that transaction. Inside
+        one, call :meth:`_load_classes_with_parts` with the open cursor instead (#7536).
+
         Args:
             version_id: The version whose classes are read.
             limit: Classes to read; ``None`` reads the whole version (internal callers).
@@ -1503,30 +1566,57 @@ class Database:
         Returns:
             The classes by name, each with its ``properties`` and ``tags``.
         """
+        return self._load_classes_with_parts(
+            lambda query, params: self.execute_query(query, tuple(params)),
+            version_id,
+            limit=limit,
+            after=cursor,
+        )
+
+    @staticmethod
+    def _load_classes_with_parts(
+        fetch: Callable[[str, Sequence[Any]], List[Dict[str, Any]]],
+        version_id: str,
+        *,
+        limit: Optional[int] = None,
+        after: Optional[Sequence[Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Read the classes of a version with their properties and tags, through ``fetch``.
+
+        Three statements whatever the size: the classes, then all their properties, then all their
+        tags. ``fetch`` decides where they run — :meth:`execute_query` for a stand-alone read, or
+        :func:`app.path_operation_loader.cursor_fetch` to read inside a caller's open transaction
+        without committing it (#7536).
+
+        Args:
+            fetch: Runs one statement with its parameters and returns the rows as dicts.
+            version_id: The version whose classes are read.
+            limit: Classes to read; ``None`` reads the whole version.
+            after: ``[name, id]`` of the last class already seen (#7196), or ``None``.
+
+        Returns:
+            The classes by name, each with its ``properties`` and ``tags`` (empty lists when none).
+        """
         from .authoring_list_orders import CLASSES_WITH_PARTS_ORDER as order
 
-        after_sql, after_params, limit_sql, limit_params = order.window(limit, cursor)
-        # Query 1: Get the classes for the version
-        classes_query = f"""
+        after_sql, after_params, limit_sql, limit_params = order.window(limit, after)
+        classes = fetch(
+            f"""
             SELECT id, version_id, name, description, schema, enabled, canvas_metadata, created_at, updated_at
             FROM apiome.classes
             WHERE version_id = %s AND deleted_at IS NULL{after_sql}
             ORDER BY {order.order_by}{limit_sql}
-        """
-        classes = self.execute_query(classes_query, (version_id, *after_params, *limit_params))
-
+            """,
+            (version_id, *after_params, *limit_params),
+        )
         if not classes:
             return []
 
-        class_ids = [c['id'] for c in classes]
-
-        if not class_ids:
-            return []
-
-        # Query 2: Get all properties for all classes
-        # Use IN clause with tuple for proper UUID handling
-        placeholders = ','.join(['%s'] * len(class_ids))
-        properties_query = f"""
+        class_ids = tuple(c["id"] for c in classes)
+        # One placeholder per id: an IN list keeps the UUIDs typed as psycopg2 sends them.
+        placeholders = ",".join(["%s"] * len(class_ids))
+        properties = fetch(
+            f"""
             SELECT cp.id, cp.class_id, cp.property_id, cp.name, cp.description, cp.data, cp.parent_id,
                    cp.primitive_id, cp.primitive_ref,
                    p.id as property_source_id, p.name as property_source_name, p.data as property_source_data
@@ -1534,18 +1624,11 @@ class Database:
             LEFT JOIN apiome.properties p ON cp.property_id = p.id
             WHERE cp.class_id IN ({placeholders})
             ORDER BY cp.class_id, cp.parent_id NULLS FIRST, cp.name ASC
-        """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(properties_query, tuple(class_ids))
-                properties = cursor.fetchall()
-        except Exception as e:
-            conn.rollback()
-            raise e
-
-        # Query 3: Get all tags for all classes
-        tags_query = f"""
+            """,
+            class_ids,
+        )
+        tags = fetch(
+            f"""
             SELECT ct.id, ct.class_id, ct.tag_id, ct.created_at,
                    t.name as tag_name, t.color as tag_color, t.description as tag_description,
                    t.project_id
@@ -1553,41 +1636,25 @@ class Database:
             JOIN apiome.tags t ON ct.tag_id = t.id
             WHERE ct.class_id IN ({placeholders})
             ORDER BY ct.class_id, t.name ASC
-        """
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(tags_query, tuple(class_ids))
-                tags = cursor.fetchall()
-            conn.commit()  # end the read transaction so the connection is not left idle in it
-        except Exception as e:
-            conn.rollback()
-            raise e
+            """,
+            class_ids,
+        )
 
-        # Group properties and tags by class_id
-        properties_by_class = {}
+        properties_by_class: Dict[Any, List[Dict[str, Any]]] = {}
         for prop in properties:
-            class_id = prop['class_id']
-            if class_id not in properties_by_class:
-                properties_by_class[class_id] = []
-            properties_by_class[class_id].append(prop)
-
-        tags_by_class = {}
+            properties_by_class.setdefault(prop["class_id"], []).append(prop)
+        tags_by_class: Dict[Any, List[Dict[str, Any]]] = {}
         for tag in tags:
-            class_id = tag['class_id']
-            if class_id not in tags_by_class:
-                tags_by_class[class_id] = []
-            tags_by_class[class_id].append(tag)
+            tags_by_class.setdefault(tag["class_id"], []).append(tag)
 
-        # Combine classes with their properties and tags
-        result = []
-        for cls in classes:
-            result.append({
+        return [
+            {
                 **cls,
-                'properties': properties_by_class.get(cls['id'], []),
-                'tags': tags_by_class.get(cls['id'], [])
-            })
-
-        return result
+                "properties": properties_by_class.get(cls["id"], []),
+                "tags": tags_by_class.get(cls["id"], []),
+            }
+            for cls in classes
+        ]
 
     def get_class_with_properties_and_tags(self, class_id: str) -> Optional[Dict[str, Any]]:
         """Get a single class with its properties and tags."""
@@ -10822,6 +10889,9 @@ class Database:
         written by a single ``INSERT … SELECT FROM unnest(…) ON CONFLICT`` (DBP-1.7, #7190), so a
         publish costs the same number of statements for 10 classes as for 2,000.
 
+        The classes are read on ``cursor`` too, inside the caller's transaction: reading them
+        through :meth:`execute_query` would commit that transaction half-way (#7536).
+
         Args:
             cursor: The open transaction's cursor.
             version_record_id: The version being published or frozen.
@@ -10831,7 +10901,9 @@ class Database:
         Returns:
             The number of class schemas written.
         """
-        classes = self.get_classes_with_properties_and_tags_for_version(version_record_id)
+        from .path_operation_loader import cursor_fetch
+
+        classes = self._load_classes_with_parts(cursor_fetch(cursor), version_record_id)
         # Keyed by class id: one statement cannot upsert the same row twice.
         schemas: Dict[str, str] = {}
         for class_data in classes:
@@ -10875,6 +10947,29 @@ class Database:
         ``notify`` is the publish fan-out (COL-3.1, #4521): it is called with ``{"version_id"}``
         once the publish has actually happened, and its inbox rows commit with it — a publish the
         permission guard turned away notifies nobody.
+
+        One transaction (#7536): the ``UPDATE``, the frozen class schemas and the inbox rows commit
+        together or not at all. A failure in any of them (a class whose JSON Schema cannot be
+        generated, a statement timeout, a fan-out error) rolls the publish back, so the version
+        stays a draft and the caller can publish again.
+
+        Args:
+            version_record_id: The version to publish.
+            tenant_id: The tenant the version's project belongs to.
+            user_id: The publisher: the version's creator or a tenant administrator.
+            visibility: ``public`` or ``private``.
+            description: The short message written with the publish.
+            change_log: The changelog written with the publish.
+            published_immutable: Whether the published version is frozen.
+            notify: The publish fan-out, or ``None``.
+
+        Returns:
+            The published version row, or ``None`` when the version is not found in the tenant or
+            ``user_id`` may not publish it.
+
+        Raises:
+            VersionAlreadyPublishedError: The version is already published — for instance by a
+                concurrent publish that committed first. Nothing is written.
         """
         query = """
             UPDATE apiome.versions v
@@ -10897,6 +10992,9 @@ class Database:
               AND p.tenant_id = %s
               AND v.deleted_at IS NULL
               AND p.deleted_at IS NULL
+              -- #7536: a second publish (a retry, or a concurrent one that waited on this row's
+              -- lock) changes nothing, and is told why below.
+              AND v.published IS NOT TRUE
               AND (
                 v.creator_id = %s
                 OR EXISTS (
@@ -10946,11 +11044,40 @@ class Database:
                         notify=notify,
                         produced={"version_id": version_record_id},
                     )
+                elif self._cursor_version_is_published(cursor, version_record_id, tenant_id):
+                    raise VersionAlreadyPublishedError(version_record_id)
                 conn.commit()
                 return result
         except Exception as e:
             conn.rollback()
             raise e
+
+    @staticmethod
+    def _cursor_version_is_published(cursor: Any, version_record_id: str, tenant_id: str) -> bool:
+        """Whether a live version of the tenant is published, read on the caller's open cursor.
+
+        Tells a publish the ``published IS NOT TRUE`` guard turned away from one the permission
+        guard turned away (#7536).
+
+        Args:
+            cursor: The open transaction's cursor.
+            version_record_id: The version.
+            tenant_id: The tenant its project belongs to.
+
+        Returns:
+            ``True`` when the version exists in the tenant and is published.
+        """
+        cursor.execute(
+            """
+            SELECT v.published
+            FROM apiome.versions v
+            JOIN apiome.projects p ON p.id = v.project_id
+            WHERE v.id = %s AND p.tenant_id = %s AND v.deleted_at IS NULL AND p.deleted_at IS NULL
+            """,
+            (version_record_id, tenant_id),
+        )
+        row = cursor.fetchone()
+        return bool(row and row["published"])
 
     def set_version_mock_enabled(
         self,

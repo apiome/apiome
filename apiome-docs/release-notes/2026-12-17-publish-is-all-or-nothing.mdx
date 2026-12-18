@@ -1,0 +1,29 @@
+---
+slug: publish-is-all-or-nothing
+title: "A publish that fails part-way leaves the revision a draft"
+description: "Publishing a revision, freezing its class schemas and notifying its collaborators now succeed or fail together."
+authors: [apiome]
+---
+
+**Fixed.** A publish that fails part-way no longer leaves a revision published without its frozen
+class schemas or its notifications. The revision stays a draft and can be published again. (#7536)
+
+{/* truncate */}
+
+Publishing a revision does three things: it marks the revision published, freezes the JSON Schema
+of every class, and tells the revision's collaborators in their inbox. The first step was committed
+before the other two ran. When one of them failed (a class whose schema could not be generated, a
+database timeout), the request answered with a server error, but the revision was already published,
+with no frozen schemas and no notifications, and publishing it again was refused with "Version is
+already published".
+
+Now:
+
+- **The three steps succeed or fail together.** If any of them fails, nothing is written: the
+  revision is still a draft, and publishing it again works once the cause is fixed.
+- **Two publishes of the same revision at the same moment** no longer both succeed and both notify.
+  The one that finishes second is refused with `409 Conflict` ("Version is already published") and
+  writes nothing.
+
+**Upgrading.** Nothing to do: no migration, and no change to the REST API's request or response
+shapes.
