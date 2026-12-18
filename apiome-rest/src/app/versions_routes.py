@@ -33,7 +33,7 @@ from .breaking_publish_guardrail import assess_breaking_publish
 from .canonical_model import ApiParadigm
 from .compatibility_engine import CompatibilityCheckEngine, compat_audit_detail, openapi_for_revision
 from .config import settings
-from .database import BranchNotFoundError, StaleHeadPushError, db
+from .database import BranchNotFoundError, StaleHeadPushError, VersionAlreadyPublishedError, db
 from .keyset_pagination import (
     MAX_PAGE_LIMIT,
     MAX_REVISION_PAGE_LIMIT,
@@ -2324,24 +2324,29 @@ def publish_version(
         reference_runs(db, auth_data["tenant_id"], forced_past.run_ids)
         contract_tests_gate = forced_past.as_payload()
 
-    version = db.publish_version(
-        version_record_id,
-        auth_data["tenant_id"],
-        user_id,
-        visibility,
-        description=merged_sm,
-        change_log=merged_cl,
-        published_immutable=bool(pub_immutable),
-        # COL-3.1 (#4521): tell the version's collaborators — its review participants and its
-        # thread participants — in the publish's own transaction, so a published version always
-        # has its inbox rows and a refused publish never leaves any.
-        notify=notification_store.version_published_notifier(
-            tenant_id=auth_data["tenant_id"],
-            project=proj_pub or {"id": project_id},
-            version=existing,
-            actor_id=user_id,
-        ),
-    )
+    try:
+        version = db.publish_version(
+            version_record_id,
+            auth_data["tenant_id"],
+            user_id,
+            visibility,
+            description=merged_sm,
+            change_log=merged_cl,
+            published_immutable=bool(pub_immutable),
+            # COL-3.1 (#4521): tell the version's collaborators — its review participants and its
+            # thread participants — in the publish's own transaction, so a published version always
+            # has its inbox rows and a refused publish never leaves any.
+            notify=notification_store.version_published_notifier(
+                tenant_id=auth_data["tenant_id"],
+                project=proj_pub or {"id": project_id},
+                version=existing,
+                actor_id=user_id,
+            ),
+        )
+    except VersionAlreadyPublishedError as conflict:
+        # #7536: another publish of this version committed after the check above; this one wrote
+        # nothing and notifies nobody.
+        raise HTTPException(status_code=409, detail="Version is already published") from conflict
 
     if not version:
         raise HTTPException(

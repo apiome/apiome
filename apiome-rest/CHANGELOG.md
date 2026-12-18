@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.3] - 2026-12-17
+
+### Fixed
+- **A publish that fails part-way leaves the version a draft (RCH-13, #7536).** OpenAPI 1.794.3 (no schema change).
+  `publish_version` read the version's classes through `execute_query`, which committed the publish `UPDATE`
+  half-way; a later failure (schema generation, a statement timeout, the inbox fan-out) left the version published
+  with no frozen class schemas and no notifications, and a retry was refused. The classes are now read on the
+  publish's own cursor, so the publish, its class schemas and its inbox rows commit together or not at all. The
+  `UPDATE` only changes a version that is not published: a concurrent second publish raises
+  `VersionAlreadyPublishedError` and `POST /v1/versions/{tenant}/{project}/{version}/publish` answers `409`.
+  `_run_statement` logs an error, with the stack, whenever it is about to commit a transaction it did not open.
+
 ## [1.982.2] - 2026-12-17
 
 ### Fixed
