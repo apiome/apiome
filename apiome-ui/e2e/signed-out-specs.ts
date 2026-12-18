@@ -41,6 +41,7 @@ export const SIGNED_OUT_SPEC_FILES: readonly string[] = [
   'hive-z-index-scale.spec.ts',
   'project-discussion.spec.ts',
   'rem-audit.spec.ts',
+  'security-headers.spec.ts',
   'theme-parity.spec.ts',
 ];
 
