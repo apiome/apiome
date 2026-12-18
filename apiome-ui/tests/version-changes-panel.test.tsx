@@ -325,4 +325,32 @@ describe('VersionChangesPanel — pending and failed reads (RC6-H3, #6210)', () 
     await userEvent.click(within(error).getByRole('button', { name: /try again/i }));
     await waitFor(() => expect(screen.queryByTestId('changes-detail-error')).toBeNull());
   });
+  it('does not show one revision’s changelog under another when answers arrive out of order (#7874)', async () => {
+    // REV_2 (selected first) answers only after REV_1 was chosen and has answered.
+    let releaseRev2: () => void = () => {};
+    const rev2Gate = new Promise<void>((resolve) => { releaseRev2 = resolve; });
+    global.fetch = jest.fn(async (url: string) => {
+      if (url.includes('/changelogs')) return jsonResponse(summariesPayload());
+      if (url.includes(`/api/versions/${REV_2}/changelog`)) {
+        await rev2Gate;
+        return jsonResponse(readyChangelogPayload());
+      }
+      return jsonResponse(initialChangelogPayload());
+    }) as unknown as typeof fetch;
+
+    render(<VersionChangesPanel projectId={PROJECT_ID} versions={VERSIONS} onOpenDiff={jest.fn()} />);
+    await userEvent.click(await screen.findByTestId(`changes-version-${REV_1}`));
+    await screen.findByTestId('changes-initial');
+
+    releaseRev2();
+    // Give the late REV_2 answer every chance to be drawn.
+    await waitFor(() =>
+      expect((global.fetch as jest.Mock).mock.results.filter((r) => r.type === 'return')).toHaveLength(3),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.getByTestId('changes-initial')).toBeInTheDocument();
+    expect(screen.queryByTestId('changes-section-breaking')).not.toBeInTheDocument();
+    expect(screen.queryByText('GET /pets was removed')).not.toBeInTheDocument();
+  });
 });

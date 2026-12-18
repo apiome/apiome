@@ -904,7 +904,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
         case 'llm':
           return <ClipboardImportPanel onSpecificationReady={handleClipboardSpecificationReady} />;
         case 'git':
-          return <GitImportPanel userId={userId} onSpecificationFetched={handleGitSpecificationFetched} />;
+          return <GitImportPanel userId={userId} onSpecificationFetched={handleGitSpecificationFetched} fileExtensions={fileExtensions} />;
         case 'swaggerhub':
           return <SwaggerHubImportPanel onSpecificationFetched={handleSwaggerHubSpecificationFetched} />;
         case 'postman':

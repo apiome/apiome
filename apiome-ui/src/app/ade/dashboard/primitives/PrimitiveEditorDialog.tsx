@@ -9,18 +9,25 @@
  *
  * ### What changed
  *
- * Only the skin. The Ajv compile, the form ⇄ schema round trip and the save path are untouched,
- * which is the ticket's fourth acceptance criterion: the editor validates exactly the same
- * JSON-Schema constraints as before. What went is the palette — six `<select>`s carrying
+ * Only the skin. The Ajv compile is untouched, which is the ticket's fourth acceptance criterion:
+ * the editor validates exactly the same JSON-Schema constraints as before. What went is the palette — six `<select>`s carrying
  * `border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700`, `bg-indigo-100` enum chips,
  * `bg-gray-100 dark:bg-gray-800` example chips, a `bg-gray-100 dark:bg-gray-800` preview block,
  * and `text-green-600` / `text-red-600` validity text that is a {@link Badge} now.
  *
  * The two chip fields were separately hand-written and had drifted (different placeholders,
  * different remove buttons); they are one `renderChipField` call each now.
+ *
+ * ### The form never rewrites what it cannot show (RCU-70, #7874)
+ *
+ * The form models a subset of JSON Schema. The stored schema is kept as the base and the form
+ * writes only its own keys on top of it; a schema with keys the form cannot represent opens in
+ * Advanced JSON with the form's schema fields read-only; Advanced always opens on the stored
+ * schema; and switching Advanced → Form adopts the JSON instead of discarding it. The rules live in
+ * `primitiveEditorSchemaModel.ts`.
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { AlertCircle, CheckCircle, Code, Plus, Settings2, Shapes, X } from 'lucide-react';
 import { Alert } from '@/app/components/ui/Alert';
 import { Badge } from '@/app/components/ui/Badge';
@@ -44,6 +51,18 @@ import { cn } from '@lib/utils';
 import dynamic from 'next/dynamic';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
+import {
+  INITIAL_PRIMITIVE_FORM_DATA,
+  PRIMITIVE_CATEGORIES,
+  buildSchemaFromForm,
+  categoryOfSchema,
+  formBlockingKeys,
+  formDataFromSchema,
+  isSchemaObject,
+  parseSchemaJson,
+  type PrimitiveFormData,
+  type SchemaObject,
+} from './primitiveEditorSchemaModel';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), { ssr: false });
 
@@ -63,48 +82,6 @@ interface Props {
   onSave: () => void;
   onMessage: (type: 'success' | 'error', message: string) => void;
 }
-
-interface PrimitiveFormData {
-  // Basic
-  name: string;
-  description: string;
-  category: string;
-  tags: string;
-
-  // String constraints
-  format: string;
-  pattern: string;
-  minLength: string;
-  maxLength: string;
-
-  // Number constraints
-  minimum: string;
-  maximum: string;
-  exclusiveMinimum: boolean;
-  exclusiveMaximum: boolean;
-  multipleOf: string;
-
-  // Array constraints
-  minItems: string;
-  maxItems: string;
-  uniqueItems: boolean;
-  arrayItemType: string;
-
-  // Object constraints
-  minProperties: string;
-  maxProperties: string;
-  additionalProperties: boolean;
-
-  // Common
-  enum: string[];
-  defaultValue: string;
-  nullable: boolean;
-
-  // Examples
-  examples: string[];
-}
-
-const CATEGORIES = ['string', 'number', 'integer', 'boolean', 'array', 'object'];
 
 const STRING_FORMATS = [
   { value: '', label: 'None' },
@@ -133,174 +110,96 @@ const ARRAY_ITEM_TYPES = [
   { value: 'object', label: 'Object' },
 ];
 
-const initialFormData: PrimitiveFormData = {
-  name: '',
-  description: '',
-  category: 'string',
-  tags: '',
-  format: '',
-  pattern: '',
-  minLength: '',
-  maxLength: '',
-  minimum: '',
-  maximum: '',
-  exclusiveMinimum: false,
-  exclusiveMaximum: false,
-  multipleOf: '',
-  minItems: '',
-  maxItems: '',
-  uniqueItems: false,
-  arrayItemType: 'string',
-  minProperties: '',
-  maxProperties: '',
-  additionalProperties: true,
-  enum: [],
-  defaultValue: '',
-  nullable: false,
-  examples: [],
-};
+/** What the editor opens with for one primitive (or for a new one). */
+interface InitialEditorState {
+  formData: PrimitiveFormData;
+  baseSchema: SchemaObject;
+  blockingKeys: string[];
+  advancedJson: string;
+}
 
+/**
+ * Derive the editor's opening state.
+ *
+ * The Advanced tab always opens on the stored schema itself, never on the form's reading of it,
+ * and a schema the form cannot represent opens with the form locked.
+ *
+ * @param primitive The primitive being edited, or null when creating one.
+ * @returns The form state, the base schema, the blocking keys and the Advanced tab's text.
+ */
+function initialEditorState(primitive: Primitive | null): InitialEditorState {
+  if (!primitive) {
+    return {
+      formData: INITIAL_PRIMITIVE_FORM_DATA,
+      baseSchema: {},
+      blockingKeys: [],
+      advancedJson: JSON.stringify({ type: 'string' }, null, 2),
+    };
+  }
+  const schema = isSchemaObject(primitive.schema) ? primitive.schema : {};
+  return {
+    formData: formDataFromSchema(schema, {
+      name: primitive.name,
+      description: primitive.description || '',
+      category: primitive.category,
+      tags: (primitive.tags ?? []).join(', '),
+    }),
+    baseSchema: schema,
+    blockingKeys: formBlockingKeys(schema, primitive.category),
+    advancedJson: JSON.stringify(primitive.schema ?? {}, null, 2),
+  };
+}
+
+/**
+ * The create / edit primitive dialog.
+ *
+ * The opening state is derived once, when the dialog mounts: mount it per primitive (the page
+ * renders it conditionally and keys it by the primitive's id).
+ *
+ * @param props The primitive to edit (null to create), and the close / saved / message callbacks.
+ * @returns The dialog.
+ */
 export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMessage }: Props) {
   // The raw-JSON tab is painted in the reader's own theme rather than Monaco's `vs-dark`, which
   // was a black box on a paper page in six of the nine appearances.
   const monacoTheme = useHiveMonacoTheme();
-  const [formData, setFormData] = useState<PrimitiveFormData>(initialFormData);
-  const [activeTab, setActiveTab] = useState<'form' | 'advanced'>('form');
-  const [advancedJson, setAdvancedJson] = useState('');
+  const [initial] = useState(() => initialEditorState(primitive));
+  const [formData, setFormData] = useState<PrimitiveFormData>(initial.formData);
+  /** The schema the form writes on top of: the stored one, or what Advanced last held. */
+  const [baseSchema, setBaseSchema] = useState<SchemaObject>(initial.baseSchema);
+  /** Keys of the base schema the form cannot represent. While there are any, the form is read-only. */
+  const [blockingKeys, setBlockingKeys] = useState<string[]>(initial.blockingKeys);
+  /** The description field's value when the base schema was adopted; see `writeDescription`. */
+  const [descriptionBaseline, setDescriptionBaseline] = useState(initial.formData.description);
+  const [activeTab, setActiveTab] = useState<'form' | 'advanced'>(
+    initial.blockingKeys.length > 0 ? 'advanced' : 'form'
+  );
+  const [advancedJson, setAdvancedJson] = useState(initial.advancedJson);
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [schemaError, setSchemaError] = useState<string | null>(null);
   const [enumInput, setEnumInput] = useState('');
   const [exampleInput, setExampleInput] = useState('');
 
-  // Initialize form from primitive
-  useEffect(() => {
-    if (primitive) {
-      const schema = primitive.schema;
-      setFormData({
-        name: primitive.name,
-        description: primitive.description || '',
-        category: primitive.category,
-        tags: primitive.tags.join(', '),
-        format: (schema.format as string) || '',
-        pattern: (schema.pattern as string) || '',
-        minLength: schema.minLength !== undefined ? String(schema.minLength) : '',
-        maxLength: schema.maxLength !== undefined ? String(schema.maxLength) : '',
-        minimum: schema.minimum !== undefined ? String(schema.minimum) : (schema.exclusiveMinimum !== undefined ? String(schema.exclusiveMinimum) : ''),
-        maximum: schema.maximum !== undefined ? String(schema.maximum) : (schema.exclusiveMaximum !== undefined ? String(schema.exclusiveMaximum) : ''),
-        exclusiveMinimum: schema.exclusiveMinimum !== undefined,
-        exclusiveMaximum: schema.exclusiveMaximum !== undefined,
-        multipleOf: schema.multipleOf !== undefined ? String(schema.multipleOf) : '',
-        minItems: schema.minItems !== undefined ? String(schema.minItems) : '',
-        maxItems: schema.maxItems !== undefined ? String(schema.maxItems) : '',
-        uniqueItems: Boolean(schema.uniqueItems),
-        arrayItemType: ((schema.items as Record<string, unknown>)?.type as string) || 'string',
-        minProperties: schema.minProperties !== undefined ? String(schema.minProperties) : '',
-        maxProperties: schema.maxProperties !== undefined ? String(schema.maxProperties) : '',
-        additionalProperties: schema.additionalProperties !== false,
-        enum: Array.isArray(schema.enum) ? schema.enum.map(String) : [],
-        defaultValue: schema.default !== undefined ? JSON.stringify(schema.default) : '',
-        nullable: Array.isArray(schema.type) && (schema.type as string[]).includes('null'),
-        examples: Array.isArray(schema.examples) ? schema.examples.map((e: unknown) => JSON.stringify(e)) : [],
-      });
-      setAdvancedJson(JSON.stringify(primitive.schema, null, 2));
-    } else {
-      setFormData(initialFormData);
-      setAdvancedJson(JSON.stringify({ type: 'string' }, null, 2));
-    }
-  }, [primitive]);
+  const formLocked = blockingKeys.length > 0;
+  /** The form's schema fields wait while saving and stay read-only while the form is locked. */
+  const schemaFieldsDisabled = saving || formLocked;
 
-  // Build schema from form data
-  const buildSchema = useMemo(() => {
-    const schema: Record<string, unknown> = {
-      type: formData.nullable ? [formData.category, 'null'] : formData.category,
-    };
-
-    // Description in schema
-    if (formData.description) {
-      schema.description = formData.description;
-    }
-
-    // String constraints
-    if (formData.category === 'string') {
-      if (formData.format) schema.format = formData.format;
-      if (formData.pattern) schema.pattern = formData.pattern;
-      if (formData.minLength) schema.minLength = parseInt(formData.minLength, 10);
-      if (formData.maxLength) schema.maxLength = parseInt(formData.maxLength, 10);
-    }
-
-    // Number/Integer constraints
-    if (formData.category === 'number' || formData.category === 'integer') {
-      if (formData.minimum) {
-        if (formData.exclusiveMinimum) {
-          schema.exclusiveMinimum = parseFloat(formData.minimum);
-        } else {
-          schema.minimum = parseFloat(formData.minimum);
-        }
-      }
-      if (formData.maximum) {
-        if (formData.exclusiveMaximum) {
-          schema.exclusiveMaximum = parseFloat(formData.maximum);
-        } else {
-          schema.maximum = parseFloat(formData.maximum);
-        }
-      }
-      if (formData.multipleOf) schema.multipleOf = parseFloat(formData.multipleOf);
-    }
-
-    // Array constraints
-    if (formData.category === 'array') {
-      schema.items = { type: formData.arrayItemType };
-      if (formData.minItems) schema.minItems = parseInt(formData.minItems, 10);
-      if (formData.maxItems) schema.maxItems = parseInt(formData.maxItems, 10);
-      if (formData.uniqueItems) schema.uniqueItems = true;
-    }
-
-    // Object constraints
-    if (formData.category === 'object') {
-      schema.properties = {};
-      if (formData.minProperties) schema.minProperties = parseInt(formData.minProperties, 10);
-      if (formData.maxProperties) schema.maxProperties = parseInt(formData.maxProperties, 10);
-      if (!formData.additionalProperties) schema.additionalProperties = false;
-    }
-
-    // Common constraints
-    if (formData.enum.length > 0) {
-      schema.enum = formData.category === 'integer'
-        ? formData.enum.map(v => parseInt(v, 10))
-        : formData.category === 'number'
-        ? formData.enum.map(v => parseFloat(v))
-        : formData.enum;
-    }
-
-    if (formData.defaultValue) {
-      try {
-        schema.default = JSON.parse(formData.defaultValue);
-      } catch {
-        // Use as string if not valid JSON
-        schema.default = formData.defaultValue;
-      }
-    }
-
-    if (formData.examples.length > 0) {
-      schema.examples = formData.examples.map(e => {
-        try {
-          return JSON.parse(e);
-        } catch {
-          return e;
-        }
-      });
-    }
-
-    return schema;
-  }, [formData]);
-
-  // Update advanced JSON when form changes
-  useEffect(() => {
-    if (activeTab === 'form') {
-      setAdvancedJson(JSON.stringify(buildSchema, null, 2));
-    }
-  }, [buildSchema, activeTab]);
+  /**
+   * The schema the form would save: the base schema with the form's own keys laid over it.
+   *
+   * The description is written only once the field has been edited, because the record's
+   * description and the schema's are stored separately: an untouched field must not copy one over
+   * the other.
+   */
+  const formSchema = useMemo(
+    () =>
+      buildSchemaFromForm(formData, baseSchema, {
+        writeDescription: formData.description !== descriptionBaseline,
+        isNew: !primitive,
+      }),
+    [formData, baseSchema, descriptionBaseline, primitive]
+  );
 
   const updateField = <K extends keyof PrimitiveFormData>(field: K, value: PrimitiveFormData[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -342,6 +241,13 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
         setSchemaError(null);
         return true;
       } catch (err) {
+        // A `$ref` to another type cannot be resolved here: the registry resolves it, not this
+        // dialog. That is not an invalid schema, and treating it as one would make every type
+        // that references another unsaveable from Advanced (RCU-70, #7874).
+        if ((err as { missingRef?: unknown }).missingRef !== undefined) {
+          setSchemaError(null);
+          return true;
+        }
         const error = err as Error;
         setSchemaError(`Invalid JSON Schema: ${error.message}`);
         return false;
@@ -363,6 +269,43 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
     }
   };
 
+  /** Form → Advanced: show the schema the form would save. A locked form has nothing to add. */
+  const showAdvanced = () => {
+    if (activeTab === 'advanced') return;
+    if (!formLocked) setAdvancedJson(JSON.stringify(formSchema, null, 2));
+    setSchemaError(null);
+    setValidationError(null);
+    setActiveTab('advanced');
+  };
+
+  /**
+   * Advanced → Form: the JSON becomes the new base schema and the form is read again from it, so
+   * what was typed in Advanced is kept. Invalid JSON stays in Advanced, where it can be fixed.
+   */
+  const showForm = () => {
+    if (activeTab === 'form') return;
+    const parsed = validateSchema(advancedJson) ? parseSchemaJson(advancedJson) : null;
+    if (!parsed) {
+      setValidationError('Fix the JSON Schema before switching to the form');
+      return;
+    }
+    // A type's kind is fixed once created; a new one follows the schema when it names a known kind.
+    const category = primitive ? primitive.category : (categoryOfSchema(parsed) ?? formData.category);
+    setBaseSchema(parsed);
+    setBlockingKeys(formBlockingKeys(parsed, category));
+    setDescriptionBaseline(formData.description);
+    setFormData((prev) =>
+      formDataFromSchema(parsed, {
+        name: prev.name,
+        description: prev.description,
+        category,
+        tags: prev.tags,
+      })
+    );
+    setValidationError(null);
+    setActiveTab('form');
+  };
+
   const handleSave = async () => {
     setValidationError(null);
 
@@ -373,19 +316,20 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
 
     let finalSchema: Record<string, unknown>;
 
-    if (activeTab === 'advanced') {
+    // A locked form edits only the name, description and tags: the schema is Advanced's.
+    if (activeTab === 'advanced' || formLocked) {
       if (!validateSchema(advancedJson)) {
         setValidationError('Please fix schema errors before saving');
         return;
       }
-      try {
-        finalSchema = JSON.parse(advancedJson);
-      } catch {
+      const parsed = parseSchemaJson(advancedJson);
+      if (!parsed) {
         setValidationError('Invalid JSON schema');
         return;
       }
+      finalSchema = parsed;
     } else {
-      finalSchema = buildSchema;
+      finalSchema = formSchema;
     }
 
     const tags = formData.tags.split(',').map(t => t.trim()).filter(t => t.length > 0);
@@ -433,7 +377,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           id="format"
           value={formData.format}
           onChange={(e) => updateField('format', e.target.value)}
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
           className="hive-control prm-select"
         >
           {STRING_FORMATS.map((f) => (
@@ -451,7 +395,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           value={formData.pattern}
           onChange={(e) => updateField('pattern', e.target.value)}
           placeholder="^[a-zA-Z0-9]+$"
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
         />
       </div>
       <div className="prm-field">
@@ -462,7 +406,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           min="0"
           value={formData.minLength}
           onChange={(e) => updateField('minLength', e.target.value)}
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
         />
       </div>
       <div className="prm-field">
@@ -473,7 +417,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           min="0"
           value={formData.maxLength}
           onChange={(e) => updateField('maxLength', e.target.value)}
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
         />
       </div>
     </div>
@@ -491,13 +435,14 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
               type="number"
               value={formData.minimum}
               onChange={(e) => updateField('minimum', e.target.value)}
-              disabled={saving}
+              disabled={schemaFieldsDisabled}
             />
             <span className="prm-check">
               <Checkbox
                 id="exclusive-minimum"
                 checked={formData.exclusiveMinimum}
                 onCheckedChange={(checked) => updateField('exclusiveMinimum', !!checked)}
+                disabled={schemaFieldsDisabled}
               />
               <Label htmlFor="exclusive-minimum">Exclusive</Label>
             </span>
@@ -511,13 +456,14 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
               type="number"
               value={formData.maximum}
               onChange={(e) => updateField('maximum', e.target.value)}
-              disabled={saving}
+              disabled={schemaFieldsDisabled}
             />
             <span className="prm-check">
               <Checkbox
                 id="exclusive-maximum"
                 checked={formData.exclusiveMaximum}
                 onCheckedChange={(checked) => updateField('exclusiveMaximum', !!checked)}
+                disabled={schemaFieldsDisabled}
               />
               <Label htmlFor="exclusive-maximum">Exclusive</Label>
             </span>
@@ -533,7 +479,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           value={formData.multipleOf}
           onChange={(e) => updateField('multipleOf', e.target.value)}
           placeholder="e.g., 0.01 for currency"
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
         />
       </div>
     </>
@@ -549,7 +495,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             id="arrayItemType"
             value={formData.arrayItemType}
             onChange={(e) => updateField('arrayItemType', e.target.value)}
-            disabled={saving}
+            disabled={schemaFieldsDisabled}
             className="hive-control prm-select"
           >
             {ARRAY_ITEM_TYPES.map((t) => (
@@ -567,7 +513,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             min="0"
             value={formData.minItems}
             onChange={(e) => updateField('minItems', e.target.value)}
-            disabled={saving}
+            disabled={schemaFieldsDisabled}
           />
         </div>
         <div className="prm-field">
@@ -578,7 +524,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             min="0"
             value={formData.maxItems}
             onChange={(e) => updateField('maxItems', e.target.value)}
-            disabled={saving}
+            disabled={schemaFieldsDisabled}
           />
         </div>
       </div>
@@ -587,6 +533,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           id="unique-items"
           checked={formData.uniqueItems}
           onCheckedChange={(checked) => updateField('uniqueItems', !!checked)}
+          disabled={schemaFieldsDisabled}
         />
         <Label htmlFor="unique-items">Unique items only</Label>
       </span>
@@ -605,7 +552,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             min="0"
             value={formData.minProperties}
             onChange={(e) => updateField('minProperties', e.target.value)}
-            disabled={saving}
+            disabled={schemaFieldsDisabled}
           />
         </div>
         <div className="prm-field">
@@ -616,7 +563,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             min="0"
             value={formData.maxProperties}
             onChange={(e) => updateField('maxProperties', e.target.value)}
-            disabled={saving}
+            disabled={schemaFieldsDisabled}
           />
         </div>
       </div>
@@ -625,6 +572,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           id="additional-properties"
           checked={formData.additionalProperties}
           onCheckedChange={(checked) => updateField('additionalProperties', !!checked)}
+          disabled={schemaFieldsDisabled}
         />
         <Label htmlFor="additional-properties">Allow additional properties</Label>
       </span>
@@ -669,6 +617,8 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
               type="button"
               className="prm-chip__remove"
               onClick={() => onRemove(value)}
+              disabled={schemaFieldsDisabled}
+              title={formLocked ? 'Edit this schema in Advanced JSON' : saving ? 'Wait for the save to finish' : undefined}
               aria-label={`Remove ${value}`}
             >
               <X aria-hidden />
@@ -686,14 +636,14 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             onAdd();
           }}
           placeholder={placeholder}
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
         />
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onAdd}
-          disabled={saving}
+          disabled={schemaFieldsDisabled}
           aria-label={`Add to ${label.toLowerCase()}`}
         >
           <Plus aria-hidden />
@@ -703,7 +653,13 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
   );
 
   return (
-    <Dialog open onOpenChange={onClose}>
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        // Escape and an outside click wait for a save in flight, as Cancel does.
+        if (!next && !saving) onClose();
+      }}
+    >
       <DialogContent size="xl" className="prm-dialog prm-dialog--tall" aria-describedby={undefined}>
         <DialogHeader className="prm-dialog__head">
           <span className="tnt-icon-tile" data-tone="accent" aria-hidden>
@@ -726,7 +682,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             type="button"
             role="tab"
             aria-selected={activeTab === 'form'}
-            onClick={() => setActiveTab('form')}
+            onClick={showForm}
             className={tabTriggerClass({ active: activeTab === 'form' })}
           >
             <Settings2 aria-hidden />
@@ -736,7 +692,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             type="button"
             role="tab"
             aria-selected={activeTab === 'advanced'}
-            onClick={() => setActiveTab('advanced')}
+            onClick={showAdvanced}
             className={tabTriggerClass({ active: activeTab === 'advanced' })}
           >
             <Code aria-hidden />
@@ -753,6 +709,16 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
 
           {activeTab === 'form' ? (
             <>
+              {formLocked && (
+                <Alert variant="warn" data-testid="primitive-form-locked">
+                  <span>
+                    This schema uses keywords the form cannot show (
+                    <span className="mono">{blockingKeys.join(', ')}</span>), so its schema fields
+                    are read-only here. Edit the schema in Advanced JSON; the name, description and
+                    tags can still be changed on this tab.
+                  </span>
+                </Alert>
+              )}
               <section className="prm-form-section">
                 <h3 className="prm-form-section__title">Basic information</h3>
                 <div className="prm-grid-2">
@@ -776,10 +742,10 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
                       id="category"
                       value={formData.category}
                       onChange={(e) => updateField('category', e.target.value)}
-                      disabled={saving || !!primitive}
+                      disabled={schemaFieldsDisabled || !!primitive}
                       className="hive-control prm-select"
                     >
-                      {CATEGORIES.map((cat) => (
+                      {PRIMITIVE_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
                           {cat}
                         </option>
@@ -817,6 +783,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
                       id="nullable"
                       checked={formData.nullable}
                       onCheckedChange={(checked) => updateField('nullable', !!checked)}
+                      disabled={schemaFieldsDisabled}
                     />
                     <Label htmlFor="nullable">Nullable (allows null value)</Label>
                   </span>
@@ -872,7 +839,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
                             ? 'true'
                             : '0'
                       }
-                      disabled={saving}
+                      disabled={schemaFieldsDisabled}
                     />
                     <p className="prm-hint">
                       For strings use quotes, for objects/arrays use JSON
@@ -895,13 +862,20 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
               <section className="prm-form-section">
                 <h3 className="prm-form-section__title">
                   Schema preview
-                  <Badge variant="ok">
-                    <CheckCircle aria-hidden />
-                    Valid
-                  </Badge>
+                  {formLocked && schemaError ? (
+                    <Badge variant="danger">
+                      <AlertCircle aria-hidden />
+                      Invalid
+                    </Badge>
+                  ) : (
+                    <Badge variant="ok">
+                      <CheckCircle aria-hidden />
+                      Valid
+                    </Badge>
+                  )}
                 </h3>
                 <pre className="prm-code prm-code--tall" data-testid="primitive-schema-preview">
-                  {JSON.stringify(buildSchema, null, 2)}
+                  {formLocked ? advancedJson : JSON.stringify(formSchema, null, 2)}
                 </pre>
               </section>
             </>
@@ -909,8 +883,9 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
             <>
               <Alert variant="warn">
                 <span>
-                  Changes in Advanced mode will override the form. Switch to the Form tab to use the
-                  visual editor.
+                  {formLocked
+                    ? 'This schema uses keywords the form cannot show, so it is edited here. Nothing is changed unless you change it.'
+                    : 'What you change here is kept when you switch back to the Form tab.'}
                 </span>
               </Alert>
 
@@ -960,7 +935,7 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
           </Button>
           <Button
             onClick={() => void handleSave()}
-            disabled={saving || (activeTab === 'advanced' && !!schemaError)}
+            disabled={saving || ((activeTab === 'advanced' || formLocked) && !!schemaError)}
           >
             {saving ? 'Saving…' : primitive ? 'Update' : 'Create'}
           </Button>

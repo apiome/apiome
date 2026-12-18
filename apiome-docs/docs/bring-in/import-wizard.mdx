@@ -250,12 +250,16 @@ default cadence with `APIOME_REFRESH_DEFAULT_INTERVAL` (seconds).
 
 ### Git Repository
 
-You need a linked GitHub or GitLab account first — **“Go to Linked accounts”** takes you there.
+You need a linked GitHub account first — **“Go to Linked accounts”** takes you there. Only GitHub
+accounts are listed: other linked accounts sign you in but have no repositories to browse.
 
 1. **Click “Git Repository”** and enter the **Repository URL** (`https://github.com/org/repo` or
    `org/repo`), then **click “Load repository”**.
 2. Choose a **Branch** or **Tag** and the **Spec path** — for example `specs/openapi.yaml`.
 3. **Click “Open file”**, then **“Analyze →”**.
+
+The file can be any text format the importer reads, for example `.yaml`, `.json`, `.graphql`,
+`.proto`, `.raml`, `.avsc` or `.thrift`.
 
 To import many files from one repository, register it under [Repositories](./repositories.mdx)
 instead.

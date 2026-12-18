@@ -38,6 +38,8 @@ import {
   DialogContent,
 } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
+import { ErrorState } from '../../ui/ErrorState';
+import { useDialogDismissGuard } from '../../../hooks/useDialogDismissGuard';
 import { Disclosure, EditorPane } from './MockScenarioFields';
 import { Input } from '../../ui/Input';
 import { Textarea } from '../../ui/Textarea';
@@ -610,6 +612,14 @@ export function MockScenarioEditor({
   const [drafts, setDrafts] = useState<ScenarioDraft[]>([]);
   const [chaos, setChaos] = useState<ChaosDraft>(() => chaosDraftFromPayload());
   const [loading, setLoading] = useState(false);
+  /**
+   * Why the stored definitions could not be read, or null. While set, the editor is not drawn:
+   * an empty editor after a failed load is indistinguishable from "nothing stored", and saving it
+   * would replace the version's scenarios and clear its chaos settings (RCU-70, #7874).
+   */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  /** The drafts as last loaded, serialized: null until a load has succeeded, which is what Save waits for. */
+  const [loadedSnapshot, setLoadedSnapshot] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [operations, setOperations] = useState<MockAuthoringOperation[]>([]);
@@ -617,10 +627,16 @@ export function MockScenarioEditor({
   const [previewKey, setPreviewKey] = useState('');
   /** Textareas the token picker inserts into, keyed by `scenario:operation:response:field`. */
   const templateFields = useRef(new Map<string, HTMLTextAreaElement | null>());
+  /** The newest load: an older one that answers late (another version, a retry) is dropped. */
+  const loadToken = useRef(0);
 
   /** Load persisted definitions every time the dialog opens. */
   const load = useCallback(async () => {
+    const token = ++loadToken.current;
+    const isCurrent = () => loadToken.current === token;
     setLoading(true);
+    setLoadError(null);
+    setLoadedSnapshot(null);
     setErrors([]);
     try {
       const query = `projectId=${encodeURIComponent(projectId)}`;
@@ -631,16 +647,23 @@ export function MockScenarioEditor({
         fetch(`/api/versions/${versionRecordId}/mock/operations?${query}`).catch(() => null),
       ]);
       const payload = await response.json().catch(() => null);
+      if (!isCurrent()) return;
       if (!response.ok || !payload?.success) {
-        toast.error(payload?.error || `Failed to load scenarios for v${versionLabel}.`);
+        const message = payload?.error || `Failed to load scenarios for v${versionLabel}.`;
+        setLoadError(message);
+        toast.error(message);
         return;
       }
-      setDrafts(draftsFromPayload((payload.scenarios ?? {}) as MockScenariosPayload));
-      setChaos(chaosDraftFromPayload((payload.chaos ?? undefined) as MockChaosPayload | undefined));
+      const loadedDrafts = draftsFromPayload((payload.scenarios ?? {}) as MockScenariosPayload);
+      const loadedChaos = chaosDraftFromPayload((payload.chaos ?? undefined) as MockChaosPayload | undefined);
+      setDrafts(loadedDrafts);
+      setChaos(loadedChaos);
+      setLoadedSnapshot(JSON.stringify({ drafts: loadedDrafts, chaos: loadedChaos }));
 
       // The catalogue only powers the token picker and the preview's operation list, so a failure
       // here degrades those rather than blocking the editor the way a failed scenario load does.
       const catalogued = await catalogue?.json().catch(() => null);
+      if (!isCurrent()) return;
       if (catalogue?.ok && catalogued?.success) {
         const listed = (catalogued.operations ?? []) as MockAuthoringOperation[];
         setOperations(listed);
@@ -651,10 +674,12 @@ export function MockScenarioEditor({
         setFixtures([]);
       }
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to load mock scenarios:', error);
+      setLoadError(`Failed to load scenarios for v${versionLabel}.`);
       toast.error(`Failed to load scenarios for v${versionLabel}.`);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [versionRecordId, projectId, versionLabel]);
 
@@ -662,9 +687,21 @@ export function MockScenarioEditor({
     if (open) void load();
   }, [open, load]);
 
+  const loaded = loadedSnapshot !== null;
+  /** Whether the drafts differ from what was loaded: closing then asks first. */
+  const dirty = loaded && JSON.stringify({ drafts, chaos }) !== loadedSnapshot;
+  const dismissGuard = useDialogDismissGuard({
+    busy: saving,
+    dirty,
+    onClose: () => onOpenChange(false),
+    title: 'Discard your scenario changes?',
+    description: `The changes to the scenarios for v${versionLabel} have not been saved. Closing now discards them.`,
+  });
+
   /** Validate drafts client-side, then PUT the full definition set. */
   const handleSave = async () => {
-    if (saving) return;
+    // Never write over stored definitions that were not read first.
+    if (saving || !loaded) return;
     const { payload, errors: clientErrors } = payloadFromDrafts(drafts);
     const chaosPayload = chaosDraftIsEmpty(chaos)
       ? undefined
@@ -801,7 +838,7 @@ export function MockScenarioEditor({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={dismissGuard.onOpenChange}>
       <DialogContent
         className="vdlg-dialog vdlg-dialog--lg"
         data-testid={`mock-scenario-editor-${versionRecordId}`}
@@ -820,10 +857,18 @@ export function MockScenarioEditor({
           }
         />
 
-        {loading ? (
+        {loading || (!loaded && !loadError) ? (
           <p className="hive-quiet" data-testid="mock-scenario-loading">
             {VERSION_DIALOG_COPY.scenariosLoading}
           </p>
+        ) : loadError ? (
+          <div data-testid="mock-scenario-load-error">
+            <ErrorState
+              title="Scenarios could not be loaded"
+              description={`${loadError} Nothing was changed; try again to edit them.`}
+              onRetry={() => void load()}
+            />
+          </div>
         ) : (
           <div className="vdlg-form">
             {drafts.length === 0 && (
@@ -1216,13 +1261,13 @@ export function MockScenarioEditor({
             )}
 
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+              <Button type="button" variant="outline" onClick={dismissGuard.requestClose} disabled={saving}>
                 Cancel
               </Button>
               <Button
                 type="button"
                 onClick={() => void handleSave()}
-                disabled={saving}
+                disabled={saving || !loaded}
                 data-testid="mock-scenario-save"
               >
                 {saving ? 'Saving…' : 'Save scenarios'}
@@ -1230,6 +1275,7 @@ export function MockScenarioEditor({
             </div>
           </div>
         )}
+        {dismissGuard.dialog}
       </DialogContent>
     </Dialog>
   );

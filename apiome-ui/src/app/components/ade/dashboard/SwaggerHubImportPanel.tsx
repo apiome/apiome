@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Cloud, Eye, EyeOff, CheckCircle2, AlertTriangle, Loader2, FileCode, Search, ExternalLink } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { fetchFromSwaggerHub, validateSwaggerHubOptions, SwaggerHubImportOptions, SwaggerHubImportResult } from '../../../utils/swaggerhub-import';
@@ -60,6 +60,9 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
     }
   }, [version, useLatestVersion]);
 
+  /** The newest SwaggerHub fetch; see `handleTestConnection`. */
+  const requestToken = useRef(0);
+
   // Build import options
   const buildOptions = (): SwaggerHubImportOptions => ({
     owner: owner.trim(),
@@ -81,6 +84,10 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
       return;
     }
 
+    // The request this answer belongs to. Editing any field (or testing again) starts a newer one,
+    // and an older answer must not publish API A to the wizard while the form shows B (RCU-70, #7874).
+    const token = ++requestToken.current;
+    const isCurrent = () => requestToken.current === token;
     setIsFetching(true);
     setFetchResult(null);
     setFileMetadata(null);
@@ -88,6 +95,7 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
 
     try {
       const result = await fetchFromSwaggerHub(options);
+      if (!isCurrent()) return;
       setFetchResult(result);
 
       if (result.success && result.content) {
@@ -100,17 +108,21 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
         onSpecificationFetched(result.content, result.filename || 'swaggerhub-spec.json', metadata);
       }
     } catch (error) {
+      if (!isCurrent()) return;
       setFetchResult({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch specification'
       });
     } finally {
-      setIsFetching(false);
+      if (isCurrent()) setIsFetching(false);
     }
   };
 
   // Reset tested state when inputs change
   useEffect(() => {
+    // A fetch in flight is for the previous inputs: drop its answer.
+    requestToken.current += 1;
+    setIsFetching(false);
     setSpecTested(false);
     setFetchResult(null);
     setFileMetadata(null);

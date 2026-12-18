@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GitCompareArrows, Loader2, ScrollText } from 'lucide-react';
 import { Alert } from '@/app/components/ui/Alert';
 import { Badge } from '@/app/components/ui/Badge';
@@ -137,9 +137,16 @@ export function VersionChangesPanel({ projectId, versions, onOpenDiff }: Version
     return map;
   }, [summaries]);
 
+  /** The newest detail request: an older revision's answer that arrives late is dropped. */
+  const detailToken = useRef(0);
+
   const loadDetail = useCallback(async () => {
+    // Taken before the early return too, so choosing "no revision" also cancels a request in flight.
+    const token = ++detailToken.current;
+    const isCurrent = () => detailToken.current === token;
     if (!revisionId || !projectId) {
       setDetail(null);
+      setDetailLoading(false);
       return;
     }
     setDetailLoading(true);
@@ -154,6 +161,8 @@ export function VersionChangesPanel({ projectId, versions, onOpenDiff }: Version
         error?: string;
         changelog?: VersionChangelog;
       };
+      // Another revision was chosen meanwhile: this changelog is not the one on screen (RCU-70, #7874).
+      if (!isCurrent()) return;
       if (!json.success || !json.changelog) {
         setDetail(null);
         // A 404 means classification is still pending (or predates the backfill);
@@ -167,10 +176,11 @@ export function VersionChangesPanel({ projectId, versions, onOpenDiff }: Version
       }
       setDetail(json.changelog);
     } catch (e) {
+      if (!isCurrent()) return;
       setDetail(null);
       setDetailError(e instanceof Error ? e.message : 'Failed to load changelog');
     } finally {
-      setDetailLoading(false);
+      if (isCurrent()) setDetailLoading(false);
     }
   }, [revisionId, projectId]);
 
