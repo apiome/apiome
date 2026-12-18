@@ -70,6 +70,29 @@ export async function withClient<T>(
   }
 }
 
+/**
+ * Run `fn` inside one transaction on `client`: `BEGIN`, then `COMMIT` when `fn` resolves or
+ * `ROLLBACK` when it throws (the original error is rethrown; a failed rollback is ignored).
+ *
+ * @param client - an open connection with no transaction in progress.
+ * @param fn - the work to do; every statement it runs on `client` is part of the transaction.
+ * @returns what `fn` returns.
+ */
+export async function withTransaction<T>(
+  client: pg.Client,
+  fn: (client: pg.Client) => Promise<T>,
+): Promise<T> {
+  await client.query("BEGIN");
+  try {
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  }
+}
+
 export type TenantRow = { id: string; slug: string; name: string };
 export type UserRow = { id: string; email: string; name: string };
 

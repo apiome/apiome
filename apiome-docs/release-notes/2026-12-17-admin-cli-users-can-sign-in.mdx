@@ -1,0 +1,26 @@
+---
+slug: admin-cli-users-can-sign-in
+title: "Users made with the admin CLI can sign in"
+description: "users create and users set-password write the sign-in credential; a reset signs the user out."
+authors: [apiome]
+---
+
+**Fixed.** A user created with the `apiome-db` admin CLI can now sign in with the password it
+printed, and a break-glass password reset takes effect at once. (#7775)
+
+{/* truncate */}
+
+- **`users create`** writes the email/password credential sign-in reads, and puts the new user on
+  the Free plan, as signing up does. Before, the printed password was rejected at sign-in, so the
+  first administrator of a new production install could not sign in.
+- **`users set-password`** replaces that credential and signs the user out of every session. Before,
+  the old password kept working after a reset.
+- **`tenants create --sample-creator`** makes the named user a member and an administrator of the
+  new tenant before it provisions the sample project. Before, the user owned the sample project
+  but was not a member of the tenant. An unknown user now stops the command before the tenant is
+  created.
+
+Each command writes its rows in one transaction: if any step fails, nothing is written.
+
+**Upgrading.** No migration. A user created with an earlier CLI has no credential to sign in with:
+run `apiome-db users set-password <email> --random-password` once for that user.

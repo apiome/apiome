@@ -336,20 +336,23 @@ tenantsCmd
   .option("--slug <slug>", "URL slug (lowercase-hyphenated; derived from --name if omitted)")
   .option("--description <description>", "Optional description")
   .option("--disabled", "Create the tenant in a disabled state", false)
-  .option("--sample-creator <user>", "Also provision the sample project, owned by this user (email or id)")
+  .option(
+    "--sample-creator <user>",
+    "Make this user (email or id) the tenant's owner (member + administrator) and provision the sample project for them",
+  )
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
     const slug = typeof opts.slug === "string" && opts.slug.trim() !== "" ? opts.slug.trim() : slugify(opts.name);
-    await withClient(connectionOf(g), async (client) => {
-      await tenants.createTenant(
+    const creator =
+      typeof opts.sampleCreator === "string" && opts.sampleCreator.trim() !== "" ? opts.sampleCreator.trim() : null;
+    await withClient(connectionOf(g), (client) =>
+      tenants.createTenantWithCreator(
         client,
         { name: opts.name, slug, description: opts.description, enabled: !opts.disabled },
+        creator,
         modeOf(g),
-      );
-      if (typeof opts.sampleCreator === "string" && opts.sampleCreator.trim() !== "") {
-        await tenants.provisionSample(client, slug, opts.sampleCreator.trim(), modeOf(g));
-      }
-    });
+      ),
+    );
   });
 
 tenantsCmd

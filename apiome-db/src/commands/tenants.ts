@@ -1,7 +1,7 @@
 import type pg from "pg";
 
 import { CliError } from "../errors.js";
-import { isUniqueViolation, resolveTenant, resolveUser } from "../db.js";
+import { isUniqueViolation, resolveTenant, resolveUser, withTransaction } from "../db.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
 import { confirmDestructive, isValidSlug } from "../util.js";
 
@@ -61,6 +61,33 @@ export async function provisionSample(
     tenant: tenant.slug,
     creator: user.email,
     project_id: projectId ?? "(already provisioned)",
+  });
+}
+
+/**
+ * `tenants create`, optionally with `--sample-creator`: create the tenant and, when a creator is
+ * named, make them its owner — a member and an administrator — and provision the sample project
+ * they own (RDB-6, #7775). All of it is one transaction: an unknown creator or a failed
+ * provisioning leaves no tenant behind.
+ *
+ * @param client - an open connection.
+ * @param input - the tenant to create.
+ * @param creatorRef - the owner's email or id, or `null` for a tenant with no owner.
+ * @param mode - output mode.
+ * @throws CliError on an invalid or taken slug, or an unknown creator.
+ */
+export async function createTenantWithCreator(
+  client: pg.Client,
+  input: CreateTenantInput,
+  creatorRef: string | null,
+  mode: OutputMode,
+): Promise<void> {
+  if (creatorRef !== null) await resolveUser(client, creatorRef);
+  await withTransaction(client, async (tx) => {
+    await createTenant(tx, input, mode);
+    if (creatorRef === null) return;
+    await addUserToTenant(tx, input.slug, creatorRef, { admin: true }, mode);
+    await provisionSample(tx, input.slug, creatorRef, mode);
   });
 }
 

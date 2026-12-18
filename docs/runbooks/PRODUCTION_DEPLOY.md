@@ -221,11 +221,12 @@ Production never loads the dev seed, so create real accounts with the `apiome-db
 (run through the `migrate` service image, which carries the full CLI):
 
 ```bash
-# A platform user (--random-password generates and prints one once).
+# A platform user on the Free plan (--random-password generates and prints one once; it is
+# the password Ada signs in with).
 dc --profile migrate run --rm migrate users create \
   --name "Ada Lovelace" --email ada@example.com --random-password
 
-# A tenant, with the user as owner, optionally provisioning the sample project.
+# A tenant, with the user as owner (member + administrator), provisioning the sample project.
 dc --profile migrate run --rm migrate tenants create \
   --name "Acme Corp" --slug acme-corp --sample-creator ada@example.com
 
