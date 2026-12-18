@@ -35,6 +35,8 @@ import { toast } from '../../ui/toast';
 
 import { Button } from '../../ui/Button';
 import { Dialog, DialogContent } from '../../ui/Dialog';
+import { ErrorState } from '../../ui/ErrorState';
+import { useDialogDismissGuard } from '../../../hooks/useDialogDismissGuard';
 import { Input } from '../../ui/Input';
 import {
   Select,
@@ -102,12 +104,26 @@ export function MockCorrelationEditor({
   const [previewKey, setPreviewKey] = useState('');
   const [errors, setErrors] = useState<CorrelationRowError[]>([]);
   const [loading, setLoading] = useState(false);
+  /**
+   * Why the stored block could not be read, or null. While set, the editor is not drawn: an "Off"
+   * editor after a failed load looks like "nothing stored", and saving it would write
+   * `correlation: null` over the version's stored block (RCU-70, #7874).
+   */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  /** The draft as last loaded, serialized: null until a load has succeeded, which is what Save waits for. */
+  const [loadedSnapshot, setLoadedSnapshot] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const expressionRefs = useRef<Array<HTMLInputElement | null>>([]);
+  /** The newest load: an older one that answers late (another version, a retry) is dropped. */
+  const loadToken = useRef(0);
 
   /** Load the stored block and the authoring catalogue every time the dialog opens. */
   const load = useCallback(async () => {
+    const token = ++loadToken.current;
+    const isCurrent = () => loadToken.current === token;
     setLoading(true);
+    setLoadError(null);
+    setLoadedSnapshot(null);
     setErrors([]);
     try {
       const query = `projectId=${encodeURIComponent(projectId)}`;
@@ -119,14 +135,18 @@ export function MockCorrelationEditor({
       ]);
       const correlationPayload = await correlationResponse.json().catch(() => null);
       const operationsPayload = await operationsResponse?.json().catch(() => null);
+      if (!isCurrent()) return;
 
       if (!correlationResponse.ok || !correlationPayload?.success) {
-        toast.error(
-          correlationPayload?.error || `Failed to load correlation for v${versionLabel}.`
-        );
+        const message =
+          correlationPayload?.error || `Failed to load correlation for v${versionLabel}.`;
+        setLoadError(message);
+        toast.error(message);
         return;
       }
-      setDraft(draftFromPayload(correlationPayload.correlation as CorrelationPayload | null));
+      const loadedDraft = draftFromPayload(correlationPayload.correlation as CorrelationPayload | null);
+      setDraft(loadedDraft);
+      setLoadedSnapshot(JSON.stringify(loadedDraft));
 
       if (operationsResponse?.ok && operationsPayload?.success) {
         const listed = (operationsPayload.operations ?? []) as MockAuthoringOperation[];
@@ -143,10 +163,12 @@ export function MockCorrelationEditor({
         );
       }
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to load mock correlation:', error);
+      setLoadError(`Failed to load correlation for v${versionLabel}.`);
       toast.error(`Failed to load correlation for v${versionLabel}.`);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [projectId, versionLabel, versionRecordId]);
 
@@ -195,9 +217,21 @@ export function MockCorrelationEditor({
     });
   };
 
+  const loaded = loadedSnapshot !== null;
+  /** Whether the draft differs from what was loaded: closing then asks first. */
+  const dirty = loaded && JSON.stringify(draft) !== loadedSnapshot;
+  const dismissGuard = useDialogDismissGuard({
+    busy: saving,
+    dirty,
+    onClose: () => onOpenChange(false),
+    title: 'Discard your correlation changes?',
+    description: `The changes to response correlation for v${versionLabel} have not been saved. Closing now discards them.`,
+  });
+
   /** Validate client-side, then PUT the whole block. */
   const handleSave = async () => {
-    if (saving) return;
+    // Never write over a stored block that was not read first.
+    if (saving || !loaded) return;
     const { payload, errors: clientErrors } = payloadFromDraft(draft);
     if (clientErrors.length > 0 || !payload) {
       setErrors(clientErrors);
@@ -237,7 +271,7 @@ export function MockCorrelationEditor({
   const blockLevel = blockErrors(errors);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={dismissGuard.onOpenChange}>
       <DialogContent
         className="vdlg-dialog vdlg-dialog--lg"
         data-testid={`mock-correlation-editor-${versionRecordId}`}
@@ -255,10 +289,18 @@ export function MockCorrelationEditor({
           }
         />
 
-        {loading ? (
+        {loading || (!loaded && !loadError) ? (
           <p className="hive-quiet" data-testid="mock-correlation-loading">
             Loading correlation…
           </p>
+        ) : loadError ? (
+          <div data-testid="mock-correlation-load-error">
+            <ErrorState
+              title="Correlation could not be loaded"
+              description={`${loadError} Nothing was changed; try again to edit it.`}
+              onRetry={() => void load()}
+            />
+          </div>
         ) : (
           <div className="vdlg-form">
             <div
@@ -499,7 +541,7 @@ export function MockCorrelationEditor({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={dismissGuard.requestClose}
                 disabled={saving}
               >
                 Cancel
@@ -507,7 +549,7 @@ export function MockCorrelationEditor({
               <Button
                 type="button"
                 onClick={() => void handleSave()}
-                disabled={saving}
+                disabled={saving || !loaded}
                 data-testid="mock-correlation-save"
               >
                 {saving ? 'Saving…' : 'Save correlation'}
@@ -515,6 +557,7 @@ export function MockCorrelationEditor({
             </div>
           </div>
         )}
+        {dismissGuard.dialog}
       </DialogContent>
     </Dialog>
   );

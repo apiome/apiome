@@ -122,6 +122,17 @@ to edit types.
 
 <Screenshot id="primitives-editor" alt="The Create primitive dialog: name, type, description, string constraints, allowed values, default and examples" />
 
+### Edit a type
+
+**Click “Edit primitive”** in the row of a type that is not a core system type. The form changes only the keywords it
+has a field for; every other keyword of the schema is kept as stored.
+
+When the schema has keywords the form cannot show — for example `properties` and `required`,
+`oneOf`, `$ref`, `title` or an `x-` extension — the dialog opens on **Advanced JSON** with the stored
+schema. The **Form** tab then names those keywords and its schema fields are read-only; **Name**,
+**Description** and **Tags** can still be changed there. Switching from **Advanced JSON** to
+**Form** keeps what you typed; invalid JSON must be fixed first.
+
 ## Import types
 
 Importing brings types you already have into the registry instead of retyping them. One import can
