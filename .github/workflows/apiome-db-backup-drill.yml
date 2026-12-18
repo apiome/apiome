@@ -26,6 +26,9 @@ on:
       - '.github/workflows/apiome-db-backup-drill.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   drill:
     name: Full and logical backup restore drill
@@ -39,7 +42,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Start PostgreSQL
         run: |
@@ -81,7 +84,7 @@ jobs:
           exit 1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 

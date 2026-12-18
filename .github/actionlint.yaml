@@ -1,0 +1,7 @@
+# actionlint configuration (run by .github/workflows/workflow-guard.yml, #7676).
+self-hosted-runner:
+  # Custom labels on the self-hosted runners. `ephemeral` marks a runner that takes one job on a
+  # fresh machine: the only self-hosted kind allowed to run pull-request code.
+  labels:
+    - high-memory
+    - ephemeral
