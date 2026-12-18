@@ -19,10 +19,14 @@ name: OLO Journey (MVP gate)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   journey:
     name: OLO end-to-end journey
     runs-on: self-hosted
+    timeout-minutes: 60
 
     env:
       # DATABASE_URL and NEXT_PUBLIC_REST_API_BASE_URL are computed at runtime
@@ -45,7 +49,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Pick free host ports
         run: |
@@ -89,7 +93,7 @@ jobs:
         run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
@@ -108,12 +112,12 @@ jobs:
           CI: "1"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
 
@@ -127,7 +131,7 @@ jobs:
 
       - name: Upload Playwright report on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: olo-journey-playwright-report
           path: |
@@ -142,7 +146,7 @@ jobs:
 
       - name: Upload stack logs on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: olo-journey-stack-logs
           path: docker-compose.logs.txt

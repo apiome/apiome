@@ -25,13 +25,17 @@ on:
       - ".github/workflows/pact-action.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   shell-tests:
     name: Action shell tests
     runs-on: self-hosted
+    timeout-minutes: 15
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Lint shell scripts
         run: |
@@ -44,13 +48,14 @@ jobs:
   recipes:
     name: Pact recipe smoke (${{ matrix.recipe }})
     runs-on: self-hosted
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         recipe: [gitlab, bitbucket, jenkins, azure]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Execute the ${{ matrix.recipe }} recipe against a stub CLI
         run: bash pact-action/tests/test_ci_recipes.sh --recipe ${{ matrix.recipe }}

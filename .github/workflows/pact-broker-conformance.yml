@@ -43,6 +43,9 @@ concurrency:
   group: pact-broker-conformance-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   conformance:
     name: Pact Broker conformance suite
@@ -55,12 +58,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # uv-managed Python: setup-python's Ubuntu 26.04 builds need an x86-64-v3 CPU the
       # self-hosted runner does not have (see apiome-rest-test.yml).
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
           python-version: "3.12"
@@ -87,12 +90,15 @@ jobs:
           } >> "$GITHUB_ENV"
           mkdir -p "$PACT_CONFORMANCE_LOG_DIR"
 
+      # The dispatch input goes through `env:`, never into the shell text (#7676).
       - name: Run the conformance suite
-        run: scripts/pact_conformance/run.sh --clients "${{ github.event.inputs.clients || 'cli,pact-js,pact-jvm' }}"
+        env:
+          CLIENTS: ${{ github.event.inputs.clients || 'cli,pact-js,pact-jvm' }}
+        run: scripts/pact_conformance/run.sh --clients "$CLIENTS"
 
       - name: Upload logs and drifted transcripts on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pact-broker-conformance
           path: |

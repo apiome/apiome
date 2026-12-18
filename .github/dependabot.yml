@@ -1,0 +1,14 @@
+# Actions are pinned to commit SHAs with the tag in a trailing comment (#7676). Dependabot
+# moves both the SHA and the comment, so a pin never goes stale by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      # Composite actions that use other actions.
+      - /contract-action
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: [ '*' ]

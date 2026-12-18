@@ -27,10 +27,14 @@ on:
 env:
   IMAGE_NAME: apiome-docs
 
+permissions:
+  contents: read
+
 jobs:
   build-and-push:
     name: Build and push apiome-docs image
     runs-on: self-hosted
+    timeout-minutes: 45
     env:
       DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
@@ -38,7 +42,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Read package version
         id: meta
@@ -59,7 +63,7 @@ jobs:
       # Build from the repository root: the docs workspace installs against the root lockfile, and
       # the build reads the REST changelog and the app's What's new for the release notes.
       - name: Build Docker image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./apiome-docs/Dockerfile

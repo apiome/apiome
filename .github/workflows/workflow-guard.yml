@@ -1,0 +1,79 @@
+name: Workflow Guard
+
+# Guard for the workflows themselves (RCC-11, #7676). The repository is public and its runners
+# are self-hosted, so every workflow file is part of the attack surface. On every pull request
+# that touches `.github/workflows/` this runs:
+#
+# 1. actionlint: syntax, expressions, unknown runner labels (labels in `.github/actionlint.yaml`).
+# 2. scripts/check_workflows.py: every workflow has a read-only top-level `permissions:`, every
+#    job a `timeout-minutes`, every action a commit-SHA pin, no event data inline in `run:`, no
+#    `pull_request_target`, and no new job that runs pull-request code on a persistent
+#    self-hosted runner (the known ones are in `.github/workflow-guard-baseline.json`).
+#
+# It runs on a GitHub-hosted runner: it is the one check that must not depend on the runners it
+# polices. The guard needs nothing from the repository but the files it reads.
+#
+# Contributor documentation: apiome-docs/docs/admin/ci-workflow-security.mdx
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actionlint.yaml'
+      - '.github/workflow-guard-baseline.json'
+      - 'scripts/check_workflows.py'
+      - 'scripts/tests/test_check_workflows.py'
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - '.github/actionlint.yaml'
+      - '.github/workflow-guard-baseline.json'
+      - 'scripts/check_workflows.py'
+      - 'scripts/tests/test_check_workflows.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Workflow guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # sha256 of actionlint_1.7.12_linux_amd64.tar.gz, from the release's checksums file.
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.12"
+
+      # A pinned release, verified against its checksum before it runs.
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+
+      # shellcheck and pyflakes are off: this gate is about the workflows' structure, and the
+      # same result must come out on any machine, with or without those tools installed.
+      - name: actionlint
+        run: '"$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes='
+
+      - name: Guard unit tests
+        run: uv run --no-project --with pyyaml==6.0.2 python -m unittest scripts/tests/test_check_workflows.py
+
+      - name: Workflow guard
+        run: uv run --no-project --with pyyaml==6.0.2 python scripts/check_workflows.py

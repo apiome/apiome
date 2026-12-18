@@ -20,14 +20,27 @@ jobs:
   changeset:
     name: Changeset present
     runs-on: self-hosted
+    timeout-minutes: 10
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      # The check is policy, so its script comes from the base branch, not from the pull
+      # request: a pull request cannot edit the rule that judges it (#7676). Only the diff
+      # and the changeset files are read from the pull request's tree.
+      - name: Checkout the check from the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .base
+          sparse-checkout: apiome-cli/scripts/release
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
@@ -35,6 +48,7 @@ jobs:
         env:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PR_HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          node apiome-cli/scripts/release/check-changeset.mjs \
-            --base "${{ github.event.pull_request.base.sha }}" --head HEAD
+          node .base/apiome-cli/scripts/release/check-changeset.mjs \
+            --base "$BASE_SHA" --head HEAD

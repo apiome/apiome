@@ -1,0 +1,99 @@
+---
+title: CI workflow security
+description: Rules for GitHub Actions workflows, the guard that enforces them, and the runner settings.
+sidebar_position: 15
+tags: [ci, security]
+---
+
+The Apiome repository is public and most of its workflows run on **self-hosted runners**. A
+self-hosted runner is a machine that outlives the job, so code from a pull request must not reach a
+runner that later builds and publishes the images. This page lists the rules every workflow under
+`.github/workflows/` follows, the check that enforces them, and the settings a repository owner
+keeps.
+
+## Pull requests from outside contributors
+
+A pull request from someone who is not a member of the repository **waits for a maintainer's
+approval before any workflow runs** — on the first pull request and on every later one. Until then
+its checks show **Waiting for approval**. A maintainer reads the change, then selects **Approve and
+run**. A new push to the pull request waits again.
+
+If your checks have not started, nothing is wrong with your pull request: ask a maintainer to
+approve the run.
+
+## Rules for every workflow
+
+| Rule | How to follow it |
+| --- | --- |
+| Read-only token by default | Start the workflow with a top-level `permissions:` block that grants no write scope, normally `contents: read`. A job that must write (open a pull request, push a tag) gets its own `permissions:` block. |
+| Every job ends | Every job sets `timeout-minutes`. |
+| Actions cannot change under you | Every `uses:` is pinned to a full commit SHA with the tag in a comment: `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7`. Local actions (`./contract-action`) need no pin. |
+| No event data in shell text | Never write `${{ github.event.* }}`, `${{ github.head_ref }}`, `${{ github.ref_name }}` or `${{ inputs.* }}` inside `run:`. Put the value in `env:` and use the shell variable (`"$TITLE"`). |
+| No `pull_request_target` | It runs with secrets and a write token; use `pull_request`. |
+| Pull-request code stays off persistent runners | A job in a workflow that triggers on `pull_request` runs on a GitHub-hosted runner (`ubuntu-latest`) or on an ephemeral self-hosted runner (`runs-on: [self-hosted, ephemeral]`). A job whose `if:` requires another event (`github.event_name == 'push'`) is exempt. |
+| Policy checks come from the base branch | A check that judges the pull request (the [changeset check](./release-the-cli.md#the-changeset-check)) runs its script from the base branch, so a pull request cannot edit the rule that judges it. |
+
+Dependabot (`.github/dependabot.yml`) opens a weekly pull request that moves the pinned SHAs and
+their tag comments.
+
+## The workflow guard
+
+The **Workflow Guard** workflow runs on every pull request that touches `.github/workflows/`. It
+runs on a GitHub-hosted runner and does two things:
+
+1. [actionlint](https://github.com/rhysd/actionlint) checks syntax, expressions and runner labels.
+   Custom runner labels are listed in `.github/actionlint.yaml`.
+2. `scripts/check_workflows.py` checks the rules in the table above.
+
+Run both before you push a workflow change:
+
+```bash
+actionlint -shellcheck= -pyflakes=
+uv run --no-project --with pyyaml python scripts/check_workflows.py
+uv run --no-project --with pyyaml python -m unittest scripts/tests/test_check_workflows.py
+```
+
+### The baseline
+
+When the guard was added, the pull-request workflows still ran on persistent self-hosted runners.
+Those jobs are listed in `.github/workflow-guard-baseline.json` as `<file>:<job>`. The list only
+shrinks:
+
+- A job that is **not** listed and runs pull-request code on a persistent runner fails the guard.
+  Do not add it to the baseline; move it to a GitHub-hosted or ephemeral runner.
+- When you move a listed job, the guard fails until its entry is removed. Remove it by hand, or
+  run:
+
+  ```bash
+  uv run --no-project --with pyyaml python scripts/check_workflows.py --update-baseline
+  ```
+
+  `--update-baseline` removes entries that no longer apply. It never adds one.
+
+## Settings a repository owner keeps
+
+These live in GitHub's settings, not in the repository, so no check can enforce them. Do them in
+this order:
+
+1. **Approval for every outside contributor.** In **Settings → Actions → General → Fork pull
+   request workflows from outside collaborators**, choose **Require approval for all external
+   contributors**. To confirm:
+
+   ```bash
+   gh api repos/apiome/apiome/actions/permissions/fork-pr-contributor-approval
+   ```
+
+   The answer must be `all_external_contributors`.
+
+2. **Separate the runners.** Register the runners that take pull-request jobs as ephemeral
+   (`./config.sh --ephemeral`, one job per fresh machine or container) with the label `ephemeral`,
+   or move those jobs to GitHub-hosted runners. Put the runners that publish images in their own
+   runner group, and restrict that group to the publishing workflows on the default branch. No
+   machine that has run pull-request code holds, or later receives, registry credentials.
+
+3. **Empty the baseline.** Change each job in `.github/workflow-guard-baseline.json` to its new
+   runner and remove its entry, until the list is empty.
+
+4. **Rotate the registry credentials.** After the runners are separated, replace `DOCKER_PASSWORD`
+   with a new token that can only push to the repositories the workflows publish, and revoke the
+   old one.

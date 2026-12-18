@@ -45,6 +45,9 @@ on:
       - '.github/scripts/push-immutable-tags.sh'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Lint, type-check and test apiome-mock (Python ${{ matrix.python }})
@@ -70,7 +73,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # A random free host port per run: a `services:` block's fixed port collides on the shared runner.
       - name: Start PostgreSQL (pgvector) on a random free port
@@ -86,7 +89,7 @@ jobs:
         run: docker compose config
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
@@ -115,7 +118,7 @@ jobs:
       # required". uv's python-build-standalone builds are baseline x86-64.
       # uv is pinned (RMK-42): a new uv release must not change a run without a commit.
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.13.9"
           python-version: ${{ matrix.python }}
@@ -159,13 +162,14 @@ jobs:
   mock-action:
     name: Test the mock CI action
     runs-on: self-hosted
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
@@ -198,7 +202,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Image tags
         id: tags
@@ -235,7 +239,7 @@ jobs:
           .github/scripts/setup-buildx-self-hosted.sh
 
       - name: Build Docker image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: apiome-mock/Dockerfile

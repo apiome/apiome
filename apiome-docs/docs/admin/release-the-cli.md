@@ -61,6 +61,9 @@ The **apiome-cli changeset / Changeset present** check runs on every pull reques
 When it fails, the message says what to do: run `npx changeset` or add the label. Adding or
 removing the label re-runs the check.
 
+The check runs the script from the base branch, not from your pull request, so a change to
+`apiome-cli/scripts/release/` takes effect for the pull requests opened after it merges.
+
 ## The release pull request
 
 When you want to ship the changesets that have merged to `main`, open the release pull request

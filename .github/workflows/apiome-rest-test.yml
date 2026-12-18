@@ -18,10 +18,14 @@ on:
     - cron: '0 3 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: pytest + coverage
     runs-on: self-hosted
+    timeout-minutes: 120
     # Self-hosted runners may export a host DATABASE_URL (e.g. …/objectified) that is not
     # the apiome CI database. Clear it so live-DB integration tests skip as documented above.
     env:
@@ -32,14 +36,14 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Python comes from uv, not actions/setup-python: the CPython builds setup-python
       # downloads for Ubuntu 26.04 declare `x86 ISA needed: x86-64-v3`, which the self-hosted
       # runner's vCPU does not provide, so they abort with "CPU ISA level is lower than
       # required". uv's python-build-standalone builds are baseline x86-64.
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
           python-version: "3.12"
@@ -58,7 +62,7 @@ jobs:
       # where app.toolchain_runner resolves bundled tools without touching PATH.
       # npm is what installs the pinned parser; the runtime image uses node for the same wrapper.
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
@@ -138,7 +142,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apiome-rest-coverage
           path: |
@@ -151,7 +155,7 @@ jobs:
       # not only readable in the job summary.
       - name: Upload corpus parity report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apiome-rest-corpus-parity
           path: |
