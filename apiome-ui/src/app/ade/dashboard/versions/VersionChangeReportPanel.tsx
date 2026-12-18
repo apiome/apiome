@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Markdown, MARKDOWN_EMPTY_EM_DASH } from '@/app/components/ui/Markdown';
 import { githubMarkdownComponents } from '@/app/components/ui/markdownGithubComponents';
 import Mustache from 'mustache';
 import { FileText, History, LayoutTemplate, Loader2, RefreshCw, Settings2 } from 'lucide-react';
 import { toast } from '../../../components/ui/toast';
+import { useLatestRequest } from '../../../hooks/useLatestRequest';
 import { Button } from '@/app/components/ui/Button';
 import { Label } from '@/app/components/ui/Label';
 import { Textarea } from '@/app/components/ui/Textarea';
@@ -119,14 +120,30 @@ export function VersionChangeReportPanel({
     selected &&
     (selected.creator_id === currentUserId || effectiveIsAdmin);
 
+  /* A response for a revision the reader has since left is dropped, so the editor never holds
+     one revision's text under another's id — a Save would write it there (#7859). The load keeps
+     its newest read; a save, clear or regenerate keeps its answer only for the revision it was
+     sent for. */
+  const reportRequest = useLatestRequest();
+  const revisionIdRef = useRef(revisionId);
+  revisionIdRef.current = revisionId;
+
   const loadReport = useCallback(async () => {
-    if (!revisionId || !projectId) return;
+    const isCurrent = reportRequest.begin();
+    // The previous revision's report goes at once: nothing of it is editable while this loads.
+    setReport(null);
+    if (!revisionId || !projectId) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const qs = new URLSearchParams({ projectId });
       const res = await fetch(`/api/versions/${encodeURIComponent(revisionId)}/change-report?${qs.toString()}`);
       const json = (await res.json()) as { success?: boolean; error?: string; report?: VersionChangeReportOut };
+      if (!isCurrent()) return;
       if (!json.success || !json.report) {
         const msg = typeof json.error === 'string' ? json.error : 'Failed to load change report';
         setReport(null);
@@ -136,12 +153,13 @@ export function VersionChangeReportPanel({
       setReport(json.report);
       setError(null);
     } catch (e) {
+      if (!isCurrent()) return;
       setReport(null);
       setError(e instanceof Error ? e.message : 'Failed to load change report');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [revisionId, projectId]);
+  }, [revisionId, projectId, reportRequest]);
 
   useEffect(() => {
     void loadReport();
@@ -152,15 +170,18 @@ export function VersionChangeReportPanel({
   const [editFoot, setEditFoot] = useState('');
   const [saving, setSaving] = useState(false);
 
+  /* The editor follows the report, and empties with it: with no report loaded there is no
+     revision these fields belong to. */
   useEffect(() => {
-    if (!report) return;
-    setEditHeader(report.effectiveHeaderSnapshot ?? '');
-    setEditBody(report.effectiveRenderedBody ?? '');
-    setEditFoot(report.effectiveFootnoteSnapshot ?? '');
+    setEditHeader(report?.effectiveHeaderSnapshot ?? '');
+    setEditBody(report?.effectiveRenderedBody ?? '');
+    setEditFoot(report?.effectiveFootnoteSnapshot ?? '');
   }, [report]);
 
   const handleSaveEdits = async () => {
-    if (!revisionId || !projectId || !canEdit) return;
+    // No report: the editor holds nothing of this revision, so there is nothing to save to it.
+    if (!revisionId || !projectId || !canEdit || !report) return;
+    const isCurrent = () => revisionIdRef.current === revisionId;
     setSaving(true);
     try {
       const qs = new URLSearchParams({ projectId });
@@ -178,7 +199,7 @@ export function VersionChangeReportPanel({
         toast.error(typeof json.error === 'string' ? json.error : 'Save failed');
         return;
       }
-      setReport(json.report);
+      if (isCurrent()) setReport(json.report);
       toast.success('Change report saved');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Save failed');
@@ -189,6 +210,7 @@ export function VersionChangeReportPanel({
 
   const handleClearEdits = async () => {
     if (!revisionId || !projectId || !canEdit) return;
+    const isCurrent = () => revisionIdRef.current === revisionId;
     setSaving(true);
     try {
       const qs = new URLSearchParams({ projectId });
@@ -202,7 +224,7 @@ export function VersionChangeReportPanel({
         toast.error(typeof json.error === 'string' ? json.error : 'Reset failed');
         return;
       }
-      setReport(json.report);
+      if (isCurrent()) setReport(json.report);
       toast.success('Edits cleared; showing rendered snapshots');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Reset failed');
@@ -234,6 +256,7 @@ export function VersionChangeReportPanel({
 
   const handleRegenerate = async () => {
     if (!revisionId || !projectId || !canEdit) return;
+    const isCurrent = () => revisionIdRef.current === revisionId;
     setRegenerating(true);
     try {
       const qs = new URLSearchParams({ projectId });
@@ -256,7 +279,7 @@ export function VersionChangeReportPanel({
         toast.error(typeof json.error === 'string' ? json.error : 'Regenerate failed');
         return;
       }
-      setReport(json.report);
+      if (isCurrent()) setReport(json.report);
       toast.success('Change report regenerated');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Regenerate failed');

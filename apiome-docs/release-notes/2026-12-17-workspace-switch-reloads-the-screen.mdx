@@ -1,0 +1,28 @@
+---
+slug: workspace-switch-reloads-the-screen
+title: "Switching workspace reloads the screen you are on"
+description: "After a workspace switch, lists and write controls show the new workspace, and a refused switch says so."
+authors: [apiome]
+---
+
+Choosing another workspace in the rail now reloads the screen you are on for that workspace, and a
+switch the server refuses is reported instead of shown as done.
+
+{/* truncate */}
+
+## Fixed
+
+- **A screen kept the previous workspace's rows after a switch.** On Contracts, Pacts, Agreements,
+  Style guides, Roles, Audit, Agent access, Consumers, Reviews, Merge requests and every other
+  Control Panel screen, the list stayed on the workspace you had left, and a row action (delete,
+  run, label, restore) was then sent to the new one. The screen now reloads when the workspace
+  changes, so what you see and act on is always the active workspace's.
+- **Write controls followed the previous workspace's role.** Buttons your role in the old workspace
+  allowed stayed on screen after switching to a workspace where your role is narrower. Your
+  permissions are now read again for the new workspace; until they arrive, write controls stay
+  hidden or disabled.
+- **A refused switch looked like a successful one.** If your membership of a workspace was removed or
+  suspended after the list loaded, choosing it left the rail naming that workspace while everything
+  still went to the old one. The rail now stays on the workspace you are really in, and a message
+  says *You can no longer open that workspace. Ask one of its owners to restore your access.* The
+  same applies when switching from **Tenants**.

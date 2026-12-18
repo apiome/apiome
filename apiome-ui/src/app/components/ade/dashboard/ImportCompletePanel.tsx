@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
+import { ErrorState } from '../../../components/ui/ErrorState';
 import { BetaFormatNotice } from '../../../components/ui/FormatMaturityBadge';
 import {
   CheckCircle2,
@@ -120,8 +121,15 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
   const router = useRouter();
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [report, setReport] = useState<ImportErrorReport | null>(null);
-  const [state, setState] = useState<'completed' | 'failed' | 'canceled' | 'rolled-back' | string>('completed');
+  /**
+   * The job's state. `unknown` until the status has been read: the panel must not claim
+   * "Import Complete!" for a job whose status it could not read (RCU-70, #7874).
+   */
+  const [state, setState] = useState<'unknown' | 'completed' | 'failed' | 'canceled' | 'rolled-back' | string>('unknown');
   const [loading, setLoading] = useState(true);
+  /** Why the status could not be read, or null. While set, the panel offers Retry and no summary. */
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusAttempt, setStatusAttempt] = useState(0);
   const [isRollingBack, setIsRollingBack] = useState(false);
   const [rollbackError, setRollbackError] = useState<string | null>(null);
   /** Whether the import created its project (undo deletes it) or added a version (undo removes only that). */
@@ -129,9 +137,17 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
   const [confirmingUndo, setConfirmingUndo] = useState(false);
 
   useEffect(() => {
+    // A status that answers after the job (or the attempt) changed is not this panel's to show.
+    let cancelled = false;
     const fetchStatus = async () => {
+      setLoading(true);
+      setStatusError(null);
       try {
         const status = await getImportStatus(jobId) as ImportStatusResponse;
+        if (cancelled) return;
+        if (!status || typeof status.state !== 'string') {
+          throw new Error('The import status came back empty.');
+        }
         setState(status.state);
         setProjectCreated(status.projectCreated === true);
 
@@ -177,14 +193,21 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
           });
         }
       } catch (e) {
+        if (cancelled) return;
         console.error('Error fetching import status:', e);
+        setState('unknown');
+        setSummary(null);
+        setStatusError(e instanceof Error && e.message ? e.message : 'The import status could not be read.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchStatus();
-  }, [jobId]);
+    void fetchStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId, statusAttempt]);
 
   const handleViewInCanvas = () => {
     if (summary?.projectId && summary?.versionId) {
@@ -242,6 +265,18 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
     return (
       <div className="flex items-center justify-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
+      </div>
+    );
+  }
+
+  if (statusError || state === 'unknown') {
+    return (
+      <div data-testid="import-status-unknown">
+        <ErrorState
+          title="Import status unavailable"
+          description={`${statusError ?? 'The import status could not be read.'} The import may still have finished: try again, or check the project list.`}
+          onRetry={() => setStatusAttempt((attempt) => attempt + 1)}
+        />
       </div>
     );
   }

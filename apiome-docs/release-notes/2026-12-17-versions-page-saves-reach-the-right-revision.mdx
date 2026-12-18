@@ -1,0 +1,36 @@
+---
+slug: versions-page-saves-reach-the-right-revision
+title: "Versions: a save reaches the revision you are editing"
+description: "Append to changelog keeps the revision's own sunset schedule, and a slow response no longer shows one project's revisions under another."
+authors: [apiome]
+---
+
+**Fixed.** On the Versions page, a save now changes the revision you are editing and nothing else,
+and the list always shows the project named in the header. (#7859)
+
+{/* truncate */}
+
+- **Append to compare-to changelog** (Compare → Breaking doc or Migration guide) opens Edit version
+  with that revision's own lifecycle, sunset date, successor and deprecation message. Before, the
+  save removed the revision's sunset schedule, or wrote the schedule of the revision edited before
+  it. After an administrator had opened a published revision, the save dropped the appended
+  changelog and still reported success.
+- **Switching project quickly** no longer shows the first project's revisions under the second
+  project's name. The same holds for branches, tags, the Projects list and the change report: a
+  response that arrives late is dropped, so a row action or a Save cannot act on the wrong revision.
+- **The lifecycle filter** narrows the table and the timeline only. The head badge, What's new,
+  "Compare with current", the default successor, the tab counts and the Compare pickers read the
+  whole project. Before, with the filter on Deprecated, New version copied from the newest
+  deprecated revision.
+- **Merge branches** lists the conflicting paths and says the merge cannot be applied. The Mine,
+  Theirs and Manual buttons are gone: the choices were never sent, and Apply stayed disabled
+  whatever was chosen.
+- **Projects with several hundred revisions** load which schemas are frozen. Before, the request
+  was too long and failed, and Freeze schema was offered again on revisions that were already
+  frozen.
+- **Relationship graph** says when a revision's classes could not be read, with Try again. Before,
+  it said the revision had no classes.
+- **Clearing a sunset date, successor or deprecation message** now works on revisions saved by an
+  older release. Before, the cleared value came back after the save.
+
+**Upgrading.** No migration and no configuration change.

@@ -580,6 +580,7 @@ export default function PrimitivesManagementClient() {
 
       {showEditorDialog && (
         <PrimitiveEditorDialog
+          key={editingPrimitive?.id ?? 'new'}
           primitive={editingPrimitive}
           onClose={() => setShowEditorDialog(false)}
           onSave={handleSavePrimitive}

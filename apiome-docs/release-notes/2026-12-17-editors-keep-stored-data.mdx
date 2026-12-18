@@ -1,0 +1,56 @@
+---
+slug: editors-keep-stored-data
+title: "Editors no longer overwrite what they could not show or load"
+description: "The type editor keeps schema keywords its form has no field for, and the mock editors no longer save an empty document after a failed load."
+authors: [apiome]
+---
+
+**Data-loss fix.** Editing a type no longer drops the parts of its schema the form cannot show, and
+the mock scenario and correlation editors no longer let you save over settings they failed to load.
+
+{/* truncate */}
+
+## Fixed
+
+- **Editing a type could rewrite its schema.** The **Edit primitive** form has fields for a subset
+  of JSON Schema. Opening a type, changing only its description and clicking **Update** saved the
+  form's own reconstruction: an object type lost `properties` and `required`, `items: {$ref …}`
+  became `{type: "string"}`, and `oneOf`, `anyOf`, `allOf`, `const`, `$ref`, `title` and `x-*`
+  keywords were removed. The form now writes only the keywords it has a field for and keeps every
+  other one as stored.
+- **A schema the form cannot show opens in Advanced JSON.** When a type's schema has keywords the
+  form cannot represent, the editor opens on **Advanced JSON** with the stored schema, and the
+  **Form** tab names those keywords and makes its schema fields read-only. **Name**,
+  **Description** and **Tags** can still be changed there.
+- **Advanced JSON shows the stored schema, and keeps your edits.** The tab used to be replaced by
+  the form's reconstruction as soon as the dialog opened, and switching back to **Form** discarded
+  what you had typed. Switching to **Form** now reads the form from your JSON; invalid JSON keeps
+  you on **Advanced JSON** until it is fixed. A `$ref` to another type is no longer reported as an
+  invalid schema.
+- **Mock editors could wipe a version's settings after a failed load.** When **Mock scenarios** or
+  **Response correlation** could not be loaded (a server error, no permission, no network, an
+  expired session), the dialog showed an empty editor with **Save** enabled, and saving replaced
+  the stored scenarios and chaos settings, or the stored correlation, with nothing. The dialog now
+  shows *could not be loaded* with **Try again**, and there is nothing to save until a load succeeds.
+- **Import result when the status could not be read.** The last step of an import showed **Import
+  Complete!** with zero counts when the status call failed. It now shows **Import status
+  unavailable** with **Try again**.
+- **Closing a dialog mid-work.** The type import wizard and both mock editors could be closed with
+  <kbd>Esc</kbd> or a click outside while a request was running or with unsaved changes. Closing is
+  now ignored while a request runs, and asks **Discard your changes?** when there are unsaved
+  changes. Closing the type import wizard after it has imported refreshes the type list, as
+  **Done** does.
+- **Answers that arrived out of order.** In the SwaggerHub import, the **Changes** tab and the
+  **Overlays** tab of a version, a slow answer for an earlier choice could be shown under a later
+  one. The type import now also imports exactly the document that was reviewed. Late answers are
+  dropped.
+- **Git Repository import listed accounts it cannot read.** Every linked account was listed, though
+  only GitHub repositories can be browsed; choosing another answered *Failed to load repositories:
+  Not Found*. Only GitHub accounts are listed now. The file browser also opens every text format
+  the importer reads (for example `.graphql`, `.proto`, `.raml`, `.avsc`, `.thrift`), not only
+  `.json` and `.yaml`.
+
+## What changes for you
+
+- Nothing to do. If you edited a type with the form before this fix and its schema lost keywords,
+  add them back on **Advanced JSON**, or import the type again.

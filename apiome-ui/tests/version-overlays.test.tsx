@@ -233,6 +233,34 @@ describe('the Overlays tab', () => {
     );
   });
 
+  test('a preview that answers after another revision was selected is not drawn (#7874)', async () => {
+    const user = userEvent.setup();
+    let releasePreview: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { releasePreview = resolve; });
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/preview')) {
+        await gate;
+        return ok(PREVIEW);
+      }
+      return url.startsWith(`/api/versions/${PUBLISHED}`)
+        ? ok(chain({ version_record_id: PUBLISHED, published: true }))
+        : ok(chain());
+    }) as unknown as typeof fetch;
+
+    render(<VersionOverlaysPanel projectId={PROJECT} versions={VERSIONS} initialRevisionId={DRAFT} />);
+    await user.click(await screen.findByTestId('version-overlays-preview'));
+    // The draft's preview is in flight; the reader moves to the published revision.
+    await user.selectOptions(screen.getByTestId('version-overlays-revision'), PUBLISHED);
+    await screen.findByTestId('version-overlays-read-only');
+
+    releasePreview();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => expect(screen.getByTestId('version-overlays-preview')).toBeEnabled());
+
+    expect(screen.queryByTestId('version-overlays-preview-result')).not.toBeInTheDocument();
+  });
+
   test('previews the render with its ledger and findings', async () => {
     const user = userEvent.setup();
     mockFetch((r) => (r.url.includes('/preview') ? ok(PREVIEW) : ok(chain())));

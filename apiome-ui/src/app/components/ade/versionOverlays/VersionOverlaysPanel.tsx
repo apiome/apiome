@@ -94,6 +94,8 @@ export function VersionOverlaysPanel({
   const inputId = useId();
   const selectId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  /** The newest preview request: one for a revision no longer selected is dropped. */
+  const previewToken = useRef(0);
 
   useEffect(() => {
     if (revisions.length === 0) {
@@ -112,6 +114,9 @@ export function VersionOverlaysPanel({
       return;
     }
     let cancelled = false;
+    // A preview in flight is for the previous revision (or the chain before this reload).
+    previewToken.current += 1;
+    setPreviewLoading(false);
     setLoading(true);
     setPreview(null);
     fetchVersionOverlays(projectId, revisionId)
@@ -196,15 +201,22 @@ export function VersionOverlaysPanel({
   );
 
   const handlePreview = useCallback(async () => {
+    // Without the token, a preview of revision A that answers after B was selected is drawn under
+    // B's name (RCU-70, #7874).
+    const token = ++previewToken.current;
+    const isCurrent = () => previewToken.current === token;
     setPreviewLoading(true);
     try {
-      setPreview(await fetchVersionOverlayPreview(projectId, revisionId));
+      const next = await fetchVersionOverlayPreview(projectId, revisionId);
+      if (!isCurrent()) return;
+      setPreview(next);
       setNotices([]);
     } catch (e) {
+      if (!isCurrent()) return;
       setPreview(null);
       setNotices([e instanceof Error ? e.message : 'The preview could not be rendered.']);
     } finally {
-      setPreviewLoading(false);
+      if (isCurrent()) setPreviewLoading(false);
     }
   }, [projectId, revisionId]);
 

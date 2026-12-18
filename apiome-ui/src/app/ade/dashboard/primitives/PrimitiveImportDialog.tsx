@@ -45,6 +45,7 @@ import { Badge, type BadgeTone } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
 import { Checkbox } from '@/app/components/ui/Checkbox';
+import { useDialogDismissGuard } from '@/app/hooks/useDialogDismissGuard';
 import {
   Dialog,
   DialogContent,
@@ -193,6 +194,21 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResultSummary | null>(null);
+  /**
+   * The exact request the review answered. The commit sends this and nothing recomputed: the `$ref`
+   * rewrites depend on the registry list, which can arrive between the review and the commit, and
+   * a commit must import the document that was reviewed (RCU-70, #7874).
+   */
+  const [reviewedRequest, setReviewedRequest] = useState<{
+    document: Record<string, unknown>;
+    options: ImportOptions;
+    sourceLabel: string | null;
+  } | null>(null);
+  /** What is on screen now, read when a review answers to tell whether it is still about it. */
+  const currentSource = useRef<{ document: Record<string, unknown> | null; options: ImportOptions | null }>({
+    document: null,
+    options: null,
+  });
 
   // What "Extract from Target" reported last time it ran, shown under the field.
   const [namespaceNotice, setNamespaceNotice] = useState<string | null>(null);
@@ -444,9 +460,14 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
     [sourceMethod, clearDocument]
   );
 
+  useEffect(() => {
+    currentSource.current = { document: parsedDoc, options };
+  }, [parsedDoc, options]);
+
   /** Run the dry-run review and advance to the review step. */
   const handleReview = useCallback(async () => {
     let doc = parsedDoc;
+    let label = sourceLabel;
     if (!doc && sourceMethod === 'paste') {
       const parsed = parseSchemaContent(schemaText);
       if (!parsed) {
@@ -454,24 +475,35 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
         return;
       }
       doc = parsed;
-      acceptDocument(parsed, 'Pasted document');
+      label = 'Pasted document';
+      acceptDocument(parsed, label);
+      // Recorded here as well as by the effect, so the comparison below never sees the old value.
+      currentSource.current = { document: parsed, options };
     }
     if (!doc) {
       setParseError('Provide a source document first');
       return;
     }
 
+    const source = doc;
+    const request = { document: documentForImport(source), options, sourceLabel: label };
+    /** Whether the document and options this review was asked about are still the ones on screen. */
+    const isCurrent = () =>
+      currentSource.current.document === source && currentSource.current.options === options;
     setReviewing(true);
     setReviewError(null);
 
     try {
-      const body = buildImportRequestBody(documentForImport(doc), options, sourceLabel);
+      const body = buildImportRequestBody(request.document, request.options, request.sourceLabel);
       const response = await fetch('/api/primitives/import/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       const data = await response.json();
+      // The source or its options changed while the review was in flight: this answer is about
+      // a document that is no longer the one on screen.
+      if (!isCurrent()) return;
 
       if (!response.ok || !data.success) {
         setReviewError(data.error || 'Failed to review import');
@@ -480,11 +512,12 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
 
       const reviewResult = data.review as ReviewResponse;
       setReview(reviewResult);
+      setReviewedRequest(request);
       setSelectedNames(new Set(defaultSelectedNames(reviewResult.types)));
       setResolutions(defaultResolutions(reviewResult.types));
       setStep('review');
     } catch (err) {
-      setReviewError(`Failed to review import: ${(err as Error).message}`);
+      if (isCurrent()) setReviewError(`Failed to review import: ${(err as Error).message}`);
     } finally {
       setReviewing(false);
     }
@@ -518,7 +551,7 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
 
   /** Commit the selected types with their conflict resolutions and advance to the result step. */
   const handleImport = useCallback(async () => {
-    if (!parsedDoc || !review) return;
+    if (!review || !reviewedRequest) return;
 
     const names = Array.from(selectedNames);
     const validationError = validateSelection(names, review.types, resolutions);
@@ -531,10 +564,12 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
     setReviewError(null);
 
     try {
-      const body = buildImportRequestBody(documentForImport(parsedDoc), options, sourceLabel, {
-        selectedNames: names,
-        resolutions,
-      });
+      const body = buildImportRequestBody(
+        reviewedRequest.document,
+        reviewedRequest.options,
+        reviewedRequest.sourceLabel,
+        { selectedNames: names, resolutions }
+      );
       const response = await fetch('/api/primitives/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -556,7 +591,20 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
     } finally {
       setImporting(false);
     }
-  }, [parsedDoc, review, selectedNames, resolutions, options, sourceLabel, onMessage, documentForImport]);
+  }, [review, reviewedRequest, selectedNames, resolutions, onMessage]);
+
+  const busy = reviewing || importing || isLoadingFile || isLoadingUrl;
+  /** A source that closing would throw away. Once the result is shown there is nothing to lose. */
+  const dirty = step !== 'result' && (Boolean(parsedDoc) || schemaText.trim().length > 0);
+  const dismissGuard = useDialogDismissGuard({
+    busy,
+    dirty,
+    // After a commit the registry has changed: closing by Escape or the corner button refreshes
+    // the list exactly as Done does.
+    onClose: step === 'result' ? onComplete : onClose,
+    title: 'Discard this import?',
+    description: 'Nothing has been imported yet. Closing now discards the source and your review choices.',
+  });
 
   // Memoized on the definitions: the draft 2020-12 check compiles a metaschema validator, which is
   // not work to repeat on every keystroke elsewhere in the step.
@@ -565,7 +613,7 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
 
 
   return (
-    <Dialog open onOpenChange={onClose}>
+    <Dialog open onOpenChange={dismissGuard.onOpenChange}>
       <DialogContent size="full" className="imp-wizard" aria-describedby={undefined}>
         <DialogHeader className="imp-wizard__head">
           <span className="tnt-icon-tile" data-tone="accent" aria-hidden>
@@ -659,7 +707,12 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
           <span className="imp-wizard__foot-trail">
             {step === 'source' && (
               <>
-                <Button variant="outline" onClick={onClose}>
+                <Button
+                  variant="outline"
+                  onClick={dismissGuard.requestClose}
+                  disabled={busy}
+                  title={busy ? 'Wait for the request to finish' : undefined}
+                >
                   Cancel
                 </Button>
                 <Button onClick={() => void handleReview()} disabled={!canReview || reviewing}>
@@ -671,7 +724,7 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
 
             {step === 'review' && review && (
               <>
-                <Button variant="outline" onClick={onClose} disabled={importing}>
+                <Button variant="outline" onClick={dismissGuard.requestClose} disabled={importing}>
                   Cancel
                 </Button>
                 <Button
@@ -686,6 +739,7 @@ export default function PrimitiveImportDialog({ onClose, onComplete, onMessage, 
             {step === 'result' && <Button onClick={() => onComplete()}>Done</Button>}
           </span>
         </DialogFooter>
+        {dismissGuard.dialog}
       </DialogContent>
     </Dialog>
   );

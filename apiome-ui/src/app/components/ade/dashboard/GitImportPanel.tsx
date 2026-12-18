@@ -42,10 +42,21 @@ import { LoadingState } from '../../ui/LoadingState';
 import { SkeletonText } from '../../ui/Skeleton';
 import { ICON_SIZE } from '@/app/components/ui/iconSizes';
 import { SpecMetaTiles } from '../import/SpecMetaTiles';
+import {
+  describeGitImportExtensions,
+  gitImportSpecExtensions,
+  isGitImportAccount,
+  isGitImportSpecFile,
+} from './gitImportModel';
 
 interface GitImportPanelProps {
   userId: string;
   onSpecificationFetched: (content: string, filename: string, metadata?: FileMetadataPreview) => void;
+  /**
+   * The import accept list (the registry-derived one from `useImportSources`), so the panel opens
+   * every format the importer reads. Omitted: the offline fallback list.
+   */
+  fileExtensions?: ReadonlyArray<string>;
 }
 
 interface LinkedAccount {
@@ -94,8 +105,12 @@ const GIT_LOADING_REASON = 'Wait for GitHub to finish loading';
 
 export const GitImportPanel: React.FC<GitImportPanelProps> = ({
   userId,
-  onSpecificationFetched
+  onSpecificationFetched,
+  fileExtensions,
 }) => {
+  /** The extensions a file may carry to be opened: the supported formats', minus archives. */
+  const specExtensions = useMemo(() => gitImportSpecExtensions(fileExtensions), [fileExtensions]);
+
   // Linked accounts state
   const [linkedAccounts, setLinkedAccounts] = useState<LinkedAccount[]>([]);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
@@ -131,7 +146,9 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
     setIsLoadingAccounts(true);
     try {
       const result = await getLinkedAccountsForUser(userId);
-      setLinkedAccounts(JSON.parse(result) as LinkedAccount[]);
+      // Only providers with repository routes are listed: any other linked account (Google,
+      // GitLab, AWS, …) can only answer "Not Found" here (RCU-70, #7874).
+      setLinkedAccounts((JSON.parse(result) as LinkedAccount[]).filter(isGitImportAccount));
     } catch (error) {
       console.error('Failed to load linked accounts:', error);
       setLinkedAccounts([]);
@@ -439,15 +456,8 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
 
     setSpecPathInput(`/${file.path}`);
 
-    const isOpenAPIFile =
-      file.name.includes('openapi') ||
-      file.name.includes('swagger') ||
-      file.name.endsWith('.json') ||
-      file.name.endsWith('.yaml') ||
-      file.name.endsWith('.yml');
-
-    if (!isOpenAPIFile) {
-      setErrorMessage('Please select an OpenAPI specification file (JSON or YAML)');
+    if (!isGitImportSpecFile(file.name, specExtensions)) {
+      setErrorMessage(`Please select a specification file (${describeGitImportExtensions(specExtensions)}).`);
       return;
     }
 
@@ -483,15 +493,10 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
     }
 
     const base = raw.split('/').pop() || raw;
-    const isOpenAPIFile =
-      base.includes('openapi') ||
-      base.includes('swagger') ||
-      base.endsWith('.json') ||
-      base.endsWith('.yaml') ||
-      base.endsWith('.yml');
-
-    if (!isOpenAPIFile) {
-      setErrorMessage('Path should point to an OpenAPI specification file (JSON or YAML).');
+    if (!isGitImportSpecFile(base, specExtensions)) {
+      setErrorMessage(
+        `Path should point to a specification file (${describeGitImportExtensions(specExtensions)}).`
+      );
       return;
     }
 
@@ -685,7 +690,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
       <GatedState
         variant="compact"
         title="Link a Git account first"
-        description="Git imports read from a linked GitHub or GitLab account."
+        description="Git imports read from a linked GitHub account."
         href="/ade/dashboard/linked-accounts"
         actionLabel="Go to Linked accounts"
       />
@@ -1200,12 +1205,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
 
                 {/* File and directory list */}
                 {repoFiles.map((file: RepoFileEntry, idx: number) => {
-                const isOpenAPIFile =
-                  file.name.includes('openapi') ||
-                  file.name.includes('swagger') ||
-                  file.name.endsWith('.json') ||
-                  file.name.endsWith('.yaml') ||
-                  file.name.endsWith('.yml');
+                const isOpenAPIFile = isGitImportSpecFile(file.name, specExtensions);
 
                 return (
                   <button
