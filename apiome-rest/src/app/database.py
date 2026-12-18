@@ -9902,8 +9902,9 @@ class Database:
         project — which cascades to its revisions and their remaining rows.
 
         Audit history is never deleted: when a revision is referenced by an audit row whose
-        foreign key does not cascade, the database refuses, everything is rolled back, and
-        :class:`ProjectDeleteBlocked` names the table.
+        foreign key does not cascade, or a write-once guard refuses the change (SQLSTATE 23001),
+        the database refuses, everything is rolled back, and :class:`ProjectDeleteBlocked` names
+        the table.
 
         Args:
             project_id: The project, live or soft-deleted.
@@ -9977,7 +9978,9 @@ class Database:
 
         try:
             return bool(self._guarded_tx(work))
-        except pg_errors.ForeignKeyViolation as exc:
+        except (pg_errors.ForeignKeyViolation, pg_errors.RestrictViolation) as exc:
+            # RestrictViolation (23001) is what a write-once guard raises when it refuses a row
+            # change; the guards let the database's own cascades through since V504 (#7781).
             table = getattr(getattr(exc, "diag", None), "table_name", None)
             raise ProjectDeleteBlocked(table) from exc
 

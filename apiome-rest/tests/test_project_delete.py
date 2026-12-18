@@ -145,10 +145,18 @@ def test_permanent_delete_404s(authed) -> None:
 class _Cursor:
     """Answers the existence and class lookups; records every statement."""
 
-    def __init__(self, *, exists: bool, class_ids: List[str], fail_on: Optional[str] = None):
+    def __init__(
+        self,
+        *,
+        exists: bool,
+        class_ids: List[str],
+        fail_on: Optional[str] = None,
+        error: type = pg_errors.ForeignKeyViolation,
+    ):
         self.exists = exists
         self.class_ids = class_ids
         self.fail_on = fail_on
+        self.error = error
         self.statements: List[str] = []
         self._last = ""
 
@@ -157,7 +165,7 @@ class _Cursor:
         self.statements.append(text)
         self._last = text
         if self.fail_on and text.startswith(self.fail_on):
-            raise pg_errors.ForeignKeyViolation("violates foreign key constraint")
+            raise self.error("refused by the database")
 
     def fetchone(self):
         return {"?column?": 1} if self.exists else None
@@ -205,6 +213,29 @@ def test_an_unknown_project_writes_nothing() -> None:
 def test_a_foreign_key_refusal_becomes_delete_blocked() -> None:
     cursor = _Cursor(exists=True, class_ids=[], fail_on="DELETE FROM apiome.projects")
     with pytest.raises(ProjectDeleteBlocked):
+        _delete(cursor)
+
+
+def test_a_write_once_guard_refusal_becomes_delete_blocked_not_a_500() -> None:
+    """A write-once trigger refuses with SQLSTATE 23001 (restrict_violation), not 23503 (#7781)."""
+    cursor = _Cursor(
+        exists=True,
+        class_ids=[],
+        fail_on="DELETE FROM apiome.projects",
+        error=pg_errors.RestrictViolation,
+    )
+    with pytest.raises(ProjectDeleteBlocked):
+        _delete(cursor)
+
+
+def test_other_database_errors_are_not_turned_into_delete_blocked() -> None:
+    cursor = _Cursor(
+        exists=True,
+        class_ids=[],
+        fail_on="DELETE FROM apiome.projects",
+        error=pg_errors.CheckViolation,
+    )
+    with pytest.raises(pg_errors.CheckViolation):
         _delete(cursor)
 
 
