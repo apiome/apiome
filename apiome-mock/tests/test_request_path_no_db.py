@@ -63,6 +63,7 @@ class CountingPool:
     checkouts: int = 0
     statements: list[tuple[str, Any]] = field(default_factory=list)
     transactions: int = 0
+    savepoints: int = 0
     wedged: bool = False
 
     @asynccontextmanager
@@ -98,6 +99,7 @@ class _Cursor:
 class _Conn:
     def __init__(self, pool: CountingPool) -> None:
         self._pool = pool
+        self._depth = 0
 
     async def execute(self, sql: str, params: Any = None) -> None:
         self._pool.statements.append((sql, params))
@@ -109,8 +111,17 @@ class _Conn:
 
     @asynccontextmanager
     async def transaction(self) -> Any:
-        self._pool.transactions += 1
-        yield
+        # A nested block is a savepoint, as in psycopg: counted apart, and its error rolls back
+        # only the block (the exception still propagates to the caller, as psycopg does).
+        if self._depth:
+            self._pool.savepoints += 1
+        else:
+            self._pool.transactions += 1
+        self._depth += 1
+        try:
+            yield
+        finally:
+            self._depth -= 1
 
 
 @dataclass

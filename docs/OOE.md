@@ -52,7 +52,7 @@ Done when no screen, editor or database rule writes the wrong data or refuses a 
 | 13 | ⬜ [#7859](https://github.com/apiome/apiome/issues/7859) | L | R14.4 · ui | Y | Versions page: "Append to changelog" saves with another revision's form state; late responses show one project's revisions under another (RCU-55). Split before building: fix the bugs, then split the Versions page. |
 | 14 | ⬜ [#7864](https://github.com/apiome/apiome/issues/7864) | M | R14.5 · ui | Y | Switching workspace leaves screens on the previous tenant's rows and permissions; a refused switch is shown as successful (RCU-60). |
 | 15 | ⬜ [#7874](https://github.com/apiome/apiome/issues/7874) | M | R14.6 · ui | Y | Editors that overwrite stored data: the primitive editor rewrites the schema from a lossy form; mock editors save an empty document after a failed… (RCU-70). |
-| 16 | ⬜ [#7738](https://github.com/apiome/apiome/issues/7738) | S | R14.7 · mock | Y | One unstorable consumer-capture call fails the whole flush for every tenant (RMK-14). |
+| 16 | ✅ [#7738](https://github.com/apiome/apiome/issues/7738) | S | R14.7 · mock | Y | One unstorable consumer-capture call fails the whole flush for every tenant (RMK-14). |
 
 > **Checkpoint:** No known data-loss or wrong-write bug is open.
 

@@ -159,6 +159,11 @@ The `X-Mock-Capture` and `X-Mock-Session` headers are not stored. If anything cr
 still found after redaction, the call is **not stored** and is counted on the session as
 `credential-residual`.
 
+A NUL character (`\u0000`) in a path, header, query, body or field-usage report is stored as `�`
+(U+FFFD), because the database cannot hold NUL. If the database still refuses one call (for example,
+its API key or capture URL was deleted before the call was written), that call is **not stored** and
+is counted on its session as `unstorable`. The other calls are stored, whatever workspace they belong to.
+
 ## Limits and retention
 
 | Limit | Value | When it is reached |
