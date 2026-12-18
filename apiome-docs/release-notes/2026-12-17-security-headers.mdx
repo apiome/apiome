@@ -1,0 +1,26 @@
+---
+slug: security-headers
+title: "Apiome sends security headers on every page"
+description: "Frame denial, HSTS, nosniff, referrer and permissions policies, and a report-only content security policy."
+authors: [apiome]
+---
+
+**Fixed.** Pages and API routes now send security headers. Before, they sent none, so any site
+could frame the editor or the admin console and its buttons. (#7819)
+
+{/* truncate */}
+
+- **No framing.** Every response sends `Content-Security-Policy: frame-ancestors 'none'` and
+  `X-Frame-Options: DENY`. The test-drive viewers in Export studio are the one exception: they
+  keep their own policy, which lets Apiome frame them and no other site.
+- **Transport and content.** `Strict-Transport-Security` (two years, subdomains included),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a
+  `Permissions-Policy` that turns off the camera, microphone, geolocation, payment, USB and the
+  other browser features Apiome does not use.
+- **Content security policy, report-only first.** The full policy is sent as
+  `Content-Security-Policy-Report-Only`. The browser console lists anything it would block, and
+  nothing is blocked yet. It will be enforced once a release runs without reports.
+- **`X-Powered-By: Next.js` is no longer sent.**
+
+**Upgrading.** If a proxy in front of Apiome also sets any of these headers, remove them there.
+Apiome now sets them itself, so its own headers are the ones to keep.
