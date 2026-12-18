@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { toast } from '../../../components/ui/toast';
 
 import { useAuthSession } from '@lib/auth/session-client';
+import { describeTenantSwitchFailure } from '@lib/auth/tenant-switch-error';
 import {
   getTenantsAdministratedByUser,
   getTenantsForUser,
@@ -224,9 +225,20 @@ export default function TenantsPage() {
 
   // ---- mutations ----------------------------------------------------------------------
 
+  /**
+   * Make a tenant the active one. A refused switch (RCU-60, #7864) leaves the session — and
+   * so the page's "current" marker — on the old tenant, and says so.
+   *
+   * @param tenant The tenant the reader chose.
+   */
   const handleSelectTenant = React.useCallback(
     async (tenant: TenantRow) => {
-      await update({ current_tenant_id: tenant.id });
+      try {
+        await update({ current_tenant_id: tenant.id });
+      } catch (error) {
+        console.error('Failed to switch tenant:', error);
+        toast.error(describeTenantSwitchFailure(error));
+      }
     },
     [update]
   );
@@ -235,7 +247,13 @@ export default function TenantsPage() {
     async (tenant: CreatedTenant) => {
       setOverlay('none');
       toast.success(`${tenant.name} created.`);
-      await update({ current_tenant_id: tenant.id });
+      try {
+        await update({ current_tenant_id: tenant.id });
+      } catch (error) {
+        // The tenant exists either way; only the switch into it failed.
+        console.error('Failed to activate the created tenant:', error);
+        toast.error(describeTenantSwitchFailure(error));
+      }
       await loadTenantsData();
     },
     [loadTenantsData, update]

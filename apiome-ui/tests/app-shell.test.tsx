@@ -579,6 +579,104 @@ describe('AdeAppShell — the launcher’s “last opened” stamp (HIVE-12.5)',
   });
 });
 
+describe('AdeAppShell — a workspace switch reloads the page (RCU-60, #7864)', () => {
+  /** Rows per workspace, standing in for a BFF route that resolves the tenant from the session. */
+  const ROWS: Record<string, string[]> = {
+    't-1': ['acme-orders', 'acme-billing'],
+    't-2': ['globex-orders'],
+  };
+  /** The workspace the server-side session is in — what a BFF route would read. */
+  let serverTenant = 't-1';
+
+  /**
+   * A list screen written the way the affected screens are: it loads its rows once, in an
+   * effect that does not depend on the workspace.
+   */
+  function StaleProneList() {
+    const [rows, setRows] = React.useState<string[] | null>(null);
+    React.useEffect(() => {
+      let live = true;
+      void Promise.resolve(ROWS[serverTenant]).then((loaded) => {
+        if (live) setRows(loaded);
+      });
+      return () => {
+        live = false;
+      };
+    }, []);
+    return (
+      <ul data-testid="stale-prone-list">
+        {(rows ?? []).map((row) => (
+          <li key={row}>{row}</li>
+        ))}
+      </ul>
+    );
+  }
+
+  /** @param tenantId The workspace the mocked client session names, if any. */
+  function sessionIn(tenantId: string | undefined) {
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          user_id: 'u-1',
+          name: 'Ada Lovelace',
+          email: 'ada@example.com',
+          ...(tenantId ? { current_tenant_id: tenantId } : {}),
+        },
+      },
+    });
+  }
+
+  /** Mount the shell framing {@link StaleProneList}. */
+  async function mountList() {
+    mockUsePathname.mockReturnValue('/ade/dashboard/contracts');
+    const tree = () => (
+      <ThemeProvider>
+        <AdeAppShell>
+          <StaleProneList />
+        </AdeAppShell>
+      </ThemeProvider>
+    );
+    const view = render(tree());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return { rerender: () => view.rerender(tree()) };
+  }
+
+  beforeEach(() => {
+    serverTenant = 't-1';
+  });
+
+  it("drops the old workspace's rows and loads the new one's", async () => {
+    sessionIn('t-1');
+    const { rerender } = await mountList();
+    await waitFor(() => expect(screen.getByTestId('stale-prone-list')).toHaveTextContent('acme-orders'));
+
+    serverTenant = 't-2';
+    sessionIn('t-2');
+    rerender();
+
+    await waitFor(() => expect(screen.getByTestId('stale-prone-list')).toHaveTextContent('globex-orders'));
+    expect(screen.getByTestId('stale-prone-list')).not.toHaveTextContent('acme-orders');
+  });
+
+  it('keeps the page when the session merely arrives or briefly drops its workspace', async () => {
+    sessionIn(undefined);
+    const { rerender } = await mountList();
+    const firstList = screen.getByTestId('stale-prone-list');
+
+    sessionIn('t-1');
+    rerender();
+    expect(screen.getByTestId('stale-prone-list')).toBe(firstList);
+
+    sessionIn(undefined);
+    rerender();
+    sessionIn('t-1');
+    rerender();
+    expect(screen.getByTestId('stale-prone-list')).toBe(firstList);
+  });
+});
+
 describe('AppShell — the icon rail', () => {
   it('names every destination in a tooltip once the labels are gone', async () => {
     window.localStorage.setItem('hive.rail', 'collapsed');

@@ -25,10 +25,15 @@ const mockRouterRefresh = jest.fn();
 const mockPersistLastActiveTenant = jest.fn<Promise<void>, [string]>(async () => undefined);
 const mockUpdate = jest.fn<Promise<void>, [unknown]>(async () => undefined);
 const mockUseSession = jest.fn<{ data: unknown; update: unknown }, []>();
+const mockToastError = jest.fn();
 
 jest.mock('next/navigation', () => ({
   usePathname: () => '/ade/dashboard',
   useRouter: () => ({ refresh: mockRouterRefresh, push: jest.fn() }),
+}));
+
+jest.mock('@/app/components/ui/toast', () => ({
+  toast: { error: (message: string) => mockToastError(message), success: jest.fn() },
 }));
 
 jest.mock('@lib/auth/session-client', () => ({
@@ -77,6 +82,11 @@ import WorkspaceSwitcher, {
   formatWorkspaceMeta,
 } from '../src/app/components/shell/WorkspaceSwitcher';
 import { TooltipProvider } from '../src/app/components/ui/Tooltip';
+import {
+  TENANT_SWITCH_FAILED_MESSAGE,
+  TENANT_SWITCH_REFUSED_MESSAGE,
+  TenantSwitchRefusedError,
+} from '../lib/auth/tenant-switch-error';
 import type { TenantMembershipContextPayload } from '../lib/auth/tenant-membership-context';
 
 /** The workspace the fixture session is already in. */
@@ -189,6 +199,20 @@ async function renderSwitcher({
 async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await user.click(screen.getByTestId('rail-workspace'));
   return screen.getByRole('menu', { name: 'Your workspaces' });
+}
+
+/**
+ * Make `update()` behave like the real one on success: by the time it resolves it has
+ * refetched the session, which now names the workspace it switched to.
+ */
+function moveSessionOnUpdate(): void {
+  mockUpdate.mockImplementation(async (payload) => {
+    const tenantId = (payload as { current_tenant_id: string }).current_tenant_id;
+    mockUseSession.mockReturnValue({
+      data: { user: { user_id: 'u-1', name: 'Ada Lovelace', current_tenant_id: tenantId } },
+      update: mockUpdate,
+    });
+  });
 }
 
 beforeEach(() => {
@@ -519,7 +543,68 @@ describe('WorkspaceSwitcher — switching', () => {
       expect(screen.getByTestId('rail-workspace')).toHaveTextContent('Acme Corp')
     );
     expect(mockRouterRefresh).not.toHaveBeenCalled();
+    expect(mockToastError).toHaveBeenCalledWith(TENANT_SWITCH_FAILED_MESSAGE);
     consoleError.mockRestore();
+  });
+
+  // RCU-60 (#7864): the server refused the switch (membership removed or suspended after the
+  // list loaded). The rail used to keep naming the refused workspace — name, avatar, check
+  // mark — while every read and write still went to the old one.
+  it('goes back to the old workspace and says so when the server refuses the switch', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    mockUpdate.mockRejectedValue(new TenantSwitchRefusedError('t-globex'));
+    const { onTenantSelected } = await renderSwitcher();
+    await openMenu(user);
+
+    await user.click(screen.getByTestId('workspace-option-t-globex'));
+
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledWith(TENANT_SWITCH_REFUSED_MESSAGE));
+    expect(screen.getByTestId('rail-workspace')).toHaveTextContent('Acme Corp');
+    expect(screen.getByTestId('rail-workspace')).not.toHaveTextContent('Globex Labs');
+    expect(onTenantSelected).not.toHaveBeenCalled();
+    expect(mockPersistLastActiveTenant).not.toHaveBeenCalled();
+    expect(mockRouterRefresh).not.toHaveBeenCalled();
+
+    // The menu stays open for another choice, and its check mark stays on the workspace
+    // the session is really in.
+    expect(screen.getByRole('menu', { name: 'Your workspaces' })).toBeInTheDocument();
+    expect(screen.getByTestId(`workspace-option-${CURRENT_ID}`)).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('workspace-option-t-globex')).toHaveAttribute('aria-checked', 'false');
+    consoleError.mockRestore();
+  });
+
+  it('lets the reader try again after a refused switch', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    mockUpdate.mockRejectedValueOnce(new TenantSwitchRefusedError('t-globex'));
+    await renderSwitcher();
+    await openMenu(user);
+    await user.click(screen.getByTestId('workspace-option-t-globex'));
+    await waitFor(() => expect(mockToastError).toHaveBeenCalled());
+
+    moveSessionOnUpdate();
+    await user.click(screen.getByTestId('workspace-option-t-globex'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('rail-workspace')).toHaveTextContent('Globex Labs')
+    );
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    consoleError.mockRestore();
+  });
+
+  it('names the session\'s workspace once a switch succeeds', async () => {
+    const user = userEvent.setup();
+    moveSessionOnUpdate();
+    await renderSwitcher();
+    await openMenu(user);
+
+    await user.click(screen.getByTestId('workspace-option-t-globex'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('rail-workspace')).toHaveTextContent('Globex Labs')
+    );
+    expect(mockToastError).not.toHaveBeenCalled();
   });
 });
 
@@ -569,7 +654,19 @@ describe('WorkspaceSwitcher — creating a workspace', () => {
 
   it('activates a newly created workspace and spends a slot of the cap', async () => {
     const user = userEvent.setup();
-    await renderSwitcher();
+    moveSessionOnUpdate();
+    const { loadContext } = await renderSwitcher();
+    // The session now names the new workspace, so the memberships reload — and the server
+    // lists the workspace it just created, with the cap it spent.
+    const before = membershipContext();
+    loadContext.mockImplementation(async () => ({
+      ...before,
+      tenants: [
+        ...before.tenants,
+        { id: 't-new', name: 'New Workspace', slug: 'new-workspace', role: 'owner', status: 'active' },
+      ],
+      createTenant: { allowed: true, used: 4, max: 5 },
+    }));
     await openMenu(user);
     await user.click(screen.getByTestId('create-tenant-entry'));
 

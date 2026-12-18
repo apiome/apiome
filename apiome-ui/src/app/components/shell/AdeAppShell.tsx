@@ -14,6 +14,7 @@ import AppShell from './AppShell';
 import { recordControlPanelVisit } from './controlPanelVisit';
 import RailFooter from './RailFooter';
 import RailSearchTrigger from './RailSearchTrigger';
+import { useTenantPageKey } from './useTenantPageKey';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 
 /**
@@ -49,6 +50,10 @@ import WorkspaceSwitcher from './WorkspaceSwitcher';
  * used to read out of it. The footer's account destinations follow the same rule: HIVE-3.4
  * (#5290) reads them from the navigation model inside `UserMenu`, so this shell passes only
  * the identity it already has from the session.
+ *
+ * The page is keyed by the active workspace ({@link useTenantPageKey}, RCU-60 #7864): a switch
+ * remounts it, so no screen keeps the previous workspace's rows, grants or write controls under
+ * the new workspace's session. The rail itself is not remounted.
  */
 
 /** Props for {@link AdeAppShell}. */
@@ -72,6 +77,7 @@ export default function AdeAppShell({ children }: AdeAppShellProps) {
     | undefined;
   const currentTenantId = user?.current_tenant_id;
   const userId = user?.user_id ?? user?.id;
+  const pageKey = useTenantPageKey(currentTenantId);
 
   const [injected, setInjected] = React.useState<PlatformNavInjection[]>([]);
 
@@ -132,7 +138,7 @@ export default function AdeAppShell({ children }: AdeAppShellProps) {
         />
       )}
     >
-      {children}
+      <React.Fragment key={pageKey}>{children}</React.Fragment>
     </AppShell>
   );
 }

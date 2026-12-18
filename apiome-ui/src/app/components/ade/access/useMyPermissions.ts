@@ -16,6 +16,8 @@
 
 import * as React from 'react';
 
+import { useCurrentTenantId } from '@lib/auth/session-context';
+
 import { fetchMyPermissions, type MyPermissions } from './accessApi';
 import { allowNothing, permissionCheck, type PermissionCheck } from './permissionCheck';
 
@@ -32,39 +34,49 @@ export interface MyPermissionsState {
 }
 
 /**
- * Read the viewer's grants once per mount.
+ * Read the viewer's grants once per mount, and again whenever the active workspace changes.
+ *
+ * Grants belong to a workspace: after a switch the old workspace's role must not keep drawing
+ * the write controls (RCU-60, #7864). On a change the state drops back to `loading` — nothing
+ * allowed — until the new workspace's grants arrive.
  *
  * @param enabled Skip the request (and allow nothing) while there is no workspace to ask about.
  * @returns The grants. See {@link MyPermissionsState}.
  */
 export function useMyPermissions(enabled = true): MyPermissionsState {
-  const [state, setState] = React.useState<{ status: MyPermissionsState['status']; mine: MyPermissions | null }>({
-    status: 'loading',
-    mine: null,
-  });
+  const tenantId = useCurrentTenantId();
+  // Each answer remembers the workspace it was read for; an answer for another workspace is
+  // treated as no answer at all, so a switch never shows the last workspace's grants.
+  const [answer, setAnswer] = React.useState<{
+    tenantId: string | null;
+    status: Exclude<MyPermissionsState['status'], 'loading'>;
+    mine: MyPermissions | null;
+  } | null>(null);
 
   React.useEffect(() => {
     if (!enabled) return;
     let live = true;
     fetchMyPermissions()
       .then((mine) => {
-        if (live) setState({ status: mine ? 'ready' : 'error', mine });
+        if (live) setAnswer({ tenantId, status: mine ? 'ready' : 'error', mine });
       })
       .catch(() => {
-        if (live) setState({ status: 'error', mine: null });
+        if (live) setAnswer({ tenantId, status: 'error', mine: null });
       });
     return () => {
       live = false;
     };
-  }, [enabled]);
+  }, [enabled, tenantId]);
+
+  const current = answer && answer.tenantId === tenantId ? answer : null;
 
   return React.useMemo(
     () => ({
-      status: state.status,
-      can: state.status === 'ready' ? permissionCheck(state.mine) : allowNothing,
-      isAdmin: state.status === 'ready' && Boolean(state.mine?.is_admin),
+      status: current?.status ?? 'loading',
+      can: current?.status === 'ready' ? permissionCheck(current.mine) : allowNothing,
+      isAdmin: current?.status === 'ready' && Boolean(current.mine?.is_admin),
     }),
-    [state]
+    [current]
   );
 }
 

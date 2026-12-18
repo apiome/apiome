@@ -13,8 +13,10 @@ import {
   statusTone,
   type StatusTone,
 } from '@/app/components/ui/statusVocabulary';
+import { toast } from '@/app/components/ui/toast';
 import CreateTenantDialog, { type CreatedTenant } from '@/app/components/ade/CreateTenantDialog';
 import { useAuthSession } from '@lib/auth/session-client';
+import { describeTenantSwitchFailure } from '@lib/auth/tenant-switch-error';
 import { loadTenantMembershipContext } from '@lib/auth/tenant-membership-context';
 import type { TenantMembershipContextPayload } from '@lib/auth/tenant-membership-context';
 import { persistLastActiveTenant } from '@lib/auth/last-active-tenant-actions';
@@ -363,6 +365,8 @@ export default function WorkspaceSwitcher({
       setSwitching(true);
       setPendingTenantId(row.id);
       try {
+        // Rejects when the server refuses the switch (RCU-60, #7864): the session stays on
+        // the old workspace, and so must the row.
         await update({ current_tenant_id: row.id });
         // Durable last-active persistence (OLO-6.1) so the next login restores this
         // workspace via the OLO-3.3 routing rules. Best-effort: a cookie write that fails
@@ -377,8 +381,12 @@ export default function WorkspaceSwitcher({
         router.refresh();
       } catch (error) {
         console.error('Failed to switch workspace:', error);
-        setPendingTenantId(null);
+        toast.error(describeTenantSwitchFailure(error));
       } finally {
+        // Success or not, the optimistic row has done its job: on success `update()` has
+        // already refetched the session, which now names the workspace; on failure the
+        // session still names the old one. Either way the session is the truth again.
+        setPendingTenantId(null);
         setSwitching(false);
       }
     },
@@ -411,9 +419,11 @@ export default function WorkspaceSwitcher({
         onTenantSelected?.(tenant.id);
         router.refresh();
       } catch (error) {
-        // Non-fatal: the session callback re-derives the active workspace on the next
-        // request, so the new workspace is still reachable from this menu.
+        // Non-fatal: the workspace exists and is listed in this menu, so the reader can
+        // still choose it — but they are told the switch did not happen.
         console.error('Failed to activate the created workspace:', error);
+        toast.error(describeTenantSwitchFailure(error));
+      } finally {
         setPendingTenantId(null);
       }
     },
