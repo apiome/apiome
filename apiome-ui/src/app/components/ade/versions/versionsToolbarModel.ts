@@ -38,7 +38,8 @@ export interface VersionAuthorOption {
  * - `q` — the search box (message, changelog, commit body, commit author).
  * - `creatorId` — the author menu.
  * - `createdAfter` / `createdBefore` — the date popover, as `YYYY-MM-DD`, both inclusive.
- * - `lifecycle` — the lifecycle select; the one filter REST applies server-side.
+ * - `lifecycle` — the lifecycle select; applied on the client like the others, to the whole
+ *   loaded list, so it never changes which revision is the head (#7859).
  * - `state` — the Drafts / Published chip; *All* is the absent default.
  * - `tag` — the history select, a tag id ("revisions reachable from this tag").
  */

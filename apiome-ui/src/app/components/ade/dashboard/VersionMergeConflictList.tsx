@@ -48,9 +48,20 @@ export interface VersionMergeConflictListProps {
   conflicts: Array<{ path: string; kinds: string[] }>;
   targetBranchName: string;
   sourceBranchName: string;
-  resolutions: Record<string, MergeConflictResolutionChoice | null>;
-  onResolve: (path: string, choice: MergeConflictResolutionChoice) => void;
-  onBulkResolve: (paths: string[], choice: MergeConflictResolutionChoice) => void;
+  /** The resolution stored per path. Not read when {@link readOnly}. */
+  resolutions?: Record<string, MergeConflictResolutionChoice | null>;
+  /** Store one path's resolution. Not called when {@link readOnly}. */
+  onResolve?: (path: string, choice: MergeConflictResolutionChoice) => void;
+  /** Store the same resolution for several paths. Not called when {@link readOnly}. */
+  onBulkResolve?: (paths: string[], choice: MergeConflictResolutionChoice) => void;
+  /**
+   * List the conflicts without the resolution controls: no bulk buttons, no Resolution or
+   * Actions column, and the path and type filters narrow the rows.
+   *
+   * The merge dialog passes this while apiome-rest's merge takes no resolutions (#7859): a
+   * choice made here was never sent, and Apply stayed disabled whatever was chosen.
+   */
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -72,9 +83,10 @@ export function VersionMergeConflictList({
   conflicts,
   targetBranchName,
   sourceBranchName,
-  resolutions,
-  onResolve,
-  onBulkResolve,
+  resolutions = {},
+  onResolve = () => {},
+  onBulkResolve = () => {},
+  readOnly = false,
   className = '',
 }: VersionMergeConflictListProps) {
   const [manualPath, setManualPath] = useState<string | null>(null);
@@ -126,9 +138,10 @@ export function VersionMergeConflictList({
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="vdlg-conflicts__title">Merge conflicts</h3>
-            <p className="vdlg-conflicts__lede">
-              {conflicts.length} path{conflicts.length !== 1 ? 's' : ''} need a resolution before apply can succeed on
-              the server. Choices are stored in this session for the upcoming merge-resolution API.
+            <p className="vdlg-conflicts__lede" data-testid="merge-conflicts-lede">
+              {readOnly
+                ? `${conflicts.length} path${conflicts.length !== 1 ? 's' : ''} changed on both branches. This merge cannot be applied here: change one branch so the paths no longer conflict, then preview again.`
+                : `${conflicts.length} path${conflicts.length !== 1 ? 's' : ''} need a resolution before apply can succeed on the server. Choices are stored in this session for the upcoming merge-resolution API.`}
             </p>
             <p className="hive-quiet">
               <strong>Mine</strong> = target branch <span className="mono">{targetBranchName || '—'}</span>
@@ -174,8 +187,14 @@ export function VersionMergeConflictList({
           </div>
           <p className="hive-quiet">
             Filter matches <strong>{filteredConflicts.length}</strong> of <strong>{conflicts.length}</strong> path
-            {conflicts.length !== 1 ? 's' : ''}. Bulk actions for <strong>shown</strong> use this filter.
+            {conflicts.length !== 1 ? 's' : ''}.{' '}
+            {!readOnly && (
+              <>
+                Bulk actions for <strong>shown</strong> use this filter.
+              </>
+            )}
           </p>
+          {!readOnly && (
           <div className="vdlg-conflicts__bulk">
             <span className="vdlg-caps">Bulk (shown)</span>
             <div className="vdlg-button-row">
@@ -226,6 +245,7 @@ export function VersionMergeConflictList({
               </Button>
             </div>
           </div>
+          )}
         </div>
 
         <div className="vdlg-conflicts__scroll">
@@ -234,16 +254,26 @@ export function VersionMergeConflictList({
               <tr>
                 <th scope="col">Path</th>
                 <th scope="col">Type</th>
-                <th scope="col">Resolution</th>
-                <th scope="col" className="vdlg-table__actions-col">
-                  Actions
-                </th>
+                {!readOnly && <th scope="col">Resolution</th>}
+                {!readOnly && (
+                  <th scope="col" className="vdlg-table__actions-col">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
-              {conflicts.map((row) => {
+              {(readOnly ? filteredConflicts : conflicts).map((row) => {
                 const choice = resolutions[row.path] ?? null;
                 const resolution = resolutionOf(choice);
+                if (readOnly) {
+                  return (
+                    <tr key={row.path}>
+                      <td className="vdlg-table__path mono">{row.path}</td>
+                      <td className="vdlg-table__nowrap">{formatMergeConflictKinds(row.kinds)}</td>
+                    </tr>
+                  );
+                }
                 return (
                   <tr key={row.path} data-unresolved={resolution === 'unresolved' || undefined}>
                     <td className="vdlg-table__path mono">{row.path}</td>

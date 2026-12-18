@@ -17,6 +17,7 @@ import {
   signIn,
   signOut,
 } from '@lib/auth/session-client';
+import { TenantSwitchRefusedError } from '@lib/auth/tenant-switch-error';
 
 const mockMapBetterAuthSession = jest.fn();
 const mockSignInBetterAuth = jest.fn(async () => {});
@@ -143,6 +144,33 @@ describe('session-client (Better Auth)', () => {
 
     expect(mockSetActiveTenant).toHaveBeenCalledWith('t2');
     expect(refetch).toHaveBeenCalled();
+  });
+
+  // RCU-60 (#7864): `setActiveTenant` answers `null` when the server refuses the switch (a
+  // membership removed or suspended after the list loaded). `update()` used to discard that
+  // answer and resolve, so every caller showed the refused workspace as the active one.
+  it('update() rejects when the server refuses the tenant switch, and leaves the session alone', async () => {
+    const refetch = jest.fn(async () => {});
+    mockUseSession.mockReturnValue({ data: { user: {} }, isPending: false, refetch });
+    mockMapBetterAuthSession.mockReturnValue({ user: { user_id: 'u1', current_tenant_id: 't1' }, expires: '' });
+    mockSetActiveTenant.mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper: AuthSessionProvider });
+    let thrown: unknown;
+    await act(async () => {
+      try {
+        await result.current.update({ current_tenant_id: 't-removed', user: { name: 'Ada' } });
+      } catch (error) {
+        thrown = error;
+      }
+    });
+
+    expect(thrown).toBeInstanceOf(TenantSwitchRefusedError);
+    expect((thrown as TenantSwitchRefusedError).tenantId).toBe('t-removed');
+    expect(mockSetActiveTenant).toHaveBeenCalledWith('t-removed');
+    // Nothing after the refusal runs: no name change rides along on a failed switch.
+    expect(mockUpdateUserNameBetterAuth).not.toHaveBeenCalled();
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   it('update() with a name change calls the Better Auth updateUser', async () => {
