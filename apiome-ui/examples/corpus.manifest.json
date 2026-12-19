@@ -19745,6 +19745,28 @@
       "rung": "typical"
     },
     {
+      "path": "openapi/41-titled-schemas.yaml",
+      "format": "openapi",
+      "adapter_key": "openapi",
+      "validity_class": "valid",
+      "expected_detection": {
+        "format": "openapi-3.1",
+        "min_confidence": 0.95
+      },
+      "features": [
+        "schema-title",
+        "x-class-name",
+        "component-refs",
+        "allOf",
+        "oneOf"
+      ],
+      "expected_outcome": "imports",
+      "source": "hand-authored",
+      "license": "Apache-2.0",
+      "provenance": "Authored in-repo for #7836: schemas whose title or x-class-name differs from their components.schemas key, referenced from every place a $ref can be.",
+      "rung": "composition"
+    },
+    {
       "path": "openapi/negative/01-syntactic-unclosed-flow-sequence.yaml",
       "format": "openapi",
       "adapter_key": "openapi",

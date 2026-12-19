@@ -72,7 +72,7 @@ Every shipped, non-preview import adapter must carry four artifacts: corpus exam
 | `odata` | OData | rest | 15 | 11 | 1 | 0 | 27 | 6/6 | 14 | `odata` |
 | `oncrpc` | ONC RPC | rpc | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `oncrpc` |
 | `opcua-nodeset` | OPC UA NodeSet2 | rpc | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |
-| `openapi` | OpenAPI / Swagger | rest | 52 | 12 | 0 | 0 | 64 | 6/6 | 45 | `openapi` |
+| `openapi` | OpenAPI / Swagger | rest | 53 | 12 | 0 | 0 | 65 | 6/6 | 46 | `openapi` |
 | `openrpc` | OpenRPC | rpc | 6 | 5 | 0 | 0 | 11 | 5/6 (+1 waived) | 6 | `openrpc` |
 | `owl` | OWL / RDFS ontologies | data_schema | 9 | 6 | 0 | 0 | 15 | 6/6 | 8 | — |
 | `pkl` | Pkl | data_schema | 8 | 6 | 0 | 0 | 14 | 6/6 | 7 | — |

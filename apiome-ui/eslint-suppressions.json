@@ -110,7 +110,7 @@
   },
   "lib/importers/openapi.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 19
+      "count": 17
     }
   },
   "lib/schema-context-naming.ts": {
