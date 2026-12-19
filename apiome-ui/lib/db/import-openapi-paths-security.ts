@@ -6,6 +6,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const connectionPool = require('./db');
 import type { ParsedPath, ParsedOperation, ParsedParameter, ParsedSecurityScheme } from '../../src/app/utils/openapi-import';
+import { wholeSchemaNameFromRef } from '../../src/app/utils/openapi-refs';
 import type { PathParameterLocation } from '../utils/openapi-paths-generator';
 import { buildStoredInlineSchema } from '../utils/inline-schema-utils';
 import { randomUUID } from 'crypto';
@@ -18,12 +19,6 @@ import { bulkInsert, type BulkQueryable } from './import-bulk';
  */
 export const CLASS_LOOKUP_SQL =
   'SELECT id, name FROM apiome.classes WHERE version_id = $1 AND deleted_at IS NULL';
-
-function getRefSchemaName(ref: string | undefined): string | null {
-  if (!ref || typeof ref !== 'string') return null;
-  const m = ref.match(/#\/components\/schemas\/(.+)/);
-  return m ? m[1] : null;
-}
 
 /**
  * Build the `path_operation.metadata` for an imported operation.
@@ -141,7 +136,7 @@ export function buildPathImportRows(
     path_operation_response_link: [],
   };
   const classIdFor = (ref: string | undefined): string | null => {
-    const refName = ref ? getRefSchemaName(ref) : null;
+    const refName = wholeSchemaNameFromRef(ref);
     return refName ? classNameToId.get(refName) ?? null : null;
   };
 
@@ -193,6 +188,8 @@ export function buildPathImportRows(
       const descMetadata: Record<string, unknown> = {};
       if (op.tags?.length) descMetadata.tags = op.tags;
       if (op.deprecated === true) descMetadata.deprecated = true;
+      // `[]` is kept: it makes the operation public, where no `security` inherits the document's.
+      if (op.security) descMetadata.security = op.security;
       rows.path_operation_description.push({
         path_operation_id: pathOperationId,
         summary: op.summary ?? null,

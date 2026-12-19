@@ -1969,7 +1969,7 @@ export interface OpenAPIImportOptions {
       parameters: Array<{ name: string; in: string; required?: boolean; description?: string; schema?: Record<string, unknown> }>;
       requestBody?: { required?: boolean; description?: string; content: Record<string, { schema?: Record<string, unknown>; $ref?: string }> };
       responses: Record<string, { description?: string; content?: Record<string, { schema?: Record<string, unknown>; $ref?: string }>; headers?: Record<string, unknown>; links?: Record<string, unknown> }>;
-      security?: Record<string, string[]>;
+      security?: Record<string, string[]>[];
     }>;
   }>;
   securitySchemes?: Array<{
