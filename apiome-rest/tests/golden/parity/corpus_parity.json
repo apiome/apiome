@@ -2900,11 +2900,11 @@
         "swagger-1.2"
       ],
       "fixtures": {
-        "valid": 52,
+        "valid": 54,
         "negative": 12,
         "adversarial": 0,
         "scale": 0,
-        "total": 64
+        "total": 66
       },
       "rungs": [
         "composition",
@@ -2915,7 +2915,7 @@
         "typical"
       ],
       "rung_waivers": [],
-      "goldens": 45,
+      "goldens": 47,
       "golden_directories": [
         "openapi",
         "swagger",

@@ -384,7 +384,8 @@ What the Projects importer does (the API Library does the same):
 - **References to other documents are kept, not followed.** A `$ref` that resolves to another
   document, such as `common.yaml#/components/schemas/Customer`, is kept as written. The import
   shows a warning that lists it.
-- **Without `$self`, nothing changes.** References are read exactly as before.
+- **Without `$self`**, a `$ref` that starts with `#` points into the document, and any other points to
+  another document.
 
 A `summary` or `description` written beside a `$ref` is a **local override**:
 

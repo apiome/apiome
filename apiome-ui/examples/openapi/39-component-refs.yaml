@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: Component References API
+  version: 1.0.0
+  description: >-
+    Every operation points at reusable components: parameters, responses, request bodies,
+    headers and a whole path item are referenced, as in most published specifications.
+servers:
+  - url: https://api.example.com/v1
+security:
+  - ApiKey: []
+paths:
+  /pets:
+    parameters:
+      - $ref: '#/components/parameters/TraceId'
+    get:
+      operationId: listPets
+      summary: List pets
+      parameters:
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      security:
+        - ApiKey: []
+        - OAuth: [pets.read]
+      responses:
+        '200':
+          description: A page of pets
+          headers:
+            X-Rate-Limit:
+              $ref: '#/components/headers/RateLimit'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PetPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createPet
+      summary: Create a pet
+      requestBody:
+        $ref: '#/components/requestBodies/Pet'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /health:
+    $ref: '#/components/pathItems/Health'
+components:
+  parameters:
+    TraceId:
+      name: X-Trace-Id
+      in: header
+      description: Correlates the logs of one call
+      schema:
+        type: string
+    PageSize:
+      name: pageSize
+      in: query
+      description: How many pets a page holds
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    Cursor:
+      name: cursor
+      in: query
+      description: Where the page starts
+      schema:
+        type: string
+  headers:
+    RateLimit:
+      description: Calls left in this window
+      schema:
+        type: integer
+  requestBodies:
+    Pet:
+      description: The pet to create
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Pet'
+  responses:
+    NotFound:
+      description: No such pet
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  pathItems:
+    Health:
+      get:
+        operationId: getHealth
+        summary: Service health
+        security: []
+        responses:
+          '200':
+            description: The service is up
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        tag:
+          type: string
+    PetPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pet'
+        next:
+          type: string
+    Error:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    OAuth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.example.com/token
+          scopes:
+            pets.read: Read pets

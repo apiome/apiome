@@ -1,5 +1,6 @@
 import { Importer, ImportSourceKind, NormalizeOptions, NormalizeResult, NormalizedClass, NormalizedProperty } from './index';
 import { applyNamingConventionToClasses } from '../../src/app/utils/naming-conventions';
+import { renameSchemaRefsInData } from '../../src/app/utils/openapi-refs';
 import { extractDirectProperties } from '../../src/app/utils/openapi-schema-direct-properties';
 import { applyStreamItemSchemas } from '../../src/app/utils/openapi-stream-media-types';
 import { buildTagTaxonomy, CLASS_TAGS_EXTENSION } from '../../src/app/utils/openapi-tag-taxonomy';
@@ -307,25 +308,8 @@ export const openApiImporter: Importer = {
         nameToFinal.set(cls.name, finalName);
         if (cls.originalSchemaKey && cls.originalSchemaKey !== cls.name) nameToFinal.set(cls.originalSchemaKey, finalName);
       }
-      const updateRefs = (data: any): any => {
-        if (!data || typeof data !== 'object') return data;
-        const result = { ...data };
-        if (typeof result.$ref === 'string') {
-          const match = result.$ref.match(/#\/components\/schemas\/(.+)$/);
-          if (match && nameToFinal.has(match[1])) {
-            result.$ref = `#/components/schemas/${nameToFinal.get(match[1])}`;
-          }
-        }
-        if (result.items && typeof result.items === 'object' && result.items.$ref) {
-          const match = result.items.$ref.match(/#\/components\/schemas\/(.+)$/);
-          if (match && nameToFinal.has(match[1])) {
-            result.items = { ...result.items, $ref: `#/components/schemas/${nameToFinal.get(match[1])}` };
-          }
-        }
-        return result;
-      };
       const transformProp = (p: NormalizedProperty): NormalizedProperty => {
-        const newData = p.data ? updateRefs(p.data) : p.data;
+        const newData = p.data ? renameSchemaRefsInData(p.data, nameToFinal) : p.data;
         const result: NormalizedProperty = { ...p, data: newData };
         if (p.children?.length) result.children = p.children.map(transformProp);
         return result;
