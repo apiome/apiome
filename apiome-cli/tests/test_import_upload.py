@@ -151,3 +151,47 @@ def test_resolve_import_result_invalid_200_exits() -> None:
             no_progress=True,
         )
     assert exc_info.value.exit_code == EXIT_ERROR
+
+
+def test_server_warnings_from_events_reads_warn_level_events() -> None:
+    """#7685: the server's warnings are its warn-level job events, pointer included."""
+    from apiome_cli.import_.upload import server_warnings_from_events
+
+    events = [
+        {"level": "info", "code": "INIT", "message": "starting"},
+        {"level": "warn", "code": "c1", "message": "changed", "context": {"pointer": "/a/b"}},
+        {"level": "warn", "code": "c2", "message": "noted", "context": None},
+        {"level": "warn", "message": "no code", "context": {"omitted": 3}},
+        {"level": "warn", "code": "c3", "message": ""},
+        {"level": "error", "code": "E", "message": "failed"},
+        "not an event",
+    ]
+
+    assert server_warnings_from_events(events) == [
+        {"message": "changed", "code": "c1", "path": "/a/b"},
+        {"message": "noted", "code": "c2"},
+        {"message": "no code"},
+    ]
+
+
+@pytest.mark.parametrize("events", [None, {}, "x", []])
+def test_server_warnings_from_events_tolerates_other_shapes(events: object) -> None:
+    from apiome_cli.import_.upload import server_warnings_from_events
+
+    assert server_warnings_from_events(events) == []
+
+
+def test_completed_payload_lists_event_warnings_before_status_notes() -> None:
+    from apiome_cli.import_.upload import _completed_payload
+
+    final = {
+        "result": {"project_id": "p", "warnings": [{"message": "old"}]},
+        "events": [{"level": "warn", "code": "c1", "message": "changed", "context": {"pointer": "/a"}}],
+        "warnings": ["beta format"],
+    }
+
+    assert _completed_payload(final, "job-1")["warnings"] == [
+        {"message": "old"},
+        {"message": "changed", "code": "c1", "path": "/a"},
+        "beta format",
+    ]

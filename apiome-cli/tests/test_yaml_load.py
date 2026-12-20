@@ -76,7 +76,8 @@ components:
     assert doc["components"]["schemas"]["Operator"]["enum"] == ["=", "!="]
 
 
-def test_safe_load_mapping_replaces_unicode_line_separators() -> None:
+def test_safe_load_mapping_keeps_unicode_line_separators() -> None:
+    """Scalar content is parsed as written: nothing is replaced before parsing (#7685)."""
     text = (
         "info:\n"
         "  description: |\n"
@@ -84,4 +85,18 @@ def test_safe_load_mapping_replaces_unicode_line_separators() -> None:
         "  title: Demo\n"
     )
     doc = safe_load_mapping(text)
-    assert doc["info"]["description"] == "before   after\n"
+    assert doc["info"]["description"] == "before\u2028\u2028 after\n"
+
+
+def test_safe_load_mapping_keeps_blank_lines_in_block_scalars() -> None:
+    """A whitespace-only line in a block scalar still separates two paragraphs."""
+    text = "info:\n  description: |\n    first\n    \n    second\n  title: Demo\n"
+    doc = safe_load_mapping(text)
+    assert doc["info"]["description"] == "first\n\nsecond\n"
+
+
+def test_safe_load_mapping_keeps_tabs_inside_scalars() -> None:
+    """A tab inside a quoted string or a block scalar is content, not something to fix."""
+    text = 'a: "x\ty"\nb: |\n  col1\tcol2\n'
+    doc = safe_load_mapping(text)
+    assert doc == {"a": "x\ty", "b": "col1\tcol2\n"}

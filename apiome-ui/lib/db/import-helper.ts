@@ -28,6 +28,11 @@ import { nextFreeVersionLabel } from '../../src/app/utils/import-version-label';
 import { ImportSourceKind, getImporter, NormalizedClass, NormalizedProperty } from '../importers';
 import type { ArazzoResolution } from '../importers/arazzo-sources';
 import {
+  normalizationEvents,
+  normalizeOpenApiDocument,
+  type DocumentNormalizationWarning,
+} from '../importers/openapi-document-normalization';
+import {
   buildSchemaClassNames,
   describeUnresolvedRefs,
   findUnresolvedClassRefs,
@@ -1695,7 +1700,16 @@ export async function startImport(input: ImportJobInput) {
     throw new Error('User ID is required for import. Please ensure you are logged in.');
   }
 
-  const jobInput = enrichImportInputWithOpenApiInfo(input);
+  // One set of document normalisations for every intake path (wizard, REST job, CLI, repository,
+  // bulk, URL): #7685. The submitted document itself is kept as the version's original.
+  let documentWarnings: DocumentNormalizationWarning[] = [];
+  let normalizedInput = input;
+  if (input.sourceKind === 'openapi' && input.document) {
+    const normalized = normalizeOpenApiDocument(input.document);
+    documentWarnings = normalized.warnings;
+    if (normalized.document !== input.document) normalizedInput = { ...input, document: normalized.document };
+  }
+  const jobInput = enrichImportInputWithOpenApiInfo(normalizedInput);
 
   const job: JobState = {
     input: jobInput,
@@ -1729,6 +1743,9 @@ export async function startImport(input: ImportJobInput) {
       job.state = 'running';
       emit(job, 'info', 'INIT', isDryRun ? 'Initializing dry run (preview only - no changes will be saved)' : 'Initializing import job');
       setProgress(job, 'initializing', 1, 0);
+      for (const event of normalizationEvents(documentWarnings)) {
+        emit(job, 'warn', event.code, event.message, event.context);
+      }
 
       const importer = getImporter(input.sourceKind);
       if (!importer) throw new Error(`No importer registered for ${input.sourceKind}`);

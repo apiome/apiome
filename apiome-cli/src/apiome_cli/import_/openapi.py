@@ -11,6 +11,11 @@ file extension for named files, and attempts both parsers for stdin.
 Structural validation uses ``openapi-spec-validator`` and supports OpenAPI
 2.0 (Swagger), 3.0.x, 3.1.x, and 3.2.x.  Callers should map
 :class:`OpenApiStructureError` to CLI exit code 2 (``EXIT_USAGE``).
+
+Validation is **read-only** (#7685): this module never changes the document it is
+given, so the CLI uploads a document as it was written. The import pipeline on the
+server normalises documents, the same way for every import path, and reports each
+change as a warning; the CLI only shows those warnings.
 """
 
 from __future__ import annotations
@@ -19,17 +24,12 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 
-from openapi_schema_validator import (
-    OAS30Validator,
-    OAS31Validator,
-    OAS32Validator,
-)
 from openapi_spec_validator import validate as validate_openapi_spec
 from openapi_spec_validator.validation.exceptions import (
     OpenAPIValidationError,
     ValidatorDetectError,
 )
-from referencing.exceptions import PointerToNowhere, Unresolvable
+from referencing.exceptions import Unresolvable
 from openapi_spec_validator.versions.consts import (
     OPENAPIV2,
     OPENAPIV30,
@@ -41,18 +41,6 @@ from openapi_spec_validator.versions.exceptions import OpenAPIVersionNotFound
 from openapi_spec_validator.versions.shortcuts import get_spec_version
 
 from apiome_cli.exit_codes import EXIT_USAGE
-from apiome_cli.import_.openapi_path_query_string import (
-    normalize_paths_with_embedded_query_strings,
-)
-from apiome_cli.import_.openapi_path_template_dedup import (
-    merge_equivalent_path_templates,
-)
-from apiome_cli.import_.schema_type_coercion import (
-    SchemaTypeCoercionWarning,
-    coerce_empty_response_descriptions,
-    coerce_openapi_schema_type_mismatches,
-    restore_oas30_numeric_exclusive_bounds_for_spec_validation,
-)
 from apiome_cli.import_.source import (
     is_local_file_source,
     is_remote_source,
@@ -62,6 +50,22 @@ from apiome_cli.import_.source import (
 )
 
 _CODE_EXTERNAL_REF_NOT_FOLLOWED = "external_ref_not_followed"
+_CODE_LOCAL_VALIDATION_FAILED = "local_validation_failed"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ImportNotice:
+    """Something the CLI found while checking a document, shown with the import's warnings.
+
+    Attributes:
+        code: Stable machine code, e.g. ``local_validation_failed``.
+        message: What was found.
+        path: Where: a JSON Pointer into the document, or the ``$ref`` concerned.
+    """
+
+    code: str
+    message: str
+    path: str
 
 # Supported OpenAPI / Swagger families for detection reporting.
 _SUPPORTED_SPEC_VERSIONS: tuple[SpecVersion, ...] = (
@@ -127,7 +131,7 @@ def _handle_unresolvable_ref(
     exc: Unresolvable,
     *,
     version_info: OpenApiVersionInfo,
-    preparation_warnings: list[SchemaTypeCoercionWarning] | None,
+    notices: list[ImportNotice] | None,
 ) -> OpenApiVersionInfo:
     ref = getattr(exc, "ref", None)
     ref_str = ref if isinstance(ref, str) else str(ref) if ref is not None else ""
@@ -136,9 +140,9 @@ def _handle_unresolvable_ref(
         if ref_str
         else "Unresolved $ref: reference target could not be loaded."
     )
-    if ref_str and _is_external_file_ref(ref_str) and preparation_warnings is not None:
-        preparation_warnings.append(
-            SchemaTypeCoercionWarning(
+    if ref_str and _is_external_file_ref(ref_str) and notices is not None:
+        notices.append(
+            ImportNotice(
                 code=_CODE_EXTERNAL_REF_NOT_FOLLOWED,
                 message=(
                     f"External $ref {ref_str!r} was not resolved during validation; "
@@ -255,177 +259,74 @@ def detect_openapi_version(spec: dict[str, Any]) -> OpenApiVersionInfo:
     )
 
 
-def _prepare_openapi_for_validation(
-    spec: dict[str, Any],
-) -> tuple[dict[str, Any], tuple[SchemaTypeCoercionWarning, ...]]:
-    """Apply the same in-memory normalizations REST uses before OpenAPI validation."""
-    working, coercion_warnings = coerce_openapi_schema_type_mismatches(spec)
-    working, response_description_warnings = coerce_empty_response_descriptions(working)
-    working, query_path_warnings = normalize_paths_with_embedded_query_strings(working)
-    working, path_merge_warnings = merge_equivalent_path_templates(working)
-    return working, (
-        coercion_warnings
-        + response_description_warnings
-        + query_path_warnings
-        + path_merge_warnings
+def _json_pointer(tokens: Any) -> str:
+    """Return the RFC 6901 JSON Pointer for a validator error's path *tokens*."""
+    return "".join(
+        "/" + str(token).replace("~", "~0").replace("/", "~1") for token in tokens
     )
 
 
-# Keys whose presence marks a node as a Schema Object (so its sibling
-# ``default`` / ``example`` is a value to validate against that schema).
-_SCHEMA_MARKER_KEYS = (
-    "type",
-    "enum",
-    "properties",
-    "items",
-    "allOf",
-    "anyOf",
-    "oneOf",
-    "not",
-    "format",
-    "additionalProperties",
-    "required",
-    "patternProperties",
-)
-
-
-def _schema_value_validator_cls(version_info: OpenApiVersionInfo) -> Any:
-    """Pick the OAS value-validator class matching the document version."""
-    version = getattr(version_info, "version", None)
-    minor = getattr(version, "minor", None)
-    if getattr(version, "major", None) == 3 and minor == 1:
-        return OAS31Validator
-    if getattr(version, "major", None) == 3 and minor == 2:
-        return OAS32Validator
-    # OpenAPI 3.0.x and Swagger 2.0 both validate values with the 3.0 dialect
-    # (matching openapi-spec-validator's own keyword registry).
-    return OAS30Validator
-
-
-def _looks_like_schema(node: dict[str, Any]) -> bool:
-    return any(key in node for key in _SCHEMA_MARKER_KEYS)
-
-
-def _drop_nonconforming_schema_values(
-    node: Any,
-    validator_cls: Any,
-    removed: list[str],
-    pointer: str = "",
-) -> None:
-    """Recursively remove schema ``default`` / ``example`` values that fail their
-    own schema, recording an RFC 6901 pointer for each removal.
-
-    Third-party specs (e.g. those in the openapi-directory) frequently carry
-    documentation-placeholder defaults/examples like ``"<all available types>"``
-    that do not satisfy the schema's ``enum`` / ``type``. These advisory values
-    should not abort an import. Nodes whose validation needs ``$ref`` resolution
-    are left untouched (validation raises and is treated as "cannot judge").
-    """
-    if isinstance(node, dict):
-        if _looks_like_schema(node) and "$ref" not in node:
-            base = {k: v for k, v in node.items() if k not in ("default", "example")}
-            for keyword in ("default", "example"):
-                if keyword not in node:
-                    continue
-                try:
-                    errors = list(validator_cls(base).iter_errors(node[keyword]))
-                except Exception:  # noqa: BLE001 — unresolved $ref etc.: cannot judge, keep it
-                    errors = []
-                if errors:
-                    del node[keyword]
-                    removed.append(f"{pointer}/{keyword}")
-        for key, value in list(node.items()):
-            _drop_nonconforming_schema_values(value, validator_cls, removed, f"{pointer}/{key}")
-    elif isinstance(node, list):
-        for index, item in enumerate(node):
-            _drop_nonconforming_schema_values(item, validator_cls, removed, f"{pointer}/{index}")
+def _one_line(text: str, limit: int = 300) -> str:
+    """Return *text* on one line, cut to *limit* characters (validator messages can be long)."""
+    flat = " ".join(str(text).split()).rstrip(".")
+    return flat if len(flat) <= limit else f"{flat[: limit - 1]}…"
 
 
 def validate_openapi_structure(
     spec: dict[str, Any],
     *,
     source: str | None = None,
-    preparation_warnings: list[SchemaTypeCoercionWarning] | None = None,
+    notices: list[ImportNotice] | None = None,
 ) -> OpenApiVersionInfo:
     """Validate *spec* against the OpenAPI JSON Schema for its detected version.
 
-    Runs ``openapi-spec-validator`` locally so invalid documents fail before
-    REST upload. Schema defaults that disagree with declared ``type`` values are
-    coerced when safely recoverable, matching the REST import pipeline.
+    Runs ``openapi-spec-validator`` locally. *spec* is only read, never changed: a
+    document is uploaded as it was written, and the server's import pipeline is what
+    normalises it (the same way for every import path).
 
     Args:
-        spec: Parsed top-level OpenAPI document mapping. Coerced defaults are
-            written back into this mapping in place.
+        spec: Parsed top-level OpenAPI document mapping. Not modified.
         source: Import path, URL, or ``"-"`` for stdin. When set, relative
             file ``$ref`` values are resolved from the document location.
-        preparation_warnings: When provided, schema coercion warnings are
-            appended for the caller to surface. Unresolvable external file
-            ``$ref`` values become warnings instead of hard failures.
+        notices: ``None`` (the default) makes every validation failure an
+            :class:`OpenApiStructureError`. A list makes two findings advisory,
+            appended to it instead of raised: a document that does not satisfy the
+            OpenAPI schema (``local_validation_failed``; the server may still
+            accept it, normalising what it can) and an external file ``$ref`` that
+            could not be loaded (``external_ref_not_followed``).
 
     Returns:
-        Version metadata for the validated document.
+        Version metadata for the document.
 
     Raises:
-        OpenApiStructureError: If version detection or schema validation fails.
-            The exception message includes the validator diagnostic.
+        OpenApiStructureError: If the version field is missing or unsupported, a
+            ``$ref`` inside the document points nowhere, or, with ``notices``
+            unset, the document does not satisfy the OpenAPI schema.
     """
-    coerced, preparation = _prepare_openapi_for_validation(spec)
-    spec.clear()
-    spec.update(coerced)
-    if preparation:
-        if preparation_warnings is not None:
-            preparation_warnings.extend(preparation)
-
     version_info = detect_openapi_version(spec)
-    restore_oas30_numeric_exclusive_bounds_for_spec_validation(spec)
     base_uri = validation_base_uri(source)
     try:
         validate_openapi_spec(spec, base_uri=base_uri)
     except OpenAPIValidationError as exc:
-        # A non-conformant advisory `default` / `example` value (common in
-        # third-party specs) should not abort the import. Drop only the offending
-        # values, then re-validate; if the document is now valid, continue with a
-        # warning. Any remaining failure is structural and is re-raised.
-        removed: list[str] = []
-        _drop_nonconforming_schema_values(
-            spec, _schema_value_validator_cls(version_info), removed
-        )
-        if not removed:
+        if notices is None:
             raise OpenApiStructureError(str(exc).strip()) from exc
-        try:
-            validate_openapi_spec(spec, base_uri=base_uri)
-        except OpenAPIValidationError as exc2:
-            raise OpenApiStructureError(str(exc2).strip()) from exc2
-        except Unresolvable as exc2:
-            return _handle_unresolvable_ref(
-                exc2,
-                version_info=version_info,
-                preparation_warnings=preparation_warnings,
+        notices.append(
+            ImportNotice(
+                code=_CODE_LOCAL_VALIDATION_FAILED,
+                message=(
+                    f"The document does not satisfy the OpenAPI {version_info.family} "
+                    f"schema: {_one_line(exc.message)}. It is uploaded as written; "
+                    "the server normalises what it can and reports each change."
+                ),
+                path=_json_pointer(exc.absolute_path),
             )
-        if preparation_warnings is not None:
-            preview = ", ".join(removed[:5])
-            if len(removed) > 5:
-                preview += ", …"
-            preparation_warnings.append(
-                SchemaTypeCoercionWarning(
-                    code="schema.value.nonconforming_dropped",
-                    message=(
-                        f"Dropped {len(removed)} schema default/example value(s) that "
-                        f"did not satisfy their schema: {preview}"
-                    ),
-                    path=removed[0],
-                )
-            )
+        )
     except Unresolvable as exc:
         return _handle_unresolvable_ref(
             exc,
             version_info=version_info,
-            preparation_warnings=preparation_warnings,
+            notices=notices,
         )
-    except PointerToNowhere as exc:
-        pointer = exc.ref if isinstance(getattr(exc, "ref", None), str) else None
-        message = f"Unresolved $ref {pointer}: component or pointer target is missing."
-        raise OpenApiStructureError(message) from exc
     except ValidatorDetectError as exc:
         raise OpenApiStructureError(
             "Could not determine which OpenAPI validator to use for this document."

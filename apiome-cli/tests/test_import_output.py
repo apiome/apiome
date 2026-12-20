@@ -273,24 +273,29 @@ def test_emit_import_result_human_lists_warning_path() -> None:
     assert "at /components/parameters/filterLimit/schema/default" in output
 
 
-def test_merge_import_warnings_appends_local_preparation_findings() -> None:
-    """Local preparation warnings are merged into the displayed import result."""
-    from apiome_cli.import_.schema_type_coercion import SchemaTypeCoercionWarning
+def test_merge_import_warnings_appends_local_notices() -> None:
+    """What local validation found is merged into the displayed import result."""
+    from apiome_cli.import_.openapi import ImportNotice
 
     payload = merge_import_warnings(
         {k: v for k, v in _SAMPLE_RESULT.items() if k != "warnings"},
         [
-            SchemaTypeCoercionWarning(
-                code="schema_default_type_coercion",
-                message="Schema default '100' was coerced to integer value 100.",
+            ImportNotice(
+                code="local_validation_failed",
+                message="The document does not satisfy the OpenAPI 3.0.x schema.",
                 path="/components/parameters/filterLimit/schema/default",
             )
         ],
     )
 
     warnings = payload["warnings"]
-    assert len(warnings) == 1
-    assert warnings[0]["code"] == "schema_default_type_coercion"
+    assert warnings == [
+        {
+            "message": "The document does not satisfy the OpenAPI 3.0.x schema.",
+            "code": "local_validation_failed",
+            "path": "/components/parameters/filterLimit/schema/default",
+        }
+    ]
 
 
 def test_emit_import_result_dry_run_uses_planned_counts_label() -> None:

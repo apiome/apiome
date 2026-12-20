@@ -214,10 +214,47 @@ def _completed_payload(final_job: dict[str, Any], job_id: str) -> dict[str, Any]
     if isinstance(maturity, str) and maturity:
         payload["maturity"] = maturity
     notes = [note for note in final_job.get("warnings") or [] if isinstance(note, str)]
-    if notes:
+    # #7685: what the server changed or could not do is in the job's warn-level events
+    # (the document normalisations among them, each with the pointer of what was changed).
+    reported = [*server_warnings_from_events(final_job.get("events")), *notes]
+    if reported:
         existing = payload.get("warnings")
-        payload["warnings"] = [*(existing if isinstance(existing, list) else []), *notes]
+        payload["warnings"] = [*(existing if isinstance(existing, list) else []), *reported]
     return payload
+
+
+def server_warnings_from_events(events: Any) -> list[dict[str, str]]:
+    """The warnings an import job reported, read from its warn-level events.
+
+    The server normalises the document it is sent and reports each change as an event with
+    ``level: "warn"``, a ``code``, a ``message`` and, in ``context.pointer``, the JSON Pointer of
+    the changed value. The CLI changes nothing itself: it only shows these.
+
+    Args:
+        events: The job status's ``events`` (anything else yields no warnings).
+
+    Returns:
+        One ``{"message", "code"?, "path"?}`` mapping per warn-level event, in the server's order.
+    """
+    if not isinstance(events, list):
+        return []
+    warnings: list[dict[str, str]] = []
+    for event in events:
+        if not isinstance(event, dict) or event.get("level") != "warn":
+            continue
+        message = event.get("message")
+        if not isinstance(message, str) or not message:
+            continue
+        warning = {"message": message}
+        code = event.get("code")
+        if isinstance(code, str) and code:
+            warning["code"] = code
+        context = event.get("context")
+        pointer = context.get("pointer") if isinstance(context, dict) else None
+        if isinstance(pointer, str) and pointer:
+            warning["path"] = pointer
+        warnings.append(warning)
+    return warnings
 
 
 def import_result_has_errors(payload: dict[str, Any]) -> bool:

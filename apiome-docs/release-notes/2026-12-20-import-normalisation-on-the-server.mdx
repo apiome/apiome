@@ -1,0 +1,49 @@
+---
+slug: import-normalisation-on-the-server
+title: "One set of import normalisations, applied by the server"
+description: "The CLI uploads an OpenAPI document as written; the server normalises it the same way for every import path and reports each change."
+authors: [apiome]
+---
+
+**Import fix.** The CLI no longer rewrites an OpenAPI or Swagger document before uploading it. The
+server normalises it, the same way for every import path, and reports each change as a warning.
+(#7685)
+
+{/* truncate */}
+
+## Fixed
+
+- **The CLI rewrote examples, defaults and extensions.** Before upload it treated every mapping in
+  the document as a schema. An example `{"name": "README.md", "type": "file"}` was uploaded as a
+  binary string, an example with `default: null` gained `nullable: true`, and a schema named `type`
+  could be flattened into its parent. The CLI now uploads the document as written.
+- **The same document was stored differently depending on how it was imported.** Only the CLI
+  applied these rewrites. The import wizard, the REST API, and bulk, URL and repository imports did
+  not. One set of rules now runs in the import pipeline that all of them end in.
+- **Rules that changed the meaning of a schema are gone.** Nothing removes a `required` name, a
+  `pattern`, or a default that is outside its `enum`, its bounds or its format. A schema with
+  several types keeps its default and enum as written. `1` and `true` are both kept in an `enum`.
+  Path keys are no longer rewritten: a query string in a path key and two templates that differ
+  only by parameter name are stored as written.
+- **YAML was edited before it was parsed.** Blank lines inside a block scalar were deleted and tabs
+  were replaced with spaces. YAML is now parsed as written.
+
+## Changed
+
+- **Normalisation warnings come from the server.** Each is a warning on the import job with a code
+  and the JSON Pointer of what was changed. The CLI prints them with the result, and lists them
+  under `warnings` with `--json`. [Import a specification](/bring-in/import-a-spec#what-an-import-normalises-and-who-does-it)
+  lists the rules.
+- **A document that fails the OpenAPI schema is no longer refused by the CLI.** It gets a
+  `local_validation_failed` warning and is uploaded, so the server can normalise what it can. The
+  CLI still exits 2 when the document has no supported `openapi` / `swagger` version, a `$ref`
+  inside it points nowhere, or `info` gives no project name and version.
+- **YAML that only parsed because the CLI edited it now fails** with the parser's message, for
+  example a tab used for indentation.
+
+## Versions imported through the CLI before this release
+
+A version imported with an earlier CLI may hold rewritten examples, defaults or path keys. They are
+not flagged. The document you uploaded then was already the rewritten one, so `apiome versions
+original` returns the rewritten document. To correct such a version, import the source file again
+with this release.
