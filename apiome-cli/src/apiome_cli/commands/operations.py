@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-from uuid import UUID
-
 import typer
 
 from apiome_cli.client.version_scope import resolve_version_scope
 from apiome_cli.help_util import group_callback_without_subcommand
 from apiome_cli.output import json_mode_from_context
 from apiome_cli.output_paths import emit_operation_show, emit_operation_show_json
-from apiome_cli.paths_inventory import (
-    fetch_operation_parameters,
-    fetch_operation_request_body,
-    fetch_operation_responses,
-    locate_operation,
-)
+from apiome_cli.paths_inventory import locate_operation
 
 app = typer.Typer(
     name="operations",
@@ -58,7 +51,7 @@ def show_operation(
         version=version,
     )
     methods = [value.upper() for value in method] if method else None
-    path_record, operation_record = locate_operation(
+    path_record, operation = locate_operation(
         client,
         tenant_slug,
         version_id,
@@ -66,44 +59,5 @@ def show_operation(
         methods=methods,
         tags=tag,
     )
-    path_id = UUID(str(path_record["id"]))
-    operation_id = UUID(str(operation_record["id"]))
-    parameters = fetch_operation_parameters(
-        client,
-        tenant_slug,
-        version_id,
-        path_id,
-        operation_id,
-    )
-    request_body = fetch_operation_request_body(
-        client,
-        tenant_slug,
-        version_id,
-        path_id,
-        operation_id,
-    )
-    responses = fetch_operation_responses(
-        client,
-        tenant_slug,
-        version_id,
-        path_id,
-        operation_id,
-    )
-
-    if json_mode_from_context(ctx):
-        emit_operation_show_json(
-            path_record,
-            operation_record,
-            parameters=parameters,
-            request_body=request_body,
-            responses=responses,
-        )
-        return
-
-    emit_operation_show(
-        path_record,
-        operation_record,
-        parameters=parameters,
-        request_body=request_body,
-        responses=responses,
-    )
+    emit = emit_operation_show_json if json_mode_from_context(ctx) else emit_operation_show
+    emit(path_record, operation)

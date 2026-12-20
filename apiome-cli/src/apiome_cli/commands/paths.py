@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
 from uuid import UUID
 
 import typer
@@ -18,6 +17,7 @@ from apiome_cli.paths_inventory import (
     fetch_path_full,
     fetch_version_paths,
     filter_rows_by_query,
+    operation_matches,
     resolve_path_record,
 )
 from apiome_cli.paths_view import group_by_path
@@ -133,17 +133,6 @@ def list_paths(
     emit_paths_grouped_table(grouped, total=len(grouped))
 
 
-def _keep(operation: dict[str, Any], methods: list[str] | None, tags: list[str] | None) -> bool:
-    """Whether an operation of ``…/full`` passes ``--method`` / ``--tag``."""
-    if methods and str(operation.get("operation") or "").upper() not in methods:
-        return False
-    if tags:
-        description = operation.get("description") if isinstance(operation.get("description"), dict) else {}
-        own = description.get("tags") if isinstance(description.get("tags"), list) else []
-        return any(tag in own for tag in tags)
-    return True
-
-
 @app.command("show")
 def show_path(
     ctx: typer.Context,
@@ -185,7 +174,8 @@ def show_path(
     path_record = resolve_path_record(client, tenant_slug, version_id, rest[0])
     full = fetch_path_full(client, tenant_slug, version_id, UUID(str(path_record["id"])))
     if methods or tag:
-        full = {**full, "operations": [op for op in full.get("operations") or [] if _keep(op, methods, tag)]}
+        operations = [op for op in full.get("operations") or [] if operation_matches(op, methods, tag)]
+        full = {**full, "operations": operations}
 
     if json_mode_from_context(ctx):
         emit_json(full)
