@@ -96,11 +96,11 @@ from apiome_cli.import_.json_schema import (
     JsonSchemaTarget,
 )
 from apiome_cli.import_.openapi import (
+    ImportNotice,
     OpenApiStructureError,
     load_openapi_file,
     validate_openapi_structure,
 )
-from apiome_cli.import_.schema_type_coercion import SchemaTypeCoercionWarning
 from apiome_cli.import_.jobs import DEFAULT_POLL_INTERVAL
 from apiome_cli.import_.publish import (
     PUBLISH_FLAG_HELP,
@@ -645,16 +645,21 @@ def _run_openapi_import(
         )
         raise typer.Exit(EXIT_USAGE)
 
+    # Read-only (#7685): the document is uploaded as written. The server normalises it, the same
+    # way for every import path, and its warnings are shown with the result.
+    local_notices: list[ImportNotice] = []
     try:
-        preparation_warnings: list[SchemaTypeCoercionWarning] = []
         validate_openapi_structure(
             spec,
             source=path,
-            preparation_warnings=preparation_warnings,
+            notices=local_notices,
         )
     except OpenApiStructureError as exc:
         typer.echo(exc.message, err=True)
         raise typer.Exit(EXIT_USAGE) from exc
+    # Said now, before the upload: an import that then fails or is not waited for prints no result.
+    for notice in local_notices:
+        typer.echo(f"Warning: {notice.message}", err=True)
 
     try:
         spec = apply_info_overrides(
@@ -679,15 +684,20 @@ def _run_openapi_import(
     use_multipart = is_local_file_source(path)
     upload_name = spec_source_basename(path) or "import.json"
     source_kind = infer_source_kind(spec, filename=upload_name)
-    metadata = build_spec_import_metadata(
-        spec,
-        source_kind=source_kind,
-        project_name=project_name,
-        project_slug=project_slug,
-        version=version,
-        existing_project_id=str(project_id) if project_id is not None else None,
-        dry_run=dry_run,
-    )
+    try:
+        metadata = build_spec_import_metadata(
+            spec,
+            source_kind=source_kind,
+            project_name=project_name,
+            project_slug=project_slug,
+            version=version,
+            existing_project_id=str(project_id) if project_id is not None else None,
+            dry_run=dry_run,
+        )
+    except ValueError as exc:
+        # No project name or version can be read from the document (no usable `info`).
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from exc
 
     # The exact bytes the import submits, so the pre-flight grades the document that would
     # actually be imported (after --project-name/--version overrides, not before).
@@ -759,7 +769,7 @@ def _run_openapi_import(
     if resolution.kind == "completed":
         result_payload = merge_import_warnings(
             resolution.payload,
-            preparation_warnings,
+            local_notices,
         )
         emit_import_result(
             result_payload,

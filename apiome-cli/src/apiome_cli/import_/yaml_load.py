@@ -1,36 +1,20 @@
-"""YAML loading for import documents (JSON-serializable output)."""
+"""YAML loading for import documents (JSON-serializable output).
+
+The text is parsed as it was written (#7685): nothing is edited before parsing, so a
+tab or a blank line inside a block scalar reaches the document unchanged, and text
+that is not valid YAML fails with the parser's message.
+"""
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from yaml12 import parse_yaml
 
 __all__ = [
-    "normalize_yaml_source_text",
     "safe_load",
     "safe_load_mapping",
 ]
-
-
-def normalize_yaml_source_text(text: str) -> str:
-    """Normalize YAML source text so common authoring mistakes still parse.
-
-    Some published OpenAPI YAML files embed literal tab characters inside
-    unquoted description scalars; YAML 1.1 forbids tabs starting tokens
-    within plain scalars. Other files include whitespace-only lines inside
-    literal block scalars (``|-``), which also breaks strict YAML parsers.
-    Unicode line/paragraph separators (U+2028/U+2029) also break block
-    scalars when they appear mid-line.
-    """
-    if not text:
-        return text
-    normalized = re.sub(r"(?m)^[ \t]+\n", "", text)
-    normalized = normalized.replace("\u2028", " ").replace("\u2029", " ")
-    if "\t" not in normalized:
-        return normalized
-    return normalized.replace("\t", " ")
 
 
 def _coerce_yaml_input(text: str | bytes) -> str:
@@ -40,9 +24,13 @@ def _coerce_yaml_input(text: str | bytes) -> str:
 
 
 def safe_load(text: str | bytes) -> Any:
-    """Parse YAML *text* with YAML 1.2 semantics and JSON-serializable output."""
+    """Parse YAML *text*, as written, with YAML 1.2 semantics and JSON-serializable output.
+
+    Raises:
+        ValueError: If *text* is not valid YAML; the message is the parser's.
+    """
     try:
-        return parse_yaml(normalize_yaml_source_text(_coerce_yaml_input(text)))
+        return parse_yaml(_coerce_yaml_input(text))
     except ValueError as exc:
         message = str(exc)
         if message.startswith("YAML parse error:"):

@@ -462,6 +462,18 @@ apiome import openapi ./openapi.yaml --publish public
 apiome import openapi ./openapi.yaml --publish private
 ```
 
+The document is uploaded **as written**. The CLI does not rewrite it: examples, defaults, enum
+members, `x-*` extensions and path keys reach the server unchanged, and YAML is parsed without being
+edited first. The server normalises the document, the same way for every import path, and reports
+each change as a warning with a code and a JSON Pointer; the CLI prints these with the result
+(`warnings` under `--json`).
+
+The CLI still checks the document against the OpenAPI schema before uploading, to tell you early. A
+document that does not satisfy it gets a `local_validation_failed` warning on stderr and is uploaded
+anyway. The command exits `2` before uploading only when the document cannot be read, has no
+supported `openapi` / `swagger` version, has a `$ref` that points nowhere inside it, or has no
+usable `info` (project name and version).
+
 ### Import Arazzo
 
 Import an [Arazzo](https://spec.openapis.org/arazzo/latest.html) 1.0.x or 1.1.x workflow document (validated locally against the schema for the version it declares before upload):

@@ -155,6 +155,47 @@ POST /v1/tenants/{tenant_slug}/imports/upload
 Content-Type: multipart/form-data
 ```
 
+## What an import normalises, and who does it
+
+An OpenAPI or Swagger document is normalised **once, by the server's import pipeline**, whichever
+way it arrived: the import wizard, the REST API, the CLI, a bulk or URL import, or a repository
+import and its refreshes. The same document is therefore stored the same way on every path. Each
+change is reported as a **warning on the import job**, with a code and the JSON Pointer of what
+was changed. The document you submitted is kept unchanged as the version's original (`apiome
+versions original`).
+
+| Code | What is changed |
+| --- | --- |
+| `schema_default_type_coercion` | A schema whose one type is `integer` or `number` has a default written as a numeric string (`"100"`): stored as the number. |
+| `schema_enum_type_coercion` | The same for `enum`, only when **every** string member is a number. |
+| `schema_boolean_literal_normalized` | A `type: boolean` schema has `"true"` / `"false"` as its default or enum members: stored as booleans. |
+| `schema_enum_deduplicated` | Repeated `enum` members are removed. Members are compared by type and value, so `1`, `true` and `"1"` are all kept. |
+| `swagger_legacy_type_normalized` | `type: file` in a Schema Object, where it is not a JSON Schema type: stored as `type: string`, `format: binary`. |
+| `schema_required_normalized` | An empty `required: []` list is removed. A non-empty list is never changed. |
+| `indexed_compositor_normalized` | An `allOf` / `anyOf` / `oneOf` written as an index-keyed map (`{"0": …, "1": …}`) becomes a list. |
+| `openapi_boolean_field_coerced` | `"true"` / `"false"` in `required`, `deprecated`, `allowEmptyValue` or `allowReserved` of a parameter, header, request body or operation: stored as a boolean. |
+
+Two more codes report a limit, not a change: `normalization_depth_limit_reached` (the document
+nests deeper than 200 levels; nothing below that point was normalised) and
+`normalization_warnings_truncated` (more than 200 changes; the rest are counted, not listed).
+
+**What is never changed.** The rules run only on Schema Objects reached through a schema position
+(`components.schemas`, `schema`, `items`, `properties`, `allOf` / `anyOf` / `oneOf`,
+`additionalProperties`, `not`, `$defs`, `definitions`, Swagger 2 parameter objects). The values of
+`example`, `examples`, `default`, `enum`, `const` and `x-*` extensions are data: a mapping there
+that has a `type` key is not a schema and is stored as written. Path keys are stored as written
+too. Nothing is deleted because it looks wrong: a `required` name that no property declares, a
+`pattern`, a default outside its `enum` or its bounds, and a default on a schema with several
+types all stay.
+
+**What the CLI does.** `apiome import openapi`, `swagger` and `auto` upload the document **as
+written** and print the server's warnings with the result (`warnings` under `--json`). The CLI
+still checks the document against the OpenAPI schema before uploading, but only to tell you: a
+document that does not satisfy it gets a `local_validation_failed` warning on stderr and is
+uploaded anyway. The CLI stops before uploading (exit code 2) only when it cannot read the
+document, the document has no supported `openapi` / `swagger` version, a `$ref` inside it points
+nowhere, or no project name and version can be read from `info`.
+
 ## Check quality before importing
 
 Pre-flight scores a document **without writing anything**, so you can decide whether it is worth

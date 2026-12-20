@@ -262,39 +262,143 @@ def test_import_openapi_defaults_to_120s_poll_timeout(
     assert timeout == 120.0
 
 
-def test_import_openapi_lists_local_schema_coercion_warnings(
-    httpx_mock: object,
-    tmp_path: Path,
-) -> None:
-    """Local schema default coercion warnings are listed in human import output."""
-    spec_path = tmp_path / "coerced-default.json"
-    spec_path.write_text(
-        json.dumps(
-            {
-                "openapi": "3.0.0",
-                "info": {"title": "Demo", "version": "1.0.0"},
-                "paths": {},
-                "components": {
-                    "parameters": {
-                        "limit": {
-                            "name": "limit",
-                            "in": "query",
-                            "schema": {"type": "integer", "default": "100"},
-                        }
+# A document with the quirks the CLI used to rewrite before upload (#7685), and examples,
+# defaults and extensions that only look like schemas.
+_AS_WRITTEN_SPEC = {
+    "openapi": "3.0.0",
+    "info": {"title": "Demo", "version": "1.0.0", "x-meta": {"type": "file"}},
+    "paths": {
+        "/items?format=json&id={id}": {
+            "get": {
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": "true",
+                        "schema": {"type": "integer", "default": "100"},
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["name", "missing"],
+                                    "properties": {
+                                        "name": {"type": "string", "pattern": "^\\p{L}+$"},
+                                        "kind": {"type": "string", "enum": ["a", "a"], "default": "b"},
+                                        "when": {"type": "string", "default": None},
+                                    },
+                                    "example": {"type": "card", "default": None},
+                                },
+                                "example": {"name": "README.md", "type": "file"},
+                            }
+                        },
                     }
                 },
             }
-        ),
-        encoding="utf-8",
-    )
+        }
+    },
+    "components": {"schemas": {"type": {"type": "string"}, "Upload": {"type": "file"}}},
+}
+
+
+def test_import_openapi_uploads_the_document_as_written(
+    httpx_mock: object,
+    tmp_path: Path,
+) -> None:
+    """Regression (#7685): the CLI rewrites nothing; examples, defaults and quirks are uploaded as they are."""
+    spec_path = tmp_path / "as-written.json"
+    spec_path.write_text(json.dumps(_AS_WRITTEN_SPEC), encoding="utf-8")
     _mock_import_completed(httpx_mock)
 
     result = runner.invoke(app, ["import", "openapi", str(spec_path)])
 
-    assert result.exit_code == 0
-    assert "Warnings (1):" in result.stdout
+    assert result.exit_code == 0, result.output
+    post = httpx_mock.get_requests()[0]  # type: ignore[attr-defined]
+    uploaded = _import_request_payload(post)["spec"]
+    assert uploaded == _AS_WRITTEN_SPEC
+    # Local validation still ran, and said what it found without changing anything.
+    assert "Warning: The document does not satisfy the OpenAPI 3.0.x schema" in result.stderr
+    assert "[local_validation_failed]" in result.stdout
+
+
+def test_import_openapi_lists_the_servers_normalisation_warnings(
+    httpx_mock: object,
+    tmp_path: Path,
+) -> None:
+    """The server normalises; the CLI shows each warning it reports, with its pointer."""
+    spec_path = tmp_path / "petstore.json"
+    _write_spec(spec_path)
+    _mock_accept(httpx_mock)
+    httpx_mock.add_response(  # type: ignore[attr-defined]
+        url=_JOB_URL,
+        method="GET",
+        json={
+            "state": "completed",
+            "job_id": _JOB_ID,
+            "result": _IMPORT_RESULT,
+            "events": [
+                {"level": "info", "code": "INIT", "message": "Initializing import job"},
+                {
+                    "level": "warn",
+                    "code": "schema_default_type_coercion",
+                    "message": 'Schema default "100" was stored as the integer 100, the schema\'s declared type.',
+                    "context": {"pointer": "/components/parameters/limit/schema/default"},
+                },
+                {"level": "warn", "code": "NORMALIZE_WARN", "message": "No selected schemas to import.", "context": None},
+            ],
+        },
+    )
+
+    result = runner.invoke(app, ["import", "openapi", str(spec_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "Warnings (2):" in result.stdout
     assert "[schema_default_type_coercion]" in result.stdout
-    assert "Schema default '100' was coerced" in result.stdout
+    assert "at /components/parameters/limit/schema/default" in result.stdout
+    assert "[NORMALIZE_WARN] No selected schemas to import." in result.stdout
+    assert "INIT" not in result.stdout
+
+
+def test_import_openapi_json_output_carries_the_servers_warnings(
+    httpx_mock: object,
+    tmp_path: Path,
+) -> None:
+    """``--json`` output lists the same warnings under ``warnings``."""
+    spec_path = tmp_path / "petstore.json"
+    _write_spec(spec_path)
+    _mock_accept(httpx_mock)
+    httpx_mock.add_response(  # type: ignore[attr-defined]
+        url=_JOB_URL,
+        method="GET",
+        json={
+            "state": "completed",
+            "job_id": _JOB_ID,
+            "result": _IMPORT_RESULT,
+            "events": [
+                {
+                    "level": "warn",
+                    "code": "schema_enum_deduplicated",
+                    "message": "Removed 1 repeated enum member(s); 2 remain.",
+                    "context": {"pointer": "/components/schemas/Kind/enum"},
+                }
+            ],
+        },
+    )
+
+    result = runner.invoke(app, ["--json", "import", "openapi", str(spec_path)])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["warnings"] == [
+        {
+            "message": "Removed 1 repeated enum member(s); 2 remain.",
+            "code": "schema_enum_deduplicated",
+            "path": "/components/schemas/Kind/enum",
+        }
+    ]
 
 
 def test_import_openapi_from_url(httpx_mock: object) -> None:
@@ -366,9 +470,21 @@ def test_import_openapi_async_polls_until_completed(
 
 
 def test_import_openapi_invalid_spec_exits_usage(tmp_path: Path) -> None:
-    """Structural validation failures exit 2 before any REST call."""
+    """A document the CLI cannot import (no ``info``) exits 2 before any REST call."""
     spec_path = tmp_path / "bad.json"
     spec_path.write_text('{"openapi": "3.1.0", "paths": {}}', encoding="utf-8")
+
+    result = runner.invoke(app, ["import", "openapi", str(spec_path)])
+
+    assert result.exit_code == EXIT_USAGE
+    assert result.stdout == ""
+    assert "missing a valid 'info' block" in result.stderr
+
+
+def test_import_openapi_without_version_field_exits_usage(tmp_path: Path) -> None:
+    """A document with no ``openapi`` / ``swagger`` version is refused locally."""
+    spec_path = tmp_path / "bad.json"
+    spec_path.write_text('{"info": {"title": "x", "version": "1"}, "paths": {}}', encoding="utf-8")
 
     result = runner.invoke(app, ["import", "openapi", str(spec_path)])
 
