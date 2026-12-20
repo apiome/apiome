@@ -64,7 +64,7 @@ Done when importing a real specification keeps everything it should, on the stab
 | --- | --- | --- | --- | --- | --- |
 | 17 | ✅ [#7872](https://github.com/apiome/apiome/issues/7872) | M | R15.1 · ui | Y | OpenAPI import drops `$ref` parameters, responses and request bodies, and collapses all referenced parameters into one (RCU-68). |
 | 18 | ✅ [#7836](https://github.com/apiome/apiome/issues/7836) | S | R15.2 · ui | N | Schemas whose class name differs from the schema key lose their path links on import (RCU-32). After #7872. |
-| 19 | ⬜ [#7860](https://github.com/apiome/apiome/issues/7860) | M | R15.3 · ui | Y | Two reference walks are factorial in the size of a reference cycle: large real specs hang the tab at Analyze and at Preview (RCU-56). |
+| 19 | ✅ [#7860](https://github.com/apiome/apiome/issues/7860) | M | R15.3 · ui | Y | Two reference walks are factorial in the size of a reference cycle: large real specs hang the tab at Analyze and at Preview (RCU-56). |
 | 20 | ⬜ [#7858](https://github.com/apiome/apiome/issues/7858) | M | R15.4 · ui | Y | The import wizard can analyse and import a different document than the one on screen, start from a stale plan, and double-submit (RCU-54). |
 | 21 | ⬜ [#7873](https://github.com/apiome/apiome/issues/7873) | L | R15.5 · ui | Y | Format converters lose or invent content on ordinary input: Swagger 2, Protobuf, GraphQL, Avro, Thrift, RAML, JSON Schema (RCU-69). Split by converter before building; the stable formats first. |
 

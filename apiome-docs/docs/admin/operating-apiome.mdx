@@ -586,7 +586,9 @@ notification still go out. A refused or failed send is logged by apiome-rest wit
 ### Largest spec the import wizard accepts
 
 The **Import** wizard on **Projects** and **Versions** sends the whole parsed spec to apiome-ui in
-one request, which is capped at **25 MB** by default. A larger spec fails with *Body exceeded … limit*.
+one request, which is capped at **25 MB** by default. A file larger than the cap is refused as soon as it
+is chosen, with its size and the cap; a smaller one whose parsed form is larger fails with
+*Body exceeded … limit*.
 To raise the cap, set `APIOME_SERVER_ACTION_BODY_LIMIT` (for example `50mb`) in `apiome-ui/.env`
 **before building** apiome-ui. The value is baked into the build, so rebuild the image after
 changing it. **Import to API Library** uploads through the REST API instead and is not affected.

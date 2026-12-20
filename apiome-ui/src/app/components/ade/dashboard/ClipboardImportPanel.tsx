@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { FileText, CheckCircle2, AlertTriangle, FileCode, Copy, Trash2 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
-import { extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import dynamic from 'next/dynamic';
 import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 import { CODE_EDITOR_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
@@ -68,13 +69,17 @@ export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [editorMounted, setEditorMounted] = useState(false);
+  /** Bumped per analysis so the answer for earlier content is ignored. */
+  const requestRef = useRef(0);
 
   // Detect syntax and extract metadata when content changes
   const analyzeContent = useCallback(async (text: string) => {
+    const request = ++requestRef.current;
     if (!text.trim()) {
       setDetectedSyntax('unknown');
       setFileMetadata(null);
       setParseError(null);
+      setIsAnalyzing(false);
       // Clear parent state when content is empty
       onSpecificationReady('', '');
       return;
@@ -89,7 +94,8 @@ export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
       setDetectedSyntax(syntax);
 
       // Extract metadata for preview
-      const metadata = extractFileMetadata(text);
+      const metadata = await extractFileMetadataInWorker(text);
+      if (request !== requestRef.current) return; // the content changed meanwhile
       setFileMetadata(metadata);
 
       if (!metadata.syntaxValid) {
@@ -103,11 +109,12 @@ export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
         onSpecificationReady(text, filename);
       }
     } catch (error) {
+      if (request !== requestRef.current) return;
       setParseError(error instanceof Error ? error.message : 'Failed to analyze content');
       // Clear parent state on error
       onSpecificationReady('', '');
     } finally {
-      setIsAnalyzing(false);
+      if (request === requestRef.current) setIsAnalyzing(false);
     }
   }, [onSpecificationReady]);
 

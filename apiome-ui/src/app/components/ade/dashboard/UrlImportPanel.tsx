@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useImperativeHandle, forwardRef } fro
 import { Link2, Eye, EyeOff, CheckCircle2, AlertTriangle, FileCode, Globe } from 'lucide-react';
 import { fetchSpecificationFromUrl, validateImportUrl, UrlImportOptions, UrlImportResult } from '../../../utils/url-import';
 import type { UrlImportSource } from '../../../utils/url-import-record';
-import { extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import { ImportSourceTabBar, type ImportSourceTabId } from './ImportSourceTabBar';
 
 export interface UrlImportFooterState {
@@ -103,7 +104,7 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
       setFetchResult(result);
 
       if (result.success && result.content) {
-        const metadata = extractFileMetadata(result.content);
+        const metadata = await extractFileMetadataInWorker(result.content);
         setFileMetadata(metadata);
 
         setUrlTested(true);

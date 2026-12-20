@@ -1,0 +1,35 @@
+---
+slug: import-large-reference-cycles
+title: "Importing specs whose schemas reference each other no longer freezes the browser"
+description: "Analyze and Preview stay responsive on large, cyclic specifications, and one empty schema or path no longer stops an import."
+authors: [apiome]
+---
+
+**Import fix.** Specifications whose schemas reference each other, as GitHub's, Stripe's and
+Kubernetes' do, can now be analyzed and previewed without freezing the browser tab.
+
+{/* truncate */}
+
+## Fixed
+
+- **Analyze and Preview hung on reference cycles.** Both steps followed every path through schemas
+  that reference each other, so each schema added to a cycle made them about ten times slower: ten
+  schemas took over eight seconds, and twelve never finished. The time now grows with the size of the document.
+- **The page froze while a large file was read.** The import wizard now parses and analyzes
+  specifications in the background, and no longer parses the same file twice.
+- **Preview was slow with many schemas.** The schema list, **Tree View** and the per-property
+  override tables draw only the rows on screen, and the tree and the relationship diagram are built
+  only when you open them. In **Tree View**, expanding a schema now expands that row only, not every
+  other place the same schema appears.
+- **One empty schema or path stopped the whole import.** A schema, property, path or operation
+  that is empty or not an object used to end the analysis with *Cannot read properties of null*, or
+  close the wizard with an error in Preview. It is now skipped, listed under the analysis warnings,
+  and everything else is imported.
+- **An empty file, or one that is not a specification, now says so** instead of showing an internal
+  error.
+- **Files that are too large are refused before they are read.** The wizard names the file's size and
+  the limit: 25 MB, or the server's `APIOME_SERVER_ACTION_BODY_LIMIT`.
+
+## What changes for you
+
+- Nothing to do. If an import used to hang or fail this way, try it again.

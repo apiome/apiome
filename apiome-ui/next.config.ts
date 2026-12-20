@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   // RCU-15 (#7819): don't advertise the framework (`X-Powered-By: Next.js`).
   poweredByHeader: false,
+  // The import wizard refuses a larger file before reading it (`utils/spec-source-limit.ts`, #7860).
+  env: { APIOME_SPEC_SOURCE_LIMIT: serverActionBodySizeLimit },
   // Enable standalone output for Docker
   output: "standalone",
   outputFileTracingRoot: monorepoRoot,

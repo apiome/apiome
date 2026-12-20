@@ -32,7 +32,9 @@ import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { PreviewPanel, ImportOptions } from './PreviewPanel';
-import { analyzeSpecification, AnalysisResult, extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { AnalysisResult, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { analyzeSpecificationInWorker, extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
+import { specFileTooLarge } from '../../../utils/spec-source-limit';
 import ImportExecutionPanel from './ImportExecutionPanel';
 import ImportCompletePanel from './ImportCompletePanel';
 import UrlImportPanel, { type UrlImportPanelHandle, type UrlImportFooterState } from './UrlImportPanel';
@@ -177,6 +179,8 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
 
   const urlImportRef = useRef<UrlImportPanelHandle>(null);
   const dryRunRef = useRef(false);
+  /** Bumped per picked file (and when it is removed) so a stale preview is ignored. */
+  const fileRequestRef = useRef(0);
   const [urlImportFooter, setUrlImportFooter] = useState<UrlImportFooterState>({
     canTestUrl: false,
     isTesting: false,
@@ -264,7 +268,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     setCurrentStep('file-upload');
     setErrorMessage(null);
     setIsAnalyzing(true);
-    analyzeSpecification(initialLLMSpec, 'ai-generated-spec.json')
+    analyzeSpecificationInWorker(initialLLMSpec, 'ai-generated-spec.json')
       .then((result) => {
         analyzedSourceRef.current = { content: initialLLMSpec, filename: 'ai-generated-spec.json' };
         setAnalysisResult(result);
@@ -284,7 +288,6 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     onConsumeInitialHandoff?.();
     const { text, filename, method, url } = initialHandoff;
     const source = projectsIntakeSourceFor(method);
-    const metadata = extractFileMetadata(text);
     setSelectedSource(source);
     if (source === 'clipboard') {
       setClipboardContent(text);
@@ -292,17 +295,21 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     } else if (source === 'url') {
       setUrlContent(text);
       setUrlFilename(filename);
-      setUrlMetadata(metadata);
       // Recorded like a URL fetched here, so the imported version keeps its auto-refresh (RAR-6.1).
       setUrlSource(url ? { url, authenticated: false, contentType: null } : null);
     } else {
       setSelectedFile(new File([text], filename));
-      setFileMetadata(metadata);
     }
     setCurrentStep('file-upload');
     setErrorMessage(null);
     setIsAnalyzing(true);
-    analyzeSpecification(text, filename)
+    const readMetadata = async () => {
+      const metadata = await extractFileMetadataInWorker(text);
+      if (source === 'url') setUrlMetadata(metadata);
+      else if (source !== 'clipboard') setFileMetadata(metadata);
+    };
+    readMetadata()
+      .then(() => analyzeSpecificationInWorker(text, filename))
       .then((result) => {
         analyzedSourceRef.current = { content: text, filename };
         setAnalysisResult(result);
@@ -365,6 +372,8 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
         onReturnToNewProjectAI();
         return;
       }
+      fileRequestRef.current += 1;
+      setIsLoadingMetadata(false);
       setCurrentStep('source');
       setSelectedSource(null);
       setSelectedFile(null);
@@ -389,6 +398,8 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
   };
 
   const resetDialogState = () => {
+    fileRequestRef.current += 1;
+    setIsLoadingMetadata(false);
     setCurrentStep('source');
     setSelectedSource(null);
     setSelectedFile(null);
@@ -464,7 +475,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     try {
       const content = urlContent || clipboardContent || gitContent || swaggerHubContent || postmanContent || await selectedFile!.text();
       const filename = urlFilename || clipboardFilename || gitFilename || swaggerHubFilename || postmanFilename || selectedFile?.name || 'openapi-spec.yaml';
-      const result = await analyzeSpecification(content, filename);
+      const result = await analyzeSpecificationInWorker(content, filename);
       analyzedSourceRef.current = { content, filename };
       // FMT-1.1 (#5412): the local analyzer reads only the OpenAPI/Swagger/Arazzo family. When it
       // cannot place a document, ask the registry-wide detector what the bytes actually are and
@@ -556,9 +567,17 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     // format, and the detector's verdict is what the user is told if it turns out to be nothing.
     const recognized = isAcceptedImportFile(file.name, fileExtensions);
 
+    const tooLarge = specFileTooLarge(file);
+    if (tooLarge) {
+      setErrorMessage(tooLarge);
+      return;
+    }
+
+    const request = ++fileRequestRef.current;
     setErrorMessage(null);
     setSelectedFile(file);
     setFileMetadata(null);
+    setIsLoadingMetadata(false);
     setAdvisoryNotice(
       recognized
         ? null
@@ -571,13 +590,16 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     setIsLoadingMetadata(true);
     try {
       const content = await file.text();
-      setFileMetadata(extractFileMetadata(content));
+      const metadata = await extractFileMetadataInWorker(content);
+      if (request !== fileRequestRef.current) return; // another file was picked, or this one removed
+      setFileMetadata(metadata);
     } catch (error) {
+      if (request !== fileRequestRef.current) return;
       setErrorMessage(
         error instanceof Error ? error.message : 'Could not read or preview this file. Try another file or format.'
       );
     } finally {
-      setIsLoadingMetadata(false);
+      if (request === fileRequestRef.current) setIsLoadingMetadata(false);
     }
   };
 
@@ -886,6 +908,8 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
               onDrop={handleDrop}
               onPick={(file) => void handleFileSelect(file)}
               onRemove={() => {
+                fileRequestRef.current += 1;
+                setIsLoadingMetadata(false);
                 setSelectedFile(null);
                 setFileMetadata(null);
                 setAdvisoryNotice(null);

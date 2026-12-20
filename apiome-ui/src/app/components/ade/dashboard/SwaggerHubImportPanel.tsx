@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Cloud, Eye, EyeOff, CheckCircle2, AlertTriangle, Loader2, FileCode, Search, ExternalLink } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { fetchFromSwaggerHub, validateSwaggerHubOptions, SwaggerHubImportOptions, SwaggerHubImportResult } from '../../../utils/swaggerhub-import';
-import { extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 
 interface SwaggerHubImportPanelProps {
@@ -100,7 +101,8 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
 
       if (result.success && result.content) {
         // Extract metadata for preview
-        const metadata = extractFileMetadata(result.content);
+        const metadata = await extractFileMetadataInWorker(result.content);
+        if (!isCurrent()) return;
         setFileMetadata(metadata);
         setSpecTested(true);
 
