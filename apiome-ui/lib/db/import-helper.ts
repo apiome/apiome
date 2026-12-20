@@ -27,6 +27,14 @@ import {
 import { nextFreeVersionLabel } from '../../src/app/utils/import-version-label';
 import { ImportSourceKind, getImporter, NormalizedClass, NormalizedProperty } from '../importers';
 import type { ArazzoResolution } from '../importers/arazzo-sources';
+import {
+  buildSchemaClassNames,
+  describeUnresolvedRefs,
+  findUnresolvedClassRefs,
+  findUnresolvedPathRefs,
+  renamePathRefs,
+  type UnresolvedSchemaRef,
+} from '../importers/schema-ref-names';
 import { randomUUID } from 'crypto';
 import { withRetry } from '../retry';
 import { permanentDeleteProject } from './helper';
@@ -395,6 +403,44 @@ const MERGE_STRATEGY_NAME: Readonly<Record<ImportMergeStrategy, string>> = {
 };
 
 /**
+ * The paths of the importing document, with their schema references pointing at the classes the
+ * import creates: a class may be named after a `title`, the class-name map or a naming rule rather
+ * than its schema key (#7836).
+ *
+ * @param job - The job, after its classes were normalized.
+ * @returns The parsed paths; none for a document that is not OpenAPI.
+ */
+function importedPaths(job: JobState): ParsedPath[] {
+  const { sourceKind, document } = job.input;
+  if (sourceKind !== 'openapi' || !document) return [];
+  return renamePathRefs(extractPaths(document), buildSchemaClassNames(job.normalizedClasses ?? []));
+}
+
+/**
+ * Report schema references that name no class (#7836). A no-op when there are none.
+ *
+ * @param job - The job.
+ * @param refs - The unresolved references.
+ */
+function warnUnresolvedRefs(job: JobState, refs: UnresolvedSchemaRef[]): void {
+  const message = describeUnresolvedRefs(refs);
+  if (message) emit(job, 'warn', 'UNRESOLVED_SCHEMA_REF', message, { refs });
+}
+
+/**
+ * The names of every class the new version will have: the import's, and those a merge (#591, #592)
+ * or the repository federation (REPO-5.7) carries forward.
+ *
+ * @param job - The job, after its merges were planned.
+ * @param classes - The classes the import writes.
+ * @returns The class names.
+ */
+function versionClassNames(job: JobState, classes: NormalizedClass[]): Set<string> {
+  const federated = job.merge?.plan.carried.filter((e) => e.kind === 'class').map((e) => e.key) ?? [];
+  return new Set([...classes.map((c) => c.name), ...(job.importMerge?.carriedClassNames ?? []), ...federated]);
+}
+
+/**
  * Plan a merge (#591 additive, #592 override) of the import into the project's latest version,
  * before anything is written.
  *
@@ -442,7 +488,7 @@ async function prepareImportMerge(
   norm.classes = classPlan.classes;
   job.normalizedClasses = classPlan.classes;
 
-  const incomingPaths = input.sourceKind === 'openapi' && input.document ? extractPaths(input.document) : [];
+  const incomingPaths = importedPaths(job);
   const parentPathnames = (
     await client.query('SELECT pathname FROM apiome.version_path WHERE version_id = $1', [parentVersionId])
   ).rows.map((r: { pathname: string }) => String(r.pathname));
@@ -769,7 +815,7 @@ async function applyRepositoryMergeForJob(
 async function importJobPaths(job: JobState, versionId: string, client: PoolClient): Promise<void> {
   const input = job.input;
   const isOpenApi = input.sourceKind === 'openapi' && Boolean(input.document);
-  const incoming = isOpenApi ? extractPaths(input.document) : [];
+  const incoming = importedPaths(job);
   const merge = job.importMerge;
   // Additive merge (#591): the latest version's security schemes were copied and are kept. An
   // override merge (#592) writes the spec's, which replace the copied same-named ones.
@@ -790,6 +836,7 @@ async function importJobPaths(job: JobState, versionId: string, client: PoolClie
   const pathResult = await importOpenAPIPathsAndSecurity(versionId, paths, securitySchemes, client);
   if (pathResult.success) {
     if (job.summary) job.summary.pathsImported = incoming.length;
+    warnUnresolvedRefs(job, pathResult.unresolvedRefs ?? []);
     emit(job, 'info', 'PATHS_IMPORTED', 'Paths and security schemes imported.');
   } else {
     emit(job, 'warn', 'PATHS_IMPORT_WARN', `Paths/security import had issues: ${pathResult.error}`);
@@ -1540,6 +1587,9 @@ async function writeClassesForJob(
   const total = 2 + classes.length;
   setProgress(job, 'creating-classes', total, 2);
   if (classes.length === 0) return;
+  if (job.input.sourceKind === 'openapi') {
+    warnUnresolvedRefs(job, findUnresolvedClassRefs(classes, versionClassNames(job, classes)));
+  }
 
   const SP = 'imp_classes';
   const begin = () =>
@@ -1791,6 +1841,11 @@ export async function startImport(input: ImportJobInput) {
           if (input.sourceKind === 'openapi' && input.document) {
             job.summary.pathsImported = extractPaths(input.document).length;
           }
+        }
+        if (input.sourceKind === 'openapi') {
+          const names = versionClassNames(job, norm.classes);
+          warnUnresolvedRefs(job, findUnresolvedClassRefs(norm.classes, names));
+          warnUnresolvedRefs(job, findUnresolvedPathRefs(job.importMerge?.paths ?? importedPaths(job), names));
         }
 
         setProgress(job, 'creating-classes', 2 + norm.classes.length, 2);

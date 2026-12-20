@@ -6,7 +6,8 @@ import { Button } from '../../../components/ui/Button';
 import { convertPostmanJsonToOpenAPIString } from '../../../utils/postman-to-openapi';
 import { convertPostmanWithAdapter } from '../../../utils/postman-import-adapter';
 import { FEATURE_LEGACY_POSTMAN_IMPORT } from '../../../../../lib/feature-flags';
-import { extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 
 interface PostmanImportPanelProps {
@@ -127,7 +128,8 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
       }
 
       const openApiString = JSON.stringify(result.document, null, 2);
-      const metadata = extractFileMetadata(openApiString);
+      const metadata = await extractFileMetadataInWorker(openApiString);
+      if (!isCurrent()) return;
       setFileMetadata(metadata);
       setConvertResult({
         success: true,

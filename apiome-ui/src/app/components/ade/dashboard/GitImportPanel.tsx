@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { SiGithub, SiGitlab, SiGoogle, SiAmazon } from 'react-icons/si';
 import { getLinkedAccountsForUser } from '../../../../../lib/db/helper-actions';
-import { extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import { parseGitHubRepoUrl } from '../../../utils/git-repo-url';
 import { TAB_LIST_SCROLL_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 import { cn } from '@lib/utils';
@@ -441,7 +442,8 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
       if (fileRequestRef.current !== request) return;
       const content = data.content as string;
       const filename = normalizedSpecPath.split('/').pop() || normalizedSpecPath;
-      const metadata = extractFileMetadata(content);
+      const metadata = await extractFileMetadataInWorker(content);
+      if (fileRequestRef.current !== request) return;
       setFetchedContent(content);
       setFetchedFilename(filename);
       setFileMetadata(metadata);

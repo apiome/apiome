@@ -56,7 +56,8 @@ import { createProject } from '@lib/db/helper-actions';
 import { startImport, getImportStatus } from '@lib/db/import-actions';
 import { buildImportOriginalRecord, recordImportOriginal } from '@/app/utils/import-original-record';
 import { appendProjectQualitySnapshot, buildQualitySnapshotReportExtras } from '@/app/utils/project-quality-score-history';
-import { analyzeSpecification, type AnalysisResult } from '@/app/utils/openapi-analyzer';
+import type { AnalysisResult } from '@/app/utils/openapi-analyzer';
+import { analyzeSpecificationInWorker } from '@/app/utils/spec-analysis-client';
 import { generateSlug } from '@/app/utils/slug';
 import ImportExecutionPanel from '@/app/components/ade/dashboard/ImportExecutionPanel';
 import ImportCompletePanel from '@/app/components/ade/dashboard/ImportCompletePanel';
@@ -343,8 +344,8 @@ export function RepositoryFileImportMapping({
     let cancelled = false;
     (async () => {
       try {
-        const analysis = await analyzeSpecification(content, analysisFilenameForRepoImport(file.path));
-        if (cancelled) return;
+        const analysis = await analyzeSpecificationInWorker(content, analysisFilenameForRepoImport(file.path));
+        if (cancelled || !analysis.document) return;
         importOptionsFilePathRef.current = file.path;
         setImportOptions(defaultImportOptionsFromAnalysis(analysis));
       } catch {
@@ -647,13 +648,17 @@ export function RepositoryFileImportMapping({
           setStagedNewProject(null);
         }
 
-        const analysis = await analyzeSpecification(content, analysisFilenameForRepoImport(file.path));
+        const analysis = await analyzeSpecificationInWorker(content, analysisFilenameForRepoImport(file.path));
         if (!analysis.formatSupported && analysis.format !== 'unknown') {
           toast.error(
             `This format is not available for API Library import: ${analysis.formatDisplayName}. Use a format supported by the Projects dashboard import (OpenAPI, Swagger, JSON Schema, Arazzo, etc.).`
           );
           setImportSubmitting(false);
           return;
+        }
+
+        if (!analysis.document) {
+          throw new Error(analysis.errors[0]?.message ?? 'This file could not be analyzed.');
         }
 
         // Use the user-edited options when available, falling back to the spec

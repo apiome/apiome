@@ -65,6 +65,14 @@ jest.mock('@/app/utils/openapi-analyzer', () => ({
   analyzeSpecification: (...args: [string, string]) => analyzeSpecification(...args),
 }));
 
+/** The real reading, unless a test holds its answer back. */
+const extractFileMetadataInWorker = jest.fn<(content: string) => Promise<FileMetadataPreview>>();
+jest.mock('@/app/utils/spec-analysis-client', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof import('@/app/utils/spec-analysis-client')>('@/app/utils/spec-analysis-client'),
+  extractFileMetadataInWorker: (...args: [string]) => extractFileMetadataInWorker(...args),
+}));
+
 jest.mock('@/app/components/ade/dashboard/AnalysisPanel', () => ({
   __esModule: true,
   AnalysisPanel: () => <div data-testid="analysis-panel" />,
@@ -102,7 +110,7 @@ import {
   textIntake,
   type ProjectsImportHandoff,
 } from '@/app/components/ade/import';
-import type { FileMetadataPreview } from '@/app/utils/openapi-analyzer';
+import { extractFileMetadata, type FileMetadataPreview } from '@/app/utils/openapi-analyzer';
 
 /* -------------------------------------------------------------------------
    Fixtures
@@ -198,6 +206,7 @@ const startedWith = () =>
 beforeEach(() => {
   jest.resetAllMocks();
   analyzeSpecification.mockResolvedValue(ANALYSIS);
+  extractFileMetadataInWorker.mockImplementation(async (content) => extractFileMetadata(content));
   getImportStatus.mockResolvedValue({ state: 'running', percent: 10, events: [] });
   startImport.mockResolvedValue({ jobId: 'job-1' });
   rollbackImport.mockResolvedValue({ success: true });
@@ -348,6 +357,30 @@ describe('the document that is analyzed', () => {
     press('Analyze →');
     await screen.findByTestId('analysis-panel');
     expect(analyzeSpecification).toHaveBeenCalledWith(spec('Two'), 'pasted-spec.yaml');
+  });
+
+  it('is never one whose preview is read after the field or the text changed', async () => {
+    const urlPreview = deferred<FileMetadataPreview>();
+    extractFileMetadataInWorker.mockReturnValueOnce(urlPreview.promise);
+    render(wizard({ initialSource: 'url' }));
+    fireEvent.change(urlField(), { target: { value: URL_A } });
+    press('Test URL');
+    await waitFor(() => expect(extractFileMetadataInWorker).toHaveBeenCalledTimes(1));
+    fireEvent.change(urlField(), { target: { value: URL_B } });
+    await act(async () => urlPreview.resolve(extractFileMetadata(spec('late'))));
+    expect(button('Continue')).toBeDisabled();
+
+    openTab(/Clipboard/);
+    const textPreview = deferred<FileMetadataPreview>();
+    extractFileMetadataInWorker.mockReturnValueOnce(textPreview.promise);
+    const editor = screen.getByLabelText('Clipboard editor');
+    fireEvent.change(editor, { target: { value: spec('One') } });
+    await waitFor(() => expect(extractFileMetadataInWorker).toHaveBeenCalledTimes(2));
+    fireEvent.change(editor, { target: { value: spec('Two') } });
+    // Within the debounce, so nothing newer has been asked yet.
+    await act(async () => textPreview.resolve(extractFileMetadata(spec('One'))));
+    expect(button('Analyze →')).toBeDisabled();
+    await waitFor(() => expect(button('Analyze →')).toBeEnabled());
   });
 
   it('is still shown, and still in hand, after Back from Analyze', async () => {

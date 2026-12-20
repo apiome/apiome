@@ -33,7 +33,9 @@ import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { PreviewPanel, ImportOptions } from './PreviewPanel';
-import { analyzeSpecification, AnalysisResult, extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { AnalysisResult, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { analyzeSpecificationInWorker, extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
+import { specFileTooLarge } from '../../../utils/spec-source-limit';
 import ImportExecutionPanel from './ImportExecutionPanel';
 import ImportCompletePanel from './ImportCompletePanel';
 import UrlImportPanel, { type UrlImportPanelHandle, type UrlImportFooterState } from './UrlImportPanel';
@@ -308,7 +310,8 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     setIsAnalyzing(true);
     try {
       const content = await read();
-      const result = await analyzeSpecification(content, filename);
+      if (!isCurrent()) return;
+      const result = await analyzeSpecificationInWorker(content, filename);
       // FMT-1.1 (#5412): the local analyzer reads only the OpenAPI/Swagger/Arazzo family. When it
       // cannot place a document, ask the registry-wide detector what the bytes actually are and
       // report *its* verdict, instead of leaving the user with a bare parse error.
@@ -352,19 +355,24 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     onConsumeInitialHandoff?.();
     const { text, filename, method, url } = initialHandoff;
     const source = projectsIntakeSourceFor(method);
-    const metadata = extractFileMetadata(text);
-    openIntake(
-      source,
+    const handedOver =
       source === 'file'
-        ? fileIntake(new File([text], filename), metadata)
+        ? fileIntake(new File([text], filename))
         : textIntake(source, text, filename, {
-            metadata,
             // Recorded like a URL fetched here, so the imported version keeps its auto-refresh (RAR-6.1).
             urlSource: source === 'url' && url ? { url, authenticated: false, contentType: null } : null,
-          }),
-    );
+          });
+    openIntake(source, handedOver);
     setCurrentStep('file-upload');
-    void runAnalysis(() => text, filename);
+    void runAnalysis(async () => {
+      const metadata = await extractFileMetadataInWorker(text);
+      // Not `replaceIntake`: the document is the same, so this analysis of it goes on.
+      if (intakeRef.current === handedOver) {
+        intakeRef.current = { ...handedOver, metadata };
+        setIntake(intakeRef.current);
+      }
+      return text;
+    }, filename);
   }, [open, initialHandoff, onConsumeInitialHandoff, openIntake, runAnalysis]);
 
   // When opened with a pre-selected source, jump straight to it.
@@ -562,6 +570,12 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     // format, and the detector's verdict is what the user is told if it turns out to be nothing.
     const recognized = isAcceptedImportFile(file.name, fileExtensions);
 
+    const tooLarge = specFileTooLarge(file);
+    if (tooLarge) {
+      setErrorMessage(tooLarge);
+      return;
+    }
+
     setErrorMessage(null);
     setIsLoadingMetadata(false);
     replaceIntake(fileIntake(file));
@@ -578,7 +592,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     const isCurrent = () => intakeRef.current?.file === file;
     setIsLoadingMetadata(true);
     try {
-      const metadata = extractFileMetadata(await file.text());
+      const metadata = await extractFileMetadataInWorker(await file.text());
       if (!isCurrent()) return;
       // Not `replaceIntake`: the document is the same, so an analysis of it goes on.
       intakeRef.current = fileIntake(file, metadata);

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Package, Search, Check, ChevronRight, ChevronDown, ArrowUpAZ, ArrowDownAZ, LayoutGrid, Network, FolderTree } from 'lucide-react';
 import * as Checkbox from '@radix-ui/react-checkbox';
 import { AnalysisResult } from '../../../utils/openapi-analyzer';
-import { buildSchemaTree, buildRelationshipDiagramEdges, extractSchemaReferences, getSchemaType, getSchemaTags, selectedReferrers, toggleSchemaSelection, type SchemaTreeNode, type SchemaDisplayType } from '../../../utils/schema-tree-utils';
+import { buildReferrerIndex, buildSchemaTree, buildRelationshipDiagramEdges, getSchemaType, getSchemaTags, toggleSchemaSelection, visibleSchemaTreeRows, type SchemaTreeRow, type SchemaDisplayType } from '../../../utils/schema-tree-utils';
 import { getSmartClassName } from '../../../../../lib/schema-context-naming';
 import { collectExternalTypeKeysFromDocument } from '../../../../../lib/importers/openapi';
 import { extractDirectProperties } from '../../../utils/openapi-import';
@@ -27,6 +27,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/Collapsible';
 import { ImportOptionsForm } from './ImportOptionsForm';
+import { WindowedList, WindowedTable } from './WindowedPreviewRows';
 import { PropertyConflictsAlert } from './PropertyConflictsAlert';
 import { ReferenceConflictsAlert } from './ReferenceConflictsAlert';
 import { findPropertyConflicts } from '../../../utils/property-conflict-detection';
@@ -109,24 +110,24 @@ function countSchemaProperties(schema: any): number {
   let count = 0;
 
   // Count direct properties
-  if (schema.properties) {
+  if (schema?.properties) {
     count += Object.keys(schema.properties).length;
   }
 
   // Count properties from allOf (inheritance - all schemas apply)
-  if (schema.allOf && Array.isArray(schema.allOf)) {
+  if (Array.isArray(schema?.allOf)) {
     schema.allOf.forEach((item: any) => {
-      if (item.properties) {
+      if (item?.properties) {
         count += Object.keys(item.properties).length;
       }
     });
   }
 
   // Count properties from oneOf (variants - show max from any variant)
-  if (schema.oneOf && Array.isArray(schema.oneOf)) {
+  if (Array.isArray(schema?.oneOf)) {
     let maxOneOf = 0;
     schema.oneOf.forEach((item: any) => {
-      if (item.properties) {
+      if (item?.properties) {
         maxOneOf = Math.max(maxOneOf, Object.keys(item.properties).length);
       }
     });
@@ -134,10 +135,10 @@ function countSchemaProperties(schema: any): number {
   }
 
   // Count properties from anyOf (flexible - show max from any option)
-  if (schema.anyOf && Array.isArray(schema.anyOf)) {
+  if (Array.isArray(schema?.anyOf)) {
     let maxAnyOf = 0;
     schema.anyOf.forEach((item: any) => {
-      if (item.properties) {
+      if (item?.properties) {
         maxAnyOf = Math.max(maxAnyOf, Object.keys(item.properties).length);
       }
     });
@@ -145,6 +146,12 @@ function countSchemaProperties(schema: any): number {
   }
 
   return count;
+}
+
+// Whether an object schema lists a property as required. `required: true`, a common mistake, is not a list.
+function isRequiredProperty(schema: { required?: unknown } | null | undefined, propName: string): boolean {
+  const required = schema?.required;
+  return Array.isArray(required) && required.includes(propName);
 }
 
 // Simple preview node component for the chart view
@@ -195,9 +202,9 @@ export type { SchemaTreeNode } from '../../../utils/schema-tree-utils';
 
 // Get composition type if any
 function getCompositionType(schema: any): string | null {
-  if (schema.allOf) return 'allOf';
-  if (schema.oneOf) return 'oneOf';
-  if (schema.anyOf) return 'anyOf';
+  if (schema?.allOf) return 'allOf';
+  if (schema?.oneOf) return 'oneOf';
+  if (schema?.anyOf) return 'anyOf';
   return null;
 }
 
@@ -404,107 +411,77 @@ function SchemaSelectCheckbox({
   );
 }
 
-// Single tree node for hierarchical schema view
+// One row of the hierarchical schema view
 function SchemaTreeItem({
-  node,
-  depth,
-  parentKey,
-  expandedSchemaNames,
+  row: { node, depth },
+  isExpanded,
   onToggleExpand,
-  getSchemaInfo,
+  schemaInfo,
+  requiredBy,
   onToggleSchema,
   onSelectSchema,
-  selectedSchemaName,
-  getRequiredBy,
+  isSelected,
 }: {
-  node: SchemaTreeNode;
-  depth: number;
-  parentKey: string;
-  expandedSchemaNames: string[];
-  onToggleExpand: (name: string) => void;
-  getSchemaInfo: (name: string) => SchemaInfo | undefined;
-  /** The selected schemas that reference a schema (#579). */
-  getRequiredBy: (name: string) => string[];
+  row: SchemaTreeRow;
+  isExpanded: boolean;
+  onToggleExpand: () => void;
+  schemaInfo: SchemaInfo | undefined;
+  /** The selected schemas that reference this one (#579). */
+  requiredBy: string[];
   onToggleSchema: (name: string) => void;
   onSelectSchema: (name: string | null) => void;
-  selectedSchemaName: string | null;
+  isSelected: boolean;
 }) {
-  const schemaInfo = getSchemaInfo(node.name);
-  const hasChildren = node.children.length > 0;
-  const isExpanded = expandedSchemaNames.includes(node.name);
-  const isSelected = selectedSchemaName === node.name;
   const paddingLeft = depth * 16 + 12;
 
   return (
-    <div className="space-y-0.5">
-      <div
-        className={`flex items-center gap-2 rounded-lg cursor-pointer transition-colors ${
-          isSelected
-            ? 'bg-accent-soft'
-            : 'hover:bg-subtle'
-        }`}
-        style={{ paddingLeft: `${paddingLeft}px`, paddingRight: 12, paddingTop: 8, paddingBottom: 8 }}
-        onClick={() => onSelectSchema(node.name)}
-      >
-        <div className="flex items-center gap-1 flex-shrink-0 w-5">
-          {hasChildren ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleExpand(node.name);
-              }}
-              className="p-0.5 rounded hover:bg-inset text-fg-muted"
-              aria-label={isExpanded ? 'Collapse' : 'Expand'}
-            >
-              {isExpanded ? (
-                <ChevronDown className="h-4 w-4" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
-              )}
-            </button>
-          ) : (
-            <span className="w-4 inline-block" aria-hidden />
-          )}
+    <div
+      data-windowed-row
+      className={`flex items-center gap-2 rounded-lg cursor-pointer transition-colors ${
+        isSelected
+          ? 'bg-accent-soft'
+          : 'hover:bg-subtle'
+      }`}
+      style={{ paddingLeft: `${paddingLeft}px`, paddingRight: 12, paddingTop: 8, paddingBottom: 8 }}
+      onClick={() => onSelectSchema(node.name)}
+    >
+      <div className="flex items-center gap-1 flex-shrink-0 w-5">
+        {node.children.length > 0 ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleExpand();
+            }}
+            className="p-0.5 rounded hover:bg-inset text-fg-muted"
+            aria-label={isExpanded ? 'Collapse' : 'Expand'}
+          >
+            {isExpanded ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+          </button>
+        ) : (
+          <span className="w-4 inline-block" aria-hidden />
+        )}
+      </div>
+      <SchemaSelectCheckbox
+        name={node.name}
+        checked={schemaInfo?.selected ?? false}
+        requiredBy={requiredBy}
+        onToggle={onToggleSchema}
+        className="w-5 h-5"
+      />
+      <Package className="h-4 w-4 text-accent flex-shrink-0" />
+      <div className="flex-1 min-w-0">
+        <div className="font-medium text-fg truncate text-sm">
+          {node.name}
         </div>
-        <SchemaSelectCheckbox
-          name={node.name}
-          checked={schemaInfo?.selected ?? false}
-          requiredBy={getRequiredBy(node.name)}
-          onToggle={onToggleSchema}
-          className="w-5 h-5"
-        />
-        <Package className="h-4 w-4 text-accent flex-shrink-0" />
-        <div className="flex-1 min-w-0">
-          <div className="font-medium text-fg truncate text-sm">
-            {node.name}
-          </div>
-          <div className="text-xs text-fg-muted">
-            {schemaInfo != null ? `${schemaInfo.properties} properties` : ''}
-          </div>
+        <div className="text-xs text-fg-muted">
+          {schemaInfo != null ? `${schemaInfo.properties} properties` : ''}
         </div>
       </div>
-      {hasChildren && (
-        <Collapsible open={isExpanded}>
-          <CollapsibleContent>
-            {node.children.map((child, idx) => (
-              <SchemaTreeItem
-                key={`${parentKey}-${child.name}-${idx}`}
-                node={child}
-                depth={depth + 1}
-                parentKey={`${parentKey}-${node.name}-${idx}`}
-                expandedSchemaNames={expandedSchemaNames}
-                onToggleExpand={onToggleExpand}
-                getSchemaInfo={getSchemaInfo}
-                getRequiredBy={getRequiredBy}
-                onToggleSchema={onToggleSchema}
-                onSelectSchema={onSelectSchema}
-                selectedSchemaName={selectedSchemaName}
-              />
-            ))}
-          </CollapsibleContent>
-        </Collapsible>
-      )}
     </div>
   );
 }
@@ -516,7 +493,8 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
   const [selectedSchemaName, setSelectedSchemaName] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'summary' | 'json' | 'yaml'>('summary');
   const [panelView, setPanelView] = useState<'list' | 'chart' | 'tree'>('list');
-  const [expandedSchemaNames, setExpandedSchemaNames] = useState<string[]>([]);
+  /** The expanded rows of the tree, by `SchemaTreeRow.key`. */
+  const [expandedTreeKeys, setExpandedTreeKeys] = useState<ReadonlySet<string>>(new Set());
   const [expandedPropertyKeys, setExpandedPropertyKeys] = useState<Set<string>>(new Set());
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc' | null>(null);
   const [schemas, setSchemas] = useState<SchemaInfo[]>(() => {
@@ -572,73 +550,69 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
        analysis.document?.definitions?.[selectedSchemaName])
     : null;
 
-  const allTags = Array.from(new Set(schemas.flatMap((s) => s.tags))).sort();
+  const allTags = useMemo(() => Array.from(new Set(schemas.flatMap((s) => s.tags))).sort(), [schemas]);
 
-  const filteredSchemas = schemas
-    .filter((schema) => {
-      const matchesName = schema.name.toLowerCase().includes(searchFilter.toLowerCase());
-      const matchesType = !filterType || schema.schemaType === filterType;
-      const matchesTag = !filterTag || schema.tags.includes(filterTag);
-      return matchesName && matchesType && matchesTag;
-    })
-    .sort((a, b) => {
-      if (sortOrder === 'asc') return a.name.localeCompare(b.name);
-      if (sortOrder === 'desc') return b.name.localeCompare(a.name);
-      return 0; // Keep original order if no sort applied
-    });
-
-  const selectedCount = schemas.filter(s => s.selected).length;
+  /** Schemas matching the search and filters (#580), in the chosen order. */
+  const filteredSchemas = useMemo(() => {
+    const needle = searchFilter.trim() ? searchFilter.toLowerCase() : '';
+    const matching = schemas.filter(
+      (schema) =>
+        schema.name.toLowerCase().includes(needle) &&
+        (!filterType || schema.schemaType === filterType) &&
+        (!filterTag || schema.tags.includes(filterTag))
+    );
+    if (sortOrder === 'asc') matching.sort((a, b) => a.name.localeCompare(b.name));
+    if (sortOrder === 'desc') matching.sort((a, b) => b.name.localeCompare(a.name));
+    return matching;
+  }, [schemas, searchFilter, filterType, filterTag, sortOrder]);
 
   /** The document's schemas by name, which `$ref`s resolve against (#579). */
   const schemaObject: Record<string, unknown> = useMemo(
     () => analysis.document?.components?.schemas || analysis.document?.definitions || {},
     [analysis.document]
   );
-  /** Each selected schema → the selected schemas that reference it, which lock it (#579). */
-  const requiredByMap = useMemo(() => {
-    const selectedNames = schemas.filter((s) => s.selected).map((s) => s.name);
-    return new Map(selectedNames.map((name) => [name, selectedReferrers(name, selectedNames, schemaObject)]));
-  }, [schemas, schemaObject]);
-  const getRequiredBy = (name: string): string[] => requiredByMap.get(name) ?? [];
+  const schemaInfoByName = useMemo(() => new Map(schemas.map((s) => [s.name, s])), [schemas]);
+  const selectedNames = useMemo(() => schemas.filter((s) => s.selected).map((s) => s.name), [schemas]);
+  const selectedCount = selectedNames.length;
+  /** Which schemas reference each schema, read from the document once. */
+  const referrerIndex = useMemo(() => buildReferrerIndex(schemaObject), [schemaObject]);
+  /** The selected schemas that reference a selected schema, which lock it (#579). */
+  const getRequiredBy = (name: string): string[] => {
+    const isSelected = (schemaName: string) => schemaInfoByName.get(schemaName)?.selected ?? false;
+    return isSelected(name) ? (referrerIndex.get(name) ?? []).filter(isSelected) : [];
+  };
   /** Property names the selected schemas define more than one way (#583). */
   const propertyConflicts = useMemo(
     () =>
       findPropertyConflicts({
         document: analysis.document,
-        schemaNames: schemas.filter((s) => s.selected).map((s) => s.name),
+        schemaNames: selectedNames,
       }),
-    [analysis.document, schemas]
+    [analysis.document, selectedNames]
   );
   /** The selected schemas' references that will not resolve after import: undefined targets, URLs (#584). */
   const referenceConflicts = useMemo(
     () =>
       findReferenceConflicts({
         document: analysis.document,
-        schemaNames: schemas.filter((s) => s.selected).map((s) => s.name),
+        schemaNames: selectedNames,
       }),
-    [analysis.document, schemas]
+    [analysis.document, selectedNames]
   );
   /** What the last toggle did beyond the click itself (auto-selected, or refused), announced politely. */
   const [selectionNote, setSelectionNote] = useState<string | null>(null);
 
-  const schemaObj = analysis.document?.components?.schemas || analysis.document?.definitions || {};
-
-  // Hierarchical tree for Tree View (#576): filter roots by name, type, tags (#580)
+  // Hierarchical tree for Tree View (#576), built only while it is shown: roots are the schemas the
+  // search and filters match (#580), in document order.
   const schemaTreeRoots = useMemo(() => {
-    const allSchemaNames = Object.keys(schemaObj);
-    const hasFilter = searchFilter.trim() || filterType || filterTag;
-    const nameFilter = hasFilter
-      ? (name: string) => {
-          const info = schemas.find((s) => s.name === name);
-          if (!info) return true;
-          const matchesName = !searchFilter.trim() || name.toLowerCase().includes(searchFilter.toLowerCase());
-          const matchesType = !filterType || info.schemaType === filterType;
-          const matchesTag = !filterTag || info.tags.includes(filterTag);
-          return matchesName && matchesType && matchesTag;
-        }
-      : undefined;
-    return buildSchemaTree(schemaObj, allSchemaNames, nameFilter);
-  }, [analysis.document, searchFilter, filterType, filterTag, schemas]);
+    if (panelView !== 'tree') return [];
+    const matching = new Set(filteredSchemas.map((s) => s.name));
+    return buildSchemaTree(schemaObject, Object.keys(schemaObject), (name) => matching.has(name));
+  }, [panelView, schemaObject, filteredSchemas]);
+  const schemaTreeRows = useMemo(
+    () => visibleSchemaTreeRows(schemaTreeRoots, expandedTreeKeys),
+    [schemaTreeRoots, expandedTreeKeys]
+  );
 
   /** External type keys present in selected schemas for type mapping (#757). */
   const externalTypeKeys = useMemo(
@@ -686,26 +660,21 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
     return rows;
   }, [analysis.document, importOptions.selectedSchemas]);
 
-  const toggleExpanded = (name: string) => {
-    setExpandedSchemaNames((prev) =>
-      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
-    );
+  const toggleTreeRow = (key: string) => {
+    setExpandedTreeKeys((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   };
 
-  const getSchemaInfo = (name: string): SchemaInfo | undefined =>
-    schemas.find((s) => s.name === name);
-
   // Generate nodes and edges for the relationship diagram (#578) – use filtered schemas and edge labels
+  // The diagram is only built while it is shown (RCU-56).
   const { chartNodes, chartEdges } = useMemo(() => {
-    const schemaObj = analysis.document?.components?.schemas || analysis.document?.definitions || {};
-    const allSchemaNames = Object.keys(schemaObj);
-    const schemaNames = filteredSchemas.map((s) => s.name);
-
-    if (schemaNames.length === 0) {
+    if (panelView !== 'chart' || filteredSchemas.length === 0) {
       return { chartNodes: [], chartEdges: [] };
     }
-
-    const selectionMap = new Map(schemas.map((s) => [s.name, s.selected]));
+    const schemaNames = filteredSchemas.map((s) => s.name);
 
     const cols = Math.ceil(Math.sqrt(schemaNames.length));
     const nodeWidth = 160;
@@ -713,11 +682,10 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
     const gapX = 80;
     const gapY = 60;
 
-    const nodes: Node[] = schemaNames.map((name, index) => {
+    const nodes: Node[] = filteredSchemas.map(({ name, selected, properties }, index) => {
       const row = Math.floor(index / cols);
       const col = index % cols;
-      const schema = schemaObj[name];
-      const compositionType = getCompositionType(schema);
+      const compositionType = getCompositionType(schemaObject[name]);
 
       return {
         id: name,
@@ -728,8 +696,8 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
         },
         data: {
           label: name,
-          propertyCount: countSchemaProperties(schema),
-          selected: selectionMap.get(name) ?? true,
+          propertyCount: properties,
+          selected,
           hasComposition: !!compositionType,
           compositionType: compositionType,
         },
@@ -737,7 +705,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
     });
 
     // Build edges from $ref relationships with property labels (#578) via shared util
-    const diagramEdges = buildRelationshipDiagramEdges(schemaObj, schemaNames);
+    const diagramEdges = buildRelationshipDiagramEdges(schemaObject, schemaNames);
     const edges: Edge[] = diagramEdges.map(({ source, target, label }) => ({
       id: `${source}-${target}`,
       source,
@@ -759,7 +727,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
     }));
 
     return { chartNodes: nodes, chartEdges: edges };
-  }, [analysis.document, schemas, filteredSchemas]);
+  }, [panelView, schemaObject, filteredSchemas]);
 
   const handleSelectAll = () => {
     const newSchemas = schemas.map(s => ({ ...s, selected: true }));
@@ -789,7 +757,6 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
    * selects what it references, and a schema a selected schema references cannot be deselected.
    */
   const handleToggleSchema = (name: string) => {
-    const selectedNames = schemas.filter((s) => s.selected).map((s) => s.name);
     const result = toggleSchemaSelection(name, selectedNames, schemaObject);
     if (result.blockedBy.length > 0) {
       setSelectionNote(`${name} stays selected: ${nameList(result.blockedBy)} ${result.blockedBy.length === 1 ? 'references' : 'reference'} it.`);
@@ -883,7 +850,8 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
   };
 
   const getPropertyType = (prop: any): string => {
-    if (prop.$ref) {
+    if (prop === null || typeof prop !== 'object') return 'any';
+    if (typeof prop.$ref === 'string') {
       const refName = prop.$ref.split('/').pop();
       return `$ref → ${refName}`;
     }
@@ -896,7 +864,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
       return `array<${prop.items?.type || 'any'}>`;
     }
 
-    if (prop.enum) {
+    if (Array.isArray(prop.enum)) {
       const enumValues = prop.enum.slice(0, MAX_ENUM_DISPLAY).join(', ');
       const remaining = prop.enum.length - MAX_ENUM_DISPLAY;
 
@@ -1113,52 +1081,70 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
               </p>
             )}
           </div>
-          <div className="p-4 space-y-2 max-h-[400px] overflow-y-auto">
-            {panelView === 'list' &&
-              filteredSchemas.map((schema) => (
-                <div
-                  key={schema.name}
-                  data-selected={selectedSchemaName === schema.name || undefined}
-                  className="imp-schema-row"
-                  onClick={() => setSelectedSchemaName(schema.name)}
-                >
-                  <SchemaSelectCheckbox
-                    name={schema.name}
-                    checked={schema.selected}
-                    requiredBy={getRequiredBy(schema.name)}
-                    onToggle={handleToggleSchema}
-                    className="w-5 h-5"
-                  />
-                  <Package className="h-5 w-5 text-accent flex-shrink-0" />
-                  <span className="min-w-0 flex-1 truncate font-medium">{schema.name}</span>
-                  {schema.selected && getRequiredBy(schema.name).length > 0 && (
-                    <span className="imp-schema-row__meta" data-testid={`schema-required-by-${schema.name}`}>
-                      Required by {nameList(getRequiredBy(schema.name))}
-                    </span>
-                  )}
-                  <span className="imp-schema-row__meta">{schema.properties} properties</span>
-                  {selectedSchemaName === schema.name && (
-                    <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-                  )}
-                </div>
-              ))}
-            {panelView === 'tree' &&
-              schemaTreeRoots.map((node, rootIndex) => (
+          {panelView === 'list' ? (
+            <WindowedList
+              key="list"
+              label="Schemas to import"
+              className="relative p-4 space-y-2 max-h-[400px] overflow-y-auto"
+              rows={filteredSchemas}
+              rowKey={(schema) => schema.name}
+              renderRow={(schema) => {
+                const requiredBy = getRequiredBy(schema.name);
+                const requiredByText = `Required by ${nameList(requiredBy)}`;
+                return (
+                  <div
+                    data-windowed-row
+                    data-selected={selectedSchemaName === schema.name || undefined}
+                    className="imp-schema-row"
+                    onClick={() => setSelectedSchemaName(schema.name)}
+                  >
+                    <SchemaSelectCheckbox
+                      name={schema.name}
+                      checked={schema.selected}
+                      requiredBy={requiredBy}
+                      onToggle={handleToggleSchema}
+                      className="w-5 h-5"
+                    />
+                    <Package className="h-5 w-5 text-accent flex-shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{schema.name}</span>
+                    {requiredBy.length > 0 && (
+                      <span
+                        className="imp-schema-row__meta min-w-0 truncate"
+                        title={requiredByText}
+                        data-testid={`schema-required-by-${schema.name}`}
+                      >
+                        {requiredByText}
+                      </span>
+                    )}
+                    <span className="imp-schema-row__meta whitespace-nowrap">{schema.properties} properties</span>
+                    {selectedSchemaName === schema.name && (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+                    )}
+                  </div>
+                );
+              }}
+            />
+          ) : (
+            <WindowedList
+              key="tree"
+              label="Schema tree"
+              className="relative p-4 space-y-2 max-h-[400px] overflow-y-auto"
+              rows={schemaTreeRows}
+              rowKey={(row) => row.key}
+              renderRow={(row) => (
                 <SchemaTreeItem
-                  key={`root-${node.name}-${rootIndex}`}
-                  node={node}
-                  depth={0}
-                  parentKey={`root-${rootIndex}`}
-                  expandedSchemaNames={expandedSchemaNames}
-                  onToggleExpand={toggleExpanded}
-                  getSchemaInfo={getSchemaInfo}
-                  getRequiredBy={getRequiredBy}
+                  row={row}
+                  isExpanded={expandedTreeKeys.has(row.key)}
+                  onToggleExpand={() => toggleTreeRow(row.key)}
+                  schemaInfo={schemaInfoByName.get(row.node.name)}
+                  requiredBy={getRequiredBy(row.node.name)}
                   onToggleSchema={handleToggleSchema}
                   onSelectSchema={setSelectedSchemaName}
-                  selectedSchemaName={selectedSchemaName}
+                  isSelected={selectedSchemaName === row.node.name}
                 />
-              ))}
-          </div>
+              )}
+            />
+          )}
         </div>
 
         {/* Right: Schema Preview - 2/3 width */}
@@ -1251,7 +1237,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                                 key={propName}
                                 propName={propName}
                                 propValue={propValue}
-                                isRequired={selectedSchema.required?.includes(propName) ?? false}
+                                isRequired={isRequiredProperty(selectedSchema, propName)}
                                 getPropertyType={getPropertyType}
                                 expandKey={expandKey}
                                 isExpanded={expandedPropertyKeys.has(expandKey)}
@@ -1268,10 +1254,10 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                       (() => {
                         const relationships: { name: string; type: string }[] = [];
                         Object.entries(selectedSchema.properties).forEach(([propName, propValue]: [string, any]) => {
-                          if (propValue.$ref) {
+                          if (propValue?.$ref) {
                             const refName = propValue.$ref.split('/').pop();
                             relationships.push({ name: refName, type: 'composition' });
-                          } else if (propValue.type === 'array' && propValue.items?.$ref) {
+                          } else if (propValue?.type === 'array' && propValue.items?.$ref) {
                             const refName = propValue.items.$ref.split('/').pop();
                             relationships.push({ name: refName, type: 'aggregation' });
                           }
@@ -1302,14 +1288,14 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                     )}
 
                     {/* Show inheritance from allOf */}
-                    {selectedSchema.allOf && (
+                    {Array.isArray(selectedSchema.allOf) && (
                       <div>
                         <h5 className="text-sm font-semibold text-fg mb-2">
                           Inherits From (allOf):
                         </h5>
                         <div className="space-y-2 pl-4 border-l-2 border-accent">
                           {selectedSchema.allOf.map((item: any, idx: number) => {
-                            if (item.$ref) {
+                            if (item?.$ref) {
                               const refName = item.$ref.split('/').pop();
                               return (
                                 <div key={idx} className="text-sm flex items-center gap-2">
@@ -1320,7 +1306,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                                   </span>
                                 </div>
                               );
-                            } else if (item.type === 'object' && item.properties) {
+                            } else if (item?.type === 'object' && item.properties) {
                               const propEntries = Object.entries(item.properties || {});
                               return (
                                 <div key={idx} className="space-y-1">
@@ -1340,7 +1326,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                                         <span className="text-fg">
                                           {getPropertyType(propValue)}
                                         </span>
-                                        {item.required?.includes(propName) && (
+                                        {isRequiredProperty(item, propName) && (
                                           <span className="ml-2 text-xs text-danger font-medium">
                                             (required)
                                           </span>
@@ -1358,14 +1344,14 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                     )}
 
                     {/* Show polymorphism from oneOf */}
-                    {selectedSchema.oneOf && (
+                    {Array.isArray(selectedSchema.oneOf) && (
                       <div>
                         <h5 className="text-sm font-semibold text-fg mb-2">
                           Variants (oneOf):
                         </h5>
                         <div className="space-y-2 pl-4 border-s-2 border-violet">
                           {selectedSchema.oneOf.map((item: any, idx: number) => {
-                            if (item.$ref) {
+                            if (item?.$ref) {
                               const refName = item.$ref.split('/').pop();
                               return (
                                 <div key={idx} className="text-sm flex items-center gap-2">
@@ -1378,8 +1364,8 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                               );
                             }
                             // Show inline schema details
-                            const hasRequired = item.required && item.required.length > 0;
-                            const hasProperties = item.properties && Object.keys(item.properties).length > 0;
+                            const hasRequired = Array.isArray(item?.required) && item.required.length > 0;
+                            const hasProperties = item?.properties && Object.keys(item.properties).length > 0;
                             return (
                               <div key={idx} className="space-y-1">
                                 <div className="text-sm flex items-center gap-2">
@@ -1399,7 +1385,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                                         <span className="text-fg">
                                           {getPropertyType(propValue)}
                                         </span>
-                                        {item.required?.includes(propName) && (
+                                        {isRequiredProperty(item, propName) && (
                                           <span className="ml-2 text-xs text-danger font-medium">
                                             (required)
                                           </span>
@@ -1416,14 +1402,14 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                     )}
 
                     {/* Show flexible matching from anyOf */}
-                    {selectedSchema.anyOf && (
+                    {Array.isArray(selectedSchema.anyOf) && (
                       <div>
                         <h5 className="text-sm font-semibold text-fg mb-2">
                           Options (anyOf):
                         </h5>
                         <div className="space-y-2 pl-4 border-l-2 border-accent">
                           {selectedSchema.anyOf.map((item: any, idx: number) => {
-                            if (item.$ref) {
+                            if (item?.$ref) {
                               const refName = item.$ref.split('/').pop();
                               return (
                                 <div key={idx} className="text-sm flex items-center gap-2">
@@ -1436,8 +1422,8 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                               );
                             }
                             // Show inline schema details
-                            const hasRequired = item.required && item.required.length > 0;
-                            const hasProperties = item.properties && Object.keys(item.properties).length > 0;
+                            const hasRequired = Array.isArray(item?.required) && item.required.length > 0;
+                            const hasProperties = item?.properties && Object.keys(item.properties).length > 0;
                             return (
                               <div key={idx} className="space-y-1">
                                 <div className="text-sm flex items-center gap-2">
@@ -1457,7 +1443,7 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                                         <span className="text-fg">
                                           {getPropertyType(propValue)}
                                         </span>
-                                        {item.required?.includes(propName) && (
+                                        {isRequiredProperty(item, propName) && (
                                           <span className="ml-2 text-xs text-danger font-medium">
                                             (required)
                                           </span>
@@ -1756,57 +1742,51 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                       <p className="text-xs text-fg-muted mb-3">
                         Override required/optional for individual properties. &quot;As in spec&quot; uses the value from the specification.
                       </p>
-                      <div className="overflow-x-auto max-h-[280px] overflow-y-auto">
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className="border-b border-border sticky top-0 bg-subtle">
-                              <th className="text-left py-2 font-medium text-fg">Schema</th>
-                              <th className="text-left py-2 font-medium text-fg">Property</th>
-                              <th className="text-left py-2 font-medium text-fg">Required</th>
+                      <WindowedTable
+                        label="Required field overrides"
+                        className="relative overflow-x-auto max-h-[280px] overflow-y-auto"
+                        columns={['Schema', 'Property', 'Required']}
+                        rows={requiredOverrideRows}
+                        rowKey={(row) => `${row.schemaKey}.${row.propName}`}
+                        renderRow={({ schemaKey, propName, requiredInSpec }) => {
+                          const override = importOptions.requiredOverrides?.[schemaKey]?.[propName];
+                          const value = override === undefined ? '__spec__' : override ? 'required' : 'optional';
+                          return (
+                            <tr data-windowed-row className="border-b border-border/50">
+                              <td className="py-1.5 text-fg font-mono text-xs">{schemaKey}</td>
+                              <td className="py-1.5 text-fg font-mono text-xs">{propName}</td>
+                              <td className="py-1.5">
+                                <select
+                                  value={value}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    const nextBySchema = { ...(importOptions.requiredOverrides || {}) };
+                                    const nextSchema = { ...(nextBySchema[schemaKey] || {}) };
+                                    if (v === '__spec__') {
+                                      delete nextSchema[propName];
+                                    } else {
+                                      nextSchema[propName] = v === 'required';
+                                    }
+                                    if (Object.keys(nextSchema).length === 0) delete nextBySchema[schemaKey];
+                                    else nextBySchema[schemaKey] = nextSchema;
+                                    const newOptions = {
+                                      ...importOptions,
+                                      requiredOverrides: Object.keys(nextBySchema).length > 0 ? nextBySchema : undefined,
+                                    };
+                                    setImportOptions(newOptions);
+                                    onImportOptionsChange?.(newOptions);
+                                  }}
+                                  className="w-full max-w-[140px] px-2 py-1 text-sm border border-border-strong rounded-md bg-surface text-fg"
+                                >
+                                  <option value="__spec__">As in spec ({requiredInSpec ? 'required' : 'optional'})</option>
+                                  <option value="required">Required</option>
+                                  <option value="optional">Optional</option>
+                                </select>
+                              </td>
                             </tr>
-                          </thead>
-                          <tbody>
-                            {requiredOverrideRows.map(({ schemaKey, propName, requiredInSpec }) => {
-                              const override = importOptions.requiredOverrides?.[schemaKey]?.[propName];
-                              const value = override === undefined ? '__spec__' : override ? 'required' : 'optional';
-                              return (
-                                <tr key={`${schemaKey}.${propName}`} className="border-b border-border/50">
-                                  <td className="py-1.5 text-fg font-mono text-xs">{schemaKey}</td>
-                                  <td className="py-1.5 text-fg font-mono text-xs">{propName}</td>
-                                  <td className="py-1.5">
-                                    <select
-                                      value={value}
-                                      onChange={(e) => {
-                                        const v = e.target.value;
-                                        const nextBySchema = { ...(importOptions.requiredOverrides || {}) };
-                                        const nextSchema = { ...(nextBySchema[schemaKey] || {}) };
-                                        if (v === '__spec__') {
-                                          delete nextSchema[propName];
-                                        } else {
-                                          nextSchema[propName] = v === 'required';
-                                        }
-                                        if (Object.keys(nextSchema).length === 0) delete nextBySchema[schemaKey];
-                                        else nextBySchema[schemaKey] = nextSchema;
-                                        const newOptions = {
-                                          ...importOptions,
-                                          requiredOverrides: Object.keys(nextBySchema).length > 0 ? nextBySchema : undefined,
-                                        };
-                                        setImportOptions(newOptions);
-                                        onImportOptionsChange?.(newOptions);
-                                      }}
-                                      className="w-full max-w-[140px] px-2 py-1 text-sm border border-border-strong rounded-md bg-surface text-fg"
-                                    >
-                                      <option value="__spec__">As in spec ({requiredInSpec ? 'required' : 'optional'})</option>
-                                      <option value="required">Required</option>
-                                      <option value="optional">Optional</option>
-                                    </select>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                          );
+                        }}
+                      />
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
@@ -1824,56 +1804,50 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                       <p className="text-xs text-fg-muted mb-3">
                         Add or change descriptions for imported properties. Leave empty to keep the specification value.
                       </p>
-                      <div className="overflow-x-auto max-h-[280px] overflow-y-auto">
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className="border-b border-border sticky top-0 bg-subtle">
-                              <th className="text-left py-2 font-medium text-fg">Schema</th>
-                              <th className="text-left py-2 font-medium text-fg">Property</th>
-                              <th className="text-left py-2 font-medium text-fg">Description</th>
+                      <WindowedTable
+                        label="Property descriptions"
+                        className="relative overflow-x-auto max-h-[280px] overflow-y-auto"
+                        columns={['Schema', 'Property', 'Description']}
+                        rows={descriptionOverrideRows}
+                        rowKey={(row) => `${row.schemaKey}.${row.propName}`}
+                        renderRow={({ schemaKey, propName, descriptionInSpec }) => {
+                          const override = importOptions.descriptionOverrides?.[schemaKey]?.[propName];
+                          const displayValue = override !== undefined ? override : '';
+                          const placeholder = descriptionInSpec ? `As in spec: ${descriptionInSpec.slice(0, 40)}${descriptionInSpec.length > 40 ? '…' : ''}` : '(no description in spec)';
+                          return (
+                            <tr data-windowed-row className="border-b border-border/50">
+                              <td className="py-1.5 text-fg font-mono text-xs align-top">{schemaKey}</td>
+                              <td className="py-1.5 text-fg font-mono text-xs align-top">{propName}</td>
+                              <td className="py-1.5 min-w-[180px]">
+                                <input
+                                  type="text"
+                                  value={displayValue}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    const nextBySchema = { ...(importOptions.descriptionOverrides || {}) };
+                                    const nextSchema = { ...(nextBySchema[schemaKey] || {}) };
+                                    if (raw === '') {
+                                      delete nextSchema[propName];
+                                    } else {
+                                      nextSchema[propName] = raw;
+                                    }
+                                    if (Object.keys(nextSchema).length === 0) delete nextBySchema[schemaKey];
+                                    else nextBySchema[schemaKey] = nextSchema;
+                                    const newOptions = {
+                                      ...importOptions,
+                                      descriptionOverrides: Object.keys(nextBySchema).length > 0 ? nextBySchema : undefined,
+                                    };
+                                    setImportOptions(newOptions);
+                                    onImportOptionsChange?.(newOptions);
+                                  }}
+                                  placeholder={placeholder}
+                                  className="w-full min-w-[180px] px-2 py-1 text-sm border border-border-strong rounded-md bg-surface text-fg placeholder:text-fg-faint"
+                                />
+                              </td>
                             </tr>
-                          </thead>
-                          <tbody>
-                            {descriptionOverrideRows.map(({ schemaKey, propName, descriptionInSpec }) => {
-                              const override = importOptions.descriptionOverrides?.[schemaKey]?.[propName];
-                              const displayValue = override !== undefined ? override : '';
-                              const placeholder = descriptionInSpec ? `As in spec: ${descriptionInSpec.slice(0, 40)}${descriptionInSpec.length > 40 ? '…' : ''}` : '(no description in spec)';
-                              return (
-                                <tr key={`desc-${schemaKey}.${propName}`} className="border-b border-border/50">
-                                  <td className="py-1.5 text-fg font-mono text-xs align-top">{schemaKey}</td>
-                                  <td className="py-1.5 text-fg font-mono text-xs align-top">{propName}</td>
-                                  <td className="py-1.5 min-w-[180px]">
-                                    <input
-                                      type="text"
-                                      value={displayValue}
-                                      onChange={(e) => {
-                                        const raw = e.target.value;
-                                        const nextBySchema = { ...(importOptions.descriptionOverrides || {}) };
-                                        const nextSchema = { ...(nextBySchema[schemaKey] || {}) };
-                                        if (raw === '') {
-                                          delete nextSchema[propName];
-                                        } else {
-                                          nextSchema[propName] = raw;
-                                        }
-                                        if (Object.keys(nextSchema).length === 0) delete nextBySchema[schemaKey];
-                                        else nextBySchema[schemaKey] = nextSchema;
-                                        const newOptions = {
-                                          ...importOptions,
-                                          descriptionOverrides: Object.keys(nextBySchema).length > 0 ? nextBySchema : undefined,
-                                        };
-                                        setImportOptions(newOptions);
-                                        onImportOptionsChange?.(newOptions);
-                                      }}
-                                      placeholder={placeholder}
-                                      className="w-full min-w-[180px] px-2 py-1 text-sm border border-border-strong rounded-md bg-surface text-fg placeholder:text-fg-faint"
-                                    />
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                          );
+                        }}
+                      />
                     </div>
                   </CollapsibleContent>
                 </Collapsible>

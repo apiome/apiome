@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 
@@ -156,6 +156,40 @@ describe('ImportDialog file intake', () => {
 
     await waitFor(() => expect(screen.getByText('trade.x12')).toBeInTheDocument());
     expect(screen.queryByText(/Unsupported file type/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('ImportDialog file checks (#7860)', () => {
+  it('refuses a file over the size limit without reading it', async () => {
+    const input = await openFilePanel();
+    const huge = new File(['openapi: 3.1.0'], 'huge.yaml');
+    const text = jest.fn(() => Promise.resolve(''));
+    Object.defineProperty(huge, 'size', { value: 26 * 1024 * 1024 });
+    Object.defineProperty(huge, 'text', { value: text });
+    pick(input, huge);
+
+    expect(await screen.findByText('huge.yaml is 26 MB. The import wizard reads files up to 25 MB.')).toBeInTheDocument();
+    expect(text).not.toHaveBeenCalled();
+  });
+
+  it('says an empty file is empty', async () => {
+    const input = await openFilePanel();
+    pick(input, fileOf('empty.yaml', ''));
+    expect(await screen.findByText(/The document is empty/)).toBeInTheDocument();
+  });
+
+  it('ignores the preview of a file that was replaced while it was read', async () => {
+    const input = await openFilePanel();
+    let finishFirst: (content: string) => void = () => undefined;
+    const first = new File([''], 'first.yaml');
+    Object.defineProperty(first, 'text', { value: () => new Promise<string>((resolve) => { finishFirst = resolve; }) });
+    pick(input, first);
+    pick(input, fileOf('second.yaml', 'openapi: 3.1.0\ninfo: { title: Second, version: 1.0.0 }'));
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+
+    await act(async () => finishFirst('openapi: 3.1.0\ninfo: { title: First, version: 1.0.0 }'));
+    expect(screen.queryByText('First')).not.toBeInTheDocument();
+    expect(screen.getByText('Second')).toBeInTheDocument();
   });
 });
 
