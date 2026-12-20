@@ -12,7 +12,7 @@ from apiome_cli.cli_context import (
 )
 from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
-from apiome_cli.client.list_response import paginate_offset_list
+from apiome_cli.client.list_response import fetch_list
 from apiome_cli.client.tenant_scope import TENANTS_PAGE_LIMIT
 from apiome_cli.config import require_api_key, require_session_token
 from apiome_cli.help_util import group_callback_without_subcommand
@@ -48,11 +48,10 @@ def _auth_client(ctx: typer.Context, *, session: bool) -> RestClient:
 
 def _fetch_tenants_me(ctx: typer.Context, *, session: bool) -> tuple[list[dict], int]:
     client = _auth_client(ctx, session=session)
-    return paginate_offset_list(
+    return fetch_list(
         client,
         api_paths.tenants_me(),
-        limit=TENANTS_PAGE_LIMIT,
-        fetch_all=True,
+        params={"limit": str(TENANTS_PAGE_LIMIT)},
     )
 
 

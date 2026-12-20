@@ -49,6 +49,7 @@ from apiome_cli.project_update import (
 from apiome_cli.project_export import (
     ExportError,
     ExportPlan,
+    ExportSource,
     ExportWriter,
     build_document,
     build_export,
@@ -474,8 +475,10 @@ def export_project(
         exported_at=None if deterministic else utc_now(),
     )
 
-    def fetch(path: str) -> Any:
-        return client.get(path).json()
+    source = ExportSource(
+        record=lambda path: client.get(path).json(),
+        rows=lambda path: fetch_list(client, path)[0],
+    )
 
     # A file is written next to its destination and moved into place only when complete, so
     # an interrupted export never leaves a truncated backup under the real name.
@@ -486,12 +489,12 @@ def export_project(
         try:
             if fmt == "json":
                 writer = ExportWriter(sink, deterministic=deterministic)
-                counts = build_export(fetch, plan, writer)
+                counts = build_export(source, plan, writer)
                 sha, size = writer.sha256, writer.size
             else:
                 from yaml12 import format_yaml  # imported here: only the YAML path needs it
 
-                data = format_yaml(build_document(fetch, plan)).encode("utf-8")
+                data = format_yaml(build_document(source, plan)).encode("utf-8")
                 if not data.endswith(b"\n"):
                     data += b"\n"
                 sink.write(data)

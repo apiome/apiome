@@ -13,6 +13,8 @@ from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
 from apiome_cli.client.project_version_resolve import (
     list_projects,
+    list_version_classes,
+    list_version_tags,
     list_versions,
     resolve_project_uuid,
     resolve_version_uuid,
@@ -286,8 +288,7 @@ def show_version(
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
     versions = list_versions(client, tenant_slug, project_id)
-    tags = client.get(api_paths.version_tags(tenant_slug, project_id)).json() or []
-    tags = tags if isinstance(tags, list) else []
+    tags = list_version_tags(client, tenant_slug, project_id)
     try:
         match = find_source_version(versions, tags, version_ref)
     except ForkError as exc:
@@ -297,13 +298,13 @@ def show_version(
     version_id = str(version.get("id"))
     previous = version_show.previous_version(versions, version)
 
-    classes = client.get(api_paths.classes_with_properties_tags(tenant_slug, version_id)).json() or []
+    classes = list_version_classes(client, tenant_slug, version_id)
     paths, _total = fetch_list(client, api_paths.paths(tenant_slug, version_id))
     previous_classes = previous_paths = None
     report = None
     if previous is not None:
         previous_id = str(previous["id"])
-        previous_classes = client.get(api_paths.classes_with_properties_tags(tenant_slug, previous_id)).json() or []
+        previous_classes = list_version_classes(client, tenant_slug, previous_id)
         previous_paths, _total = fetch_list(client, api_paths.paths(tenant_slug, previous_id))
         compat = client.post_raw(
             api_paths.version_compatibility(tenant_slug, project_id),
@@ -405,9 +406,9 @@ def create_version(
 
     source: Optional[dict[str, Any]] = None
     if base:
-        tags = client.get(api_paths.version_tags(tenant_slug, project_id)).json() or []
+        tags = list_version_tags(client, tenant_slug, project_id)
         try:
-            source = find_source_version(versions, tags if isinstance(tags, list) else [], base).version
+            source = find_source_version(versions, tags, base).version
         except ForkError as exc:
             typer.echo(f"No version or version tag {base!r} in this project (--base).", err=True)
             raise typer.Exit(EXIT_USAGE) from exc
@@ -417,9 +418,9 @@ def create_version(
         typer.echo("--copy-paths needs a base version, and the project has no published version; pass --base.", err=True)
         raise typer.Exit(EXIT_USAGE)
 
-    branches = client.get(api_paths.version_branches(tenant_slug, project_id)).json() or []
+    branches, _total = fetch_list(client, api_paths.version_branches(tenant_slug, project_id))
     try:
-        head = version_create.expected_head(versions, branches if isinstance(branches, list) else [], branch)
+        head = version_create.expected_head(versions, branches, branch)
     except version_create.CreateError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_USAGE) from exc
@@ -767,7 +768,7 @@ def compatibility(
         client, tenant_slug = tenant_scoped_client(ctx)
         project_id = resolve_project_uuid(client, tenant_slug, project_ref)
         versions = list_versions(client, tenant_slug, project_id)
-        tags = client.get(api_paths.version_tags(tenant_slug, project_id)).json() if (base or head) else []
+        tags = list_version_tags(client, tenant_slug, project_id) if (base or head) else []
         try:
             head_version = _compat_side(versions, tags, head) if head else default_head(versions)
             base_version = _compat_side(versions, tags, base) if base else default_base(versions, head_version)
@@ -852,8 +853,7 @@ def delete_version_cmd(
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
     versions = list_versions(client, tenant_slug, project_id)
-    tags = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
-    tags = tags if isinstance(tags, list) else []
+    tags = list_version_tags(client, tenant_slug, project_id)
     try:
         version = find_source_version(versions, tags, version_ref).version
     except ForkError as exc:
@@ -879,13 +879,13 @@ def delete_version_cmd(
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_USAGE) from exc
 
-    classes = client.get(api_paths.classes_with_properties_tags(tenant_slug, version_id)).json()
+    classes = list_version_classes(client, tenant_slug, version_id)
     paths, _total = fetch_list(client, api_paths.paths(tenant_slug, version_id))
     downloads = int(freeze.get("downloadCount") or 0)
     typer.echo(
         render_delete_plan(
             plan,
-            classes=len(classes) if isinstance(classes, list) else 0,
+            classes=len(classes),
             paths=len(paths),
             downloads=downloads,
             reason=(reason or "").strip() or None,
@@ -906,8 +906,7 @@ def delete_version_cmd(
     removed: list[str] = []
     if plan.detach:
         # Unpublishing may have moved some tags back already; remove only those still here.
-        current = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
-        for tag in current if isinstance(current, list) else []:
+        for tag in list_version_tags(client, tenant_slug, project_id):
             if str(tag.get("version_id")) == version_id:
                 client.delete(api_paths.version_tag_record(tenant_slug, project_id, str(tag["id"])))
                 removed.append(str(tag.get("name")))
@@ -986,7 +985,7 @@ def fork_version(
         raise typer.Exit(EXIT_USAGE)
 
     source_versions = list_versions(client, tenant_slug, source_project)
-    source_tags = client.get(api_paths.version_tags(tenant_slug, source_project)).json() or []
+    source_tags = list_version_tags(client, tenant_slug, source_project)
     try:
         match = find_source_version(source_versions, source_tags, source_ref)
         source = match.version
@@ -1011,9 +1010,7 @@ def fork_version(
         raise typer.Exit(EXIT_VERSION_EXISTS)
 
     source_id = str(source["id"])
-    classes = client.get(
-        api_paths.classes_with_properties_tags(tenant_slug, source_id)
-    ).json() or []
+    classes = list_version_classes(client, tenant_slug, source_id)
     class_count, property_count = copy_counts(classes)
     source_paths, _total = fetch_list(client, api_paths.paths(tenant_slug, source_id))
     tags = tags_to_copy(source_tags, source_id) if include_tags else []

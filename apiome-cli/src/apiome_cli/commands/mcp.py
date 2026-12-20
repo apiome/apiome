@@ -29,6 +29,7 @@ from apiome_cli.cli_context import (
 from apiome_cli.client import api_paths
 from apiome_cli.client.errors import exit_on_api_error
 from apiome_cli.client.http import RestClient
+from apiome_cli.client.list_response import fetch_envelope
 from apiome_cli.client.mcp_discovery import (
     emit_discovery_completed,
     emit_discovery_enqueue_result,
@@ -377,8 +378,7 @@ def list_endpoints(
 ) -> None:
     """List MCP library endpoints (GET /v1/mcp/{tenant}/endpoints)."""
     client, tenant_slug = _scoped_client(ctx)
-    response = client.get(api_paths.mcp_endpoints(tenant_slug))
-    payload = response.json()
+    payload = fetch_envelope(client.get, api_paths.mcp_endpoints(tenant_slug), "endpoints")
 
     if _json_output(ctx, output):
         emit_json(payload)
@@ -1015,7 +1015,7 @@ def source_list(
     path = api_paths.mcp_endpoint_sources(tenant_slug, str(endpoint_id))
     if include_retired:
         path = f"{path}?{urlencode({'includeRetired': 'true'})}"
-    payload = client.get(path).json()
+    payload = fetch_envelope(client.get, path, "sources")
 
     if json_mode:
         emit_json(payload)

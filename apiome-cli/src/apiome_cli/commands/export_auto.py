@@ -22,6 +22,7 @@ from apiome_cli.client import api_paths
 from apiome_cli.client.browse_scope import resolve_tenant_slug
 from apiome_cli.client.errors import exit_on_api_error
 from apiome_cli.client.http import RestClient
+from apiome_cli.client.list_response import fetch_list
 from apiome_cli.client.project_version_resolve import resolve_project_uuid
 from apiome_cli.config import require_api_key
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_USAGE
@@ -121,7 +122,7 @@ def list_subscriptions(
     if preset:
         params.append(f"preset={preset}")
     path = api_paths.export_auto_subscriptions(tenant) + (f"?{'&'.join(params)}" if params else "")
-    rows = _object(client.get(path), "Subscription list").get("subscriptions") or []
+    rows, _total = fetch_list(client, path)
     if json_mode_from_context(ctx):
         emit_json({"subscriptions": rows})
         return

@@ -19,7 +19,7 @@ runner = CliRunner()
 
 _BASE = "http://localhost:8000"
 _TENANTS_ME = f"{_BASE}/v1/tenants/me"
-_FIRST_PAGE = f"{_TENANTS_ME}?offset=0&limit=100"
+_FIRST_PAGE = f"{_TENANTS_ME}?limit=100"
 _ACME = {"id": "11111111-1111-4111-8111-111111111111", "slug": "acme-corp"}
 _GLOBEX = {"id": "2222abcd-2222-4222-8222-222222222222", "slug": "globex"}
 _UNKNOWN_ID = "99999999-9999-4999-8999-999999999999"

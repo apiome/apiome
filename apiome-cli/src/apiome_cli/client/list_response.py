@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
 from urllib.parse import urlencode
 
@@ -14,7 +14,9 @@ HAS_MORE_HEADER = "X-Has-More"
 #: Response header of bare-array lists: the cursor of the next page.
 NEXT_CURSOR_HEADER = "X-Next-Cursor"
 #: Envelope keys that hold a list's rows, in the order they are tried.
-_ROW_KEYS = ("items", "jobs", "repositories")
+_ROW_KEYS = ("items", "jobs", "repositories", "teams", "presets", "profiles", "subscriptions")
+#: Envelope keys that say whether, and where, the list goes on.
+_PAGING_KEYS = ("has_more", "hasMore", "next_cursor", "nextCursor")
 #: The most pages one call follows, so a server that never ends its list cannot hang the CLI.
 MAX_FOLLOWED_PAGES = 1000
 
@@ -70,6 +72,26 @@ def next_cursor_of(response: Any, payload: Any) -> str | None:
     return cursor if isinstance(cursor, str) and cursor else None
 
 
+def _pages(get: Callable[[str], Any], base: str) -> Iterator[Any]:
+    """Yield the body of every page of the list at ``base``, following the server's cursor.
+
+    Args:
+        get: Reads one path and returns its successful response (it handles refusals).
+        base: The list's path, with its filters: they are sent again with every cursor.
+
+    Yields:
+        The decoded body of each page, first page first.
+    """
+    response = get(base)
+    for page in range(1, MAX_FOLLOWED_PAGES + 1):
+        payload = response.json()
+        yield payload
+        cursor = next_cursor_of(response, payload)
+        if cursor is None or page == MAX_FOLLOWED_PAGES:
+            return
+        response = get(_with_params(base, [("cursor", cursor)]))
+
+
 def fetch_list(
     client: RestClient,
     path: str,
@@ -84,57 +106,48 @@ def fetch_list(
     for the first page only. ``total`` is the server's total when it sends one, else the number
     of rows returned.
     """
-    base = _with_params(path, params)
-    response = client.get(base)
-    payload = response.json()
-    rows, total = _rows_and_total(payload)
-    cursor = next_cursor_of(response, payload) if follow else None
-    pages = 1
-    while cursor and pages < MAX_FOLLOWED_PAGES:
-        response = client.get(_with_params(base, [("cursor", cursor)]))
-        payload = response.json()
+    rows: list[dict[str, Any]] = []
+    total: int | None = None
+    for number, payload in enumerate(_pages(client.get, _with_params(path, params))):
         page_rows, page_total = _rows_and_total(payload)
-        if not page_rows:
+        if number and not page_rows:
             break
         rows.extend(page_rows)
         total = page_total if page_total is not None else total
-        cursor = next_cursor_of(response, payload)
-        pages += 1
+        if not follow:
+            break
     return rows, total if total is not None else len(rows)
 
 
-def paginate_offset_list(
-    client: RestClient,
-    path: str,
-    *,
-    limit: int,
-    fetch_all: bool = False,
-    params: Mapping[str, str] | Sequence[tuple[str, str]] | None = None,
-) -> tuple[list[dict[str, Any]], int]:
-    """Page through a list endpoint such as ``GET /v1/tenants/me``.
+def fetch_envelope(get: Callable[[str], Any], path: str, key: str) -> Any:
+    """GET an object-bodied list and return its body with every page's rows under ``key``.
 
-    Follows the server's cursor when it issues one (#7196) and falls back to ``offset`` for a
-    server that does not. A list without a total ends on the first short page.
+    For commands that print the API's own envelope (``teams list``, ``mcp list``, …), where
+    :func:`fetch_list` would drop the fields beside the rows. Those fields come from the first
+    page; ``count`` (when the API sends one) becomes the number of rows returned, and the paging
+    fields are the last page's, so a complete list says there is nothing more.
+
+    Args:
+        get: Reads one path and returns its successful response: ``client.get``, or a command's
+            own wrapper around ``client.get_raw`` when it words refusals itself.
+        path: The list's path, with any query string.
+        key: The envelope key that holds the rows, e.g. ``"teams"``.
+
+    Returns:
+        The merged body; a body that is not an object with a list under ``key`` as it came.
     """
-    base_params: list[tuple[str, str]] = list(params or [])
-    items: list[dict[str, Any]] = []
-    offset = 0
-    total: int | None = None
-    cursor: str | None = None
-    for _ in range(MAX_FOLLOWED_PAGES):
-        position = ("cursor", cursor) if cursor else ("offset", str(offset))
-        page_path = _with_params(path, [*base_params, position, ("limit", str(limit))])
-        response = client.get(page_path)
-        payload = response.json()
-        page_items, page_total = _rows_and_total(payload)
-        total = page_total if page_total is not None else total
-        items.extend(page_items)
-        if not fetch_all or not page_items:
-            break
-        cursor = next_cursor_of(response, payload)
-        if cursor:
+    merged: Any = None
+    for payload in _pages(get, path):
+        rows = payload.get(key) if isinstance(payload, dict) else None
+        if merged is None:
+            if not isinstance(rows, list):
+                return payload
+            merged = {**payload, key: list(rows)}
             continue
-        offset += len(page_items)
-        if len(page_items) < limit or (total is not None and offset >= total):
+        if not isinstance(rows, list) or not rows:
             break
-    return items, total if total is not None else len(items)
+        merged[key].extend(rows)
+        merged.update({name: payload[name] for name in _PAGING_KEYS if name in payload})
+    if "count" in merged:
+        merged["count"] = len(merged[key])
+    return merged

@@ -55,7 +55,7 @@ _REPO_ITEM_2 = {
     "total_files": 0,
 }
 
-_TENANTS_ME_URL = "http://localhost:8000/v1/tenants/me?offset=0&limit=100"
+_TENANTS_ME_URL = "http://localhost:8000/v1/tenants/me?limit=100"
 _TENANTS_ME_BODY = {
     "items": [{"id": _TENANT_ID, "slug": _TENANT_ID}],
     "total": 1,

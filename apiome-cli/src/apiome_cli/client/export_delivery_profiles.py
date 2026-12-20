@@ -23,6 +23,7 @@ import typer
 from apiome_cli.client import api_paths
 from apiome_cli.client.errors import exit_on_api_error
 from apiome_cli.client.http import RestClient
+from apiome_cli.client.list_response import fetch_list
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_USAGE
 
 #: The delivery channels, as the API names them.
@@ -56,8 +57,8 @@ def list_profiles(client: RestClient, tenant_slug: str, *, channel: str | None =
     path = api_paths.export_delivery_profiles(tenant_slug)
     if channel:
         path = f"{path}?channel={channel}"
-    profiles = _json_object(client.get(path), "Delivery profile list").get("profiles")
-    return [p for p in profiles if isinstance(p, dict)] if isinstance(profiles, list) else []
+    profiles, _total = fetch_list(client, path)
+    return profiles
 
 
 def resolve_profile_id(client: RestClient, tenant_slug: str, ref: str) -> str:

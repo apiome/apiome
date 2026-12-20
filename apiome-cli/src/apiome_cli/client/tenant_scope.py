@@ -8,7 +8,7 @@ import typer
 
 from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
-from apiome_cli.client.list_response import paginate_offset_list
+from apiome_cli.client.list_response import fetch_list
 from apiome_cli.config import CliSettings
 from apiome_cli.exit_codes import EXIT_USAGE
 from apiome_cli.extract.slug import slugify_project_name
@@ -61,11 +61,10 @@ def resolve_tenant_ref(ref: str, client: RestClient) -> str:
     except ValueError:
         return tenant_ref
 
-    items, _total = paginate_offset_list(
+    items, _total = fetch_list(
         client,
         api_paths.tenants_me(),
-        limit=TENANTS_PAGE_LIMIT,
-        fetch_all=True,
+        params={"limit": str(TENANTS_PAGE_LIMIT)},
     )
     for item in items:
         if str(item.get("id")) == tenant_uuid:
