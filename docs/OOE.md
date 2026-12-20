@@ -80,7 +80,7 @@ Done when the CLI's tenant, export, operations, backup and import commands do wh
 | 23 | ⬜ [#7681](https://github.com/apiome/apiome/issues/7681) | S | R16.2 · cli | Y | Export job download never checks the HTTP status: an error body is written as the artifact, exit 0 (RCC-16). |
 | 24 | ✅ [#7682](https://github.com/apiome/apiome/issues/7682) | S | R16.3 · cli | Y | `apiome operations show` calls REST routes that do not exist, and ignores which operation was asked for (RCC-17). |
 | 25 | ⬜ [#7683](https://github.com/apiome/apiome/issues/7683) | M | R16.4 · cli | Y | `projects export` silently truncates the "whole project" backup, and many list reads ignore server paging (RCC-18). |
-| 26 | ⬜ [#7684](https://github.com/apiome/apiome/issues/7684) | S | R16.5 · cli | Y | `import auto -` (stdin) can never import an OpenAPI document; URL sources are fetched twice (RCC-19). |
+| 26 | ✅ [#7684](https://github.com/apiome/apiome/issues/7684) | S | R16.5 · cli | Y | `import auto -` (stdin) can never import an OpenAPI document; URL sources are fetched twice (RCC-19). |
 | 27 | ⬜ [#7685](https://github.com/apiome/apiome/issues/7685) | M | R16.6 · cli | Y | The CLI's OpenAPI normalisers rewrite every mapping in the document — examples, defaults and extensions included — and no other import path applies… (RCC-20). |
 
 > **Checkpoint:** The CLI never reports success on a failure and never truncates silently.

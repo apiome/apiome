@@ -1,0 +1,19 @@
+---
+slug: cli-import-auto-stdin
+title: "import auto reads its source once"
+description: "apiome import auto - imports a piped OpenAPI document, and a URL is fetched once per import."
+authors: [apiome]
+---
+
+**CLI fix.** `cat spec.yaml | apiome import auto -` imports the document you pipe in. (#7684)
+
+{/* truncate */}
+
+## Fixed
+
+- **`apiome import auto -` failed on every OpenAPI and Swagger document.** The command read stdin
+  to detect the format, then read it again to import. The second read was empty, so the command
+  stopped with a parse error and exit code 2. It now imports the document it detected.
+- **A URL was fetched twice.** The second response could differ from the one the format was
+  detected from. `apiome import auto <url>` now fetches the document once. A local file is also
+  read once.
