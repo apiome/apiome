@@ -9,8 +9,11 @@ The format is ``apiome.project-export`` version :data:`EXPORTER_VERSION`, docume
   time**, so memory holds one version rather than the project; with ``deterministic`` on, the
   bytes equal ``json.dumps(document, sort_keys=True, separators=(",", ":"))`` plus a newline, and
   their SHA-256 is computed as they are written;
-* :func:`build_export` — fetches each section through a ``fetch(path) -> json`` callable and feeds
-  the writer, so the whole pipeline is testable without a server.
+* :func:`build_export` — fetches each section through an :class:`ExportSource` and feeds the
+  writer, so the whole pipeline is testable without a server.
+
+Every list is read whole (``ExportSource.rows`` follows the server's pages), and the document
+records how many rows each collection holds in its ``counts``, so a file cut short is detectable.
 """
 
 from __future__ import annotations
@@ -220,12 +223,22 @@ class ExportWriter:
         return self._bytes
 
 
-Fetch = Callable[[str], Any]
+@dataclass(frozen=True)
+class ExportSource:
+    """Where :func:`build_export` reads the project from.
+
+    Attributes:
+        record: Reads the single object at a path.
+        rows: Reads the list at a path, **every page** of it.
+    """
+
+    record: Callable[[str], Any]
+    rows: Callable[[str], list[dict[str, Any]]]
 
 
 @dataclass
 class ExportPlan:
-    """Everything :func:`build_export` needs besides the fetcher and the writer."""
+    """Everything :func:`build_export` needs besides the source and the writer."""
 
     tenant_slug: str
     project_id: str
@@ -236,71 +249,80 @@ class ExportPlan:
     counts: ExportCounts = field(default_factory=ExportCounts)
 
 
-def _version_payload(fetch: Fetch, plan: ExportPlan, version: dict[str, Any]) -> dict[str, Any]:
-    """One element of ``versions``: the version row, plus its classes and paths if selected."""
+def _version_payload(source: ExportSource, plan: ExportPlan, version: dict[str, Any]) -> dict[str, Any]:
+    """One element of ``versions``: the version row, plus its classes and paths if selected.
+
+    ``counts`` gives the number of rows in each selected collection; with neither it is left out.
+    """
     payload: dict[str, Any] = {"version": version}
+    counts: dict[str, int] = {}
     version_id = version["id"]
     if "classes" in plan.sections:
-        classes = fetch(api_paths.classes_with_properties_tags(plan.tenant_slug, version_id)) or []
+        classes = source.rows(api_paths.classes_with_properties_tags(plan.tenant_slug, version_id))
         payload["classes"] = classes
+        counts["classes"] = len(classes)
         plan.counts.classes += len(classes)
         plan.counts.class_properties += sum(len(c.get("properties") or []) for c in classes)
     if "paths" in plan.sections:
-        listed = fetch(api_paths.paths(plan.tenant_slug, version_id)) or []
+        listed = source.rows(api_paths.paths(plan.tenant_slug, version_id))
         full = []
         for path in sorted(listed, key=lambda p: (str(p.get("pathname")), str(p.get("id")))):
-            detail = fetch(api_paths.path_full(plan.tenant_slug, version_id, path["id"]))
+            detail = source.record(api_paths.path_full(plan.tenant_slug, version_id, path["id"]))
             full.append(detail)
             plan.counts.operations += len((detail or {}).get("operations") or [])
         payload["paths"] = full
+        counts["paths"] = len(full)
         plan.counts.paths += len(full)
+    if counts:
+        payload["counts"] = counts
     return payload
 
 
-def iter_export(fetch: Fetch, plan: ExportPlan) -> Iterable[tuple[str, str, Any]]:
+def iter_export(source: ExportSource, plan: ExportPlan) -> Iterable[tuple[str, str, Any]]:
     """Yield the document as ``(kind, key, value)`` steps, in top-level key order.
 
     ``kind`` is ``member`` (a whole value), ``begin``/``element``/``end`` (the streamed
     ``versions`` array). Shared by the JSON writer and the in-memory YAML path.
+
+    The property library and the tags are read before the first step, because ``counts`` is
+    written ahead of them; classes and paths are read, and counted, one version at a time.
     """
-    project = fetch(api_paths.project(plan.tenant_slug, plan.project_id))
+    project = source.record(api_paths.project(plan.tenant_slug, plan.project_id))
     versions: list[dict[str, Any]] = []
     if "versions" in plan.sections or "tags" in plan.sections:
-        listed = fetch(api_paths.versions(plan.tenant_slug, plan.project_id)) or []
+        listed = source.rows(api_paths.versions(plan.tenant_slug, plan.project_id))
         versions = select_versions(listed, plan.versions_filter)
     exported_ids = {str(v["id"]) for v in versions}
 
-    members: dict[str, Callable[[], Any]] = {
-        "exporterVersion": lambda: EXPORTER_VERSION,
-        "format": lambda: EXPORT_FORMAT,
-        "project": lambda: project,
-        "sections": lambda: list(plan.sections),
+    counts: dict[str, int] = {}
+    members: dict[str, Any] = {
+        "counts": counts,
+        "exporterVersion": EXPORTER_VERSION,
+        "format": EXPORT_FORMAT,
+        "project": project,
+        "sections": list(plan.sections),
     }
     if plan.exported_at:
-        members["exportedAt"] = lambda: plan.exported_at
+        members["exportedAt"] = plan.exported_at
     if plan.versions_filter:
-        members["versionsFilter"] = lambda: [v.get("version_id") for v in versions]
+        members["versionsFilter"] = [v.get("version_id") for v in versions]
+    if "versions" in plan.sections:
+        counts["versions"] = len(versions)
     if "properties" in plan.sections:
-
-        def properties() -> Any:
-            rows = fetch(api_paths.properties(plan.tenant_slug, plan.project_id)) or []
-            plan.counts.properties = len(rows)
-            return rows
-
+        properties = source.rows(api_paths.properties(plan.tenant_slug, plan.project_id))
         members["properties"] = properties
+        counts["properties"] = plan.counts.properties = len(properties)
     if "tags" in plan.sections:
-
-        def tags() -> Any:
-            class_tags = fetch(api_paths.project_tags(plan.tenant_slug, plan.project_id)) or []
-            version_tags = [
-                tag
-                for tag in fetch(api_paths.version_tags(plan.tenant_slug, plan.project_id)) or []
-                if not plan.versions_filter or str(tag.get("version_id")) in exported_ids
-            ]
-            plan.counts.tags = len(class_tags) + len(version_tags)
-            return {"classTags": class_tags, "versionTags": version_tags}
-
-        members["tags"] = tags
+        class_tags = source.rows(api_paths.project_tags(plan.tenant_slug, plan.project_id))
+        version_tags = [
+            tag
+            for tag in source.rows(api_paths.version_tags(plan.tenant_slug, plan.project_id))
+            if not plan.versions_filter or str(tag.get("version_id")) in exported_ids
+        ]
+        members["tags"] = {"classTags": class_tags, "versionTags": version_tags}
+        counts["classTags"] = len(class_tags)
+        counts["versionTags"] = len(version_tags)
+        plan.counts.tags = len(class_tags) + len(version_tags)
 
     keys = list(members)
     if "versions" in plan.sections:
@@ -312,15 +334,15 @@ def iter_export(fetch: Fetch, plan: ExportPlan) -> Iterable[tuple[str, str, Any]
             yield ("begin", key, None)
             for version in versions:
                 plan.counts.versions += 1
-                yield ("element", key, _version_payload(fetch, plan, version))
+                yield ("element", key, _version_payload(source, plan, version))
             yield ("end", key, None)
         else:
-            yield ("member", key, members[key]())
+            yield ("member", key, members[key])
 
 
-def build_export(fetch: Fetch, plan: ExportPlan, writer: ExportWriter) -> ExportCounts:
+def build_export(source: ExportSource, plan: ExportPlan, writer: ExportWriter) -> ExportCounts:
     """Stream the whole export through ``writer``. Returns the counts."""
-    for kind, key, value in iter_export(fetch, plan):
+    for kind, key, value in iter_export(source, plan):
         if kind == "member":
             writer.member(key, value)
         elif kind == "begin":
@@ -333,10 +355,10 @@ def build_export(fetch: Fetch, plan: ExportPlan, writer: ExportWriter) -> Export
     return plan.counts
 
 
-def build_document(fetch: Fetch, plan: ExportPlan) -> dict[str, Any]:
+def build_document(source: ExportSource, plan: ExportPlan) -> dict[str, Any]:
     """The whole export as one in-memory object (the YAML path, which cannot stream)."""
     document: dict[str, Any] = {}
-    for kind, key, value in iter_export(fetch, plan):
+    for kind, key, value in iter_export(source, plan):
         if kind == "member":
             document[key] = value
         elif kind == "begin":

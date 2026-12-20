@@ -18,7 +18,7 @@ _TENANT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 _REPO_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 _BASE = "http://localhost:8000"
 
-_TENANTS_ME_URL = f"{_BASE}/v1/tenants/me?offset=0&limit=100"
+_TENANTS_ME_URL = f"{_BASE}/v1/tenants/me?limit=100"
 _TENANTS_ME_BODY = {"items": [{"id": _TENANT_ID, "slug": _TENANT_ID}], "total": 1, "offset": 0, "limit": 100}
 
 _REPOSITORIES_URL = f"{_BASE}/v1/tenants/{_TENANT_ID}/repositories?limit=200"

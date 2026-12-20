@@ -119,6 +119,58 @@ def test_export_holds_every_section_and_is_canonical_json(httpx_mock) -> None:
     assert "exportedAt" not in document
 
 
+def test_counts_record_the_size_of_every_collection(httpx_mock) -> None:
+    _mock_api(httpx_mock)
+    document = json.loads(_export().stdout_bytes)
+    assert document["counts"] == {"versions": 2, "properties": 2, "classTags": 1, "versionTags": 2}
+    assert [v["counts"] for v in document["versions"]] == [{"classes": 1, "paths": 0}, {"classes": 2, "paths": 1}]
+
+
+def test_counts_hold_only_the_exported_collections(httpx_mock) -> None:
+    _mock_api(httpx_mock)
+    document = json.loads(_export("--include", "versions,tags", "--versions", "2.0.0").stdout_bytes)
+    assert document["counts"] == {"versions": 1, "classTags": 1, "versionTags": 1}
+    assert "counts" not in document["versions"][0]
+
+
+@pytest.mark.parametrize("fmt", ["json", "yaml"])
+def test_every_page_of_every_collection_is_exported(httpx_mock, fmt) -> None:
+    """A project larger than one server page is exported whole (#7683)."""
+    from yaml12 import parse_yaml
+
+    first, second = {"X-Has-More": "true", "X-Next-Cursor": "c2"}, {"X-Has-More": "false"}
+    lists = {
+        f"{_HOST}/versions/acme-corp/{_P}": _VERSIONS,
+        f"{_HOST}/properties/acme-corp/{_P}": _PROPERTIES,
+        f"{_HOST}/project-tags/acme-corp/{_P}": [*_CLASS_TAGS, {"id": "t2", "name": "edge"}],
+        f"{_HOST}/version-tags/acme-corp/{_P}": _VERSION_TAGS,
+        f"{_HOST}/classes/acme-corp/version/{_V2}/with-properties-tags": _CLASSES[_V2],
+        f"{_HOST}/paths/acme-corp/{_V2}": [{"id": _PATH, "pathname": "/orders"}, {"id": "p2", "pathname": "/refunds"}],
+        f"{_HOST}/classes/acme-corp/version/{_V1}/with-properties-tags": [],
+        f"{_HOST}/paths/acme-corp/{_V1}": [],
+    }
+    for url, rows in lists.items():
+        if rows:
+            httpx_mock.add_response(url=url, json=rows[:1], headers=first)
+            httpx_mock.add_response(url=f"{url}?cursor=c2", json=rows[1:], headers=second)
+        else:
+            httpx_mock.add_response(url=url, json=[])
+    httpx_mock.add_response(url=f"{_HOST}/projects/acme-corp/by-slug/payments-api", json=_PROJECT)
+    httpx_mock.add_response(url=f"{_HOST}/projects/acme-corp/{_P}", json=_PROJECT)
+    httpx_mock.add_response(url=f"{_HOST}/paths/acme-corp/{_V2}/{_PATH}/full", json=_PATH_FULL)
+    httpx_mock.add_response(url=f"{_HOST}/paths/acme-corp/{_V2}/p2/full", json={"id": "p2", "pathname": "/refunds"})
+
+    result = _export("--format", fmt)
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    document = json.loads(result.stdout) if fmt == "json" else parse_yaml(result.stdout)
+    assert document["counts"] == {"versions": 2, "properties": 2, "classTags": 2, "versionTags": 2}
+    assert [v["version"]["version_id"] for v in document["versions"]] == ["1.0.0", "2.0.0"]
+    assert document["versions"][1]["counts"] == {"classes": 2, "paths": 2}
+    assert [c["name"] for c in document["versions"][1]["classes"]] == ["Order", "Refund"]
+    assert [p["pathname"] for p in document["versions"][1]["paths"]] == ["/orders", "/refunds"]
+    assert "✔ Exported 2 versions, 2 classes, 2 properties, 2 paths, 4 tags" in result.stderr
+
+
 def test_two_runs_are_byte_identical(httpx_mock) -> None:
     _mock_api(httpx_mock)
     first, second = _export(), _export()

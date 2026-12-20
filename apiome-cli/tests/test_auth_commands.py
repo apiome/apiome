@@ -39,7 +39,7 @@ def test_auth_whoami_requires_credentials() -> None:
 
 def test_auth_whoami_human_output(httpx_mock: object, session_env: None) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
         match_headers={"Authorization": "Bearer obj_sess_test_token"},
     )
@@ -52,7 +52,7 @@ def test_auth_whoami_human_output(httpx_mock: object, session_env: None) -> None
 
 def test_auth_whoami_json_output(httpx_mock: object, session_env: None) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
     )
     result = runner.invoke(app, ["--json", "auth", "whoami"])
@@ -62,7 +62,7 @@ def test_auth_whoami_json_output(httpx_mock: object, session_env: None) -> None:
 
 def test_auth_status_human_output(httpx_mock: object, session_env: None) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
     )
     result = runner.invoke(app, ["auth", "status"])
@@ -74,7 +74,7 @@ def test_auth_status_human_output(httpx_mock: object, session_env: None) -> None
 
 def test_auth_status_json_output(httpx_mock: object, session_env: None) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
     )
     result = runner.invoke(app, ["--json", "auth", "status"])
@@ -85,7 +85,7 @@ def test_auth_status_json_output(httpx_mock: object, session_env: None) -> None:
 
 def test_auth_tenants_human_output(httpx_mock: object, session_env: None) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
     )
     result = runner.invoke(app, ["auth", "tenants"])
@@ -97,7 +97,7 @@ def test_auth_tenants_human_output(httpx_mock: object, session_env: None) -> Non
 
 def test_auth_tenants_json_output(httpx_mock: object, session_env: None) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
     )
     result = runner.invoke(app, ["--json", "auth", "tenants"])
@@ -107,7 +107,7 @@ def test_auth_tenants_json_output(httpx_mock: object, session_env: None) -> None
 
 def test_auth_session_token_flag_override(httpx_mock: object) -> None:
     httpx_mock.add_response(
-        url="http://localhost:8000/v1/tenants/me?offset=0&limit=100",
+        url="http://localhost:8000/v1/tenants/me?limit=100",
         json=_tenants_me_page(_TENANTS_PAYLOAD),
         match_headers={"Authorization": "Bearer flag-token"},
     )

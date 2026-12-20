@@ -1,0 +1,26 @@
+---
+slug: cli-reads-every-page
+title: "apiome projects export backs up the whole project"
+description: "The export and the CLI's list commands now read every page the server returns, and the export records its counts."
+authors: [apiome]
+---
+
+**CLI fix.** `apiome projects export` writes every version, class, property, path and tag of a large
+project. Run the export again for any project with more than 200 versions, or with more than 1,000
+properties, tags, or classes or paths in one version: an earlier file may be incomplete. (#7683)
+
+{/* truncate */}
+
+## Fixed
+
+- **Large projects were cut short.** The export stopped at the server's first page, yet reported
+  success. It now reads every page.
+- **The export records its counts.** The document has a `counts` object, and so does each version, so
+  you can check that a file is complete. See
+  [Project export format](/reference/cli-export-format#checking-that-a-file-is-complete).
+- **Tags and classes on a later page were missed.** `apiome tags show`, `update` and `delete` find
+  every tag, `apiome classes list --all` lists every class, `apiome classes create` checks the name
+  against all of them, and `apiome versions delete` sees every tag that points to the version.
+- **Other lists were partial.** `apiome teams list`, `mcp list`, `mcp source list`,
+  `api-sources list`, `registry subjects`, `registry versions`, `export presets list`,
+  `export profiles list` and `export auto list` show every row.

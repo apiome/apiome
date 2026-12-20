@@ -12,7 +12,7 @@ import typer
 from apiome_cli.client import api_paths
 from apiome_cli.client.pagination import DEFAULT_PAGE_LIMIT
 from apiome_cli.client.errors import exit_on_api_error
-from apiome_cli.client.project_version_resolve import list_versions, resolve_project_uuid
+from apiome_cli.client.project_version_resolve import list_version_tags, list_versions, resolve_project_uuid
 from apiome_cli.client.version_scope import tenant_scoped_client
 from apiome_cli.exit_codes import EXIT_TAG_EXISTS, EXIT_TAG_LOCKED, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
@@ -50,8 +50,7 @@ def _project_tags(ctx: typer.Context, project_ref: str) -> list[dict[str, Any]]:
     """Every version tag of ``project_ref``, in name order."""
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
-    payload = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
-    return list(sort_tags(payload if isinstance(payload, list) else []))
+    return list(sort_tags(list_version_tags(client, tenant_slug, project_id)))
 
 
 @app.command("list")
@@ -149,8 +148,7 @@ def create_tag(
         raise typer.Exit(EXIT_USAGE) from exc
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
-    payload = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
-    existing = payload if isinstance(payload, list) else []
+    existing = list_version_tags(client, tenant_slug, project_id)
     for current in existing:
         if str(current.get("name")) == request.name:
             typer.echo(_exists_hint(request.name, current.get("target_version_string")), err=True)
@@ -240,8 +238,7 @@ def update_tag(
     """
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
-    payload = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
-    tags = payload if isinstance(payload, list) else []
+    tags = list_version_tags(client, tenant_slug, project_id)
     try:
         tag = dict(find_tag(tags, tag_ref))
     except TagNotFound as exc:
@@ -316,9 +313,9 @@ def delete_tag(
     """
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
-    payload = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
+    tags = list_version_tags(client, tenant_slug, project_id)
     try:
-        tag = dict(find_tag(payload if isinstance(payload, list) else [], tag_ref))
+        tag = dict(find_tag(tags, tag_ref))
     except TagNotFound as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_USAGE) from exc

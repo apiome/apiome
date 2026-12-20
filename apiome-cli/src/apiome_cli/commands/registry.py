@@ -27,6 +27,7 @@ import typer
 
 from apiome_cli.client import api_paths
 from apiome_cli.client.errors import http_exit_code
+from apiome_cli.client.list_response import fetch_envelope
 from apiome_cli.client.schema_registry import (
     CODE_COMPATIBILITY_RULES_UNAVAILABLE,
     COMPATIBILITY_LEVELS,
@@ -232,7 +233,9 @@ def list_subjects(ctx: typer.Context, output_format: str = _format_option()) -> 
     """List the workspace's live schema subjects (GET …/schema-registry/subjects)."""
     fmt = _format(ctx, output_format)
     client, tenant = tenant_scoped_client(ctx)
-    body = _expect(client.get_raw(f"{api_paths.schema_registry(tenant)}/subjects")).json()
+    body = fetch_envelope(
+        lambda page: _expect(client.get_raw(page)), f"{api_paths.schema_registry(tenant)}/subjects", "subjects"
+    )
     if fmt == "json":
         emit_json(body)
         return
@@ -258,7 +261,7 @@ def list_versions(
     client, tenant = tenant_scoped_client(ctx)
     path = f"{api_paths.schema_subject(tenant, subject)}/versions"
     if version is None:
-        body = _expect(client.get_raw(path)).json()
+        body = fetch_envelope(lambda page: _expect(client.get_raw(page)), path, "versions")
         if fmt == "json":
             emit_json(body)
             return

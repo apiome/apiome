@@ -93,3 +93,28 @@ def list_versions(
     """Return all versions for one project."""
     items, _total = fetch_list(client, api_paths.versions(tenant_slug, project_id))
     return items
+
+
+def list_version_tags(
+    client: RestClient,
+    tenant_slug: str,
+    project_id: UUID,
+) -> list[dict[str, object]]:
+    """Return all version tags of one project."""
+    items, _total = fetch_list(client, api_paths.version_tags(tenant_slug, project_id))
+    return items
+
+
+def list_version_classes(
+    client: RestClient,
+    tenant_slug: str,
+    version_id: str,
+    *,
+    with_properties: bool = True,
+) -> list[dict[str, object]]:
+    """Return all classes of one version, with their properties inline unless told otherwise."""
+    if with_properties:
+        items, _total = fetch_list(client, api_paths.classes_with_properties_tags(tenant_slug, version_id))
+    else:
+        items, _total = fetch_list(client, api_paths.classes(tenant_slug), params={"version_id": version_id})
+    return items

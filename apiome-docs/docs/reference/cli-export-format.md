@@ -46,23 +46,39 @@ newline — so its SHA-256 identifies the project's state.
 | `exporterVersion` | always | `1` |
 | `format` | always | `"apiome.project-export"` |
 | `exportedAt` | `--no-deterministic` | When the export ran (ISO 8601, UTC). |
+| `counts` | always | How many rows each exported collection holds: `versions`, `properties`, `classTags`, `versionTags`. A section left out has no count. |
 | `project` | always | The project, as `GET /v1/projects/{tenant}/{project}` returns it. |
 | `sections` | always | The sections exported, e.g. `["versions","classes","properties","paths","tags"]`. |
 | `versionsFilter` | `--versions` | The labels of the versions exported. |
 | `properties` | `properties` | The project's property library (`GET /v1/properties/{tenant}/{project}`). |
 | `tags` | `tags` | `{ "classTags": […], "versionTags": […] }` — the class-tag library and the version tags. Under `--versions`, only version tags pointing at an exported version. |
-| `versions` | `versions` | One entry per version, **oldest first**: `{ "version": {…}, "classes": […], "paths": […] }`. |
+| `versions` | `versions` | One entry per version, **oldest first**: `{ "version": {…}, "counts": {…}, "classes": […], "paths": […] }`. |
 
 Each `versions[]` entry:
 
 | Key | Present | Value |
 | --- | --- | --- |
 | `version` | always | The version (`GET /v1/versions/{tenant}/{project}`): its record `id`, its label `version_id`, `published`, `visibility`, lineage, `created_at`… |
+| `counts` | `classes` or `paths` | How many `classes` and `paths` this entry holds. |
 | `classes` | `classes` | Every class of the version, each with `properties` (with the library property each one uses) and `tags` inline — `GET …/classes/{tenant}/version/{version}/with-properties-tags`. |
 | `paths` | `paths` | Every path, ordered by `pathname`, each with its `operations` in full — parameters, request body and responses (`GET …/paths/{tenant}/{version}/{path}/full`). |
 
 Ids are the server's UUIDs; references between sections (a class's `version_id`, a version
 tag's `version_id`) use them.
+
+## Checking that a file is complete
+
+The export reads every page of every list, however large the project. To check a file later, compare
+its `counts` with what it holds. For an export with every section:
+
+```bash
+jq -e '(.versions | length) == .counts.versions
+  and all(.versions[]; (.classes | length) == .counts.classes and (.paths | length) == .counts.paths)' \
+  ./backups/payments-api.json
+```
+
+A file without `counts` comes from an older CLI, which exported only the first page of each list: 200
+versions, and 1,000 rows of anything else. Export a project of that size again.
 
 ## Determinism
 

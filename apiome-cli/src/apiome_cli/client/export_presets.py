@@ -16,6 +16,7 @@ import typer
 from apiome_cli.client import api_paths
 from apiome_cli.client.errors import exit_on_api_error
 from apiome_cli.client.http import RestClient
+from apiome_cli.client.list_response import fetch_list
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_USAGE
 
 
@@ -30,8 +31,8 @@ def _json_object(response: Any, what: str) -> dict[str, Any]:
 
 def list_presets(client: RestClient, tenant_slug: str) -> list[dict[str, Any]]:
     """``GET …/presets`` — the workspace's presets, by name."""
-    presets = _json_object(client.get(api_paths.export_presets(tenant_slug)), "Preset list").get("presets")
-    return [p for p in presets if isinstance(p, dict)] if isinstance(presets, list) else []
+    presets, _total = fetch_list(client, api_paths.export_presets(tenant_slug))
+    return presets
 
 
 def get_preset(client: RestClient, tenant_slug: str, preset: str) -> dict[str, Any]:

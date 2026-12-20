@@ -1488,7 +1488,8 @@ apiome projects export payments-api --versions v2.0.0,v2.1.0 --exclude tags
 
 The output is deterministic by default (sorted keys, no timestamp): the same project state gives
 the same bytes, and the SHA-256 printed on stderr identifies it. Counts go to stderr, so stdout
-stays clean for pipes. JSON is written one version at a time; YAML is built in memory.
+stays clean for pipes. JSON is written one version at a time; YAML is built in memory. Every page
+of every list is read, and the document's `counts` record how many rows each collection holds.
 
 ### Fork a version into another project
 

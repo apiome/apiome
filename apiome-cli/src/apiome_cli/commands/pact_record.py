@@ -47,9 +47,11 @@ from typing import Any, Mapping, Optional
 from urllib.parse import quote, urlencode
 
 import click
+import httpx
 import typer
 
 from apiome_cli.client.errors import CliError, format_api_error
+from apiome_cli.client.list_response import fetch_envelope
 from apiome_cli.client.mock_settings import fetch_version_record
 from apiome_cli.client.pact_broker_connection import BrokerConnection, connect
 from apiome_cli.client.pact_broker_requests import detect_version_properties
@@ -152,13 +154,17 @@ def _read_session(
     Raises:
         CliError: when the server refuses the read (no ``pacts:view``, …).
     """
-    response = conn.client.get_raw(_sessions_path(conn, target, consumer))
-    if response.status_code >= 400:
-        raise _refuse(
-            f"could not read the capture sessions: {format_api_error(response)}"
-        )
-    sessions = (response.json() or {}).get("sessions") or []
-    found = find_session(sessions, version)
+
+    def read(path: str) -> httpx.Response:
+        response = conn.client.get_raw(path)
+        if response.status_code >= 400:
+            raise _refuse(
+                f"could not read the capture sessions: {format_api_error(response)}"
+            )
+        return response
+
+    body = fetch_envelope(read, _sessions_path(conn, target, consumer), "sessions") or {}
+    found = find_session(body.get("sessions") or [], version)
     return dict(found) if found is not None else None
 
 

@@ -20,6 +20,7 @@ import typer
 from apiome_cli.client import api_paths
 from apiome_cli.client.connectors import refusal
 from apiome_cli.client.errors import http_exit_code
+from apiome_cli.client.list_response import fetch_envelope
 from apiome_cli.client.teams import (
     CODE_OWNER_TEAM_NOT_FOUND,
     OWNER_KINDS,
@@ -135,7 +136,7 @@ def list_teams(
     """List the workspace's teams with their member counts and owner links (GET …/teams)."""
     fmt = _format(ctx, output_format)
     client, tenant = tenant_scoped_client(ctx)
-    body = _expect(client.get_raw(api_paths.teams(tenant))).json()
+    body = fetch_envelope(lambda path: _expect(client.get_raw(path)), api_paths.teams(tenant), "teams")
     if fmt == "json":
         emit_json(body)
         return

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from apiome_cli.client.http import RestClient
 from apiome_cli.client.list_response import (
+    fetch_envelope,
     fetch_list,
     next_cursor_of,
-    paginate_offset_list,
 )
 from apiome_cli.config import CliSettings
 
@@ -112,34 +112,51 @@ def test_fetch_list_stops_when_a_cursor_leads_to_an_empty_page(httpx_mock: objec
     assert fetch_list(_client(), "/v1/projects/acme") == ([A], 1)
 
 
-# --- paginate_offset_list ---------------------------------------------------------------------
+def test_fetch_list_reads_the_rows_of_every_known_envelope(httpx_mock: object) -> None:
+    for key in ("items", "jobs", "repositories", "teams", "presets", "profiles", "subscriptions"):
+        httpx_mock.add_response(url=f"{BASE}/{key}", json={key: [A]})  # type: ignore[attr-defined]
+        assert fetch_list(_client(), f"/{key}") == ([A], 1)
 
 
-def test_paginate_offset_list_switches_to_the_cursor_after_the_first_page(httpx_mock: object) -> None:
-    httpx_mock.add_response(
-        url=f"{BASE}/v1/tenants/me?offset=0&limit=2",
-        json={"items": [A, B], "has_more": True, "next_cursor": "n1"},
+# --- fetch_envelope ----------------------------------------------------------------------------
+
+
+def test_fetch_envelope_merges_the_pages_and_keeps_the_other_fields(httpx_mock: object) -> None:
+    httpx_mock.add_response(  # type: ignore[attr-defined]
+        url=f"{BASE}/teams?x=1",
+        json={"teams": [A, B], "count": 2, "kinds": ["k"], "has_more": True, "next_cursor": "c 1"},
     )
-    httpx_mock.add_response(
-        url=f"{BASE}/v1/tenants/me?cursor=n1&limit=2",
-        json={"items": [C], "has_more": False, "next_cursor": None},
+    httpx_mock.add_response(  # type: ignore[attr-defined]
+        url=f"{BASE}/teams?x=1&cursor=c+1",
+        json={"teams": [C], "count": 1, "kinds": [], "has_more": False, "next_cursor": None},
     )
-    assert paginate_offset_list(_client(), "/v1/tenants/me", limit=2, fetch_all=True) == ([A, B, C], 3)
+    assert fetch_envelope(_client().get, "/teams?x=1", "teams") == {
+        "teams": [A, B, C],
+        "count": 3,
+        "kinds": ["k"],
+        "has_more": False,
+        "next_cursor": None,
+    }
 
 
-def test_paginate_offset_list_falls_back_to_offset_without_a_cursor(httpx_mock: object) -> None:
-    httpx_mock.add_response(url=f"{BASE}/t?offset=0&limit=2", json={"items": [A, B], "total": 3})
-    httpx_mock.add_response(url=f"{BASE}/t?offset=2&limit=2", json={"items": [C], "total": 3})
-    assert paginate_offset_list(_client(), "/t", limit=2, fetch_all=True) == ([A, B, C], 3)
+def test_fetch_envelope_leaves_other_bodies_and_absent_fields_alone(httpx_mock: object) -> None:
+    for path, body in (("/one", {"teams": [A]}), ("/two", {"detail": "x"}), ("/three", [A])):
+        httpx_mock.add_response(url=f"{BASE}{path}", json=body)  # type: ignore[attr-defined]
+        assert fetch_envelope(_client().get, path, "teams") == body
 
 
-def test_paginate_offset_list_without_a_total_ends_on_a_short_page(httpx_mock: object) -> None:
-    httpx_mock.add_response(url=f"{BASE}/t?offset=0&limit=2", json={"items": [A]})
-    assert paginate_offset_list(_client(), "/t", limit=2, fetch_all=True) == ([A], 1)
+def test_fetch_envelope_stops_when_a_cursor_leads_to_an_empty_page(httpx_mock: object) -> None:
+    more = {"has_more": True, "next_cursor": "c1"}
+    httpx_mock.add_response(url=f"{BASE}/teams", json={"teams": [A], **more})  # type: ignore[attr-defined]
+    httpx_mock.add_response(url=f"{BASE}/teams?cursor=c1", json={"teams": [], **more})  # type: ignore[attr-defined]
+    # The server still claims more, and the body says so.
+    assert fetch_envelope(_client().get, "/teams", "teams") == {"teams": [A], **more}
 
 
-def test_paginate_offset_list_first_page_only_by_default(httpx_mock: object) -> None:
-    httpx_mock.add_response(
-        url=f"{BASE}/t?offset=0&limit=2", json={"items": [A, B], "has_more": True, "next_cursor": "n1"}
+def test_a_list_that_never_ends_stops_at_the_page_cap(httpx_mock: object, monkeypatch: object) -> None:
+    monkeypatch.setattr("apiome_cli.client.list_response.MAX_FOLLOWED_PAGES", 3)  # type: ignore[attr-defined]
+    httpx_mock.add_response(  # type: ignore[attr-defined]
+        json=[A], headers={"X-Has-More": "true", "X-Next-Cursor": "c"}, is_reusable=True
     )
-    assert paginate_offset_list(_client(), "/t", limit=2) == ([A, B], 2)
+    assert fetch_list(_client(), "/v1/projects/acme") == ([A, A, A], 3)
+    assert len(httpx_mock.get_requests()) == 3  # type: ignore[attr-defined]

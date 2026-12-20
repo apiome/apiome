@@ -28,7 +28,12 @@ from apiome_cli.client.errors import exit_on_api_error
 from apiome_cli.client.list_response import fetch_list
 from apiome_cli.client.pagination import DEFAULT_PAGE_LIMIT
 from apiome_cli.client.primitive_cache import load_primitives
-from apiome_cli.client.project_version_resolve import list_versions, resolve_project_uuid
+from apiome_cli.client.project_version_resolve import (
+    list_version_classes,
+    list_version_tags,
+    list_versions,
+    resolve_project_uuid,
+)
 from apiome_cli.client.version_scope import tenant_scoped_client
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_USAGE, EXIT_VERSION_LOCKED
 from apiome_cli.help_util import group_callback_without_subcommand
@@ -55,11 +60,9 @@ def classes_group(ctx: typer.Context) -> None:
 
 def _version(client: Any, tenant_slug: str, project_id: Any, ref: str) -> dict[str, Any]:
     """The version ``ref`` names (label with or without ``v``, UUID, or version tag); exit 2 if none."""
-    tags = client.get(api_paths.version_tags(tenant_slug, project_id)).json()
+    tags = list_version_tags(client, tenant_slug, project_id)
     try:
-        return find_source_version(
-            list_versions(client, tenant_slug, project_id), tags if isinstance(tags, list) else [], ref
-        ).version
+        return find_source_version(list_versions(client, tenant_slug, project_id), tags, ref).version
     except ForkError as exc:
         typer.echo(f"No version or version tag {ref!r} in this project.", err=True)
         raise typer.Exit(EXIT_USAGE) from exc
@@ -87,11 +90,7 @@ def list_classes(
     client, tenant_slug = tenant_scoped_client(ctx)
     project_id = resolve_project_uuid(client, tenant_slug, project_ref)
     version = _version(client, tenant_slug, project_id, version_ref)
-    if with_properties:
-        payload = client.get(api_paths.classes_with_properties_tags(tenant_slug, version["id"])).json()
-    else:
-        payload = client.get(f"{api_paths.classes(tenant_slug)}?version_id={version['id']}").json()
-    classes = payload if isinstance(payload, list) else []
+    classes = list_version_classes(client, tenant_slug, str(version["id"]), with_properties=with_properties)
     matched = filter_classes(classes, tag=tag, search=search)
     shown = matched if all_rows else matched[:limit]
     if json_mode_from_context(ctx):
@@ -203,8 +202,7 @@ def _attach(client: Any, tenant_slug: str, project_id: Any, class_id: str, draft
             raise RuntimeError(f"adding property {ref.name!r} failed (HTTP {response.status_code})")
     if not draft.tags:
         return []
-    project_tags = client.get(api_paths.project_tags(tenant_slug, project_id)).json()
-    project_tags = project_tags if isinstance(project_tags, list) else []
+    project_tags, _total = fetch_list(client, api_paths.project_tags(tenant_slug, project_id))
     created = []
     for tag in tags_to_create(draft, project_tags):
         response = client.post_raw(api_paths.project_tags(tenant_slug, project_id), json={"name": tag})
@@ -271,8 +269,8 @@ def create_class(
     except VersionLocked as exc:
         typer.echo(f"{exc} Nothing was created.", err=True)
         raise typer.Exit(EXIT_VERSION_LOCKED) from exc
-    classes_now = client.get(f"{api_paths.classes(tenant_slug)}?version_id={version['id']}").json()
-    existing = [str(c.get("name")) for c in classes_now] if isinstance(classes_now, list) else []
+    classes_now = list_version_classes(client, tenant_slug, str(version["id"]), with_properties=False)
+    existing = [str(c.get("name")) for c in classes_now]
     library_items, _total = fetch_list(client, api_paths.properties(tenant_slug, project_id))
     prompted = interactive_enabled() and draft.name is None
     if prompted:
