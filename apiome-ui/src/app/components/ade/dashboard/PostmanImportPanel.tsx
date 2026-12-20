@@ -3,9 +3,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { Upload, FileCode, CheckCircle2, AlertTriangle, Loader2, FileJson, ExternalLink } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
-import { convertPostmanJsonToOpenAPIString } from '../../../utils/postman-to-openapi';
 import { convertPostmanWithAdapter } from '../../../utils/postman-import-adapter';
-import { FEATURE_LEGACY_POSTMAN_IMPORT } from '../../../../../lib/feature-flags';
 import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
 import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
@@ -109,13 +107,11 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
 
     try {
       // MFI-32.7: the REST Postman import adapter converts the collection (schemas inferred,
-      // credentials scrubbed, warnings); the in-browser converter is the retired fallback.
-      const result = FEATURE_LEGACY_POSTMAN_IMPORT
-        ? convertPostmanJsonToOpenAPIString(jsonContent, { baseUrl: baseUrl.trim() || undefined })
-        : await convertPostmanWithAdapter(jsonContent, {
-            baseUrl: baseUrl.trim() || undefined,
-            filename: sourceName,
-          });
+      // credentials scrubbed, warnings). There is no in-browser converter.
+      const result = await convertPostmanWithAdapter(jsonContent, {
+        baseUrl: baseUrl.trim() || undefined,
+        filename: sourceName,
+      });
       if (!isCurrent()) return;
 
       if (!result.success) {

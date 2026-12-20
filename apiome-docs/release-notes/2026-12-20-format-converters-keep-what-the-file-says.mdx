@@ -1,0 +1,64 @@
+---
+slug: format-converters-keep-what-the-file-says
+title: "Importing Swagger 2, Protobuf, GraphQL, Avro, Thrift, RAML and JSON Schema keeps what the file says"
+description: "The Import wizard's converters no longer lose fields, invent servers or write references that lead nowhere, decide a file's format once, and list every conversion warning."
+authors: [apiome]
+---
+
+**Import fix.** The **Import specification** wizard converts Swagger 2.0, Protocol Buffers, GraphQL,
+Avro, Thrift, RAML and JSON Schema to OpenAPI 3.1 before it imports them. Those conversions lost or
+invented content on ordinary files. They now keep it, and say what they leave out.
+
+{/* truncate */}
+
+## Fixed
+
+- **Swagger 2.0.** A response written as `$ref: '#/responses/NotFound'` imported as *No
+  description*; top-level `responses` and `parameters` are now copied to `components` and the
+  reference is kept. A file upload (`formData` with `type: file`) is a `multipart/form-data` body,
+  not a urlencoded one. `exclusiveMinimum: true` becomes the number OpenAPI 3.1 expects. A
+  `basePath` without a `host` no longer becomes `https://localhost/…`. A malformed path or
+  parameter is skipped with a warning and no longer fails the whole import.
+- **Protocol Buffers.** The fields of a nested message were also added to the message around it;
+  a field with options (`[deprecated = true]`, `[json_name = "…"]`) was dropped; two nested messages
+  with the same name replaced each other; `option allow_alias` and `reserved` became enum values.
+  All fixed. `google.protobuf.Timestamp` and the other well-known types import as the type they
+  stand for. Field numbers (`x-proto-field-numbers`) and the `package` (`x-proto-package`) are kept.
+- **GraphQL.** A `directive`, `schema` or `extend` definition with a description swallowed every
+  definition up to the next described type, a `}` inside a description ended a type early, and
+  words in descriptions created classes. `extend type` replaced the type, multi-line arguments
+  became properties, and `limit: Int = 10` produced a broken reference. The schema is now read with
+  the GraphQL reference parser, which fixes all of these and reads a 1.5 MB schema in well under a
+  second. A type of yours named `Date`, `URL`, `Currency` or `JSON` is referenced as your type.
+- **Avro.** A nested record now inherits the namespace of the record around it, so two `Address`
+  records in different namespaces are two classes. A field's `doc`, `default` and `aliases` are kept.
+- **Thrift.** Reading a struct stopped at the first field with an annotation or a default that
+  contained a comma, and every later field was lost. Nested maps were split at the wrong comma.
+- **RAML.** `integer[]` imported as a list of strings; `Cat | Dog` and `string?` imported as
+  `string`; `required: false` was ignored. A JSON Schema with a `title` and a `version` is no longer
+  taken for RAML.
+- **JSON Schema.** `{"$ref": "#"}` now points at the root schema's class. A root schema with the same
+  name as a definition no longer replaces it. A title such as `注文` names its class. Definitions
+  nested inside another schema are imported.
+- **OpenAPI 3.0.** `nullable: true` beside an `enum` now adds `null` to the enum, so null is accepted.
+- **One format per file.** A `.proto` or `.thrift` file with a top-level `enum` was analysed as
+  Protobuf or Thrift and then imported as GraphQL, so only its enums arrived. Analysis, import and
+  URL import now ask one detector.
+- **Every warning is shown.** The import reported *with N conversion notes* and the **Analyze** step
+  listed five warnings. Each note is now listed, and **“Show all N warnings”** opens the rest. Each
+  thing a conversion leaves out is named: GraphQL root types and directive definitions, Protobuf
+  services, RAML resources.
+
+## What changes for you
+
+- Nothing to do for new imports. A project imported from one of these formats before this fix keeps
+  what was imported then: import the file again to get what was missing.
+- **Avro class names.** A record nested in a record that has a namespace is now named with that
+  namespace: `Address` inside `com.acme.crm.Customer` is `com_acme_crm_Address`, where it was
+  `Address`. Importing a new version of such a project shows the old class as removed and the new
+  one as added.
+- **GraphQL syntax errors.** A schema the reference parser rejects is no longer imported in part.
+  The **Analyze** step shows the error with its line and column.
+
+See [what a converted format leaves out](/bring-in/import-wizard#what-a-converted-format-leaves-out) in the Import wizard
+guide.

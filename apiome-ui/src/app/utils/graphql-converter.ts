@@ -1,3 +1,13 @@
+import { Kind, parse, print } from 'graphql';
+import type {
+  ConstDirectiveNode,
+  ConstValueNode,
+  DefinitionNode,
+  EnumValueDefinitionNode,
+  FieldDefinitionNode,
+  InputValueDefinitionNode,
+  TypeNode,
+} from 'graphql';
 import { looksLikeStructuredDocument } from './document-markers';
 /**
  * GraphQL Schema to OpenAPI 3.1.x Converter
@@ -6,7 +16,9 @@ import { looksLikeStructuredDocument } from './document-markers';
  * for compatibility with the Apiome import system.
  *
  * Supports:
- * - Type definitions (type, input, interface, enum, union, scalar)
+ * - Type definitions (type, input, interface, enum, union, scalar) and their `extend` forms,
+ *   read with the reference parser (`graphql`'s `parse`)
+ * - Input field defaults (`limit: Int = 10` → `default: 10`)
  * - Field arguments
  * - Nullability (nullable vs non-null)
  * - Lists/Arrays
@@ -49,6 +61,9 @@ interface GraphQLField {
   type: GraphQLTypeRef;
   arguments?: GraphQLArgument[];
   directives?: GraphQLDirective[];
+  /** Whether an input field declares a default (`limit: Int = 10`); the default may be `null`. */
+  hasDefault?: boolean;
+  defaultValue?: unknown;
 }
 
 /**
@@ -143,8 +158,29 @@ export function convertGraphQLToOpenAPI(
       };
     }
 
+    // A document of comments only has nothing to parse.
+    if (!trimmedContent.replace(/^[ \t]*#.*$/gm, '').trim()) {
+      return {
+        success: false,
+        document: null,
+        error: 'No type definitions found in GraphQL schema',
+        warnings
+      };
+    }
+
     // Parse the GraphQL SDL
-    const types = parseGraphQLSDL(trimmedContent, warnings);
+    let parsed: ParsedGraphQLSDL;
+    try {
+      parsed = parseGraphQLSDL(trimmedContent, warnings);
+    } catch (error) {
+      return {
+        success: false,
+        document: null,
+        error: `GraphQL schema could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
+        warnings
+      };
+    }
+    const { types, rootTypes } = parsed;
 
     if (types.length === 0) {
       return {
@@ -156,7 +192,7 @@ export function convertGraphQLToOpenAPI(
     }
 
     // Create OpenAPI 3.1.0 base structure
-    const title = extractTitle(types, filename);
+    const title = extractTitle(types, rootTypes, filename);
     const openApiDoc: any = {
       openapi: '3.1.0',
       info: {
@@ -181,9 +217,11 @@ export function convertGraphQLToOpenAPI(
     }
 
     // Second pass: convert types to OpenAPI schemas
+    const droppedRoots: string[] = [];
     for (const typeDef of types) {
-      // Skip built-in types
-      if (isBuiltInType(typeDef.name)) {
+      // The root operation types hold operations, not data: they are not imported as classes.
+      if (rootTypes.has(typeDef.name)) {
+        droppedRoots.push(`${typeDef.name} (${typeDef.fields?.length ?? 0} field(s))`);
         continue;
       }
 
@@ -191,6 +229,11 @@ export function convertGraphQLToOpenAPI(
       if (schema) {
         openApiDoc.components.schemas[typeDef.name] = schema;
       }
+    }
+    if (droppedRoots.length > 0) {
+      warnings.push(
+        `Dropped ${droppedRoots.length} root operation type(s): ${droppedRoots.join(', ')}. Queries, mutations and subscriptions are not imported; only the types they use become classes.`
+      );
     }
 
     if (Object.keys(openApiDoc.components.schemas).length === 0) {
@@ -218,7 +261,7 @@ export function convertGraphQLToOpenAPI(
 }
 
 /**
- * Check if a type is a built-in GraphQL type
+ * Check if a type of an introspection result is a root operation type or an introspection type.
  */
 function isBuiltInType(name: string): boolean {
   return ['Query', 'Mutation', 'Subscription', '__Schema', '__Type', '__TypeKind',
@@ -228,10 +271,10 @@ function isBuiltInType(name: string): boolean {
 /**
  * Extract a title from the types or filename
  */
-function extractTitle(types: GraphQLTypeDef[], filename?: string): string {
-  // Look for a type with a @title directive or description
+function extractTitle(types: GraphQLTypeDef[], rootTypes: Set<string>, filename?: string): string {
+  // The description of the query root type, when it has one
   for (const type of types) {
-    if (type.kind === 'type' && type.name === 'Query' && type.description) {
+    if (type.kind === 'type' && rootTypes.has(type.name) && type.description) {
       return type.description.split('\n')[0].trim();
     }
   }
@@ -247,291 +290,253 @@ function extractTitle(types: GraphQLTypeDef[], filename?: string): string {
   return 'GraphQL Schema';
 }
 
+/** What {@link parseGraphQLSDL} reads from a schema document. */
+interface ParsedGraphQLSDL {
+  /** Every type the document defines, extensions merged in, in declaration order. */
+  types: GraphQLTypeDef[];
+  /** The names of the root operation types (`Query`, `Mutation`, `Subscription`, or as `schema { … }` names them). */
+  rootTypes: Set<string>;
+}
+
+/** The default root operation type names, used when the document has no `schema { … }` definition. */
+const DEFAULT_ROOT_TYPES = ['Query', 'Mutation', 'Subscription'];
+
 /**
- * Parse GraphQL SDL into type definitions
+ * Parse GraphQL SDL into type definitions, with the reference parser (`graphql`'s `parse`).
+ *
+ * - Every `type`, `input`, `interface`, `enum`, `union` and `scalar` definition is returned.
+ * - `extend …` adds its fields, values, members, interfaces and directives to the type it extends;
+ *   extending a type the document does not define (as in a federation subgraph) defines it.
+ * - `directive @x on …` definitions, `schema { … }` and operations or fragments are not types:
+ *   they are named in a warning. `schema { … }` only tells which types are the roots.
+ *
+ * @param content - The SDL text.
+ * @param warnings - Collects one warning per kind of construct that is not imported.
+ * @returns The types and the root operation type names.
+ * @throws GraphQLError when the text is not valid GraphQL SDL (the message names line and column).
  */
-function parseGraphQLSDL(content: string, warnings: string[]): GraphQLTypeDef[] {
-  const types: GraphQLTypeDef[] = [];
+function parseGraphQLSDL(content: string, warnings: string[]): ParsedGraphQLSDL {
+  const document = parse(content, { noLocation: true });
+  const byName = new Map<string, GraphQLTypeDef>();
+  const rootTypes = new Set<string>();
+  const directiveDefinitions: string[] = [];
+  let executableCount = 0;
+  let hasSchemaDefinition = false;
 
-  // Remove comments but preserve descriptions (triple quotes and # preceding type)
-  let processedContent = content;
-
-  // Extract type definitions using regex
-  // This is a simplified parser - for production, use graphql-js
-
-  // Match type definitions
-  // The applied directives between the name (or `implements` list) and the body are captured (#2775).
-  const typePattern = /(?:"""([\s\S]*?)"""\s*)?(?:"([^"]*?)"\s*)?(type|input|interface|enum|union|scalar)\s+(\w+)(?:\s+implements\s+([\w\s,&]+))?((?:\s*@\w+(?:\([^)]*\))?)*)\s*(?:\{([\s\S]*?)\})?/g;
-
-  let match;
-  while ((match = typePattern.exec(processedContent)) !== null) {
-    const [, tripleQuoteDesc, singleQuoteDesc, kind, name, implementsClause, directiveClause, body] = match;
-    const description = tripleQuoteDesc?.trim() || singleQuoteDesc?.trim();
-
-    const typeDef: GraphQLTypeDef = {
-      kind: kind as GraphQLTypeDef['kind'],
-      name,
-      description
-    };
-
-    const typeDirectives = parseDirectives(directiveClause ?? '');
-    if (typeDirectives.length > 0) {
-      typeDef.directives = typeDirectives;
+  /** The type a definition or extension adds to, created on first sight. */
+  const typeFor = (kind: GraphQLTypeDef['kind'], name: string): GraphQLTypeDef => {
+    let typeDef = byName.get(name);
+    if (!typeDef) {
+      typeDef = { kind, name };
+      byName.set(name, typeDef);
     }
+    return typeDef;
+  };
 
-    // Parse implements
-    if (implementsClause) {
-      typeDef.interfaces = implementsClause.split(/[,&]/).map(s => s.trim()).filter(Boolean);
-    }
+  /** Add a node's directives and (for a definition) its description to the type. */
+  const addCommon = (typeDef: GraphQLTypeDef, node: DefinitionNode): void => {
+    const described = node as { description?: { value: string } };
+    const description = described.description?.value.trim();
+    if (description) typeDef.description = description;
+    const directives = convertDirectiveNodes((node as { directives?: readonly ConstDirectiveNode[] }).directives);
+    if (directives.length > 0) typeDef.directives = [...(typeDef.directives ?? []), ...directives];
+  };
 
-    // Parse body based on kind
-    if (body) {
-      if (kind === 'enum') {
-        typeDef.enumValues = parseEnumValues(body);
-      } else if (kind === 'union') {
-        typeDef.possibleTypes = body.split('|').map(s => s.trim()).filter(Boolean);
-      } else if (kind !== 'scalar') {
-        typeDef.fields = parseFields(body, warnings);
+  for (const node of document.definitions) {
+    switch (node.kind) {
+      case Kind.OBJECT_TYPE_DEFINITION:
+      case Kind.OBJECT_TYPE_EXTENSION:
+      case Kind.INTERFACE_TYPE_DEFINITION:
+      case Kind.INTERFACE_TYPE_EXTENSION: {
+        const isObject = node.kind === Kind.OBJECT_TYPE_DEFINITION || node.kind === Kind.OBJECT_TYPE_EXTENSION;
+        const typeDef = typeFor(isObject ? 'type' : 'interface', node.name.value);
+        addCommon(typeDef, node);
+        const interfaces = (node.interfaces ?? []).map((named) => named.name.value);
+        if (interfaces.length > 0) {
+          typeDef.interfaces = Array.from(new Set([...(typeDef.interfaces ?? []), ...interfaces]));
+        }
+        const fields = (node.fields ?? []).map(convertFieldNode);
+        if (fields.length > 0) typeDef.fields = [...(typeDef.fields ?? []), ...fields];
+        break;
       }
-    }
-
-    // Handle union without braces
-    if (kind === 'union' && !body) {
-      // Look for = Type1 | Type2 pattern after the definition
-      // Applied directives may sit between the name and `=` (`union Result @key(fields: "id") = A | B`, #2775).
-      const unionPattern = new RegExp(`union\\s+${name}(?:\\s*@\\w+(?:\\([^)]*\\))?)*\\s*=\\s*([\\w\\s|]+?)(?:type|input|interface|enum|union|scalar|$)`);
-      const unionMatch = processedContent.match(unionPattern);
-      if (unionMatch) {
-        typeDef.possibleTypes = unionMatch[1].split('|').map(s => s.trim()).filter(Boolean);
+      case Kind.INPUT_OBJECT_TYPE_DEFINITION:
+      case Kind.INPUT_OBJECT_TYPE_EXTENSION: {
+        const typeDef = typeFor('input', node.name.value);
+        addCommon(typeDef, node);
+        const fields = (node.fields ?? []).map(convertInputFieldNode);
+        if (fields.length > 0) typeDef.fields = [...(typeDef.fields ?? []), ...fields];
+        break;
       }
+      case Kind.ENUM_TYPE_DEFINITION:
+      case Kind.ENUM_TYPE_EXTENSION: {
+        const typeDef = typeFor('enum', node.name.value);
+        addCommon(typeDef, node);
+        const values = (node.values ?? []).map(convertEnumValueNode);
+        if (values.length > 0) typeDef.enumValues = [...(typeDef.enumValues ?? []), ...values];
+        break;
+      }
+      case Kind.UNION_TYPE_DEFINITION:
+      case Kind.UNION_TYPE_EXTENSION: {
+        const typeDef = typeFor('union', node.name.value);
+        addCommon(typeDef, node);
+        const members = (node.types ?? []).map((named) => named.name.value);
+        if (members.length > 0) {
+          typeDef.possibleTypes = Array.from(new Set([...(typeDef.possibleTypes ?? []), ...members]));
+        }
+        break;
+      }
+      case Kind.SCALAR_TYPE_DEFINITION:
+      case Kind.SCALAR_TYPE_EXTENSION:
+        addCommon(typeFor('scalar', node.name.value), node);
+        break;
+      case Kind.SCHEMA_DEFINITION:
+      case Kind.SCHEMA_EXTENSION:
+        hasSchemaDefinition = hasSchemaDefinition || node.kind === Kind.SCHEMA_DEFINITION;
+        for (const operation of node.operationTypes ?? []) rootTypes.add(operation.type.name.value);
+        break;
+      case Kind.DIRECTIVE_DEFINITION:
+        directiveDefinitions.push(`@${node.name.value}`);
+        break;
+      default:
+        // Operations and fragments: a schema document should have none.
+        executableCount++;
     }
-
-    types.push(typeDef);
   }
 
-  // Parse standalone unions (union Name = Type1 | Type2)
-  // This pattern handles unions that aren't caught by the main pattern
-  const standaloneUnionPattern = /(?:"""([\s\S]*?)"""\s*)?union\s+(\w+)(?:\s*@\w+(?:\([^)]*\))?)*\s*=\s*([^"\n]+?)(?=\s*\n|$)/gm;
-  while ((match = standaloneUnionPattern.exec(processedContent)) !== null) {
-    const [, description, name, types_str] = match;
-    // Check if we already have this union with possibleTypes
-    const existingUnion = types.find(t => t.name === name && t.kind === 'union');
-    if (existingUnion && (!existingUnion.possibleTypes || existingUnion.possibleTypes.length === 0)) {
-      // Update the existing union with the possible types
-      existingUnion.possibleTypes = types_str.split('|').map(s => s.trim()).filter(Boolean);
-      if (description) {
-        existingUnion.description = description.trim();
-      }
-    } else if (!existingUnion) {
-      types.push({
-        kind: 'union',
-        name,
-        description: description?.trim(),
-        possibleTypes: types_str.split('|').map(s => s.trim()).filter(Boolean)
-      });
-    }
+  // Without `schema { … }` the roots are the types with the default names.
+  if (!hasSchemaDefinition) {
+    for (const name of DEFAULT_ROOT_TYPES) rootTypes.add(name);
   }
 
-  return types;
+  if (directiveDefinitions.length > 0) {
+    warnings.push(
+      `Dropped ${directiveDefinitions.length} directive definition(s): ${directiveDefinitions.join(', ')}. Applied directives are kept as x-graphql-directive.`
+    );
+  }
+  if (executableCount > 0) {
+    warnings.push(`Dropped ${executableCount} operation or fragment definition(s): only type definitions are imported.`);
+  }
+
+  return { types: Array.from(byName.values()), rootTypes };
 }
 
 /**
- * Parse enum values from body
+ * Convert a type node (`[String!]!`) to a {@link GraphQLTypeRef}.
+ *
+ * @param node - The AST type node.
+ * @returns The structured reference; a named type's kind is settled during conversion.
  */
-function parseEnumValues(body: string): Array<{ name: string; description?: string; directives?: GraphQLDirective[] }> {
-  const values: Array<{ name: string; description?: string; directives?: GraphQLDirective[] }> = [];
-  const lines = body.split('\n');
-
-  let currentDescription: string | undefined;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    // Skip empty lines
-    if (!trimmed) continue;
-
-    // Check for description (triple quote or single line)
-    const tripleQuoteMatch = trimmed.match(/^"""(.*?)"""$/);
-    const singleQuoteMatch = trimmed.match(/^"(.*?)"$/);
-    const hashCommentMatch = trimmed.match(/^#\s*(.*)$/);
-
-    if (tripleQuoteMatch) {
-      currentDescription = tripleQuoteMatch[1].trim();
-      continue;
-    }
-    if (singleQuoteMatch) {
-      currentDescription = singleQuoteMatch[1].trim();
-      continue;
-    }
-    if (hashCommentMatch) {
-      currentDescription = hashCommentMatch[1].trim();
-      continue;
-    }
-
-    // Parse enum value
-    const valueMatch = trimmed.match(/^(\w+)(.*)$/);
-    if (valueMatch) {
-      const directives = parseDirectives(valueMatch[2]);
-      values.push({
-        name: valueMatch[1],
-        description: currentDescription,
-        ...(directives.length > 0 ? { directives } : {})
-      });
-      currentDescription = undefined;
-    }
-  }
-
-  return values;
+function convertTypeNode(node: TypeNode): GraphQLTypeRef {
+  if (node.kind === Kind.NON_NULL_TYPE) return { kind: 'NON_NULL', ofType: convertTypeNode(node.type) };
+  if (node.kind === Kind.LIST_TYPE) return { kind: 'LIST', ofType: convertTypeNode(node.type) };
+  return { kind: 'SCALAR', name: node.name.value };
 }
 
 /**
- * Parse fields from body
+ * Convert a constant value (a default, a directive argument) to a plain value.
+ *
+ * @param node - The AST value node.
+ * @returns Strings, numbers, booleans and `null` as themselves; an enum value as its name; a list
+ * or an input object as its SDL text (`[1, 2]`, `{a: 1}`).
  */
-function parseFields(body: string, warnings: string[]): GraphQLField[] {
-  const fields: GraphQLField[] = [];
-
-  // Split by lines and process
-  const lines = body.split('\n');
-  let currentDescription: string | undefined;
-  let multilineDescription: string[] = [];
-  let inMultilineDescription = false;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    // Skip empty lines
-    if (!trimmed) continue;
-
-    // Handle multiline descriptions
-    if (trimmed.startsWith('"""')) {
-      if (inMultilineDescription) {
-        // End of multiline description
-        inMultilineDescription = false;
-        currentDescription = multilineDescription.join('\n').trim();
-        multilineDescription = [];
-      } else if (trimmed.endsWith('"""') && trimmed.length > 6) {
-        // Single line triple quote description
-        currentDescription = trimmed.slice(3, -3).trim();
-      } else {
-        // Start of multiline description
-        inMultilineDescription = true;
-        const content = trimmed.slice(3);
-        if (content) multilineDescription.push(content);
-      }
-      continue;
-    }
-
-    if (inMultilineDescription) {
-      if (trimmed.endsWith('"""')) {
-        multilineDescription.push(trimmed.slice(0, -3));
-        inMultilineDescription = false;
-        currentDescription = multilineDescription.join('\n').trim();
-        multilineDescription = [];
-      } else {
-        multilineDescription.push(trimmed);
-      }
-      continue;
-    }
-
-    // Check for single line description
-    const singleQuoteMatch = trimmed.match(/^"(.*?)"$/);
-    if (singleQuoteMatch) {
-      currentDescription = singleQuoteMatch[1].trim();
-      continue;
-    }
-
-    // Skip comments
-    if (trimmed.startsWith('#')) {
-      currentDescription = trimmed.slice(1).trim();
-      continue;
-    }
-
-    // Parse field
-    const fieldMatch = trimmed.match(/^(\w+)(?:\s*\(([\s\S]*?)\))?\s*:\s*([^@]+?)\s*(@.*)?$/);
-    if (fieldMatch) {
-      const [, fieldName, args, typeStr, directiveClause] = fieldMatch;
-
-      const field: GraphQLField = {
-        name: fieldName,
-        description: currentDescription,
-        type: parseTypeRef(typeStr.trim())
-      };
-
-      const fieldDirectives = parseDirectives(directiveClause ?? '');
-      if (fieldDirectives.length > 0) {
-        field.directives = fieldDirectives;
-      }
-
-      // Parse arguments if present
-      if (args) {
-        field.arguments = parseArguments(args, warnings);
-      }
-
-      fields.push(field);
-      currentDescription = undefined;
-    }
+function convertValueNode(node: ConstValueNode): unknown {
+  switch (node.kind) {
+    case Kind.NULL:
+      return null;
+    case Kind.BOOLEAN:
+      return node.value;
+    case Kind.INT:
+      return parseInt(node.value, 10);
+    case Kind.FLOAT:
+      return parseFloat(node.value);
+    case Kind.STRING:
+    case Kind.ENUM:
+      return node.value;
+    default:
+      return print(node);
   }
-
-  return fields;
 }
 
 /**
- * Parse field arguments
+ * Convert applied directives (`@key(fields: "id") @deprecated`) to {@link GraphQLDirective}s.
+ *
+ * @param nodes - The AST directive nodes of a type, field, argument or enum value.
+ * @returns The directives in order, each with its arguments when it has any.
  */
-function parseArguments(argsStr: string, warnings: string[]): GraphQLArgument[] {
-  const args: GraphQLArgument[] = [];
-
-  // Split by comma, but be careful of nested types
-  const argDefs = splitArguments(argsStr);
-
-  for (const argDef of argDefs) {
-    const trimmed = argDef.trim();
-    if (!trimmed) continue;
-
-    // Match: name: Type = defaultValue
-    const argMatch = trimmed.match(/^(?:"([^"]*?)"\s*)?(\w+)\s*:\s*([^=]+?)(?:\s*=\s*(.+))?$/);
-    if (argMatch) {
-      const [, description, name, typeStr, defaultValue] = argMatch;
-      args.push({
-        name,
-        description: description?.trim(),
-        type: parseTypeRef(typeStr.trim()),
-        defaultValue: defaultValue ? parseDefaultValue(defaultValue.trim()) : undefined
-      });
-    }
-  }
-
-  return args;
+function convertDirectiveNodes(nodes: readonly ConstDirectiveNode[] | undefined): GraphQLDirective[] {
+  return (nodes ?? []).map((node) => {
+    const directive: GraphQLDirective = { name: node.name.value };
+    const args = Object.fromEntries(
+      (node.arguments ?? []).map((argument) => [argument.name.value, convertValueNode(argument.value)])
+    );
+    if (Object.keys(args).length > 0) directive.arguments = args;
+    return directive;
+  });
 }
 
 /**
- * Split arguments string handling nested brackets
+ * Convert a field of an object or interface type, with its arguments.
+ *
+ * @param node - The AST field definition.
+ * @returns The parsed field.
  */
-function splitArguments(argsStr: string): string[] {
-  const args: string[] = [];
-  let current = '';
-  let depth = 0;
-
-  for (const char of argsStr) {
-    if (char === '[' || char === '(') {
-      depth++;
-      current += char;
-    } else if (char === ']' || char === ')') {
-      depth--;
-      current += char;
-    } else if (char === ',' && depth === 0) {
-      args.push(current.trim());
-      current = '';
-    } else {
-      current += char;
-    }
+function convertFieldNode(node: FieldDefinitionNode): GraphQLField {
+  const field: GraphQLField = {
+    name: node.name.value,
+    description: node.description?.value.trim() || undefined,
+    type: convertTypeNode(node.type)
+  };
+  const directives = convertDirectiveNodes(node.directives);
+  if (directives.length > 0) field.directives = directives;
+  if (node.arguments && node.arguments.length > 0) {
+    field.arguments = node.arguments.map((argument) => ({
+      name: argument.name.value,
+      description: argument.description?.value.trim() || undefined,
+      type: convertTypeNode(argument.type),
+      defaultValue: argument.defaultValue ? convertValueNode(argument.defaultValue) : undefined
+    }));
   }
+  return field;
+}
 
-  if (current.trim()) {
-    args.push(current.trim());
+/**
+ * Convert a field of an input type. Its default value (`limit: Int = 10`) is kept.
+ *
+ * @param node - The AST input value definition.
+ * @returns The parsed field.
+ */
+function convertInputFieldNode(node: InputValueDefinitionNode): GraphQLField {
+  const field: GraphQLField = {
+    name: node.name.value,
+    description: node.description?.value.trim() || undefined,
+    type: convertTypeNode(node.type)
+  };
+  const directives = convertDirectiveNodes(node.directives);
+  if (directives.length > 0) field.directives = directives;
+  if (node.defaultValue) {
+    field.hasDefault = true;
+    field.defaultValue = convertValueNode(node.defaultValue);
   }
+  return field;
+}
 
-  return args;
+/**
+ * Convert one value of an enum.
+ *
+ * @param node - The AST enum value definition.
+ * @returns The value's name, description and applied directives.
+ */
+function convertEnumValueNode(node: EnumValueDefinitionNode): {
+  name: string;
+  description?: string;
+  directives?: GraphQLDirective[];
+} {
+  const directives = convertDirectiveNodes(node.directives);
+  return {
+    name: node.name.value,
+    description: node.description?.value.trim() || undefined,
+    ...(directives.length > 0 ? { directives } : {})
+  };
 }
 
 /**
@@ -546,114 +551,6 @@ export const GRAPHQL_DIRECTIVE_EXTENSION = 'x-graphql-directive';
 export const GRAPHQL_ENUM_VALUE_DIRECTIVES_EXTENSION = 'x-graphql-enum-value-directives';
 
 /**
- * Split a comma-separated list at the top level, ignoring commas inside quotes, brackets, braces or parens.
- *
- * @param text - The list text (a directive's arguments).
- * @returns The trimmed, non-empty entries.
- */
-function splitTopLevel(text: string): string[] {
-  const parts: string[] = [];
-  let current = '';
-  let depth = 0;
-  let quote: string | null = null;
-
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (quote) {
-      current += char;
-      if (char === '\\') {
-        current += text[i + 1] ?? '';
-        i++;
-      } else if (char === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (char === '"') {
-      quote = char;
-      current += char;
-    } else if (char === '[' || char === '(' || char === '{') {
-      depth++;
-      current += char;
-    } else if (char === ']' || char === ')' || char === '}') {
-      depth--;
-      current += char;
-    } else if (char === ',' && depth === 0) {
-      if (current.trim()) parts.push(current.trim());
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-  if (current.trim()) parts.push(current.trim());
-  return parts;
-}
-
-/**
- * Parse the applied directives in a clause such as `@key(fields: "id") @deprecated(reason: "Use sku")`.
- *
- * Strings are read whole (an `@` or `)` inside quotes is not a delimiter). Each argument value is typed the
- * way a field default is ({@link parseDefaultValue}): strings unquoted, numbers and booleans parsed, enum
- * values, lists and objects kept as written.
- *
- * @param clause - The text after a type name, field type or enum value.
- * @returns The directives in order, each with its arguments when it has any; empty when there are none.
- */
-function parseDirectives(clause: string): GraphQLDirective[] {
-  const directives: GraphQLDirective[] = [];
-  let i = 0;
-  while (i < clause.length) {
-    const char = clause[i];
-    if (char === '"') {
-      // Skip a string that is not a directive argument (defensive: a stray default value).
-      const end = clause.indexOf('"', i + 1);
-      i = end < 0 ? clause.length : end + 1;
-      continue;
-    }
-    if (char !== '@') {
-      i++;
-      continue;
-    }
-    const nameMatch = /^@([_A-Za-z]\w*)/.exec(clause.slice(i));
-    if (!nameMatch) {
-      i++;
-      continue;
-    }
-    const directive: GraphQLDirective = { name: nameMatch[1] };
-    i += nameMatch[0].length;
-    while (i < clause.length && /\s/.test(clause[i])) i++;
-    if (clause[i] === '(') {
-      let depth = 0;
-      let quote: string | null = null;
-      const start = i + 1;
-      for (; i < clause.length; i++) {
-        const c = clause[i];
-        if (quote) {
-          if (c === '\\') i++;
-          else if (c === quote) quote = null;
-          continue;
-        }
-        if (c === '"') quote = c;
-        else if (c === '(') depth++;
-        else if (c === ')') {
-          depth--;
-          if (depth === 0) break;
-        }
-      }
-      const args: Record<string, unknown> = {};
-      for (const entry of splitTopLevel(clause.slice(start, i))) {
-        const argMatch = /^(\w+)\s*:\s*([\s\S]+)$/.exec(entry);
-        if (argMatch) args[argMatch[1]] = parseDefaultValue(argMatch[2].trim());
-      }
-      if (Object.keys(args).length > 0) directive.arguments = args;
-      i++;
-    }
-    directives.push(directive);
-  }
-  return directives;
-}
-
-/**
  * Put a construct's applied directives on its OpenAPI schema as {@link GRAPHQL_DIRECTIVE_EXTENSION}.
  *
  * @param schema - The schema (or property) the construct became; returned as is when it has no directives.
@@ -663,51 +560,6 @@ function parseDirectives(clause: string): GraphQLDirective[] {
 function withDirectives<T extends object | null>(schema: T, directives?: GraphQLDirective[]): T {
   if (!schema || !directives || directives.length === 0) return schema;
   return { ...schema, [GRAPHQL_DIRECTIVE_EXTENSION]: directives.map((d) => ({ ...d })) } as T;
-}
-
-/**
- * Parse a default value string
- */
-function parseDefaultValue(value: string): any {
-  if (value === 'null') return null;
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  if (/^-?\d+$/.test(value)) return parseInt(value, 10);
-  if (/^-?\d+\.\d+$/.test(value)) return parseFloat(value);
-  if (value.startsWith('"') && value.endsWith('"')) {
-    return value.slice(1, -1);
-  }
-  // Enum value or complex value - return as string
-  return value;
-}
-
-/**
- * Parse a type reference string into a structured type
- */
-function parseTypeRef(typeStr: string): GraphQLTypeRef {
-  const trimmed = typeStr.trim();
-
-  // Non-null type (ends with !)
-  if (trimmed.endsWith('!')) {
-    return {
-      kind: 'NON_NULL',
-      ofType: parseTypeRef(trimmed.slice(0, -1))
-    };
-  }
-
-  // List type (wrapped in [])
-  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-    return {
-      kind: 'LIST',
-      ofType: parseTypeRef(trimmed.slice(1, -1))
-    };
-  }
-
-  // Named type
-  return {
-    kind: 'SCALAR', // Will be corrected during conversion based on actual type
-    name: trimmed
-  };
 }
 
 /**
@@ -927,6 +779,9 @@ function convertFields(
     if (field.description) {
       property.description = field.description;
     }
+    if (field.hasDefault) {
+      property.default = field.defaultValue;
+    }
 
     // Add argument info as extension if present
     if (field.arguments && field.arguments.length > 0) {
@@ -984,6 +839,16 @@ function convertTypeRef(
 
   // Named type
   if (typeRef.name) {
+    // A type the schema itself defines (other than as a scalar) is referenced, even when a
+    // well-known scalar has the same name (`type Date { … }`, `enum Currency { … }`).
+    const defined = allTypes.find((t) => t.name === typeRef.name);
+    if (defined && defined.kind !== 'scalar') {
+      return {
+        schema: { $ref: `#/components/schemas/${typeRef.name}` },
+        isRequired
+      };
+    }
+
     // Check if it's a built-in scalar
     if (GRAPHQL_SCALAR_MAPPINGS[typeRef.name]) {
       return {

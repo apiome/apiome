@@ -102,7 +102,10 @@ describe('Avro records, unions and logical types (#2776 AC 2)', () => {
   const classes = () => importClasses(convertAvroToOpenAPI, read('shipments.avsc'));
 
   it('imports each named record and enum as a class', () => {
-    expect(Object.keys(classes()).sort()).toEqual(['Address', 'Carrier', 'shipping_v1_Shipment'].sort());
+    // Nested named types inherit the enclosing record's namespace (#7873).
+    expect(Object.keys(classes()).sort()).toEqual(
+      ['shipping_v1_Address', 'shipping_v1_Carrier', 'shipping_v1_Shipment'].sort(),
+    );
   });
 
   it('maps each logical type to what it stands for, tagged x-avro-logical-type', () => {

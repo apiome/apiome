@@ -68,12 +68,32 @@ export function convertSwaggerToOpenAPI(swaggerDoc: any): SwaggerConversionResul
     }
 
     // Convert definitions to components/schemas
-    if (swaggerDoc.definitions) {
+    if (isPlainObject(swaggerDoc.definitions)) {
       openApiDoc.components.schemas = convertDefinitions(swaggerDoc.definitions, warnings);
     }
 
+    // Top-level `responses` become `components.responses`, so that a
+    // `{ $ref: '#/responses/NotFound' }` (rewritten to `#/components/responses/NotFound`) resolves.
+    if (isPlainObject(swaggerDoc.responses)) {
+      const shared = convertResponses(
+        swaggerDoc.responses,
+        swaggerDoc.produces,
+        warnings,
+        'responses'
+      );
+      if (Object.keys(shared).length > 0) {
+        openApiDoc.components.responses = shared;
+      }
+    }
+
+    // Top-level `parameters` become `components.parameters` (path, query and header parameters) and
+    // `components.requestBodies` (body parameters). Operations still get them inlined.
+    if (isPlainObject(swaggerDoc.parameters)) {
+      convertSharedParameters(swaggerDoc, openApiDoc.components, warnings);
+    }
+
     // Convert paths
-    if (swaggerDoc.paths) {
+    if (isPlainObject(swaggerDoc.paths)) {
       openApiDoc.paths = convertPaths(swaggerDoc.paths, swaggerDoc, warnings);
     }
 
@@ -129,17 +149,40 @@ function convertInfo(info: any): any {
 }
 
 /**
- * Convert host/basePath/schemes to servers array
+ * Whether a value is a plain (non-array) object.
+ *
+ * @param value - Any value read from the Swagger document.
+ * @returns `true` for an object that is not `null` and not an array.
+ */
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Convert host/basePath/schemes to servers array.
+ *
+ * A document with a `basePath` and no `host` is served from wherever the document itself is: it
+ * becomes one relative server URL (the base path). No host is invented.
+ *
+ * @param swaggerDoc - The Swagger 2.x document.
+ * @returns The OpenAPI `servers` array.
  */
 function convertServers(swaggerDoc: any): any[] {
   const servers: any[] = [];
-  const schemes = swaggerDoc.schemes || ['https'];
-  const host = swaggerDoc.host || 'localhost';
-  const basePath = swaggerDoc.basePath || '/';
+  const basePath = typeof swaggerDoc.basePath === 'string' && swaggerDoc.basePath ? swaggerDoc.basePath : '/';
+
+  if (typeof swaggerDoc.host !== 'string' || !swaggerDoc.host) {
+    return [{ url: basePath }];
+  }
+
+  const declared = Array.isArray(swaggerDoc.schemes)
+    ? swaggerDoc.schemes.filter((scheme: unknown): scheme is string => typeof scheme === 'string' && scheme !== '')
+    : [];
+  const schemes: string[] = declared.length > 0 ? declared : ['https'];
 
   for (const scheme of schemes) {
     servers.push({
-      url: `${scheme}://${host}${basePath}`,
+      url: `${scheme}://${swaggerDoc.host}${basePath}`,
       description: `${scheme.toUpperCase()} server`
     });
   }
@@ -153,7 +196,16 @@ function convertServers(swaggerDoc: any): any[] {
 function convertSecurityDefinitions(securityDefs: any, warnings: string[]): any {
   const securitySchemes: any = {};
 
+  if (!isPlainObject(securityDefs)) {
+    warnings.push('Skipped securityDefinitions: expected an object');
+    return securitySchemes;
+  }
+
   for (const [name, def] of Object.entries<any>(securityDefs)) {
+    if (!isPlainObject(def)) {
+      warnings.push(`Skipped security definition '${name}': expected an object`);
+      continue;
+    }
     switch (def.type) {
       case 'basic':
         securitySchemes[name] = {
@@ -287,8 +339,11 @@ function convertSchema(schema: any, warnings: string[], context?: string): any {
     warnings.push(`Converted nullable type at ${context || 'unknown'}`);
   }
 
+  // Draft-4 boolean exclusiveMinimum / exclusiveMaximum become the 2020-12 numeric form.
+  convertExclusiveBounds(converted);
+
   // Convert properties recursively
-  if (converted.properties) {
+  if (isPlainObject(converted.properties)) {
     const newProperties: any = {};
     for (const [propName, propSchema] of Object.entries<any>(converted.properties)) {
       newProperties[propName] = convertSchema(propSchema, warnings, `${context}.${propName}`);
@@ -347,6 +402,69 @@ function convertSchema(schema: any, warnings: string[], context?: string): any {
   return converted;
 }
 
+/**
+ * Rewrite draft-4 `exclusiveMinimum` / `exclusiveMaximum` (booleans that modify `minimum` /
+ * `maximum`) to the JSON Schema 2020-12 form OpenAPI 3.1 uses (the bound itself, as a number).
+ *
+ * `{ minimum: 0, exclusiveMinimum: true }` becomes `{ exclusiveMinimum: 0 }`; a `false` flag, or a
+ * `true` flag with no bound to apply to, is removed. A value that is already a number is kept.
+ *
+ * @param schema - The schema object to rewrite in place.
+ */
+function convertExclusiveBounds(schema: Record<string, unknown>): void {
+  for (const [flag, bound] of [
+    ['exclusiveMinimum', 'minimum'],
+    ['exclusiveMaximum', 'maximum']
+  ] as const) {
+    if (typeof schema[flag] !== 'boolean') continue;
+    if (schema[flag] === true && typeof schema[bound] === 'number') {
+      schema[flag] = schema[bound];
+      delete schema[bound];
+    } else {
+      delete schema[flag];
+    }
+  }
+}
+
+/**
+ * Copy the document's top-level `parameters` into `components`.
+ *
+ * Path, query and header parameters go to `components.parameters`; a body parameter goes to
+ * `components.requestBodies`. A `formData` parameter has no OpenAPI 3 component of its own (it is
+ * one property of an operation's form body), so it is only inlined where an operation uses it.
+ *
+ * @param swaggerDoc - The Swagger 2.x document.
+ * @param components - The OpenAPI `components` object, written in place.
+ * @param warnings - Collects conversion warnings.
+ */
+function convertSharedParameters(swaggerDoc: any, components: any, warnings: string[]): void {
+  const parameters: Record<string, unknown> = {};
+  const requestBodies: Record<string, unknown> = {};
+
+  for (const [name, raw] of Object.entries(swaggerDoc.parameters)) {
+    const param = dereferenceSwaggerParameter(raw, swaggerDoc);
+    if (!isPlainObject(param) || typeof param.$ref === 'string') {
+      warnings.push(`Skipped shared parameter '${name}': not a parameter object`);
+      continue;
+    }
+    if (param.in === 'body') {
+      const { requestBody } = convertParameters(
+        [param],
+        swaggerDoc.consumes,
+        swaggerDoc,
+        warnings,
+        `parameters.${name}`
+      );
+      if (requestBody) requestBodies[name] = requestBody;
+    } else if (param.in !== 'formData') {
+      parameters[name] = convertParameter(param, warnings, `parameters.${name}`);
+    }
+  }
+
+  if (Object.keys(parameters).length > 0) components.parameters = parameters;
+  if (Object.keys(requestBodies).length > 0) components.requestBodies = requestBodies;
+}
+
 /** Resolve `#/parameters/<Name>` against `swaggerDoc.parameters`. */
 function resolveSwaggerParameterRef(ref: string, swaggerDoc: any): any | null {
   const m = ref.match(/^#\/parameters\/(.+)$/);
@@ -385,6 +503,10 @@ function convertPaths(paths: any, swaggerDoc: any, warnings: string[]): any {
   const convertedPaths: any = {};
 
   for (const [path, pathItem] of Object.entries<any>(paths)) {
+    if (!isPlainObject(pathItem)) {
+      warnings.push(`Skipped path '${path}': expected an object`);
+      continue;
+    }
     convertedPaths[path] = convertPathItem(pathItem, swaggerDoc, warnings, path);
   }
 
@@ -398,16 +520,33 @@ function convertPathItem(pathItem: any, swaggerDoc: any, warnings: string[], pat
   const converted: any = {};
 
   // Copy path-level parameters
-  if (pathItem.parameters) {
-    converted.parameters = pathItem.parameters.map((param: any) =>
-      convertParameter(dereferenceSwaggerParameter(param, swaggerDoc), warnings, pathContext)
-    );
+  if (Array.isArray(pathItem.parameters)) {
+    converted.parameters = pathItem.parameters
+      .map((param: unknown) => dereferenceSwaggerParameter(param, swaggerDoc))
+      .filter((param: unknown) => {
+        if (!isPlainObject(param)) {
+          warnings.push(`Skipped a parameter at ${pathContext}: expected an object`);
+          return false;
+        }
+        if (typeof param.$ref === 'string') {
+          warnings.push(`Skipped parameter ${param.$ref} at ${pathContext}: the reference does not resolve`);
+          return false;
+        }
+        return true;
+      })
+      .map((param: unknown) => convertParameter(param, warnings, pathContext));
+  } else if (pathItem.parameters != null) {
+    warnings.push(`Skipped parameters at ${pathContext}: expected an array`);
   }
 
   // Convert each HTTP method
   const httpMethods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'];
 
   for (const method of httpMethods) {
+    if (pathItem[method] != null && !isPlainObject(pathItem[method])) {
+      warnings.push(`Skipped operation ${pathContext}.${method}: expected an object`);
+      continue;
+    }
     if (pathItem[method]) {
       converted[method] = convertOperation(
         pathItem[method],
@@ -431,7 +570,10 @@ function convertOperation(operation: any, swaggerDoc: any, warnings: string[], c
   };
 
   // Convert parameters
-  if (operation.parameters) {
+  if (operation.parameters != null && !Array.isArray(operation.parameters)) {
+    warnings.push(`Skipped parameters at ${context}: expected an array`);
+    delete converted.parameters;
+  } else if (operation.parameters) {
     const { parameters, requestBody } = convertParameters(
       operation.parameters,
       operation.consumes || swaggerDoc.consumes,
@@ -452,7 +594,9 @@ function convertOperation(operation: any, swaggerDoc: any, warnings: string[], c
   }
 
   // Convert responses
-  if (operation.responses) {
+  if (operation.responses != null && !isPlainObject(operation.responses)) {
+    warnings.push(`Skipped responses at ${context}: expected an object`);
+  } else if (operation.responses) {
     converted.responses = convertResponses(
       operation.responses,
       operation.produces || swaggerDoc.produces,
@@ -481,9 +625,23 @@ function convertParameters(
 ): { parameters: any[]; requestBody: any | null } {
   const convertedParams: any[] = [];
   let requestBody: any = null;
+  /** The form body's schema (one object whose properties are the `formData` parameters). */
+  let formSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] } | null = null;
+  let formHasFile = false;
+  const declaredTypes = Array.isArray(consumes)
+    ? consumes.filter((type): type is string => typeof type === 'string' && type !== '')
+    : [];
 
   for (const raw of parameters) {
     const param = dereferenceSwaggerParameter(raw, swaggerDoc);
+    if (!isPlainObject(param)) {
+      warnings.push(`Skipped a parameter at ${context}: expected an object`);
+      continue;
+    }
+    if (typeof param.$ref === 'string') {
+      warnings.push(`Skipped parameter ${param.$ref} at ${context}: the reference does not resolve`);
+      continue;
+    }
     if (param.in === 'body') {
       // Convert body parameter to requestBody
       requestBody = {
@@ -492,34 +650,26 @@ function convertParameters(
         content: {}
       };
 
-      const contentTypes = consumes || ['application/json'];
+      const contentTypes = declaredTypes.length > 0 ? declaredTypes : ['application/json'];
       for (const contentType of contentTypes) {
         requestBody.content[contentType] = {
           schema: convertSchema(param.schema, warnings, `${context}.body`)
         };
       }
     } else if (param.in === 'formData') {
-      // Convert formData to requestBody
-      if (!requestBody) {
-        requestBody = {
-          content: {
-            'application/x-www-form-urlencoded': {
-              schema: {
-                type: 'object',
-                properties: {}
-              }
-            }
-          }
-        };
+      if (typeof param.name !== 'string' || !param.name) {
+        warnings.push(`Skipped a formData parameter with no name at ${context}`);
+        continue;
       }
-
-      const schema = requestBody.content['application/x-www-form-urlencoded']?.schema;
-      if (schema && schema.properties) {
-        schema.properties[param.name] = convertFormDataParam(param);
-        if (param.required) {
-          schema.required = schema.required || [];
-          schema.required.push(param.name);
-        }
+      // Collect formData parameters into one object schema; its media types are chosen below.
+      if (!formSchema) {
+        formSchema = { type: 'object', properties: {} };
+      }
+      formSchema.properties[param.name] = convertFormDataParam(param, warnings, `${context}.${param.name}`);
+      if (param.type === 'file') formHasFile = true;
+      if (param.required) {
+        formSchema.required = formSchema.required || [];
+        formSchema.required.push(param.name);
       }
     } else {
       // Regular parameter (path, query, header, cookie)
@@ -527,7 +677,41 @@ function convertParameters(
     }
   }
 
+  if (formSchema) {
+    if (requestBody) {
+      warnings.push(`Operation ${context} declares both a body and formData parameters; the formData parameters were dropped`);
+    } else {
+      requestBody = { content: {} };
+      for (const contentType of formContentTypes(declaredTypes, formHasFile)) {
+        requestBody.content[contentType] = { schema: formSchema };
+      }
+    }
+  }
+
   return { parameters: convertedParams, requestBody };
+}
+
+/** The two media types a Swagger 2 `formData` body can be sent as. */
+const FORM_URLENCODED = 'application/x-www-form-urlencoded';
+const FORM_MULTIPART = 'multipart/form-data';
+
+/**
+ * Choose the media types of a `formData` request body.
+ *
+ * The operation's `consumes` decides: every form media type it lists is used. A file upload cannot
+ * be sent urlencoded, so a body with a `file` parameter is always `multipart/form-data`. With no
+ * form media type in `consumes`, a body without files defaults to urlencoded (as Swagger 2 does).
+ *
+ * @param consumes - The operation's (or the document's) `consumes` list.
+ * @param hasFile - Whether any `formData` parameter is of type `file`.
+ * @returns The media types to emit, never empty.
+ */
+function formContentTypes(consumes: string[], hasFile: boolean): string[] {
+  if (hasFile) return [FORM_MULTIPART];
+  const declared = consumes
+    .map((type) => type.split(';')[0].trim().toLowerCase())
+    .filter((type) => type === FORM_URLENCODED || type === FORM_MULTIPART);
+  return declared.length > 0 ? Array.from(new Set(declared)) : [FORM_URLENCODED];
 }
 
 /**
@@ -550,10 +734,17 @@ function convertParameter(param: any, warnings: string[], context: string): any 
       default: param.default,
       minimum: param.minimum,
       maximum: param.maximum,
+      exclusiveMinimum: param.exclusiveMinimum,
+      exclusiveMaximum: param.exclusiveMaximum,
+      multipleOf: param.multipleOf,
       minLength: param.minLength,
       maxLength: param.maxLength,
-      pattern: param.pattern
+      pattern: param.pattern,
+      minItems: param.minItems,
+      maxItems: param.maxItems,
+      uniqueItems: param.uniqueItems
     };
+    convertExclusiveBounds(converted.schema);
 
     // Handle array type
     if (param.type === 'array' && param.items) {
@@ -606,21 +797,41 @@ function convertParameter(param: any, warnings: string[], context: string): any 
 }
 
 /**
- * Convert formData parameter to schema property
+ * Convert a formData parameter to a property of the form body's schema.
+ *
+ * @param param - The Swagger 2.x `formData` parameter.
+ * @param warnings - Collects conversion warnings.
+ * @param context - Where the parameter is, for warnings.
+ * @returns The property's schema; a `file` parameter becomes a binary string.
  */
-function convertFormDataParam(param: any): any {
-  const schema: any = {
+function convertFormDataParam(param: Record<string, any>, warnings: string[], context: string): Record<string, unknown> {
+  const schema: Record<string, unknown> = {
     type: param.type === 'file' ? 'string' : param.type,
     description: param.description
   };
 
-  if (param.type === 'file') {
-    schema.format = 'binary';
-  }
-
   if (param.format) schema.format = param.format;
+  if (param.type === 'file') schema.format = 'binary';
   if (param.enum) schema.enum = param.enum;
   if (param.default !== undefined) schema.default = param.default;
+  if (param.type === 'array' && param.items) {
+    schema.items = convertSchema(param.items, warnings, `${context}.items`);
+  }
+  for (const key of [
+    'minimum',
+    'maximum',
+    'exclusiveMinimum',
+    'exclusiveMaximum',
+    'minLength',
+    'maxLength',
+    'pattern',
+    'minItems',
+    'maxItems'
+  ]) {
+    if (param[key] !== undefined) schema[key] = param[key];
+  }
+  convertExclusiveBounds(schema);
+  if (schema.description === undefined) delete schema.description;
 
   return schema;
 }
@@ -652,6 +863,16 @@ function convertResponse(
   warnings: string[],
   context: string
 ): any {
+  if (!isPlainObject(response)) {
+    warnings.push(`Response at ${context} is not an object; an empty response was written`);
+    return { description: 'No description' };
+  }
+
+  // A reference to a shared response: `#/responses/X` lives at `#/components/responses/X` now.
+  if (typeof response.$ref === 'string') {
+    return { $ref: response.$ref.replace(/^#\/responses\//, '#/components/responses/') };
+  }
+
   const converted: any = {
     description: response.description || 'No description'
   };
@@ -659,7 +880,10 @@ function convertResponse(
   // Convert schema to content
   if (response.schema) {
     converted.content = {};
-    const contentTypes = produces || ['application/json'];
+    const declared = Array.isArray(produces)
+      ? produces.filter((type): type is string => typeof type === 'string' && type !== '')
+      : [];
+    const contentTypes = declared.length > 0 ? declared : ['application/json'];
 
     for (const contentType of contentTypes) {
       converted.content[contentType] = {
@@ -669,9 +893,13 @@ function convertResponse(
   }
 
   // Convert headers
-  if (response.headers) {
+  if (isPlainObject(response.headers)) {
     converted.headers = {};
     for (const [headerName, headerDef] of Object.entries<any>(response.headers)) {
+      if (!isPlainObject(headerDef)) {
+        warnings.push(`Skipped header '${headerName}' at ${context}: expected an object`);
+        continue;
+      }
       converted.headers[headerName] = {
         description: headerDef.description,
         schema: {
@@ -683,7 +911,7 @@ function convertResponse(
   }
 
   // Convert examples
-  if (response.examples) {
+  if (isPlainObject(response.examples)) {
     if (!converted.content) {
       converted.content = {};
     }

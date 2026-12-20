@@ -175,7 +175,8 @@ describe('#239 Avro Import – unit', () => {
       const schema = r.document.components.schemas.com_example_User;
       expect(schema.properties.id).toEqual({ type: 'integer', format: 'int64' });
       expect(schema.properties.name).toEqual({ type: 'string' });
-      expect(schema.properties.active).toEqual({ type: 'boolean' });
+      // A field's default is kept (#7873).
+      expect(schema.properties.active).toEqual({ type: 'boolean', default: true });
     });
 
     it('converts enum to string schema with enum array', () => {

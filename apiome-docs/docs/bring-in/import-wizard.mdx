@@ -32,7 +32,9 @@ Import when the spec is a new version of a project you already have
    listed under the cards with their state; **“All import jobs”** opens the full list.
 2. **Analyze** — Apiome detects the format and checks the document. A banner says **Ready to
    import**, or what blocks the import (a D/F quality grade, errors, or a format this importer does
-   not take). **Click “Continue”.**
+   not take). **Warnings** lists the first five notes; **click “Show all N warnings”** to read every
+   one, including each thing a converted format left out
+   ([below](#what-a-converted-format-leaves-out)). **Click “Continue”.**
 3. **Preview** — review the schemas in a **List View**, **Relationship Diagram** or **Tree View**,
    pick them with their checkboxes, **Select All** / **Select None** and the filters, and set the
    **Project Name**,
@@ -288,7 +290,16 @@ OpenAPI first, and each type becomes a class. Try `apiome-ui/examples/graphql/11
 | `enum` | A class whose values are the enum values |
 | `union` | A class that is one of its member types |
 | `scalar` | A class of the matching type (`DateTime` is a `date-time` string); a custom scalar is a string |
-| `Query`, `Mutation`, `Subscription` | Left out: they are operations, not data |
+| `extend type`, `extend input`, `extend enum`, … | Added to the type it extends. Extending a type the file does not define (a federation subgraph) defines it |
+| An input field's default (`limit: Int = 10`) | The property's default |
+| A field's arguments | Listed under `x-graphql-arguments` on the property, with their defaults |
+| `Query`, `Mutation`, `Subscription`, or the types `schema { … }` names | Left out: they are operations, not data. A warning names each one and its number of fields |
+| `directive @name on …` definitions | Left out, with a warning that names them. Applied directives are kept (below) |
+
+A type you define is always referenced by its name, even when it shares the name of a well-known
+scalar: a field of your own `type Date` or `enum Currency` points at that class. The schema is read
+with the GraphQL reference parser, so a schema with a syntax error is not imported: the error names
+the line and column to fix.
 
 **Directives are kept.** Every directive applied to a type, a field or an enum value — `@deprecated`,
 `@key(fields: "id")` or your own — is kept with its arguments, so nothing the schema says is lost.
@@ -303,7 +314,8 @@ API Library (below).
 
 A `.proto` file (proto2 or proto3) or an Avro schema (`.avsc`) can be imported as a project too: each
 message, record and enum becomes a class. Try `apiome-ui/examples/protobuf/04-telemetry-stress.proto`
-or `apiome-ui/examples/avro/02-order-record.avsc`. Services and RPCs are not imported.
+or `apiome-ui/examples/avro/02-order-record.avsc`. Services and RPCs are not imported; a warning
+names each service left out.
 
 | In the schema | In the project |
 | --- | --- |
@@ -314,11 +326,72 @@ or `apiome-ui/examples/avro/02-order-record.avsc`. Services and RPCs are not imp
 | A Protobuf `oneof` | One optional property per member, each marked `x-proto-oneof` with the group's name; the class lists its groups under `x-proto-oneofs` — at most one member is set |
 | An Avro union | `null` and one type becomes an optional property; several types become a property that is one of them |
 | An Avro logical type | The type it stands for, marked `x-avro-logical-type` |
+| A nested Protobuf message or enum | Its own class, named after the messages around it: `Inner` inside `Outer` is `Outer_Inner`. Its fields are not copied into `Outer` |
+| A Protobuf field number | Listed under `x-proto-field-numbers` on the class (`{ "sku": 1, "price": 7 }`) |
+| Protobuf field options | `deprecated = true` marks the property deprecated; `json_name` is kept as `x-proto-json-name`. Other options are read past: the field is still imported |
+| Protobuf `package` | Kept as `x-proto-package` on the document |
+| `google.protobuf.Timestamp`, `Duration`, `Any`, `Struct`, the wrapper types, … | The type it stands for in JSON: `Timestamp` is a `date-time` string, `StringValue` a string or null |
+| A Protobuf type from another file | An untyped object marked `x-proto-type` with the type's name, and a warning: the wizard reads one file |
+| An Avro namespace | Part of the class name, dots as underscores: `Address` in `com.acme.crm` is `com_acme_crm_Address`. A nested record inherits the namespace of the record around it, so two `Address` records in different namespaces are two classes |
+| An Avro field's `doc`, `default` and `aliases` | The property's description and default; aliases are kept as `x-avro-aliases` |
+
+Not imported from a `.proto` file: services, `extend` blocks and proto2 groups. `option` and
+`reserved` statements are read past.
 
 Avro logical types become: `date` → a date, `time-millis` / `time-micros` → a time,
 `timestamp-*` and `local-timestamp-*` → a date and time, `uuid` → a UUID, `duration` → a duration, and
 `decimal` → a number that keeps its `x-avro-precision` and `x-avro-scale`. A logical type Apiome does
 not know keeps its underlying type (a `long` stays a 64-bit integer) and its name.
+
+### Swagger 2.0 documents
+
+A Swagger 2.0 document is converted to OpenAPI 3.1 and imported like one.
+
+| In the document | In the project |
+| --- | --- |
+| Top-level `responses` and `parameters` | `components.responses`, `components.parameters` and (for a body parameter) `components.requestBodies`. A `$ref` to `#/responses/NotFound` keeps pointing at that response |
+| `formData` parameters | One request body. It is `multipart/form-data` when a parameter is a `file` or `consumes` says so, and `application/x-www-form-urlencoded` otherwise |
+| `minimum: 0` with `exclusiveMinimum: true` (and the same for `maximum`) | `exclusiveMinimum: 0`, the form OpenAPI 3.1 uses |
+| `host`, `basePath`, `schemes` | One server per scheme. A `basePath` with no `host` becomes the relative server `/v2`: no host is invented |
+
+A part of the document that has the wrong shape (a path that is not an object, parameters that are
+not a list) is skipped with a warning; the rest is imported.
+
+### JSON Schema documents
+
+| In the document | In the project |
+| --- | --- |
+| The root schema | A class named after its `title`, then the last part of its `$id`, then the file name. Letters and digits of every script are kept, so `注文` names its class |
+| `$defs` and `definitions` | One class each, including those nested inside another schema |
+| `{"$ref": "#"}` | A reference to the root schema's class |
+| A `$ref` into another schema (`#/properties/address`) | That schema becomes a class of its own, and the reference points at it |
+| A root schema with the same name as a definition | Both are kept: the root is renamed, for example `OrderRoot`, and a warning says so |
+
+### Thrift and RAML
+
+A Thrift IDL file (`.thrift`) and a RAML file can be imported as a project: each Thrift `struct`,
+`union`, `exception` and `enum`, and each RAML type, becomes a class. Both are
+[beta formats](#beta-formats).
+
+| In the file | In the project |
+| --- | --- |
+| A Thrift field with an annotation (`(py.name = "x")`) or a default (`= ["a", "b"]`) | The property. The annotation and the default value are read past |
+| Thrift `map<string, map<string, i32>>` | An object whose values are objects of 32-bit integers |
+| A Thrift line that cannot be read as a field | Skipped, with a warning that quotes it; the fields after it are still imported |
+| RAML `integer[]`, `Item[]` | A list of integers, a list of `Item` |
+| RAML `Cat \| Dog` | A property that is any of those types |
+| RAML `string?` | A string or null |
+| A RAML property with `required: false`, or a name ending in `?` | An optional property |
+
+Not imported: Thrift services, constants and typedef declarations (a typedef is replaced by the
+type it stands for); RAML resources, methods, traits, resource types and security schemes. A warning
+lists the RAML resources left out.
+
+### What a converted format leaves out
+
+Whatever the format, each thing the conversion leaves out or changes is a warning of its own. The
+**Analyze** step lists them (**“Show all N warnings”** opens the full list). The wizard also decides the format once: a `.proto` or `.thrift` file is analysed and
+imported as the same format, also when it has only `enum` definitions.
 
 ### Postman Collection
 

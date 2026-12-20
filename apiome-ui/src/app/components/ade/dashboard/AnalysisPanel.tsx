@@ -26,6 +26,7 @@ import {
 import { getNumericScoreTier, NUMERIC_SCORE_TIER_LEGEND } from '../../../utils/numeric-score-tier';
 import { Alert } from '../../../components/ui/Alert';
 import { Badge } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import {
   Dialog,
@@ -88,6 +89,9 @@ const SEVERITY_STATUS: Readonly<Record<string, string>> = {
   low: 'info',
 };
 
+/** How many warnings the list shows before it is opened in full. */
+const COLLAPSED_WARNING_COUNT = 5;
+
 /** A section label — 11 px caps, `--fg-muted`, per DESIGN.md §3.2. */
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <span className="imp-tile__label">{children}</span>;
@@ -95,6 +99,9 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 
 export function AnalysisPanel({ fileName, analysis }: AnalysisPanelProps) {
   const [selectedCategory, setSelectedCategory] = useState<QualityScoreCategoryId | null>(null);
+  // The warnings list opens with the first few; the toggle shows every one (what a converter
+  // dropped or changed is among them).
+  const [showAllWarnings, setShowAllWarnings] = useState(false);
 
   const overallTier = getNumericScoreTier(analysis.qualityScore.overall);
   const overallTone = ringTier(analysis.qualityScore.overall).tone;
@@ -549,15 +556,28 @@ export function AnalysisPanel({ fileName, analysis }: AnalysisPanelProps) {
             Warnings ({analysis.warnings.length})
           </h3>
           <ul className="flex flex-col gap-2">
-            {analysis.warnings.slice(0, 5).map((warning, index) => (
-              <li key={index} className="imp-row" data-level="warn">
-                <AlertCircle className="mt-0.5 size-[var(--icon-dense)] shrink-0 text-warn" aria-hidden />
-                <div className="text-sm text-fg">{warning.message}</div>
-              </li>
-            ))}
-            {analysis.warnings.length > 5 && (
-              <li className="text-xs italic text-fg-muted">
-                + {analysis.warnings.length - 5} more warnings
+            {(showAllWarnings ? analysis.warnings : analysis.warnings.slice(0, COLLAPSED_WARNING_COUNT)).map(
+              (warning, index) => (
+                <li key={index} className="imp-row" data-level="warn">
+                  <AlertCircle className="mt-0.5 size-[var(--icon-dense)] shrink-0 text-warn" aria-hidden />
+                  <div className="text-sm text-fg">{warning.message}</div>
+                </li>
+              )
+            )}
+            {analysis.warnings.length > COLLAPSED_WARNING_COUNT && (
+              <li>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  aria-expanded={showAllWarnings}
+                  data-testid="analysis-warnings-toggle"
+                  onClick={() => setShowAllWarnings((shown) => !shown)}
+                >
+                  {showAllWarnings
+                    ? 'Show fewer warnings'
+                    : `Show all ${analysis.warnings.length} warnings`}
+                </Button>
               </li>
             )}
           </ul>

@@ -57,11 +57,110 @@ export function isThrift(content: string): boolean {
   return false;
 }
 
+/**
+ * Remove `//`, `#` and block comments. A string literal is copied whole, so `"http://x"` or
+ * `"#1"` in a default value is not cut short.
+ *
+ * @param text - The Thrift IDL source.
+ * @returns The source with each comment replaced by a space.
+ */
 function stripComments(text: string): string {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/\/\/[^\n]*/g, ' ')
-    .replace(/#[^\n]*/g, ' ');
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"' || c === "'") {
+      const end = endOfString(text, i);
+      out += text.slice(i, end);
+      i = end;
+    } else if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      out += ' ';
+      i = end === -1 ? text.length : end + 2;
+    } else if (c === '#' || (c === '/' && text[i + 1] === '/')) {
+      const end = text.indexOf('\n', i);
+      out += ' ';
+      i = end === -1 ? text.length : end;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/**
+ * The index just past the string literal that opens at `start`.
+ *
+ * @param text - The source.
+ * @param start - The index of the opening quote.
+ * @returns The index after the closing quote, or the end of the text when it is not closed.
+ */
+function endOfString(text: string, start: number): number {
+  const quote = text[start];
+  let i = start + 1;
+  while (i < text.length && text[i] !== quote) {
+    if (text[i] === '\\') i++;
+    i++;
+  }
+  return Math.min(i + 1, text.length);
+}
+
+/**
+ * The index just past a balanced `( … )`, `[ … ]` or `{ … }` group that opens at `start`.
+ * Strings inside it are skipped whole.
+ *
+ * @param text - The source.
+ * @param start - The index of the opening bracket.
+ * @returns The index after the matching closing bracket, or the end of the text.
+ */
+function endOfGroup(text: string, start: number): number {
+  let depth = 0;
+  let i = start;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"' || c === "'") {
+      i = endOfString(text, i);
+      continue;
+    }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+    i++;
+  }
+  return text.length;
+}
+
+/**
+ * Split a container type (`list<T>`, `set<T>`, `map<K,V>`) into its kind and type arguments.
+ * The arguments are split at the top-level comma only, so `map<string, map<string, i32>>` has
+ * the key `string` and the value `map<string, i32>`.
+ *
+ * @param typeExpr - A type expression.
+ * @returns The container's kind and arguments, or `null` when the type is not a container.
+ */
+function parseContainerType(typeExpr: string): { kind: 'list' | 'set' | 'map'; args: string[] } | null {
+  const match = typeExpr.trim().match(/^(list|set|map)\s*<([\s\S]*)>$/);
+  if (!match) return null;
+  const args: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const c of match[2]) {
+    if (c === '<') depth++;
+    else if (c === '>') depth--;
+    if (c === ',' && depth === 0) {
+      args.push(current.trim());
+      current = '';
+    } else {
+      current += c;
+    }
+  }
+  if (current.trim()) args.push(current.trim());
+  const kind = match[1] as 'list' | 'set' | 'map';
+  if (args.length !== (kind === 'map' ? 2 : 1)) return null;
+  return { kind, args };
 }
 
 function findMatchingBrace(s: string, start: number): number {
@@ -114,17 +213,11 @@ function resolveTypedefInType(
   visited: Set<string> = new Set()
 ): string {
   const t = typeExpr.trim();
-  const listMatch = t.match(/^list\s*<\s*([\w.<>, \t]+)\s*>$/);
-  if (listMatch) {
-    return `list<${resolveTypedefInType(listMatch[1].trim(), typedefs, visited)}>`;
-  }
-  const setMatch = t.match(/^set\s*<\s*([\w.<>, \t]+)\s*>$/);
-  if (setMatch) {
-    return `set<${resolveTypedefInType(setMatch[1].trim(), typedefs, visited)}>`;
-  }
-  const mapMatch = t.match(/^map\s*<\s*([\w.<>, \t]+)\s*,\s*([\w.<>, \t]+)\s*>$/);
-  if (mapMatch) {
-    return `map<${resolveTypedefInType(mapMatch[1].trim(), typedefs, visited)},${resolveTypedefInType(mapMatch[2].trim(), typedefs, visited)}>`;
+  const container = parseContainerType(t);
+  if (container) {
+    // Each argument resolves on its own: an alias used in two arguments is not a cycle.
+    const args = container.args.map((arg) => resolveTypedefInType(arg, typedefs, new Set(visited)));
+    return `${container.kind}<${args.join(',')}>`;
   }
   if (visited.has(t)) return t;
   const resolved = typedefs.get(t);
@@ -168,7 +261,8 @@ function parseThrift(
     const open = cleaned.indexOf('{', start);
     const close = findMatchingBrace(cleaned, open + 1);
     if (close === -1) continue;
-    const inner = cleaned.slice(open + 1, close);
+    // Annotations (`A = 1 (deprecated = "true")`) are not values.
+    const inner = stripAnnotations(cleaned.slice(open + 1, close));
     const values: string[] = [];
     // Match identifier, optional = number, then optional separator (comma, semicolon, or newline)
     const valueRe = /(\w+)\s*(?:=\s*-?[\w.]+)?\s*[,;\n]?/g;
@@ -219,24 +313,59 @@ function parseThrift(
     if (close === -1) continue;
     const inner = cleaned.slice(open + 1, close);
     const fields: ThriftStruct['fields'] = [];
+    const skipped: string[] = [];
     let i = 0;
+    /** Skip spaces and tabs (not newlines: a newline can end a field). */
+    const skipBlanks = () => {
+      while (i < inner.length && (inner[i] === ' ' || inner[i] === '\t' || inner[i] === '\r')) i++;
+    };
     while (i < inner.length) {
-      while (i < inner.length && /[\s\t,;]/.test(inner[i])) i++;
+      while (i < inner.length && /[\s,;]/.test(inner[i])) i++;
       if (i >= inner.length) break;
+      const fieldStart = i;
       const idMatch = inner.slice(i).match(/^(\d+)\s*:/);
       if (idMatch) i += idMatch[0].length;
-      while (i < inner.length && /[\s\t]/.test(inner[i])) i++;
+      while (i < inner.length && /\s/.test(inner[i])) i++;
       const reqMatch = inner.slice(i).match(/^(required|optional)\s+/);
       const required = reqMatch && reqMatch[1] === 'required';
       if (reqMatch) i += reqMatch[0].length;
       const { type: rawType, end: typeEnd } = parseFieldType(inner, i);
       i = typeEnd;
-      if (!rawType) break;
-      while (i < inner.length && /[\s\t]/.test(inner[i])) i++;
-      const nameMatch = inner.slice(i).match(/^(\w+)\s*(=\s*[^,;\n]*)?\s*[,;\n]/);
-      if (!nameMatch) break;
-      const fieldName = nameMatch[1];
-      i += nameMatch[0].length;
+      while (i < inner.length && /\s/.test(inner[i])) i++;
+      // Annotations on the type: `string (cpp.type = "x") name`.
+      if (rawType && inner[i] === '(') {
+        i = endOfGroup(inner, i);
+        while (i < inner.length && /\s/.test(inner[i])) i++;
+      }
+      const nameMatch = rawType ? inner.slice(i).match(/^[A-Za-z_]\w*/) : null;
+      if (!nameMatch) {
+        // Not a field this parser understands: say so, and go on with the next line.
+        const lineEnd = inner.indexOf('\n', fieldStart);
+        const end = lineEnd === -1 ? inner.length : lineEnd;
+        const text = inner.slice(fieldStart, end).trim();
+        if (text) skipped.push(text.length > 60 ? `${text.slice(0, 60)}…` : text);
+        i = Math.max(end, fieldStart + 1);
+        continue;
+      }
+      const fieldName = nameMatch[0];
+      i += fieldName.length;
+      skipBlanks();
+      // Default value: a constant that may hold commas inside brackets, braces or strings.
+      if (inner[i] === '=') {
+        i++;
+        while (i < inner.length && /\s/.test(inner[i])) i++;
+        while (i < inner.length && !/[,;\n(]/.test(inner[i])) {
+          if (inner[i] === '"' || inner[i] === "'") i = endOfString(inner, i);
+          else if (inner[i] === '[' || inner[i] === '{') i = endOfGroup(inner, i);
+          else i++;
+        }
+      }
+      skipBlanks();
+      // Annotations on the field: `(py.name = "x", deprecated)`.
+      if (inner[i] === '(') {
+        i = endOfGroup(inner, i);
+        skipBlanks();
+      }
       const resolved = resolveTypedefInType(rawType.replace(/\s+/g, ' '), typedefs);
       fields.push({
         name: fieldName,
@@ -245,12 +374,38 @@ function parseThrift(
         rawType,
       });
     }
+    if (skipped.length > 0) {
+      warnings.push(
+        `${kind} ${name}: ${skipped.length} line(s) could not be read as fields and were skipped: ${skipped.join(' | ')}`
+      );
+    }
     if (!structs.has(name)) {
       structs.set(name, { name, kind, fields });
     }
   }
 
   return { enums, structs, typedefs };
+}
+
+/**
+ * Remove `( … )` annotation groups from an enum body. Strings inside them are skipped whole.
+ *
+ * @param body - The text between an enum's braces.
+ * @returns The body without annotations.
+ */
+function stripAnnotations(body: string): string {
+  let out = '';
+  let i = 0;
+  while (i < body.length) {
+    if (body[i] === '(') {
+      i = endOfGroup(body, i);
+      out += ' ';
+    } else {
+      out += body[i];
+      i++;
+    }
+  }
+  return out;
 }
 
 function componentKey(name: string): string {
@@ -272,35 +427,16 @@ function thriftTypeToOpenAPI(
   const base = THRIFT_BASE_TO_JSON[t];
   if (base) return { ...base };
 
-  const listMatch = t.match(/^list\s*<\s*([\w.<>, \t]+)\s*>$/);
-  if (listMatch) {
-    return {
-      type: 'array',
-      items: thriftTypeToOpenAPI(listMatch[1].trim(), enums, structs, schemaRef, warnings),
-    };
-  }
-
-  const setMatch = t.match(/^set\s*<\s*([\w.<>, \t]+)\s*>$/);
-  if (setMatch) {
-    return {
-      type: 'array',
-      items: thriftTypeToOpenAPI(setMatch[1].trim(), enums, structs, schemaRef, warnings),
-      uniqueItems: true,
-    };
-  }
-
-  const mapMatch = t.match(/^map\s*<\s*([\w.<>, \t]+)\s*,\s*([\w.<>, \t]+)\s*>$/);
-  if (mapMatch) {
-    const valueSchema = thriftTypeToOpenAPI(
-      mapMatch[2].trim(),
-      enums,
-      structs,
-      schemaRef,
-      warnings
+  const container = parseContainerType(t);
+  if (container) {
+    const [first, second] = container.args.map((arg) =>
+      thriftTypeToOpenAPI(arg, enums, structs, schemaRef, warnings)
     );
+    if (container.kind === 'list') return { type: 'array', items: first };
+    if (container.kind === 'set') return { type: 'array', items: first, uniqueItems: true };
     return {
       type: 'object',
-      additionalProperties: valueSchema,
+      additionalProperties: second,
       description: 'Map type (keys are strings in JSON)',
     };
   }

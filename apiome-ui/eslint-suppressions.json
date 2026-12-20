@@ -317,7 +317,7 @@
   },
   "src/app/utils/avro-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 12
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -333,13 +333,10 @@
   },
   "src/app/utils/graphql-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 37
+      "count": 36
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    },
-    "prefer-const": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/utils/graphql.ts": {
@@ -354,7 +351,7 @@
   },
   "src/app/utils/jsonschema-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 29
+      "count": 27
     }
   },
   "src/app/utils/layout-quality.ts": {
@@ -406,14 +403,6 @@
       "count": 48
     }
   },
-  "src/app/utils/postman-to-openapi.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/app/utils/property-conflict-detection.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
@@ -421,7 +410,7 @@
   },
   "src/app/utils/protobuf-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 3
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -429,7 +418,7 @@
   },
   "src/app/utils/raml-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 13
+      "count": 11
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -501,7 +490,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/utils/type-mismatch-detection.ts": {

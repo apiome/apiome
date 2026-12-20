@@ -6,9 +6,8 @@
  * with support for authentication and various options.
  */
 
-import { isProtobuf } from './protobuf-converter';
+import { detectTextFormat } from './text-format-detection';
 import { isAvroSchemaObject } from './avro-converter';
-import { isThrift } from './thrift-converter';
 
 const URL_IMPORT_CACHE_STORAGE_KEY = 'apiome:url-import-cache:v1';
 const URL_IMPORT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -235,29 +234,11 @@ function detectFileType(contentType: string | null, content: string): 'yaml' | '
     return 'json';
   }
 
-  // Protobuf (.proto) — #238
-  if (isProtobuf(trimmed)) {
-    return 'protobuf';
-  }
-
-  // Thrift IDL (.thrift) — #240
-  if (isThrift(trimmed)) {
-    return 'thrift';
-  }
-
-  // GraphQL SDL patterns
-  const graphqlPatterns = [
-    /^\s*type\s+\w+/m,
-    /^\s*input\s+\w+/m,
-    /^\s*interface\s+\w+/m,
-    /^\s*enum\s+\w+/m,
-    /^\s*union\s+\w+/m,
-    /^\s*scalar\s+\w+/m,
-    /^\s*schema\s*\{/m,
-  ];
-
-  if (graphqlPatterns.some(pattern => pattern.test(trimmed))) {
-    return 'graphql';
+  // GraphQL SDL, Protobuf (.proto, #238) or Thrift IDL (.thrift, #240): one shared detector, the
+  // same one the Import wizard's analysis and the spec parser use.
+  const textFormat = detectTextFormat(trimmed);
+  if (textFormat) {
+    return textFormat;
   }
 
   // YAML indicators
