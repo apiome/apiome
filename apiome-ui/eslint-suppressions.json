@@ -367,7 +367,7 @@
   },
   "src/app/utils/naming-conventions.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 3
     }
   },
   "src/app/utils/openapi-analyzer.ts": {
@@ -380,10 +380,7 @@
   },
   "src/app/utils/openapi-import.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 28
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
+      "count": 27
     }
   },
   "src/app/utils/openapi-schema-refs.ts": {

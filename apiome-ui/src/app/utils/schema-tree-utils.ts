@@ -3,6 +3,19 @@
  * Builds a hierarchical view of schemas from $ref relationships.
  */
 
+import { localSchemaName } from './openapi-refs';
+
+/**
+ * The schema name a `$ref` is matched by in the preview.
+ *
+ * @param ref - a `$ref` value.
+ * @returns the name a local reference points at, or the last path segment of one without a fragment
+ *   (`https://example.com/schemas/Product`); null for a pointer into another document.
+ */
+function referencedSchemaName(ref: string): string | null {
+  return localSchemaName(ref) ?? (ref.includes('#') ? null : ref.split('/').pop() || null);
+}
+
 export interface SchemaTreeNode {
   name: string;
   children: SchemaTreeNode[];
@@ -24,7 +37,7 @@ export function extractSchemaReferences(schema: unknown): string[] {
       typeof (obj as { $ref: unknown }).$ref === 'string'
     ) {
       const ref = (obj as { $ref: string }).$ref;
-      const refName = ref.split('/').pop();
+      const refName = referencedSchemaName(ref);
       if (refName && !refs.includes(refName)) {
         refs.push(refName);
       }
@@ -66,7 +79,7 @@ export function extractSchemaReferenceEdges(schema: unknown): SchemaRefEdge[] {
       typeof (obj as { $ref: unknown }).$ref === 'string'
     ) {
       const ref = (obj as { $ref: string }).$ref;
-      const refName = ref.split('/').pop();
+      const refName = referencedSchemaName(ref);
       if (refName) {
         result.push({ refName, propertyName });
       }

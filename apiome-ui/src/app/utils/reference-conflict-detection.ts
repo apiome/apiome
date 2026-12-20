@@ -5,6 +5,7 @@
  */
 
 import type { ImportConflict } from '../components/ade/dashboard/ConflictReport';
+import { localSchemaName } from './openapi-refs';
 
 /** In-document $ref path prefix for OpenAPI 3 */
 const COMPONENTS_SCHEMAS = '#/components/schemas/';
@@ -28,7 +29,7 @@ interface RefOccurrence {
   refName: string;
   /** Whether ref is in-document (#/components/schemas/X or #/definitions/X) */
   inDocument: boolean;
-  /** Target schema name when inDocument (last path segment) */
+  /** Target schema name when inDocument (decoded) */
   targetName: string | null;
 }
 
@@ -51,7 +52,7 @@ function collectRefs(schema: unknown): RefOccurrence[] {
       let targetName: string | null = null;
       if (ref.startsWith(COMPONENTS_SCHEMAS) || ref.startsWith(DEFINITIONS)) {
         inDocument = true;
-        targetName = ref.split('/').pop() ?? null;
+        targetName = localSchemaName(ref);
       }
       result.push({ ref, refName: ref.split('/').pop() ?? ref, inDocument, targetName });
       return;
