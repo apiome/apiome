@@ -5,7 +5,8 @@
 
 export interface SchemaTreeNode {
   name: string;
-  children: SchemaTreeNode[];
+  /** The schemas it references. Built when first read, so a tree costs only what is expanded. */
+  readonly children: SchemaTreeNode[];
 }
 
 /**
@@ -13,7 +14,7 @@ export interface SchemaTreeNode {
  * Handles $ref in properties, items, allOf, oneOf, anyOf, etc.
  */
 export function extractSchemaReferences(schema: unknown): string[] {
-  const refs: string[] = [];
+  const refs = new Set<string>();
 
   const findRefs = (obj: unknown) => {
     if (obj == null || typeof obj !== 'object') return;
@@ -25,9 +26,7 @@ export function extractSchemaReferences(schema: unknown): string[] {
     ) {
       const ref = (obj as { $ref: string }).$ref;
       const refName = ref.split('/').pop();
-      if (refName && !refs.includes(refName)) {
-        refs.push(refName);
-      }
+      if (refName) refs.add(refName);
     }
 
     for (const key in obj as Record<string, unknown>) {
@@ -38,7 +37,7 @@ export function extractSchemaReferences(schema: unknown): string[] {
   };
 
   findRefs(schema);
-  return refs;
+  return Array.from(refs);
 }
 
 /**
@@ -154,6 +153,14 @@ export function buildRelationshipDiagramEdges(
 /**
  * Build a forest of schema trees. Each root is a schema name; children are
  * schemas it references via $ref. Cycles are avoided per path.
+ *
+ * Children are built when they are first read (RCU-56, #7860): the full tree of a reference cycle
+ * has a node for every path through it, which is factorial in the size of the cycle.
+ *
+ * @param schemaObj The document's schemas by name.
+ * @param schemaNames The schemas the tree may contain.
+ * @param nameFilter Which of them are roots; all when omitted.
+ * @returns One node per root, in the order of `schemaNames`.
  */
 export function buildSchemaTree(
   schemaObj: Record<string, unknown>,
@@ -162,18 +169,67 @@ export function buildSchemaTree(
 ): SchemaTreeNode[] {
   const nameSet = new Set(schemaNames);
   const roots = nameFilter ? schemaNames.filter(nameFilter) : schemaNames;
+  const refsByName = new Map<string, string[]>();
 
-  function buildNode(schemaName: string, path: Set<string>): SchemaTreeNode {
-    const schema = schemaObj[schemaName];
-    const refs = schema ? extractSchemaReferences(schema) : [];
-    const childRefs = refs.filter((r) => nameSet.has(r) && !path.has(r));
-    const childPath = new Set(path);
-    childPath.add(schemaName);
-    const children = childRefs.map((refName) => buildNode(refName, childPath));
-    return { name: schemaName, children };
+  /** The schemas `name` references that the tree may contain, read from the document once. */
+  function refsOf(name: string): string[] {
+    let refs = refsByName.get(name);
+    if (!refs) {
+      refs = extractSchemaReferences(schemaObj[name]).filter((ref) => nameSet.has(ref));
+      refsByName.set(name, refs);
+    }
+    return refs;
   }
 
-  return roots.map((name) => buildNode(name, new Set()));
+  function buildNode(schemaName: string, ancestors: readonly string[]): SchemaTreeNode {
+    let children: SchemaTreeNode[] | null = null;
+    return {
+      name: schemaName,
+      get children() {
+        if (!children) {
+          const path = [...ancestors, schemaName];
+          children = refsOf(schemaName)
+            .filter((ref) => !path.includes(ref))
+            .map((ref) => buildNode(ref, path));
+        }
+        return children;
+      },
+    };
+  }
+
+  return roots.map((name) => buildNode(name, []));
+}
+
+/** One visible row of an expanded schema tree. */
+export interface SchemaTreeRow {
+  node: SchemaTreeNode;
+  /** How deep the row is; a root is 0. */
+  depth: number;
+  /** Identifies this occurrence: the names from the root down to it. */
+  key: string;
+}
+
+/**
+ * List the rows of a schema tree that are visible, top to bottom.
+ *
+ * A row is expanded by its key, not by its schema name: expanding a name everywhere would unfold a
+ * reference cycle along every path through it.
+ *
+ * @param roots The tree, from {@link buildSchemaTree}.
+ * @param expandedKeys The keys of the expanded rows.
+ * @returns The rows.
+ */
+export function visibleSchemaTreeRows(roots: SchemaTreeNode[], expandedKeys: ReadonlySet<string>): SchemaTreeRow[] {
+  const rows: SchemaTreeRow[] = [];
+  const addRows = (nodes: SchemaTreeNode[], depth: number, parentKey: string) => {
+    for (const node of nodes) {
+      const key = `${parentKey}\0${node.name}`;
+      rows.push({ node, depth, key });
+      if (expandedKeys.has(key)) addRows(node.children, depth + 1, key);
+    }
+  };
+  addRows(roots, 0, '');
+  return rows;
 }
 
 /**
@@ -254,6 +310,26 @@ export function selectedReferrers(
     if (extractSchemaReferences(schemaObj[name] ?? {}).includes(schemaName)) referrers.push(name);
   }
   return referrers;
+}
+
+/**
+ * Index which schemas reference each schema directly, reading the document once (RCU-56, #7860).
+ *
+ * @param schemaObj The document's schemas by name.
+ * @returns Each referenced name and the schemas that reference it, in document order. A schema's
+ *   reference to itself is left out.
+ */
+export function buildReferrerIndex(schemaObj: Record<string, unknown>): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const [name, schema] of Object.entries(schemaObj)) {
+    for (const ref of extractSchemaReferences(schema)) {
+      if (ref === name) continue;
+      const referrers = index.get(ref);
+      if (referrers) referrers.push(name);
+      else index.set(ref, [name]);
+    }
+  }
+  return index;
 }
 
 /** The outcome of {@link toggleSchemaSelection}. */

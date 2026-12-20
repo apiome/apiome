@@ -28,7 +28,10 @@ export const REF_SIBLING_OVERRIDE_KEYS = ['summary', 'description'] as const;
 
 /** Result of {@link resolveSelfReferences}. */
 export interface SelfReferenceResolution {
-  /** The document to import: a rewritten copy when anything changed, else the input. */
+  /**
+   * The document to import: the input when nothing changed, else a copy that shares every unchanged
+   * part with it.
+   */
   document: any;
   /** The `$self` the references were resolved against, when the document declares one. */
   self?: string;
@@ -91,30 +94,35 @@ export function resolveSelfReferences(doc: any): SelfReferenceResolution {
   const external = new Set<string>();
   let rewritten = 0;
 
-  /** Rewrite `$ref`s in place on the cloned document. */
-  const walk = (node: any): void => {
-    if (!node || typeof node !== 'object') return;
+  /** The node with its `$ref`s rewritten; the node itself when nothing in it changed. */
+  const rewrite = (node: any): any => {
+    if (!node || typeof node !== 'object') return node;
     if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
+      const items = node.map(rewrite);
+      return items.some((item, index) => item !== node[index]) ? items : node;
     }
+    let copy: any = null;
     const ref = node.$ref;
     if (typeof ref === 'string' && ref && !ref.startsWith('#')) {
       const target = parseUrl(ref, base);
       if (target && withoutFragment(target) === selfDocument) {
         const hashAt = ref.indexOf('#');
-        node.$ref = hashAt >= 0 ? ref.slice(hashAt) : '#';
+        copy = { ...node, $ref: hashAt >= 0 ? ref.slice(hashAt) : '#' };
         rewritten++;
       } else if (target) {
         external.add(ref);
       }
     }
-    for (const value of Object.values(node)) walk(value);
+    for (const [key, value] of Object.entries(node)) {
+      const next = rewrite(value);
+      if (next === value) continue;
+      copy ??= { ...node };
+      copy[key] = next;
+    }
+    return copy ?? node;
   };
 
-  const copy = JSON.parse(JSON.stringify(doc));
-  walk(copy);
-  return { document: rewritten > 0 ? copy : doc, self, rewritten, external: Array.from(external) };
+  return { document: rewrite(doc), self, rewritten, external: Array.from(external) };
 }
 
 /**

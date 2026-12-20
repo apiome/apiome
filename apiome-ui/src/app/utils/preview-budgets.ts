@@ -123,6 +123,12 @@ export const RAW_VIEWER_CONTEXT = 400;
  */
 export const TEST_BENCH_PAYLOAD_MAX_BYTES = 1_000_000;
 
+/**
+ * Rows of the import wizard's Preview step — schemas, schema-tree rows, and the per-property
+ * override tables — beyond this count are windowed, not all mounted (RCU-56, #7860).
+ */
+export const SCHEMA_PREVIEW_VIRTUALIZE_ABOVE = 50;
+
 /** Test Bench validation findings beyond this count are windowed, not all mounted. */
 export const TEST_BENCH_FINDINGS_VIRTUALIZE_ABOVE = 50;
 
@@ -341,5 +347,14 @@ export const PREVIEW_BUDGETS: readonly PreviewBudget[] = [
     mechanism: 'truncated',
     aboveBudget: 'The findings list states "showing X of Y findings — the report was truncated."',
     fullDataPath: 'Copy as curl and raise max_findings on the REST call.',
+  },
+  {
+    id: 'SCHEMA_PREVIEW_VIRTUALIZE_ABOVE',
+    surface: 'Import wizard Preview: schema list, schema tree and per-property override tables (RCU-56)',
+    budget: SCHEMA_PREVIEW_VIRTUALIZE_ABOVE,
+    unit: 'rows per list',
+    mechanism: 'windowed',
+    aboveBudget: 'Only the rows near the viewport are mounted; the scrollbar keeps its true length.',
+    fullDataPath: 'Scroll the list, or search by name — every schema and property is reachable.',
   },
 ] as const;
