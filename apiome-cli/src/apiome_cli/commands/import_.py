@@ -605,7 +605,15 @@ def _run_openapi_import(
     import_timeout_override: float | None = None,
     min_grade: str | None = None,
     fail_on: str | None = None,
+    document: dict[str, Any] | None = None,
 ) -> None:
+    """Run ``apiome import openapi`` / ``swagger``, and ``auto`` when it detects either.
+
+    ``document`` is the parsed content of ``path`` when the caller has already loaded it
+    (``import auto``). It is imported as is and ``path`` is not read again: stdin can be read
+    only once, and a second fetch of a URL may return something else. ``path`` still names the
+    source in messages and the upload. ``None`` loads the document from ``path``.
+    """
     settings = settings_from_context(ctx)
     require_api_key(settings)
 
@@ -616,18 +624,18 @@ def _run_openapi_import(
     import_timeout = _resolve_import_timeout(ctx, import_timeout_override)
     no_progress = no_progress_from_context(ctx)
 
-    try:
-        spec = load_openapi_file(
-            path,
-            timeout=import_timeout,
-            verify=not insecure_from_context(ctx),
-        )
-    except ValueError as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(EXIT_USAGE) from exc
-    except OSError as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(EXIT_USAGE) from exc
+    if document is not None:
+        spec = document
+    else:
+        try:
+            spec = load_openapi_file(
+                path,
+                timeout=import_timeout,
+                verify=not insecure_from_context(ctx),
+            )
+        except (ValueError, OSError) as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(EXIT_USAGE) from exc
 
     detected = detect_document_kind(spec)
     if detected in (DocumentKind.json_schema, DocumentKind.arazzo):
@@ -1129,6 +1137,7 @@ def _run_arazzo_import(
     wait: bool,
     poll_interval: float,
     archive_root: str | None = None,
+    document: dict[str, Any] | None = None,
 ) -> None:
     """Run ``apiome import arazzo``.
 
@@ -1155,6 +1164,8 @@ def _run_arazzo_import(
         wait: Poll the job until it completes.
         poll_interval: Seconds between polls.
         archive_root: The workflow's path inside the archive or directory, if given.
+        document: The parsed content of ``path`` when ``import auto`` has already loaded it;
+            unused while a single document has no import route.
     """
     if is_local_file_source(path) and (is_archive_path(path) or Path(path).is_dir()):
         _run_generic_adapter_import(
@@ -1186,6 +1197,7 @@ def _run_arazzo_import(
         visibility,
         wait,
         poll_interval,
+        document,
     )
     typer.echo(_REST_IMPORT_NOT_SUPPORTED, err=True)
     raise typer.Exit(EXIT_USAGE)
@@ -1266,6 +1278,7 @@ def _run_json_schema_import(
     project_id: UUID | None,
     version_id: UUID | None,
     link_project_property: bool,
+    document: dict[str, Any] | None = None,
 ) -> None:
     del (
         ctx,
@@ -1277,6 +1290,7 @@ def _run_json_schema_import(
         project_id,
         version_id,
         link_project_property,
+        document,
     )
     typer.echo(_REST_IMPORT_NOT_SUPPORTED, err=True)
     raise typer.Exit(EXIT_USAGE)
@@ -1339,8 +1353,9 @@ def _run_json_schema_type_import(
     description: str | None,
     publish: str | None = None,
     visibility: str | None = None,
+    document: dict[str, Any] | None = None,
 ) -> None:
-    del ctx, path, dry_run, name, description, publish, visibility
+    del ctx, path, dry_run, name, description, publish, visibility, document
     typer.echo(_REST_IMPORT_NOT_SUPPORTED, err=True)
     raise typer.Exit(EXIT_USAGE)
 
@@ -1525,6 +1540,7 @@ def import_auto(
         _run_openapi_import(
             ctx,
             path=path,
+            document=document,
             dry_run=dry_run,
             project_name=project_name,
             project_name_field=project_name_field,
@@ -1550,6 +1566,7 @@ def import_auto(
         _run_arazzo_import(
             ctx,
             path=path,
+            document=document,
             dry_run=dry_run,
             project_name=project_name,
             project_name_field=project_name_field,
@@ -1569,6 +1586,7 @@ def import_auto(
         _run_json_schema_import(
             ctx,
             path=path,
+            document=document,
             dry_run=dry_run,
             as_target=as_target,
             name=name,
@@ -1582,6 +1600,7 @@ def import_auto(
     _run_json_schema_type_import(
         ctx,
         path=path,
+        document=document,
         dry_run=dry_run,
         name=name,
         description=description,
