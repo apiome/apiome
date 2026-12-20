@@ -21,7 +21,7 @@ const mockLatestVersion = jest.fn<(...args: unknown[]) => Promise<string | null>
 const mockCopyClassesTx = jest.fn<(...args: unknown[]) => Promise<number>>();
 const mockCopySecuritySchemesTx = jest.fn<(...args: unknown[]) => Promise<void>>();
 const mockLoadCarriedPaths = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
-const mockImportPaths = jest.fn<(...args: unknown[]) => Promise<{ success: boolean }>>();
+const mockImportPaths = jest.fn<(...args: unknown[]) => Promise<{ success: boolean; unresolvedRefs?: unknown[] }>>();
 const mockClient = {
   query: jest.fn(async (sql: unknown) => {
     const text = String(sql);
@@ -36,6 +36,8 @@ const mockClient = {
  * stored values on the latest version, the spec's in the import.
  */
 const mockEnumState: { stored: string[] | null; spec: string[] | null } = { stored: null, spec: null };
+/** #7836: the schema key the spec's Pet class was imported from, when it differs from the name. */
+const mockPetKey: { value: string | undefined } = { value: undefined };
 /** Every class-property row the importer inserted. */
 const mockAddedRows: Array<{ name: string; data: unknown }> = [];
 const ok = (body: Record<string, unknown>) => Promise.resolve(JSON.stringify({ success: true, ...body }));
@@ -117,6 +119,7 @@ jest.mock('../lib/importers', () => ({
       classes: [
         {
           name: 'Pet',
+          originalSchemaKey: mockPetKey.value,
           description: 'Spec pet',
           schema: { type: 'object' },
           properties: [
@@ -213,6 +216,7 @@ describe('importer: merge strategies (#591, #592)', () => {
   beforeEach(() => {
     mockEnumState.stored = null;
     mockEnumState.spec = null;
+    mockPetKey.value = undefined;
     mockAddedRows.length = 0;
     mockCreateVersionTx.mockReset();
     mockCreateVersionTx.mockImplementation(() => ok({ version: { id: NEW } }));
@@ -410,5 +414,59 @@ describe('importer: merge strategies (#591, #592)', () => {
     const status = await waitForJobEnd(getImportStatus, jobId);
     expect(status.summary.importMerge).toBeUndefined();
     expect(status.events.find((e) => e.code === 'IMPORT_MERGE_IGNORED')?.message).toMatch(/^Override merge needs/);
+  });
+
+  /** The spec with a schema keyed `pet_model`, imported as class Pet, and an unknown one on /tags. */
+  function titledDocument() {
+    const returns = (key: string) => ({
+      get: {
+        responses: {
+          '200': { description: 'ok', content: { 'application/json': { schema: { $ref: `#/components/schemas/${key}` } } } },
+        },
+      },
+    });
+    return { ...DOCUMENT, paths: { '/pets': returns('pet_model'), '/tags': returns('missing') } };
+  }
+
+  /** The `$ref` the importer passed on for a path's 200 response. */
+  function responseRef(path: string): string | undefined {
+    const paths = mockImportPaths.mock.calls[0][1] as Array<{
+      path: string;
+      operations: Array<{ responses: Record<string, { content?: Record<string, { $ref?: string }> }> }>;
+    }>;
+    return paths.find((p) => p.path === path)?.operations[0].responses['200'].content?.['application/json'].$ref;
+  }
+
+  test.each([
+    ['without a merge', {}],
+    ['in an override merge', { mergeStrategy: 'override' }],
+    ['in a single transaction', { incrementalMode: false }],
+  ])('path references use the class name, not the schema key, %s (#7836)', async (_label, options) => {
+    mockPetKey.value = 'pet_model';
+    mockImportPaths.mockResolvedValue({
+      success: true,
+      unresolvedRefs: [{ ref: '#/components/schemas/missing', location: 'GET /tags response 200' }],
+    });
+    const { startImport, getImportStatus } = await import('../lib/db/import-helper');
+    const { jobId } = await startImport(input(options, { document: titledDocument() }));
+    const status = await waitForJobEnd(getImportStatus, jobId);
+
+    expect(responseRef('/pets')).toBe('#/components/schemas/Pet');
+    expect(status.events.filter((e) => e.code === 'UNRESOLVED_SCHEMA_REF').map((e) => e.message)).toEqual([
+      '1 schema reference matches no imported class and is not linked: #/components/schemas/missing (GET /tags response 200).',
+    ]);
+  });
+
+  test('a dry run reports the references it would not link; one to a kept class is fine (#7836)', async () => {
+    mockPetKey.value = 'pet_model';
+    const document = titledDocument();
+    document.paths['/pets'].get.responses['200'].content['application/json'].schema.$ref = '#/components/schemas/Owner';
+    const { startImport, getImportStatus } = await import('../lib/db/import-helper');
+    const { jobId } = await startImport(input({ mergeStrategy: 'override', dryRun: true }, { document }));
+    const status = await waitForJobEnd(getImportStatus, jobId);
+    const warnings = status.events.filter((e) => e.code === 'UNRESOLVED_SCHEMA_REF');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].message).toContain('#/components/schemas/missing (GET /tags response 200)');
+    expect(warnings[0].message).not.toContain('Owner');
   });
 });

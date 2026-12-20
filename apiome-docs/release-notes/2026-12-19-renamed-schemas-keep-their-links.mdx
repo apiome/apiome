@@ -1,0 +1,32 @@
+---
+slug: renamed-schemas-keep-their-links
+title: "Imported schemas with a title keep their links"
+description: "Importing an OpenAPI document links paths and properties to classes named after a title, an x-class-name, a class-name map or a naming rule, and reports references it cannot link."
+authors: [apiome]
+---
+
+**Import fix.** When a class gets another name than its schema's key in the document, the paths and
+properties that reference the schema are now linked to the class.
+
+{/* truncate */}
+
+## Fixed
+
+- **Paths lost their schemas.** A schema keyed `app__models__order` with `title: Order` becomes the
+  class `Order`, but references still looked for `app__models__order`. Request bodies lost the media
+  type, and responses were stored as an empty object. The same happened when you renamed a class in the
+  preview, or applied a naming convention, a prefix or a suffix. Request bodies, responses, parameters
+  and headers now link to the class.
+- **Properties pointed at a name that does not exist.** References in properties were only updated when
+  a naming convention, a prefix or a suffix was applied, and never inside `oneOf`, `anyOf`, `allOf` or
+  `additionalProperties`. They now always use the class name, `discriminator` mappings included.
+- **References that cannot be linked are reported.** The import log now warns about each reference to a
+  schema that was not imported, and says where it is used, for example when you left a schema unticked.
+  A dry run shows the same warning.
+
+## What changes for you
+
+- Nothing to do for new imports. A project imported before this fix keeps what was imported then:
+  import the document again to get the missing links.
+- If two schemas have the same title, only the first becomes a class, as before. References to the
+  second are now listed in the warning. Rename one of them in the preview to import both.

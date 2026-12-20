@@ -1,0 +1,74 @@
+{
+  "mappingVersion": 1,
+  "tools": [
+    {
+      "description": "List pets\n\nReturns HTTP 200 application/json (PetPage): A page of pets",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "listPets",
+      "operation": "GET /pets",
+      "output": {
+        "description": "A page of pets",
+        "mediaType": "application/json",
+        "schema": {
+          "properties": {
+            "items": {
+              "items": {
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "tag": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "next": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "shape": "PetPage",
+        "status": "200"
+      }
+    },
+    {
+      "description": "Create a pet\n\nReturns HTTP 201 application/json (Pet): Created",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "createPet",
+      "operation": "POST /pets",
+      "output": {
+        "description": "Created",
+        "mediaType": "application/json",
+        "schema": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "shape": "Pet",
+        "status": "201"
+      }
+    }
+  ]
+}

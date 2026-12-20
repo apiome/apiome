@@ -1,6 +1,5 @@
 import { Importer, ImportSourceKind, NormalizeOptions, NormalizeResult, NormalizedClass, NormalizedProperty } from './index';
 import { applyNamingConventionToClasses } from '../../src/app/utils/naming-conventions';
-import { renameSchemaRefsInData } from '../../src/app/utils/openapi-refs';
 import { extractDirectProperties } from '../../src/app/utils/openapi-schema-direct-properties';
 import { applyStreamItemSchemas } from '../../src/app/utils/openapi-stream-media-types';
 import { buildTagTaxonomy, CLASS_TAGS_EXTENSION } from '../../src/app/utils/openapi-tag-taxonomy';
@@ -8,6 +7,7 @@ import { describeExternalSelfReferences, resolveSelfReferences } from '../../src
 import { getSchemaTags } from '../../src/app/utils/schema-tree-utils';
 import { getSmartClassName } from '../schema-context-naming';
 import { collectReservedNameWarnings } from './reserved-names';
+import { buildSchemaClassNames, renameClassRefs } from './schema-ref-names';
 
 /** Build external type key from property data for type mapping (#757). Returns null for refs or missing type. */
 export function getExternalTypeKey(data: any): string | null {
@@ -295,6 +295,7 @@ export const openApiImporter: Importer = {
           classNamingConvention: options.classNamingConvention ?? 'PascalCase',
           propertyNamingConvention: options.propertyNamingConvention ?? 'camelCase',
           applyNamingConvention: true,
+          updateRefs: false,
         })
       : classesAfterRequired;
 
@@ -302,24 +303,12 @@ export const openApiImporter: Importer = {
     const prefix = (options.classPrefix ?? '').trim();
     const suffix = (options.classSuffix ?? '').trim();
     if (prefix || suffix) {
-      const nameToFinal = new Map<string, string>();
-      for (const cls of finalClasses) {
-        const finalName = prefix + cls.name + suffix;
-        nameToFinal.set(cls.name, finalName);
-        if (cls.originalSchemaKey && cls.originalSchemaKey !== cls.name) nameToFinal.set(cls.originalSchemaKey, finalName);
-      }
-      const transformProp = (p: NormalizedProperty): NormalizedProperty => {
-        const newData = p.data ? renameSchemaRefsInData(p.data, nameToFinal) : p.data;
-        const result: NormalizedProperty = { ...p, data: newData };
-        if (p.children?.length) result.children = p.children.map(transformProp);
-        return result;
-      };
-      finalClasses = finalClasses.map((cls) => ({
-        ...cls,
-        name: prefix + cls.name + suffix,
-        properties: cls.properties?.map(transformProp) ?? cls.properties,
-      }));
+      finalClasses = finalClasses.map((cls) => ({ ...cls, name: prefix + cls.name + suffix }));
     }
+
+    // Names are final: point every reference, still spelled with schema keys, at its class (#7836).
+    const classNames = buildSchemaClassNames(finalClasses);
+    finalClasses = finalClasses.map((cls) => renameClassRefs(cls, classNames));
 
     // Reserved name detection (#756): warn on class and property names that conflict with keywords
     warnings.push(...collectReservedNameWarnings(finalClasses));

@@ -6,7 +6,7 @@ Sample source documents for exercising the catalog **Import** flow (the ImportDi
 
 > **Adding an example?** Read the [corpus contributor guide](../../docs/CORPUS_CONTRIBUTOR_GUIDE.md) first — it covers the ladder, every manifest field, the licensing rules for documents derived from third-party specs, the anonymization rule for captured payloads, and the review checklist. `python3 scripts/check_corpus_provenance.py` enforces the provenance rules in CI.
 
-The corpus holds **1392 files** across **99 format directories**. Every file has a manifest entry declaring its format family, the adapter that must claim it, its validity class, the detection contract (format key + minimum confidence), feature tags, and the expected import outcome.
+The corpus holds **1393 files** across **99 format directories**. Every file has a manifest entry declaring its format family, the adapter that must claim it, its validity class, the detection contract (format key + minimum confidence), feature tags, and the expected import outcome.
 
 ## How the corpus is used
 
@@ -41,7 +41,7 @@ The corpus holds **1392 files** across **99 format directories**. Every file has
 | `nginx/` | nginx configuration | rest | `server { listen … location … }` / `upstream … { server … }` blocks | 15 |
 | `odata/` | OData v4 (EDMX) | rest | `<edmx:Edmx>` root | 13 |
 | `odata-v2/` | OData v2 / v3 (CSDL) | rest | `<edmx:Edmx>` with the 2007/06 or 2009/11 EDM namespaces | 14 |
-| `openapi/` | OpenAPI 3.x | rest | top-level `openapi:` version | 51 |
+| `openapi/` | OpenAPI 3.x | rest | top-level `openapi:` version | 52 |
 | `postman/` | Postman v2.1 | rest | collection `info.schema` URL | 11 |
 | `postman-v2/` | Postman Collection v2.0 | rest | `info.schema` ending `/collection/v2.0.0/collection.json` | 13 |
 | `raml/` | RAML 1.0 | rest | `#%RAML 1.0` header | 11 |
@@ -1653,6 +1653,7 @@ Ladder rungs (IXH-1.2): `minimal` canonical hello-world · `typical` realistic s
 | `38-terraform-crud-conventions.yaml` | typical | `openapi-3.0` ≥ 0.95 | valid | `terraform-crud`, `x-terraform`, `x-extensions`, `readOnly`, `securitySchemes` |
 | `39-component-refs.yaml` | composition | `openapi-3.1` ≥ 0.95 | valid | `component-refs`, `parameters`, `requestBody`, `headers`, `pathItems`, `securitySchemes` |
 | `40-encoded-schema-refs.yaml` ⚠ | composition | `openapi-3.1` ≥ 0.95 | valid | `encoded-schema-refs`, `json-pointer-escapes`, `percent-encoded-refs` |
+| `41-titled-schemas.yaml` | composition | `openapi-3.1` ≥ 0.95 | valid | `schema-title`, `x-class-name`, `allOf`, `oneOf` |
 | `negative/01-syntactic-unclosed-flow-sequence.yaml` | — | `openapi-3.1` (no guarantee) | invalid | `negative`, `syntactic`, `unclosed-flow-sequence` |
 | `negative/02-truncated-mid-quoted-ref.yaml` | — | `openapi-3.1` (no guarantee) | invalid | `negative`, `truncated`, `cut-mid-token` |
 | `negative/03-wrong-format-graphql-sdl.graphql` | — | `openapi-3.1` (no guarantee) | invalid | `negative`, `wrong-format`, `graphql-sdl` |
@@ -2611,7 +2612,7 @@ Every entry declares where its bytes came from (`origin`), under what license, a
 | Origin | Files | Licenses |
 | --- | --- | --- |
 | `derived` | 14 | `Apache-2.0`, `MIT` |
-| `hand-authored` | 1378 | `Apache-2.0` |
+| `hand-authored` | 1379 | `Apache-2.0` |
 
 ### Third-party and captured files
 
