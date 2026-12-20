@@ -94,6 +94,8 @@ POLL_SECONDS = 2.5
 
 #: Days a ``--capture-url`` link lasts; it is revoked when the run ends.
 CAPTURE_URL_DAYS = 1
+#: Page size for the mock's capture sessions: the server's maximum.
+SESSIONS_PAGE_LIMIT = 200
 
 #: The process's standard error, where the wrapped command's stdout goes when stdout carries a report.
 STDERR_FD = 2
@@ -136,7 +138,7 @@ def _sessions_path(conn: BrokerConnection, target: MockTarget, consumer: str) ->
             "project": target.project_slug,
             "version": target.version_label,
             "consumer": consumer,
-            "limit": 200,
+            "limit": SESSIONS_PAGE_LIMIT,
         }
     )
     return conn.api_path(f"/pact-captures/sessions?{query}", command="record")

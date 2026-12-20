@@ -17,10 +17,6 @@ def tenants_me() -> str:
     return f"{V1}/tenants/me"
 
 
-def tenant(tenant_slug: str) -> str:
-    return f"{V1}/tenants/{tenant_slug}"
-
-
 def import_sources() -> str:
     """Registry of import-source adapters (MFI-1.1/1.4); drives ``import --list``."""
     return f"{V1}/import/sources"

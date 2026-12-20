@@ -55,12 +55,12 @@ _REPO_ITEM_2 = {
     "total_files": 0,
 }
 
-_TENANTS_ME_URL = "http://localhost:8000/v1/tenants/me?offset=0&limit=200"
+_TENANTS_ME_URL = "http://localhost:8000/v1/tenants/me?offset=0&limit=100"
 _TENANTS_ME_BODY = {
-    "items": [{"slug": _TENANT_ID}],
+    "items": [{"id": _TENANT_ID, "slug": _TENANT_ID}],
     "total": 1,
     "offset": 0,
-    "limit": 200,
+    "limit": 100,
 }
 
 _FILE_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"

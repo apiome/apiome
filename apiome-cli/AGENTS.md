@@ -27,6 +27,7 @@ The **canonical API contract** is `apiome-rest/openapi.yaml` (OpenAPI **3.2.0**,
 1. Update the REST OpenAPI spec and implementations in `apiome-rest` first.
 2. Align CLI paths, payloads, and field names with the committed contract.
 3. Update tests (`pytest-httpx` mocks and integration tests under `tests/integration/`).
+4. A page size the CLI sends (`limit`) must not exceed the maximum in `openapi.yaml`: add it to `tests/test_page_size_contract.py`.
 
 Key REST surfaces used by the CLI:
 
