@@ -6,7 +6,7 @@
 import YAML from 'yaml';
 import { convertSwaggerToOpenAPI, isSwagger2 } from './swagger-converter';
 import { convertJsonSchemaToOpenAPI, isJsonSchema } from './jsonschema-converter';
-import { convertGraphQLToOpenAPI, isGraphQL, isGraphQLIntrospection, convertGraphQLIntrospectionToOpenAPI } from './graphql-converter';
+import { convertGraphQLToOpenAPI, isGraphQLIntrospection, convertGraphQLIntrospectionToOpenAPI } from './graphql-converter';
 import { convertOpenAPI30ToOpenAPI31, isOpenAPI30 } from './openapi30-converter';
 import { convertOpenAPI32ToOpenAPI31, isOpenAPI32, OpenAPI32UnsupportedConstruct } from './openapi32-converter';
 import { collectStreamMediaTypes, STREAM_KIND_LABELS } from './openapi-stream-media-types';
@@ -14,9 +14,10 @@ import { buildTagTaxonomy, type TagTreeNode } from './openapi-tag-taxonomy';
 import { resolveSelfReferences } from './openapi-self-references';
 import { convertAsyncAPIToOpenAPI, isAsyncAPI } from './asyncapi-converter';
 import { convertRAMLToOpenAPI, isRAML } from './raml-converter';
-import { convertProtobufToOpenAPI, isProtobuf } from './protobuf-converter';
+import { convertProtobufToOpenAPI } from './protobuf-converter';
+import { detectTextFormat } from './text-format-detection';
 import { convertAvroToOpenAPI, isAvroSchemaObject } from './avro-converter';
-import { convertThriftToOpenAPI, isThrift } from './thrift-converter';
+import { convertThriftToOpenAPI } from './thrift-converter';
 import { inferArazzoSchemasFromWorkflows } from '../../../lib/importers/arazzo';
 import { letterGradeFromOverallPercent } from './numeric-score-tier';
 
@@ -196,17 +197,11 @@ function detectSyntax(content: string): 'json' | 'yaml' | 'graphql' | 'protobuf'
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return 'json';
   }
-  // Check for Protobuf (.proto) before Thrift/GraphQL
-  if (isProtobuf(trimmed)) {
-    return 'protobuf';
-  }
-  // Check for Thrift IDL (.thrift) — #240
-  if (isThrift(trimmed)) {
-    return 'thrift';
-  }
-  // Check for GraphQL SDL patterns
-  if (isGraphQL(trimmed)) {
-    return 'graphql';
+  // One shared detector decides between the text formats, so analysis, import and URL import
+  // agree on what a file is.
+  const textFormat = detectTextFormat(trimmed);
+  if (textFormat) {
+    return textFormat;
   }
   return 'yaml';
 }

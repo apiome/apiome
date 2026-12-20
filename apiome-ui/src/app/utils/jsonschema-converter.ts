@@ -153,8 +153,151 @@ function extractTitle(doc: any, filename?: string): string {
   return 'JSON Schema';
 }
 
+/** Keywords whose value is data, not a schema: a `$ref` key inside them is not a reference. */
+const DATA_KEYWORDS = new Set(['enum', 'const', 'default', 'example', 'examples']);
+
+/** Keywords whose value maps arbitrary names to schemas: a key in them is a name, not a keyword. */
+const NAME_MAP_KEYWORDS = new Set([
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'dependencies'
+]);
+
 /**
- * Extract all schemas from a JSON Schema document
+ * Escape one JSON Pointer segment (RFC 6901).
+ *
+ * @param segment - The raw key.
+ * @returns The key with `~` and `/` escaped.
+ */
+function escapePointerSegment(segment: string): string {
+  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+/**
+ * Resolve a local JSON Pointer reference (`#/a/b`) against the document.
+ *
+ * @param doc - The JSON Schema document.
+ * @param ref - A reference that starts with `#`.
+ * @returns The value it points at, or `undefined` when it points at nothing.
+ */
+function resolveLocalPointer(doc: unknown, ref: string): unknown {
+  if (ref === '#' || ref === '#/') return doc;
+  if (!ref.startsWith('#/')) return undefined;
+  let current: unknown = doc;
+  for (const rawSegment of ref.slice(2).split('/')) {
+    let segment = rawSegment;
+    try {
+      segment = decodeURIComponent(rawSegment);
+    } catch {
+      // Not percent-encoded: use as written.
+    }
+    segment = segment.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (current === null || typeof current !== 'object' || !Object.prototype.hasOwnProperty.call(current, segment)) {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current;
+}
+
+/**
+ * Visit every object of a JSON Schema document, depth first.
+ *
+ * @param node - The value to walk.
+ * @param pointer - Its JSON Pointer reference (`#`, `#/properties/a`).
+ * @param parentKey - The key the value sits under, or `null` at the root.
+ * @param visit - Called for each object with its pointer and the key it sits under.
+ * @param seen - Objects already visited (a document built in memory may share or cycle).
+ */
+function walkSchemaDocument(
+  node: unknown,
+  pointer: string,
+  parentKey: string | null,
+  visit: (node: Record<string, unknown>, pointer: string, parentKey: string | null, isNameMap: boolean) => void,
+  isNameMap = false,
+  seen: WeakSet<object> = new WeakSet()
+): void {
+  if (node === null || typeof node !== 'object' || seen.has(node)) return;
+  seen.add(node);
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => walkSchemaDocument(item, `${pointer}/${index}`, parentKey, visit, false, seen));
+    return;
+  }
+  visit(node as Record<string, unknown>, pointer, parentKey, isNameMap);
+  for (const [key, value] of Object.entries(node)) {
+    // Inside a name map (`properties`, `$defs`) every key is a name; elsewhere data keywords hold data.
+    if (!isNameMap && DATA_KEYWORDS.has(key)) continue;
+    const base = pointer === '#' ? '#' : pointer;
+    walkSchemaDocument(
+      value,
+      `${base}/${escapePointerSegment(key)}`,
+      key,
+      visit,
+      !isNameMap && NAME_MAP_KEYWORDS.has(key),
+      seen
+    );
+  }
+}
+
+/**
+ * A deep copy of a schema with every local `$ref` that names a hoisted schema rewritten to
+ * `#/components/schemas/<name>`.
+ *
+ * @param node - The schema (or any value inside it).
+ * @param refNames - Local reference (`#`, `#/$defs/A`, `#/properties/a`) → component name.
+ * @param isNameMap - Whether `node` maps names to schemas (its keys are not keywords).
+ * @param seen - Objects on the current path, to stop at a cycle in an in-memory document.
+ * @returns The copy.
+ */
+function rewriteLocalRefs(
+  node: unknown,
+  refNames: Map<string, string>,
+  isNameMap = false,
+  seen: WeakSet<object> = new WeakSet()
+): unknown {
+  if (node === null || typeof node !== 'object') return node;
+  if (seen.has(node)) return node;
+  seen.add(node);
+  let copy: unknown;
+  if (Array.isArray(node)) {
+    copy = node.map((item) => rewriteLocalRefs(item, refNames, false, seen));
+  } else {
+    const object: Record<string, unknown> = {};
+    copy = object;
+    for (const [key, value] of Object.entries(node)) {
+      if (!isNameMap && key === '$ref' && typeof value === 'string') {
+        const name = refNames.get(value === '#/' ? '#' : value);
+        object[key] = name !== undefined ? `#/components/schemas/${name}` : value;
+      } else if (!isNameMap && DATA_KEYWORDS.has(key)) {
+        object[key] = value;
+      } else {
+        object[key] = rewriteLocalRefs(value, refNames, !isNameMap && NAME_MAP_KEYWORDS.has(key), seen);
+      }
+    }
+  }
+  seen.delete(node);
+  return copy;
+}
+
+/**
+ * Extract all schemas from a JSON Schema document.
+ *
+ * Every schema a local reference can point at becomes a component, and every local `$ref` is
+ * rewritten to it:
+ *
+ * - the entries of the root's `$defs` and `definitions`, under their own names;
+ * - the root schema itself, under its title (`{"$ref": "#"}` points at it). A root whose name is
+ *   already a definition's is renamed (`OrderRoot`) so neither replaces the other;
+ * - the entries of `$defs` / `definitions` nested inside another schema;
+ * - any other schema a `$ref` points into (`#/properties/address`).
+ *
+ * @param doc - The JSON Schema document.
+ * @param filename - The file's name, used to name the root when it has no title.
+ * @param warnings - Collects conversion warnings.
+ * @returns Component name → schema, with local references rewritten.
  */
 function extractSchemas(
   doc: any,
@@ -162,24 +305,48 @@ function extractSchemas(
   warnings: string[] = []
 ): Record<string, any> {
   const schemas: Record<string, any> = {};
+  const refNames = new Map<string, string>();
 
-  // Check for $defs (JSON Schema 2019-09+)
-  if (doc.$defs && typeof doc.$defs === 'object') {
-    for (const [name, schema] of Object.entries(doc.$defs)) {
-      schemas[name] = schema;
+  /** A name no component uses yet: the preferred one, or it with a number appended. */
+  const uniqueName = (preferred: string): string => {
+    const base = preferred || 'Schema';
+    if (!(base in schemas)) return base;
+    let counter = 2;
+    while (`${base}${counter}` in schemas) counter++;
+    return `${base}${counter}`;
+  };
+
+  /** Register a schema as a component and remember which reference points at it. */
+  const register = (pointer: string, preferred: string, schema: unknown): string => {
+    const name = uniqueName(preferred);
+    if (name !== preferred) {
+      warnings.push(`Schema "${preferred}" at ${pointer} was imported as "${name}": the name was already used`);
     }
-  }
+    schemas[name] = schema;
+    refNames.set(pointer, name);
+    return name;
+  };
 
-  // Check for definitions (JSON Schema draft-04 to draft-07)
-  if (doc.definitions && typeof doc.definitions === 'object') {
-    for (const [name, schema] of Object.entries(doc.definitions)) {
-      schemas[name] = schema;
+  // $defs (JSON Schema 2019-09+), then definitions (draft-04 to draft-07)
+  for (const keyword of ['$defs', 'definitions']) {
+    const container = doc[keyword];
+    if (container && typeof container === 'object' && !Array.isArray(container)) {
+      for (const [name, schema] of Object.entries(container)) {
+        register(`#/${keyword}/${escapePointerSegment(name)}`, name, schema);
+      }
     }
   }
 
   // If the root document is itself a schema (has type or properties)
   if (isSchemaDefinition(doc)) {
-    const rootName = extractRootSchemaName(doc, filename);
+    let rootName = extractRootSchemaName(doc, filename);
+    if (rootName in schemas) {
+      const renamed = uniqueName(`${rootName}Root`);
+      warnings.push(
+        `The root schema and a definition are both named "${rootName}"; the root schema was imported as "${renamed}"`
+      );
+      rootName = renamed;
+    }
     // Create a copy without $schema, $defs, definitions
     const rootSchema = { ...doc };
     delete rootSchema.$schema;
@@ -187,6 +354,7 @@ function extractSchemas(
     delete rootSchema.definitions;
     delete rootSchema.$id;
     schemas[rootName] = rootSchema;
+    refNames.set('#', rootName);
   }
 
   // If no schemas found, treat the whole document as a schema (only if it has some content)
@@ -199,11 +367,48 @@ function extractSchemas(
     if (hasContent) {
       const rootName = extractRootSchemaName(doc, filename);
       schemas[rootName] = doc;
+      refNames.set('#', rootName);
       warnings.push(`Treating entire document as schema "${rootName}"`);
     }
   }
 
-  return schemas;
+  // Definitions nested inside another schema: hoisted, so a reference to them still resolves.
+  walkSchemaDocument(doc, '#', null, (node, pointer, _parentKey, isNameMap) => {
+    if (pointer === '#' || isNameMap) return;
+    for (const keyword of ['$defs', 'definitions']) {
+      const container = node[keyword];
+      if (!container || typeof container !== 'object' || Array.isArray(container)) continue;
+      for (const [name, schema] of Object.entries(container)) {
+        const nestedPointer = `${pointer}/${keyword}/${escapePointerSegment(name)}`;
+        if (!refNames.has(nestedPointer)) register(nestedPointer, name, schema);
+      }
+    }
+  });
+
+  // Any other schema a local reference points into (`#/properties/address`) is hoisted too.
+  const unresolved = new Set<string>();
+  walkSchemaDocument(doc, '#', null, (node, _pointer, _parentKey, isNameMap) => {
+    const ref = isNameMap ? undefined : node.$ref;
+    if (typeof ref !== 'string' || !ref.startsWith('#')) return;
+    const pointer = ref === '#/' ? '#' : ref;
+    if (refNames.has(pointer)) return;
+    const target = resolveLocalPointer(doc, pointer);
+    if (target !== null && typeof target === 'object' && !Array.isArray(target)) {
+      const lastSegment = pointer.split('/').pop() ?? '';
+      register(pointer, normalizeSchemaName(lastSegment) || 'Schema', target);
+    } else if (pointer === '#' || !/^#\/[^/]+$/.test(pointer)) {
+      unresolved.add(ref);
+    }
+  });
+  for (const ref of unresolved) {
+    warnings.push(`Reference "${ref}" does not resolve inside the document`);
+  }
+
+  const rewritten: Record<string, unknown> = {};
+  for (const [name, schema] of Object.entries(schemas)) {
+    rewritten[name] = rewriteLocalRefs(schema, refNames);
+  }
+  return rewritten;
 }
 
 /**
@@ -234,39 +439,41 @@ function isSchemaDefinition(obj: any): boolean {
 }
 
 /**
- * Extract a name for the root schema
+ * Extract a name for the root schema: its title, else the last segment of its `$id`, else the
+ * file's name, else `Root`. A candidate that has no letter or digit in it is passed over.
+ *
+ * @param doc - The JSON Schema document.
+ * @param filename - The file's name, if known.
+ * @returns A non-empty schema name.
  */
 function extractRootSchemaName(doc: any, filename?: string): string {
-  // Use title if available
-  if (doc.title) {
-    return normalizeSchemaName(doc.title);
-  }
-
-  // Use $id if available
-  if (doc.$id) {
+  const candidates: string[] = [];
+  if (typeof doc.title === 'string') candidates.push(doc.title);
+  if (typeof doc.$id === 'string') {
     const idName = doc.$id.split('/').pop()?.replace(/\.json$/i, '');
-    if (idName) {
-      return normalizeSchemaName(idName);
-    }
+    if (idName) candidates.push(idName);
   }
+  if (filename) candidates.push(filename.replace(/\.(json|yaml|yml)$/i, ''));
 
-  // Use filename
-  if (filename) {
-    const name = filename.replace(/\.(json|yaml|yml)$/i, '');
-    return normalizeSchemaName(name);
+  for (const candidate of candidates) {
+    const name = normalizeSchemaName(candidate);
+    if (name) return name;
   }
-
   return 'Root';
 }
 
 /**
- * Normalize a string to be a valid schema name (PascalCase)
+ * Normalize a string to be a valid schema name (PascalCase). Letters and digits of every script
+ * are kept, so a title such as `注文` or `Commande Récente` still names its class.
+ *
+ * @param name - The title, `$id` segment or file name.
+ * @returns The name, or `''` when it has no letter or digit.
  */
 function normalizeSchemaName(name: string): string {
   return name
-    .replace(/[-_\s]+(.)?/g, (_, c) => (c ? c.toUpperCase() : ''))
-    .replace(/^./, c => c.toUpperCase())
-    .replace(/[^a-zA-Z0-9]/g, '');
+    .replace(/[-_\s]+(.)?/gu, (_, c) => (c ? c.toUpperCase() : ''))
+    .replace(/^./u, c => c.toUpperCase())
+    .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 /**
@@ -295,24 +502,10 @@ function convertSchema(schema: any, warnings: string[], context?: string): any {
   delete converted.$id;
   delete converted.$comment;
 
-  // Convert definitions to $defs style (OpenAPI 3.1 uses $defs internally)
-  if (converted.definitions) {
-    const newDefs: any = {};
-    for (const [name, def] of Object.entries(converted.definitions)) {
-      newDefs[name] = convertSchema(def, warnings, `${context}.definitions.${name}`);
-    }
-    delete converted.definitions;
-    // Note: We don't add $defs here as they should be at the component level
-  }
-
-  // Convert $defs recursively
-  if (converted.$defs) {
-    const newDefs: any = {};
-    for (const [name, def] of Object.entries(converted.$defs)) {
-      newDefs[name] = convertSchema(def, warnings, `${context}.$defs.${name}`);
-    }
-    converted.$defs = newDefs;
-  }
+  // Nested definitions are components of their own (see extractSchemas), and every reference to
+  // them points there: the copies inside this schema are not needed.
+  delete converted.definitions;
+  delete converted.$defs;
 
   // Convert properties recursively
   if (converted.properties) {

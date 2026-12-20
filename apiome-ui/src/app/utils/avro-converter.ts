@@ -106,52 +106,91 @@ function isAvroRecordOrEnum(obj: any): boolean {
   return false;
 }
 
-function fullName(schema: { name: string; namespace?: string }): string {
-  if (schema.namespace) {
-    return `${schema.namespace}.${schema.name}`;
-  }
-  return schema.name;
+/** The property and schema extension carrying an Avro field's or named type's `aliases`. */
+export const AVRO_ALIASES_EXTENSION = 'x-avro-aliases';
+
+/**
+ * The full name and namespace of a named Avro type (record, enum, fixed), by the specification's
+ * rules: a `name` with dots is already a full name; otherwise the type's own `namespace` applies;
+ * otherwise the namespace of the enclosing named type is inherited.
+ *
+ * @param schema - The named type's schema.
+ * @param enclosingNamespace - The namespace of the nearest enclosing named type, if any.
+ * @returns `full`: the full name; `namespace`: the namespace types nested in it inherit.
+ */
+function fullNameOf(
+  schema: { [k: string]: unknown },
+  enclosingNamespace?: string
+): { full: string; namespace?: string } {
+  const name = typeof schema.name === 'string' ? schema.name : '';
+  const lastDot = name.lastIndexOf('.');
+  if (lastDot > 0) return { full: name, namespace: name.slice(0, lastDot) };
+  const namespace =
+    typeof schema.namespace === 'string' ? schema.namespace || undefined : enclosingNamespace;
+  return { full: namespace ? `${namespace}.${name}` : name, namespace };
 }
 
 /**
- * Collect all named types (record, enum, fixed) from an Avro schema tree.
+ * Collect all named types (record, enum, fixed) from an Avro schema tree, under their full names.
+ *
+ * @param schema - The schema (or union, or type reference) to walk.
+ * @param into - Full name → the type's kind, schema and namespace; the first definition wins.
+ * @param namespace - The namespace of the nearest enclosing named type.
+ * @param warnings - Collects a warning when one full name is defined twice.
  */
 function collectNamedTypes(
   schema: AvroSchema,
-  into: Map<string, { type: string; schema: any }>,
-  namespace?: string
+  into: Map<string, NamedAvroType>,
+  namespace: string | undefined,
+  warnings: string[]
 ): void {
   if (typeof schema === 'string') return; // reference
   if (Array.isArray(schema)) {
-    schema.forEach((s) => collectNamedTypes(s, into, namespace));
+    schema.forEach((s) => collectNamedTypes(s, into, namespace, warnings));
     return;
   }
   if (!schema || typeof schema !== 'object') return;
   const t = schema.type;
-  const ns = schema.namespace ?? namespace;
-  const named = schema as unknown as { name: string; namespace?: string };
-  if (t === 'record' && named.name) {
-    const name = fullName(named);
-    if (!into.has(name)) {
-      into.set(name, { type: 'record', schema });
-      (schema.fields || []).forEach((f: any) => {
-        if (f && f.type) collectNamedTypes(f.type, into, ns);
+  if ((t === 'record' || t === 'error' || t === 'enum' || t === 'fixed') && typeof schema.name === 'string' && schema.name) {
+    const { full, namespace: ownNamespace } = fullNameOf(schema, namespace);
+    const kind = t === 'error' ? 'record' : t;
+    if (into.has(full)) {
+      if (into.get(full)!.schema !== schema) {
+        warnings.push(`Avro type ${full} is defined more than once; the first definition was kept.`);
+      }
+      return;
+    }
+    into.set(full, { type: kind, schema, namespace: ownNamespace });
+    if (kind === 'record') {
+      (Array.isArray(schema.fields) ? schema.fields : []).forEach((f: any) => {
+        if (f && f.type) collectNamedTypes(f.type, into, ownNamespace, warnings);
       });
     }
-  } else if (t === 'enum' && named.name) {
-    const name = fullName(named);
-    if (!into.has(name)) into.set(name, { type: 'enum', schema });
-  } else if (t === 'fixed' && named.name) {
-    const name = fullName(named);
-    if (!into.has(name)) into.set(name, { type: 'fixed', schema });
   } else if (t === 'array' && schema.items) {
-    collectNamedTypes(schema.items, into, ns);
+    collectNamedTypes(schema.items, into, namespace, warnings);
   } else if (t === 'map' && schema.values) {
-    collectNamedTypes(schema.values, into, ns);
-  } else if (Array.isArray(schema)) {
-    schema.forEach((s) => collectNamedTypes(s, into, ns));
+    collectNamedTypes(schema.values, into, namespace, warnings);
+  } else if (t && typeof t === 'object') {
+    // `{ "type": { "type": "record", … } }`: a schema wrapped in a type attribute.
+    collectNamedTypes(t as AvroSchema, into, namespace, warnings);
   }
 }
+
+/** A named type found in the schema tree. */
+interface NamedAvroType {
+  type: string;
+  schema: any;
+  /** The namespace types nested in it (and its type references) resolve against. */
+  namespace?: string;
+}
+
+/**
+ * Resolves a type reference to a `$ref`, or `''` when no named type matches.
+ *
+ * @param name - The reference as written (`Address`, `com.acme.Address`).
+ * @param namespace - The namespace the reference is written in.
+ */
+type AvroRefResolver = (name: string, namespace: string | undefined) => string;
 
 const AVRO_PRIMITIVES: Record<string, any> = {
   null: { type: 'null' },
@@ -164,16 +203,27 @@ const AVRO_PRIMITIVES: Record<string, any> = {
   string: { type: 'string' },
 };
 
+/**
+ * Convert an Avro type (a reference, a union or a schema object) to an OpenAPI schema.
+ *
+ * @param schema - The Avro type.
+ * @param named - The named types of the document, by full name.
+ * @param warnings - Collects conversion warnings.
+ * @param schemaNameToRef - Resolves a type reference to a `$ref`.
+ * @param namespace - The namespace of the nearest enclosing named type.
+ * @returns The OpenAPI schema.
+ */
 function avroTypeToOpenAPI(
   schema: AvroSchema,
-  named: Map<string, { type: string; schema: any }>,
+  named: Map<string, NamedAvroType>,
   warnings: string[],
-  schemaNameToRef: (name: string) => string
+  schemaNameToRef: AvroRefResolver,
+  namespace?: string
 ): any {
   if (typeof schema === 'string') {
     const prim = AVRO_PRIMITIVES[schema];
     if (prim) return { ...prim };
-    const ref = schemaNameToRef(schema);
+    const ref = schemaNameToRef(schema, namespace);
     if (ref) return { $ref: ref };
     warnings.push(`Unknown Avro type reference: ${schema}`);
     return { type: 'string' };
@@ -183,18 +233,18 @@ function avroTypeToOpenAPI(
     const hasNull = schema.some((s) => s === 'null');
     if (nonNull.length === 0) return { type: 'string', description: 'null' };
     if (nonNull.length === 1) {
-      const inner = avroTypeToOpenAPI(nonNull[0], named, warnings, schemaNameToRef);
+      const inner = avroTypeToOpenAPI(nonNull[0], named, warnings, schemaNameToRef, namespace);
       return hasNull ? { oneOf: [{ type: 'null' }, inner] } : inner;
     }
     const oneOf = schema.map((s) =>
-      s === 'null' ? { type: 'null' } : avroTypeToOpenAPI(s, named, warnings, schemaNameToRef)
+      s === 'null' ? { type: 'null' } : avroTypeToOpenAPI(s, named, warnings, schemaNameToRef, namespace)
     );
     return { oneOf };
   }
   if (!schema || typeof schema !== 'object') return { type: 'string' };
 
   const t = schema.type;
-  const logical = logicalTypeSchema(schema, () => avroTypeToOpenAPI(t, named, warnings, schemaNameToRef));
+  const logical = logicalTypeSchema(schema, () => avroTypeToOpenAPI(t, named, warnings, schemaNameToRef, namespace));
   if (logical) return logical;
   switch (t) {
     case 'null':
@@ -213,56 +263,103 @@ function avroTypeToOpenAPI(
       return { type: 'string', format: 'byte' };
     case 'string':
       return { type: 'string' };
-    case 'record': {
-      const recordNamed = schema as unknown as { name: string; namespace?: string };
-      const name = fullName(recordNamed);
-      if (recordNamed.name && named.has(name)) {
-        const ref = schemaNameToRef(name);
+    case 'record':
+    case 'error': {
+      const { full, namespace: ownNamespace } = fullNameOf(schema, namespace);
+      if (schema.name && named.has(full)) {
+        const ref = schemaNameToRef(full, undefined);
         if (ref) return { $ref: ref };
       }
-      const properties: Record<string, any> = {};
-      const required: string[] = [];
-      for (const f of schema.fields || []) {
-        if (!f || f.name == null) continue;
-        properties[f.name] = avroTypeToOpenAPI(f.type, named, warnings, schemaNameToRef);
-        if (f.default === undefined && !isOptional(f.type)) required.push(f.name);
-      }
-      return {
-        type: 'object',
-        properties,
-        ...(required.length ? { required } : {}),
-        ...(schema.doc ? { description: schema.doc } : {}),
-      };
+      return recordToSchema(schema, named, warnings, schemaNameToRef, ownNamespace);
     }
     case 'enum': {
-      const enumNamed = schema as unknown as { name: string; namespace?: string };
-      const enumName = fullName(enumNamed);
-      if (enumNamed.name && named.has(enumName)) {
-        const ref = schemaNameToRef(enumName);
+      const { full } = fullNameOf(schema, namespace);
+      if (schema.name && named.has(full)) {
+        const ref = schemaNameToRef(full, undefined);
         if (ref) return { $ref: ref };
       }
-      return {
-        type: 'string',
-        enum: (schema.symbols || []).length ? schema.symbols : ['UNKNOWN'],
-        ...(schema.doc ? { description: schema.doc } : {}),
-      };
+      return enumToSchema(schema);
     }
     case 'array':
       return {
         type: 'array',
-        items: avroTypeToOpenAPI(schema.items, named, warnings, schemaNameToRef),
+        items: avroTypeToOpenAPI(schema.items, named, warnings, schemaNameToRef, namespace),
       };
     case 'map':
       return {
         type: 'object',
-        additionalProperties: avroTypeToOpenAPI(schema.values, named, warnings, schemaNameToRef),
+        additionalProperties: avroTypeToOpenAPI(schema.values, named, warnings, schemaNameToRef, namespace),
       };
     case 'fixed':
       return { type: 'string', format: 'byte', description: `Fixed size ${schema.size ?? 0} bytes` };
     default:
+      if (Array.isArray(t) || (t && typeof t === 'object') || (typeof t === 'string' && t)) {
+        // `{ "type": <schema, union or named-type reference> }`: the wrapped type is the type.
+        if (typeof t !== 'string' || schemaNameToRef(t, namespace)) {
+          return avroTypeToOpenAPI(t as AvroSchema, named, warnings, schemaNameToRef, namespace);
+        }
+      }
       warnings.push(`Unsupported Avro type: ${t}`);
       return { type: 'string' };
   }
+}
+
+/**
+ * Convert a record to an object schema. Each field keeps its `doc` (as `description`), its
+ * `default` and its `aliases` (as {@link AVRO_ALIASES_EXTENSION}).
+ *
+ * @param schema - The record schema.
+ * @param named - The named types of the document, by full name.
+ * @param warnings - Collects conversion warnings.
+ * @param schemaNameToRef - Resolves a type reference to a `$ref`.
+ * @param namespace - The record's own namespace, which its fields' types resolve against.
+ * @returns The object schema.
+ */
+function recordToSchema(
+  schema: any,
+  named: Map<string, NamedAvroType>,
+  warnings: string[],
+  schemaNameToRef: AvroRefResolver,
+  namespace: string | undefined
+): Record<string, unknown> {
+  const properties: Record<string, unknown> = {};
+  const required: string[] = [];
+  for (const f of Array.isArray(schema.fields) ? schema.fields : []) {
+    if (!f || f.name == null) continue;
+    const property = avroTypeToOpenAPI(f.type, named, warnings, schemaNameToRef, namespace);
+    if (typeof f.doc === 'string' && f.doc) property.description = f.doc;
+    if (f.default !== undefined) property.default = f.default;
+    if (Array.isArray(f.aliases) && f.aliases.length > 0) property[AVRO_ALIASES_EXTENSION] = f.aliases;
+    properties[f.name] = property;
+    if (f.default === undefined && !isOptional(f.type)) required.push(f.name);
+  }
+  return {
+    type: 'object',
+    properties,
+    ...(required.length ? { required } : {}),
+    ...(schema.doc ? { description: schema.doc } : {}),
+    ...(Array.isArray(schema.aliases) && schema.aliases.length > 0
+      ? { [AVRO_ALIASES_EXTENSION]: schema.aliases }
+      : {}),
+  };
+}
+
+/**
+ * Convert an enum to a string schema with its symbols.
+ *
+ * @param schema - The enum schema.
+ * @returns The string schema; an enum's `default` symbol and `aliases` are kept.
+ */
+function enumToSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  return {
+    type: 'string',
+    enum: Array.isArray(schema.symbols) && schema.symbols.length ? schema.symbols : ['UNKNOWN'],
+    ...(schema.doc ? { description: schema.doc } : {}),
+    ...(schema.default !== undefined ? { default: schema.default } : {}),
+    ...(Array.isArray(schema.aliases) && schema.aliases.length > 0
+      ? { [AVRO_ALIASES_EXTENSION]: schema.aliases }
+      : {}),
+  };
 }
 
 function isOptional(schema: AvroSchema): boolean {
@@ -299,17 +396,11 @@ export function convertAvroToOpenAPI(
   }
 
   const roots: any[] = Array.isArray(input) ? input : [input];
-  const named = new Map<string, { type: string; schema: any }>();
+  const named = new Map<string, NamedAvroType>();
   for (const root of roots) {
-    if (root && typeof root === 'object') collectNamedTypes(root, named);
+    if (root && typeof root === 'object') collectNamedTypes(root, named, undefined, warnings);
   }
 
-  if (named.size === 0) {
-    const first = roots[0];
-    if (first && typeof first === 'object' && (first.type === 'record' || first.type === 'enum')) {
-      collectNamedTypes(first, named);
-    }
-  }
   if (named.size === 0) {
     return {
       success: false,
@@ -320,44 +411,33 @@ export function convertAvroToOpenAPI(
   }
 
   const schemas: Record<string, any> = {};
-  const nameToKey: Record<string, string> = {};
-  const shortNameToFull: Record<string, string> = {};
-  Array.from(named.keys()).forEach((name) => {
-    nameToKey[name] = componentKey(name);
-    const short = name.includes('.') ? name.split('.').pop()! : name;
-    if (!shortNameToFull[short] || short === name) shortNameToFull[short] = name;
-  });
-  const schemaNameToRef = (name: string): string => {
-    const full = nameToKey[name] ? name : shortNameToFull[name];
-    const resolved = full || name;
-    const key = nameToKey[resolved];
-    if (key) return `#/components/schemas/${key}`;
-    if (named.has(resolved)) return `#/components/schemas/${componentKey(resolved)}`;
-    return '';
+  // Short name → full name, only when exactly one type has that short name: a reference that
+  // cannot be resolved by the namespace rules still finds it, but never picks one of two.
+  const shortNameToFull = new Map<string, string | null>();
+  for (const name of named.keys()) {
+    const short = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : name;
+    shortNameToFull.set(short, shortNameToFull.has(short) ? null : name);
+  }
+  const schemaNameToRef: AvroRefResolver = (name, namespace) => {
+    const candidates = name.includes('.') ? [name] : [...(namespace ? [`${namespace}.${name}`] : []), name];
+    for (const candidate of candidates) {
+      if (named.has(candidate)) return `#/components/schemas/${componentKey(candidate)}`;
+    }
+    const short = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : name;
+    const full = shortNameToFull.get(short);
+    return full ? `#/components/schemas/${componentKey(full)}` : '';
   };
 
-  for (const [name, { type: kind, schema }] of named) {
+  for (const [name, { type: kind, schema, namespace }] of named) {
     const key = componentKey(name);
+    if (key in schemas) {
+      warnings.push(`Dropped Avro type ${name}: another type already uses the schema name ${key}.`);
+      continue;
+    }
     if (kind === 'record') {
-      const properties: Record<string, any> = {};
-      const required: string[] = [];
-      for (const f of schema.fields || []) {
-        if (!f || f.name == null) continue;
-        properties[f.name] = avroTypeToOpenAPI(f.type, named, warnings, schemaNameToRef);
-        if (f.default === undefined && !isOptional(f.type)) required.push(f.name);
-      }
-      schemas[key] = {
-        type: 'object',
-        properties,
-        ...(required.length ? { required } : {}),
-        ...(schema.doc ? { description: schema.doc } : {}),
-      };
+      schemas[key] = recordToSchema(schema, named, warnings, schemaNameToRef, namespace);
     } else if (kind === 'enum') {
-      schemas[key] = {
-        type: 'string',
-        enum: (schema.symbols || []).length ? schema.symbols : ['UNKNOWN'],
-        ...(schema.doc ? { description: schema.doc } : {}),
-      };
+      schemas[key] = enumToSchema(schema);
     } else if (kind === 'fixed') {
       schemas[key] = {
         type: 'string',

@@ -62,6 +62,13 @@ than the release named:
   hook, the Compare dialog into its own component with a `useVersionCompare` hook, and replace the
   inline merge, rollback, branch, tag and fork dialogs with the ones in
   `components/ade/version-dialogs/`. Before the next feature is added to that page.
+- **Import conversions on the server** (the second half of [#7873](https://github.com/apiome/apiome/issues/7873),
+  whose bugs are fixed): the Import wizard still converts Swagger 2, Protobuf, GraphQL, Avro, Thrift,
+  RAML and JSON Schema in the browser (`apiome-ui/src/app/utils/*-converter.ts`), beside the
+  apiome-rest import adapters for the same formats. Route the wizard through the adapters, as
+  Postman already is (`/api/import/postman/openapi`), and delete the browser converters, so there
+  is one conversion per format. Compare the adapters' output with the converters' first. Before
+  another format is added to the wizard.
 - **Go for the concurrency-bound planes, a spike** [#7578](https://github.com/apiome/apiome/issues/7578):
   only if 1.0's event-loop fixes leave a plane that still can't keep up.
 

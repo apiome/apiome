@@ -211,6 +211,12 @@ function convertSchema(schema: any, warnings: string[], path: string = ''): any 
       converted.anyOf = [originalSchema, { type: 'null' }];
     }
 
+    // An `enum` beside `nullable: true` must list null itself: in 3.1 `enum` is checked on its
+    // own, so `{ type: ['string', 'null'], enum: ['a'] }` would still reject null.
+    if (Array.isArray(converted.enum) && !converted.enum.includes(null)) {
+      converted.enum = [...converted.enum, null];
+    }
+
     if (path) {
       warnings.push(`Converted nullable property at ${path} to OpenAPI 3.1 format`);
     }
@@ -281,19 +287,19 @@ function convertSchema(schema: any, warnings: string[], path: string = ''): any 
     );
   }
 
-  if (converted.allOf) {
+  if (Array.isArray(converted.allOf)) {
     converted.allOf = converted.allOf.map((s: any, i: number) =>
       convertSchema(s, warnings, path ? `${path}.allOf[${i}]` : `allOf[${i}]`)
     );
   }
 
-  if (converted.oneOf) {
+  if (Array.isArray(converted.oneOf)) {
     converted.oneOf = converted.oneOf.map((s: any, i: number) =>
       convertSchema(s, warnings, path ? `${path}.oneOf[${i}]` : `oneOf[${i}]`)
     );
   }
 
-  if (converted.anyOf) {
+  if (Array.isArray(converted.anyOf)) {
     converted.anyOf = converted.anyOf.map((s: any, i: number) =>
       convertSchema(s, warnings, path ? `${path}.anyOf[${i}]` : `anyOf[${i}]`)
     );

@@ -1,9 +1,8 @@
 /**
  * Postman Collection → OpenAPI through the REST import adapter (MFI-32.7, #4409).
  *
- * The **Postman Collection** import card used to convert in the browser
- * (`postman-to-openapi.ts`, now behind `FEATURE_LEGACY_POSTMAN_IMPORT`). It now sends the collection
- * to `POST /api/import/postman/openapi`, which runs the registered Postman import adapter — schemas
+ * The **Postman Collection** import card used to convert in the browser; that converter and its
+ * flag are deleted (#7873). The card sends the collection to `POST /api/import/postman/openapi`, which runs the registered Postman import adapter — schemas
  * inferred from example bodies, credentials scrubbed — and returns OpenAPI 3.1 plus warnings.
  */
 

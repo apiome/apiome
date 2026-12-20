@@ -1,7 +1,7 @@
 /**
  * The **Postman Collection** import card's panel (MFI-32.7, #4409): it converts through the REST
- * Postman import adapter and continues into the import wizard with the OpenAPI it returns; with
- * `FEATURE_LEGACY_POSTMAN_IMPORT` on it falls back to the retired in-browser converter.
+ * Postman import adapter and continues into the import wizard with the OpenAPI it returns. The
+ * in-browser converter and its flag are deleted (#7873).
  */
 
 import React from 'react';
@@ -10,19 +10,9 @@ import '@testing-library/jest-dom';
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
 
 const convertPostmanWithAdapter = jest.fn<(...args: unknown[]) => Promise<unknown>>();
-const legacyConvert = jest.fn<(...args: unknown[]) => unknown>();
-const flags = { FEATURE_LEGACY_POSTMAN_IMPORT: false };
 
 jest.mock('@/app/utils/postman-import-adapter', () => ({
   convertPostmanWithAdapter: (...args: unknown[]) => convertPostmanWithAdapter(...args),
-}));
-jest.mock('@/app/utils/postman-to-openapi', () => ({
-  convertPostmanJsonToOpenAPIString: (...args: unknown[]) => legacyConvert(...args),
-}));
-jest.mock('@lib/feature-flags', () => ({
-  get FEATURE_LEGACY_POSTMAN_IMPORT() {
-    return flags.FEATURE_LEGACY_POSTMAN_IMPORT;
-  },
 }));
 
 import { PostmanImportPanel } from '@/app/components/ade/dashboard/PostmanImportPanel';
@@ -43,8 +33,6 @@ function convert(onSpecificationFetched = jest.fn()) {
 
 afterEach(() => {
   convertPostmanWithAdapter.mockReset();
-  legacyConvert.mockReset();
-  flags.FEATURE_LEGACY_POSTMAN_IMPORT = false;
 });
 
 describe('PostmanImportPanel', () => {
@@ -61,7 +49,6 @@ describe('PostmanImportPanel', () => {
     expect(JSON.parse(content)).toEqual(OPENAPI);
     expect(filename).toBe('postman-collection-openapi.json');
     expect(screen.getByText('Converted to OpenAPI 3.1')).toBeInTheDocument();
-    expect(legacyConvert).not.toHaveBeenCalled();
   });
 
   test('lists the adapter’s warnings', async () => {
@@ -82,14 +69,5 @@ describe('PostmanImportPanel', () => {
     expect(await screen.findByText('Not a Postman collection')).toBeInTheDocument();
     expect(screen.getByText('Conversion failed')).toBeInTheDocument();
     expect(onFetched).not.toHaveBeenCalled();
-  });
-
-  test('uses the in-browser converter when FEATURE_LEGACY_POSTMAN_IMPORT is on', async () => {
-    flags.FEATURE_LEGACY_POSTMAN_IMPORT = true;
-    legacyConvert.mockReturnValue({ success: true, document: OPENAPI, warnings: [] });
-    const onFetched = convert();
-    await waitFor(() => expect(onFetched).toHaveBeenCalledTimes(1));
-    expect(legacyConvert).toHaveBeenCalledWith(COLLECTION, { baseUrl: 'https://api.example.com' });
-    expect(convertPostmanWithAdapter).not.toHaveBeenCalled();
   });
 });

@@ -9,7 +9,7 @@ import YAML from 'yaml';
 import { extractDirectProperties } from './openapi-schema-direct-properties';
 import { convertSwaggerToOpenAPI, isSwagger2 } from './swagger-converter';
 import { convertJsonSchemaToOpenAPI, isJsonSchema } from './jsonschema-converter';
-import { convertGraphQLToOpenAPI, isGraphQL, isGraphQLIntrospection, convertGraphQLIntrospectionToOpenAPI } from './graphql-converter';
+import { convertGraphQLToOpenAPI, isGraphQLIntrospection, convertGraphQLIntrospectionToOpenAPI } from './graphql-converter';
 import { convertOpenAPI30ToOpenAPI31, isOpenAPI30 } from './openapi30-converter';
 import { convertOpenAPI32ToOpenAPI31, isOpenAPI32 } from './openapi32-converter';
 import { listPathItemOperations } from './openapi-path-operations';
@@ -25,9 +25,10 @@ import {
 } from './openapi-refs';
 import { applyStreamItemSchemas, getMediaTypeItemSchema, getStreamKind, type StreamKind } from './openapi-stream-media-types';
 import { convertRAMLToOpenAPI, isRAML } from './raml-converter';
-import { convertProtobufToOpenAPI, isProtobuf } from './protobuf-converter';
+import { convertProtobufToOpenAPI } from './protobuf-converter';
+import { detectTextFormat } from './text-format-detection';
 import { convertAvroToOpenAPI, isAvroSchemaObject } from './avro-converter';
-import { convertThriftToOpenAPI, isThrift } from './thrift-converter';
+import { convertThriftToOpenAPI } from './thrift-converter';
 
 export interface ParsedProperty {
   name: string;
@@ -360,14 +361,35 @@ function convertSchemaProperty(propName: string, propSchema: any, required: stri
 }
 
 /**
+ * The warnings a converted document starts its import with: one summary line, then every note
+ * the converter wrote, in full. What a converter dropped or changed is never reduced to a count.
+ *
+ * @param sourceFormat - The format converted from, as shown to the user (`Swagger 2.x`).
+ * @param conversionWarnings - The converter's warnings.
+ * @returns The summary line followed by each conversion note.
+ */
+export function conversionGlobalWarnings(sourceFormat: string, conversionWarnings: string[]): string[] {
+  if (conversionWarnings.length === 0) {
+    return [`Successfully converted from ${sourceFormat} to OpenAPI 3.1.x`];
+  }
+  return [
+    `Converted from ${sourceFormat} to OpenAPI 3.1.x with ${conversionWarnings.length} conversion notes`,
+    ...conversionWarnings
+  ];
+}
+
+/**
  * Parses an OpenAPI specification and extracts classes/schemas
  */
 export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
   try {
     let spec: any;
 
-    // Check GraphQL first so that schemas with enum/union/type are not misdetected as Protobuf or Thrift
-    if (isGraphQL(specContent)) {
+    // One shared detector decides between the text formats (GraphQL SDL, Protobuf, Thrift), so
+    // this parser converts a file as the same format the analysis step showed.
+    const textFormat = detectTextFormat(specContent);
+
+    if (textFormat === 'graphql') {
       const conversionResult = convertGraphQLToOpenAPI(specContent);
 
       if (!conversionResult.success) {
@@ -381,15 +403,13 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
 
       spec = conversionResult.document;
 
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from GraphQL Schema to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from GraphQL Schema to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('GraphQL Schema', conversionResult.warnings);
 
       return parseOpenAPISpecInternal(spec, globalWarnings);
     }
 
-    // Check if this is Protobuf (.proto) content (#238)
-    if (isProtobuf(specContent)) {
+    // Protobuf (.proto) content (#238)
+    if (textFormat === 'protobuf') {
       const conversionResult = convertProtobufToOpenAPI(specContent);
 
       if (!conversionResult.success) {
@@ -403,15 +423,13 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
 
       spec = conversionResult.document;
 
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from Protocol Buffers to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from Protocol Buffers to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('Protocol Buffers', conversionResult.warnings);
 
       return parseOpenAPISpecInternal(spec, globalWarnings);
     }
 
-    // Thrift IDL (.thrift) — after GraphQL so enum/union-heavy GraphQL is not misdetected
-    if (isThrift(specContent)) {
+    // Thrift IDL (.thrift)
+    if (textFormat === 'thrift') {
       const conversionResult = convertThriftToOpenAPI(specContent);
 
       if (!conversionResult.success) {
@@ -425,9 +443,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
 
       spec = conversionResult.document;
 
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from Apache Thrift to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from Apache Thrift to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('Apache Thrift', conversionResult.warnings);
 
       return parseOpenAPISpecInternal(spec, globalWarnings);
     }
@@ -455,9 +471,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
 
       spec = conversionResult.document;
 
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from Apache Avro to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from Apache Avro to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('Apache Avro', conversionResult.warnings);
 
       return parseOpenAPISpecInternal(spec, globalWarnings);
     }
@@ -477,9 +491,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
 
       spec = conversionResult.document;
 
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from RAML to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from RAML to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('RAML', conversionResult.warnings);
 
       return parseOpenAPISpecInternal(spec, globalWarnings);
     }
@@ -501,9 +513,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
       spec = conversionResult.document;
 
       // Add conversion warnings to global warnings
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from Swagger 2.x to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from Swagger 2.x to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('Swagger 2.x', conversionResult.warnings);
 
       // Continue with the converted spec
       return parseOpenAPISpecInternal(spec, globalWarnings);
@@ -527,9 +537,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
       spec = conversionResult.document;
 
       // Add conversion warnings to global warnings
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from OpenAPI ${originalVersion} to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : [`Successfully converted from OpenAPI ${originalVersion} to OpenAPI 3.1.x`];
+      const globalWarnings = conversionGlobalWarnings(`OpenAPI ${originalVersion}`, conversionResult.warnings);
 
       // Continue with the converted spec
       return parseOpenAPISpecInternal(spec, globalWarnings);
@@ -585,9 +593,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
       spec = conversionResult.document;
 
       // Add conversion warnings to global warnings
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from JSON Schema to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from JSON Schema to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('JSON Schema', conversionResult.warnings);
 
       // Continue with the converted spec
       return parseOpenAPISpecInternal(spec, globalWarnings);
@@ -610,9 +616,7 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
       spec = conversionResult.document;
 
       // Add conversion warnings to global warnings
-      const globalWarnings = conversionResult.warnings.length > 0
-        ? [`Converted from GraphQL introspection to OpenAPI 3.1.x with ${conversionResult.warnings.length} conversion notes`]
-        : ['Successfully converted from GraphQL introspection to OpenAPI 3.1.x'];
+      const globalWarnings = conversionGlobalWarnings('GraphQL introspection', conversionResult.warnings);
 
       // Continue with the converted spec
       return parseOpenAPISpecInternal(spec, globalWarnings);
