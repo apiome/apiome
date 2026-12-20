@@ -1,0 +1,24 @@
+---
+slug: cli-operations-show
+title: "apiome operations show works again"
+description: "The command finds an operation by operationId and shows only that operation's parameters, request body and responses."
+authors: [apiome]
+---
+
+**CLI fix.** `apiome operations show` prints the operation you ask for, with its own parameters,
+request body and responses. (#7682)
+
+{/* truncate */}
+
+## Fixed
+
+- **The command failed for most operations.** It called REST routes that do not exist as soon as the
+  path had a request body or a response.
+- **An `operationId` was never found.** `apiome operations show createPayment` now finds the
+  operation by its `operationId`, as well as by its UUID.
+- **Details came from the whole path.** The output listed every parameter and response of the path,
+  and its first request body. It now lists only those linked to the operation.
+- **`--method` and `--tag` had no effect.** They now narrow the lookup, for example when two
+  operations share an `operationId`.
+- **`--json`** gives `request_body` and each entry of `responses` as the API returns them, with their
+  `content_types`.

@@ -147,6 +147,25 @@ def resolve_path_record(
     raise typer.Exit(EXIT_USAGE)
 
 
+def operation_matches(
+    operation: dict[str, Any], methods: list[str] | None, tags: list[str] | None
+) -> bool:
+    """Whether an operation of ``…/full`` passes ``--method`` / ``--tag``.
+
+    Args:
+        operation: The operation, with its ``description``.
+        methods: Upper-case HTTP methods, any of which passes; empty or ``None`` for all.
+        tags: OpenAPI tags, any of which passes; empty or ``None`` for all.
+    """
+    if methods and str(operation.get("operation") or "").upper() not in methods:
+        return False
+    if tags:
+        description = operation.get("description") if isinstance(operation.get("description"), dict) else {}
+        own = description.get("tags") if isinstance(description.get("tags"), list) else []
+        return any(tag in own for tag in tags)
+    return True
+
+
 def locate_operation(
     client: RestClient,
     tenant_slug: str,
@@ -156,46 +175,50 @@ def locate_operation(
     methods: list[str] | None = None,
     tags: list[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Find an operation by UUID or OpenAPI ``operationId`` across all version paths."""
+    """Find an operation by UUID or OpenAPI ``operationId`` across all version paths.
+
+    Reads each path's ``…/full``: ``…/{path_id}/operations`` carries no ``operationId``, and only
+    ``…/full`` gives the parameters, request body and responses linked to each operation.
+
+    Args:
+        client: The REST client.
+        tenant_slug: The tenant.
+        version_id: The version to search.
+        operation_ref: The operation's UUID or its ``operationId``.
+        methods: Only consider operations with one of these upper-case HTTP methods.
+        tags: Only consider operations with one of these tags.
+
+    Returns:
+        ``(path, operation)``: the path's list record and the operation's ``…/full`` entry.
+
+    Raises:
+        typer.Exit: ``EXIT_USAGE`` when the reference is empty, unknown or ambiguous.
+    """
     ref = operation_ref.strip()
     if not ref:
         typer.echo("Operation reference cannot be empty.", err=True)
         raise typer.Exit(EXIT_USAGE)
 
-    operation_uuid: UUID | None = None
     try:
         operation_uuid = UUID(ref)
     except ValueError:
         operation_uuid = None
 
-    paths, _total = fetch_version_paths(
-        client,
-        tenant_slug,
-        version_id,
-        methods=methods,
-        tags=tags,
-    )
+    paths, _total = fetch_version_paths(client, tenant_slug, version_id)
     matches: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for path_row in paths:
         path_id = path_row.get("id")
         if not isinstance(path_id, str):
             continue
-        operations, _op_total = fetch_path_operations(
-            client,
-            tenant_slug,
-            version_id,
-            UUID(path_id),
-            methods=methods,
-            tags=tags,
-        )
-        for operation_row in operations:
-            if operation_uuid is not None and str(operation_row.get("id")) == str(operation_uuid):
-                return (path_row, operation_row)
-            description = operation_row.get("description")
-            if isinstance(description, dict):
-                op_id = description.get("operation_id")
-                if isinstance(op_id, str) and op_id == ref:
-                    matches.append((path_row, operation_row))
+        full = fetch_path_full(client, tenant_slug, version_id, UUID(path_id))
+        for operation in full.get("operations") or []:
+            if not operation_matches(operation, methods, tags):
+                continue
+            if operation_uuid is not None and str(operation.get("id")) == str(operation_uuid):
+                return (path_row, operation)
+            description = operation.get("description")
+            if isinstance(description, dict) and description.get("operation_id") == ref:
+                matches.append((path_row, operation))
 
     if len(matches) == 1:
         return matches[0]
@@ -204,64 +227,6 @@ def locate_operation(
         raise typer.Exit(EXIT_USAGE)
     typer.echo(f"Operation reference {operation_ref!r} is ambiguous on the server.", err=True)
     raise typer.Exit(EXIT_USAGE)
-
-
-def fetch_operation_parameters(
-    client: RestClient,
-    tenant_slug: str,
-    version_id: UUID,
-    path_id: UUID,
-    operation_id: UUID,
-) -> list[dict[str, Any]]:
-    """Return shared path parameters for a path."""
-    base = f"{version_paths_base(tenant_slug, version_id)}/{path_id}/parameters"
-    parameters, _total = fetch_list(client, base)
-    return [p for p in parameters if isinstance(p.get("id"), str)]
-
-
-def fetch_operation_request_body(
-    client: RestClient,
-    tenant_slug: str,
-    version_id: UUID,
-    path_id: UUID,
-    operation_id: UUID,
-) -> dict[str, Any] | None:
-    """Return the first request body for a path, if any."""
-    base = f"{version_paths_base(tenant_slug, version_id)}/{path_id}/request-bodies"
-    bodies, _total = fetch_list(client, base)
-    for body in bodies:
-        body_id = body.get("id")
-        if not isinstance(body_id, str):
-            continue
-        contents, _content_total = fetch_list(
-            client,
-            f"{base}/{body_id}/contents",
-        )
-        return {"body": body, "contents": contents}
-    return None
-
-
-def fetch_operation_responses(
-    client: RestClient,
-    tenant_slug: str,
-    version_id: UUID,
-    path_id: UUID,
-    operation_id: UUID,
-) -> list[dict[str, Any]]:
-    """Return shared path responses for a path with content rows."""
-    base = f"{version_paths_base(tenant_slug, version_id)}/{path_id}/responses"
-    responses, _total = fetch_list(client, base)
-    result: list[dict[str, Any]] = []
-    for response_row in responses:
-        response_id = response_row.get("id")
-        if not isinstance(response_id, str):
-            continue
-        contents, _content_total = fetch_list(
-            client,
-            f"{base}/{response_id}/contents",
-        )
-        result.append({"response": response_row, "contents": contents})
-    return result
 
 
 def build_path_operation_rows(

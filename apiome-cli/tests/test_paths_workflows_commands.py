@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from typer.testing import CliRunner
@@ -253,104 +254,163 @@ def test_paths_show_json_mode(httpx_mock: object) -> None:
     assert payload["operations"] == [_OPERATION]
 
 
-def test_operations_show_by_operation_id(httpx_mock: object) -> None:
-    """operations show locates an operationId across version paths."""
-    _mock_project_version_scope(httpx_mock)
+def _detailed(operation: dict, **details: object) -> dict:
+    """An operation as ``GET …/{path_id}/full`` returns it."""
+    return {**operation, "parameters": [], "requestBody": None, "responses": [], **details}
+
+
+_GET_OPERATION_ID = "dddddddd-dddd-4ddd-8ddd-000000000001"
+_POST_BODY = {
+    "id": "body-post",
+    "name": "PaymentBody",
+    "required": True,
+    "content_types": [{"media_type": "application/json", "class_id": "class-1", "class_name": "Payment"}],
+}
+_POST_RESPONSES = [
+    {
+        "id": "response-201",
+        "status_code": "201",
+        "content_types": [{"media_type": "application/json", "inline_schema": {"type": "object"}}],
+    },
+    {"id": "response-204", "status_code": "204", "class_id": "class-1", "content_types": []},
+]
+_IDEMPOTENCY_KEY = {
+    "id": "param-key",
+    "name": "Idempotency-Key",
+    "in_location": "header",
+    "data": {"schema": {"type": "string"}},
+}
+# The GET comes first and has its own details: none of them may appear for the POST.
+_FULL_PATH = {
+    **_PATH,
+    "operations": [
+        _detailed(
+            {
+                **_OPERATION,
+                "id": _GET_OPERATION_ID,
+                "operation": "GET",
+                "description": {"operation_id": "listPayments", "tags": ["reports"]},
+            },
+            parameters=[{"id": "param-cursor", "name": "cursor", "in_location": "query", "data": {}}],
+            responses=[
+                {"id": "response-200", "status_code": "200", "content_types": [{"media_type": "text/csv"}]}
+            ],
+        ),
+        _detailed(
+            _OPERATION, parameters=[_IDEMPOTENCY_KEY], requestBody=_POST_BODY, responses=_POST_RESPONSES
+        ),
+    ],
+}
+
+
+def _mock_operation_lookup(httpx_mock: object, *full_paths: dict) -> None:
+    """Mock the version's path list and each path's ``…/full``; any other route fails the test."""
     httpx_mock.add_response(
         url=f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}",
-        json={"total": 1, "offset": 0, "limit": 50, "items": [_PATH]},
+        json=[{key: value for key, value in full.items() if key != "operations"} for full in full_paths],
     )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/operations"
-        ),
-        json={"total": 1, "offset": 0, "limit": 50, "items": [_OPERATION]},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/parameters"
-        ),
-        json={"total": 0, "offset": 0, "limit": 50, "items": []},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/request-bodies"
-        ),
-        json={"total": 0, "offset": 0, "limit": 50, "items": []},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/responses"
-        ),
-        json={"total": 0, "offset": 0, "limit": 50, "items": []},
+    for full in full_paths:
+        httpx_mock.add_response(
+            url=f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{full['id']}/full",
+            json=full,
+        )
+
+
+def _show_operation(ref: str, *options: str, as_json: bool = False) -> object:
+    """Run ``operations show`` with the project and version given as UUIDs."""
+    scope = ["--project", _PROJECT_ID, "--version", _VERSION_ID]
+    return runner.invoke(
+        app, [*(["--json"] if as_json else []), "operations", "show", ref, *scope, *options]
     )
 
-    result = runner.invoke(
-        app,
-        [
-            "operations",
-            "show",
-            "createPayment",
-            "--project",
-            "payments-api",
-            "--version",
-            "1.0.0",
-        ],
-    )
 
-    assert result.exit_code == EXIT_SUCCESS
-    assert "createPayment" in result.stdout
-    assert "Parameters: 0" in result.stdout
+def test_operations_show_by_operation_id(httpx_mock: object) -> None:
+    """operations show prints the named operation's details, not its sibling's (#7682)."""
+    _mock_operation_lookup(httpx_mock, _FULL_PATH)
+
+    result = _show_operation("createPayment")
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "Method: POST" in result.stdout
+    assert "Operation ID: createPayment" in result.stdout
+    assert "Parameters: 1" in result.stdout
+    assert re.search(r"Idempotency-Key\W+header\W+inline", result.stdout)
+    assert "Required: True" in result.stdout
+    assert "application/json: $ref" in result.stdout
+    assert "Responses: 2" in result.stdout
+    assert re.search(r"201\W+application/json\W+inline", result.stdout)
+    assert re.search(r"204\W+\$ref", result.stdout)
+    assert "cursor" not in result.stdout
+    assert "text/csv" not in result.stdout
 
 
 def test_operations_show_json_mode(httpx_mock: object) -> None:
-    """operations show --json emits enriched operation detail."""
-    httpx_mock.add_response(
-        url=f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}",
-        json={"total": 1, "offset": 0, "limit": 50, "items": [_PATH]},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/operations"
-        ),
-        json={"total": 1, "offset": 0, "limit": 50, "items": [_OPERATION]},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/parameters"
-        ),
-        json={"total": 0, "offset": 0, "limit": 50, "items": []},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/request-bodies"
-        ),
-        json={"total": 0, "offset": 0, "limit": 50, "items": []},
-    )
-    httpx_mock.add_response(
-        url=(
-            f"http://localhost:8000/v1/paths/acme-corp/{_VERSION_ID}/{_PATH_ID}/responses"
-        ),
-        json={"total": 0, "offset": 0, "limit": 50, "items": []},
+    """operations show --json emits the operation's own rows as the API returns them (#7682)."""
+    _mock_operation_lookup(httpx_mock, _FULL_PATH)
+
+    result = _show_operation(_OPERATION_ID, as_json=True)
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert json.loads(result.stdout) == {
+        "path": _PATH,
+        "operation": _OPERATION,
+        "parameters": [_IDEMPOTENCY_KEY],
+        "request_body": _POST_BODY,
+        "responses": _POST_RESPONSES,
+    }
+
+
+def test_operations_show_without_details(httpx_mock: object) -> None:
+    """An operation with no parameters, body, responses or description still prints."""
+    bare = _detailed({**_OPERATION, "description": None})
+    _mock_operation_lookup(httpx_mock, {**_PATH, "operations": [bare]})
+
+    result = _show_operation(_OPERATION_ID)
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "Parameters: 0" in result.stdout
+    assert "Request body: (none)" in result.stdout
+    assert "Responses: 0" in result.stdout
+
+
+def test_operations_show_unknown_operation_exits_usage(httpx_mock: object) -> None:
+    """An operation that no path has is a usage error."""
+    _mock_operation_lookup(httpx_mock, _FULL_PATH, {**_PATH, "id": _WORKFLOW_ID, "operations": []})
+
+    result = _show_operation("refundPayment")
+
+    assert result.exit_code == EXIT_USAGE
+    assert "Operation not found: 'refundPayment'" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        (("--method", "get"), "GET"),
+        (("--tag", "payments"), "POST"),
+        (("--method", "get", "--tag", "payments"), None),
+        ((), None),
+    ],
+)
+def test_operations_show_filters_narrow_the_lookup(
+    httpx_mock: object, options: tuple[str, ...], expected: str | None
+) -> None:
+    """--method / --tag pick between operations that share an operationId."""
+    get_operation, post_operation = _FULL_PATH["operations"]
+    description = {**get_operation["description"], "operation_id": "createPayment"}
+    _mock_operation_lookup(
+        httpx_mock,
+        {**_PATH, "operations": [{**get_operation, "description": description}, post_operation]},
     )
 
-    result = runner.invoke(
-        app,
-        [
-            "--json",
-            "operations",
-            "show",
-            _OPERATION_ID,
-            "--project",
-            _PROJECT_ID,
-            "--version",
-            _VERSION_ID,
-        ],
-    )
+    result = _show_operation("createPayment", *options)
 
-    assert result.exit_code == EXIT_SUCCESS
-    payload = json.loads(result.stdout.strip())
-    assert payload["operation"]["id"] == _OPERATION_ID
+    if expected:
+        assert result.exit_code == EXIT_SUCCESS, result.output
+        assert f"Method: {expected}" in result.stdout
+    else:
+        assert result.exit_code == EXIT_USAGE
+        assert ("not found" if options else "is ambiguous") in result.stderr
 
 
 def test_paths_list_missing_project_exits_usage(httpx_mock: object) -> None:

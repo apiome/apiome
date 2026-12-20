@@ -12,10 +12,16 @@ from apiome_cli.terminal import make_console
 
 
 def _schema_kind(row: dict[str, Any]) -> str:
-    """Return ``$ref``, ``inline``, or empty for a parameter/content row."""
-    if row.get("class_id"):
+    """Return ``$ref``, ``inline``, or empty for a parameter, content or response row.
+
+    A parameter keeps its schema under ``data.schema``; the others have ``class_id`` or
+    ``inline_schema``.
+    """
+    data = row.get("data")
+    schema = data.get("schema") if isinstance(data, dict) else None
+    if row.get("class_id") or (isinstance(schema, dict) and schema.get("$ref")):
         return "$ref"
-    if row.get("inline_schema") is not None:
+    if row.get("inline_schema") is not None or schema:
         return "inline"
     return ""
 
@@ -55,18 +61,19 @@ def emit_path_tree(full: dict[str, Any]) -> None:
     typer.echo("\n".join(render_tree(full)))
 
 
-def emit_operation_show(
-    path_record: dict[str, Any],
-    operation_record: dict[str, Any],
-    *,
-    parameters: list[dict[str, Any]],
-    request_body: dict[str, Any] | None,
-    responses: list[dict[str, Any]],
-) -> None:
-    """Render detailed operation inspection output."""
+def emit_operation_show(path_record: dict[str, Any], operation: dict[str, Any]) -> None:
+    """Render detailed operation inspection output.
+
+    Args:
+        path_record: The operation's path.
+        operation: The operation's entry of ``GET …/{path_id}/full``.
+    """
+    parameters = operation.get("parameters") or []
+    request_body = operation.get("requestBody")
+    responses = operation.get("responses") or []
     typer.echo(f"Path: {path_record.get('pathname', '')}")
-    typer.echo(f"Method: {operation_record.get('operation', '')}")
-    description = operation_record.get("description")
+    typer.echo(f"Method: {operation.get('operation', '')}")
+    description = operation.get("description")
     if isinstance(description, dict):
         if description.get("operation_id"):
             typer.echo(f"Operation ID: {description['operation_id']}")
@@ -92,61 +99,48 @@ def emit_operation_show(
             )
         make_console().print(param_table)
 
-    if request_body is None:
+    if not request_body:
         typer.echo("Request body: (none)")
     else:
-        body = request_body.get("body")
-        contents = request_body.get("contents")
+        contents = request_body.get("content_types") or []
         typer.echo("Request body:")
-        if isinstance(body, dict):
-            typer.echo(f"  Required: {body.get('required', False)}")
+        typer.echo(f"  Required: {request_body.get('required', False)}")
         typer.echo(f"  Media types: {_media_types_from_contents(contents)}")
-        if isinstance(contents, list):
-            for content in contents:
-                if isinstance(content, dict):
-                    typer.echo(
-                        f"    {content.get('media_type', '')}: {_schema_kind(content)}",
-                    )
+        for content in contents:
+            typer.echo(f"    {content.get('media_type', '')}: {_schema_kind(content)}")
 
     typer.echo(f"Responses: {len(responses)}")
     if responses:
         response_table = Table(show_header=True, header_style="bold")
-        response_table.add_column("Name")
         response_table.add_column("Status")
         response_table.add_column("Media types")
         response_table.add_column("Schema kinds")
-        for entry in responses:
-            response_row = entry.get("response")
-            contents = entry.get("contents")
-            if not isinstance(response_row, dict):
-                continue
-            kinds = []
-            if isinstance(contents, list):
-                kinds = [_schema_kind(content) for content in contents if isinstance(content, dict)]
+        for response in responses:
+            contents = response.get("content_types") or []
+            # A response without content types may hold the schema itself.
+            kinds = [_schema_kind(row) for row in contents or [response]]
             response_table.add_row(
-                str(response_row.get("name", "")),
-                str(response_row.get("status_code", response_row.get("status", ""))),
+                str(response.get("status_code", "")),
                 _media_types_from_contents(contents),
                 ", ".join(kind for kind in kinds if kind),
             )
         make_console().print(response_table)
 
 
-def emit_operation_show_json(
-    path_record: dict[str, Any],
-    operation_record: dict[str, Any],
-    *,
-    parameters: list[dict[str, Any]],
-    request_body: dict[str, Any] | None,
-    responses: list[dict[str, Any]],
-) -> None:
-    """Emit enriched operation detail for ``operations show --json``."""
+def emit_operation_show_json(path_record: dict[str, Any], operation: dict[str, Any]) -> None:
+    """Emit ``operations show --json``: the path, the operation and its linked rows as the API has them.
+
+    Args:
+        path_record: The operation's path.
+        operation: The operation's entry of ``GET …/{path_id}/full``.
+    """
+    details = ("parameters", "requestBody", "responses")
     emit_json(
         {
             "path": path_record,
-            "operation": operation_record,
-            "parameters": parameters,
-            "request_body": request_body,
-            "responses": responses,
+            "operation": {key: value for key, value in operation.items() if key not in details},
+            "parameters": operation.get("parameters") or [],
+            "request_body": operation.get("requestBody"),
+            "responses": operation.get("responses") or [],
         },
     )
