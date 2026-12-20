@@ -1,0 +1,23 @@
+---
+slug: export-download-errors
+title: "A failed export download no longer writes an error as your spec"
+description: "apiome export now stops with a non-zero exit when the artifact download fails, instead of saving the error message as the output file."
+authors: [apiome]
+---
+
+**CLI fix.** When an export job finished but its download was refused, `apiome export` saved the
+server's error message to your output file and exited 0.
+
+{/* truncate */}
+
+## Fixed
+
+- **A failed download was written as the artifact.** If the download answered 404, 410, 403 or 500
+  (an expired artifact, a missing permission or a server fault), the JSON error was saved to `--out`,
+  "Wrote N bytes" was printed and the command exited 0. A CI pipeline could publish that error as its
+  OpenAPI document. The command now prints the error, writes nothing and exits non-zero (`2` for a
+  4xx, `1` for a 5xx). This applies to `apiome export`, multi-target export and export presets.
+
+## What changes for you
+
+- Nothing to do. A pipeline that used to publish an error body now fails at the export step.
