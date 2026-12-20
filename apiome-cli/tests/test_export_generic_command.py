@@ -292,3 +292,35 @@ def test_export_targets_table_says_why_a_target_is_unavailable(httpx_mock: objec
     rows = {row["key"]: row for row in target_rows(_targets_with_unavailable("sample")["targets"])}
     assert (rows["sample"]["available"], rows["sample"]["reason"]) == ("no", _UNAVAILABLE_REASON)
     assert rows["openapi"]["reason"] is None
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_exit"),
+    [(404, EXIT_USAGE), (410, EXIT_USAGE), (403, EXIT_USAGE), (500, EXIT_ERROR)],
+)
+def test_generic_export_failed_download_writes_nothing_and_exits_nonzero(
+    httpx_mock: object, tmp_path: Path, status_code: int, expected_exit: int
+) -> None:
+    """A failing download must not write the error body as the artifact (#7681)."""
+    _mock_scope(httpx_mock)
+    _mock_preview(httpx_mock)
+    _mock_targets(httpx_mock)
+    httpx_mock.add_response(
+        url=_JOBS_URL,
+        method="POST",
+        json={"job_id": _JOB_ID, "status_path": f"/v1/export/acme-corp/jobs/{_JOB_ID}"},
+        status_code=202,
+    )
+    httpx_mock.add_response(url=_JOB_STATUS_URL, json=_JOB_LOSSLESS)
+    httpx_mock.add_response(
+        url=_DOWNLOAD_URL,
+        status_code=status_code,
+        json={"detail": "artifact unavailable"},
+    )
+    out = tmp_path / "spec.json"
+
+    result = runner.invoke(app, _generic_args(str(out)))
+
+    assert result.exit_code == expected_exit
+    assert not out.exists()
+    assert "Wrote" not in result.output

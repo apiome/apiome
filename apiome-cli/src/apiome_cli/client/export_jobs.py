@@ -219,9 +219,15 @@ def download_export_job_artifact(
     -------
     tuple[bytes, str | None, str | None]
         Body bytes, ``Content-Type``, and ``Content-Disposition`` (if any).
+
+    Raises
+    ------
+    typer.Exit
+        When the download answers a non-success HTTP status (404, 410, 403, 500, …);
+        the error is printed to stderr and nothing is returned for the caller to write.
     """
     path = download_path or api_paths.export_job_download(tenant_slug, job_id)
-    response = client.get_raw(path)
+    response = client.get(path)  # exits non-zero on 4xx/5xx: never write an error body as the artifact
     return (
         response.content,
         response.headers.get("Content-Type"),
