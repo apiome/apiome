@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
+import { useState, useEffect, useCallback, useImperativeHandle, useRef, forwardRef } from 'react';
 import { Link2, Eye, EyeOff, CheckCircle2, AlertTriangle, FileCode, Globe } from 'lucide-react';
 import { fetchSpecificationFromUrl, validateImportUrl, UrlImportOptions, UrlImportResult } from '../../../utils/url-import';
 import type { UrlImportSource } from '../../../utils/url-import-record';
@@ -28,6 +28,13 @@ interface UrlImportPanelProps {
     metadata?: FileMetadataPreview,
     source?: UrlImportSource
   ) => void;
+  /**
+   * Called when the fetched document no longer matches the form — a field was edited, or a new
+   * test started — so the wizard never analyzes URL A while the field shows B (#7858).
+   */
+  onSpecificationInvalidated?: () => void;
+  /** A document already fetched from a URL without credentials, shown as tested on mount. */
+  initialSpecification?: { url: string; content: string; metadata: FileMetadataPreview | null } | null;
   /** Switch import source (same step, different panel). */
   onSelectSource?: (source: ImportSourceTabId) => void;
   onFooterStateChange?: (state: UrlImportFooterState) => void;
@@ -38,11 +45,11 @@ interface UrlImportPanelProps {
 type AuthType = 'none' | 'bearer' | 'apiKey' | 'basic';
 
 const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(function UrlImportPanel(
-  { onSpecificationFetched, onSelectSource, onFooterStateChange, tabDisabledIds },
+  { onSpecificationFetched, onSpecificationInvalidated, initialSpecification, onSelectSource, onFooterStateChange, tabDisabledIds },
   ref
 ) {
   // Form state
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(initialSpecification?.url ?? '');
   const [authType, setAuthType] = useState<AuthType>('none');
   const [token, setToken] = useState('');
   const [apiKeyHeader, setApiKeyHeader] = useState('X-API-Key');
@@ -57,9 +64,16 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
   // UI state
   const [urlError, setUrlError] = useState<string | null>(null);
   const [isFetching, setIsFetching] = useState(false);
-  const [fetchResult, setFetchResult] = useState<UrlImportResult | null>(null);
-  const [fileMetadata, setFileMetadata] = useState<FileMetadataPreview | null>(null);
-  const [urlTested, setUrlTested] = useState(false);
+  const [fetchResult, setFetchResult] = useState<UrlImportResult | null>(
+    initialSpecification ? { success: true, content: initialSpecification.content } : null
+  );
+  const [fileMetadata, setFileMetadata] = useState<FileMetadataPreview | null>(
+    initialSpecification?.metadata ?? null
+  );
+  const [urlTested, setUrlTested] = useState(Boolean(initialSpecification));
+
+  /** The newest fetch; an older answer is dropped. */
+  const requestToken = useRef(0);
 
   // Validate URL on change
   useEffect(() => {
@@ -93,6 +107,9 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
       timeout: 30000
     };
 
+    const request = ++requestToken.current;
+    const isCurrent = () => requestToken.current === request;
+    onSpecificationInvalidated?.();
     setIsFetching(true);
     setFetchResult(null);
     setFileMetadata(null);
@@ -100,6 +117,7 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
 
     try {
       const result = await fetchSpecificationFromUrl(options);
+      if (!isCurrent()) return;
       setFetchResult(result);
 
       if (result.success && result.content) {
@@ -115,12 +133,13 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
         });
       }
     } catch (error) {
+      if (!isCurrent()) return;
       setFetchResult({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch specification'
       });
     } finally {
-      setIsFetching(false);
+      if (isCurrent()) setIsFetching(false);
     }
   }, [
     url,
@@ -133,7 +152,8 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
     followRedirects,
     resolveExternalRefs,
     cacheFetched,
-    onSpecificationFetched
+    onSpecificationFetched,
+    onSpecificationInvalidated
   ]);
 
   useImperativeHandle(ref, () => ({
@@ -148,12 +168,25 @@ const UrlImportPanel = forwardRef<UrlImportPanelHandle, UrlImportPanelProps>(fun
     });
   }, [url, urlError, isFetching, urlTested, fetchResult?.success, onFooterStateChange]);
 
-  // Reset tested state when URL or auth changes
+  // Everything that decides which document a fetch returns.
+  const inputsKey = JSON.stringify([
+    url, authType, token, apiKeyHeader, username, password, followRedirects, resolveExternalRefs,
+  ]);
+  const lastInputsKey = useRef(inputsKey);
+
+  // Reset the tested state, here and in the wizard, when an input changes. The key is compared so
+  // that mounting with `initialSpecification` is not read as an edit.
   useEffect(() => {
+    if (lastInputsKey.current === inputsKey) return;
+    lastInputsKey.current = inputsKey;
+    // A fetch in flight is for the previous inputs: drop its answer.
+    requestToken.current += 1;
+    setIsFetching(false);
     setUrlTested(false);
     setFetchResult(null);
     setFileMetadata(null);
-  }, [url, authType, token, apiKeyHeader, username, password]);
+    onSpecificationInvalidated?.();
+  }, [inputsKey, onSpecificationInvalidated]);
 
   return (
     <div className="space-y-6">

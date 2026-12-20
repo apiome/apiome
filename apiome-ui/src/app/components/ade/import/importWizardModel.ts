@@ -184,6 +184,8 @@ export interface ImportFooterState {
   hasSelection?: boolean;
   /** Preview is asking whether the import is a new version of an existing Project (IXH-3.7). */
   checkingChanges?: boolean;
+  /** The import has been asked for and the server has not answered yet (#7858). */
+  starting?: boolean;
 }
 
 /** One footer button. */
@@ -233,11 +235,12 @@ function intakePrimary(state: ImportFooterState): ImportFooterAction | null {
 /**
  * The whole footer for a state.
  *
- * The two rules the ticket's acceptance criteria name are here rather than in the JSX:
+ * The rules the ticket's acceptance criteria name are here rather than in the JSX:
  *
  *   - **Back is disabled during import.** A running job owns rows in the database; stepping
  *     back off it would leave them with nothing watching. It re-enables the moment the job
  *     reaches a terminal state.
+ *   - **Nothing is offered while an import is starting.** A second press would start a second job.
  *   - **Closing costs something, and the verb says so.** *Cancel* on a step that has written
  *     nothing, *Close* once the job has landed.
  *
@@ -246,6 +249,15 @@ function intakePrimary(state: ImportFooterState): ImportFooterAction | null {
  */
 export function importFooterFor(state: ImportFooterState): ImportFooter {
   const { step, importComplete, importSucceeded } = state;
+
+  if (state.starting) {
+    return {
+      back: { label: '← Back', disabled: true },
+      cancel: { label: 'Cancel', disabled: true },
+      primary: { label: 'Starting import…', disabled: true },
+      keepAnyway: null,
+    };
+  }
 
   if (step === 'source') {
     return {

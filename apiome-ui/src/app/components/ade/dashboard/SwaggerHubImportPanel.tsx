@@ -9,6 +9,8 @@ import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 
 interface SwaggerHubImportPanelProps {
   onSpecificationFetched: (content: string, filename: string, metadata?: FileMetadataPreview) => void;
+  /** Called when the fetched document no longer matches the form, so the wizard drops it (#7858). */
+  onSpecificationInvalidated?: () => void;
 }
 
 
@@ -16,7 +18,8 @@ interface SwaggerHubImportPanelProps {
 const SWAGGERHUB_ONLY_REASON = 'This panel imports from SwaggerHub only';
 
 export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
-  onSpecificationFetched
+  onSpecificationFetched,
+  onSpecificationInvalidated
 }) => {
   // Form state
   const [owner, setOwner] = useState('');
@@ -88,6 +91,7 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
     // and an older answer must not publish API A to the wizard while the form shows B (RCU-70, #7874).
     const token = ++requestToken.current;
     const isCurrent = () => requestToken.current === token;
+    onSpecificationInvalidated?.();
     setIsFetching(true);
     setFetchResult(null);
     setFileMetadata(null);
@@ -126,7 +130,8 @@ export const SwaggerHubImportPanel: React.FC<SwaggerHubImportPanelProps> = ({
     setSpecTested(false);
     setFetchResult(null);
     setFileMetadata(null);
-  }, [owner, apiName, version, apiKey, useLatestVersion]);
+    onSpecificationInvalidated?.();
+  }, [owner, apiName, version, apiKey, useLatestVersion, onSpecificationInvalidated]);
 
   const canTest = owner.trim() && apiName.trim() && !ownerError && !apiNameError && !versionError;
 
