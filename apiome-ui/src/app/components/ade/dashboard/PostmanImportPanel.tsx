@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { Upload, FileCode, CheckCircle2, AlertTriangle, Loader2, FileJson, ExternalLink } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { convertPostmanJsonToOpenAPIString } from '../../../utils/postman-to-openapi';
@@ -12,6 +12,8 @@ import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 
 interface PostmanImportPanelProps {
   onSpecificationFetched: (content: string, filename: string, metadata?: FileMetadataPreview) => void;
+  /** Called when the converted document no longer matches the form, so the wizard drops it (#7858). */
+  onSpecificationInvalidated?: () => void;
 }
 
 
@@ -19,7 +21,8 @@ interface PostmanImportPanelProps {
 const POSTMAN_ONLY_REASON = 'This panel imports from Postman only';
 
 export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
-  onSpecificationFetched
+  onSpecificationFetched,
+  onSpecificationInvalidated
 }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pasteContent, setPasteContent] = useState('');
@@ -33,7 +36,21 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
   const [fileMetadata, setFileMetadata] = useState<FileMetadataPreview | null>(null);
   const [converted, setConverted] = useState(false);
 
+  /** The newest conversion; an older answer is dropped. */
+  const requestToken = useRef(0);
+
+  /** Forget the last conversion, here and in the wizard: an input changed or a new one starts. */
+  const clearConversion = useCallback(() => {
+    requestToken.current += 1;
+    setIsConverting(false);
+    setConvertResult(null);
+    setFileMetadata(null);
+    setConverted(false);
+    onSpecificationInvalidated?.();
+  }, [onSpecificationInvalidated]);
+
   const handleFileSelect = useCallback((file: File) => {
+    clearConversion();
     const isJson = file.name.toLowerCase().endsWith('.json');
     if (!isJson) {
       setConvertResult({ success: false, error: 'Please select a Postman Collection JSON file (.json)', warnings: [] });
@@ -41,10 +58,7 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
       return;
     }
     setSelectedFile(file);
-    setConvertResult(null);
-    setFileMetadata(null);
-    setConverted(false);
-  }, []);
+  }, [clearConversion]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -59,6 +73,9 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
   }, []);
 
   const handleConvert = useCallback(async () => {
+    clearConversion();
+    const request = requestToken.current;
+    const isCurrent = () => requestToken.current === request;
     let jsonContent: string;
     let sourceName: string;
 
@@ -67,6 +84,7 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
         jsonContent = await selectedFile.text();
         sourceName = selectedFile.name;
       } catch (e) {
+        if (!isCurrent()) return;
         setConvertResult({
           success: false,
           error: 'Failed to read file',
@@ -86,10 +104,8 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
       return;
     }
 
+    if (!isCurrent()) return;
     setIsConverting(true);
-    setConvertResult(null);
-    setFileMetadata(null);
-    setConverted(false);
 
     try {
       // MFI-32.7: the REST Postman import adapter converts the collection (schemas inferred,
@@ -100,6 +116,7 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
             baseUrl: baseUrl.trim() || undefined,
             filename: sourceName,
           });
+      if (!isCurrent()) return;
 
       if (!result.success) {
         setConvertResult({
@@ -112,6 +129,7 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
 
       const openApiString = JSON.stringify(result.document, null, 2);
       const metadata = await extractFileMetadataInWorker(openApiString);
+      if (!isCurrent()) return;
       setFileMetadata(metadata);
       setConvertResult({
         success: true,
@@ -120,15 +138,16 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
       setConverted(true);
       onSpecificationFetched(openApiString, sourceName.replace(/\.json$/i, '-openapi.json'), metadata);
     } catch (e) {
+      if (!isCurrent()) return;
       setConvertResult({
         success: false,
         error: e instanceof Error ? e.message : 'Conversion failed',
         warnings: []
       });
     } finally {
-      setIsConverting(false);
+      if (isCurrent()) setIsConverting(false);
     }
-  }, [selectedFile, pasteContent, baseUrl, onSpecificationFetched]);
+  }, [selectedFile, pasteContent, baseUrl, onSpecificationFetched, clearConversion]);
 
   const canConvert = (!!selectedFile || pasteContent.trim().length > 0) && !isConverting;
 
@@ -201,8 +220,7 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
                 type="button"
                 onClick={() => {
                   setSelectedFile(null);
-                  setConvertResult(null);
-                  setConverted(false);
+                  clearConversion();
                 }}
                 className="text-sm text-danger hover:underline"
               >
@@ -244,8 +262,7 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
           value={pasteContent}
           onChange={(e) => {
             setPasteContent(e.target.value);
-            setConvertResult(null);
-            setConverted(false);
+            clearConversion();
           }}
           placeholder='Paste Postman Collection v2.1 JSON here (e.g. from Export → Collection v2.1)'
           rows={6}
@@ -261,7 +278,10 @@ export const PostmanImportPanel: React.FC<PostmanImportPanelProps> = ({
         <input
           type="url"
           value={baseUrl}
-          onChange={(e) => setBaseUrl(e.target.value)}
+          onChange={(e) => {
+            setBaseUrl(e.target.value);
+            clearConversion();
+          }}
           placeholder="e.g. https://api.example.com"
           className="block w-full px-4 py-3 text-sm rounded-lg border border-border-strong bg-surface text-fg placeholder:text-fg-faint"
         />

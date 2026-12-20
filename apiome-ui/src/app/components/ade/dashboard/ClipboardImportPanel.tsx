@@ -22,6 +22,8 @@ const Editor = dynamic(() => import('@monaco-editor/react'), {
 
 interface ClipboardImportPanelProps {
   onSpecificationReady: (content: string, filename: string) => void;
+  /** Text already in hand, put in the editor on mount. */
+  initialContent?: string;
 }
 
 type SyntaxType = 'json' | 'yaml' | 'unknown';
@@ -60,10 +62,11 @@ function detectSyntax(text: string): SyntaxType {
 const CLIPBOARD_ONLY_REASON = 'This panel imports from the clipboard only';
 
 export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
-  onSpecificationReady
+  onSpecificationReady,
+  initialContent = ''
 }) => {
   // Form state
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(initialContent);
   const [detectedSyntax, setDetectedSyntax] = useState<SyntaxType>('unknown');
   const [fileMetadata, setFileMetadata] = useState<FileMetadataPreview | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -124,15 +127,29 @@ export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
       analyzeContent(content);
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // An analysis in flight is of the previous text: drop its answer now, not after the debounce.
+      requestRef.current += 1;
+    };
   }, [content, analyzeContent]);
+
+  /**
+   * Replace the text. The wizard's copy is dropped at once rather than after the debounce, so
+   * Analyze cannot read the text from before the edit (#7858).
+   */
+  const updateContent = (text: string) => {
+    if (text === content) return;
+    onSpecificationReady('', '');
+    setContent(text);
+  };
 
   // Handle paste from clipboard
   const handlePasteFromClipboard = async () => {
     try {
       const clipboardText = await navigator.clipboard.readText();
       if (clipboardText) {
-        setContent(clipboardText);
+        updateContent(clipboardText);
       }
     } catch (error) {
       console.error('Failed to read from clipboard:', error);
@@ -152,7 +169,7 @@ export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
 
   // Handle editor content change
   const handleEditorChange = (value: string | undefined) => {
-    setContent(value || '');
+    updateContent(value || '');
   };
 
   // Handle editor mount
