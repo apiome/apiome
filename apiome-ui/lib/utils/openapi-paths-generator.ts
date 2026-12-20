@@ -526,8 +526,8 @@ export function buildOperationForOpenAPI(
     if (operation.description.externalDocs) {
       result.externalDocs = operation.description.externalDocs;
     }
-    // Add security requirements (OpenAPI Operation.security)
-    if (operation.description.security && operation.description.security.length > 0) {
+    // Add security requirements (OpenAPI Operation.security); `[]` makes the operation public
+    if (operation.description.security) {
       result.security = operation.description.security;
     }
     // x-security-description: optional documentation for how security applies to this operation

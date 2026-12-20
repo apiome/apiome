@@ -6,10 +6,12 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const connectionPool = require('./db');
 import type { ParsedPath, ParsedOperation, ParsedParameter, ParsedSecurityScheme } from '../../src/app/utils/openapi-import';
+import { wholeSchemaNameFromRef } from '../../src/app/utils/openapi-refs';
 import type { PathParameterLocation } from '../utils/openapi-paths-generator';
 import { buildStoredInlineSchema } from '../utils/inline-schema-utils';
 import { randomUUID } from 'crypto';
 import { bulkInsert, type BulkQueryable } from './import-bulk';
+import { findUnresolvedPathRefs, type UnresolvedSchemaRef } from '../importers/schema-ref-names';
 
 /**
  * The version's live classes, for resolving `$ref`s. `deleted_at IS NULL` is what lets the
@@ -18,12 +20,6 @@ import { bulkInsert, type BulkQueryable } from './import-bulk';
  */
 export const CLASS_LOOKUP_SQL =
   'SELECT id, name FROM apiome.classes WHERE version_id = $1 AND deleted_at IS NULL';
-
-function getRefSchemaName(ref: string | undefined): string | null {
-  if (!ref || typeof ref !== 'string') return null;
-  const m = ref.match(/#\/components\/schemas\/(.+)/);
-  return m ? m[1] : null;
-}
 
 /**
  * Build the `path_operation.metadata` for an imported operation.
@@ -141,7 +137,7 @@ export function buildPathImportRows(
     path_operation_response_link: [],
   };
   const classIdFor = (ref: string | undefined): string | null => {
-    const refName = ref ? getRefSchemaName(ref) : null;
+    const refName = wholeSchemaNameFromRef(ref);
     return refName ? classNameToId.get(refName) ?? null : null;
   };
 
@@ -193,6 +189,8 @@ export function buildPathImportRows(
       const descMetadata: Record<string, unknown> = {};
       if (op.tags?.length) descMetadata.tags = op.tags;
       if (op.deprecated === true) descMetadata.deprecated = true;
+      // `[]` is kept: it makes the operation public, where no `security` inherits the document's.
+      if (op.security) descMetadata.security = op.security;
       rows.path_operation_description.push({
         path_operation_id: pathOperationId,
         summary: op.summary ?? null,
@@ -388,15 +386,17 @@ type ImportClient = BulkQueryable & { release?: () => void };
  * @param existingClient A client the caller already holds and is not using in a transaction; the
  *   import runs on it (one client per import job) and leaves it checked out. Omitted, a client is
  *   taken from the pool and released.
- * @returns `success`, or the error that rolled the import back.
+ * @returns `success`, with the schema references that name no class of the version when there are
+ *   any (nothing links to them); or the error that rolled the import back.
  */
 export async function importOpenAPIPathsAndSecurity(
   versionId: string,
   paths: ParsedPath[],
   securitySchemes: ParsedSecurityScheme[],
   existingClient?: BulkQueryable,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; unresolvedRefs?: UnresolvedSchemaRef[] }> {
   const client: ImportClient = existingClient ?? (await connectionPool.connect());
+  let unresolvedRefs: UnresolvedSchemaRef[] = [];
   try {
     await client.query('BEGIN');
 
@@ -410,6 +410,7 @@ export async function importOpenAPIPathsAndSecurity(
       for (const r of classRows.rows) {
         classNameToId.set(r.name, r.id);
       }
+      unresolvedRefs = findUnresolvedPathRefs(paths, new Set(classNameToId.keys()));
       const rows = buildPathImportRows(versionId, paths, classNameToId);
       for (const table of Object.keys(PATH_IMPORT_COLUMNS) as PathImportTable[]) {
         await bulkInsert(client, table, PATH_IMPORT_COLUMNS[table], rows[table]);
@@ -417,7 +418,7 @@ export async function importOpenAPIPathsAndSecurity(
     }
 
     await client.query('COMMIT');
-    return { success: true };
+    return { success: true, ...(unresolvedRefs.length > 0 ? { unresolvedRefs } : {}) };
   } catch (err) {
     try {
       await client.query('ROLLBACK');

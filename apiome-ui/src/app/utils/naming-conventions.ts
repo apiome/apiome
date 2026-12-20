@@ -5,6 +5,8 @@
  * during import of classes and properties.
  */
 
+import { renameSchemaRefsInData } from './openapi-refs';
+
 export type NamingConvention = 'PascalCase' | 'camelCase' | 'snake_case' | 'kebab-case' | 'none';
 
 /** Split a string into word segments (handles camelCase, PascalCase, snake_case, kebab-case) */
@@ -104,25 +106,6 @@ export function validateNamingConvention(
   return { valid, suggested };
 }
 
-/** Update $ref in data to use new class names from the mapping */
-function updateRefsInData(data: any, nameMap: Map<string, string>): any {
-  if (!data || typeof data !== 'object') return data;
-  const result = { ...data };
-  if (typeof result.$ref === 'string') {
-    const match = result.$ref.match(/#\/components\/schemas\/(.+)$/);
-    if (match && nameMap.has(match[1])) {
-      result.$ref = `#/components/schemas/${nameMap.get(match[1])}`;
-    }
-  }
-  if (result.items && typeof result.items === 'object' && result.items.$ref) {
-    const match = result.items.$ref.match(/#\/components\/schemas\/(.+)$/);
-    if (match && nameMap.has(match[1])) {
-      result.items = { ...result.items, $ref: `#/components/schemas/${nameMap.get(match[1])}` };
-    }
-  }
-  return result;
-}
-
 /**
  * Apply naming conventions to a normalized class.
  * - classNamingConvention: applied to class name
@@ -145,7 +128,7 @@ export function applyNamingConventionToClass<T extends { name: string; propertie
 
   const transformProp = (p: { name: string; data?: any; children?: unknown[] }): typeof p => {
     const newName = propertyNamingConvention === 'none' ? p.name : convertToNamingConvention(p.name, propertyNamingConvention);
-    const newData = nameMap && p.data ? updateRefsInData(p.data, nameMap) : p.data;
+    const newData = nameMap && p.data ? renameSchemaRefsInData(p.data, nameMap) : p.data;
     const result: typeof p = { ...p, name: newName, data: newData };
     if (p.children && Array.isArray(p.children) && p.children.length > 0) {
       result.children = p.children.map((c) => transformProp(c as typeof p));
@@ -166,6 +149,7 @@ export function applyNamingConventionToClass<T extends { name: string; propertie
  * Apply naming conventions to multiple classes.
  * Builds a name map and updates $ref in properties so references point to renamed classes.
  * When originalSchemaKey is present (e.g. from import #753), the map uses it so $refs by schema key resolve correctly.
+ * With `updateRefs: false` the $refs are left as written, for a caller that renames further and rewrites them itself.
  */
 export function applyNamingConventionToClasses<T extends { name: string; originalSchemaKey?: string; properties?: Array<{ name: string; data?: any; children?: unknown[] }> }>(
   classes: T[],
@@ -173,9 +157,10 @@ export function applyNamingConventionToClasses<T extends { name: string; origina
     classNamingConvention?: NamingConvention;
     propertyNamingConvention?: NamingConvention;
     applyNamingConvention?: boolean;
+    updateRefs?: boolean;
   }
 ): T[] {
-  const { classNamingConvention = 'PascalCase', propertyNamingConvention = 'camelCase', applyNamingConvention = true } = options;
+  const { classNamingConvention = 'PascalCase', propertyNamingConvention = 'camelCase', applyNamingConvention = true, updateRefs = true } = options;
   if (!applyNamingConvention) return classes;
 
   const nameMap = new Map<string, string>();
@@ -186,6 +171,11 @@ export function applyNamingConventionToClasses<T extends { name: string; origina
   }
 
   return classes.map((cls) =>
-    applyNamingConventionToClass(cls, { classNamingConvention, propertyNamingConvention, applyNamingConvention: true, nameMap })
+    applyNamingConventionToClass(cls, {
+      classNamingConvention,
+      propertyNamingConvention,
+      applyNamingConvention: true,
+      nameMap: updateRefs ? nameMap : undefined,
+    })
   );
 }

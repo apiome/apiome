@@ -15,6 +15,14 @@ import { convertOpenAPI32ToOpenAPI31, isOpenAPI32 } from './openapi32-converter'
 import { listPathItemOperations } from './openapi-path-operations';
 import { buildTagTaxonomy, type ParsedTag, type TagTreeNode } from './openapi-tag-taxonomy';
 import { applyRefSiblingOverrides, describeExternalSelfReferences, resolveSelfReferences } from './openapi-self-references';
+import {
+  collectExternalRefs,
+  describeExternalRefs,
+  resolveLocalPointer,
+  resolvePathItem,
+  resolveRefs,
+  schemaNameFromRef,
+} from './openapi-refs';
 import { applyStreamItemSchemas, getMediaTypeItemSchema, getStreamKind, type StreamKind } from './openapi-stream-media-types';
 import { convertRAMLToOpenAPI, isRAML } from './raml-converter';
 import { convertProtobufToOpenAPI, isProtobuf } from './protobuf-converter';
@@ -61,6 +69,8 @@ export interface ParsedPath {
   operations: ParsedOperation[];
   /** Method tokens declared more than once on the path item; only the first was imported (OA4). */
   duplicateMethods?: string[];
+  /** Local `$ref`s of the path's parameters, bodies, responses or headers that lead nowhere (#7872). */
+  unresolvedRefs?: string[];
 }
 
 /**
@@ -97,7 +107,11 @@ export interface ParsedOperation {
     content: Record<string, ParsedMediaTypeContent>;
   };
   responses: Record<string, { description?: string; content?: Record<string, ParsedMediaTypeContent>; headers?: Record<string, unknown>; links?: Record<string, unknown> }>;
-  security?: Record<string, string[]>;
+  /**
+   * Security requirements, any one of which is enough. `[]` makes the operation public; unset, it
+   * inherits the document's.
+   */
+  security?: Record<string, string[]>[];
 }
 
 /** Parsed OpenAPI security scheme (components.securitySchemes) */
@@ -156,13 +170,8 @@ export interface OpenAPIParseResult {
 function extractReferences(obj: any, refs: Set<string> = new Set()): Set<string> {
   if (!obj || typeof obj !== 'object') return refs;
 
-  if (obj.$ref && typeof obj.$ref === 'string') {
-    // Extract the schema name from the $ref path
-    const match = obj.$ref.match(/#\/components\/schemas\/(.+)/);
-    if (match) {
-      refs.add(match[1]);
-    }
-  }
+  const name = schemaNameFromRef(obj.$ref);
+  if (name) refs.add(name);
 
   // Recursively check nested objects and arrays
   for (const key in obj) {
@@ -194,11 +203,7 @@ function findUnresolvedReferences(schema: any, allSchemaNames: Set<string>): str
  * Resolves a $ref reference to the actual schema object
  */
 function resolveReference(ref: string, schemas: any): any {
-  const match = ref.match(/#\/components\/schemas\/(.+)/);
-  if (match && schemas[match[1]]) {
-    return schemas[match[1]];
-  }
-  return null;
+  return resolveLocalPointer({ components: { schemas } }, ref) || null;
 }
 
 /**
@@ -646,13 +651,6 @@ export function parseOpenAPISpec(specContent: string): OpenAPIParseResult {
   }
 }
 
-/** Extract $ref schema name from reference string */
-function getRefSchemaName(ref: string | undefined): string | null {
-  if (!ref || typeof ref !== 'string') return null;
-  const m = ref.match(/#\/components\/schemas\/(.+)/);
-  return m ? m[1] : null;
-}
-
 /**
  * Normalize a Media Type Object's schema for storage (inline or $ref).
  *
@@ -705,8 +703,41 @@ function parseParameterObject(p: any): ParsedParameter {
   return parsed;
 }
 
+/** Read the component a node is or references; undefined when its `$ref` leads nowhere. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- components are walked untyped
+type Dereference = (node: unknown) => Record<string, any> | undefined;
+
+/**
+ * Replace the referenced headers of a response with the headers they point at.
+ *
+ * @param headers - the response's `headers` map.
+ * @param dereference - reads the component a node is or references.
+ * @returns the map with its `$ref`s resolved; a header that cannot be resolved stays as written.
+ */
+function resolveHeaders(headers: unknown, dereference: Dereference): Record<string, unknown> | undefined {
+  if (!headers || typeof headers !== 'object') return undefined;
+  return Object.fromEntries(Object.entries(headers).map(([name, header]) => [name, dereference(header) ?? header]));
+}
+
+/**
+ * Read an operation's `security`.
+ *
+ * @param security - the operation's `security` value.
+ * @returns every requirement; `[]` only when the operation declares exactly that (public), and
+ *   undefined when it declares none or nothing readable.
+ */
+function parseSecurity(security: unknown): ParsedOperation['security'] {
+  if (!Array.isArray(security)) return undefined;
+  const requirements = security.filter((r) => r && typeof r === 'object' && !Array.isArray(r));
+  return requirements.length > 0 || security.length === 0 ? requirements : undefined;
+}
+
 /**
  * Extract paths from OpenAPI spec.paths (OpenAPI 3.1 pathing - #425).
+ *
+ * Referenced path items, parameters, request bodies, responses and response headers are read from
+ * where their `$ref` points (#7872). A parameter whose `$ref` leads nowhere has no name to import
+ * and is left out; every such local `$ref` is listed in the path's `unresolvedRefs`.
  * Exported for use by import-helper when importing OpenAPI via startImport.
  */
 export function extractPaths(spec: any): ParsedPath[] {
@@ -721,12 +752,27 @@ export function extractPaths(spec: any): ParsedPath[] {
 
   for (const path of Object.keys(pathObj)) {
     if (path.startsWith('/') === false) continue;
-    const pathItem = pathObj[path];
-    if (!pathItem || typeof pathItem !== 'object') continue;
+    if (!pathObj[path] || typeof pathObj[path] !== 'object') continue;
 
-    const pathParams = Array.isArray(pathItem.parameters)
-      ? pathItem.parameters.map(parseParameterObject)
-      : [];
+    const unresolvedRefs = new Set<string>();
+    /** Note a `$ref` that leads nowhere; one to another document is reported for the whole document. */
+    const noteUnresolved = (ref: unknown): void => {
+      if (typeof ref === 'string' && ref.startsWith('#')) unresolvedRefs.add(ref);
+    };
+    const dereference: Dereference = (node) => {
+      const resolved = resolveRefs(spec, node);
+      if (!resolved) noteUnresolved((node as { $ref?: unknown } | null)?.$ref);
+      return resolved;
+    };
+    const parseParameters = (parameters: unknown): ParsedParameter[] =>
+      Array.isArray(parameters)
+        ? parameters.map((p) => dereference(p)).filter(Boolean).map(parseParameterObject)
+        : [];
+
+    const { pathItem, unresolved } = resolvePathItem(spec, pathObj[path]);
+    noteUnresolved(unresolved);
+
+    const pathParams = parseParameters(pathItem.parameters);
 
     const operations: ParsedOperation[] = [];
     // Fixed verbs plus the 3.2 `query` and `additionalOperations`, raw or stashed by OA2 (OA4, #3501).
@@ -734,9 +780,7 @@ export function extractPaths(spec: any): ParsedPath[] {
 
     for (const { method, normalizedMethod, source, operation: op } of walk.operations) {
 
-      const opParams = Array.isArray(op.parameters)
-        ? op.parameters.map(parseParameterObject)
-        : [];
+      const opParams = parseParameters(op.parameters);
 
       const allParams = [...pathParams];
       for (const p of opParams) {
@@ -746,8 +790,9 @@ export function extractPaths(spec: any): ParsedPath[] {
       }
 
       let requestBody: ParsedOperation['requestBody'] | undefined;
-      if (op.requestBody && typeof op.requestBody === 'object') {
-        const content = op.requestBody.content;
+      const body = op.requestBody ? dereference(op.requestBody) : undefined;
+      if (body) {
+        const content = body.content;
         if (content && typeof content === 'object') {
           const contentMap: Record<string, ParsedMediaTypeContent> = {};
           for (const [mediaType, mediaObj] of Object.entries(content)) {
@@ -756,8 +801,8 @@ export function extractPaths(spec: any): ParsedPath[] {
           }
           if (Object.keys(contentMap).length > 0) {
             requestBody = {
-              required: op.requestBody.required === true,
-              description: op.requestBody.description,
+              required: body.required === true,
+              description: body.description,
               content: contentMap,
             };
           }
@@ -767,8 +812,9 @@ export function extractPaths(spec: any): ParsedPath[] {
       const responses: ParsedOperation['responses'] = {};
       if (op.responses && typeof op.responses === 'object') {
         for (const [status, res] of Object.entries(op.responses)) {
-          const r = res as any;
-          if (!r || typeof r !== 'object') continue;
+          if (!res || typeof res !== 'object') continue;
+          // A response whose $ref leads nowhere still says the operation answers with that status.
+          const r = dereference(res) ?? { description: (res as { description?: string }).description };
           const content: Record<string, ParsedMediaTypeContent> = {};
           if (r.content && typeof r.content === 'object') {
             for (const [mediaType, mediaObj] of Object.entries(r.content)) {
@@ -779,7 +825,7 @@ export function extractPaths(spec: any): ParsedPath[] {
           responses[status] = {
             description: r.description,
             content: Object.keys(content).length > 0 ? content : undefined,
-            headers: r.headers,
+            headers: resolveHeaders(r.headers, dereference),
             links: r.links,
           };
         }
@@ -796,7 +842,7 @@ export function extractPaths(spec: any): ParsedPath[] {
         parameters: allParams,
         requestBody,
         responses,
-        security: op.security && op.security[0] && typeof op.security[0] === 'object' ? op.security[0] : undefined,
+        security: parseSecurity(op.security),
       });
     }
 
@@ -808,6 +854,7 @@ export function extractPaths(spec: any): ParsedPath[] {
         parameters: pathParams.length > 0 ? pathParams : undefined,
         operations,
         ...(walk.duplicates.length > 0 ? { duplicateMethods: walk.duplicates } : {}),
+        ...(unresolvedRefs.size > 0 ? { unresolvedRefs: [...unresolvedRefs] } : {}),
       });
     }
   }
@@ -876,7 +923,9 @@ function parseOpenAPISpecInternal(spec: any, initialWarnings: string[]): OpenAPI
   const selfResolution = resolveSelfReferences(spec);
   spec = selfResolution.document;
   const externalSelfRefs = describeExternalSelfReferences(selfResolution);
-  if (externalSelfRefs) globalWarnings.push(externalSelfRefs);
+  // Without a $self, a reference to another document is found by its spelling alone.
+  const externalRefs = externalSelfRefs ?? describeExternalRefs(collectExternalRefs(spec));
+  if (externalRefs) globalWarnings.push(externalRefs);
 
   // Stream element schemas (3.2 itemSchema) import as classes tagged x-apiome-stream-kind (OA3, #3500).
   spec = applyStreamItemSchemas(spec);
@@ -950,6 +999,21 @@ function parseOpenAPISpecInternal(spec: any, initialWarnings: string[]): OpenAPI
         `${p.path}: method${p.duplicateMethods.length === 1 ? '' : 's'} ${p.duplicateMethods.join(', ')} ` +
         'declared more than once; only the first declaration was imported.'
       );
+    }
+    if (p.unresolvedRefs?.length) {
+      globalWarnings.push(
+        `${p.path}: ${p.unresolvedRefs.length} reference${p.unresolvedRefs.length === 1 ? '' : 's'} ` +
+        `could not be resolved (${p.unresolvedRefs.join(', ')}) and what ` +
+        `${p.unresolvedRefs.length === 1 ? 'it names' : 'they name'} was left out.`
+      );
+    }
+  }
+  // A path that is only a `$ref` leading nowhere has no operations, so it is not among `paths`.
+  for (const [path, item] of Object.entries(hasPaths ? spec.paths : {})) {
+    if (!path.startsWith('/') || !item || typeof item !== 'object' || paths.some((p) => p.path === path)) continue;
+    const { unresolved } = resolvePathItem(spec, item as Record<string, unknown>);
+    if (unresolved?.startsWith('#')) {
+      globalWarnings.push(`${path}: the path item reference ${unresolved} could not be resolved; the path was not imported.`);
     }
   }
   const securitySchemes = extractSecuritySchemes(spec);

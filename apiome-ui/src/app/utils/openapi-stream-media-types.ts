@@ -21,6 +21,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { listPathItemOperations } from './openapi-path-operations';
+import { wholeSchemaNameFromRef } from './openapi-refs';
 
 /**
  * Stream family of a sequential media type.
@@ -59,8 +60,6 @@ export interface StreamMediaTypeOccurrence {
   /** Whether the Media Type Object declares an element schema (`itemSchema`). */
   hasItemSchema: boolean;
 }
-
-const COMPONENT_SCHEMA_REF = /^#\/components\/schemas\/(.+)$/;
 
 /**
  * Classify a media type into its stream family.
@@ -254,8 +253,8 @@ export function applyStreamItemSchemas(doc: any): any {
     const kind = getStreamKind(mediaType, true) as StreamKind;
 
     if (itemSchema && typeof itemSchema === 'object' && typeof itemSchema.$ref === 'string') {
-      const match = itemSchema.$ref.match(COMPONENT_SCHEMA_REF);
-      if (match && schemas[match[1]]) tagStreamKind(schemas[match[1]], kind);
+      const name = wholeSchemaNameFromRef(itemSchema.$ref);
+      if (name && schemas[name]) tagStreamKind(schemas[name], kind);
       return;
     }
 

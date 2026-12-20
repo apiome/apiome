@@ -19745,6 +19745,71 @@
       "rung": "typical"
     },
     {
+      "path": "openapi/39-component-refs.yaml",
+      "format": "openapi",
+      "adapter_key": "openapi",
+      "validity_class": "valid",
+      "expected_detection": {
+        "format": "openapi-3.1",
+        "min_confidence": 0.95
+      },
+      "features": [
+        "component-refs",
+        "parameters",
+        "requestBody",
+        "headers",
+        "pathItems",
+        "securitySchemes"
+      ],
+      "expected_outcome": "imports",
+      "source": "hand-authored",
+      "license": "Apache-2.0",
+      "provenance": "Authored in-repo for #7872: operations that reference reusable parameters, responses, request bodies, headers and a path item, with alternative, public and inherited security.",
+      "rung": "composition"
+    },
+    {
+      "path": "openapi/40-encoded-schema-refs.yaml",
+      "format": "openapi",
+      "adapter_key": "openapi",
+      "validity_class": "valid",
+      "expected_detection": {
+        "format": "openapi-3.1",
+        "min_confidence": 0.95
+      },
+      "features": [
+        "encoded-schema-refs",
+        "json-pointer-escapes",
+        "percent-encoded-refs"
+      ],
+      "expected_outcome": "imports",
+      "source": "hand-authored",
+      "license": "Apache-2.0",
+      "provenance": "Authored in-repo for #7872: schema names a $ref must escape, in the style of generic types from code-first generators.",
+      "rung": "composition",
+      "notes": "The Projects importer (apiome-ui) decodes these names. The API Library adapter keeps them as written, so its golden names the types `shop~1Order` and `Page%C2%ABOrder%C2%BB` where they are referenced."
+    },
+    {
+      "path": "openapi/41-titled-schemas.yaml",
+      "format": "openapi",
+      "adapter_key": "openapi",
+      "validity_class": "valid",
+      "expected_detection": {
+        "format": "openapi-3.1",
+        "min_confidence": 0.95
+      },
+      "features": [
+        "schema-title",
+        "x-class-name",
+        "allOf",
+        "oneOf"
+      ],
+      "expected_outcome": "imports",
+      "source": "hand-authored",
+      "license": "Apache-2.0",
+      "provenance": "Authored in-repo for #7836: schemas whose title or x-class-name differs from their components.schemas key, referenced from every place a $ref can be.",
+      "rung": "composition"
+    },
+    {
       "path": "openapi/negative/01-syntactic-unclosed-flow-sequence.yaml",
       "format": "openapi",
       "adapter_key": "openapi",

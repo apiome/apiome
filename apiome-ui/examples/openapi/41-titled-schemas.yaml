@@ -1,0 +1,99 @@
+# Schemas whose title (or x-class-name) differs from their key under components.schemas, as many
+# generators write them: every $ref spells the key, while the class is named after the title.
+openapi: 3.1.0
+info:
+  title: Titled Schemas API
+  version: 1.0.0
+  description: >-
+    Every schema is keyed by a generated name and titled with a readable one, and is referenced
+    from bodies, responses, headers, parameters, properties and compositions.
+servers:
+  - url: https://api.example.com/v1
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List orders
+      parameters:
+        - name: status
+          in: query
+          description: Only orders in this state.
+          schema:
+            $ref: '#/components/schemas/app__models__order_status'
+      responses:
+        '200':
+          description: Every order.
+          headers:
+            X-First-Status:
+              description: The state of the first order.
+              schema:
+                $ref: '#/components/schemas/app__models__order_status'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/app__models__order'
+    post:
+      operationId: createOrder
+      summary: Create an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__models__order_base'
+      responses:
+        '201':
+          description: The created order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/app__models__order'
+components:
+  schemas:
+    app__models__order_status:
+      title: OrderStatus
+      type: object
+      description: The state of an order.
+      properties:
+        code:
+          type: string
+          enum: [open, shipped]
+    app__models__line:
+      x-class-name: LineItem
+      type: object
+      description: One product of an order.
+      required: [sku]
+      properties:
+        sku:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+    app__models__order_base:
+      title: OrderInput
+      type: object
+      description: What a customer sends.
+      properties:
+        status:
+          $ref: '#/components/schemas/app__models__order_status'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/app__models__line'
+        gift:
+          oneOf:
+            - $ref: '#/components/schemas/app__models__line'
+            - type: 'null'
+    app__models__order:
+      title: Order
+      description: A stored order.
+      allOf:
+        - $ref: '#/components/schemas/app__models__order_base'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+              format: uuid

@@ -7,6 +7,7 @@ import { describeExternalSelfReferences, resolveSelfReferences } from '../../src
 import { getSchemaTags } from '../../src/app/utils/schema-tree-utils';
 import { getSmartClassName } from '../schema-context-naming';
 import { collectReservedNameWarnings } from './reserved-names';
+import { buildSchemaClassNames, renameClassRefs } from './schema-ref-names';
 
 /** Build external type key from property data for type mapping (#757). Returns null for refs or missing type. */
 export function getExternalTypeKey(data: any): string | null {
@@ -294,6 +295,7 @@ export const openApiImporter: Importer = {
           classNamingConvention: options.classNamingConvention ?? 'PascalCase',
           propertyNamingConvention: options.propertyNamingConvention ?? 'camelCase',
           applyNamingConvention: true,
+          updateRefs: false,
         })
       : classesAfterRequired;
 
@@ -301,41 +303,12 @@ export const openApiImporter: Importer = {
     const prefix = (options.classPrefix ?? '').trim();
     const suffix = (options.classSuffix ?? '').trim();
     if (prefix || suffix) {
-      const nameToFinal = new Map<string, string>();
-      for (const cls of finalClasses) {
-        const finalName = prefix + cls.name + suffix;
-        nameToFinal.set(cls.name, finalName);
-        if (cls.originalSchemaKey && cls.originalSchemaKey !== cls.name) nameToFinal.set(cls.originalSchemaKey, finalName);
-      }
-      const updateRefs = (data: any): any => {
-        if (!data || typeof data !== 'object') return data;
-        const result = { ...data };
-        if (typeof result.$ref === 'string') {
-          const match = result.$ref.match(/#\/components\/schemas\/(.+)$/);
-          if (match && nameToFinal.has(match[1])) {
-            result.$ref = `#/components/schemas/${nameToFinal.get(match[1])}`;
-          }
-        }
-        if (result.items && typeof result.items === 'object' && result.items.$ref) {
-          const match = result.items.$ref.match(/#\/components\/schemas\/(.+)$/);
-          if (match && nameToFinal.has(match[1])) {
-            result.items = { ...result.items, $ref: `#/components/schemas/${nameToFinal.get(match[1])}` };
-          }
-        }
-        return result;
-      };
-      const transformProp = (p: NormalizedProperty): NormalizedProperty => {
-        const newData = p.data ? updateRefs(p.data) : p.data;
-        const result: NormalizedProperty = { ...p, data: newData };
-        if (p.children?.length) result.children = p.children.map(transformProp);
-        return result;
-      };
-      finalClasses = finalClasses.map((cls) => ({
-        ...cls,
-        name: prefix + cls.name + suffix,
-        properties: cls.properties?.map(transformProp) ?? cls.properties,
-      }));
+      finalClasses = finalClasses.map((cls) => ({ ...cls, name: prefix + cls.name + suffix }));
     }
+
+    // Names are final: point every reference, still spelled with schema keys, at its class (#7836).
+    const classNames = buildSchemaClassNames(finalClasses);
+    finalClasses = finalClasses.map((cls) => renameClassRefs(cls, classNames));
 
     // Reserved name detection (#756): warn on class and property names that conflict with keywords
     warnings.push(...collectReservedNameWarnings(finalClasses));

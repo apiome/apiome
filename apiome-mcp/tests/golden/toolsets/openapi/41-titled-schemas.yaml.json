@@ -1,0 +1,92 @@
+{
+  "mappingVersion": 1,
+  "tools": [
+    {
+      "description": "List orders\n\nReturns HTTP 200 application/json (array of app__models__order): Every order.",
+      "inputSchema": {
+        "properties": {
+          "status": {
+            "description": "Only orders in this state.",
+            "properties": {
+              "code": {
+                "enum": [
+                  "open",
+                  "shipped"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "name": "listOrders",
+      "operation": "GET /orders",
+      "output": {
+        "description": "Every order.",
+        "mediaType": "application/json",
+        "schema": {
+          "items": {
+            "description": "A stored order."
+          },
+          "type": "array"
+        },
+        "shape": "array of app__models__order",
+        "status": "200"
+      }
+    },
+    {
+      "description": "Create an order\n\nReturns HTTP 201 application/json (app__models__order): The created order.",
+      "inputSchema": {
+        "properties": {
+          "gift": {},
+          "lines": {
+            "items": {
+              "description": "One product of an order.",
+              "properties": {
+                "quantity": {
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "sku": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sku"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "The state of an order.",
+            "properties": {
+              "code": {
+                "enum": [
+                  "open",
+                  "shipped"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "name": "createOrder",
+      "operation": "POST /orders",
+      "output": {
+        "description": "The created order.",
+        "mediaType": "application/json",
+        "schema": {
+          "description": "A stored order."
+        },
+        "shape": "app__models__order",
+        "status": "201"
+      }
+    }
+  ]
+}

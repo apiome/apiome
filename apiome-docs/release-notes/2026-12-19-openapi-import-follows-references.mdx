@@ -1,0 +1,37 @@
+---
+slug: openapi-import-follows-references
+title: "OpenAPI import follows $ref parameters, responses and request bodies"
+description: "Importing an OpenAPI document keeps referenced parameters, responses, request bodies, headers and path items, links schemas with encoded names, and stores every security requirement."
+authors: [apiome]
+---
+
+**Import fix.** Importing an OpenAPI document into a project now keeps what an operation references
+from `components`, and every one of its security requirements.
+
+{/* truncate */}
+
+## Fixed
+
+- **Referenced parameters, responses, request bodies and headers were lost.** An operation that used
+  `parameters: [{$ref: '#/components/parameters/PageSize'}, …]` imported one parameter with an empty
+  name, however many it referenced. A referenced response imported without its description and
+  content, and a referenced request body was not imported. All of them now import as if they were
+  written in the operation. A `description` beside the `$ref` is used instead of the component's own.
+- **A referenced path item was skipped.** A path with `$ref: '#/components/pathItems/Health'` now
+  imports the operations it points at, together with any written beside the `$ref`.
+- **Schema names with special characters.** A reference to a schema named `shop/Order`
+  (`#/components/schemas/shop~1Order`) or `Page«Order»` (`#/components/schemas/Page%C2%ABOrder%C2%BB`,
+  as Springfox and .NET generators write it) was reported as *References undefined schemas*, and the
+  schema that used it was left unticked. Both are now recognized, and paths link to the classes.
+- **Security requirements of an operation were not stored.** Every alternative in an operation's
+  `security` is now kept, and `security: []` (a public operation) stays different from an operation
+  with no `security`, which inherits the document's.
+- **References to another document matched a local schema.** `./common.yaml#/components/schemas/X`
+  was read as this document's `X`. It is now kept as written, not linked, and listed in a warning.
+- **References that lead nowhere are reported.** The import lists, for each path, the references it
+  could not resolve. A parameter whose reference leads nowhere is left out.
+
+## What changes for you
+
+- Nothing to do for new imports. A project imported before this fix keeps what was imported then:
+  import the document again to get the missing parameters, responses, request bodies and security.

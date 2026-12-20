@@ -2505,7 +2505,11 @@
       "id": "primitives-namespaces",
       "route": "/ade/dashboard/primitives",
       "waitFor": "#a11y-mount > *",
-      "data": "fixture:hive-primitives/namespaces.html"
+      "data": "fixture:hive-primitives/namespaces.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/primitives/NamespacesPanel.tsx",
+        "apiome-ui/src/app/ade/dashboard/primitives/namespaceModel.ts"
+      ]
     },
     {
       "id": "primitives-resolver",
