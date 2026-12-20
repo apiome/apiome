@@ -1,0 +1,339 @@
+# Twelve schemas that all reference each other, as the graphs of large real APIs do (RCU-56, #7860).
+# Every ordering of them is a path through the cycle: a walk that follows paths never finishes.
+openapi: 3.1.0
+info:
+  title: Reference cycle
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Address:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Charge:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Coupon:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Customer:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Dispute:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Refund:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        transfer:
+          $ref: "#/components/schemas/Transfer"
+    Transfer:
+      type: object
+      properties:
+        id:
+          type: string
+        account:
+          $ref: "#/components/schemas/Account"
+        address:
+          $ref: "#/components/schemas/Address"
+        charge:
+          $ref: "#/components/schemas/Charge"
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+        customer:
+          $ref: "#/components/schemas/Customer"
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        refund:
+          $ref: "#/components/schemas/Refund"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+    Receipt:
+      type: object
+      description: References the cycle without being on it.
+      properties:
+        order:
+          $ref: "#/components/schemas/Order"

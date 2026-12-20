@@ -40,6 +40,8 @@ const config: Config = {
     '^@lib/(.*)$': '<rootDir>/lib/$1',
     // CSS modules resolve to an identity-object mock so styled components render in tests.
     '\\.module\\.css$': '<rootDir>/tests/__mocks__/css-module.ts',
+    // Starting the specification worker needs `import.meta.url`, which CommonJS cannot compile (#7860).
+    '(^|/)create-spec-analysis-worker$': '<rootDir>/tests/__mocks__/create-spec-analysis-worker.ts',
     // Plain stylesheet imports (vendor CSS such as `@xyflow/react/dist/style.css`) are a build-time
     // side effect with nothing to assert in jsdom. Must stay *after* the `.module.css` rule above:
     // moduleNameMapper is ordered, and first match wins.

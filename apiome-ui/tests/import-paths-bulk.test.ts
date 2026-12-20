@@ -281,7 +281,7 @@ describe('importOpenAPIPathsAndSecurity', () => {
       release: jest.fn(),
     };
     const result = await importOpenAPIPathsAndSecurity('ver-1', manyPaths(1), SCHEMES, client);
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true });
     expect(mockPool.connects).toBe(0);
     expect(client.release).not.toHaveBeenCalled();
     expect(statements[0]).toBe('BEGIN');

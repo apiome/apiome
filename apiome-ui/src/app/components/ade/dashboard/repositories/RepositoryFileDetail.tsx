@@ -66,7 +66,8 @@ import {
   type RepositoryFileDetailPropertyRow,
   type RepositoryFileDetailTables,
 } from '@lib/repository-file-spec-metadata';
-import { analyzeSpecification, type AnalysisResult } from '@/app/utils/openapi-analyzer';
+import type { AnalysisResult } from '@/app/utils/openapi-analyzer';
+import { analyzeSpecificationInWorker } from '@/app/utils/spec-analysis-client';
 import { RepositoryFileSpecRelationshipFlow } from '@/app/components/ade/dashboard/repositories/RepositoryFileSpecRelationshipFlow';
 import type { RepositoryFileStagedImportTarget } from '@/app/components/ade/dashboard/repositories/repositoryFileStagedImport';
 import { CODE_BLOCK_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
@@ -950,7 +951,7 @@ export function RepositoryFileDetail({
     let cancelled = false;
     setVizLoading(true);
     setVizError(null);
-    void analyzeSpecification(content, file.path || file.name || 'spec.yaml')
+    void analyzeSpecificationInWorker(content, file.path || file.name || 'spec.yaml')
       .then((r) => {
         if (cancelled) return;
         setVizAnalysis(r);

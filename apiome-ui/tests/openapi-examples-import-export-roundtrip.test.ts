@@ -26,6 +26,7 @@ import { parseOpenAPISpec } from '../src/app/utils/openapi-import';
 import { isOpenAPI30, convertOpenAPI30ToOpenAPI31 } from '../src/app/utils/openapi30-converter';
 import { openApiImporter } from '../lib/importers';
 import type { NormalizedClass, NormalizedProperty } from '../lib/importers';
+import { buildSchemaClassNames, renameSchemaRefs } from '../lib/importers/schema-ref-names';
 
 const EXAMPLES_DIR = path.join(__dirname, '../examples/openapi');
 
@@ -277,11 +278,13 @@ describe('OpenAPI examples import/export round-trip (examples/openapi)', () => {
       schemaKeyToExported.set(srcKey, cls.name);
     }
 
+    // References point at the class names, which may differ from the schema keys (#7836).
+    const classNames = buildSchemaClassNames(norm.classes);
     const sourceSchemas = (sourceComponents.schemas || {}) as Record<string, unknown>;
     const genSchemas = (genComponents.schemas || {}) as Record<string, unknown>;
     for (const srcKey of selectedSchemas) {
       const genKey = schemaKeyToExported.get(srcKey) ?? srcKey;
-      const sSch = sourceSchemas[srcKey];
+      const sSch = renameSchemaRefs(sourceSchemas[srcKey], classNames);
       const gSch = genSchemas[genKey];
       if (gSch === undefined) {
         mismatches.push({

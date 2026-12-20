@@ -248,15 +248,12 @@
       "count": 23
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 4
+      "count": 2
     },
     "prefer-const": {
       "count": 1
     },
     "react-hooks/exhaustive-deps": {
-      "count": 2
-    },
-    "react-hooks/preserve-manual-memoization": {
       "count": 1
     }
   },
@@ -369,7 +366,7 @@
   },
   "src/app/utils/openapi-analyzer.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 75
+      "count": 66
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 5

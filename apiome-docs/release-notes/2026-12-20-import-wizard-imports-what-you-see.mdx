@@ -1,0 +1,36 @@
+---
+slug: import-wizard-imports-what-you-see
+title: "The import wizard imports the document on screen, once"
+description: "Analyze reads only the source you have open, a changed project name gets a fresh version plan, a failed import says why, and pressing Import twice starts one job."
+authors: [apiome]
+---
+
+**Import fix.** The **Import specification** wizard now analyzes and imports the document you can
+see, into the project you named, once.
+
+{/* truncate */}
+
+## Fixed
+
+- **The wrong document was imported after switching source.** A specification fetched with **URL
+  Import** was analyzed and imported even when you then picked a file or pasted text. The wizard now
+  holds one document, from the source you have open, and drops it when you open another.
+- **An edited URL still imported the old one.** Changing the **Specification URL**, its
+  authentication or its options after **URL tested ✓** now turns **Continue** off until you test it
+  again. **Git Repository**, **SwaggerHub**, **Postman** and **Clipboard Paste** do the same when
+  you change their fields.
+- **A new project could get another project's version number.** Going back from **Changes** and
+  naming a new project sent the version label (such as `1.0.0b`) and the merge choice worked out for
+  the previous one. Both are now worked out again for the project you named.
+- **An import that could not start said nothing.** The wizard now shows the reason, and you can try
+  again.
+- **Pressing the button twice started two imports.** The buttons are off and read **Starting
+  import…** until the import has started. If you close the wizard in that moment, the import is
+  rolled back.
+- **A closed wizard could jump to Analyze.** A source handed over from **Import to API Library** or
+  **Design with AI** no longer moves the wizard once you have closed it.
+
+## What changes for you
+
+- **“← Back”** from **Analyze** keeps a file, pasted text, or a URL fetched without authentication.
+  For the other sources, open the document again.

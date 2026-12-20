@@ -8,6 +8,7 @@
  */
 
 export * from './importWizardModel';
+export * from './importIntake';
 export * from './ImportWizardChrome';
 export * from './ImportSourceCards';
 export * from './ImportIntakeTabs';

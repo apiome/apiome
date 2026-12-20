@@ -11,7 +11,9 @@ import { convertOpenAPI30ToOpenAPI31, isOpenAPI30 } from './openapi30-converter'
 import { convertOpenAPI32ToOpenAPI31, isOpenAPI32, OpenAPI32UnsupportedConstruct } from './openapi32-converter';
 import { collectStreamMediaTypes, STREAM_KIND_LABELS } from './openapi-stream-media-types';
 import { buildTagTaxonomy, type TagTreeNode } from './openapi-tag-taxonomy';
-import { resolveSelfReferences } from './openapi-self-references';
+import { resolveSelfReferences, type SelfReferenceResolution } from './openapi-self-references';
+import { collectDocumentFacts, type DocumentFacts } from './openapi-document-facts';
+import { dropMalformedParts, type MalformedPart } from './spec-malformed-parts';
 import { convertAsyncAPIToOpenAPI, isAsyncAPI } from './asyncapi-converter';
 import { convertRAMLToOpenAPI, isRAML } from './raml-converter';
 import { convertProtobufToOpenAPI } from './protobuf-converter';
@@ -398,7 +400,7 @@ function detectFormat(doc: any): FormatDetectionResult {
 
   // AsyncAPI (2.x and 3.x supported for import via conversion to OpenAPI 3.1–like doc)
   if (doc.asyncapi) {
-    const version = doc.asyncapi;
+    const version = String(doc.asyncapi); // unquoted YAML (`asyncapi: 3.0`) parses as a number
     const isSupported = version.startsWith('2.') || version.startsWith('3.');
     return {
       format: 'asyncapi',
@@ -458,67 +460,12 @@ function countProperties(doc: any): number {
 }
 
 /**
- * Find all $ref references in the document
- */
-function findReferences(obj: any, refs: Set<string> = new Set()): Set<string> {
-  if (!obj || typeof obj !== 'object') return refs;
-
-  if (obj.$ref && typeof obj.$ref === 'string') {
-    refs.add(obj.$ref);
-  }
-
-  Object.values(obj).forEach(value => {
-    findReferences(value, refs);
-  });
-
-  return refs;
-}
-
-/**
  * Detect external references (URLs)
  */
 function findExternalReferences(refs: Set<string>): string[] {
   return Array.from(refs).filter(ref =>
     ref.startsWith('http://') || ref.startsWith('https://')
   );
-}
-
-/**
- * Detect circular references
- */
-function detectCircularReferences(doc: any): string[] {
-  const circular: string[] = [];
-  const schemas = doc.components?.schemas || doc.definitions || {};
-
-  function checkSchema(schemaName: string, visited: Set<string> = new Set()): boolean {
-    if (visited.has(schemaName)) {
-      circular.push(schemaName);
-      return true;
-    }
-
-    visited.add(schemaName);
-    const schema = schemas[schemaName];
-
-    if (!schema) return false;
-
-    const refs = new Set<string>();
-    findReferences(schema, refs);
-
-    for (const ref of refs) {
-      const refName = ref.split('/').pop();
-      if (refName && schemas[refName]) {
-        checkSchema(refName, new Set(visited));
-      }
-    }
-
-    return false;
-  }
-
-  Object.keys(schemas).forEach(schemaName => {
-    checkSchema(schemaName);
-  });
-
-  return [...new Set(circular)];
 }
 
 /**
@@ -540,31 +487,21 @@ function detectCompositionSchemas(doc: any): { allOf: number; oneOf: number; any
 }
 
 /**
- * Find custom extensions (x- prefixed fields)
- */
-function findCustomExtensions(doc: any): string[] {
-  const extensions = new Set<string>();
-
-  function findExtensions(obj: any) {
-    if (!obj || typeof obj !== 'object') return;
-
-    Object.keys(obj).forEach(key => {
-      if (key.startsWith('x-')) {
-        extensions.add(key);
-      }
-      findExtensions(obj[key]);
-    });
-  }
-
-  findExtensions(doc);
-  return Array.from(extensions);
-}
-
-/**
  * Count paths in the specification
  */
 function countPaths(doc: any): number {
   return doc.paths ? Object.keys(doc.paths).length : 0;
+}
+
+/**
+ * The document's path items. An `x-` extension beside them may hold any value, so entries that are
+ * not objects are left out (RCU-56).
+ *
+ * @param doc - the document being analyzed.
+ * @returns each path and its item.
+ */
+function pathItemEntries(doc: any): [string, any][] {
+  return Object.entries(doc.paths ?? {}).filter(([, item]) => item !== null && typeof item === 'object');
 }
 
 /**
@@ -611,7 +548,7 @@ function calculateDescriptionCoverageWithIssues(doc: any): { score: number; issu
   });
 
   if (doc.paths) {
-    Object.entries(doc.paths).forEach(([pathName, pathItem]: [string, any]) => {
+    pathItemEntries(doc).forEach(([pathName, pathItem]) => {
       Object.entries(pathItem).forEach(([method, operation]: [string, any]) => {
         if (['get', 'post', 'put', 'patch', 'delete'].includes(method)) {
           total++;
@@ -788,21 +725,13 @@ function calculateConsistencyWithIssues(doc: any): { score: number; issues: Qual
 /**
  * Schema reuse via $ref / components (design quality)
  */
-function calculateReusabilityWithIssues(doc: any): { score: number; issues: QualityIssue[] } {
+function calculateReusabilityWithIssues(doc: any, refCount: number): { score: number; issues: QualityIssue[] } {
   const issues: QualityIssue[] = [];
   const schemas = doc.components?.schemas || doc.definitions || {};
   const schemaNames = Object.keys(schemas);
   if (schemaNames.length < 2) {
     return { score: 100, issues: [] };
   }
-
-  let refCount = 0;
-  function countRefs(obj: any): void {
-    if (!obj || typeof obj !== 'object') return;
-    if (typeof obj.$ref === 'string') refCount++;
-    Object.values(obj).forEach(countRefs);
-  }
-  countRefs(doc);
 
   if (refCount < 2) {
     issues.push({
@@ -915,7 +844,7 @@ function calculateBestPracticesWithIssues(doc: any): { score: number; issues: Qu
 
   // Successful HTTP status codes on operations
   if (doc.paths) {
-    Object.entries(doc.paths).forEach(([pathName, pathItem]: [string, any]) => {
+    pathItemEntries(doc).forEach(([pathName, pathItem]) => {
       Object.entries(pathItem).forEach(([method, operation]: [string, any]) => {
         if (!['get', 'post', 'put', 'patch', 'delete', 'head', 'options'].includes(method)) return;
         const responses = operation.responses || {};
@@ -976,9 +905,9 @@ function calculateSecurityWithIssues(doc: any): { score: number; issues: Quality
   }
 
   // Check for HTTPS in servers
-  if (doc.servers) {
+  if (Array.isArray(doc.servers)) {
     const insecureServers = doc.servers.filter((s: any) =>
-      s.url && s.url.startsWith('http://') && !s.url.includes('localhost')
+      typeof s?.url === 'string' && s.url.startsWith('http://') && !s.url.includes('localhost')
     );
     if (insecureServers.length > 0) {
       score -= 10;
@@ -994,7 +923,7 @@ function calculateSecurityWithIssues(doc: any): { score: number; issues: Quality
 
   // Input validation: request bodies should have validatable schemas
   if (doc.paths) {
-    Object.entries(doc.paths).forEach(([pathName, pathItem]: [string, any]) => {
+    pathItemEntries(doc).forEach(([pathName, pathItem]) => {
       Object.entries(pathItem).forEach(([method, operation]: [string, any]) => {
         if (!['post', 'put', 'patch'].includes(method)) return;
         const rb = operation.requestBody;
@@ -1063,13 +992,13 @@ function calculatePerformanceWithIssues(doc: any): { score: number; issues: Qual
   let getsWithFilterHint = 0;
   let anyCacheHeader = false;
 
-  Object.entries(doc.paths).forEach(([pathName, pathItem]: [string, any]) => {
+  pathItemEntries(doc).forEach(([pathName, pathItem]) => {
     Object.entries(pathItem).forEach(([method, operation]: [string, any]) => {
       if (method !== 'get') return;
       getOps++;
       const params = [
-        ...(operation.parameters || []),
-        ...(pathItem.parameters || [])
+        ...(Array.isArray(operation.parameters) ? operation.parameters : []),
+        ...(Array.isArray(pathItem.parameters) ? pathItem.parameters : [])
       ];
       const names = params.map((p: any) => p?.name).filter(Boolean);
       if (names.some((n: string) => PAGINATION_PARAM.test(n))) {
@@ -1166,10 +1095,10 @@ function calculateSecurity(doc: any): number {
 /**
  * Weighted overall quality score (#247)
  */
-function calculateQualityScore(doc: any): AnalysisResult['qualityScore'] {
+function calculateQualityScore(doc: any, refCount: number): AnalysisResult['qualityScore'] {
   const documentationResult = calculateDocumentationWithIssues(doc);
   const consistencyResult = calculateConsistencyWithIssues(doc);
-  const reusabilityResult = calculateReusabilityWithIssues(doc);
+  const reusabilityResult = calculateReusabilityWithIssues(doc, refCount);
   const apiBestPracticesResult = calculateBestPracticesWithIssues(doc);
   const securityResult = calculateSecurityWithIssues(doc);
   const performanceResult = calculatePerformanceWithIssues(doc);
@@ -1317,9 +1246,9 @@ function findWarnings(doc: any): AnalysisIssue[] {
 
   // Check for deprecated items
   if (doc.paths) {
-    Object.entries(doc.paths).forEach(([path, methods]: [string, any]) => {
+    pathItemEntries(doc).forEach(([path, methods]) => {
       Object.entries(methods).forEach(([method, operation]: [string, any]) => {
-        if (operation.deprecated) {
+        if (operation?.deprecated) {
           warnings.push({
             type: 'warning',
             message: `Deprecated: ${method.toUpperCase()} ${path}`,
@@ -1338,7 +1267,7 @@ function findWarnings(doc: any): AnalysisIssue[] {
  * Identify deprecated constructs in the specification (#575).
  * Returns entries suitable for the pre-import compatibility / deprecated feature warning.
  */
-function identifyDeprecatedConstructs(doc: any): UnsupportedFeature[] {
+function identifyDeprecatedConstructs(doc: any, nullableCount: number): UnsupportedFeature[] {
   const features: UnsupportedFeature[] = [];
   if (!doc || typeof doc !== 'object') return features;
 
@@ -1442,13 +1371,6 @@ function identifyDeprecatedConstructs(doc: any): UnsupportedFeature[] {
   }
 
   // nullable (deprecated in OpenAPI 3.1 in favor of type: [..., "null"])
-  let nullableCount = 0;
-  function countNullable(obj: any): void {
-    if (!obj || typeof obj !== 'object') return;
-    if (obj.nullable === true) nullableCount++;
-    Object.values(obj).forEach(countNullable);
-  }
-  Object.values(schemas).forEach(countNullable);
   if (nullableCount > 0) {
     features.push({
       id: 'deprecated-nullable',
@@ -1480,8 +1402,17 @@ function toUnsupportedFeature(construct: OpenAPI32UnsupportedConstruct): Unsuppo
 /**
  * Identify features in the specification that are not or only partially supported by the import.
  * Used for pre-import compatibility check (#573).
+ *
+ * @param doc - the document being analyzed.
+ * @param facts - what the one walk of the document counted.
+ * @param selfResolution - the document's `$self` references, already resolved.
+ * @returns the features, in a fixed order.
  */
-function identifyUnsupportedFeatures(doc: any): UnsupportedFeature[] {
+function identifyUnsupportedFeatures(
+  doc: any,
+  facts: DocumentFacts,
+  selfResolution: SelfReferenceResolution
+): UnsupportedFeature[] {
   const features: UnsupportedFeature[] = [];
   if (!doc || typeof doc !== 'object') return features;
 
@@ -1489,10 +1420,10 @@ function identifyUnsupportedFeatures(doc: any): UnsupportedFeature[] {
   const schemaPath = doc.components?.schemas ? 'components/schemas' : 'definitions';
 
   // Deprecated constructs (#575): flag deprecated operations, parameters, schemas, nullable
-  features.push(...identifyDeprecatedConstructs(doc));
+  features.push(...identifyDeprecatedConstructs(doc, facts.nullableCount));
 
   // Custom extensions (x-): listed for pre-import compatibility (#574)
-  const customExtensions = findCustomExtensions(doc);
+  const { customExtensions, conditionalCount, patternPropertiesCount, readWriteOnlyCount } = facts;
   if (customExtensions.length > 0) {
     features.push({
       id: 'custom-extensions',
@@ -1505,9 +1436,7 @@ function identifyUnsupportedFeatures(doc: any): UnsupportedFeature[] {
 
   // External references: not resolved during import. A same-document $ref written against
   // $self is local, not external (OA6, #3503).
-  const selfResolution = resolveSelfReferences(doc);
-  const refs = findReferences(selfResolution.document);
-  const externalRefs = findExternalReferences(refs);
+  const externalRefs = findExternalReferences(facts.refs);
   if (selfResolution.self) {
     const externalNote = selfResolution.external.length > 0
       ? ` ${selfResolution.external.length} point${selfResolution.external.length === 1 ? 's' : ''} to another document and ${selfResolution.external.length === 1 ? 'is' : 'are'} not followed: ${selfResolution.external.join(', ')}.`
@@ -1559,13 +1488,6 @@ function identifyUnsupportedFeatures(doc: any): UnsupportedFeature[] {
   }
 
   // Conditional schemas (if/then/else): skipped by importer
-  let conditionalCount = 0;
-  function countConditional(obj: any): void {
-    if (!obj || typeof obj !== 'object') return;
-    if (obj.if !== undefined) conditionalCount++;
-    Object.values(obj).forEach(countConditional);
-  }
-  Object.values(schemas).forEach(countConditional);
   if (conditionalCount > 0) {
     features.push({
       id: 'conditional-schemas',
@@ -1577,19 +1499,12 @@ function identifyUnsupportedFeatures(doc: any): UnsupportedFeature[] {
   }
 
   // patternProperties: not mapped by importer
-  let patternPropsCount = 0;
-  function countPatternProps(obj: any): void {
-    if (!obj || typeof obj !== 'object') return;
-    if (obj.patternProperties && Object.keys(obj.patternProperties).length > 0) patternPropsCount++;
-    Object.values(obj).forEach(countPatternProps);
-  }
-  Object.values(schemas).forEach(countPatternProps);
-  if (patternPropsCount > 0) {
+  if (patternPropertiesCount > 0) {
     features.push({
       id: 'pattern-properties',
       label: 'patternProperties',
       description: 'JSON Schema patternProperties are not imported; only named properties are supported.',
-      count: patternPropsCount,
+      count: patternPropertiesCount,
       severity: 'info'
     });
   }
@@ -1646,13 +1561,6 @@ function identifyUnsupportedFeatures(doc: any): UnsupportedFeature[] {
   }
 
   // readOnly / writeOnly: may not be preserved in property model
-  let readWriteOnlyCount = 0;
-  function countReadWriteOnly(obj: any): void {
-    if (!obj || typeof obj !== 'object') return;
-    if (obj.readOnly === true || obj.writeOnly === true) readWriteOnlyCount++;
-    Object.values(obj).forEach(countReadWriteOnly);
-  }
-  Object.values(schemas).forEach(countReadWriteOnly);
   if (readWriteOnlyCount > 0) {
     features.push({
       id: 'readonly-writeonly',
@@ -1740,53 +1648,134 @@ function identifyStreamMediaTypes(doc: any): UnsupportedFeature | null {
   };
 }
 
+/** A source text after syntax detection and parsing; `error` is set when it does not parse. */
+export interface ParsedSpecification {
+  syntax: AnalysisResult['syntax'];
+  valid: boolean;
+  data: any;
+  error?: string;
+}
+
 /**
- * Main analysis function
+ * Parse a source text once, for {@link extractFileMetadata} and {@link analyzeSpecification} to share.
+ *
+ * @param content - the source text.
+ * @returns the detected syntax and the parsed data, or the syntax error.
  */
-export async function analyzeSpecification(fileContent: string, fileName: string): Promise<AnalysisResult> {
-  // Detect syntax
-  const syntax = detectSyntax(fileContent);
+export function parseSpecification(content: string): ParsedSpecification {
+  const syntax = detectSyntax(content);
+  const { valid, data, error } = parseContent(content, syntax);
+  return { syntax, valid, data, error };
+}
 
-  // Parse content
-  const parseResult = parseContent(fileContent, syntax);
+/**
+ * The result for a document that cannot be analyzed.
+ *
+ * @param syntax - the detected syntax.
+ * @param message - the one blocking error, shown to the reader.
+ * @param syntaxValid - whether the text itself parsed.
+ * @returns a result with no document and empty metrics.
+ */
+function failedAnalysis(syntax: AnalysisResult['syntax'], message: string, syntaxValid: boolean): AnalysisResult {
+  return {
+    isValid: false,
+    format: 'unknown',
+    version: 'unknown',
+    syntax,
+    syntaxValid,
+    schemaValid: false,
+    formatSupported: false,
+    formatDisplayName: 'Unknown Format',
+    metrics: {
+      schemaCount: 0,
+      propertyCount: 0,
+      referenceCount: 0,
+      pathCount: 0,
+      externalReferences: [],
+      circularReferences: [],
+      customExtensions: [],
+      compositionSchemas: { allOf: 0, oneOf: 0, anyOf: 0 }
+    },
+    qualityScore: zeroQualityScore(),
+    errors: [{ type: 'error', message, severity: 'critical' }],
+    warnings: [],
+    unsupportedFeatures: [],
+    document: null
+  };
+}
 
-  if (!parseResult.valid) {
-    return {
-      isValid: false,
-      format: 'unknown',
-      version: 'unknown',
-      syntax,
-      syntaxValid: false,
-      schemaValid: false,
-      formatSupported: false,
-      formatDisplayName: 'Unknown Format',
-      metrics: {
-        schemaCount: 0,
-        propertyCount: 0,
-        referenceCount: 0,
-        pathCount: 0,
-        externalReferences: [],
-        circularReferences: [],
-        customExtensions: [],
-        compositionSchemas: {
-          allOf: 0,
-          oneOf: 0,
-          anyOf: 0
-        }
-      },
-      qualityScore: zeroQualityScore(),
-      errors: [{
-        type: 'error',
-        message: `Syntax error: ${parseResult.error}`,
-        severity: 'critical'
-      }],
-      warnings: [],
-      unsupportedFeatures: [],
-      document: null
-    };
+/**
+ * Why parsed data is not a specification document at all (RCU-56).
+ *
+ * @param data - the parsed data.
+ * @returns the message, or null when the data is an object (or an Avro schema list).
+ */
+function describeNonDocument(data: any): string | null {
+  if (data === null || data === undefined) {
+    return 'The document is empty. Choose a file that contains an API specification.';
   }
+  if (typeof data === 'object' && (!Array.isArray(data) || isAvroSchemaObject(data))) return null;
+  const found = Array.isArray(data) ? 'a list' : typeof data === 'string' ? 'plain text' : `a ${typeof data}`;
+  return `This is not a specification document: expected an object at the top level, but found ${found}.`;
+}
 
-  let doc = parseResult.data;
+/**
+ * The warning for a part that was left out of the document (RCU-56).
+ *
+ * @param part - the part.
+ * @returns the warning.
+ */
+function malformedPartWarning(part: MalformedPart): AnalysisIssue {
+  return {
+    type: 'warning',
+    message: `Skipped ${part.label}: it is empty or not an object, so it is not imported.`,
+    path: part.path,
+    severity: 'medium'
+  };
+}
+
+/**
+ * Analyze a specification: detect its format, convert it when needed, and measure it.
+ *
+ * Never rejects: a document that cannot be analyzed comes back as an invalid result whose one error
+ * says why.
+ *
+ * @param fileContent - the source text.
+ * @param fileName - its file name, used by the converters to name things.
+ * @param parsed - the text already parsed, to avoid parsing it twice. The analysis may keep parts of
+ *   it in its result, so hand it over only once.
+ * @returns the analysis.
+ */
+export async function analyzeSpecification(
+  fileContent: string,
+  fileName: string,
+  parsed: ParsedSpecification = parseSpecification(fileContent)
+): Promise<AnalysisResult> {
+  if (!parsed.valid) return failedAnalysis(parsed.syntax, `Syntax error: ${parsed.error}`, false);
+
+  const problem = describeNonDocument(parsed.data);
+  if (problem) return failedAnalysis(parsed.syntax, problem, true);
+
+  try {
+    const { document, dropped } = dropMalformedParts(parsed.data);
+    const result = analyzeDocument(document, parsed.syntax, fileName);
+    return { ...result, warnings: [...dropped.map(malformedPartWarning), ...result.warnings] };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'unknown error';
+    return failedAnalysis(parsed.syntax, `This document could not be analyzed: ${detail}`, true);
+  }
+}
+
+/**
+ * Analyze a parsed document.
+ *
+ * @param source - the document, without malformed parts.
+ * @param syntax - the syntax it was written in.
+ * @param fileName - its file name, used by the converters to name things.
+ * @returns the analysis.
+ */
+function analyzeDocument(source: any, syntax: AnalysisResult['syntax'], fileName: string): AnalysisResult {
+  let doc = source;
   let conversionWarnings: AnalysisIssue[] = [];
   // 3.2-only constructs carried forward by the OA2 normalization layer (#3499),
   // surfaced as unsupported features for the pre-import compatibility check.
@@ -2320,20 +2309,21 @@ export async function analyzeSpecification(fileContent: string, fileName: string
   const validation = validateMetaSchema(doc, formatDetection.format);
 
   // Collect metrics (same-document $refs written against $self count as local, OA6)
-  const refs = findReferences(resolveSelfReferences(doc).document);
+  const selfResolution = resolveSelfReferences(doc);
+  const facts = collectDocumentFacts(selfResolution.document);
   const metrics = {
     schemaCount: countSchemas(doc),
     propertyCount: countProperties(doc),
-    referenceCount: refs.size,
+    referenceCount: facts.refs.size,
     pathCount: countPaths(doc),
-    externalReferences: findExternalReferences(refs),
-    circularReferences: detectCircularReferences(doc),
-    customExtensions: findCustomExtensions(doc),
+    externalReferences: findExternalReferences(facts.refs),
+    circularReferences: facts.circularSchemas,
+    customExtensions: facts.customExtensions,
     compositionSchemas: detectCompositionSchemas(doc)
   };
 
   // Calculate quality score
-  const qualityScore = calculateQualityScore(doc);
+  const qualityScore = calculateQualityScore(doc, facts.refCount);
 
   // Find warnings
   const warnings = findWarnings(doc);
@@ -2343,7 +2333,7 @@ export async function analyzeSpecification(fileContent: string, fileName: string
 
   // Identify unsupported features for import compatibility (#573)
   // Append any 3.2-only constructs carried forward by the OA2 normalization layer (#3499).
-  const unsupportedFeatures = [...identifyUnsupportedFeatures(doc), ...openapi32Constructs];
+  const unsupportedFeatures = [...identifyUnsupportedFeatures(doc, facts, selfResolution), ...openapi32Constructs];
 
   return {
     isValid: validation.valid,
@@ -2382,12 +2372,18 @@ export interface FileMetadataPreview {
 /**
  * Quick metadata extraction - faster than full analysis
  * Used to show file info immediately after selection
+ *
+ * @param content - the source text.
+ * @param parsed - the text already parsed, to avoid parsing it twice.
+ * @returns what the text is, or why it cannot be read.
  */
-export function extractFileMetadata(content: string): FileMetadataPreview {
-  const syntax = detectSyntax(content);
-  const parseResult = parseContent(content, syntax);
+export function extractFileMetadata(
+  content: string,
+  parsed: ParsedSpecification = parseSpecification(content)
+): FileMetadataPreview {
+  const { syntax, valid, data: doc } = parsed;
 
-  if (!parseResult.valid) {
+  if (!valid || doc === null || doc === undefined) {
     return {
       syntaxValid: false,
       syntax,
@@ -2395,11 +2391,10 @@ export function extractFileMetadata(content: string): FileMetadataPreview {
       version: 'unknown',
       formatDisplayName: 'Unknown Format',
       formatSupported: false,
-      parseError: parseResult.error
+      parseError: valid ? describeNonDocument(doc) ?? undefined : parsed.error
     };
   }
 
-  const doc = parseResult.data;
   const formatDetection = detectFormat(doc);
 
   return {

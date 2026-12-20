@@ -1,0 +1,39 @@
+{
+  "mappingVersion": 1,
+  "tools": [
+    {
+      "description": "List orders\n\nReturns HTTP 200 application/json (Page%C2%ABOrder%C2%BB): A page of orders",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "listOrders",
+      "operation": "GET /orders",
+      "output": {
+        "description": "A page of orders",
+        "mediaType": "application/json",
+        "schema": {},
+        "shape": "Page%C2%ABOrder%C2%BB",
+        "status": "200"
+      }
+    },
+    {
+      "description": "Create an order\n\nReturns HTTP 201 with no body: Created",
+      "inputSchema": {
+        "properties": {
+          "body": {}
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "name": "createOrder",
+      "operation": "POST /orders",
+      "output": {
+        "description": "Created",
+        "status": "201"
+      }
+    }
+  ]
+}

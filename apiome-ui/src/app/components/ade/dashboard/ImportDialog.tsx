@@ -5,14 +5,15 @@
  *
  * Authority: `docs/mockups/build/import-wizard.html`, design language `docs/mockups/DESIGN.md`.
  *
- * This file keeps every piece of state and every write it had before the redesign — the intake
- * buffers, the analysis, the async job, the quality snapshot. What
+ * This file keeps every piece of state and every write it had before the redesign — the intake,
+ * the analysis, the async job, the quality snapshot. What
  * moved out is the skin and the decisions:
  *
  *   - the stepper, the head and the footer are `components/ade/import/ImportWizardChrome`;
  *   - which verb the footer carries, whether Back is allowed, how a job state reads and what the
  *     quality gate says are `importWizardModel`, so `import-wizard-model.test.ts` can assert the
  *     whole table without starting an import;
+ *   - the one document an intake has produced, and when it may be analyzed, is `importIntake`;
  *   - the source grid, the intake tab bar and the File intake are their own components.
  *
  * The flow: Source → Analyze → Preview → [Changes] → Import → Done. Adding an MCP server is not a
@@ -22,7 +23,7 @@
  * the Catalog) it goes straight to Import.
  */
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { ListChecks } from 'lucide-react';
 import {
   Dialog,
@@ -32,7 +33,9 @@ import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { PreviewPanel, ImportOptions } from './PreviewPanel';
-import { analyzeSpecification, AnalysisResult, extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { AnalysisResult, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { analyzeSpecificationInWorker, extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
+import { specFileTooLarge } from '../../../utils/spec-source-limit';
 import ImportExecutionPanel from './ImportExecutionPanel';
 import ImportCompletePanel from './ImportCompletePanel';
 import UrlImportPanel, { type UrlImportPanelHandle, type UrlImportFooterState } from './UrlImportPanel';
@@ -74,6 +77,12 @@ import {
   type ImportWizardStep,
   projectsIntakeSourceFor,
   type ProjectsImportHandoff,
+  canRestoreIntake,
+  fileIntake,
+  importStartErrorMessage,
+  isIntakeReady,
+  textIntake,
+  type ImportIntake,
 } from '../import';
 
 interface ImportDialogProps {
@@ -129,8 +138,17 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
   const [currentStep, setCurrentStep] = useState<ImportWizardStep>('source');
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [fileMetadata, setFileMetadata] = useState<FileMetadataPreview | null>(null);
+  /**
+   * The one document the active source has produced (#7858). Read through `intakeRef` after an
+   * `await`, and written only through {@link replaceIntake}.
+   */
+  const [intake, setIntake] = useState<ImportIntake | null>(null);
+  const intakeRef = useRef<ImportIntake | null>(null);
+  /** Bumped whenever the source is chosen again, so a panel that has gone can no longer report. */
+  const [intakeSession, setIntakeSession] = useState(0);
+  const intakeSessionRef = useRef(0);
+  /** Bumped per analysis, and whenever its document or the dialog goes, so a late result is ignored. */
+  const analysisRequestRef = useRef(0);
   // A non-blocking notice about the picked file (FMT-1.1, #5412): either its extension is one no
   // registered adapter declares, or analysis failed and the detector identified the format. Never
   // an error — the file is analyzed regardless, and content sniffing has the final word.
@@ -139,30 +157,25 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [importOptions, setImportOptions] = useState<ImportOptions | null>(null);
+  /** The same options, for the import that starts after an `await`. */
+  const importOptionsRef = useRef<ImportOptions | null>(null);
+  /** `startImport` has been called and has not answered; the footer is disabled meanwhile. */
+  const [starting, setStarting] = useState(false);
+  /** The start in flight, or `null`. A ref, so a second press in the same tick is refused too. */
+  const startRef = useRef<symbol | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [importSucceeded, setImportSucceeded] = useState(false);
   const [importComplete, setImportComplete] = useState(false);
-  const [urlContent, setUrlContent] = useState<string | null>(null);
-  const [urlFilename, setUrlFilename] = useState<string | null>(null);
-  const [urlMetadata, setUrlMetadata] = useState<FileMetadataPreview | null>(null);
-  /** Where a URL Import document came from; recorded for auto-refresh after the import (RAR-6.1). */
-  const [urlSource, setUrlSource] = useState<UrlImportSource | null>(null);
-  /** The importer kind and options a URL import used, captured when it starts. */
-  const urlRecordRef = useRef<{ jobId: string; sourceKind: string; options: Record<string, unknown> } | null>(null);
+  /** Where a URL import came from and the kind and options it used, captured when it starts (RAR-6.1). */
+  const urlRecordRef = useRef<{
+    jobId: string;
+    source: UrlImportSource | null;
+    sourceKind: string;
+    options: Record<string, unknown>;
+  } | null>(null);
   // COA-5.3: the text Analyze read, and the job that imported it, so REST can keep the original.
   const analyzedSourceRef = useRef<{ content: string; filename: string } | null>(null);
   const originalRecordRef = useRef<{ jobId: string; content: string; filename: string } | null>(null);
-  const [clipboardContent, setClipboardContent] = useState<string | null>(null);
-  const [clipboardFilename, setClipboardFilename] = useState<string | null>(null);
-  const [gitContent, setGitContent] = useState<string | null>(null);
-  const [gitFilename, setGitFilename] = useState<string | null>(null);
-  const [gitMetadata, setGitMetadata] = useState<FileMetadataPreview | null>(null);
-  const [swaggerHubContent, setSwaggerHubContent] = useState<string | null>(null);
-  const [swaggerHubFilename, setSwaggerHubFilename] = useState<string | null>(null);
-  const [swaggerHubMetadata, setSwaggerHubMetadata] = useState<FileMetadataPreview | null>(null);
-  const [postmanContent, setPostmanContent] = useState<string | null>(null);
-  const [postmanFilename, setPostmanFilename] = useState<string | null>(null);
-  const [postmanMetadata, setPostmanMetadata] = useState<FileMetadataPreview | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   /** The Changes step's comparison with the target project's latest version (IXH-3.7). */
   const [projectDelta, setProjectDelta] = useState<ProjectDeltaState>({ status: 'idle' });
@@ -223,18 +236,17 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     const pending = urlRecordRef.current;
     if (!importComplete || !importSucceeded || !jobId || !pending || pending.jobId !== jobId) return;
     urlRecordRef.current = null;
-    const source = urlSource;
     void (async () => {
       try {
         const status = await getImportStatus(jobId);
         const result = (status as { result?: { projectId?: string; versionId?: string } }).result;
-        const body = buildUrlImportRecord(source, result, pending.sourceKind, pending.options);
+        const body = buildUrlImportRecord(pending.source, result, pending.sourceKind, pending.options);
         if (body) await recordUrlImport(body);
       } catch {
         // The import succeeded; only its auto-refresh is missing.
       }
     })();
-  }, [importComplete, importSucceeded, jobId, urlSource]);
+  }, [importComplete, importSucceeded, jobId]);
 
   // COA-5.3: a successful import sends the text it read to REST, which keeps it (after the secret
   // scrub) as the revision's original. Best-effort and once per job; never for a dry run.
@@ -254,27 +266,86 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     })();
   }, [importComplete, importSucceeded, jobId]);
 
+  /** Ignore the analysis in flight, if any: its document is no longer the one on screen. */
+  const abandonAnalysis = useCallback(() => {
+    analysisRequestRef.current += 1;
+    setIsAnalyzing(false);
+  }, []);
+
+  /** Replace the intake record. An analysis of the previous one is abandoned. */
+  const replaceIntake = useCallback(
+    (next: ImportIntake | null) => {
+      intakeRef.current = next;
+      setIntake(next);
+      abandonAnalysis();
+    },
+    [abandonAnalysis],
+  );
+
+  /** Show a source's intake afresh: whatever another source produced is dropped with its notices. */
+  const openIntake = useCallback(
+    (source: string | null, next: ImportIntake | null = null) => {
+      intakeSessionRef.current += 1;
+      setIntakeSession(intakeSessionRef.current);
+      setSelectedSource(source);
+      setIsLoadingMetadata(false);
+      setAdvisoryNotice(null);
+      setErrorMessage(null);
+      replaceIntake(next);
+    },
+    [replaceIntake],
+  );
+
+  /**
+   * Analyze a document and go on to the Analysis step, unless it is replaced, or the dialog
+   * closes, before the answer arrives.
+   *
+   * @param read Returns the document's text.
+   * @param filename The name to read it under.
+   */
+  const runAnalysis = useCallback(async (read: () => string | Promise<string>, filename: string) => {
+    const request = ++analysisRequestRef.current;
+    const isCurrent = () => analysisRequestRef.current === request;
+    setErrorMessage(null);
+    setIsAnalyzing(true);
+    try {
+      const content = await read();
+      if (!isCurrent()) return;
+      const result = await analyzeSpecificationInWorker(content, filename);
+      // FMT-1.1 (#5412): the local analyzer reads only the OpenAPI/Swagger/Arazzo family. When it
+      // cannot place a document, ask the registry-wide detector what the bytes actually are and
+      // report *its* verdict, instead of leaving the user with a bare parse error.
+      const notice = result.formatSupported || !isCurrent() ? null : await detectAndDescribe(content, filename);
+      if (!isCurrent()) return;
+      analyzedSourceRef.current = { content, filename };
+      setAdvisoryNotice(notice);
+      setAnalysisResult(result);
+      setCurrentStep('analysis');
+    } catch (error) {
+      if (!isCurrent()) return;
+      setErrorMessage(error instanceof Error ? error.message : 'Analysis failed. Please check the specification and try again.');
+    } finally {
+      if (isCurrent()) setIsAnalyzing(false);
+    }
+  }, []);
+
+  // A dialog the parent closes keeps its state, so anything in flight must not move it later.
+  useEffect(() => {
+    if (open) return;
+    abandonAnalysis();
+    deltaRequestRef.current += 1;
+    startRef.current = null;
+    setStarting(false);
+  }, [open, abandonAnalysis]);
+
   // When opened with spec from AI Design Chat (Projects dashboard), run analysis immediately
   useEffect(() => {
     if (!open || !initialLLMSpec) return;
     onConsumeInitialLLMSpec?.();
-    setSelectedSource('llm');
-    setClipboardContent(initialLLMSpec);
-    setClipboardFilename('ai-generated-spec.json');
+    openIntake('llm', textIntake('llm', initialLLMSpec, 'ai-generated-spec.json'));
     setCurrentStep('file-upload');
-    setErrorMessage(null);
-    setIsAnalyzing(true);
-    analyzeSpecification(initialLLMSpec, 'ai-generated-spec.json')
-      .then((result) => {
-        analyzedSourceRef.current = { content: initialLLMSpec, filename: 'ai-generated-spec.json' };
-        setAnalysisResult(result);
-        setCurrentStep('analysis');
-      })
-      .catch((err) => {
-        setErrorMessage(err instanceof Error ? err.message : 'Analysis failed');
-      })
-      .finally(() => setIsAnalyzing(false));
-  }, [open, initialLLMSpec, onConsumeInitialLLMSpec]);
+    void runAnalysis(() => initialLLMSpec, 'ai-generated-spec.json');
+  }, [open, initialLLMSpec, onConsumeInitialLLMSpec, openIntake, runAnalysis]);
 
   // COA-4.3b (#7127): a source handed over from Import to catalog. It is loaded into the intake it
   // came in through — so Back from Analyze shows that intake with the source still in hand — and
@@ -284,50 +355,59 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     onConsumeInitialHandoff?.();
     const { text, filename, method, url } = initialHandoff;
     const source = projectsIntakeSourceFor(method);
-    const metadata = extractFileMetadata(text);
-    setSelectedSource(source);
-    if (source === 'clipboard') {
-      setClipboardContent(text);
-      setClipboardFilename(filename);
-    } else if (source === 'url') {
-      setUrlContent(text);
-      setUrlFilename(filename);
-      setUrlMetadata(metadata);
-      // Recorded like a URL fetched here, so the imported version keeps its auto-refresh (RAR-6.1).
-      setUrlSource(url ? { url, authenticated: false, contentType: null } : null);
-    } else {
-      setSelectedFile(new File([text], filename));
-      setFileMetadata(metadata);
-    }
+    const handedOver =
+      source === 'file'
+        ? fileIntake(new File([text], filename))
+        : textIntake(source, text, filename, {
+            // Recorded like a URL fetched here, so the imported version keeps its auto-refresh (RAR-6.1).
+            urlSource: source === 'url' && url ? { url, authenticated: false, contentType: null } : null,
+          });
+    openIntake(source, handedOver);
     setCurrentStep('file-upload');
-    setErrorMessage(null);
-    setIsAnalyzing(true);
-    analyzeSpecification(text, filename)
-      .then((result) => {
-        analyzedSourceRef.current = { content: text, filename };
-        setAnalysisResult(result);
-        setCurrentStep('analysis');
-      })
-      .catch((err) => {
-        setErrorMessage(err instanceof Error ? err.message : 'Analysis failed');
-      })
-      .finally(() => setIsAnalyzing(false));
-  }, [open, initialHandoff, onConsumeInitialHandoff]);
+    void runAnalysis(async () => {
+      const metadata = await extractFileMetadataInWorker(text);
+      // Not `replaceIntake`: the document is the same, so this analysis of it goes on.
+      if (intakeRef.current === handedOver) {
+        intakeRef.current = { ...handedOver, metadata };
+        setIntake(intakeRef.current);
+      }
+      return text;
+    }, filename);
+  }, [open, initialHandoff, onConsumeInitialHandoff, openIntake, runAnalysis]);
 
   // When opened with a pre-selected source, jump straight to it.
   useEffect(() => {
     if (!open || !initialSource) return;
     onConsumeInitialSource?.();
-    setErrorMessage(null);
-    setSelectedSource(initialSource);
+    openIntake(initialSource);
     setCurrentStep('file-upload');
-  }, [open, initialSource, onConsumeInitialSource]);
+  }, [open, initialSource, onConsumeInitialSource, openIntake]);
 
   const handleSourceClick = (source: string) => {
-    setErrorMessage(null);
-    setSelectedSource(source);
+    // Pressing the tab that is already open keeps what it holds.
+    if (currentStep === 'file-upload' && source === selectedSource) return;
+    openIntake(source);
     setCurrentStep('file-upload');
   };
+
+  /** Drop the comparison, the version plan read from it, and any answer still on its way. */
+  const resetProjectDelta = useCallback(() => {
+    deltaRequestRef.current += 1;
+    setProjectDelta({ status: 'idle' });
+  }, []);
+
+  /**
+   * Take Preview's options. Naming another project while the comparison runs drops it, because
+   * its answer would be about the project named before; the reader presses Import again.
+   */
+  const handleImportOptionsChange = useCallback(
+    (next: ImportOptions | null) => {
+      if (importOptionsRef.current?.projectSlug !== next?.projectSlug) resetProjectDelta();
+      importOptionsRef.current = next;
+      setImportOptions(next);
+    },
+    [resetProjectDelta],
+  );
 
   const handleBack = () => {
     setErrorMessage(null);
@@ -337,11 +417,11 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       setCurrentStep(showsChangesStep(projectDelta) ? 'changes' : 'preview');
       setJobId(null);
     } else if (currentStep === 'changes') {
-      deltaRequestRef.current += 1;
+      // The plan belongs to this comparison. Preview can change the project, so it asks again.
+      resetProjectDelta();
       setCurrentStep('preview');
     } else if (currentStep === 'preview') {
-      deltaRequestRef.current += 1;
-      setProjectDelta({ status: 'idle' });
+      resetProjectDelta();
       setCurrentStep('analysis');
     } else if (currentStep === 'analysis') {
       // If the source was LLM and we were opened from New Project AI, return to that conversation instead of source
@@ -352,10 +432,9 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       // If the source was LLM, skip file-upload and go straight back to source selection
       if (selectedSource === 'llm') {
         setCurrentStep('source');
-        setSelectedSource(null);
-        setClipboardContent(null);
-        setClipboardFilename(null);
+        openIntake(null);
       } else {
+        if (intake && !canRestoreIntake(intake)) replaceIntake(null);
         setCurrentStep('file-upload');
       }
       setAnalysisResult(null);
@@ -366,58 +445,23 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
         return;
       }
       setCurrentStep('source');
-      setSelectedSource(null);
-      setSelectedFile(null);
-      setFileMetadata(null);
-      setAdvisoryNotice(null);
-      setUrlContent(null);
-      setUrlFilename(null);
-      setUrlMetadata(null);
-      setUrlSource(null);
-      setClipboardContent(null);
-      setClipboardFilename(null);
-      setGitContent(null);
-      setGitFilename(null);
-      setGitMetadata(null);
-      setSwaggerHubContent(null);
-      setSwaggerHubFilename(null);
-      setSwaggerHubMetadata(null);
-      setPostmanContent(null);
-      setPostmanFilename(null);
-      setPostmanMetadata(null);
+      openIntake(null);
     }
   };
 
   const resetDialogState = () => {
     setCurrentStep('source');
-    setSelectedSource(null);
-    setSelectedFile(null);
-    setFileMetadata(null);
-    setAdvisoryNotice(null);
+    openIntake(null);
     setAnalysisResult(null);
-    setImportOptions(null);
+    handleImportOptionsChange(null);
     setJobId(null);
     setImportSucceeded(false);
     setImportComplete(false);
-    setUrlContent(null);
-    setUrlFilename(null);
-    setUrlMetadata(null);
-    setUrlSource(null);
-    setClipboardContent(null);
-    setClipboardFilename(null);
-    setGitContent(null);
-    setGitFilename(null);
-    setGitMetadata(null);
-    setSwaggerHubContent(null);
-    setSwaggerHubFilename(null);
-    setSwaggerHubMetadata(null);
-    setPostmanContent(null);
-    setPostmanFilename(null);
-    setPostmanMetadata(null);
-    setErrorMessage(null);
+    // A start still in flight is rolled back when it answers; see `beginImport`.
+    startRef.current = null;
+    setStarting(false);
     setJobsDrawerOpen(false);
-    deltaRequestRef.current += 1;
-    setProjectDelta({ status: 'idle' });
+    resetProjectDelta();
     setMergeChoice('replace');
     setArrayChoice('replace');
     dryRunRef.current = false;
@@ -456,70 +500,40 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     onClose();
   };
 
-  const handleAnalyze = async () => {
-    if (!selectedFile && !urlContent && !clipboardContent && !gitContent && !swaggerHubContent && !postmanContent) return;
-
-    setErrorMessage(null);
-    setIsAnalyzing(true);
-    try {
-      const content = urlContent || clipboardContent || gitContent || swaggerHubContent || postmanContent || await selectedFile!.text();
-      const filename = urlFilename || clipboardFilename || gitFilename || swaggerHubFilename || postmanFilename || selectedFile?.name || 'openapi-spec.yaml';
-      const result = await analyzeSpecification(content, filename);
-      analyzedSourceRef.current = { content, filename };
-      // FMT-1.1 (#5412): the local analyzer reads only the OpenAPI/Swagger/Arazzo family. When it
-      // cannot place a document, ask the registry-wide detector what the bytes actually are and
-      // report *its* verdict, instead of leaving the user with a bare parse error.
-      if (!result.formatSupported) {
-        setAdvisoryNotice(await detectAndDescribe(content, filename));
-      } else {
-        setAdvisoryNotice(null);
-      }
-      setAnalysisResult(result);
-      setCurrentStep('analysis');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Analysis failed. Please check the specification and try again.');
-    } finally {
-      setIsAnalyzing(false);
-    }
+  const handleAnalyze = () => {
+    if (!isIntakeReady(intake, selectedSource)) return;
+    const { file, content, filename } = intake;
+    void runAnalysis(() => (file ? file.text() : content ?? ''), filename);
   };
 
-  const handleUrlSpecificationFetched = (
-    content: string,
-    filename: string,
-    metadata?: FileMetadataPreview,
-    source?: UrlImportSource
-  ) => {
-    setUrlContent(content);
-    setUrlFilename(filename);
-    setUrlMetadata(metadata || null);
-    setUrlSource(source ?? null);
-    // Don't auto-analyze - user needs to click "Continue"
-  };
+  /**
+   * The active panel's document, or `null` when what it last reported no longer matches its form.
+   * Nothing is analyzed here: the reader presses *Analyze →* (*Continue* on the URL tab).
+   *
+   * Both callbacks are bound to the session they were made in, so a fetch that answers after its
+   * panel has gone cannot put its document under another source.
+   */
+  const reportIntake = useCallback(
+    (next: ImportIntake | null) => {
+      if (intakeSessionRef.current !== intakeSession) return;
+      const held = intakeRef.current;
+      // The clipboard panel reads its text again on mount; the same text is not a new document.
+      if (held === next || (held && next && held.source === next.source && held.content === next.content && !next.urlSource)) return;
+      replaceIntake(next);
+    },
+    [intakeSession, replaceIntake],
+  );
 
-  const handleClipboardSpecificationReady = (content: string, filename: string) => {
-    setClipboardContent(content);
-    setClipboardFilename(filename);
-  };
+  const handleSpecificationInvalidated = useCallback(() => reportIntake(null), [reportIntake]);
 
-  const handleGitSpecificationFetched = (content: string, filename: string, metadata?: FileMetadataPreview) => {
-    setGitContent(content);
-    setGitFilename(filename);
-    setGitMetadata(metadata || null);
-    // Don't auto-analyze - user needs to click "Analyze →" button
-  };
-
-  const handleSwaggerHubSpecificationFetched = (content: string, filename: string, metadata?: FileMetadataPreview) => {
-    setSwaggerHubContent(content);
-    setSwaggerHubFilename(filename);
-    setSwaggerHubMetadata(metadata || null);
-    // Don't auto-analyze - user needs to click "Analyze →" button
-  };
-
-  const handlePostmanSpecificationFetched = (content: string, filename: string, metadata?: FileMetadataPreview) => {
-    setPostmanContent(content);
-    setPostmanFilename(filename);
-    setPostmanMetadata(metadata || null);
-  };
+  const handleSpecificationReady = useCallback(
+    (content: string, filename: string, metadata?: FileMetadataPreview, urlSource?: UrlImportSource) => {
+      reportIntake(
+        content && selectedSource ? textIntake(selectedSource, content, filename, { metadata, urlSource }) : null,
+      );
+    },
+    [reportIntake, selectedSource],
+  );
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
@@ -556,9 +570,15 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     // format, and the detector's verdict is what the user is told if it turns out to be nothing.
     const recognized = isAcceptedImportFile(file.name, fileExtensions);
 
+    const tooLarge = specFileTooLarge(file);
+    if (tooLarge) {
+      setErrorMessage(tooLarge);
+      return;
+    }
+
     setErrorMessage(null);
-    setSelectedFile(file);
-    setFileMetadata(null);
+    setIsLoadingMetadata(false);
+    replaceIntake(fileIntake(file));
     setAdvisoryNotice(
       recognized
         ? null
@@ -568,16 +588,22 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     // A ZIP is a bundle, not a document — it is only opened once Analyze runs.
     if (file.name.toLowerCase().endsWith('.zip')) return;
 
+    // Another file, or another source, may be chosen while this one is read.
+    const isCurrent = () => intakeRef.current?.file === file;
     setIsLoadingMetadata(true);
     try {
-      const content = await file.text();
-      setFileMetadata(extractFileMetadata(content));
+      const metadata = await extractFileMetadataInWorker(await file.text());
+      if (!isCurrent()) return;
+      // Not `replaceIntake`: the document is the same, so an analysis of it goes on.
+      intakeRef.current = fileIntake(file, metadata);
+      setIntake(intakeRef.current);
     } catch (error) {
+      if (!isCurrent()) return;
       setErrorMessage(
         error instanceof Error ? error.message : 'Could not read or preview this file. Try another file or format.'
       );
     } finally {
-      setIsLoadingMetadata(false);
+      if (isCurrent()) setIsLoadingMetadata(false);
     }
   };
 
@@ -586,7 +612,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
    * Shared by the commit and the Changes comparison so both resolve the same project.
    */
   const importProjectSlug = (): string =>
-    importOptions?.projectSlug ||
+    importOptionsRef.current?.projectSlug ||
     generateSlug(analysisResult?.document?.info?.title || 'new-project') ||
     'imported-project';
 
@@ -597,10 +623,11 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
    *   straight on to the import. From the Changes step's retry it only refreshes the step.
    */
   const checkProjectDelta = async (fromPreview: boolean) => {
-    if (!analysisResult || !importOptions) return;
+    if (!analysisResult || !importOptionsRef.current || startRef.current) return;
+    setErrorMessage(null);
     // An Arazzo workflow document is not an API version — there is nothing to compare.
     if (analysisResult.format === 'arazzo') {
-      if (fromPreview) void beginImport();
+      if (fromPreview) void beginImport({ status: 'skip' });
       return;
     }
     const request = ++deltaRequestRef.current;
@@ -618,26 +645,38 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     setProjectDelta(next);
     if (!fromPreview) return;
     if (showsChangesStep(next)) setCurrentStep('changes');
-    else void beginImport();
+    else void beginImport(next);
   };
 
   /** The version label Preview asks for. */
   const requestedVersionLabel = (): string =>
-    importOptions?.targetVersion || analysisResult?.document?.info?.version || '1.0.0';
+    importOptionsRef.current?.targetVersion || analysisResult?.document?.info?.version || '1.0.0';
 
   /**
    * The version the import will create, when it lands in an existing project (#590): the requested
-   * label, or the next free sub-version (`1.0.0b`) when the project already has it. `null` for a
-   * first-time import, or when the comparison could not say.
+   * label, or the next free sub-version (`1.0.0b`) when the project already has it.
+   *
+   * @param delta The comparison with the project the import targets.
+   * @returns The plan, or `null` for a first-time import or when the comparison could not say.
    */
-  const versionPlan =
-    projectDelta.status === 'ready'
-      ? planImportVersion(requestedVersionLabel(), projectDelta.delta.existing_version_labels)
+  const versionPlanFor = (delta: ProjectDeltaState) =>
+    delta.status === 'ready'
+      ? planImportVersion(requestedVersionLabel(), delta.delta.existing_version_labels)
       : null;
 
-  const beginImport = async () => {
-    if (!analysisResult || !importOptions) return;
+  /**
+   * Start the import job and go on to the Import step.
+   *
+   * @param delta The comparison this import was decided on. It is passed in rather than read from
+   *   state, which still holds the previous one when the import follows the comparison directly.
+   */
+  const beginImport = async (delta: ProjectDeltaState) => {
+    const importOptions = importOptionsRef.current;
+    if (!analysisResult || !importOptions || startRef.current) return;
+    const versionPlan = versionPlanFor(delta);
+    const merging = showsChangesStep(delta) && mergeChoice !== 'replace';
 
+    setErrorMessage(null);
     dryRunRef.current = Boolean(importOptions.dryRun);
 
     // Validate that we have required IDs
@@ -671,32 +710,54 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       // by the time it commits, the importer picks the next free sub-version rather than failing.
       ...(versionPlan ? { onVersionConflict: 'create-version' as const } : {}),
       // #591: the Changes step's merge strategy; only offered there, so only sent when it was shown.
-      ...(showsChangesStep(projectDelta) && mergeChoice !== 'replace' ? { mergeStrategy: mergeChoice } : {}),
+      ...(merging ? { mergeStrategy: mergeChoice } : {}),
       // #595: how that merge combines arrays; only under a merge, and only when not the default.
-      ...(showsChangesStep(projectDelta) && mergeChoice !== 'replace' && arrayChoice !== 'replace'
-        ? { arrayMergeStrategy: arrayChoice }
-        : {}),
+      ...(merging && arrayChoice !== 'replace' ? { arrayMergeStrategy: arrayChoice } : {}),
     };
-    const job = await startImport({
-      tenantId,
-      userId,
-      sourceKind,
-      document,
-      project: {
-        name: importOptions.projectName || (document?.info?.title || 'New Project'),
-        slug: importProjectSlug(),
-        description: document?.info?.description || null
-      },
-      version: {
-        versionId: versionPlan?.label ?? requestedVersionLabel(),
-        description: 'Imported from OpenAPI specification'
-      },
-      options: jobOptions
-    });
+    const start = Symbol('import start');
+    startRef.current = start;
+    setStarting(true);
+    let job: { jobId: string };
+    try {
+      job = await startImport({
+        tenantId,
+        userId,
+        sourceKind,
+        document,
+        project: {
+          name: importOptions.projectName || (document?.info?.title || 'New Project'),
+          slug: importProjectSlug(),
+          description: document?.info?.description || null
+        },
+        version: {
+          versionId: versionPlan?.label ?? requestedVersionLabel(),
+          description: 'Imported from OpenAPI specification'
+        },
+        options: jobOptions
+      });
+    } catch (error) {
+      // A dialog that has closed has nowhere to say it, and nothing was started.
+      if (startRef.current !== start) return;
+      startRef.current = null;
+      setStarting(false);
+      setErrorMessage(importStartErrorMessage(error));
+      return;
+    }
+    if (startRef.current !== start) {
+      // Closed while the job was being created: undo it, as closing on the Import step does.
+      try {
+        await rollbackImport(job.jobId);
+      } catch (e) {
+        console.error('Failed to rollback import on close:', e);
+      }
+      return;
+    }
+    startRef.current = null;
+    setStarting(false);
 
     urlRecordRef.current =
       selectedSource === 'url' && !importOptions.dryRun
-        ? { jobId: job.jobId, sourceKind, options: { ...jobOptions } }
+        ? { jobId: job.jobId, source: intake?.urlSource ?? null, sourceKind, options: { ...jobOptions } }
         : null;
     originalRecordRef.current =
       analyzedSourceRef.current && !importOptions.dryRun
@@ -706,56 +767,17 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     setCurrentStep('import');
   };
 
-  /**
-   * Whether the chosen intake has produced something Analyze can read.
-   *
-   * One expression rather than the six `disabled={…}` clauses the old footer carried, so the
-   * "Analyze is offered exactly when there is content and the format is importable" rule holds
-   * for every source rather than for whichever branch was edited last.
-   */
-  const intakeReady = useMemo(() => {
-    switch (selectedSource) {
-      case 'file':
-        return Boolean(selectedFile) && (fileMetadata === null || fileMetadata.formatSupported);
-      case 'url':
-        return Boolean(urlContent) && (urlMetadata === null || urlMetadata.formatSupported);
-      case 'clipboard':
-      case 'llm':
-        return Boolean(clipboardContent);
-      case 'git':
-        return Boolean(gitContent) && (gitMetadata === null || gitMetadata.formatSupported);
-      case 'swaggerhub':
-        return Boolean(swaggerHubContent) && (swaggerHubMetadata === null || swaggerHubMetadata.formatSupported);
-      case 'postman':
-        return Boolean(postmanContent) && (postmanMetadata === null || postmanMetadata.formatSupported);
-      default:
-        return false;
-    }
-  }, [
-    selectedSource,
-    selectedFile,
-    fileMetadata,
-    urlContent,
-    urlMetadata,
-    clipboardContent,
-    gitContent,
-    gitMetadata,
-    swaggerHubContent,
-    swaggerHubMetadata,
-    postmanContent,
-    postmanMetadata,
-  ]);
-
   const footer = importFooterFor({
     step: currentStep,
     source: selectedSource,
     importComplete,
     importSucceeded,
     analyzing: isAnalyzing,
-    intakeReady,
+    intakeReady: isIntakeReady(intake, selectedSource),
     analysisImportable: Boolean(analysisResult?.isValid && analysisResult?.formatSupported),
     hasSelection: Boolean(importOptions && importOptions.selectedSchemas.length > 0),
     checkingChanges: currentStep === 'preview' && projectDelta.status === 'checking',
+    starting,
   });
 
   const qualityGate = currentStep === 'analysis' ? importQualityGate(analysisResult) : null;
@@ -771,7 +793,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       return;
     }
     if (currentStep === 'changes') {
-      void beginImport();
+      void beginImport(projectDelta);
       return;
     }
     if (currentStep === 'import') {
@@ -783,13 +805,16 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       return;
     }
     if (currentStep === 'file-upload') {
-      void handleAnalyze();
+      handleAnalyze();
     }
   };
 
   const handleCancel = () => {
     void handleClose();
   };
+
+  /** What the picked file's preview detected; Done names it. Other sources leave it unsaid. */
+  const importedFileFormat = intake?.file ? intake.metadata?.format : undefined;
 
   const urlTest = urlTestAction(urlImportFooter);
   const showUrlTest = currentStep === 'file-upload' && selectedSource === 'url';
@@ -819,13 +844,13 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
               <span className="font-semibold">{qualityGate.title}</span> — {qualityGate.body}
             </Alert>
           ) : null}
-          <AnalysisPanel fileName={selectedFile?.name || ''} analysis={analysisResult} />
+          <AnalysisPanel fileName={intake?.file?.name || ''} analysis={analysisResult} />
         </div>
       );
     }
 
     if (currentStep === 'preview' && analysisResult) {
-      return <PreviewPanel analysis={analysisResult} onImportOptionsChange={setImportOptions} />;
+      return <PreviewPanel analysis={analysisResult} onImportOptionsChange={handleImportOptionsChange} />;
     }
 
     if (currentStep === 'changes') {
@@ -833,7 +858,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
         <ImportChangesPanel
           state={projectDelta}
           onRetry={() => void checkProjectDelta(false)}
-          versionPlan={versionPlan}
+          versionPlan={versionPlanFor(projectDelta)}
           mergeChoice={mergeChoice}
           onMergeChoiceChange={setMergeChoice}
           arrayChoice={arrayChoice}
@@ -864,20 +889,20 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       return jobId ? (
         <ImportCompletePanel
           jobId={jobId}
-          sourceFormat={fileMetadata?.format === 'unknown' ? null : fileMetadata?.format}
+          sourceFormat={importedFileFormat === 'unknown' ? null : importedFileFormat}
         />
       ) : null;
     }
 
     // Everything below is the intake step: the tab bar, then the chosen source's panel.
-    const intake = (() => {
+    const panel = (() => {
       switch (selectedSource) {
         case 'file':
           return (
             <FileIntakePanel
               extensions={fileExtensions}
-              file={selectedFile}
-              metadata={fileMetadata}
+              file={intake?.file ?? null}
+              metadata={intake?.metadata ?? null}
               loading={isLoadingMetadata}
               dragging={isDragging}
               onDragEnter={handleDragEnter}
@@ -886,8 +911,8 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
               onDrop={handleDrop}
               onPick={(file) => void handleFileSelect(file)}
               onRemove={() => {
-                setSelectedFile(null);
-                setFileMetadata(null);
+                replaceIntake(null);
+                setIsLoadingMetadata(false);
                 setAdvisoryNotice(null);
               }}
             />
@@ -895,20 +920,53 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
         case 'url':
           return (
             <UrlImportPanel
+              key={intakeSession}
               ref={urlImportRef}
-              onSpecificationFetched={handleUrlSpecificationFetched}
+              initialSpecification={
+                intake?.source === 'url' && intake.content && intake.urlSource
+                  ? { url: intake.urlSource.url, content: intake.content, metadata: intake.metadata }
+                  : null
+              }
+              onSpecificationFetched={handleSpecificationReady}
+              onSpecificationInvalidated={handleSpecificationInvalidated}
               onFooterStateChange={handleUrlImportFooterState}
             />
           );
         case 'clipboard':
         case 'llm':
-          return <ClipboardImportPanel onSpecificationReady={handleClipboardSpecificationReady} />;
+          return (
+            <ClipboardImportPanel
+              key={intakeSession}
+              initialContent={intake?.content ?? ''}
+              onSpecificationReady={handleSpecificationReady}
+            />
+          );
         case 'git':
-          return <GitImportPanel userId={userId} onSpecificationFetched={handleGitSpecificationFetched} fileExtensions={fileExtensions} />;
+          return (
+            <GitImportPanel
+              key={intakeSession}
+              userId={userId}
+              onSpecificationFetched={handleSpecificationReady}
+              onSpecificationInvalidated={handleSpecificationInvalidated}
+              fileExtensions={fileExtensions}
+            />
+          );
         case 'swaggerhub':
-          return <SwaggerHubImportPanel onSpecificationFetched={handleSwaggerHubSpecificationFetched} />;
+          return (
+            <SwaggerHubImportPanel
+              key={intakeSession}
+              onSpecificationFetched={handleSpecificationReady}
+              onSpecificationInvalidated={handleSpecificationInvalidated}
+            />
+          );
         case 'postman':
-          return <PostmanImportPanel onSpecificationFetched={handlePostmanSpecificationFetched} />;
+          return (
+            <PostmanImportPanel
+              key={intakeSession}
+              onSpecificationFetched={handleSpecificationReady}
+              onSpecificationInvalidated={handleSpecificationInvalidated}
+            />
+          );
         default:
           return null;
       }
@@ -917,7 +975,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
     return (
       <div className="flex min-h-0 flex-col gap-4">
         <ImportIntakeTabs cards={sourceCards} active={selectedSource} onSelect={handleSourceClick} />
-        {intake}
+        {panel}
       </div>
     );
   };

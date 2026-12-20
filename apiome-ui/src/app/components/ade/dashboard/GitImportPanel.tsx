@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   FolderOpen,
   File,
@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { SiGithub, SiGitlab, SiGoogle, SiAmazon } from 'react-icons/si';
 import { getLinkedAccountsForUser } from '../../../../../lib/db/helper-actions';
-import { extractFileMetadata, FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
+import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import { parseGitHubRepoUrl } from '../../../utils/git-repo-url';
 import { TAB_LIST_SCROLL_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 import { cn } from '@lib/utils';
@@ -52,6 +53,8 @@ import {
 interface GitImportPanelProps {
   userId: string;
   onSpecificationFetched: (content: string, filename: string, metadata?: FileMetadataPreview) => void;
+  /** Called when the opened file is no longer the one selected, so the wizard drops it (#7858). */
+  onSpecificationInvalidated?: () => void;
   /**
    * The import accept list (the registry-derived one from `useImportSources`), so the panel opens
    * every format the importer reads. Omitted: the offline fallback list.
@@ -106,6 +109,7 @@ const GIT_LOADING_REASON = 'Wait for GitHub to finish loading';
 export const GitImportPanel: React.FC<GitImportPanelProps> = ({
   userId,
   onSpecificationFetched,
+  onSpecificationInvalidated,
   fileExtensions,
 }) => {
   /** The extensions a file may carry to be opened: the supported formats', minus archives. */
@@ -141,6 +145,18 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
   const [recentSpecs, setRecentSpecs] = useState<GitImportRecentSpec[]>([]);
   /** Middle column: full repo list vs recent spec opens for this account (optionally scoped to the selected repo). */
   const [repositoryListTab, setRepositoryListTab] = useState<'all' | 'history'>('all');
+
+  /** The newest file request; an older answer is dropped. */
+  const fileRequestRef = useRef(0);
+
+  /** Forget the opened file, here and in the wizard: the selection changed or another file is opening. */
+  const clearFetchedSpec = useCallback(() => {
+    fileRequestRef.current += 1;
+    setFetchedContent(null);
+    setFetchedFilename(null);
+    setFileMetadata(null);
+    onSpecificationInvalidated?.();
+  }, [onSpecificationInvalidated]);
 
   const loadLinkedAccounts = useCallback(async () => {
     setIsLoadingAccounts(true);
@@ -268,9 +284,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
     setSelectedTag('');
     setIsLoading(true);
     setErrorMessage('');
-    setFetchedContent(null);
-    setFetchedFilename(null);
-    setFileMetadata(null);
+    clearFetchedSpec();
 
     try {
       // Fetch repositories for the selected account
@@ -305,9 +319,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
     setSpecPathInput('');
     setSelectedBranch(defaultBr);
     setSelectedTag('');
-    setFetchedContent(null);
-    setFetchedFilename(null);
-    setFileMetadata(null);
+    clearFetchedSpec();
 
     try {
       await fetchBranchesAndTags(selectedAccount, repo.full_name);
@@ -332,9 +344,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
 
     setIsLoading(true);
     setErrorMessage('');
-    setFetchedContent(null);
-    setFetchedFilename(null);
-    setFileMetadata(null);
+    clearFetchedSpec();
 
     try {
       const metaRes = await fetch(
@@ -363,6 +373,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
 
   const applyRefAndReloadRoot = async (branch: string, tag: string) => {
     if (!selectedAccount || !selectedRepo) return;
+    clearFetchedSpec();
     const ref = tag || branch || selectedRepo.default_branch || 'main';
     await loadRepoRootAtRef(selectedAccount, selectedRepo, ref, true);
   };
@@ -413,6 +424,8 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
       refName: string,
       normalizedSpecPath: string
     ) => {
+      clearFetchedSpec();
+      const request = fileRequestRef.current;
       const ref = refName;
       const response = await fetch(
         `/api/sso/${account.provider.toLowerCase()}/content?accountId=${encodeURIComponent(account.id)}&repo=${encodeURIComponent(repo.full_name)}&path=${encodeURIComponent(normalizedSpecPath)}&branch=${encodeURIComponent(ref)}`
@@ -426,9 +439,11 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
       }
 
       const data = await response.json();
+      if (fileRequestRef.current !== request) return;
       const content = data.content as string;
       const filename = normalizedSpecPath.split('/').pop() || normalizedSpecPath;
-      const metadata = extractFileMetadata(content);
+      const metadata = await extractFileMetadataInWorker(content);
+      if (fileRequestRef.current !== request) return;
       setFetchedContent(content);
       setFetchedFilename(filename);
       setFileMetadata(metadata);
@@ -443,7 +458,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
       });
       setRecentSpecs(items);
     },
-    [userId, onSpecificationFetched]
+    [userId, onSpecificationFetched, clearFetchedSpec]
   );
 
   const handleSelectFile = async (file: RepoFileEntry) => {
@@ -454,6 +469,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
       return;
     }
 
+    clearFetchedSpec();
     setSpecPathInput(`/${file.path}`);
 
     if (!isGitImportSpecFile(file.name, specExtensions)) {
@@ -558,9 +574,7 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
 
     setIsLoading(true);
     setErrorMessage('');
-    setFetchedContent(null);
-    setFetchedFilename(null);
-    setFileMetadata(null);
+    clearFetchedSpec();
     setRepoUrlInput('');
     setRepoSearchQuery('');
 
@@ -896,7 +910,10 @@ export const GitImportPanel: React.FC<GitImportPanelProps> = ({
                     id="git-import-spec-path"
                     type="text"
                     value={specPathInput}
-                    onChange={(e) => setSpecPathInput(e.target.value)}
+                    onChange={(e) => {
+                      setSpecPathInput(e.target.value);
+                      clearFetchedSpec();
+                    }}
                     placeholder="specs/openapi.yaml"
                     disabled={isLoading}
                     className="flex-1 min-w-0 px-3 py-2 text-sm border border-border rounded-lg bg-surface text-fg placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent disabled:opacity-50"

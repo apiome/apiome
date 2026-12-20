@@ -166,7 +166,7 @@ describe('server action statement budgets', () => {
     const result = await assertMaxQueries(BUDGETS[label], label, () =>
       importOpenAPIPathsAndSecurity(VERSION_ID, extractPaths(SPEC), extractSecuritySchemes(SPEC)),
     );
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true });
   });
 
   test.each([10, 1000])(
