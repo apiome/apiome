@@ -1,0 +1,22 @@
+---
+slug: cli-tenant-uuid
+title: "The CLI accepts a tenant UUID again"
+description: "--tenant and APIOME_TENANT_ID take a UUID on every command, a wrong UUID is refused, and exports come from the tenant you name."
+authors: [apiome]
+---
+
+**CLI fix.** `apiome --tenant <uuid>` and `APIOME_TENANT_ID=<uuid>` work on every tenant-scoped
+command. (#7680)
+
+{/* truncate */}
+
+## Fixed
+
+- **A tenant UUID failed every command.** The CLI looked the UUID up with a larger page than the
+  server allows, so the command stopped with a validation error. Slugs were not affected.
+- **A wrong UUID is refused.** A UUID that matches none of your tenants stops the command with
+  exit code 2. It never selects another tenant, even when you belong to only one.
+- **`--tenant <uuid>` on an export was ignored.** `apiome spec export` and the `apiome export`
+  commands read the configured tenant instead. They now export from the tenant you name.
+- **`apiome repository refresh --limit`** takes 1 to 200, the server's maximum. Values from 201 to
+  500 were accepted, then rejected by the server.

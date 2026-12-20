@@ -48,7 +48,7 @@ from apiome_cli.repository_refresh_output import (
 #: Default number of file lineages ``refresh status`` reads (``--limit`` overrides).
 DEFAULT_STATUS_LIMIT = 50
 #: Server-side maximum page size of the spec catalog.
-MAX_STATUS_LIMIT = 500
+MAX_STATUS_LIMIT = 200
 #: How many refresh-history entries are sampled per poll.
 _HISTORY_PAGE_LIMIT = 50
 #: Page size used when listing repositories to resolve a name reference.
@@ -170,7 +170,7 @@ def fetch_status_rows(
         path: Optional exact repository-relative file path filter.
         branch: Optional branch filter (implies ``all_branches``).
         all_branches: Include lineages on non-default branches.
-        limit: Maximum number of lineages to read (1..500).
+        limit: Maximum number of lineages to read (1..200).
 
     Returns:
         ``(rows, match_count)`` — the normalized status rows and the API Library's total

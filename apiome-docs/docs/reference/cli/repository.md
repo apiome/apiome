@@ -146,5 +146,5 @@ apiome repository refresh status [OPTIONS] REPO
 | `--path` | text |  |  | Restrict the listing to one repository-relative file path. |
 | `--branch` | text |  |  | Restrict the listing to one branch (implies --all-branches). |
 | `--all-branches` | flag |  |  | List lineages on every tracked branch, not just the default branch. |
-| `--limit` | integer | `50` |  | Maximum file lineages to read (1..500). |
+| `--limit` | integer | `50` |  | Maximum file lineages to read (1..200). |
 | `--format` | text |  |  | Output format: table (default) or json. |

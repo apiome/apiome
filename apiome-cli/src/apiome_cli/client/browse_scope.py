@@ -11,7 +11,7 @@ import typer
 from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
 from apiome_cli.client.project_version_resolve import resolve_project_uuid, resolve_version_uuid
-from apiome_cli.client.tenant_scope import normalize_tenant_ref, require_tenant_slug
+from apiome_cli.client.tenant_scope import require_tenant_slug, resolve_tenant_ref
 from apiome_cli.config import CliSettings
 from apiome_cli.exit_codes import EXIT_USAGE
 from apiome_cli.extract.slug import slugify_project_name, slugify_version
@@ -30,12 +30,7 @@ class BrowseExportScope:
 def resolve_tenant_slug(settings: CliSettings, client: RestClient, *, tenant_override: str | None) -> str:
     """Return the tenant URL slug from ``--tenant`` or configured tenant scope."""
     if tenant_override is not None and tenant_override.strip():
-        ref = tenant_override.strip()
-        try:
-            UUID(ref)
-        except ValueError:
-            return normalize_tenant_ref(ref)
-        return require_tenant_slug(settings, client)
+        return resolve_tenant_ref(tenant_override, client)
     return require_tenant_slug(settings, client)
 
 
