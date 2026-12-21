@@ -1,0 +1,28 @@
+---
+slug: mock-sandbox-bundle-verified-once
+title: "Mock: sandboxes and previews no longer verify the whole bundle on every request"
+description: "The mock server now verifies and compiles a sandbox's or a preview's bundle once and reuses it, so later requests skip that work."
+authors: [apiome]
+---
+
+**Fixed.** Each request to a hosted sandbox (`/v1/mock/{id}/…`) and each mock preview made the mock
+server verify the whole bundle again. It hashed every part, compiled the spec into its routing
+table, scenarios, chaos and fixtures, and, on a sandbox's `/graphql` route, built the GraphQL
+schema again from up to 2 MB of SDL. All of this ran before the request could be answered, and it
+held up other tenants' requests on the same server. (#7747)
+
+{/* truncate */}
+
+- **Verified once.** The mock server keeps the bundles it has verified and compiled, with the
+  sandbox id and the bundle's `manifestDigest` as the key. A later request for the same bundle
+  reuses that result and skips verification. A sandbox's GraphQL schema is also built once for
+  each bundle and SDL.
+- **Still safe.** An entry is stored only under the digest the server computes while it verifies
+  the bundle, never under the digest the request claims. A bundle that fails verification is
+  never kept, and one sandbox never reuses another sandbox's entry. A changed bundle has a new
+  digest, so it is verified again.
+- **Bounded.** Each server keeps at most 64 verified bundles and 16 GraphQL schemas, and drops the
+  least recently used first.
+- **Same answers.** What a sandbox or a preview serves is unchanged. An SDL that does not build
+  still answers with a GraphQL error document.
+- apiome-mock 0.26.11.
