@@ -15,6 +15,10 @@ properties, and one :class:`SynthesisBudget` of nodes and string characters is s
 :func:`app.regex_safety.pattern_is_safe` says the match cannot backtrack exponentially. A value
 cut short by a cap no longer satisfies its schema; the resolver reports that like any other
 synthesis miss rather than stalling the event loop.
+
+Validation goes through :mod:`apiome_mock.schema_validators` (RMK-22, #7746): the document is
+normalised once and each schema's validator is built once, and a synthesized object is not
+re-validated at every nesting level; the caller validates the finished value once, at the top.
 """
 
 from __future__ import annotations
@@ -26,14 +30,15 @@ import sre_parse
 from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, cast
+from typing import Any
+from urllib.parse import unquote
 
-import jsonschema
-from app.regex_safety import bounded_validator, pattern_is_safe, safe_fullmatch
+from app.regex_safety import pattern_is_safe, safe_fullmatch
+
+from apiome_mock.schema_validators import validators_for_root
 
 _MAX_DEPTH = 6
 _MAX_ARRAY_ITEMS = 5
-_MAX_FIXUP_ROUNDS = 24
 
 #: Longest synthesized string: caps ``minLength`` and the output of regex repeats.
 _MAX_STRING_LENGTH = 4096
@@ -58,8 +63,8 @@ class SynthesisBudget:
         nodes: Schema nodes left to synthesize.
         chars: String characters left to synthesize.
         truncated: Set once a cap or the budget cut a value short. The value can no longer
-            satisfy its schema, so the per-object fix-up validation (which re-checks every
-            subtree, quadratic in the tree) is skipped from then on.
+            satisfy its schema, so the validations that steer synthesis (``if`` blocks,
+            combinator probes, ``anyOf`` repair) are skipped from then on.
     """
 
     nodes: int = MAX_SYNTHESIS_NODES
@@ -74,20 +79,6 @@ class SynthesisBudget:
 
 #: The budget of the outermost :func:`generate_example` call in progress, if any.
 _BUDGET: ContextVar[SynthesisBudget | None] = ContextVar("apiome_mock_synthesis_budget", default=None)
-
-#: Bounded validator classes (``pattern`` / ``uniqueItems`` that cannot backtrack or go
-#: quadratic), one per ``jsonschema`` dialect class, built on first use.
-_BOUNDED_VALIDATORS: dict[type, Any] = {}
-
-
-def _bounded_validator_for(schema: dict[str, Any]) -> Any:
-    """Return the bounded validator class for ``schema``'s dialect (Draft 2020-12 by default)."""
-    base = jsonschema.validators.validator_for(schema, default=jsonschema.Draft202012Validator)
-    bounded = _BOUNDED_VALIDATORS.get(base)
-    if bounded is None:
-        bounded = _BOUNDED_VALIDATORS[base] = bounded_validator(base)
-    return bounded
-
 
 _NAME_HINTS: tuple[tuple[str, str], ...] = (
     ("created_at", "timestamp"),
@@ -176,8 +167,10 @@ def _resolve_ref(ref: str, root: dict[str, Any]) -> dict[str, Any]:
     if not ref.startswith("#/"):
         return {}
     node: Any = root
+    # A ``$ref`` is a URI fragment, so its pointer is percent-encoded (RFC 6901 section 6):
+    # ``#/components/schemas/Page%C2%ABOrder%C2%BB`` names ``Page«Order»``.
     for token in ref[2:].split("/"):
-        token = token.replace("~1", "/").replace("~0", "~")
+        token = unquote(token).replace("~1", "/").replace("~0", "~")
         if isinstance(node, dict) and token in node:
             node = node[token]
         else:
@@ -502,37 +495,6 @@ def _gen_number(schema: dict[str, Any], rng: random.Random, *, integer: bool) ->
     return _jsonschema_number(value)
 
 
-def _normalize_openapi_schema(schema: Any) -> Any:
-    """Normalize OpenAPI 3.0 boolean exclusive bounds for ``jsonschema`` validation."""
-    if isinstance(schema, list):
-        return [_normalize_openapi_schema(item) for item in schema]
-    if not isinstance(schema, dict):
-        return schema
-    normalized: dict[str, Any] = {}
-    for key, value in schema.items():
-        if key == "exclusiveMinimum" and value is True:
-            minimum = schema.get("minimum")
-            if isinstance(minimum, (int, float)):
-                normalized["exclusiveMinimum"] = minimum
-            continue
-        if key == "exclusiveMaximum" and value is True:
-            maximum = schema.get("maximum")
-            if isinstance(maximum, (int, float)):
-                normalized["exclusiveMaximum"] = maximum
-            continue
-        if key == "minimum" and schema.get("exclusiveMinimum") is True:
-            continue
-        if key == "maximum" and schema.get("exclusiveMaximum") is True:
-            continue
-        normalized[key] = _normalize_openapi_schema(value)
-    return normalized
-
-
-def _validation_schema(schema: dict[str, Any], root: dict[str, Any] | None) -> dict[str, Any]:
-    base: dict[str, Any] = {**root, **schema} if root and root is not schema else schema
-    return cast(dict[str, Any], _normalize_openapi_schema(base))
-
-
 def _instance_satisfies(instance: Any, subschema: dict[str, Any], root: dict[str, Any]) -> bool:
     """Whether a synthesized ``instance`` satisfies ``subschema``.
 
@@ -781,11 +743,11 @@ def _apply_applicators(
         if _instance_satisfies(result, if_block, root):
             then = schema.get("then")
             if isinstance(then, dict):
-                _merge_generated_properties(result, then, root, seed, depth)
+                _merge_generated_properties(result, then, root, seed, depth, schema)
         else:
             otherwise = schema.get("else")
             if isinstance(otherwise, dict):
-                _merge_generated_properties(result, otherwise, root, seed, depth)
+                _merge_generated_properties(result, otherwise, root, seed, depth, schema)
 
     dependent = schema.get("dependentSchemas")
     if isinstance(dependent, dict):
@@ -797,7 +759,7 @@ def _apply_applicators(
                 if if_part is None or _instance_satisfies(result, if_part, root):
                     then = dep_schema.get("then", dep_schema)
                     if isinstance(then, dict):
-                        _merge_generated_properties(result, then, root, seed, depth)
+                        _merge_generated_properties(result, then, root, seed, depth, schema)
 
 
 def _merge_generated_properties(
@@ -806,15 +768,26 @@ def _merge_generated_properties(
     root: dict[str, Any],
     seed: int,
     depth: int,
+    parent: dict[str, Any] | None = None,
 ) -> None:
     props = fragment.get("properties", {})
     if isinstance(props, dict):
         for name, subschema in props.items():
             if name not in result:
                 result[name] = generate_example(subschema, root, seed=seed, field=name, _depth=depth + 1)
-    for req in fragment.get("required", []):
-        if req not in result and req in props:
-            result[req] = generate_example(props[req], root, seed=seed, field=req, _depth=depth + 1)
+    else:
+        props = {}
+    # A fragment's ``required`` may name a property only the parent declares (``then: {required:
+    # [x]}``). At the depth cap the parent dropped its optional properties, so fill it from there.
+    parent_props = parent.get("properties") if isinstance(parent, dict) else None
+    parent_props = parent_props if isinstance(parent_props, dict) else {}
+    required = fragment.get("required", [])
+    for req in required if isinstance(required, list) else []:
+        if not isinstance(req, str) or req in result:
+            continue
+        source = props.get(req, parent_props.get(req))
+        if isinstance(source, (dict, bool)):
+            result[req] = generate_example(source, root, seed=seed, field=req, _depth=depth + 1)
 
 
 def _fixup_object(
@@ -825,34 +798,41 @@ def _fixup_object(
     field: str,
     depth: int,
 ) -> dict[str, Any]:
+    """Add the required properties synthesis left out, without validating the whole subtree.
+
+    Every nested object used to validate itself here, so a tree of depth *d* was validated *d*
+    times over (RMK-22, #7746). Now a missing required property declared in ``properties`` is
+    filled directly; only a schema that keeps an ``anyOf`` is validated, to pick a branch whose
+    required properties to add. The finished value is validated once, by the caller.
+
+    Args:
+        result: The object synthesized so far (filled in place).
+        schema: The object's schema.
+        root: The document ``$ref`` pointers resolve against.
+        seed: Seed for deterministic randomness.
+        field: Field name hint (unused; kept for the generators' common signature).
+        depth: The object's depth.
+
+    Returns:
+        ``result``.
+    """
     budget = _BUDGET.get()
     if budget is not None and budget.truncated:
         return result
-    for _ in range(_MAX_FIXUP_ROUNDS):
-        error = validate_value(result, schema, root)
-        if error is None:
-            return result
-        missing = re.search(r"'([^']+)' is a required property", error)
-        if missing:
-            prop = missing.group(1)
-            props = schema.get("properties", {})
-            if isinstance(props, dict) and prop in props:
-                result[prop] = generate_example(props[prop], root, seed=seed, field=prop, _depth=depth + 1)
-                continue
-        any_of = schema.get("anyOf")
-        if isinstance(any_of, list):
-            for branch in any_of:
-                branch = _deref(branch, root)
-                for req in branch.get("required", []):
-                    if req not in result and req in schema.get("properties", {}):
-                        result[req] = generate_example(
-                            schema["properties"][req], root, seed=seed, field=req, _depth=depth + 1
-                        )
-                        break
-                else:
-                    continue
-                break
-        break
+    props = schema.get("properties")
+    props = props if isinstance(props, dict) else {}
+    required = schema.get("required")
+    for prop in required if isinstance(required, list) else []:
+        if isinstance(prop, str) and prop not in result and prop in props:
+            result[prop] = generate_example(props[prop], root, seed=seed, field=prop, _depth=depth + 1)
+    any_of = schema.get("anyOf")
+    if isinstance(any_of, list) and not _instance_satisfies(result, schema, root):
+        for branch in any_of:
+            branch = _deref(branch, root)
+            for req in branch.get("required", []):
+                if req not in result and req in props:
+                    result[req] = generate_example(props[req], root, seed=seed, field=req, _depth=depth + 1)
+                    return result
     return result
 
 
@@ -913,27 +893,17 @@ def validate_value(value: Any, schema: Any, root: dict[str, Any] | None = None) 
     ``pattern`` is enforced only when :func:`app.regex_safety.pattern_is_safe` allows it, so a
     spec pattern such as ``^(a+)+$`` cannot stall the caller on hostile input (RMK-2, #7726).
 
+    The validator is built once per ``(root, schema)`` object pair and reused (RMK-22, #7746): see
+    :mod:`apiome_mock.schema_validators`. Neither may be mutated after the first call.
+
     Args:
         value: The instance to check (caller input or a synthesized value).
         schema: The JSON Schema fragment.
-        root: The document ``$ref`` pointers resolve against.
+        root: The document ``$ref`` pointers resolve against (``None`` or empty: ``schema`` itself).
 
     Returns:
         ``"<location>: <message>"`` for the best-matching error, or ``None`` when valid.
     """
     if not isinstance(schema, dict) or not schema:
         return None
-    full = _validation_schema(schema, root)
-    try:
-        validator_cls = _bounded_validator_for(full)
-        validator_cls.check_schema(full)
-        validator = validator_cls(full)
-        error = jsonschema.exceptions.best_match(validator.iter_errors(value))
-    except jsonschema.SchemaError as exc:  # pragma: no cover
-        return f"invalid schema: {exc.message}"
-    except RecursionError:
-        return "<root>: schema nesting is too deep to validate"
-    if error is None:
-        return None
-    location = "/".join(str(p) for p in error.absolute_path) or "<root>"
-    return f"{location}: {error.message}"
+    return validators_for_root(root or None).validate(value, schema)

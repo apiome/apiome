@@ -96,7 +96,7 @@ Done when no single request can freeze a service, hang a tab or take a mock offl
 | 30 | ✅ [#7563](https://github.com/apiome/apiome/issues/7563) | M | R17.3 · rest | Y | Lint report GET runs document rebuild, linting and DB writes on the event loop (RCH-40). |
 | 31 | ✅ [#7564](https://github.com/apiome/apiome/issues/7564) | M | R17.4 · rest | Y | xRegistry, `agents.json` and `llms.txt` read every published version of the tenant — with change-report aggregates — on every request, on the event… (RCH-41). |
 | 32 | ✅ [#7565](https://github.com/apiome/apiome/issues/7565) | M | R17.5 · rest | Y | Mock data plane blocks the event loop, re-hashes the whole spec and opens a new HTTP client on every request (RCH-42). |
-| 33 | ⬜ [#7746](https://github.com/apiome/apiome/issues/7746) | S | R17.6 · mock | Y | Every validation call deep-copies the whole OpenAPI document and rebuilds its validator (RMK-22). |
+| 33 | ✅ [#7746](https://github.com/apiome/apiome/issues/7746) | S | R17.6 · mock | Y | Every validation call deep-copies the whole OpenAPI document and rebuilds its validator (RMK-22). |
 | 34 | ⬜ [#7747](https://github.com/apiome/apiome/issues/7747) | M | R17.7 · mock | Y | Sandbox and preview verify and compile the whole bundle on every request (RMK-23). |
 | 35 | ⬜ [#7755](https://github.com/apiome/apiome/issues/7755) | M | R17.8 · mock | Y | The gRPC mock is unreachable on a cold cache and goes dark again every spec-cache TTL (RMK-31). |
 | 36 | ⬜ [#7756](https://github.com/apiome/apiome/issues/7756) | M | R17.9 · mock | Y | GraphQL mock: small anonymous queries block the event loop — aliased introspection bypasses the complexity cap, fragment fan-out is exponential, deep… (RMK-32). |
