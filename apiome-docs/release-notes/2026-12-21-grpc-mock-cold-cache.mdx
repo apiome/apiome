@@ -1,0 +1,24 @@
+---
+slug: grpc-mock-cold-cache
+title: "Mock: the gRPC mock answers its first call and keeps answering after the cache TTL"
+description: "The hosted gRPC mock now loads the spec on the call itself, so the first call for a version and every call after the spec-cache TTL are served instead of answered UNIMPLEMENTED."
+authors: [apiome]
+---
+
+**Fixed.** The hosted gRPC mock answered `UNIMPLEMENTED` to the first call for a version: after
+the mock server started, after a spec left the cache, after a publish invalidated it, and five
+minutes (the spec-cache TTL) after it was loaded. The gRPC path only looked in the cache and never
+loaded the spec, so the mock stayed dark until an HTTP route for the same version happened to load
+it. (#7755)
+
+{/* truncate */}
+
+- **Loaded on the call.** A call with the `x-apiome-tenant`, `x-apiome-project` and
+  `x-apiome-version` metadata now checks access, loads the spec when it is not cached (or
+  revalidates it when it has expired) and then answers. Concurrent calls share one load.
+- **Same shapes.** Unary, client-streaming, server-streaming and bidirectional methods answer as
+  before. A method the spec does not define is still `UNIMPLEMENTED`, and a mock the caller cannot
+  reach is still `NOT_FOUND`.
+- **Hosted only.** The portable and serverless runtimes serve HTTP, not gRPC, so they are not
+  affected.
+- apiome-mock 0.26.11.
