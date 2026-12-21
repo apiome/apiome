@@ -332,7 +332,7 @@ def system_nameservers(resolv_conf: str = "/etc/resolv.conf") -> Tuple[str, ...]
 
     found = [
         match.group(1)
-        for match in re.finditer(r"^\s*nameserver\s+(\S+)", content, flags=re.MULTILINE)
+        for match in re.finditer(r"^[ \t]*nameserver\s+(\S+)", content, flags=re.MULTILINE)
     ]
     routable = [server for server in found if not server.startswith("127.") and server != "::1"]
     return tuple(routable) if routable else DEFAULT_NAMESERVERS

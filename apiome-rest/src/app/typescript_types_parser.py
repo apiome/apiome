@@ -84,13 +84,13 @@ _ENCODING_FAULT_MARKERS: Tuple[str, ...] = ("\x00", "�")
 
 #: A top-level type declaration, the evidence detection weighs.
 _DECLARATION_RE = re.compile(
-    r"^\s*export\s+(?:declare\s+)?(?:interface\s+[A-Za-z_$]|type\s+[A-Za-z_$][\w$]*\s*(?:<[^=]*>)?\s*=|"
+    r"^[ \t]*export\s+(?:declare\s+)?(?:interface\s+[A-Za-z_$]|type\s+[A-Za-z_$][\w$]*\s*(?:<[^=]*>)?\s*=|"
     r"(?:const\s+)?enum\s+[A-Za-z_$])",
     re.MULTILINE,
 )
 
 #: A re-export, which makes an index module (``export * from './order'``) a type module too.
-_REEXPORT_RE = re.compile(r"^\s*export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+['\"]", re.MULTILINE)
+_REEXPORT_RE = re.compile(r"^[ \t]*export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+['\"]", re.MULTILINE)
 
 #: Any ``import … from '<module>'`` / ``export … from '<module>'`` / ``require('<module>')``.
 _MODULE_SPECIFIER_RE = re.compile(

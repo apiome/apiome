@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.794.4
+  version: 1.794.5
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -151435,11 +151435,12 @@ components:
         text:
           anyOf:
           - type: string
+            maxLength: 20971520
             description: Request body for detect format.
           - type: 'null'
             description: Request body for detect format.
           title: Text
-          description: Raw document text to sniff (the primary signal).
+          description: Raw document text to sniff (the primary signal). At most 20 MiB (20971520 characters); longer text is refused with 422.
         filename:
           anyOf:
           - type: string

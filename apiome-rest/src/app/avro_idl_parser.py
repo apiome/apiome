@@ -89,15 +89,15 @@ _IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _NUMBER_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 
 #: A ``protocol Name {`` declaration — the strongest IDL marker there is.
-_PROTOCOL_MARKER_RE = re.compile(r"(?m)^\s*(?:@[^\n]*\n\s*)*protocol\s+`?[A-Za-z_]\w*`?\s*\{")
+_PROTOCOL_MARKER_RE = re.compile(r"(?m)^[ \t]*(?:@[^\n]*\n[ \t]*)*protocol\s+`?[A-Za-z_]\w*`?\s*\{")
 
 #: A schema-only file's ``namespace a.b.c;`` statement: exactly one dotted token, then ``;``.
 #: Thrift's ``namespace java com.example`` has two tokens and does not match.
-_NAMESPACE_MARKER_RE = re.compile(r"(?m)^\s*namespace\s+[A-Za-z_][A-Za-z0-9_.]*\s*;")
+_NAMESPACE_MARKER_RE = re.compile(r"(?m)^[ \t]*namespace\s+[A-Za-z_][A-Za-z0-9_.]*\s*;")
 
 #: A bare named-type declaration, used to corroborate the ``namespace`` marker.
 _DECLARATION_MARKER_RE = re.compile(
-    r"(?m)^\s*(?:@[^\n]*\n\s*)*(?:record|error|enum|fixed)\s+`?[A-Za-z_]\w*`?\s*[\{(]"
+    r"(?m)^[ \t]*(?:@[^\n]*\n[ \t]*)*(?:record|error|enum|fixed)\s+`?[A-Za-z_]\w*`?\s*[\{(]"
 )
 
 

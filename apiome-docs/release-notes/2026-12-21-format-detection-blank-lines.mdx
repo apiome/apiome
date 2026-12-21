@@ -1,0 +1,26 @@
+---
+slug: format-detection-blank-lines
+title: "Import: a document full of blank lines no longer freezes format detection"
+description: "Format detection takes milliseconds on any input; the detect endpoint caps its text at 20 MiB."
+authors: [apiome]
+---
+
+**Fixed.** A document made mostly of blank lines made format detection very slow. Each
+line-anchored format check rescanned every following newline from every line, so a 200 KB body of
+newlines took minutes. While it ran, the whole REST service stopped answering, not just that
+request. This affected `POST /v1/import/detect` and the auto-detection every import runs. (#7535)
+
+{/* truncate */}
+
+- **Detection is linear.** Every line-based format check (API Blueprint, Smithy, TypeSpec, GraphQL,
+  Thrift, Protobuf, Avro IDL, RELAX NG compact, CUE, Dhall, Pkl, Zod, TypeScript, Pydantic, nginx,
+  HAProxy, Traefik, `.http` files and the removed mainframe and data-platform formats) now reads only
+  spaces and tabs before its marker on that line. A 200 KB body of newlines is classified in
+  milliseconds.
+- **Marker checks read the first 256 KB.** The API Blueprint, Smithy, TypeSpec and GraphQL markers
+  are read from the start of the document only. Registered importers still see the whole document.
+- **The detect endpoint caps its text.** `text` in a
+  [`POST /v1/import/detect`](/reference/rest/import-sources) request may be at most 20 MiB
+  (20,971,520 characters). Longer text is refused with `422`. This is the largest document any plan
+  can import.
+- apiome-rest 1.982.5, REST API 1.794.5.

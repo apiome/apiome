@@ -54,7 +54,7 @@ __all__ = [
 #: Whether the Thrift compiler checked the export.
 CompilerVerdict = Literal["thrift", "unavailable", "includes"]
 
-_INCLUDE_RE = re.compile(r"""^\s*include\s+["']([^"']+)["']""", re.MULTILINE)
+_INCLUDE_RE = re.compile(r"""^[ \t]*include\s+["']([^"']+)["']""", re.MULTILINE)
 
 
 class RoundTripStatus(str, Enum):

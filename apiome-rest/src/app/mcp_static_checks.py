@@ -432,7 +432,7 @@ _PATTERN_RULES: Tuple[Tuple[str, Pattern[str], str, Tuple[str, ...]], ...] = (
     ),
     (
         RULE_UNPINNED_IMAGE,
-        re.compile(r"(?im)^\s*FROM\s+(?!scratch\b)(?:[^\s@]+(?::latest)?)\s*(?:AS\s+\w+)?\s*$"),
+        re.compile(r"(?im)^[ \t]*FROM\s+(?!scratch\b)(?:[^\s@]+(?::latest)?)\s*(?:AS\s+\w+)?\s*$"),
         "Base image is not pinned to a digest, so the image built today and the image built "
         "tomorrow may not be the same image — and only one of them was reviewed.",
         (MCP04_SUPPLY_CHAIN,),

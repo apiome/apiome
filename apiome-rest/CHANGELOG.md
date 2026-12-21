@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.5] - 2026-12-21
+
+### Fixed
+- **Format sniffers stay linear on blank-line floods (RCH-12, #7535).** OpenAPI 1.794.5.
+  Every line-anchored (`re.MULTILINE`) sniffer in `app/` opened `^\s*`, which costs O(n²) on a body of newlines
+  while `re` holds the GIL, so one `POST /v1/import/detect` could freeze the process. They now open `^[ \t]*`.
+  The regex sniffers in `app.format_detection` read only the first 256 KB (`SNIFF_PREFIX_CHARS`), and
+  `DetectFormatRequest.text` is capped at 20 MiB (`maxLength` 20971520; longer is a 422).
+  `tests/test_sniffer_regex_linear.py` rejects the `^\s*` shape and times every sniffer on 200 KB of newlines.
+
 ## [1.982.4] - 2026-12-18
 
 ### Fixed

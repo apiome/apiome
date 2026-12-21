@@ -318,7 +318,7 @@ def is_haproxy(text: str) -> bool:
         return False
     if not re.search(r"^(frontend|backend|listen)\s+\S+", text, re.MULTILINE):
         return False
-    return bool(re.search(r"^\s+(bind|acl|use_backend|default_backend|server|mode)\s", text, re.MULTILINE))
+    return bool(re.search(r"^[ \t]+(bind|acl|use_backend|default_backend|server|mode)\s", text, re.MULTILINE))
 
 
 # ---------------------------------------------------------------------------------------
