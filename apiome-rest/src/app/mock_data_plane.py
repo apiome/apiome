@@ -94,6 +94,9 @@ class SpecCache:
         self._clock = clock
         self._lock = threading.Lock()
         self._entries: "OrderedDict[str, Tuple[float, Dict[str, Any]]]" = OrderedDict()
+        #: Bumped by every :meth:`forget` and :meth:`clear`, so a load that started before one can
+        #: tell, through :meth:`put`'s ``generation``, that what it read may be stale.
+        self._generation = 0
 
     def get(
         self, mock_id: str, load: Callable[[str], Optional[Dict[str, Any]]]
@@ -139,15 +142,30 @@ class SpecCache:
             self._entries.move_to_end(key)
             return entry[1]
 
-    def put(self, mock_id: str, value: Dict[str, Any]) -> None:
+    def generation(self) -> int:
+        """Return the cache's invalidation counter; read it before a load, pass it to :meth:`put`.
+
+        Returns:
+            How many :meth:`forget` / :meth:`clear` calls this cache has seen.
+        """
+        with self._lock:
+            return self._generation
+
+    def put(
+        self, mock_id: str, value: Dict[str, Any], *, generation: Optional[int] = None
+    ) -> None:
         """Store an instance's value for the cache's TTL, dropping the least recently used.
 
         Args:
             mock_id: The instance id.
             value: What to keep.
+            generation: What :meth:`generation` returned before ``value`` was loaded. When an
+                entry was forgotten since, ``value`` may predate that change and is not stored.
         """
         key = str(mock_id)
         with self._lock:
+            if generation is not None and generation != self._generation:
+                return
             self._entries[key] = (self._clock() + self._ttl, value)
             self._entries.move_to_end(key)
             while len(self._entries) > self._max:
@@ -160,11 +178,13 @@ class SpecCache:
             mock_id: The instance id.
         """
         with self._lock:
+            self._generation += 1
             self._entries.pop(str(mock_id), None)
 
     def clear(self) -> None:
         """Drop every entry."""
         with self._lock:
+            self._generation += 1
             self._entries.clear()
 
     def __len__(self) -> int:

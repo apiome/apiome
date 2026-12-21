@@ -73,8 +73,12 @@ NOT_CONFIGURED_DETAIL = (
 
 
 #: Keep-alive pool for the hop to apiome-mock (RCH-42, #7565): every data-plane request goes to the
-#: same host, so a few warm connections serve them all.
-_CLIENT_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=30.0)
+#: same host, so a few warm connections serve them all. No cap on concurrent hops: before the pool
+#: each request had its own client, and a cap here would let a burst against slow (latency-injecting)
+#: mocks queue everyone else's. ``max_keepalive_connections`` bounds only the idle pool. An idle
+#: connection is dropped after 4 s, under uvicorn's default 5 s keep-alive timeout that apiome-mock
+#: serves with, so the client never reuses one the server is closing.
+_CLIENT_LIMITS = httpx.Limits(max_connections=None, max_keepalive_connections=20, keepalive_expiry=4.0)
 
 #: The shared client and the event loop it belongs to (an httpx client must not cross loops).
 _shared_client: Optional[httpx.AsyncClient] = None

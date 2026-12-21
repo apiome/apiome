@@ -79,6 +79,15 @@ async def test_requests_share_one_keep_alive_client(configured: None) -> None:
     await mock_sandbox.close_sandbox_client()
 
 
+def test_the_pool_does_not_cap_concurrent_hops_and_drops_idle_ones_first() -> None:
+    """A burst against slow mocks must not queue other tenants' hops, and an idle connection is
+    dropped before apiome-mock's uvicorn (5 s default keep-alive) would close it under us."""
+    limits = mock_sandbox._CLIENT_LIMITS
+    assert limits.max_connections is None
+    assert limits.max_keepalive_connections == 20
+    assert limits.keepalive_expiry is not None and limits.keepalive_expiry < 5.0
+
+
 @pytest.mark.asyncio
 async def test_the_per_request_timeout_still_applies(configured: None) -> None:
     seen: Dict[str, Any] = {}

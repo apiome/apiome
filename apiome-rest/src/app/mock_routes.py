@@ -504,7 +504,7 @@ def switch_active_scenario(
     settings_map[ACTIVE_SCENARIO_KEY] = payload.active_scenario
     updated = db.update_mock_instance_settings(mock_id, tenant_id, settings_map)
     # The data plane must serve the new scenario now, not when its cached row ages out (#7565).
-    _forget_instance(mock_id)
+    forget_instance(mock_id)
     if not updated:
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
     return _instance_to_response(updated, request)
@@ -520,7 +520,7 @@ def destroy_mock(
     enforce_permission(db, auth_data, Resource.MOCKS, Action.DELETE)
     _require_enabled()
     deleted = db.delete_mock_instance(mock_id, auth_data["tenant_id"])
-    _forget_instance(mock_id)
+    forget_instance(mock_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
     return Response(status_code=204)
@@ -636,11 +636,13 @@ def _response_from_sandbox(result: Dict[str, Any], extra_headers: Dict[str, str]
     return Response(status_code=status, headers=headers)
 
 
-def _forget_instance(mock_id: str) -> None:
+def forget_instance(mock_id: str) -> None:
     """Drop everything this process caches for one instance: its spec, serving row and bundle.
 
-    Called when the instance is deleted, expires, or has its settings changed, so the data plane
-    never serves from a row that no longer describes it (RCH-42, #7565).
+    Called when the instance is deleted (a hosted mock or a test drive), expires, or has its
+    settings changed, so the data plane never serves from a row that no longer describes it
+    (RCH-42, #7565). A load already in flight when this runs does not put its (possibly older)
+    result back: see :meth:`app.mock_data_plane.SpecCache.generation`.
 
     Args:
         mock_id: The instance id.
@@ -691,9 +693,12 @@ async def _serving_row(mock_id: str) -> Optional[Dict[str, Any]]:
     cached = serving_row_cache.peek(mock_id)
     if cached is not None:
         return cached
+    # Read before the load: a switch or delete that forgets the entry mid-load bumps it, and the
+    # (possibly older) row read here is then served once but not cached (#7565).
+    generation = serving_row_cache.generation()
     row = await run_in_threadpool(_load_serving_row, mock_id)
     if row is not None:
-        serving_row_cache.put(mock_id, row)
+        serving_row_cache.put(mock_id, row, generation=generation)
     return row
 
 
@@ -718,14 +723,15 @@ async def _instance_bundle(mock_id: str, instance: Dict[str, Any]) -> Dict[str, 
     cached = bundle_cache.peek(mock_id)
     if cached is not None and cached.get("key") == key:
         return cached["bundle"]
+    generation = bundle_cache.generation()
     spec = spec_cache.peek(mock_id)
     if spec is None:
         spec = await run_in_threadpool(spec_cache.get, mock_id, db.get_mock_instance_spec)
     if spec is None:
-        _forget_instance(mock_id)
+        forget_instance(mock_id)
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
     bundle = await run_in_threadpool(sandbox_bundle, {**instance, "spec": spec})
-    bundle_cache.put(mock_id, {"key": key, "bundle": bundle})
+    bundle_cache.put(mock_id, {"key": key, "bundle": bundle}, generation=generation)
     return bundle
 
 
@@ -830,11 +836,11 @@ async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response
     # Cached for a few seconds; a miss is one narrow statement on a worker thread (#7196, #7565).
     instance = await _serving_row(mock_id)
     if not instance:
-        _forget_instance(mock_id)
+        forget_instance(mock_id)
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
 
     if mock_instance_is_expired(instance):
-        _forget_instance(mock_id)
+        forget_instance(mock_id)
         raise HTTPException(
             status_code=410,
             detail="This mock instance has expired. Provision a new one to continue.",

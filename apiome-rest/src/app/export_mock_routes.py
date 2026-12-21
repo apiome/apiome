@@ -61,6 +61,7 @@ from .export_mock import (
 from .export_service import ExportError, emit_canonical, resolve_emit_format
 from .export_source import ExportSourceError, load_export_source
 from .mock_routes import (
+    forget_instance,
     instance_active_scenario,
     instance_scenario_names,
     instance_settings,
@@ -266,6 +267,7 @@ def _reap_expired(tenant_id: str, expired: List[Dict[str, Any]]) -> None:
         except Exception:  # pragma: no cover - cleanup must never break provisioning
             _logger.warning("Could not reap expired test-drive mock %s", mock_id)
             continue
+        forget_instance(mock_id)
         mock_request_log.forget(mock_id)
 
 
@@ -624,5 +626,7 @@ def destroy_export_mock(
     tenant_id = str(auth_data["tenant_id"])
     _owned_export_mock(mock_id, tenant_id)
     db.delete_mock_instance(mock_id, tenant_id)
+    # The data plane must stop serving it now, not when its cached row ages out (#7565).
+    forget_instance(mock_id)
     mock_request_log.forget(mock_id)
     return Response(status_code=204)

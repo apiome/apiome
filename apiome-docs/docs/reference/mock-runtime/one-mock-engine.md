@@ -71,9 +71,12 @@ answer from a second engine is the failure this work removes.
 None of this blocks apiome-rest's event loop (#7565). A caller already over its instance's rate
 limit gets `429` before anything is read. The instance's serving row is cached for 5 seconds, and its
 built bundle for as long as its settings are unchanged; a miss is read or built on a worker thread.
-Switching the active scenario or deleting the instance takes effect at once in the process that
-handled it; another apiome-rest replica sees it within those 5 seconds. Every request reuses one
-keep-alive connection pool to apiome-mock rather than opening a connection of its own.
+Switching the active scenario, deleting a hosted mock or stopping a test drive takes effect at once
+in the process that handled it, even for a request whose row was being read at that moment; another
+apiome-rest replica sees it within those 5 seconds. Every request reuses one keep-alive connection
+pool to apiome-mock rather than opening a connection of its own. The pool does not cap how many
+hops run at once (a burst against slow mocks queues no one else's), and drops an idle connection
+after 4 seconds, before apiome-mock's own 5-second keep-alive timeout closes it.
 
 `/__sandbox__` is the sibling of [`/__preview__`](./mock-response-preview.md) and differs in the three
 ways a real request differs from a dry run: chaos **applies** rather than being reported, session

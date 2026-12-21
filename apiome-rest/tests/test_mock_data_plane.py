@@ -238,6 +238,19 @@ def test_the_bundle_is_built_once_per_settings(plane, monkeypatch):
     assert built[1]["settings"] == {"activeScenario": "outage"}
 
 
+def test_a_row_loaded_across_a_switch_is_served_but_not_cached(plane, monkeypatch):
+    """A switch or delete that lands while a row is being read must not see that row put back."""
+
+    def _row(mock_id: str):
+        mock_routes.forget_instance(mock_id)  # the switch commits while this load is in flight
+        return _serving_row()
+
+    plane.use([[{"spec": SPEC}]])  # the forget dropped the spec too, so it is read once more
+    monkeypatch.setattr(mock_routes.db, "get_mock_serving_row", _row, raising=False)
+    assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert plane.rows.peek(MOCK_ID) is None  # the next request reads the row again
+
+
 def test_the_bundle_key_follows_settings_and_identity_not_counters():
     row = _serving_row()
     assert bundle_cache_key(row) == bundle_cache_key({**row, "rate_limit_per_minute": 1})
@@ -313,6 +326,18 @@ def test_forget_and_clear_drop_entries():
     assert len(cache) == 1
     cache.clear()
     assert len(cache) == 0
+
+
+def test_a_put_from_before_a_forget_is_dropped():
+    cache = SpecCache()
+    before = cache.generation()
+    cache.forget("other")  # any invalidation since the load began
+    cache.put("a", {"n": "stale"}, generation=before)
+    assert cache.peek("a") is None
+    cache.put("a", {"n": "fresh"}, generation=cache.generation())
+    assert cache.peek("a") == {"n": "fresh"}
+    cache.put("b", {"n": "b"})  # no generation: stored as before
+    assert cache.peek("b") == {"n": "b"}
 
 
 # --- the activity buffer ---------------------------------------------------------------------

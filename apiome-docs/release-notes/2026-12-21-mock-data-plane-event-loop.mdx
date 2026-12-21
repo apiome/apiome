@@ -18,9 +18,10 @@ request in the process, and a caller over the instance's rate limit still cost a
 - **Warm requests run no query.** The instance's serving row is cached for 5 seconds and its built
   bundle until its settings change; a miss is read or built in a worker thread.
 - **One connection pool to the mock engine.** Requests reuse keep-alive connections to apiome-mock
-  instead of opening one each.
-- **Same mocks.** What a mock serves is unchanged. Switching the active scenario or deleting an
-  instance applies at once on the replica that handled it, and within 5 seconds on the others.
+  instead of opening one each, with no cap on how many run at once.
+- **Same mocks.** What a mock serves is unchanged. Switching the active scenario, deleting an
+  instance or stopping a test drive applies at once on the replica that handled it, and within
+  5 seconds on the others.
 - apiome-rest 1.982.7 (OpenAPI 1.794.7, no schema change).
 
 See [One mock engine](/reference/mock-runtime/one-mock-engine) and [Mock server](/reference/rest/mock-server).

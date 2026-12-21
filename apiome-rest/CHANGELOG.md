@@ -13,7 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/v1/mock/{mock_id}/…` refuses a caller already over the instance's rate limit before any read
   (`FixedWindowRateLimiter.exhausted`), caches the serving row for 5 s and the built bundle per settings
   digest (`app.mock_data_plane.serving_row_cache` / `bundle_cache`), reads and builds on a miss through
-  `run_in_threadpool`, and sends every hop through one keep-alive `httpx.AsyncClient`.
+  `run_in_threadpool`, and sends every hop through one keep-alive `httpx.AsyncClient` (no cap on
+  concurrent hops; idle connections dropped after 4 s, under apiome-mock's 5 s keep-alive). A scenario
+  switch, a hosted-mock delete and a test-drive stop or reap all drop the cached entries
+  (`mock_routes.forget_instance`), and a row load in flight across one is served but not re-cached.
 
 ## [1.982.6] - 2026-12-21
 
