@@ -607,7 +607,9 @@ class CaptureProxy:
             schema = _response_schema(operation, upstream.status, response_type)
             if schema is not None:
                 validated = True
-                error = validate_value(exchange.response["body"], schema, dict(spec))
+                # The spec itself, not a copy: its compiled validators are found by identity (#7746).
+                root = spec if isinstance(spec, dict) else dict(spec)
+                error = validate_value(exchange.response["body"], schema, root)
                 if error:
                     validation_errors.append(error)
 

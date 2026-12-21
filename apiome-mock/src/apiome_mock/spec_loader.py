@@ -33,6 +33,7 @@ from apiome_mock.correlation import (
 )
 from apiome_mock.fixture_packs import FixturePack, merged_template_data, parse_fixture_packs
 from apiome_mock.scenarios import Scenario, parse_active_scenario, parse_scenarios
+from apiome_mock.schema_validators import SchemaValidators, precompile_operation_validators
 from apiome_mock.ttl_cache import TtlCache
 
 MockAccessStatus = Literal["ok", "disabled", "missing"]
@@ -241,6 +242,11 @@ class CompiledSpec:
     freshness: SpecStamp | None = None
     """The stamp the spec was compiled from (#7208, DBP-1.25); the cache revalidates against it.
     ``None`` (portable bundles, tests) means an expired entry is reloaded."""
+    validators: SchemaValidators | None = field(default=None, repr=False, compare=False)
+    """The spec's compiled request validators (#7746, RMK-22), built by :func:`compile_spec`.
+
+    Holding them here keeps them alive as long as the spec is served; ``validate_value`` finds them
+    by the identity of :attr:`spec`. ``None`` (portable bundles, tests) builds them on first use."""
 
     @property
     def cache_key(self) -> tuple[str, str, str]:
@@ -420,6 +426,8 @@ def compile_spec(
         **inputs.generator_kwargs(),
     )
     operations = tuple(extract_operations(spec))
+    # Normalise the document and build every parameter / body validator here, off the event loop.
+    validators = precompile_operation_validators(spec, operations)
     updated_at = row["updated_at"]
     if not isinstance(updated_at, datetime):
         raise TypeError("expected versions.updated_at to be a datetime")
@@ -443,6 +451,7 @@ def compile_spec(
         correlation=parse_response_correlation(mock_settings),
         capture_policy=parse_capture_policy(mock_settings),
         freshness=spec_stamp_from_row(row),
+        validators=validators,
     )
 
 

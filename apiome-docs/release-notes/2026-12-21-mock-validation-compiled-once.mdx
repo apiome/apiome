@@ -1,0 +1,26 @@
+---
+slug: mock-validation-compiled-once
+title: "Mock: request validation and synthesis no longer copy the whole spec"
+description: "The mock server now prepares each spec's validators once, so validating a request or synthesizing a body no longer slows down with the size of the spec."
+authors: [apiome]
+---
+
+**Fixed.** Each time the mock server validated a request parameter, a request body or a synthesized
+response, it copied the whole OpenAPI document and built a new validator. On a 1.5 MB spec with 500
+operations, one parameter took about 3 ms. A request with ten parameters and a body took 30 ms or
+more. Synthesizing a small recursive schema took hundreds of milliseconds, because every nested
+object was validated again. (#7746)
+
+{/* truncate */}
+
+- **Prepared once.** When a spec is loaded, the server prepares it once and builds a validator for
+  every parameter and request body schema. That work runs in a worker thread. Requests reuse these
+  validators.
+- **Faster.** In our benchmark with a 500-operation spec, one parameter now validates in
+  microseconds, not milliseconds. A recursive response body is synthesized in under a millisecond.
+- **Same answers.** Validation results, `400` / `415` problems and synthesized bodies are unchanged
+  on the hosted, portable and serverless runtimes. A synthesized object is now validated once as a
+  whole, not again at every nesting level.
+- apiome-mock 0.26.10.
+
+See [Synthesis and validation limits](/reference/mock-runtime/portable-mock-runtime#synthesis-and-validation-limits).
