@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.794.4
+  version: 1.794.5
   contact:
     name: Apiome
     url: https://apiome.dev

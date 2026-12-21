@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.5] - 2026-12-21
+
+### Fixed
+- **Saved MCP catalog searches: create and `filters` PATCH no longer 500 (RCH-17, #7540).** OpenAPI 1.794.5
+  (no schema change). `create_mcp_saved_search` and `update_mcp_saved_search` bind `filters` through
+  `psycopg2.extras.Json`; a raw `dict` raised `can't adapt type 'dict'` before the statement was sent.
+
 ## [1.982.4] - 2026-12-18
 
 ### Fixed
