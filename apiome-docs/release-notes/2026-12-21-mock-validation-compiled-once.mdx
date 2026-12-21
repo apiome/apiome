@@ -21,6 +21,9 @@ object was validated again. (#7746)
 - **Same answers.** Validation results, `400` / `415` problems and synthesized bodies are unchanged
   on the hosted, portable and serverless runtimes. A synthesized object is now validated once as a
   whole, not again at every nesting level.
+- **Encoded schema names.** A `$ref` with a percent-encoded schema name, such as
+  `#/components/schemas/Page%C2%ABOrder%C2%BB` for `Page«Order»`, now resolves during synthesis.
+  Before, the mock returned a placeholder string instead of the referenced object.
 - apiome-mock 0.26.10.
 
 See [Synthesis and validation limits](/reference/mock-runtime/portable-mock-runtime#synthesis-and-validation-limits).

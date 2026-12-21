@@ -31,6 +31,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+from urllib.parse import unquote
 
 from app.regex_safety import pattern_is_safe, safe_fullmatch
 
@@ -166,8 +167,10 @@ def _resolve_ref(ref: str, root: dict[str, Any]) -> dict[str, Any]:
     if not ref.startswith("#/"):
         return {}
     node: Any = root
+    # A ``$ref`` is a URI fragment, so its pointer is percent-encoded (RFC 6901 section 6):
+    # ``#/components/schemas/Page%C2%ABOrder%C2%BB`` names ``Page«Order»``.
     for token in ref[2:].split("/"):
-        token = token.replace("~1", "/").replace("~0", "~")
+        token = unquote(token).replace("~1", "/").replace("~0", "~")
         if isinstance(node, dict) and token in node:
             node = node[token]
         else:
