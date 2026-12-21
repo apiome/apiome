@@ -194,12 +194,14 @@ def test_measure_operation_expands_fragments_and_multiplies_lists() -> None:
     assert measure.complexity == 34
 
 
-def test_measure_operation_ignores_introspection() -> None:
+def test_measure_operation_costs_introspection_apart_from_depth_and_complexity() -> None:
+    # Introspection no longer measures as free (#7756); tests/test_graphql_limits.py holds its budget.
     schema = build_schema(SDL)
     document = parse("{ __schema { types { fields { type { ofType { ofType { name } } } } } } greeting }")
     measure = measure_operation(schema, document.definitions[0], {}, list_length=3)  # type: ignore[arg-type]
     assert measure.depth == 1
     assert measure.complexity == 1
+    assert measure.introspection > len(schema.type_map)
 
 
 def test_graphql_coordinates_are_operation_keys() -> None:

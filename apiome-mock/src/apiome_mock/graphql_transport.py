@@ -15,8 +15,8 @@ One request goes through these steps in order. A step that fails answers with a 
    ``@include`` / ``@skip`` and introspection, and reports unknown fields);
 2. refuse subscriptions with ``extensions.code = "UNSUPPORTED_ON_THIS_DEPLOYMENT"`` (they need the
    WebSocket transport, XPC-2.6) and mutations over ``GET`` (HTTP 405);
-3. enforce ``mock_settings.graphql.maxDepth`` / ``maxComplexity`` (``MAX_DEPTH_EXCEEDED`` /
-   ``MAX_COMPLEXITY_EXCEEDED``);
+3. enforce ``mock_settings.graphql.maxDepth`` / ``maxComplexity`` and the schema's introspection
+   budget (``MAX_DEPTH_EXCEEDED`` / ``MAX_COMPLEXITY_EXCEEDED``);
 4. pick the scenario (``X-Mock-Scenario`` header, else the stored active scenario);
 5. apply chaos per root field (``Query.user``): the delay is the largest any selected root field
    draws, and an injected error nulls that root field with a ``MOCK_CHAOS_INJECTED`` error entry.
@@ -28,6 +28,13 @@ One request goes through these steps in order. A step that fails answers with a 
 :func:`serve_graphql` is the framework-free core shared by the hosted route and the internal
 sandbox endpoint. :func:`handle_graphql_request` is the hosted wrapper: it resolves the version,
 enforces rate and quota limits, and records usage exactly as a REST call does.
+
+Every tenant's mocks share one event loop, and a GraphQL document is a small program, so none of
+its work runs on the loop (RMK-32, #7756). Steps 1 and 3 (:func:`_prepare_document`) and step 7
+(:func:`_execute`) run in a worker thread under :func:`apiome_mock.bounded_work.run_spec_work`'s
+deadline. The text is bounded before it is parsed (:mod:`apiome_mock.graphql_documents`), a
+validated document is cached, and execution stops at a field ceiling and a response-size ceiling,
+so the thread itself always finishes.
 """
 
 from __future__ import annotations
@@ -35,7 +42,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from html import escape
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 import structlog
 from app.canonical_model import ApiParadigm
@@ -45,18 +52,14 @@ from app.pact_capture import CAPTURE_HEADER, CaptureHeaderProblem, ConsumerTag
 from app.pact_field_usage import graphql_operation, graphql_operation_key
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from graphql import (
-    DocumentNode,
     ExecutionResult,
-    FieldNode,
     FragmentDefinitionNode,
-    FragmentSpreadNode,
     GraphQLError,
+    GraphQLResolveInfo,
     GraphQLSchema,
     GraphQLSyntaxError,
-    InlineFragmentNode,
-    OperationDefinitionNode,
+    MiddlewareManager,
     OperationType,
-    SelectionSetNode,
     execute,
     get_operation_ast,
     parse,
@@ -66,6 +69,7 @@ from psycopg_pool import AsyncConnectionPool
 from starlette.requests import Request
 
 from apiome_mock.api_key import ValidatedApiKey
+from apiome_mock.bounded_work import SpecWorkTimeoutError, run_spec_work
 from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GraphQlRoute
 from apiome_mock.canonical_loader import load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
@@ -80,8 +84,18 @@ from apiome_mock.chaos import (
     should_inject_error,
 )
 from apiome_mock.consumer_capture import CaptureLink, ConsumerCaptureRecorder
+from apiome_mock.graphql_documents import (
+    MAX_NESTING,
+    MAX_REQUEST_BYTES,
+    MAX_RESPONSE_BYTES,
+    MAX_TOKENS,
+    DocumentCache,
+    PreparedDocument,
+    nesting_depth,
+    root_field_names,
+)
 from apiome_mock.graphql_resolver import GraphQlValueResolver, RootOverride
-from apiome_mock.graphql_schema import measure_operation
+from apiome_mock.graphql_schema import introspection_budget, measure_operation
 from apiome_mock.guard import enforce_mock_limits, record_mock_request, resolve_limits_for_tenant
 from apiome_mock.protocol_capture import consumer_for, mark_capture_outcome, submit_protocol_call
 from apiome_mock.scenarios import (
@@ -100,7 +114,10 @@ __all__ = [
     "CODE_CHAOS_INJECTED",
     "CODE_MAX_COMPLEXITY",
     "CODE_MAX_DEPTH",
+    "CODE_REQUEST_TOO_LARGE",
+    "CODE_RESPONSE_TOO_LARGE",
     "CODE_SCENARIO_ERROR",
+    "CODE_TIMEOUT",
     "CODE_UNKNOWN_SCENARIO",
     "CODE_UNSUPPORTED",
     "GRAPHQL_OPERATION_SUPPORT",
@@ -145,8 +162,32 @@ GRAPHQL_OPERATION_SUPPORT: Mapping[str, str] = {
 }
 """What this deployment executes, per GraphQL operation type, for the capabilities report (XPC-5.5)."""
 
+CODE_REQUEST_TOO_LARGE = "REQUEST_TOO_LARGE"
+"""``extensions.code`` for a body or ``query`` above :data:`MAX_REQUEST_BYTES` (HTTP 413)."""
+
+CODE_RESPONSE_TOO_LARGE = "RESPONSE_TOO_LARGE"
+"""``extensions.code`` when an operation resolves more fields, or builds a larger response, than
+one request may."""
+
+CODE_TIMEOUT = "MOCK_TIMEOUT"
+"""``extensions.code`` when a request's work outlives its deadline (HTTP 503)."""
+
 _GRAPHIQL_VERSION = "3.7.1"
 _REACT_VERSION = "18.3.1"
+
+# Subresource Integrity hashes of the pinned builds above, as unpkg serves them. A changed file no
+# longer runs, so bumping a version means recomputing its hash:
+#   curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A
+_GRAPHIQL_CSS_SRI = "sha384-Mq3vbRBY71jfjQAt/DcjxUIYY33ksal4cgdRt9U/hNPvHBCaT2JfJ/PTRiPKf0aM"
+_GRAPHIQL_JS_SRI = "sha384-w0cGClNeNvIYIRVmYrv5kmQ6CEat8jJb0XBczOFPeWlVjzeMNJBaoeEcWFD8Gad4"
+_REACT_SRI = "sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z"
+_REACT_DOM_SRI = "sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1"
+
+_FIELD_CEILING_FACTOR = 2
+_FIELD_CEILING_SLACK = 10_000
+
+_DOCUMENTS = DocumentCache()
+"""Documents that already passed validation, shared by every GraphQL mock in the process."""
 
 
 @dataclass(frozen=True)
@@ -160,6 +201,7 @@ class GraphQlHttpRequest:
         body: The parsed JSON body (``POST``), or ``None``.
         body_present: Whether the raw body was non-empty.
         body_invalid: Whether a non-empty body failed to parse as JSON.
+        body_too_large: Whether the raw body was above :data:`MAX_REQUEST_BYTES` (it is not parsed).
     """
 
     method: str
@@ -168,6 +210,7 @@ class GraphQlHttpRequest:
     body: Any = None
     body_present: bool = False
     body_invalid: bool = False
+    body_too_large: bool = False
 
     def query_value(self, name: str) -> str | None:
         """Return the first value of one query parameter, or ``None``."""
@@ -204,6 +247,30 @@ def _errors_result(status: int, *errors: dict[str, Any], operation: str | None =
     return GraphQlHttpResult(status=status, body={"errors": list(errors)}, operation=operation)
 
 
+def _request_too_large(what: str) -> GraphQlHttpResult:
+    """Build the 413 answer for a body or document above :data:`MAX_REQUEST_BYTES`."""
+    return _errors_result(
+        413,
+        _error(
+            f"{what} is larger than the {MAX_REQUEST_BYTES} bytes a GraphQL mock request may be.",
+            CODE_REQUEST_TOO_LARGE,
+            maxBytes=MAX_REQUEST_BYTES,
+        ),
+    )
+
+
+def _too_deeply_nested() -> GraphQlHttpResult:
+    """Build the answer for a document nested too deeply to parse, validate or execute."""
+    return _errors_result(
+        200,
+        _error(
+            f"The document is nested too deeply; a GraphQL mock document may nest {MAX_NESTING} brackets.",
+            CODE_MAX_DEPTH,
+            maxNesting=MAX_NESTING,
+        ),
+    )
+
+
 def is_graphql_source_format(source_format: Any) -> bool:
     """Whether a version's ``source_format`` is GraphQL SDL (federated variants included)."""
     return isinstance(source_format, str) and source_format.strip().lower().startswith("graphql")
@@ -216,9 +283,12 @@ def _request_parameters(request: GraphQlHttpRequest) -> tuple[str | None, Any, s
         request: The request.
 
     Returns:
-        ``(query, variables, operation_name)``, or a 400 result when the request is unreadable.
+        ``(query, variables, operation_name)``, or a 400 / 413 result when the request is
+        unreadable or above :data:`MAX_REQUEST_BYTES`.
     """
     if request.method == "POST":
+        if request.body_too_large:
+            return _request_too_large("The request body")
         if request.body_invalid:
             return _errors_result(400, _error("The request body is not valid JSON.", CODE_BAD_REQUEST))
         body = request.body if isinstance(request.body, Mapping) else {}
@@ -235,42 +305,13 @@ def _request_parameters(request: GraphQlHttpRequest) -> tuple[str | None, Any, s
                 return _errors_result(400, _error("The 'variables' parameter is not valid JSON.", CODE_BAD_REQUEST))
     if not isinstance(query, str) or not query.strip():
         return _errors_result(400, _error("Provide a GraphQL document in 'query'.", CODE_BAD_REQUEST))
+    if len(query) > MAX_REQUEST_BYTES:
+        return _request_too_large("The 'query' document")
     if variables is not None and not isinstance(variables, Mapping):
         return _errors_result(400, _error("'variables' must be a JSON object.", CODE_BAD_REQUEST))
     if operation_name is not None and not isinstance(operation_name, str):
         return _errors_result(400, _error("'operationName' must be a string.", CODE_BAD_REQUEST))
     return query, variables, operation_name
-
-
-def _root_field_names(
-    selection_set: SelectionSetNode,
-    fragments: Mapping[str, FragmentDefinitionNode],
-    visiting: frozenset[str] = frozenset(),
-) -> list[str]:
-    """List the root field names an operation selects, fragments expanded, in order, deduplicated.
-
-    Args:
-        selection_set: The operation's selection set.
-        fragments: The document's fragments by name.
-        visiting: Fragment names already being expanded (cycle guard).
-
-    Returns:
-        The selected root field names (introspection fields excluded).
-    """
-    names: list[str] = []
-    for selection in selection_set.selections:
-        found: list[str] = []
-        if isinstance(selection, FieldNode):
-            found = [selection.name.value]
-        elif isinstance(selection, InlineFragmentNode):
-            found = _root_field_names(selection.selection_set, fragments, visiting)
-        elif isinstance(selection, FragmentSpreadNode):
-            name = selection.name.value
-            fragment = fragments.get(name)
-            if fragment is not None and name not in visiting:
-                found = _root_field_names(fragment.selection_set, fragments, visiting | {name})
-        names.extend(item for item in found if not item.startswith("__") and item not in names)
-    return names
 
 
 def _select_scenario(route: GraphQlRoute, request: GraphQlHttpRequest) -> Scenario | None | GraphQlHttpResult:
@@ -380,30 +421,157 @@ def _scenario_override(
     return RootOverride(value=canned.body)
 
 
-def _parse_and_validate(
-    schema: GraphQLSchema, query: str, operation_name: str | None
-) -> tuple[DocumentNode, OperationDefinitionNode] | GraphQlHttpResult:
-    """Parse and validate a document and pick the operation to run.
+def _prepare_document(
+    schema: GraphQLSchema, query: str, operation_name: str | None, list_length: int
+) -> PreparedDocument | GraphQlHttpResult:
+    """Parse, validate and measure a document and pick the operation to run.
+
+    Synchronous and CPU-bound: call it through :func:`run_spec_work`, never on the event loop.
+
+    Args:
+        schema: The executable schema.
+        query: The document text (at most :data:`MAX_REQUEST_BYTES` long).
+        operation_name: The ``operationName`` sent with it.
+        list_length: The route's list length, which the complexity measure multiplies by.
 
     Returns:
-        ``(document, operation)``, or a result carrying the syntax / validation errors.
+        The prepared document, or a result carrying the syntax / validation / nesting errors.
     """
+    if nesting_depth(query) > MAX_NESTING:
+        return _too_deeply_nested()
     try:
-        document = parse(query)
-    except GraphQLSyntaxError as exc:
-        return GraphQlHttpResult(status=200, body={"errors": [exc.formatted]})
-    errors = validate(schema, document)
-    if errors:
-        return GraphQlHttpResult(status=200, body={"errors": [error.formatted for error in errors]})
-    operation = get_operation_ast(document, operation_name)
-    if operation is None:
-        message = (
-            f"Unknown operation named '{operation_name}'."
-            if operation_name
-            else "Provide 'operationName' when the document holds more than one operation."
+        try:
+            document = parse(query, max_tokens=MAX_TOKENS)
+        except GraphQLSyntaxError as exc:
+            return GraphQlHttpResult(status=200, body={"errors": [exc.formatted]})
+        errors = validate(schema, document)
+        if errors:
+            return GraphQlHttpResult(status=200, body={"errors": [error.formatted for error in errors]})
+        operation = get_operation_ast(document, operation_name)
+        if operation is None:
+            message = (
+                f"Unknown operation named '{operation_name}'."
+                if operation_name
+                else "Provide 'operationName' when the document holds more than one operation."
+            )
+            return _errors_result(200, _error(message, CODE_BAD_REQUEST))
+        fragments = {
+            definition.name.value: definition
+            for definition in document.definitions
+            if isinstance(definition, FragmentDefinitionNode)
+        }
+        return PreparedDocument(
+            document=document,
+            operation=operation,
+            measure=measure_operation(schema, operation, fragments, list_length=list_length),
+            root_fields=root_field_names(operation.selection_set, fragments),
         )
-        return _errors_result(200, _error(message, CODE_BAD_REQUEST))
-    return document, operation
+    except RecursionError:
+        # A long chain of fragments nests without brackets, so the pre-scan cannot see it.
+        return _too_deeply_nested()
+
+
+class _FieldCeilingReached(BaseException):
+    """Execution resolved more fields than one request may.
+
+    A ``BaseException`` on purpose: ``graphql-core`` turns every ``Exception`` a resolver raises
+    into one more ``errors[]`` entry and carries on, which is the opposite of stopping.
+    :func:`_execute` catches it, so it never leaves this module.
+    """
+
+
+def _field_ceiling(route: GraphQlRoute) -> int:
+    """Return how many fields one request to ``route`` may resolve.
+
+    The caps of step 3 already bound an operation's size. This ceiling is what holds when the
+    estimate is too low: a canned scenario list longer than ``listLength``, or ``__typename``
+    (which costs nothing) repeated inside lists.
+
+    Args:
+        route: The compiled GraphQL route.
+
+    Returns:
+        Twice the complexity cap plus the introspection budget, plus a fixed allowance.
+    """
+    planned = route.settings.max_complexity + introspection_budget(route.schema)
+    return _FIELD_CEILING_FACTOR * planned + _FIELD_CEILING_SLACK
+
+
+def _response_too_large(detail: str, **extensions: Any) -> GraphQlHttpResult:
+    """Build the ``RESPONSE_TOO_LARGE`` answer."""
+    return _errors_result(200, _error(detail, CODE_RESPONSE_TOO_LARGE, **extensions))
+
+
+def _execute(
+    schema: GraphQLSchema,
+    prepared: PreparedDocument,
+    variables: Mapping[str, Any] | None,
+    operation_name: str | None,
+    resolver: GraphQlValueResolver,
+    max_fields: int,
+) -> dict[str, Any] | GraphQlHttpResult:
+    """Execute a prepared document and return its response document.
+
+    Synchronous and CPU-bound: call it through :func:`run_spec_work`, never on the event loop.
+
+    Args:
+        schema: The executable schema.
+        prepared: The validated document.
+        variables: The request's variables.
+        operation_name: The ``operationName`` sent with it.
+        resolver: The request's value resolver.
+        max_fields: Fields the execution may resolve (:func:`_field_ceiling`).
+
+    Returns:
+        The GraphQL response document, or an ``errors``-only result when execution ran into the
+        field ceiling, the response-size ceiling or the interpreter's recursion limit.
+    """
+    resolved = 0
+
+    def count_field(next_: Callable[..., Any], root: Any, info: GraphQLResolveInfo, **arguments: Any) -> Any:
+        """Count one resolved field (introspection fields included) and stop at the ceiling."""
+        nonlocal resolved
+        resolved += 1
+        if resolved > max_fields:
+            raise _FieldCeilingReached
+        return next_(root, info, **arguments)
+
+    try:
+        outcome = execute(
+            schema,
+            prepared.document,
+            variable_values=dict(variables) if variables else None,
+            operation_name=operation_name,
+            field_resolver=resolver.resolve_field,
+            type_resolver=resolver.resolve_type,
+            middleware=MiddlewareManager(count_field),
+        )
+    except _FieldCeilingReached:
+        return _response_too_large(
+            f"The operation resolves more than the {max_fields} fields one request to this mock may.",
+            maxFields=max_fields,
+        )
+    except RecursionError:
+        return _too_deeply_nested()
+    if not isinstance(outcome, ExecutionResult):
+        # Every resolver is synchronous, so execution never returns an awaitable.
+        raise TypeError("GraphQL mock execution unexpectedly returned an awaitable")
+    body: dict[str, Any] = dict(outcome.formatted)
+    if len(json.dumps(body)) > MAX_RESPONSE_BYTES:
+        return _response_too_large(
+            f"The response is larger than the {MAX_RESPONSE_BYTES} bytes one request to this mock may answer with.",
+            maxBytes=MAX_RESPONSE_BYTES,
+        )
+    return body
+
+
+def _timeout_result(operation: str | None = None) -> GraphQlHttpResult:
+    """Build the 503 answer for work that outlived :func:`run_spec_work`'s deadline."""
+    return _errors_result(
+        503,
+        _error("The GraphQL mock did not finish this request in time. Send a smaller operation.", CODE_TIMEOUT),
+        operation=operation,
+    )
 
 
 async def serve_graphql(
@@ -430,10 +598,18 @@ async def serve_graphql(
     query, variables, operation_name = parameters
     assert query is not None
 
-    parsed = _parse_and_validate(route.schema, query, operation_name)
-    if isinstance(parsed, GraphQlHttpResult):
-        return parsed
-    document, operation = parsed
+    list_length = route.settings.list_length
+    prepared = _DOCUMENTS.get(route.schema, query, operation_name, list_length)
+    if prepared is None:
+        try:
+            outcome = await run_spec_work(_prepare_document, route.schema, query, operation_name, list_length)
+        except SpecWorkTimeoutError:
+            return _timeout_result()
+        if isinstance(outcome, GraphQlHttpResult):
+            return outcome
+        prepared = outcome
+        _DOCUMENTS.put(route.schema, query, operation_name, list_length, prepared)
+    operation, measure = prepared.operation, prepared.measure
     kind = operation.operation.value
 
     if operation.operation is OperationType.SUBSCRIPTION:
@@ -448,12 +624,6 @@ async def serve_graphql(
     if operation.operation is OperationType.MUTATION and request.method == "GET":
         return _errors_result(405, _error("Mutations must be sent with POST.", CODE_BAD_REQUEST), operation=kind)
 
-    fragments = {
-        definition.name.value: definition
-        for definition in document.definitions
-        if isinstance(definition, FragmentDefinitionNode)
-    }
-    measure = measure_operation(route.schema, operation, fragments, list_length=route.settings.list_length)
     if measure.depth > route.settings.max_depth:
         return _errors_result(
             200,
@@ -477,6 +647,19 @@ async def serve_graphql(
             ),
             operation=kind,
         )
+    introspection_allowed = introspection_budget(route.schema)
+    if measure.introspection > introspection_allowed:
+        return _errors_result(
+            200,
+            _error(
+                f"The operation's introspection selection costs {measure.introspection}; "
+                f"this schema allows {introspection_allowed}. Select __schema once, as GraphiQL does.",
+                CODE_MAX_COMPLEXITY,
+                introspectionCost=measure.introspection,
+                maxIntrospectionCost=introspection_allowed,
+            ),
+            operation=kind,
+        )
 
     selected = _select_scenario(route, request)
     if isinstance(selected, GraphQlHttpResult):
@@ -486,7 +669,7 @@ async def serve_graphql(
 
     root = route.schema.get_root_type(operation.operation)
     assert root is not None
-    coordinates = [f"{root.name}.{name}" for name in _root_field_names(operation.selection_set, fragments)]
+    coordinates = [f"{root.name}.{name}" for name in prepared.root_fields]
 
     chaos_config = scenario.chaos if scenario is not None and scenario.chaos is not None else route.chaos
     knobs = {coordinate: effective_knobs(chaos_config, coordinate) for coordinate in coordinates}
@@ -527,18 +710,16 @@ async def serve_graphql(
         list_length=route.settings.list_length,
         root_overrides=overrides,
     )
-    outcome = execute(
-        route.schema,
-        document,
-        variable_values=dict(variables) if variables else None,
-        operation_name=operation_name,
-        field_resolver=resolver.resolve_field,
-        type_resolver=resolver.resolve_type,
-    )
-    if not isinstance(outcome, ExecutionResult):
-        # Every resolver is synchronous, so execution never returns an awaitable.
-        raise TypeError("GraphQL mock execution unexpectedly returned an awaitable")
-    body: dict[str, Any] = dict(outcome.formatted)
+    try:
+        executed = await run_spec_work(
+            _execute, route.schema, prepared, variables, operation_name, resolver, _field_ceiling(route)
+        )
+    except SpecWorkTimeoutError:
+        return _timeout_result(kind)
+    if isinstance(executed, GraphQlHttpResult):
+        executed.operation = kind
+        return executed
+    body = executed
 
     headers: dict[str, str] = {}
     if injected:
@@ -564,7 +745,8 @@ def graphiql_page(endpoint: str, *, title: str) -> str:
         title: The page title (the API's coordinates).
 
     Returns:
-        A self-contained HTML document loading pinned GraphiQL and React builds from unpkg.
+        A self-contained HTML document loading pinned GraphiQL and React builds from unpkg, each
+        with a Subresource Integrity hash, so the browser refuses a build that was changed.
     """
     safe_title = escape(title)
     # ``<`` is escaped so no value can close the inline <script> it is written into.
@@ -575,14 +757,18 @@ def graphiql_page(endpoint: str, *, title: str) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{safe_title} · GraphQL mock</title>
-<link rel="stylesheet" href="https://unpkg.com/graphiql@{_GRAPHIQL_VERSION}/graphiql.min.css">
+<link rel="stylesheet" crossorigin="anonymous" integrity="{_GRAPHIQL_CSS_SRI}"
+  href="https://unpkg.com/graphiql@{_GRAPHIQL_VERSION}/graphiql.min.css">
 <style>html, body, #graphiql {{ height: 100%; margin: 0; }}</style>
 </head>
 <body>
 <div id="graphiql">Loading GraphiQL…</div>
-<script crossorigin src="https://unpkg.com/react@{_REACT_VERSION}/umd/react.production.min.js"></script>
-<script crossorigin src="https://unpkg.com/react-dom@{_REACT_VERSION}/umd/react-dom.production.min.js"></script>
-<script crossorigin src="https://unpkg.com/graphiql@{_GRAPHIQL_VERSION}/graphiql.min.js"></script>
+<script crossorigin="anonymous" integrity="{_REACT_SRI}"
+  src="https://unpkg.com/react@{_REACT_VERSION}/umd/react.production.min.js"></script>
+<script crossorigin="anonymous" integrity="{_REACT_DOM_SRI}"
+  src="https://unpkg.com/react-dom@{_REACT_VERSION}/umd/react-dom.production.min.js"></script>
+<script crossorigin="anonymous" integrity="{_GRAPHIQL_JS_SRI}"
+  src="https://unpkg.com/graphiql@{_GRAPHIQL_VERSION}/graphiql.min.js"></script>
 <script>
   const fetcher = GraphiQL.createFetcher({{ url: {endpoint_json} }});
   ReactDOM.createRoot(document.getElementById("graphiql")).render(
@@ -630,7 +816,11 @@ def capture_graphql_operation(
     query, variables, operation_name = (None, None, None)
     if not isinstance(parameters, GraphQlHttpResult):
         query, variables, operation_name = parameters
-    named = graphql_operation(query or "", operation_name) if query else None
+    try:
+        named = graphql_operation(query or "", operation_name) if query else None
+    except RecursionError:
+        # A document nested too deeply to parse was refused; it is captured as a rejection.
+        named = None
     origin = graphql_capture_origin(result)
     if named is None and origin != "chaos":
         origin = "rejected"
@@ -674,10 +864,13 @@ async def graphql_http_request(request: Request) -> GraphQlHttpRequest:
     body: Any = None
     body_present = False
     body_invalid = False
+    body_too_large = False
     if request.method.upper() == "POST":
+        # The listener's body limit already bounds what is read; a GraphQL body has a tighter one.
         raw = await request.body()
         body_present = bool(raw)
-        if body_present:
+        body_too_large = len(raw) > MAX_REQUEST_BYTES
+        if body_present and not body_too_large:
             try:
                 body = json.loads(raw)
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -689,6 +882,7 @@ async def graphql_http_request(request: Request) -> GraphQlHttpRequest:
         body=body,
         body_present=body_present,
         body_invalid=body_invalid,
+        body_too_large=body_too_large,
     )
 
 

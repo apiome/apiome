@@ -98,8 +98,9 @@ The `graphql` key of the version's mock settings sets the limits. Every key is o
 | `maxComplexity` | `1000` | 1–100000 | Largest complexity score. Each field costs 1, multiplied by `listLength` for every list it sits inside. |
 | `listLength` | `3` | 0–50 | Items in every synthesized list. |
 
-Introspection fields (`__schema`, `__type`, `__typename`) are not counted, so GraphiQL can always
-load the schema. The settings are saved with the scenarios
+`__typename` is not counted. Introspection (`__schema`, `__type`) is not held to `maxDepth` or
+`maxComplexity`, so GraphiQL can always load the schema. It has its own budget: see
+[Request limits](#request-limits). The settings are saved with the scenarios
 (`PUT /v1/versions/{tenant}/{project_id}/{version_record_id}/mock/scenarios`, field `graphql`).
 Omitting the field keeps what is stored; `null` clears it. They are the `graphql` section of the
 `apiome mock config` document, so `pull`, `push` and `diff` round-trip them:
@@ -113,22 +114,54 @@ Omitting the field keeps what is stored; `null` clears it. They are the `graphql
 
 They also travel in [portable bundles](./mock-bundle-format.md), so a sandbox applies the same limits.
 
+## Request limits
+
+Every mock shares one server, so a GraphQL request is bounded before it runs. These limits are fixed.
+They apply to every version, on top of the version's own settings:
+
+| Limit | Value | What happens above it |
+| --- | --- | --- |
+| Request body, and `query` text | 256 KiB (262,144 bytes) | HTTP `413` with `REQUEST_TOO_LARGE`. The document is not parsed. |
+| Tokens in the document | 2,000 | A syntax error: `Document contains more than 2000 tokens`. |
+| Bracket nesting (`{`, `[`, `(`) | 120 | `MAX_DEPTH_EXCEEDED` with `maxNesting`. The document is not parsed. |
+| Introspection cost | Twice the standard introspection query | `MAX_COMPLEXITY_EXCEEDED` with `introspectionCost` and `maxIntrospectionCost`. |
+| Fields resolved by one request | 2 × (`maxComplexity` + introspection budget) + 10,000 | `RESPONSE_TOO_LARGE` with `maxFields`. |
+| Response document | 8 MiB (8,388,608 bytes) of JSON | `RESPONSE_TOO_LARGE` with `maxBytes`. |
+| Time to parse and validate, and time to execute | 5 seconds each | HTTP `503` with `MOCK_TIMEOUT`. |
+
+- **Introspection cost.** Each introspection field costs 1, multiplied by the real size of every
+  introspection list above it: the number of types for `types`, the largest field count for
+  `fields`, and so on. The budget is twice what the full standard introspection query costs on the
+  same schema, so GraphiQL and code generators fit on a schema of any size. Selecting `__schema`
+  many times under aliases, or nesting `fields { type { fields { … } } }` again and again, does not.
+- **Fields resolved.** `maxDepth`, `maxComplexity` and the introspection budget are checked before
+  anything executes. The field ceiling is a second check while the operation executes. It catches
+  what the estimate cannot see, such as a canned scenario list much longer than `listLength`.
+- A document that was already validated is kept in a small cache, so repeating a query is cheaper
+  than sending it the first time. The limits above are checked on every request.
+
+The GraphiQL page loads GraphiQL and React from unpkg at pinned versions. Each file carries a
+Subresource Integrity hash, so the browser refuses a file that was changed.
+
 ## Errors
 
 Every GraphQL-level outcome is HTTP `200` with an `errors[]` document, never a bare `5xx`:
 
 | `extensions.code` | When |
 | --- | --- |
-| `MAX_DEPTH_EXCEEDED` | The operation nests deeper than `maxDepth` (with `depth` and `maxDepth`). |
-| `MAX_COMPLEXITY_EXCEEDED` | The operation scores above `maxComplexity` (with `complexity` and `maxComplexity`). |
+| `MAX_DEPTH_EXCEEDED` | The operation nests deeper than `maxDepth` (with `depth` and `maxDepth`), or the document nests more than 120 brackets (with `maxNesting`). |
+| `MAX_COMPLEXITY_EXCEEDED` | The operation scores above `maxComplexity` (with `complexity` and `maxComplexity`), or its introspection selection costs more than the schema's budget (with `introspectionCost` and `maxIntrospectionCost`). |
+| `RESPONSE_TOO_LARGE` | The operation resolves more fields (with `maxFields`) or builds a larger response (with `maxBytes`) than one request may. |
+| `REQUEST_TOO_LARGE` | The body or the `query` text is larger than 256 KiB (HTTP `413`, with `maxBytes`). |
+| `MOCK_TIMEOUT` | The request's work did not finish in 5 seconds (HTTP `503`). Send a smaller operation. |
 | `UNSUPPORTED_ON_THIS_DEPLOYMENT` | The operation is a subscription. Subscriptions are not served over HTTP yet. |
 | `MOCK_SCENARIO_ERROR` | A scenario answered a root field with a `4xx`/`5xx`. |
 | `MOCK_CHAOS_INJECTED` | Chaos injected an error into a root field. |
 | `UNKNOWN_SCENARIO` | `X-Mock-Scenario` names a scenario the version does not define. |
 | `BAD_REQUEST` | No `query`, a body or `variables` that is not JSON (HTTP `400`), or a mutation sent with `GET` (HTTP `405`). |
 
-Syntax and validation errors (an unknown field, a missing variable) are reported exactly as
-`graphql-core` words them.
+Syntax and validation errors (an unknown field, a missing variable, a document over the token
+limit) are reported exactly as `graphql-core` words them.
 
 ## Usage and limits
 

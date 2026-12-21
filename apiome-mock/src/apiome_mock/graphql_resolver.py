@@ -260,6 +260,24 @@ class GraphQlValueResolver:
         self._root_names = {
             root.name for root in (schema.query_type, schema.mutation_type, schema.subscription_type) if root
         }
+        self._possible_names: dict[str, list[str]] = {}
+
+    def _possible_type_names(self, abstract_type: GraphQLAbstractType) -> list[str]:
+        """Return the sorted names of an interface's or union's members, sorted once per request.
+
+        A list of abstract values asks for the same members once per item (RMK-32, #7756).
+
+        Args:
+            abstract_type: The interface or union.
+
+        Returns:
+            Its possible object types' names, in name order.
+        """
+        names = self._possible_names.get(abstract_type.name)
+        if names is None:
+            names = sorted(member.name for member in self._schema.get_possible_types(abstract_type))
+            self._possible_names[abstract_type.name] = names
+        return names
 
     def resolve_field(self, source: Any, info: GraphQLResolveInfo, **_arguments: Any) -> Any:
         """Resolve one field through the layers in the module docstring.
@@ -307,7 +325,7 @@ class GraphQlValueResolver:
         Returns:
             The concrete object type's name, or ``None`` when the abstract type has no members.
         """
-        possible = sorted(member.name for member in self._schema.get_possible_types(abstract_type))
+        possible = self._possible_type_names(abstract_type)
         if isinstance(value, Mapping):
             named = value.get("__typename")
             if isinstance(named, str) and named in possible:
@@ -345,6 +363,6 @@ class GraphQlValueResolver:
         if isinstance(output_type, GraphQLObjectType):
             return {}
         if is_abstract_type(output_type):
-            members = sorted(member.name for member in self._schema.get_possible_types(output_type))
+            members = self._possible_type_names(output_type)
             return {"__typename": members[seed % len(members)]} if members else None
         return None
