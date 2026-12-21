@@ -196,6 +196,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 19.21 | [#7780](https://github.com/apiome/apiome/issues/7780) | RDB-11 | "Tenant backup" and "PITR" cover three tables and are not a consistent snapshot | M | Y | db |
 | 19.22 | [#7541](https://github.com/apiome/apiome/issues/7541) | RCH-18 | Branch merge advances the target tip without compare-and-set (lost update) | S | Y | rest |
 | 19.23 | [#7838](https://github.com/apiome/apiome/issues/7838) | RCU-34 | Project delete and edit by direct SQL: permanent delete fails, and saving the edit dialog wipes metadata | M | Y | ui |
+| 19.24 | [#8088](https://github.com/apiome/apiome/issues/8088) | REL-6 | One command starts a seeded test stack (app, database, account, API key), so a change can be tried unattended | M | N | scripts |
 
 - **19.1 (#8082):** Built first: until it is done, REST changes merge untested. **Needs you:** making the check required on `main`.
 - **19.2 (#8085):** Before the Browse tickets below, so they are checked.
@@ -203,6 +204,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 - **19.4 (#8084):** After #8083. **Needs you:** turning on Dependabot alerts.
 - **19.10 (#7841):** Split by route family before building.
 - **19.20 (#7799):** After #7777. **Needs you:** has production already run V400–V490? If so, only the runbook lessons remain. Split before building.
+- **19.24 (#8088):** After #8082. **Needs you:** Docker or PostgreSQL on the machine that validates. Added 2026-12-21: 97 of the 103 test steps that could not be run in the last 40 validated pull requests needed it.
 
 **Checkpoint:** The full test suites pass on every pull request; no `sev:high` finding is open; every finding of this epic is closed; an upgrade of a populated database is rehearsed.
 
@@ -222,7 +224,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: its first two tickets (the REST suite and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: three of its tickets (the REST suite, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -232,7 +234,7 @@ flowchart LR
   D[14 data integrity] --> G
   E[15 import fidelity] --> G
   F[16 CLI] --> G
-  T[19.1–19.2 tests] --> P[17 performance]
+  T[19.1, 19.24, 19.2 tests] --> P[17 performance]
   T --> H[19 dependencies, security, data]
   P --> G
   H --> G
