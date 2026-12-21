@@ -172,7 +172,7 @@ _SECRET_HEADERS = frozenset({"authorization", "proxy-authorization", "cookie", "
 
 #: Block keywords whose presence (``keyword … {``) marks a text as nginx configuration.
 _BLOCK_MARKER_RE = re.compile(
-    r"^\s*(http|server|events|stream|upstream|location|map|geo|mail|types)\b[^;{}\n]*\{",
+    r"^[ \t]*(http|server|events|stream|upstream|location|map|geo|mail|types)\b[^;{}\n]*\{",
     re.MULTILINE,
 )
 
@@ -333,7 +333,7 @@ def is_nginx(text: str) -> bool:
         return False
     return bool(
         re.search(
-            r"^\s*(listen|location|proxy_pass|server_name|upstream|server|include|worker_processes|"
+            r"^[ \t]*(listen|location|proxy_pass|server_name|upstream|server|include|worker_processes|"
             r"worker_connections)\b",
             text,
             re.MULTILINE,
@@ -484,7 +484,7 @@ def _read_http_context(
 def _parse_member(text: str, origin: str) -> List[NginxDirective]:
     """Tokenize and build the tree of one member file."""
     reject_binary(text, format_label=_LABEL)
-    if not _BLOCK_MARKER_RE.search(text) and not re.search(r"^\s*\w+[^\n;{}]*;", text, re.MULTILINE):
+    if not _BLOCK_MARKER_RE.search(text) and not re.search(r"^[ \t]*\w+[^\n;{}]*;", text, re.MULTILINE):
         raise GatewayConfigParseError(
             f"{origin}: not an nginx configuration (no directive or block found)", code="FORMAT_MISMATCH"
         )

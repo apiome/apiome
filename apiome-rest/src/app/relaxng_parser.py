@@ -141,14 +141,14 @@ class _ReadContext:
 
 
 #: A compact-syntax ``start`` assignment (``start = …`` / ``start |= …`` / ``start &= …``).
-_COMPACT_START_RE = re.compile(r"(?m)^\s*start\s*[|&]?=")
+_COMPACT_START_RE = re.compile(r"(?m)^[ \t]*start\s*[|&]?=")
 
 #: A compact-syntax ``element NAME {`` / ``attribute NAME {`` production at the head of a
 #: line, optionally preceded by the named-pattern assignment that introduces it. Anchored on
 #: purpose: ``element`` and ``attribute`` are ordinary English words, and an unanchored
 #: search for them would let this adapter claim prose.
 _COMPACT_PATTERN_RE = re.compile(
-    r"(?m)^\s*(?:\w[\w.-]*\s*[|&]?=\s*)?(?:element|attribute)\s+[\\\w*][\w.:*-]*\s*\{"
+    r"(?m)^[ \t]*(?:\w[\w.-]*\s*[|&]?=\s*)?(?:element|attribute)\s+[\\\w*][\w.:*-]*\s*\{"
 )
 
 #: A compact-syntax declaration or keyword no other assignment-shaped schema language
@@ -156,7 +156,7 @@ _COMPACT_PATTERN_RE = re.compile(
 #: same way, so a document whose only compact signal is that assignment needs corroboration
 #: before this adapter claims it. See :func:`is_relaxng_compact`.
 _COMPACT_CORROBORATION_RE = re.compile(
-    r"(?m)^\s*(?:default\s+namespace|namespace|datatypes|include|div|grammar\s*\{)\b"
+    r"(?m)^[ \t]*(?:default\s+namespace|namespace|datatypes|include|div|grammar\s*\{)\b"
     r"|\b(?:element|attribute|notAllowed|externalRef|parentRef)\b"
 )
 

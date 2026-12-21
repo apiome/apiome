@@ -94,7 +94,7 @@ _PROJECT_KINDS = ("project", "catalog_item")
 #: A GraphQL description line declaring dependencies. The schema printer folds a one-line
 #: description onto its quotes (``"""x-apiome-depends-on: a"""``), so the quotes are optional.
 _SDL_LINE = re.compile(
-    r'^\s*(?:"{1,3})?\s*x-apiome-depends-on\s*:\s*(.+?)\s*(?:"{1,3})?\s*$', re.IGNORECASE | re.MULTILINE
+    r'^[ \t]*(?:"{1,3})?[ \t]*x-apiome-depends-on\s*:\s*(.+?)\s*(?:"{1,3})?\s*$', re.IGNORECASE | re.MULTILINE
 )
 
 

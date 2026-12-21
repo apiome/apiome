@@ -104,7 +104,7 @@ def is_thrift(content: str) -> bool:
     # A JSON or YAML document is never Thrift, whatever words its descriptions use.
     if looks_like_structured_document(trimmed):
         return False
-    if re.search(r"""^\s*\$version\s*:\s*['"]""", trimmed, re.MULTILINE):
+    if re.search(r"""^[ \t]*\$version\s*:\s*['"]""", trimmed, re.MULTILINE):
         return False
     if re.search(r'^[ \t]*include\s+"', trimmed, re.MULTILINE):
         return True
@@ -351,7 +351,7 @@ def parse_thrift(
     typedefs = _collect_typedefs(cleaned)
 
     namespaces: Dict[str, str] = {}
-    for match in re.finditer(r"^\s*namespace\s+(\w+)\s+([\w.]+)", cleaned, re.MULTILINE):
+    for match in re.finditer(r"^[ \t]*namespace\s+(\w+)\s+([\w.]+)", cleaned, re.MULTILINE):
         namespaces[match.group(1)] = match.group(2)
 
     includes: List[str] = []

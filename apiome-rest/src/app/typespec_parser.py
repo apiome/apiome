@@ -25,14 +25,14 @@ __all__ = [
     "parse_typespec",
 ]
 
-_TYPESPEC_IMPORT_RE = re.compile(r"""^\s*import\s+['"]@typespec/""", re.MULTILINE)
-_TYPESPEC_DECL_RE = re.compile(r"^\s*(model|op|interface)\s+\w", re.MULTILINE)
-_SMITHY_VERSION_RE = re.compile(r"""^\s*\$version\s*:\s*['"]""", re.MULTILINE)
+_TYPESPEC_IMPORT_RE = re.compile(r"""^[ \t]*import\s+['"]@typespec/""", re.MULTILINE)
+_TYPESPEC_DECL_RE = re.compile(r"^[ \t]*(model|op|interface)\s+\w", re.MULTILINE)
+_SMITHY_VERSION_RE = re.compile(r"""^[ \t]*\$version\s*:\s*['"]""", re.MULTILINE)
 _SMITHY_KEYWORD_RE = re.compile(
-    r"^\s*(service|structure|operation|resource|enum|list|map|union)\s+\w",
+    r"^[ \t]*(service|structure|operation|resource|enum|list|map|union)\s+\w",
     re.MULTILINE,
 )
-_NAMESPACE_RE = re.compile(r"^\s*namespace\s+([\w.]+)\s*;?", re.MULTILINE)
+_NAMESPACE_RE = re.compile(r"^[ \t]*namespace\s+([\w.]+)\s*;?", re.MULTILINE)
 #: ``@service(#{ title: "…" })`` (TypeSpec 0.66+) or ``@service({ title: "…" })`` (the bundled 0.65).
 _SERVICE_RE = re.compile(r'@service\(\s*#?\{\s*title:\s*"((?:[^"\\]|\\.)*)"', re.MULTILINE)
 _VERBS = frozenset({"get", "post", "put", "patch", "delete", "head"})
@@ -398,7 +398,7 @@ def parse_typespec(content: str, *, source_label: Optional[str] = None) -> TypeS
     )
     usings = tuple(
         match.group(1).strip()
-        for match in re.finditer(r"^\s*using\s+([\w.]+)\s*;", cleaned, re.MULTILINE)
+        for match in re.finditer(r"^[ \t]*using\s+([\w.]+)\s*;", cleaned, re.MULTILINE)
     )
 
     enums: List[TypeSpecEnum] = []

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.794.6**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.794.7**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `import-sources` · 5 operations
 
@@ -145,7 +145,7 @@ A document (plus optional hints) to auto-detect the format of.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `text` | string or null | no | Raw document text to sniff (the primary signal). |
+| `text` | string or null | no | Raw document text to sniff (the primary signal). At most 20 MiB (20971520 characters); longer text is refused with 422. |
 | `filename` | string or null | no | Optional filename hint (extension-based signals). |
 | `content_type` | string or null | no | Optional MIME type hint. |
 | `url` | string or null | no | Optional source URL hint. |
