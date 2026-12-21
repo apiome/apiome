@@ -212,7 +212,7 @@ def parse_flatbuffers(content: str, *, source_label: Optional[str] = None) -> Fl
     cleaned = _strip_comments(content)
 
     namespace: Optional[str] = None
-    ns_match = re.search(r"^\s*namespace\s+([\w.]+)\s*;", cleaned, re.MULTILINE)
+    ns_match = re.search(r"^[ \t]*namespace\s+([\w.]+)\s*;", cleaned, re.MULTILINE)
     if ns_match:
         namespace = ns_match.group(1)
 

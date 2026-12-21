@@ -150,6 +150,8 @@ def test_a_warm_mock_request_is_one_statement_and_the_flush_one_update(ctx, monk
     cache, buffer = SpecCache(), ActivityBuffer()
     monkeypatch.setattr(mock_routes.settings, "mock_server_enabled", True)
     monkeypatch.setattr(mock_routes, "spec_cache", cache)
+    monkeypatch.setattr(mock_routes, "serving_row_cache", SpecCache(ttl_seconds=5))
+    monkeypatch.setattr(mock_routes, "bundle_cache", SpecCache())
     monkeypatch.setattr(mock_routes, "activity_buffer", buffer)
     monkeypatch.setattr(mock_routes, "sandbox_is_configured", lambda: True)
     bundles: List[Any] = []
@@ -168,7 +170,7 @@ def test_a_warm_mock_request_is_one_statement_and_the_flush_one_update(ctx, monk
     _guarded(ctx, "GET /v1/mock/{mock}/… (warm)", call)
     with capture() as warm:
         assert call().status_code == 200
-    assert warm.count == 1
+    assert warm.count == 0  # the serving row is cached too (RCH-42, #7565)
     assert bundles[-1]["request"]["seed"] == 7
 
     row = ctx["db"].get_mock_instance(mock_id)

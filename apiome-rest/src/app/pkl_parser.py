@@ -207,15 +207,15 @@ output {{
 }}
 """
 
-_MODULE_RE = re.compile(r"^\s*module\s+[A-Za-z_][\w.]*\s*$", re.MULTILINE)
+_MODULE_RE = re.compile(r"^[ \t]*module\s+[A-Za-z_][\w.]*\s*$", re.MULTILINE)
 #: A ``class`` declaration in Pkl's brace form (``class Order {``, ``open class B extends A {``)
 #: — not Python's ``class Order(BaseModel):`` — or a ``typealias``.
 _DECLARATION_RE = re.compile(
-    r"^\s*(?:(?:open|abstract|external|local)\s+)*"
+    r"^[ \t]*(?:(?:open|abstract|external|local)[ \t]+)*"
     r"(?:class\s+[A-Z]\w*(?:<[^>\n]*>)?(?:\s+extends\s+[\w.]+(?:<[^>\n]*>)?)?\s*\{|typealias\s+[A-Z]\w*\b[^\n]*=)",
     re.MULTILINE,
 )
-_CUE_MARKERS_RE = re.compile(r"^\s*package\s+\w+\s*$|^#\w+\s*:", re.MULTILINE)
+_CUE_MARKERS_RE = re.compile(r"^[ \t]*package\s+\w+\s*$|^#\w+\s*:", re.MULTILINE)
 _OUTPUT_BLOCK_RE = re.compile(r"^output\s*\{", re.MULTILINE)
 _ERROR_LOCATION_RE = re.compile(r"\((?:file://)?(?P<path>[^,()]+\.pkl), line (?P<line>\d+)\)")
 _UNDEFINED_RE = re.compile(r"is undefined|Tried to read property .* but its value is undefined", re.S)

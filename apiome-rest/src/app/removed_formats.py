@@ -270,7 +270,7 @@ def removed_format_message(removed: RemovedFormat, *, action: str = "imported") 
 
 # A COBOL data-description entry at level 01 (``01 CUSTOMER-RECORD.``) and a PICTURE clause. Both
 # are needed, so prose that mentions "PIC" or a numbered list does not read as a copybook.
-_LEVEL_01_RE = re.compile(r"^\s*(?:\d{6}\s+)?0?1\s+[A-Z0-9][A-Z0-9-]*(?:\s|\.|$)", re.I | re.M)
+_LEVEL_01_RE = re.compile(r"^[ \t]*(?:\d{6}\s+)?0?1\s+[A-Z0-9][A-Z0-9-]*(?:\s|\.|$)", re.I | re.M)
 _PICTURE_RE = re.compile(r"\sPIC(?:TURE)?\s+(?:IS\s+)?[-+$9XAVSPZ*B0/(),.]+", re.I)
 
 
@@ -307,12 +307,12 @@ def removed_format_names() -> List[str]:
 
 # A SQL data-definition statement at the start of a line (``CREATE TABLE``, ``ALTER TABLE`` …).
 _SQL_DDL_RE = re.compile(
-    r"^\s*(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL\s+|LOCAL\s+)?(?:TEMP(?:ORARY)?\s+)?|UNLOGGED\s+)?TABLE"
+    r"^[ \t]*(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL\s+|LOCAL\s+)?(?:TEMP(?:ORARY)?\s+)?|UNLOGGED\s+)?TABLE"
     r"|ALTER\s+TABLE)\s+\S",
     re.I | re.M,
 )
 # An ODCS contract names its kind (YAML or JSON spelling).
-_ODCS_KIND_RE = re.compile(r"""^\s*["']?kind["']?\s*:\s*["']?DataContract["']?\s*,?\s*$""", re.M)
+_ODCS_KIND_RE = re.compile(r"""^[ \t]*["']?kind["']?\s*:\s*["']?DataContract["']?\s*,?\s*$""", re.M)
 # A compiled dbt manifest names its schema; a properties file opens a ``models:`` or ``sources:`` list
 # under ``version: 2``.
 _DBT_MANIFEST_RE = re.compile(r"schemas\.getdbt\.com/dbt/")

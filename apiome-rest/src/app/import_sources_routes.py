@@ -45,7 +45,7 @@ from .format_capability_registry import (
     is_valid_format_key,
     registry_snapshot,
 )
-from .format_detection import FormatCandidate, FormatDetection, detect_format
+from .format_detection import MAX_DETECT_TEXT_CHARS, FormatCandidate, FormatDetection, detect_format
 from .import_source import (
     DetectionInput,
     ImportSourceDescriptor,
@@ -178,7 +178,11 @@ class DetectFormatRequest(BaseModel):
 
     text: Optional[str] = Field(
         default=None,
-        description="Raw document text to sniff (the primary signal).",
+        max_length=MAX_DETECT_TEXT_CHARS,
+        description=(
+            "Raw document text to sniff (the primary signal). At most 20 MiB "
+            f"({MAX_DETECT_TEXT_CHARS} characters); longer text is refused with 422."
+        ),
     )
     filename: Optional[str] = Field(
         default=None, description="Optional filename hint (extension-based signals)."

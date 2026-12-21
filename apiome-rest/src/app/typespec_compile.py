@@ -83,8 +83,8 @@ TSP_TIMEOUT_SECONDS = 120.0
 #: (an uploaded ``tspconfig.yaml`` adds its honored settings, :mod:`app.typespec_config`).
 OPENAPI_TSPCONFIG = build_tspconfig()
 
-_IMPORT_RE = re.compile(r"""^\s*import\s+["']([^"']+)["']\s*;""", re.MULTILINE)
-_NAMESPACE_RE = re.compile(r"^\s*namespace\s+([A-Za-z_][\w.]*)", re.MULTILINE)
+_IMPORT_RE = re.compile(r"""^[ \t]*import\s+["']([^"']+)["']\s*;""", re.MULTILINE)
+_NAMESPACE_RE = re.compile(r"^[ \t]*namespace\s+([A-Za-z_][\w.]*)", re.MULTILINE)
 #: One diagnostic line: an optional ``file:line:column - `` location, the severity, the code (a
 #: library's codes are prefixed with its name: ``@typespec/http/op-reference-container-route``) and
 #: the message.

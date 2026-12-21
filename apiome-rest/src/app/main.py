@@ -144,6 +144,7 @@ from .mock_broker_binding_routes import router as mock_broker_binding_router
 from .mock_broker_bindings import validate_broker_credential_keys
 from .mock_routes import data_router as mock_data_router
 from .mock_routes import router as mock_router
+from .mock_sandbox import close_sandbox_client
 from .model_search_routes import router as model_search_router
 from .notification_routes import router as notification_router
 from .observability import ObservabilityMiddleware, build_error_envelope
@@ -995,6 +996,8 @@ async def shutdown_event():
         )
     reset_started_tasks()
     close_sweep_databases()
+    # The mock data plane's keep-alive connections to apiome-mock (RCH-42, #7565).
+    await close_sandbox_client()
     db.close()
 
 

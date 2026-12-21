@@ -629,7 +629,7 @@ _PROTO_IMPORT_RE = re.compile(r"""import\s+"(.+?)"\s*;""")
 #: ``import "./models.tsp"``, a Thrift ``include "shared.thrift"``, a RAML ``!include x.raml`` or
 #: library ``uses`` value, a WSDL ``<wsdl:import location="…">`` or XSD ``schemaLocation="…"``.
 _RELATIVE_REFERENCE_RE = re.compile(
-    r"""(?:\bimport\s+"(\.{1,2}/[^"]+)"|\binclude\s+"([^"]+)"|!include\s+(\S+)|^\s+\w+:\s+(\S+\.raml)\s*$"""
+    r"""(?:\bimport\s+"(\.{1,2}/[^"]+)"|\binclude\s+"([^"]+)"|!include\s+(\S+)|^[ \t]+\w+:\s+(\S+\.raml)\s*$"""
     r"""|\b(?:schemaLocation|location)="([^"#]+)")""",
     re.MULTILINE,
 )

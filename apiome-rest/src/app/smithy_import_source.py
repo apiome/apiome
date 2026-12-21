@@ -101,13 +101,13 @@ class SmithyImportSource(ImportSource, register=True):
                 confidence=0.97, format="smithy", reason="Smithy JSON AST (`smithy` + `shapes`)"
             )
         if text is not None and is_smithy(text):
-            if re.search(r"""^\s*\$version\s*:\s*['"]""", text, re.MULTILINE):
+            if re.search(r"""^[ \t]*\$version\s*:\s*['"]""", text, re.MULTILINE):
                 reason = "`$version` control statement"
-            elif re.search(r"^\s*service\s+\w", text, re.MULTILINE):
+            elif re.search(r"^[ \t]*service\s+\w", text, re.MULTILINE):
                 reason = "`service` definition"
-            elif re.search(r"^\s*structure\s+\w", text, re.MULTILINE):
+            elif re.search(r"^[ \t]*structure\s+\w", text, re.MULTILINE):
                 reason = "`structure` definition"
-            elif re.search(r"^\s*operation\s+\w", text, re.MULTILINE):
+            elif re.search(r"^[ \t]*operation\s+\w", text, re.MULTILINE):
                 reason = "`operation` definition"
             else:
                 reason = "Smithy IDL marker"
