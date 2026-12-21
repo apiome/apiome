@@ -10,6 +10,7 @@ import { PactBadges } from './PactBadges';
 import type { Severity } from '../../../../../lib/changelog/types';
 import { pickCardFacts, type CardFacts } from '../../../../../lib/cardFacts';
 import { relativeTime } from '../../../../../lib/relativeTime';
+import { basePath as configuredBasePath } from '../../../../../lib/basePath';
 
 /** The project row, with its latest version's card facts (BDX-2.2). */
 interface Project extends Partial<CardFacts> {
@@ -55,7 +56,7 @@ export function ProjectClient({
   // The list carries the newest versions only; the count is of all of them.
   const total = Math.max(versionCount ?? 0, versions.length);
   const [copied, setCopied] = useState(false);
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  const basePath = configuredBasePath();
 
   const onCopyShareUrl = async () => {
     try {

@@ -108,7 +108,7 @@ Three tickets of Epic 19, R19.1, R19.24 and R19.2, are built here, ahead of the 
 | 40 | ⬜ [#7854](https://github.com/apiome/apiome/issues/7854) | M | R17.10 · ui | Y | MCP Insight fires 12 + N requests on open (N = snapshots, up to 200), all eagerly (RCU-50). |
 | 41 | ⬜ [#7610](https://github.com/apiome/apiome/issues/7610) | S | R17.11 · browse | Y | SpecViewer serialises the whole spec on every render, and statically imports `yaml` (RCB-31). |
 | 42 | ⬜ [#7593](https://github.com/apiome/apiome/issues/7593) | M | R17.12 · browse | Y | Hydration mismatches: locale-dependent dates and numbers, `Date.now()` relative times, `localStorage` read in a state initialiser (RCB-14). |
-| 43 | ⬜ [#7592](https://github.com/apiome/apiome/issues/7592) | S | R17.13 · browse | Y | Search palette, Try It relay, sample generation, the navbar logo and badge links ignore `NEXT_PUBLIC_BASE_PATH` (RCB-13). |
+| 43 | ✅ [#7592](https://github.com/apiome/apiome/issues/7592) | S | R17.13 · browse | Y | Search palette, Try It relay, sample generation, the navbar logo and badge links ignore `NEXT_PUBLIC_BASE_PATH` (RCB-13). |
 | 44 | ⬜ [#7620](https://github.com/apiome/apiome/issues/7620) | S | R17.14 · browse | Y | The Browse image is built without a lockfile; the committed `package-lock.json` is stale; the base image floats (RCB-41). |
 
 > **Checkpoint:** No known request can block an event loop, hang a page or make a mock unreachable.

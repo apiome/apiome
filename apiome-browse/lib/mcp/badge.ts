@@ -12,6 +12,8 @@
  * composing the URL.
  */
 
+import { basePath, withBasePath } from '../basePath';
+
 /** The metrics the badge endpoint can render, in display order. `grade` is the default. */
 export const BADGE_METRICS = ['grade', 'health', 'version'] as const;
 export type BadgeMetric = (typeof BADGE_METRICS)[number];
@@ -71,14 +73,24 @@ export function badgeImageUrl(
 /**
  * Build the badge's link target — the endpoint's public detail page.
  *
+ * RCB-13 (#7592): the page lives under the Browse base path (`NEXT_PUBLIC_BASE_PATH`), so the link
+ * carries it; without it a README badge hosted under `/browse` links to a 404.
+ *
  * @param appOrigin - The browse app's own origin (e.g. `https://catalog.example.com`).
  * @param tenantSlug - The owning tenant's slug.
  * @param endpointSlug - The endpoint's catalog slug.
+ * @param base - The Browse base path; defaults to the configured one (`''` at the root).
  * @returns The absolute URL of the endpoint's detail page.
  */
-export function badgeLinkUrl(appOrigin: string, tenantSlug: string, endpointSlug: string): string {
-  return `${appOrigin.replace(/\/+$/, '')}/mcp/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(
-    endpointSlug
+export function badgeLinkUrl(
+  appOrigin: string,
+  tenantSlug: string,
+  endpointSlug: string,
+  base: string = basePath()
+): string {
+  return `${appOrigin.replace(/\/+$/, '')}${withBasePath(
+    `/mcp/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(endpointSlug)}`,
+    base
   )}`;
 }
 

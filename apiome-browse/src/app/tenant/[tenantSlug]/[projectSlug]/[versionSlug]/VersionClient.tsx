@@ -39,6 +39,7 @@ import { formatLabel } from '../../../../../../lib/browseFacets';
 import { pickCardFacts, type CardFacts } from '../../../../../../lib/cardFacts';
 import { MockCallout } from './MockCallout';
 import { FeedbackPanel } from './FeedbackPanel';
+import { basePath } from '../../../../../../lib/basePath';
 
 /** The version row, with its card facts (BDX-2.2). */
 interface Version extends Partial<CardFacts> {
@@ -142,7 +143,7 @@ export function VersionClient({
   useEffect(() => {
     if (!entriesPending) return;
     let cancelled = false;
-    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+    const base = basePath();
     const url = `${base}/tenant/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(projectSlug)}/${encodeURIComponent(versionSlug)}/changes.json`;
     fetch(url, { headers: { Accept: 'application/json' } })
       .then((res) => {

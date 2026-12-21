@@ -86,6 +86,10 @@ NEXT_PUBLIC_BASE_PATH=/browse
 - The path must start with `/` but not end with `/`
 - You must rebuild the application after changing this value
 - All internal links will automatically use the base path
+- Next adds the base path only to `<Link>` and the router. Anything else that names a Browse URL —
+  a `fetch` of an `/api/…` route, a plain `<a>` or `<form action>`, a copied link, a metadata URL —
+  builds it with `withBasePath()` / `apiPath()` from `lib/basePath.ts`, and images are imported
+  statically. `npm run lint` rejects a bare `fetch('/api/…')`.
 
 **Example with Docker:**
 ```bash
