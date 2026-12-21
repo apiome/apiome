@@ -347,6 +347,24 @@ def test_an_oversized_body_is_flagged_and_not_parsed() -> None:
     assert not normal.body_too_large and normal.body == {"query": "{ greeting }"}
 
 
+def test_a_deeply_nested_json_body_is_a_400_not_a_recursion_error() -> None:
+    # json.loads raises RecursionError, not JSONDecodeError, on input nested this deep.
+    nested = b"[" * 100_000
+    assert len(nested) < MAX_REQUEST_BYTES
+    request = asyncio.run(graphql_http_request(_starlette_request(nested)))
+    assert request.body_invalid and request.body is None
+    result = asyncio.run(serve_graphql(_route(), request, tenant=TENANT))
+    assert result.status == 400
+    assert _codes(result) == [graphql_transport.CODE_BAD_REQUEST]
+
+
+def test_deeply_nested_json_variables_on_a_get_are_a_400() -> None:
+    request = GraphQlHttpRequest(method="GET", query={"query": ("{ greeting }",), "variables": ("[" * 100_000,)})
+    result = asyncio.run(serve_graphql(_route(), request, tenant=TENANT))
+    assert result.status == 400
+    assert _codes(result) == [graphql_transport.CODE_BAD_REQUEST]
+
+
 # ==================================================================================================
 # Execution: off the loop, under ceilings
 # ==================================================================================================
@@ -410,6 +428,28 @@ def test_work_that_outlives_its_deadline_is_a_503_errors_document(monkeypatch: p
     result = _serve(_route(), "{ greeting }")
     assert result.status == 503
     assert _codes(result) == [CODE_TIMEOUT]
+
+
+def test_execution_stops_itself_at_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    # run_spec_work cannot stop its thread, so the field middleware checks the clock itself.
+    monkeypatch.setattr(graphql_transport, "SPEC_WORK_TIMEOUT_SECONDS", -1.0)
+    resolved: list[str] = []
+    route = _route()
+    resolver = GraphQlValueResolver(schema=route.schema, examples=route.examples, fixtures={}, seed=1, list_length=3)
+    resolve_field = resolver.resolve_field
+
+    def spy(source: Any, info: Any, **arguments: Any) -> Any:
+        resolved.append(info.field_name)
+        return resolve_field(source, info, **arguments)
+
+    monkeypatch.setattr(resolver, "resolve_field", spy)
+    prepared = graphql_transport._prepare_document(route.schema, "{ users { id name } }", None, 3)
+    assert isinstance(prepared, PreparedDocument)
+    result = graphql_transport._execute(route.schema, prepared, None, None, resolver, 1000)
+    assert isinstance(result, GraphQlHttpResult)
+    assert result.status == 503
+    assert _codes(result) == [CODE_TIMEOUT]
+    assert resolved == []
 
 
 def test_typename_repeated_inside_lists_stops_at_the_field_ceiling() -> None:
@@ -580,3 +620,47 @@ def test_capturing_a_document_too_deep_to_parse_records_a_rejection() -> None:
         api_key=None,
     )
     assert outcome[0] == "not-recorded"
+
+
+def test_capture_does_not_parse_a_document_over_the_token_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Capture runs on the event loop, and graphql_operation parses with no token limit of its own.
+    named: list[str] = []
+    graphql_operation = graphql_transport.graphql_operation
+
+    def spy(query: str, operation_name: str | None = None) -> Any:
+        named.append(query)
+        return graphql_operation(query, operation_name)
+
+    monkeypatch.setattr(graphql_transport, "graphql_operation", spy)
+    flat = "{ " + "a " * 40_000 + "}"
+    assert len(flat) < 100_000  # under MAX_GRAPHQL_QUERY_CHARS, so graphql_operation would parse it
+    for query in (flat, _nested(3000), "{ greeting "):
+        request = _post(query)
+        result = asyncio.run(serve_graphql(_route(), request, tenant=TENANT))
+        started = time.perf_counter()
+        outcome = capture_graphql_operation(
+            None,
+            ConsumerTag(consumer="web", version="1.0.0"),
+            request,
+            result,
+            version_id=uuid4(),
+            project="people",
+            version="1.0.0",
+            api_key=None,
+        )
+        assert outcome[0] == "not-recorded"
+        assert time.perf_counter() - started < TIME_BOUND_SECONDS
+    assert named == []
+    request = _post("{ greeting }")
+    result = asyncio.run(serve_graphql(_route(), request, tenant=TENANT))
+    capture_graphql_operation(
+        None,
+        ConsumerTag(consumer="web", version="1.0.0"),
+        request,
+        result,
+        version_id=uuid4(),
+        project="people",
+        version="1.0.0",
+        api_key=None,
+    )
+    assert named == ["{ greeting }"]

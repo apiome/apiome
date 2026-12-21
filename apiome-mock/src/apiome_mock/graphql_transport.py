@@ -40,6 +40,7 @@ so the thread itself always finishes.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from html import escape
 from typing import Any, Callable, Mapping
@@ -69,7 +70,7 @@ from psycopg_pool import AsyncConnectionPool
 from starlette.requests import Request
 
 from apiome_mock.api_key import ValidatedApiKey
-from apiome_mock.bounded_work import SpecWorkTimeoutError, run_spec_work
+from apiome_mock.bounded_work import SPEC_WORK_TIMEOUT_SECONDS, SpecWorkTimeoutError, run_spec_work
 from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GraphQlRoute
 from apiome_mock.canonical_loader import load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
@@ -301,7 +302,8 @@ def _request_parameters(request: GraphQlHttpRequest) -> tuple[str | None, Any, s
         if raw_variables:
             try:
                 variables = json.loads(raw_variables)
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, RecursionError):
+                # Deeply nested JSON (thousands of ``[``) is a RecursionError, not a decode error.
                 return _errors_result(400, _error("The 'variables' parameter is not valid JSON.", CODE_BAD_REQUEST))
     if not isinstance(query, str) or not query.strip():
         return _errors_result(400, _error("Provide a GraphQL document in 'query'.", CODE_BAD_REQUEST))
@@ -480,6 +482,14 @@ class _FieldCeilingReached(BaseException):
     """
 
 
+class _DeadlineReached(BaseException):
+    """Execution ran past :data:`SPEC_WORK_TIMEOUT_SECONDS` inside its worker thread.
+
+    A ``BaseException`` for the same reason as :class:`_FieldCeilingReached`; :func:`_execute`
+    catches it.
+    """
+
+
 def _field_ceiling(route: GraphQlRoute) -> int:
     """Return how many fields one request to ``route`` may resolve.
 
@@ -524,16 +534,20 @@ def _execute(
 
     Returns:
         The GraphQL response document, or an ``errors``-only result when execution ran into the
-        field ceiling, the response-size ceiling or the interpreter's recursion limit.
+        field ceiling, its deadline, the response-size ceiling or the interpreter's recursion limit.
     """
     resolved = 0
+    # run_spec_work stops waiting at its deadline but cannot stop this thread, so it stops itself.
+    deadline = time.monotonic() + SPEC_WORK_TIMEOUT_SECONDS
 
     def count_field(next_: Callable[..., Any], root: Any, info: GraphQLResolveInfo, **arguments: Any) -> Any:
-        """Count one resolved field (introspection fields included) and stop at the ceiling."""
+        """Count one resolved field (introspection fields included); stop at the ceiling or deadline."""
         nonlocal resolved
         resolved += 1
         if resolved > max_fields:
             raise _FieldCeilingReached
+        if time.monotonic() > deadline:
+            raise _DeadlineReached
         return next_(root, info, **arguments)
 
     try:
@@ -551,6 +565,9 @@ def _execute(
             f"The operation resolves more than the {max_fields} fields one request to this mock may.",
             maxFields=max_fields,
         )
+    except _DeadlineReached:
+        # The caller stopped waiting and answered 503 already; this only frees the thread.
+        return _timeout_result()
     except RecursionError:
         return _too_deeply_nested()
     if not isinstance(outcome, ExecutionResult):
@@ -816,11 +833,15 @@ def capture_graphql_operation(
     query, variables, operation_name = (None, None, None)
     if not isinstance(parameters, GraphQlHttpResult):
         query, variables, operation_name = parameters
-    try:
-        named = graphql_operation(query or "", operation_name) if query else None
-    except RecursionError:
-        # A document nested too deeply to parse was refused; it is captured as a rejection.
-        named = None
+    named = None
+    if query and nesting_depth(query) <= MAX_NESTING:
+        try:
+            # Bounded first: graphql_operation parses with no token limit, and this runs on the loop.
+            parse(query, max_tokens=MAX_TOKENS)
+            named = graphql_operation(query, operation_name)
+        except (GraphQLSyntaxError, RecursionError):
+            # A refused document is captured as a rejection.
+            named = None
     origin = graphql_capture_origin(result)
     if named is None and origin != "chaos":
         origin = "rejected"
@@ -873,7 +894,8 @@ async def graphql_http_request(request: Request) -> GraphQlHttpRequest:
         if body_present and not body_too_large:
             try:
                 body = json.loads(raw)
-            except (json.JSONDecodeError, UnicodeDecodeError):
+            except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+                # Deeply nested JSON (thousands of ``[``) is a RecursionError, not a decode error.
                 body_invalid = True
     return GraphQlHttpRequest(
         method=request.method.upper(),

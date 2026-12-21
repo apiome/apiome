@@ -127,7 +127,7 @@ They apply to every version, on top of the version's own settings:
 | Introspection cost | Twice the standard introspection query | `MAX_COMPLEXITY_EXCEEDED` with `introspectionCost` and `maxIntrospectionCost`. |
 | Fields resolved by one request | 2 × (`maxComplexity` + introspection budget) + 10,000 | `RESPONSE_TOO_LARGE` with `maxFields`. |
 | Response document | 8 MiB (8,388,608 bytes) of JSON | `RESPONSE_TOO_LARGE` with `maxBytes`. |
-| Time to parse and validate, and time to execute | 5 seconds each | HTTP `503` with `MOCK_TIMEOUT`. |
+| Time to parse and validate, and time to execute | 5 seconds each | HTTP `503` with `MOCK_TIMEOUT`. Execution stops there and does not run on. |
 
 - **Introspection cost.** Each introspection field costs 1, multiplied by the real size of every
   introspection list above it: the number of types for `types`, the largest field count for
