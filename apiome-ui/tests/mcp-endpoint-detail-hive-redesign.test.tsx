@@ -59,10 +59,23 @@ jest.mock('@/app/components/providers/DialogProvider', () => ({
  * drives all of it. Here it is a placeholder, so this suite measures the *screen*: that the
  * panel mounts when its tab is selected, and not before.
  */
-jest.mock('@/app/ade/dashboard/mcp/[endpointId]/McpEndpointInsight', () => ({
-  __esModule: true,
-  default: () => <div data-testid="insight-stub">insight</div>,
-}));
+/** Every prop set the Insight stub rendered with, and how many times it mounted (RCU-50). */
+const insightRenders: Array<Record<string, unknown>> = [];
+let insightMounts = 0;
+
+jest.mock('@/app/ade/dashboard/mcp/[endpointId]/McpEndpointInsight', () => {
+  const ReactActual = jest.requireActual('react') as typeof React;
+  return {
+    __esModule: true,
+    default: function InsightStub(props: Record<string, unknown>) {
+      insightRenders.push(props);
+      ReactActual.useEffect(() => {
+        insightMounts += 1;
+      }, []);
+      return <div data-testid="insight-stub">insight</div>;
+    },
+  };
+});
 
 import McpEndpointDetailClient from '../src/app/ade/dashboard/mcp/[endpointId]/McpEndpointDetailClient';
 import { MCP_ENDPOINT_PROPOSED_LABEL } from '../src/app/components/ade/dashboard/mcp/McpEndpointTabs';
@@ -354,6 +367,8 @@ async function openTab(name: string | RegExp) {
 
 beforeEach(() => {
   writes = [];
+  insightRenders.length = 0;
+  insightMounts = 0;
   routeFetch();
 });
 
@@ -1049,5 +1064,90 @@ describe('the browser fixtures', () => {
     await screen.findByTestId('mcp-oauth-connection');
     expect(screen.getByTestId('mcp-oauth-detail')).toHaveTextContent('renews automatically');
     write('credentials-oauth', pageColumn());
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// RCU-50 (#7854): how the screen loads and reloads
+// ---------------------------------------------------------------------------------------
+
+describe('loading and reloading (RCU-50)', () => {
+  /** Every URL the mocked `fetch` was called with. */
+  function fetchedUrls(): string[] {
+    return (global.fetch as unknown as jest.Mock).mock.calls.map((call) => String(call[0]));
+  }
+
+  it('fetches the current version and its lint report in parallel', async () => {
+    let releaseVersion: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseVersion = resolve;
+    });
+    routeFetch({
+      version: (() => gate.then(() => jsonResponse(versionPayload()))) as unknown as () => Response,
+    });
+
+    render(<McpEndpointDetailClient endpointId={ENDPOINT_ID} />);
+
+    // The lint read starts while the version read is still pending — they were awaited in series.
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.endsWith(`/versions/${V5}/lint`))).toBe(true),
+    );
+    releaseVersion();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Payments tools/ })).toBeInTheDocument(),
+    );
+  });
+
+  it("hands the Insight tab the page's current version and lint report", async () => {
+    await renderScreen();
+    await openTab('Insight');
+    await waitFor(() => {
+      const last = insightRenders[insightRenders.length - 1];
+      expect((last?.currentVersion as { id?: string } | null)?.id).toBe(V5);
+      expect((last?.currentLintReport as { score?: number } | null)?.score).toBe(94);
+    });
+  });
+
+  it('reloads in place after a re-discovery, without the skeleton or remounting the tab', async () => {
+    let endpointReads = 0;
+    let releaseReload: () => void = () => {};
+    const reloadGate = new Promise<void>((resolve) => {
+      releaseReload = resolve;
+    });
+    routeFetch({
+      endpoint: (() => {
+        endpointReads += 1;
+        return endpointReads === 1
+          ? jsonResponse(endpointPayload())
+          : reloadGate.then(() => jsonResponse(endpointPayload()));
+      }) as unknown as () => Response,
+    });
+    const routed = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET').toUpperCase() === 'POST' && url.endsWith('/discover')) {
+        return jsonResponse({ success: true, job: { id: 'job-1', state: 'completed' } });
+      }
+      return routed(url, init);
+    }) as unknown as typeof fetch;
+
+    await renderScreen();
+    await openTab('Insight');
+    await screen.findByTestId('insight-stub');
+    expect(insightMounts).toBe(1);
+
+    const actions = screen.getByTestId('page-header-actions');
+    await userEvent.click(within(actions).getByRole('button', { name: /Re-discover/ }));
+
+    // Mid-reload: the page and the open tab stay; no skeleton replaces them.
+    await waitFor(() => expect(endpointReads).toBe(2));
+    expect(screen.queryByText('Loading endpoint…')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Payments tools/ })).toBeInTheDocument();
+    expect(screen.getByTestId('insight-stub')).toBeInTheDocument();
+
+    releaseReload();
+    await waitFor(() =>
+      expect(fetchedUrls().filter((url) => url.endsWith(`/versions/${V5}/lint`))).toHaveLength(2),
+    );
+    expect(insightMounts).toBe(1);
   });
 });

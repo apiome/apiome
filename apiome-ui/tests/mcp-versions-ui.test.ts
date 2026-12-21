@@ -23,8 +23,11 @@ import {
   mcpVersionChangeCountParts,
   mcpVersionCompareFromPayload,
   mcpVersionDateTag,
+  mcpMergeVersionPages,
   mcpVersionListFromPayload,
+  mcpVersionPageFromPayload,
   mcpVersionSeqLabel,
+  mcpVersionsPageUrl,
   mcpVersionSummaryFromPayload,
   type McpVersionCompare,
   type McpVersionSummary,
@@ -395,5 +398,30 @@ describe('mcpDiffSelectionForVersion', () => {
 
   it('handles a single-version history', () => {
     expect(mcpDiffSelectionForVersion('c', [v3])).toEqual(['c']);
+  });
+});
+
+/** RCU-50 (#7854): the version list pages at 200 and the UI reads `has_more` / `next_cursor`. */
+describe('version-history paging', () => {
+  it('reads the next cursor only while has_more is true', () => {
+    const versions = [{ id: 'a', version_seq: 1 }, { id: 'b', version_seq: 2 }];
+    const more = mcpVersionPageFromPayload({ versions, has_more: true, next_cursor: 'tok' });
+    expect(more.versions.map((v) => v.id)).toEqual(['b', 'a']);
+    expect(more.next_cursor).toBe('tok');
+    expect(mcpVersionPageFromPayload({ versions, has_more: false, next_cursor: 'tok' }).next_cursor).toBeNull();
+    expect(mcpVersionPageFromPayload({ versions }).next_cursor).toBeNull();
+    expect(mcpVersionPageFromPayload({ versions, has_more: true, next_cursor: '' }).next_cursor).toBeNull();
+    expect(mcpVersionPageFromPayload(null)).toEqual({ versions: [], next_cursor: null });
+  });
+
+  it('merges an older page newest first without duplicates', () => {
+    const loaded = [makeVersion({ id: 'v3', version_seq: 3 }), makeVersion({ id: 'v2', version_seq: 2 })];
+    const older = [makeVersion({ id: 'v2', version_seq: 2 }), makeVersion({ id: 'v1', version_seq: 1 })];
+    expect(mcpMergeVersionPages(loaded, older).map((v) => v.id)).toEqual(['v3', 'v2', 'v1']);
+  });
+
+  it('builds the page URL, encoding the cursor', () => {
+    expect(mcpVersionsPageUrl('ep', null)).toBe('/api/mcp/endpoints/ep/versions');
+    expect(mcpVersionsPageUrl('ep', 'a=b')).toBe('/api/mcp/endpoints/ep/versions?cursor=a%3Db');
   });
 });

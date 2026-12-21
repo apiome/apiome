@@ -5,8 +5,11 @@
  *
  * Fourteen views onto one snapshot's capability surface, filed under the four groups the roadmap
  * arc gives them, with a snapshot selector and a report export above them. Every panel is pure
- * given its props and every read runs in this component's effects, so switching views is instant
- * and never re-fetches.
+ * given its props; each view's data is read the first time the view is opened (RCU-50, #7854) and
+ * cached per snapshot after that, so opening the tab reads only the version list and what the
+ * Overview shows, and switching back to a view never re-fetches. The presence matrix reads one
+ * server-computed grid instead of every snapshot's detail, and the current snapshot's items and
+ * lint report come from the detail page rather than a second fetch.
  *
  * ### What HIVE-7.8 changed
  *
@@ -100,9 +103,11 @@ import {
   type McpVersionDetail,
 } from "@/app/components/ade/dashboard/mcp/mcpBrowseUi";
 import {
+  mcpMergeVersionPages,
   mcpVersionDateTag,
-  mcpVersionListFromPayload,
+  mcpVersionPageFromPayload,
   mcpVersionSeqLabel,
+  mcpVersionsPageUrl,
   type McpVersionSummary,
 } from "@/app/components/ade/dashboard/mcp/mcpVersionsUi";
 import {
@@ -115,14 +120,8 @@ import {
   mcpInsightGraphFromPayload,
   type McpCapabilityGraph,
 } from "@/app/components/ade/dashboard/mcp/mcpCapabilityGraphUi";
-import {
-  mcpEvolutionSeriesFromPayload,
-  type McpEvolutionPoint,
-} from "@/app/components/ade/dashboard/mcp/mcpEvolutionUi";
-import {
-  mcpDigestFromPayload,
-  type McpEndpointDigest,
-} from "@/app/components/ade/dashboard/mcp/mcpDigestUi";
+import { mcpEvolutionSeriesFromPayload } from "@/app/components/ade/dashboard/mcp/mcpEvolutionUi";
+import { mcpDigestFromPayload } from "@/app/components/ade/dashboard/mcp/mcpDigestUi";
 import {
   mcpReliabilityHealthFromPayload,
   mcpToolReliabilityFromPayload,
@@ -133,14 +132,10 @@ import {
   mcpLintReportFromPayload,
   type McpLintReport,
 } from "@/app/components/ade/dashboard/mcp/mcpLintUi";
-import {
-  mcpTrustProfileFromPayload,
-  type McpTrustProfile,
-} from "@/app/components/ade/dashboard/mcp/mcpTrustUi";
-import {
-  mcpPeerPercentileFromPayload,
-  type McpPeerPercentileProfile,
-} from "@/app/components/ade/dashboard/mcp/mcpPeerPercentileUi";
+import { mcpTrustProfileFromPayload } from "@/app/components/ade/dashboard/mcp/mcpTrustUi";
+import { mcpPeerPercentileFromPayload } from "@/app/components/ade/dashboard/mcp/mcpPeerPercentileUi";
+import { mcpPresenceGridFromPayload } from "@/app/components/ade/dashboard/mcp/mcpPresenceMatrixUi";
+import { useLazyRead } from "@/app/components/ade/dashboard/mcp/useLazyRead";
 
 interface Props {
   endpointId: string;
@@ -158,6 +153,18 @@ interface Props {
    * the version summary does not carry historical ones).
    */
   currentInstructions?: string | null;
+  /**
+   * The current snapshot's full detail, already loaded by the detail page. While the current
+   * snapshot is selected, the safety and documentation views read its items from here instead of
+   * fetching the same version again (RCU-50, #7854). Optional: without it the tab fetches.
+   */
+  currentVersion?: McpVersionDetail | null;
+  /**
+   * The current snapshot's lint report, already loaded by the detail page. While the current
+   * snapshot is selected, the score breakdown reads it from here instead of fetching it again.
+   * Optional: without it the tab fetches.
+   */
+  currentLintReport?: McpLintReport | null;
   /**
    * Deep-link a snapshot's churn column to its diff: called with a `version_id` when a column in the
    * churn timeline is activated. The detail page handles it by switching to the Versions tab and
@@ -527,19 +534,73 @@ function SurfaceBaseline({
   );
 }
 
+// --- Body parsers for the tab's lazy reads ------------------------------------------------------
+// Module-level so each read's parser is a stable reference. A parser throws on a body it cannot
+// read, which the read surfaces as that panel's error.
+
+/** Parse the `insight/surface` body, or throw. */
+function parseSurface(body: unknown): McpInsightSurface {
+  const parsed = mcpInsightSurfaceFromPayload(body);
+  if (!parsed) throw new Error("Malformed insight response.");
+  return parsed;
+}
+
+/** Parse the `insight/graph` body to its graph, or throw. */
+function parseGraph(body: unknown): McpCapabilityGraph {
+  const parsed = mcpInsightGraphFromPayload(body);
+  if (!parsed) throw new Error("Malformed graph response.");
+  return parsed.graph;
+}
+
+/** Parse a version-detail body to its capability items, or throw. */
+function parseItems(body: unknown): McpCapabilityItem[] {
+  const detail = mcpVersionDetailFromPayload(body);
+  if (!detail) throw new Error("Malformed version response.");
+  return detail.items;
+}
+
+/** Parse a lint body, or throw. */
+function parseLintReport(body: unknown): McpLintReport {
+  const parsed = mcpLintReportFromPayload(body);
+  if (!parsed) throw new Error("Malformed lint report.");
+  return parsed;
+}
+
+/** Parse the redacted credential status to its `auth_type`, or `null` when none is stored. */
+function parseAuthType(body: unknown): string | null {
+  const credential = (body && typeof body === "object"
+    ? (body as { credential?: unknown }).credential
+    : null) as { auth_type?: unknown } | null;
+  return credential && typeof credential.auth_type === "string" ? credential.auth_type : null;
+}
+
+/** Parse the `insight/reliability` body into the health timeline and the per-tool breakdown. */
+function parseReliability(body: unknown): {
+  health: McpDiscoveryHealth | null;
+  tools: McpToolReliability | null;
+} {
+  return {
+    health: mcpReliabilityHealthFromPayload(body),
+    tools: mcpToolReliabilityFromPayload(body),
+  };
+}
+
 /**
  * The MCP endpoint "Insight" tab (V2-MCP-28.4 / MCAT-14.4).
  *
  * The home for the server-profile, evolution, and reliability visualizations Epics 15–17 fill. This
  * scaffold lays out the responsive panel grid + section headers, a snapshot version selector, and a
  * live baseline of the 14.2 capability-surface metrics — with loading, empty, and error states —
- * proving the plumbing before the rich charts land. Because it is rendered inside a Radix tab that
- * unmounts when inactive, its data fetch is naturally lazy: nothing loads until the tab is opened.
+ * proving the plumbing before the rich charts land. Because it is rendered inside a tab panel that
+ * mounts only when opened, nothing loads until the tab is opened; inside it, each view's reads run
+ * on that view's first activation (see {@link useLazyRead}).
  *
  * @param endpointId          The MCP endpoint whose insight to show.
  * @param currentVersionId    The endpoint's current snapshot id, used as the selector's default.
  * @param endpoint            The loaded endpoint record, for the profile-card header (optional).
  * @param currentInstructions The current version's server instructions, for the profile card.
+ * @param currentVersion      The current snapshot's detail, reused instead of re-fetched (optional).
+ * @param currentLintReport   The current snapshot's lint report, reused instead of re-fetched (optional).
  * @param onOpenVersionDiff   Deep-link a churn column to its diff in the Versions tab (optional).
  * @param onNavigateToItem    Deep-link a lint finding to its capability item (optional).
  */
@@ -548,77 +609,27 @@ export default function McpEndpointInsight({
   currentVersionId,
   endpoint = null,
   currentInstructions = null,
+  currentVersion = null,
+  currentLintReport = null,
   onOpenVersionDiff,
   onNavigateToItem,
 }: Props) {
   const [versions, setVersions] = useState<McpVersionSummary[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(true);
   const [versionsError, setVersionsError] = useState<string | null>(null);
-  /** The snapshot currently summarized; drives the surface fetch below. */
+  /** The cursor for the next, older page of snapshots; `null` once every snapshot is loaded. */
+  const [olderCursor, setOlderCursor] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  /** The snapshot currently summarized; drives the per-snapshot reads below. */
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   /** The active left-nav insight view. Defaults to the Overview; the version selector is independent. */
   const [activeView, setActiveView] = useState<string>("overview");
-  const [surface, setSurface] = useState<McpInsightSurface | null>(null);
-  const [surfaceLoading, setSurfaceLoading] = useState(false);
-  const [surfaceError, setSurfaceError] = useState<string | null>(null);
-  const [graph, setGraph] = useState<McpCapabilityGraph | null>(null);
-  const [graphLoading, setGraphLoading] = useState(false);
-  const [graphError, setGraphError] = useState<string | null>(null);
-  /** The selected snapshot's capability items, for the safety panel's per-tool annotation matrix. */
-  const [items, setItems] = useState<McpCapabilityItem[] | null>(null);
-  const [itemsLoading, setItemsLoading] = useState(false);
-  const [itemsError, setItemsError] = useState<string | null>(null);
-  /** The endpoint's configured `auth_type` (endpoint-level, loaded once), for the safety cross-reference. */
-  const [authType, setAuthType] = useState<string | null>(null);
-  /** The endpoint's per-version evolution series (endpoint-level, loaded once), for the churn timeline. */
-  const [evolution, setEvolution] = useState<McpEvolutionPoint[] | null>(null);
-  const [evolutionLoading, setEvolutionLoading] = useState(true);
-  const [evolutionError, setEvolutionError] = useState<string | null>(null);
   /**
-   * Every snapshot's full surface (endpoint-level, loaded once after the version list), for the
-   * presence matrix — it reconstructs each capability's lifespan from the per-version capability
-   * items, which only the version-detail read carries.
+   * Every view the reader has opened so far. A view's data is read the first time it is opened
+   * and kept afterwards (RCU-50, #7854) — opening the tab reads only what the Overview shows.
    */
-  const [matrixVersions, setMatrixVersions] = useState<McpVersionDetail[] | null>(null);
-  const [matrixLoading, setMatrixLoading] = useState(true);
-  const [matrixError, setMatrixError] = useState<string | null>(null);
-  /** The caller's per-user "changed since last view" digest (endpoint-level, loaded once). */
-  const [digest, setDigest] = useState<McpEndpointDigest | null>(null);
-  const [digestLoading, setDigestLoading] = useState(true);
-  const [digestError, setDigestError] = useState<string | null>(null);
-  /** The endpoint's discovery health & availability timeline (endpoint-level, loaded once). */
-  const [health, setHealth] = useState<McpDiscoveryHealth | null>(null);
-  const [healthLoading, setHealthLoading] = useState(true);
-  const [healthError, setHealthError] = useState<string | null>(null);
-  /**
-   * The endpoint's per-tool latency & error-rate breakdown (MCAT-17.2), parsed from the *same*
-   * reliability fetch as the discovery health above — it shares that fetch's loading / error state.
-   */
-  const [tools, setTools] = useState<McpToolReliability | null>(null);
-  /**
-   * The selected snapshot's lint report (MCAT-17.3), fetched per-snapshot from the same lint route the
-   * Lint & Score tab uses, so the score-breakdown panel decomposes the grade of whichever version the
-   * selector shows. Re-fetched on selector change like the surface / graph / items reads.
-   */
-  const [report, setReport] = useState<McpLintReport | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
-  /**
-   * The endpoint's composite trust profile (MCAT-17.4) — five normalized axes synthesized
-   * server-side from the quality / safety / documentation / stability / responsiveness signals.
-   * Endpoint-level (not per-snapshot), loaded once; the capstone panel of the reliability section.
-   */
-  const [trust, setTrust] = useState<McpTrustProfile | null>(null);
-  const [trustLoading, setTrustLoading] = useState(true);
-  const [trustError, setTrustError] = useState<string | null>(null);
-  /**
-   * The endpoint's peer percentile & category ranking (MCAT-18.3) — where it stands against the
-   * other live servers in its catalog category on grade / safety / documentation / latency.
-   * Endpoint-level (not per-snapshot), loaded once alongside the trust profile.
-   */
-  const [peerPercentile, setPeerPercentile] = useState<McpPeerPercentileProfile | null>(null);
-  const [peerLoading, setPeerLoading] = useState(true);
-  const [peerError, setPeerError] = useState<string | null>(null);
+  const [openedViews, setOpenedViews] = useState<ReadonlySet<string>>(() => new Set(["overview"]));
   /** Guards the one-time seen-marker advance so it fires once per load, after the digest is read. */
   const viewRecordedRef = useRef(false);
   const mountedRef = useRef(true);
@@ -630,15 +641,25 @@ export default function McpEndpointInsight({
     };
   }, []);
 
-  // Load the version list once (on first mount / tab open) to populate the selector, then default
-  // the selection to the endpoint's current snapshot — or the newest one when there is no current.
+  /** Switch views, remembering the view as opened so its data loads (once). */
+  const openView = useCallback((view: string) => {
+    setActiveView(view);
+    setOpenedViews((prev) => (prev.has(view) ? prev : new Set(prev).add(view)));
+  }, []);
+
+  /** Whether any of these views has been opened, i.e. whether their shared read may run. */
+  const opened = (...views: string[]) => views.some((view) => openedViews.has(view));
+
+  // Load the newest page of the version list once (on first mount / tab open) to populate the
+  // selector, then default the selection to the endpoint's current snapshot — or the newest one
+  // when there is no current. Older pages load on request ("Load older snapshots").
   useEffect(() => {
     let active = true;
     setVersionsLoading(true);
     setVersionsError(null);
     (async () => {
       try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/versions`, {
+        const res = await fetch(mcpVersionsPageUrl(endpointId, null), {
           credentials: "include",
           cache: "no-store",
         });
@@ -646,18 +667,20 @@ export default function McpEndpointInsight({
         if (!res.ok) {
           throw new Error(typeof data.error === "string" ? data.error : res.statusText);
         }
-        const list = mcpVersionListFromPayload(data);
+        const page = mcpVersionPageFromPayload(data);
         if (!active) return;
-        setVersions(list);
+        setVersions(page.versions);
+        setOlderCursor(page.next_cursor);
         const preferred =
-          (currentVersionId && list.find((v) => v.id === currentVersionId)?.id) ||
-          list[0]?.id ||
+          (currentVersionId && page.versions.find((v) => v.id === currentVersionId)?.id) ||
+          page.versions[0]?.id ||
           null;
         setSelectedVersionId(preferred);
       } catch (e) {
         if (!active) return;
         setVersionsError(e instanceof Error ? e.message : "Could not load snapshots.");
         setVersions([]);
+        setOlderCursor(null);
         setSelectedVersionId(null);
       } finally {
         if (active) setVersionsLoading(false);
@@ -668,424 +691,137 @@ export default function McpEndpointInsight({
     };
   }, [endpointId, currentVersionId]);
 
-  // Fetch the capability-surface insight for the selected snapshot; re-runs whenever the selector
-  // changes. The `version_id` query views any historical snapshot (current is implicit but we always
-  // pass it so switching back to current re-fetches deterministically).
-  const loadSurface = useCallback(
-    async (versionId: string) => {
-      setSurfaceLoading(true);
-      setSurfaceError(null);
-      try {
-        const res = await fetch(
-          `/api/mcp/endpoints/${endpointId}/insight/surface?version_id=${encodeURIComponent(versionId)}`,
-          { credentials: "include", cache: "no-store" },
-        );
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        const parsed = mcpInsightSurfaceFromPayload(data);
-        if (!mountedRef.current) return;
-        if (!parsed) throw new Error("Malformed insight response.");
-        setSurface(parsed);
-      } catch (e) {
-        if (!mountedRef.current) return;
-        setSurface(null);
-        setSurfaceError(e instanceof Error ? e.message : "Could not load insight.");
-      } finally {
-        if (mountedRef.current) setSurfaceLoading(false);
+  /** Append the next, older page of snapshots to the selector. A failure leaves the list as it is. */
+  const loadOlderVersions = useCallback(async () => {
+    if (!olderCursor) return;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const res = await fetch(mcpVersionsPageUrl(endpointId, olderCursor), {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof data.error === "string" ? data.error : res.statusText);
       }
-    },
-    [endpointId],
+      const page = mcpVersionPageFromPayload(data);
+      if (!mountedRef.current) return;
+      setVersions((loaded) => mcpMergeVersionPages(loaded, page.versions));
+      setOlderCursor(page.next_cursor);
+    } catch (e) {
+      if (mountedRef.current) {
+        setOlderError(e instanceof Error ? e.message : "Could not load older snapshots.");
+      }
+    } finally {
+      if (mountedRef.current) setLoadingOlder(false);
+    }
+  }, [endpointId, olderCursor]);
+
+  const base = `/api/mcp/endpoints/${endpointId}`;
+  const versionQuery = selectedVersionId ? encodeURIComponent(selectedVersionId) : null;
+  /** The parent already holds the current snapshot's detail and lint report: reuse them. */
+  const selectedIsCurrent = !!selectedVersionId && selectedVersionId === currentVersionId;
+  const parentItems = selectedIsCurrent && currentVersion ? currentVersion.items : null;
+  const parentReport = selectedIsCurrent ? currentLintReport : null;
+
+  // Per-snapshot reads (re-read when the selector changes, cached per snapshot).
+  const surfaceRead = useLazyRead(
+    versionQuery ? `${base}/insight/surface?version_id=${versionQuery}` : null,
+    opened("overview", "counts", "complexity"),
+    parseSurface,
+    "Could not load insight.",
+  );
+  const graphRead = useLazyRead(
+    versionQuery ? `${base}/insight/graph?version_id=${versionQuery}` : null,
+    opened("graph"),
+    parseGraph,
+    "Could not load graph.",
+  );
+  const itemsRead = useLazyRead(
+    versionQuery && !parentItems ? `${base}/versions/${versionQuery}` : null,
+    opened("safety", "docs"),
+    parseItems,
+    "Could not load capabilities.",
+  );
+  const reportRead = useLazyRead(
+    versionQuery && !parentReport ? `${base}/versions/${versionQuery}/lint` : null,
+    opened("score"),
+    parseLintReport,
+    "Could not load the score breakdown.",
   );
 
-  useEffect(() => {
-    if (!selectedVersionId) {
-      setSurface(null);
-      setSurfaceError(null);
-      return;
-    }
-    void loadSurface(selectedVersionId);
-  }, [selectedVersionId, loadSurface]);
-
-  // Fetch the capability relationship graph (MCAT-15.2) for the selected snapshot in parallel with the
-  // surface metrics; the edge inference is done server-side and this only renders the result.
-  const loadGraph = useCallback(
-    async (versionId: string) => {
-      setGraphLoading(true);
-      setGraphError(null);
-      try {
-        const res = await fetch(
-          `/api/mcp/endpoints/${endpointId}/insight/graph?version_id=${encodeURIComponent(versionId)}`,
-          { credentials: "include", cache: "no-store" },
-        );
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        const parsed = mcpInsightGraphFromPayload(data);
-        if (!mountedRef.current) return;
-        if (!parsed) throw new Error("Malformed graph response.");
-        setGraph(parsed.graph);
-      } catch (e) {
-        if (!mountedRef.current) return;
-        setGraph(null);
-        setGraphError(e instanceof Error ? e.message : "Could not load graph.");
-      } finally {
-        if (mountedRef.current) setGraphLoading(false);
-      }
-    },
-    [endpointId],
+  // Endpoint-level reads (read once, the first time a view that needs them is opened).
+  const credentialRead = useLazyRead(
+    `${base}/credentials`,
+    opened("safety"),
+    parseAuthType,
+    "Could not load credentials.",
+  );
+  const evolutionRead = useLazyRead(
+    `${base}/insight/evolution`,
+    opened("churn", "trend"),
+    mcpEvolutionSeriesFromPayload,
+    "Could not load evolution history.",
+  );
+  const presenceRead = useLazyRead(
+    `${base}/insight/presence`,
+    opened("presence"),
+    mcpPresenceGridFromPayload,
+    "Could not load presence matrix.",
+  );
+  const digestRead = useLazyRead(
+    `${base}/insight/digest`,
+    opened("overview"),
+    mcpDigestFromPayload,
+    "Could not load the digest.",
+  );
+  const reliabilityRead = useLazyRead(
+    `${base}/insight/reliability`,
+    opened("health", "latency"),
+    parseReliability,
+    "Could not load reliability.",
+  );
+  const trustRead = useLazyRead(
+    `${base}/insight/trust`,
+    opened("trust"),
+    mcpTrustProfileFromPayload,
+    "Could not load the trust profile.",
+  );
+  const peerRead = useLazyRead(
+    `${base}/insight/percentile`,
+    opened("peers"),
+    mcpPeerPercentileFromPayload,
+    "Could not load the peer ranking.",
   );
 
+  // After the digest is read, advance the caller's seen-marker to the version they are now seeing,
+  // once — so the digest shows the pre-advance "since your last visit" delta, and the next visit
+  // reads relative to this one. A never-discovered endpoint has no current version to mark.
+  const digestCurrentVersionId = digestRead.data?.current_version_id ?? null;
   useEffect(() => {
-    if (!selectedVersionId) {
-      setGraph(null);
-      setGraphError(null);
-      return;
-    }
-    void loadGraph(selectedVersionId);
-  }, [selectedVersionId, loadGraph]);
+    if (!digestCurrentVersionId || viewRecordedRef.current) return;
+    viewRecordedRef.current = true;
+    void fetch(`/api/mcp/endpoints/${endpointId}/views`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version_id: digestCurrentVersionId }),
+    }).catch(() => {});
+  }, [endpointId, digestCurrentVersionId]);
 
-  // Fetch the selected snapshot's full capability items (MCAT-15.4) — the safety panel needs the
-  // per-tool `annotations` the surface metrics roll up but do not itemize. Re-runs on selector change.
-  const loadItems = useCallback(
-    async (versionId: string) => {
-      setItemsLoading(true);
-      setItemsError(null);
-      try {
-        const res = await fetch(
-          `/api/mcp/endpoints/${endpointId}/versions/${encodeURIComponent(versionId)}`,
-          { credentials: "include", cache: "no-store" },
-        );
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        const detail = mcpVersionDetailFromPayload(data);
-        if (!mountedRef.current) return;
-        if (!detail) throw new Error("Malformed version response.");
-        setItems(detail.items);
-      } catch (e) {
-        if (!mountedRef.current) return;
-        setItems(null);
-        setItemsError(e instanceof Error ? e.message : "Could not load capabilities.");
-      } finally {
-        if (mountedRef.current) setItemsLoading(false);
-      }
-    },
-    [endpointId],
-  );
-
-  useEffect(() => {
-    if (!selectedVersionId) {
-      setItems(null);
-      setItemsError(null);
-      return;
-    }
-    void loadItems(selectedVersionId);
-  }, [selectedVersionId, loadItems]);
-
-  // Fetch the selected snapshot's lint report (MCAT-17.3) for the score-breakdown panel. This is the
-  // same read the Lint & Score tab uses; the panel reconstructs the grade's point breakdown from the
-  // report's findings. Re-runs on selector change so switching snapshots re-scores the breakdown.
-  const loadReport = useCallback(
-    async (versionId: string) => {
-      setReportLoading(true);
-      setReportError(null);
-      try {
-        const res = await fetch(
-          `/api/mcp/endpoints/${endpointId}/versions/${encodeURIComponent(versionId)}/lint`,
-          { credentials: "include", cache: "no-store" },
-        );
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        const parsed = mcpLintReportFromPayload(data);
-        if (!mountedRef.current) return;
-        if (!parsed) throw new Error("Malformed lint report.");
-        setReport(parsed);
-      } catch (e) {
-        if (!mountedRef.current) return;
-        setReport(null);
-        setReportError(e instanceof Error ? e.message : "Could not load the score breakdown.");
-      } finally {
-        if (mountedRef.current) setReportLoading(false);
-      }
-    },
-    [endpointId],
-  );
-
-  useEffect(() => {
-    if (!selectedVersionId) {
-      setReport(null);
-      setReportError(null);
-      return;
-    }
-    void loadReport(selectedVersionId);
-  }, [selectedVersionId, loadReport]);
-
-  // Fetch the endpoint's redacted credential status once (auth is endpoint-level, not per-snapshot)
-  // so the safety panel can flag destructive tools reachable with no auth. A failed/absent status
-  // leaves `authType` null, which the panel treats as "auth unknown" (never a false no-auth alarm).
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/credentials`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!active) return;
-        const credential = (data && typeof data === "object" ? data.credential : null) as
-          | { auth_type?: unknown }
-          | null;
-        const resolved =
-          credential && typeof credential.auth_type === "string" ? credential.auth_type : null;
-        setAuthType(res.ok ? resolved : null);
-      } catch {
-        if (active) setAuthType(null);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId]);
-
-  // Fetch the whole per-version evolution series once (it is endpoint-level, not per-snapshot) for the
-  // churn timeline. A never-discovered endpoint yields an empty series (a 200), which the panel renders
-  // as its "no history yet" state rather than an error.
-  useEffect(() => {
-    let active = true;
-    setEvolutionLoading(true);
-    setEvolutionError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/insight/evolution`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        if (!active) return;
-        setEvolution(mcpEvolutionSeriesFromPayload(data));
-      } catch (e) {
-        if (!active) return;
-        setEvolution(null);
-        setEvolutionError(e instanceof Error ? e.message : "Could not load evolution history.");
-      } finally {
-        if (active) setEvolutionLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId]);
-
-  // Load the caller's "changed since last view" digest once (endpoint-level), then advance their
-  // seen-marker to the current version *after* the digest is read — so the digest reflects the
-  // pre-advance "since your last visit" delta, and the next visit reads relative to this one. A
-  // never-discovered endpoint yields a digest with no current version, so no marker is advanced.
-  useEffect(() => {
-    let active = true;
-    setDigestLoading(true);
-    setDigestError(null);
-    viewRecordedRef.current = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/insight/digest`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        if (!active) return;
-        const parsed = mcpDigestFromPayload(data);
-        setDigest(parsed);
-        // Advance the marker to the version the user is now seeing, once, after reading the digest.
-        if (parsed?.current_version_id && !viewRecordedRef.current) {
-          viewRecordedRef.current = true;
-          void fetch(`/api/mcp/endpoints/${endpointId}/views`, {
-            method: "POST",
-            credentials: "include",
-            cache: "no-store",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ version_id: parsed.current_version_id }),
-          }).catch(() => {});
-        }
-      } catch (e) {
-        if (!active) return;
-        setDigest(null);
-        setDigestError(e instanceof Error ? e.message : "Could not load the digest.");
-      } finally {
-        if (active) setDigestLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId]);
-
-  // Fetch the endpoint's reliability aggregates once (endpoint-level, not per-snapshot) for the
-  // reliability section — it feeds both the discovery health timeline (MCAT-17.1) and the per-tool
-  // latency & error-rate panel (MCAT-17.2) from a single read. A never-discovered / never-tested
-  // endpoint yields an empty timeline and empty tool list (a 200), which each panel renders as its
-  // own "no data yet" state rather than an error.
-  useEffect(() => {
-    let active = true;
-    setHealthLoading(true);
-    setHealthError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/insight/reliability`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        if (!active) return;
-        setHealth(mcpReliabilityHealthFromPayload(data));
-        setTools(mcpToolReliabilityFromPayload(data));
-      } catch (e) {
-        if (!active) return;
-        setHealth(null);
-        setTools(null);
-        setHealthError(e instanceof Error ? e.message : "Could not load reliability.");
-      } finally {
-        if (active) setHealthLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId]);
-
-  // Fetch the endpoint's composite trust profile once (endpoint-level; the server synthesizes all
-  // five axes across the surface, evolution, and invocation history in a single read). A
-  // never-discovered / never-measured endpoint yields an all-gap profile (a 200), which the panel
-  // renders as its "not enough signal yet" empty state rather than an error.
-  useEffect(() => {
-    let active = true;
-    setTrustLoading(true);
-    setTrustError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/insight/trust`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        if (!active) return;
-        setTrust(mcpTrustProfileFromPayload(data));
-      } catch (e) {
-        if (!active) return;
-        setTrust(null);
-        setTrustError(e instanceof Error ? e.message : "Could not load the trust profile.");
-      } finally {
-        if (active) setTrustLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId]);
-
-  // Fetch the endpoint's peer percentile & category ranking once (endpoint-level; the server ranks it
-  // against its category cohort on grade / safety / documentation / latency in a single read). A
-  // single-member category or an undiscovered endpoint yields a coherent profile (a 200), which the
-  // panel renders as its "not enough peers yet" empty state rather than an error.
-  useEffect(() => {
-    let active = true;
-    setPeerLoading(true);
-    setPeerError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/insight/percentile`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : res.statusText);
-        }
-        if (!active) return;
-        setPeerPercentile(mcpPeerPercentileFromPayload(data));
-      } catch (e) {
-        if (!active) return;
-        setPeerPercentile(null);
-        setPeerError(e instanceof Error ? e.message : "Could not load the peer ranking.");
-      } finally {
-        if (active) setPeerLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId]);
-
-  // Fetch every snapshot's full surface once the version list is known — the presence matrix
-  // reconstructs each capability's lifespan from the per-version capability items, which the list
-  // summary omits. The reads run in parallel; a snapshot whose detail fails to load is dropped so the
-  // matrix still renders from the snapshots that did load rather than blanking on a single failure.
-  useEffect(() => {
-    if (versionsLoading) return;
-    if (versions.length === 0) {
-      setMatrixVersions([]);
-      setMatrixLoading(false);
-      setMatrixError(null);
-      return;
-    }
-    let active = true;
-    setMatrixLoading(true);
-    setMatrixError(null);
-    (async () => {
-      try {
-        const results = await Promise.all(
-          versions.map(async (v) => {
-            try {
-              const res = await fetch(
-                `/api/mcp/endpoints/${endpointId}/versions/${encodeURIComponent(v.id)}`,
-                { credentials: "include", cache: "no-store" },
-              );
-              if (!res.ok) return null;
-              const data = await res.json().catch(() => ({}));
-              return mcpVersionDetailFromPayload(data);
-            } catch {
-              return null;
-            }
-          }),
-        );
-        if (!active) return;
-        const details = results.filter((d): d is McpVersionDetail => d !== null);
-        if (details.length === 0) {
-          setMatrixVersions(null);
-          setMatrixError("Could not load any version snapshots for the presence matrix.");
-        } else {
-          setMatrixVersions(details);
-        }
-      } catch (e) {
-        if (!active) return;
-        setMatrixVersions(null);
-        setMatrixError(e instanceof Error ? e.message : "Could not load presence matrix.");
-      } finally {
-        if (active) setMatrixLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [endpointId, versions, versionsLoading]);
+  const surface = surfaceRead.data;
+  const surfaceLoading = surfaceRead.loading;
+  const surfaceError = surfaceRead.error;
+  const items = parentItems ?? itemsRead.data;
+  const itemsLoading = parentItems ? false : itemsRead.loading;
+  const itemsError = parentItems ? null : itemsRead.error;
+  const report = parentReport ?? reportRead.data;
+  const reportLoading = parentReport ? false : reportRead.loading;
+  const reportError = parentReport ? null : reportRead.error;
+  // A failed or absent credential status reads as "auth unknown" (never a false no-auth alarm).
+  const authType = credentialRead.data ?? null;
 
   const selectedVersion = useMemo(
     () => versions.find((v) => v.id === selectedVersionId) ?? null,
@@ -1129,8 +865,8 @@ export default function McpEndpointInsight({
 
   // Every insight view, in nav order. Each is a left-nav entry plus the panel it reveals; only the
   // active view's node is mounted (Radix unmounts inactive tabs), so the tab shows one panel at a time
-  // instead of the whole ~18k-px stack. The data still loads eagerly in the effects above — the panels
-  // are pure given their props — so switching views is instant and never re-fetches.
+  // instead of the whole ~18k-px stack. A view's data is read the first time the view is opened and
+  // cached after that (RCU-50, #7854), so returning to a view never re-fetches.
   const views: InsightView[] = [
     {
       key: "overview",
@@ -1142,7 +878,7 @@ export default function McpEndpointInsight({
           {/* At-a-glance server identity (MCAT-15.1). Its trust teaser switches to the trust view. */}
           <ServerProfileCard
             profile={profile}
-            onNavigateTrust={() => setActiveView("trust")}
+            onNavigateTrust={() => openView("trust")}
           />
           {/* "Changed since last view" digest (MCAT-16.5) — a per-user welcome-back summary. Loaded
               endpoint-level; reading it advances the user's seen-marker (once) so the next visit
@@ -1153,9 +889,9 @@ export default function McpEndpointInsight({
             description="What changed on this server's surface since you last looked — and how breaking it is."
           >
             <ChangedSinceDigestPanel
-              digest={digest}
-              loading={digestLoading}
-              error={digestError}
+              digest={digestRead.data}
+              loading={digestRead.loading}
+              error={digestRead.error}
               onReviewChanges={(versionId) => onOpenVersionDiff?.(versionId)}
             />
           </InsightPanel>
@@ -1198,7 +934,11 @@ export default function McpEndpointInsight({
           title="Capability relationship graph"
           description="How tools, resources, and prompts relate — edges inferred from concrete signals."
         >
-          <CapabilityGraphPanel graph={graph} loading={graphLoading} error={graphError} />
+          <CapabilityGraphPanel
+            graph={graphRead.data}
+            loading={graphRead.loading}
+            error={graphRead.error}
+          />
         </InsightPanel>
       ),
     },
@@ -1273,9 +1013,9 @@ export default function McpEndpointInsight({
           description="How much the surface changed per snapshot — added, removed, and modified capabilities over time, each column linking to that release's diff."
         >
           <CapabilityChurnPanel
-            series={evolution}
-            loading={evolutionLoading}
-            error={evolutionError}
+            series={evolutionRead.data}
+            loading={evolutionRead.loading}
+            error={evolutionRead.error}
             onSelectVersion={(versionId) => onOpenVersionDiff?.(versionId)}
           />
         </InsightPanel>
@@ -1294,9 +1034,9 @@ export default function McpEndpointInsight({
           description="When each capability existed across snapshots — a presence matrix revealing volatile vs long-lived tools, resources, and prompts."
         >
           <CapabilityPresenceMatrixPanel
-            versions={matrixVersions}
-            loading={matrixLoading}
-            error={matrixError}
+            presence={presenceRead.data}
+            loading={presenceRead.loading}
+            error={presenceRead.error}
             onSelectVersion={(versionId) => onOpenVersionDiff?.(versionId)}
           />
         </InsightPanel>
@@ -1315,9 +1055,9 @@ export default function McpEndpointInsight({
           description="Whether the server is improving — its quality score and capability count over snapshots, with breaking-change releases marked. Unscored snapshots are gapped, not zeroed."
         >
           <GradeSurfaceTrendPanel
-            series={evolution}
-            loading={evolutionLoading}
-            error={evolutionError}
+            series={evolutionRead.data}
+            loading={evolutionRead.loading}
+            error={evolutionRead.error}
             onSelectVersion={(versionId) => onOpenVersionDiff?.(versionId)}
           />
         </InsightPanel>
@@ -1335,7 +1075,11 @@ export default function McpEndpointInsight({
           title="Discovery health & availability"
           description="Whether the server has been reachable over time — each recent discovery attempt's outcome, an availability percentage, and whether it is currently quarantined after repeated failures."
         >
-          <DiscoveryHealthPanel health={health} loading={healthLoading} error={healthError} />
+          <DiscoveryHealthPanel
+            health={reliabilityRead.data?.health ?? null}
+            loading={reliabilityRead.loading}
+            error={reliabilityRead.error}
+          />
         </InsightPanel>
       ),
     },
@@ -1351,7 +1095,11 @@ export default function McpEndpointInsight({
           title="Tool latency & error rate"
           description="How fast and how reliable each tool is when called — p50/p95/p99 latency and error ratio per tool, a latency distribution, and the slowest and flakiest tools."
         >
-          <ToolLatencyPanel reliability={tools} loading={healthLoading} error={healthError} />
+          <ToolLatencyPanel
+            reliability={reliabilityRead.data?.tools ?? null}
+            loading={reliabilityRead.loading}
+            error={reliabilityRead.error}
+          />
         </InsightPanel>
       ),
     },
@@ -1388,7 +1136,11 @@ export default function McpEndpointInsight({
           title="Composite trust profile"
           description="A synthesized trust glance across five normalized axes — quality, safety, documentation, stability, and responsiveness — each with its methodology on hover. A heuristic composite, not an official rating; unmeasured axes show as gaps, never zeros."
         >
-          <TrustProfilePanel profile={trust} loading={trustLoading} error={trustError} />
+          <TrustProfilePanel
+            profile={trustRead.data}
+            loading={trustRead.loading}
+            error={trustRead.error}
+          />
         </InsightPanel>
       ),
     },
@@ -1405,9 +1157,9 @@ export default function McpEndpointInsight({
           description="Where this server stands against its category peers — a “top 10% for documentation”-style baseline across grade, safety, documentation, and latency, not an absolute grade. Unmeasured axes are shown as gaps."
         >
           <PeerPercentilePanel
-            profile={peerPercentile}
-            loading={peerLoading}
-            error={peerError}
+            profile={peerRead.data}
+            loading={peerRead.loading}
+            error={peerRead.error}
           />
         </InsightPanel>
       ),
@@ -1417,7 +1169,7 @@ export default function McpEndpointInsight({
   return (
     <TabsPrimitive.Root
       value={activeView}
-      onValueChange={setActiveView}
+      onValueChange={openView}
       orientation="vertical"
       className="mcp-insight"
       data-testid="mcp-insight"
@@ -1444,6 +1196,24 @@ export default function McpEndpointInsight({
             disabled={surfaceLoading}
             onChange={setSelectedVersionId}
           />
+          {olderCursor ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loadingOlder}
+              title={loadingOlder ? "Loading older snapshots…" : undefined}
+              onClick={() => void loadOlderVersions()}
+              data-testid="mcp-insight-load-older"
+            >
+              {loadingOlder ? <Loader2 className="animate-spin" aria-hidden /> : <History aria-hidden />}
+              Load older snapshots
+            </Button>
+          ) : null}
+          {olderError ? (
+            <p className="text-xs text-danger-fg" role="alert">
+              {olderError}
+            </p>
+          ) : null}
           <ReportExportMenu
             endpointId={endpointId}
             versionId={selectedVersionId}

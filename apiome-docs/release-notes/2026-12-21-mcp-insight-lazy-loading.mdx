@@ -1,0 +1,31 @@
+---
+slug: mcp-insight-lazy-loading
+title: "MCP Insight opens with a handful of requests, not hundreds"
+description: "Each Insight view loads its data when you first open it, the presence matrix comes from one server read, and long version histories load older snapshots on request."
+authors: [apiome]
+---
+
+**Fixed.** Opening an MCP endpoint's **Insight** tab used to fire about twelve requests at once, then
+one more for every snapshot of the endpoint (up to 200), so that the **Lifespan & presence** view could
+build its matrix, even if nobody opened that view. The version list also stopped at 200 snapshots
+without saying so. (#7854)
+
+{/* truncate */}
+
+- **Views load when you open them.** Opening the tab reads the snapshot list and what the
+  **Overview** shows. Every other view reads its data the first time you select it, and keeps it, so
+  going back to a view reads nothing.
+- **One read for the presence matrix.** **Lifespan & presence** reads a grid that apiome-rest
+  computes, instead of downloading every snapshot in full. It charts the 200 most recent snapshots
+  and says so when there are older ones. Its added and modified cells now use the same comparison as
+  the version diff.
+- **No second fetch of the current snapshot.** While the current snapshot is selected, **Safety
+  posture**, **Documentation** and **Score breakdown** use the version and lint report the endpoint
+  page already loaded.
+- **Load older snapshots.** The **Versions** timeline and the Insight **Snapshot** selector show
+  **Load older versions** and **Load older snapshots** while older history exists.
+- **Faster, steadier endpoint page.** The page loads the current version and its lint report at the
+  same time. After **Re-discover**, it refreshes in place instead of showing a loading skeleton.
+- apiome-rest 1.983.0 (OpenAPI 1.795.0): new `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/presence`.
+
+See [MCP catalog](/reference/rest/mcp-catalog).

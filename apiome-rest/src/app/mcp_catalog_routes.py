@@ -142,6 +142,7 @@ from .mcp_list_paging import (
 from .mcp_oauth_flow import OAuthFlowError
 from .mcp_oauth_service import complete_authorization, start_authorization
 from .mcp_owasp import catalog as owasp_catalog
+from .mcp_presence_matrix import build_presence_matrix
 from .mcp_protocol_transcript import ProtocolTranscript
 from .mcp_provenance import build_endpoint_provenance
 from .mcp_publish_guards import (
@@ -218,6 +219,7 @@ from .models import (
     McpHealthCheckOut,
     McpInsightCatalogResponse,
     McpInsightEvolutionResponse,
+    McpInsightPresenceResponse,
     McpInsightGraphResponse,
     McpInsightPercentileResponse,
     McpInsightReliabilityResponse,
@@ -3647,6 +3649,48 @@ def get_mcp_endpoint_insight_evolution(
             )
             for r in rows
         ],
+    )
+
+
+@mcp_endpoints_router.get(
+    "/{tenant_slug}/endpoints/{endpoint_id}/insight/presence",
+    response_model=McpInsightPresenceResponse,
+)
+def get_mcp_endpoint_insight_presence(
+    tenant_slug: str,
+    endpoint_id: uuid.UUID,
+    limit: int = limit_query(MAX_PAGE_LIMIT, maximum=MAX_REVISION_PAGE_LIMIT),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> McpInsightPresenceResponse:
+    """Return the endpoint's capability presence matrix (RCU-50, #7854).
+
+    Rows are every capability (``item_type`` + ``name``) seen across the endpoint's ``limit``
+    most recent snapshots (200 by default, 1,000 at most); columns are those snapshots,
+    oldest first. Each cell is ``added`` / ``present`` / ``modified`` / ``absent`` relative to
+    the previous column, judged by the same fingerprint projection the diff engine uses.
+    ``truncated`` is true when older snapshots fall outside the window.
+
+    Replaces the client fetching the full detail of every snapshot: one version read and one
+    batched item read, and the response carries names and states only. An endpoint that was
+    never discovered returns empty ``columns`` and ``rows``. ``404`` when the endpoint is not
+    the caller's tenant's.
+    """
+    _ = tenant_slug
+    endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
+    version_rows = db.list_mcp_endpoint_versions(str(endpoint_id), limit=limit + 1)
+    truncated = len(version_rows) > limit
+    version_rows = version_rows[:limit]
+    items_by_version = db.get_mcp_capability_items_for_versions(
+        [str(row["id"]) for row in version_rows]
+    )
+    matrix = build_presence_matrix(
+        version_rows, items_by_version, endpoint.get("current_version_id")
+    )
+    return McpInsightPresenceResponse(
+        endpoint_id=str(endpoint_id),
+        columns=matrix["columns"],
+        rows=matrix["rows"],
+        truncated=truncated,
     )
 
 

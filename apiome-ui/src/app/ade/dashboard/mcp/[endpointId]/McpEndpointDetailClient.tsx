@@ -405,45 +405,78 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
     [endpointId],
   );
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const epRes = await fetch(`/api/mcp/endpoints/${endpointId}`, { credentials: 'include' });
-      const epData = await epRes.json().catch(() => ({}));
-      if (!epRes.ok) {
-        throw new Error(typeof epData.error === 'string' ? epData.error : epRes.statusText);
-      }
-      const ep = mcpEndpointDetailFromPayload(epData);
-      if (!mountedRef.current) return;
-      setEndpoint(ep);
-
-      if (ep?.current_version_id) {
-        const vRes = await fetch(
-          `/api/mcp/endpoints/${endpointId}/versions/${ep.current_version_id}`,
-          { credentials: 'include' },
-        );
-        const vData = await vRes.json().catch(() => ({}));
+  /** Fetch a version's full detail into `version`; a failed read leaves it `null`. */
+  const loadVersion = React.useCallback(
+    async (versionId: string) => {
+      try {
+        const res = await fetch(`/api/mcp/endpoints/${endpointId}/versions/${versionId}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        const data = await res.json().catch(() => ({}));
         if (!mountedRef.current) return;
-        setVersion(vRes.ok ? mcpVersionDetailFromPayload(vData) : null);
-        await loadLint(ep.current_version_id);
-      } else {
+        setVersion(res.ok ? mcpVersionDetailFromPayload(data) : null);
+      } catch {
+        if (mountedRef.current) setVersion(null);
+      }
+    },
+    [endpointId],
+  );
+
+  /**
+   * Load the endpoint, then its current version and that version's lint report **in parallel**
+   * (RCU-50, #7854: they were awaited one after the other).
+   *
+   * @param options.silent Reload in place: keep the page (and whichever tab is open) mounted
+   *   instead of swapping it for the skeleton, and report a failure as a toast rather than
+   *   replacing the page with an error. Used after a re-discovery; the first load is not silent.
+   */
+  const load = React.useCallback(
+    async ({ silent = false }: { silent?: boolean } = {}) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const epRes = await fetch(`/api/mcp/endpoints/${endpointId}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        const epData = await epRes.json().catch(() => ({}));
+        if (!epRes.ok) {
+          throw new Error(typeof epData.error === 'string' ? epData.error : epRes.statusText);
+        }
+        const ep = mcpEndpointDetailFromPayload(epData);
+        if (!mountedRef.current) return;
+        setEndpoint(ep);
+
+        const versionId = ep?.current_version_id;
+        if (versionId) {
+          await Promise.all([loadVersion(versionId), loadLint(versionId)]);
+        } else {
+          setVersion(null);
+          setLintReport(null);
+          setLintError(null);
+        }
+      } catch (e) {
+        console.error(e);
+        if (!mountedRef.current) return;
+        const message = e instanceof Error ? e.message : 'Could not load endpoint.';
+        if (silent) {
+          toast.error(message);
+          return;
+        }
+        setError(message);
+        setEndpoint(null);
         setVersion(null);
         setLintReport(null);
         setLintError(null);
+      } finally {
+        if (mountedRef.current && !silent) setLoading(false);
       }
-    } catch (e) {
-      console.error(e);
-      if (!mountedRef.current) return;
-      setError(e instanceof Error ? e.message : 'Could not load endpoint.');
-      setEndpoint(null);
-      setVersion(null);
-      setLintReport(null);
-      setLintError(null);
-    } finally {
-      if (mountedRef.current) setLoading(false);
-    }
-  }, [endpointId, loadLint]);
+    },
+    [endpointId, loadLint, loadVersion],
+  );
 
   React.useEffect(() => {
     void load();
@@ -520,7 +553,7 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
 
       if (isJobSuccess(job)) {
         if (mountedRef.current) toast.success('Discovery complete.');
-        await load();
+        await load({ silent: true });
       } else if (job && !isTerminalJobState(job.state)) {
         throw new Error('Discovery is still running — check back shortly.');
       } else {
@@ -886,11 +919,16 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
             </McpEndpointTabPanel>
 
             <McpEndpointTabPanel value="insight" active={activeTab}>
+              {/* Keyed on the current snapshot: a silent reload after re-discovery keeps the page
+                  mounted, so a new snapshot remounts the tab and drops its cached reads. */}
               <McpEndpointInsight
+                key={endpoint.current_version_id ?? 'undiscovered'}
                 endpointId={endpointId}
                 currentVersionId={endpoint.current_version_id ?? null}
                 endpoint={endpoint}
                 currentInstructions={version?.instructions ?? null}
+                currentVersion={version}
+                currentLintReport={lintReport}
                 onOpenVersionDiff={openVersionDiff}
                 onNavigateToItem={navigateToItem}
               />
@@ -898,6 +936,7 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
 
             <McpEndpointTabPanel value="versions" active={activeTab}>
               <McpVersionHistory
+                key={endpoint.current_version_id ?? 'undiscovered'}
                 endpointId={endpointId}
                 requestedDiffVersionId={pendingDiffVersionId}
                 onDiffRequestConsumed={clearPendingDiff}

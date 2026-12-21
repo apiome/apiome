@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.794.9
+  version: 1.795.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -115961,6 +115961,108 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for get mcp endpoint insight evolutionresponse422.
+  /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/presence:
+    get:
+      tags:
+      - mcp-catalog
+      summary: Get Mcp Endpoint Insight Presence
+      description: 'Return the endpoint''s capability presence matrix (RCU-50, #7854).
+
+
+        Rows are every capability (``item_type`` + ``name``) seen across the endpoint''s
+        ``limit``
+
+        most recent snapshots (200 by default, 1,000 at most); columns are those snapshots,
+
+        oldest first. Each cell is ``added`` / ``present`` / ``modified`` / ``absent``
+        relative to
+
+        the previous column, judged by the same fingerprint projection the diff engine
+        uses.
+
+        ``truncated`` is true when older snapshots fall outside the window.
+
+
+        Replaces the client fetching the full detail of every snapshot: one version
+        read and one
+
+        batched item read, and the response carries names and states only. An endpoint
+        that was
+
+        never discovered returns empty ``columns`` and ``rows``. ``404`` when the endpoint
+        is not
+
+        the caller''s tenant''s.'
+      operationId: get_mcp_endpoint_insight_presence_v1_mcp__tenant_slug__endpoints__endpoint_id__insight_presence_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: endpoint_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Endpoint Id
+          description: Endpoint Id schema.
+        description: MCP endpoint identifier.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          description: Page size. At most 1000.
+          default: 200
+          title: Limit
+        description: Page size. At most 1000.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get MCP Endpoint Insight Presenceauthorization schema.
+          - type: 'null'
+            description: Get MCP Endpoint Insight Presenceauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get MCP Endpoint Insight Presence Xapikey schema.
+          - type: 'null'
+            description: Get MCP Endpoint Insight Presence Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for get mcp endpoint insight presence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpInsightPresenceResponse'
+                description: Response payload for get mcp endpoint insight presenceresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for get mcp endpoint insight presenceresponse422.
   /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/digest:
     get:
       tags:
@@ -178100,6 +178202,128 @@ components:
       title: McpInsightEvolutionResponse
       description: Response envelope for an endpoint's evolution series (oldest snapshot
         first).
+    McpInsightPresenceResponse:
+      properties:
+        success:
+          type: boolean
+          title: Success
+          default: true
+          description: Success.
+          example: false
+        endpoint_id:
+          type: string
+          title: Endpoint Id
+          description: Endpoint ID.
+          example: endpoint_01h2xcejqtf3fz5y5j0v8k9m2p
+        columns:
+          items:
+            $ref: '#/components/schemas/McpPresenceColumn'
+          type: array
+          title: Columns
+          description: Columns.
+          maxItems: 1000
+        rows:
+          items:
+            $ref: '#/components/schemas/McpPresenceRow'
+          type: array
+          title: Rows
+          description: Rows.
+          maxItems: 100
+        truncated:
+          type: boolean
+          title: Truncated
+          default: false
+          description: Truncated.
+          example: false
+      type: object
+      required:
+      - endpoint_id
+      title: McpInsightPresenceResponse
+      description: 'Response envelope for an endpoint''s capability presence matrix (RCU-50,
+        #7854).
+
+
+        Columns run oldest→newest over the endpoint''s ``limit`` most recent snapshots;
+
+        ``truncated`` is true when older snapshots exist beyond that window.'
+    McpPresenceColumn:
+      properties:
+        version_id:
+          type: string
+          title: Version Id
+          description: Project version identifier or semantic version label, depending
+            on context.
+          example: 1.0.0
+        version_seq:
+          type: integer
+          title: Version Seq
+          description: Version Seq.
+          example: 1
+        version_tag:
+          anyOf:
+          - type: string
+            description: MCP Presence Column schema.
+          - type: 'null'
+            description: MCP Presence Column schema.
+          title: Version Tag
+          description: Version Tag.
+        discovered_at:
+          anyOf:
+          - type: string
+            description: MCP Presence Column schema.
+          - type: 'null'
+            description: MCP Presence Column schema.
+          title: Discovered At
+          description: Discovered At timestamp (ISO 8601).
+        is_current:
+          type: boolean
+          title: Is Current
+          default: false
+          description: Whether current.
+          example: true
+      type: object
+      required:
+      - version_id
+      - version_seq
+      title: McpPresenceColumn
+      description: 'One column of the capability presence matrix: a discovery snapshot
+        (RCU-50, #7854).'
+    McpPresenceRow:
+      properties:
+        item_type:
+          type: string
+          title: Item Type
+          description: Item Type.
+          example: example
+        name:
+          type: string
+          title: Name
+          description: Human-readable name.
+          example: Pet
+        cells:
+          items:
+            type: string
+            enum:
+            - added
+            - present
+            - modified
+            - absent
+          type: array
+          title: Cells
+          description: Cells.
+          maxItems: 1000
+      type: object
+      required:
+      - item_type
+      - name
+      title: McpPresenceRow
+      description: 'One row of the capability presence matrix: a capability tracked across
+        snapshots.
+
+
+        ``cells`` is parallel to the response''s ``columns``; each is ``added``, ``present``,
+
+        ``modified`` or ``absent`` relative to the previous column.'
     McpInsightGraphResponse:
       properties:
         success:

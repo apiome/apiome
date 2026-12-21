@@ -18,7 +18,9 @@ import {
   mcpMatrixColumnLabel,
   mcpMatrixKindLabel,
   mcpMatrixLifespanLabel,
+  mcpPresenceGridFromPayload,
   mcpPresenceMatrix,
+  mcpPresenceMatrixFromGrid,
   type McpMatrixRow,
 } from '../src/app/components/ade/dashboard/mcp/mcpPresenceMatrixUi';
 
@@ -286,5 +288,90 @@ describe('presence-matrix labels', () => {
     ]);
     const row = rowByName(matrix.rows, 'alpha');
     expect(mcpMatrixCellLabel(row, matrix.columns[0], row.cells[0])).toBe('alpha in v2: added');
+  });
+});
+
+/**
+ * RCU-50 (#7854): the Insight tab reads the grid from the server instead of downloading every
+ * snapshot's detail. The derived matrix must classify the same grid exactly as the snapshot path.
+ */
+describe('mcpPresenceMatrixFromGrid / mcpPresenceGridFromPayload (server grid)', () => {
+  const snapshots = [
+    version({
+      id: 'v1',
+      version_seq: 1,
+      items: [item({ name: 'stableTool' }), item({ name: 'goneTool' }), item({ name: 'flakyTool' })],
+    }),
+    version({ id: 'v2', version_seq: 2, items: [item({ name: 'stableTool', description: 'changed' })] }),
+    version({
+      id: 'v3',
+      version_seq: 3,
+      is_current: true,
+      items: [
+        item({ name: 'stableTool', description: 'changed' }),
+        item({ name: 'flakyTool' }),
+        item({ name: 'newTool' }),
+      ],
+    }),
+  ];
+  const fromSnapshots = mcpPresenceMatrix(snapshots);
+  /** The same grid as the server would send it, columns deliberately out of order. */
+  const payload = {
+    success: true,
+    endpoint_id: 'ep',
+    columns: [
+      { version_id: 'v3', version_seq: 3, version_tag: null, discovered_at: null, is_current: true },
+      { version_id: 'v1', version_seq: 1, version_tag: null, discovered_at: null, is_current: false },
+      { version_id: 'v2', version_seq: 2, version_tag: null, discovered_at: null, is_current: false },
+    ],
+    rows: [
+      { item_type: 'tool', name: 'stableTool', cells: ['present', 'added', 'modified'] },
+      { item_type: 'tool', name: 'goneTool', cells: ['absent', 'added', 'absent'] },
+      { item_type: 'tool', name: 'flakyTool', cells: ['added', 'added', 'absent'] },
+      { item_type: 'tool', name: 'newTool', cells: ['added', 'absent', 'absent'] },
+    ],
+    truncated: true,
+  };
+
+  it('derives the same matrix the snapshot path does', () => {
+    const fromGrid = mcpPresenceMatrixFromGrid(mcpPresenceGridFromPayload(payload));
+    expect(fromGrid.columns.map((c) => c.version_id)).toEqual(['v1', 'v2', 'v3']);
+    expect(fromGrid.rows).toEqual(fromSnapshots.rows);
+    expect(fromGrid.currentIndex).toBe(fromSnapshots.currentIndex);
+    expect(fromGrid.newCount).toBe(fromSnapshots.newCount);
+    expect(fromGrid.volatileCount).toBe(fromSnapshots.volatileCount);
+    expect(fromGrid.removedCount).toBe(fromSnapshots.removedCount);
+  });
+
+  it('keeps the truncation flag', () => {
+    expect(mcpPresenceGridFromPayload(payload).truncated).toBe(true);
+    expect(mcpPresenceGridFromPayload({ ...payload, truncated: undefined }).truncated).toBe(false);
+  });
+
+  it('aligns malformed rows to the columns and drops unnamed or never-present ones', () => {
+    const grid = mcpPresenceGridFromPayload({
+      columns: [
+        { version_id: 'a', version_seq: 1 },
+        { version_id: 'b', version_seq: 2, is_current: true },
+      ],
+      rows: [
+        { item_type: 'tool', name: 'short', cells: ['added'] },
+        { item_type: 'tool', name: 'odd', cells: ['added', 'bogus', 'present'] },
+        { item_type: 'tool', name: '', cells: ['added', 'present'] },
+        { item_type: 'tool', name: 'ghost', cells: ['absent', 'absent'] },
+      ],
+    });
+    expect(grid.rows.map((r) => [r.name, r.cells])).toEqual([
+      ['short', ['added', 'absent']],
+      ['odd', ['added', 'absent']],
+      ['ghost', ['absent', 'absent']],
+    ]);
+    const matrix = mcpPresenceMatrixFromGrid(grid);
+    expect(matrix.rows.map((r) => r.name)).toEqual(['odd', 'short']);
+  });
+
+  it('reads an unrecognized body as an empty grid', () => {
+    expect(mcpPresenceGridFromPayload(null)).toEqual({ columns: [], rows: [], truncated: false });
+    expect(mcpPresenceMatrixFromGrid(mcpPresenceGridFromPayload('nope')).rows).toEqual([]);
   });
 });

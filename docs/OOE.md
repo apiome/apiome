@@ -100,7 +100,7 @@ Done when no single request can freeze a service, hang a tab or take a mock offl
 | 34 | ⬜ [#7747](https://github.com/apiome/apiome/issues/7747) | M | R17.7 · mock | Y | Sandbox and preview verify and compile the whole bundle on every request (RMK-23). |
 | 35 | ⬜ [#7755](https://github.com/apiome/apiome/issues/7755) | M | R17.8 · mock | Y | The gRPC mock is unreachable on a cold cache and goes dark again every spec-cache TTL (RMK-31). |
 | 36 | ⬜ [#7756](https://github.com/apiome/apiome/issues/7756) | M | R17.9 · mock | Y | GraphQL mock: small anonymous queries block the event loop — aliased introspection bypasses the complexity cap, fragment fan-out is exponential, deep… (RMK-32). |
-| 37 | ⬜ [#7854](https://github.com/apiome/apiome/issues/7854) | M | R17.10 · ui | Y | MCP Insight fires 12 + N requests on open (N = snapshots, up to 200), all eagerly (RCU-50). |
+| 37 | ✅ [#7854](https://github.com/apiome/apiome/issues/7854) | M | R17.10 · ui | Y | MCP Insight fires 12 + N requests on open (N = snapshots, up to 200), all eagerly (RCU-50). |
 | 38 | ⬜ [#7610](https://github.com/apiome/apiome/issues/7610) | S | R17.11 · browse | Y | SpecViewer serialises the whole spec on every render, and statically imports `yaml` (RCB-31). |
 | 39 | ⬜ [#7593](https://github.com/apiome/apiome/issues/7593) | M | R17.12 · browse | Y | Hydration mismatches: locale-dependent dates and numbers, `Date.now()` relative times, `localStorage` read in a state initialiser (RCB-14). |
 | 40 | ⬜ [#7592](https://github.com/apiome/apiome/issues/7592) | S | R17.13 · browse | Y | Search palette, Try It relay, sample generation, the navbar logo and badge links ignore `NEXT_PUBLIC_BASE_PATH` (RCB-13). |

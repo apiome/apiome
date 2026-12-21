@@ -129,6 +129,11 @@ function headlineMatcher(total: number) {
 }
 
 /** Switch the left-nav insight view. Radix hides inactive panels, so assertions must open the target view first. */
+/** Every URL the mocked `fetch` was called with, in call order. */
+function fetchedUrls(): string[] {
+  return (global.fetch as jest.Mock).mock.calls.map((call) => String(call[0]));
+}
+
 async function openInsightView(label: string) {
   await userEvent.click(screen.getByRole('tab', { name: label }));
 }
@@ -246,6 +251,7 @@ function routeFetch(handlers: {
   lint?: (versionId: string) => Response;
   trust?: () => Response;
   percentile?: () => Response;
+  presence?: () => Response;
 }) {
   (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
     if (url.includes('/insight/percentile')) {
@@ -377,6 +383,12 @@ function routeFetch(handlers: {
               window_days: 30,
             },
           });
+    }
+    if (url.includes('/insight/presence')) {
+      // The server-computed presence grid (RCU-50, #7854); default to an empty grid.
+      return handlers.presence
+        ? handlers.presence()
+        : jsonResponse({ success: true, endpoint_id: ENDPOINT_ID, columns: [], rows: [], truncated: false });
     }
     if (url.includes('/insight/evolution')) {
       // The churn timeline (MCAT-16.1) loads the whole per-version series; default to empty so tests
@@ -881,41 +893,26 @@ describe('McpEndpointInsight — scaffold', () => {
     expect(onOpenVersionDiff).toHaveBeenCalledWith(V2);
   });
 
-  it('reconstructs the capability presence matrix from every snapshot and deep-links a column', async () => {
+  it('reads the presence matrix from the server grid, never every snapshot, and deep-links a column', async () => {
     const onOpenVersionDiff = jest.fn();
-    // Per-version detail: v2 has only `search`; v3 (current) adds `summarize`.
-    const matrixDetail = (vid: string) => {
-      const seq = vid === V3 ? 3 : 2;
-      const items =
-        vid === V3
-          ? [
-              { item_type: 'tool', name: 'search', ordinal: 0 },
-              { item_type: 'tool', name: 'summarize', ordinal: 1 },
-            ]
-          : [{ item_type: 'tool', name: 'search', ordinal: 0 }];
-      return jsonResponse({
-        success: true,
-        version: {
-          id: vid,
-          version_seq: seq,
-          version_tag: null,
-          server_name: 'acme-search',
-          server_version: '1.4.0',
-          server_title: 'Acme Search',
-          protocol_version: '2025-06-18',
-          instructions: null,
-          score: 90,
-          grade: 'A',
-          is_current: vid === V3,
-          discovered_at: '2026-07-06T10:00:00Z',
-          items,
-        },
-      });
-    };
+    // v2 has only `search`; v3 (current) adds `summarize`.
     routeFetch({
       versions: () => jsonResponse(versionsPayload()),
       surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
-      detail: matrixDetail,
+      presence: () =>
+        jsonResponse({
+          success: true,
+          endpoint_id: ENDPOINT_ID,
+          columns: [
+            { version_id: V2, version_seq: 2, version_tag: null, discovered_at: null, is_current: false },
+            { version_id: V3, version_seq: 3, version_tag: null, discovered_at: null, is_current: true },
+          ],
+          rows: [
+            { item_type: 'tool', name: 'search', cells: ['added', 'present'] },
+            { item_type: 'tool', name: 'summarize', cells: ['absent', 'added'] },
+          ],
+          truncated: false,
+        }),
     });
 
     render(
@@ -929,13 +926,10 @@ describe('McpEndpointInsight — scaffold', () => {
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: 'Lifespan & presence' })).toBeInTheDocument(),
     );
+    // Nothing reads the matrix until its view is opened.
+    expect(fetchedUrls().some((url) => url.includes('/insight/presence'))).toBe(false);
     await openInsightView('Lifespan & presence');
 
-    // The lifespan panel renders a row per capability once every snapshot's items resolve. Scope to
-    // the presence-matrix table by its caption, since the safety panel also renders tool rowheaders.
-    await waitFor(() =>
-      expect(screen.getByText('Capability lifespan & presence')).toBeInTheDocument(),
-    );
     const matrixTable = await screen.findByRole('table', {
       name: /Capability presence across discovery snapshots/i,
     });
@@ -950,15 +944,9 @@ describe('McpEndpointInsight — scaffold', () => {
       within(within(matrixTable).getByRole('rowheader', { name: /search/ })).getByText('Stable'),
     ).toBeInTheDocument();
 
-    // Both snapshots' details were fetched to build the matrix.
-    expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining(`/versions/${V2}`),
-      expect.anything(),
-    );
-    expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining(`/versions/${V3}`),
-      expect.anything(),
-    );
+    // One grid read — and not one version-detail read per snapshot (RCU-50, #7854).
+    expect(fetchedUrls().filter((url) => url.includes('/insight/presence'))).toHaveLength(1);
+    expect(fetchedUrls().some((url) => /\/versions\/[0-9a-f-]{36}$/.test(url))).toBe(false);
 
     // Clicking a matrix column header deep-links to that snapshot's diff.
     fireEvent.click(screen.getByRole('button', { name: /v2 .* open this snapshot's diff/ }));
@@ -1353,6 +1341,159 @@ describe('McpEndpointInsight — scaffold', () => {
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/insight/trust'),
       expect.anything(),
+    );
+  });
+});
+
+/**
+ * RCU-50 (#7854): opening the Insight tab used to fire twelve reads plus one per snapshot. Each
+ * view now reads its data on first activation, keeps it, and reuses what the detail page loaded.
+ */
+describe('McpEndpointInsight — lazy per-view loading (RCU-50)', () => {
+  /** Reads that belong to views other than the Overview. */
+  const NON_OVERVIEW_READS = [
+    '/insight/graph',
+    '/insight/evolution',
+    '/insight/presence',
+    '/insight/reliability',
+    '/insight/trust',
+    '/insight/percentile',
+    '/credentials',
+    '/lint',
+  ];
+
+  it('opening the tab reads only the version list and what the Overview shows', async () => {
+    routeFetch({
+      versions: () => jsonResponse(versionsPayload()),
+      surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
+    });
+
+    render(<McpEndpointInsight endpointId={ENDPOINT_ID} currentVersionId={V3} />);
+
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.includes('/insight/digest'))).toBe(true),
+    );
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.includes('/insight/surface'))).toBe(true),
+    );
+
+    const urls = fetchedUrls();
+    for (const read of NON_OVERVIEW_READS) {
+      expect(urls.filter((url) => url.includes(read))).toEqual([]);
+    }
+    // No version detail at all — neither the selected snapshot's nor every snapshot's.
+    expect(urls.some((url) => /\/versions\/[0-9a-f-]{36}$/.test(url))).toBe(false);
+  });
+
+  it('reads a view the first time it opens and never again, sharing reads between views', async () => {
+    routeFetch({
+      versions: () => jsonResponse(versionsPayload()),
+      surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
+    });
+
+    render(<McpEndpointInsight endpointId={ENDPOINT_ID} currentVersionId={V3} />);
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Churn timeline' })).toBeInTheDocument(),
+    );
+
+    await openInsightView('Churn timeline');
+    await waitFor(() =>
+      expect(fetchedUrls().filter((url) => url.includes('/insight/evolution'))).toHaveLength(1),
+    );
+    // The trend view plots the same series; returning to churn re-reads nothing.
+    await openInsightView('Grade & size trend');
+    await openInsightView('Churn timeline');
+    await openInsightView('Discovery health');
+    await openInsightView('Tool latency');
+    await waitFor(() =>
+      expect(fetchedUrls().filter((url) => url.includes('/insight/reliability'))).toHaveLength(1),
+    );
+    expect(fetchedUrls().filter((url) => url.includes('/insight/evolution'))).toHaveLength(1);
+  });
+
+  it("reuses the detail page's current version and lint report instead of fetching them again", async () => {
+    routeFetch({
+      versions: () => jsonResponse(versionsPayload()),
+      surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
+    });
+    const currentVersion = {
+      id: V3,
+      version_seq: 3,
+      items: [{ item_type: 'tool', name: 'search', ordinal: 0, annotations: { readOnlyHint: true } }],
+    } as unknown as React.ComponentProps<typeof McpEndpointInsight>['currentVersion'];
+    const currentLintReport = {
+      version_id: V3,
+      score: 88,
+      grade: 'B',
+      findings: [],
+    } as unknown as React.ComponentProps<typeof McpEndpointInsight>['currentLintReport'];
+
+    render(
+      <McpEndpointInsight
+        endpointId={ENDPOINT_ID}
+        currentVersionId={V3}
+        currentVersion={currentVersion}
+        currentLintReport={currentLintReport}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Safety posture' })).toBeInTheDocument(),
+    );
+
+    await openInsightView('Safety posture');
+    await openInsightView('Documentation');
+    await openInsightView('Score breakdown');
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.includes('/credentials'))).toBe(true),
+    );
+    expect(fetchedUrls().some((url) => url.includes(`/versions/${V3}`))).toBe(false);
+
+    // An older snapshot is not the parent's: its detail and lint are fetched.
+    await pickSnapshot(/^v2/);
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.endsWith(`/versions/${V2}/lint`))).toBe(true),
+    );
+    await openInsightView('Safety posture');
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.endsWith(`/versions/${V2}`))).toBe(true),
+    );
+  });
+
+  it('pages the snapshot selector with "Load older snapshots"', async () => {
+    const OLDER = '44444444-4444-4444-8444-444444444444';
+    routeFetch({
+      versions: () => jsonResponse(versionsPayload()),
+      surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
+    });
+    const firstPage = { ...versionsPayload(), has_more: true, next_cursor: 'abc_-1' };
+    const olderPage = {
+      success: true,
+      versions: [{ ...versionsPayload().versions[1], id: OLDER, version_seq: 1, is_current: false }],
+      has_more: false,
+      next_cursor: null,
+    };
+    const routed = (global.fetch as jest.Mock).getMockImplementation()!;
+    (global.fetch as jest.Mock).mockImplementation(async (url: string, init?: unknown) => {
+      if (url.endsWith('/versions?cursor=abc_-1')) return jsonResponse(olderPage);
+      if (url.endsWith('/versions')) return jsonResponse(firstPage);
+      return routed(url, init);
+    });
+
+    render(<McpEndpointInsight endpointId={ENDPOINT_ID} currentVersionId={V3} />);
+
+    const loadOlder = await screen.findByTestId('mcp-insight-load-older');
+    await userEvent.click(loadOlder);
+    await waitFor(() =>
+      expect(screen.queryByTestId('mcp-insight-load-older')).not.toBeInTheDocument(),
+    );
+    expect(fetchedUrls()).toContain(`/api/mcp/endpoints/${ENDPOINT_ID}/versions?cursor=abc_-1`);
+
+    // The older snapshot is now selectable.
+    await pickSnapshot(/^v1 /);
+    await waitFor(() =>
+      expect(
+        fetchedUrls().some((url) => url.includes(`/insight/surface?version_id=${OLDER}`)),
+      ).toBe(true),
     );
   });
 });

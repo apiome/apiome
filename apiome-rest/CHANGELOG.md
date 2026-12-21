@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.983.0] - 2026-12-21
+
+### Added
+- **MCP capability presence matrix, server-side (RCU-50, #7854).** OpenAPI 1.795.0.
+  `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/presence?limit=` returns capability
+  name × snapshot cells (`added` / `present` / `modified` / `absent`) for the `limit` most recent
+  snapshots (200 by default, 1,000 at most), with `truncated` when older ones exist. One version
+  read and one batched item read (`app.mcp_presence_matrix.build_presence_matrix`), so the Insight
+  tab no longer fetches every snapshot's full detail.
+
 ## [1.982.9] - 2026-12-21
 
 ### Fixed

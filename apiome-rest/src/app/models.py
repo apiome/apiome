@@ -16634,6 +16634,48 @@ class McpInsightEvolutionResponse(BaseModel):
     series: List[McpEvolutionPoint] = Field(default_factory=list)
 
 
+class McpPresenceColumn(BaseModel):
+    """One column of the capability presence matrix: a discovery snapshot (RCU-50, #7854)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    version_id: str
+    version_seq: int
+    version_tag: Optional[str] = None
+    discovered_at: Optional[str] = None
+    is_current: bool = False
+
+
+class McpPresenceRow(BaseModel):
+    """One row of the capability presence matrix: a capability tracked across snapshots.
+
+    ``cells`` is parallel to the response's ``columns``; each is ``added``, ``present``,
+    ``modified`` or ``absent`` relative to the previous column.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    item_type: str
+    name: str
+    cells: List[Literal["added", "present", "modified", "absent"]] = Field(default_factory=list)
+
+
+class McpInsightPresenceResponse(BaseModel):
+    """Response envelope for an endpoint's capability presence matrix (RCU-50, #7854).
+
+    Columns run oldest→newest over the endpoint's ``limit`` most recent snapshots;
+    ``truncated`` is true when older snapshots exist beyond that window.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    success: bool = True
+    endpoint_id: str
+    columns: List[McpPresenceColumn] = Field(default_factory=list)
+    rows: List[McpPresenceRow] = Field(default_factory=list)
+    truncated: bool = False
+
+
 def mcp_evolution_point_from_row(
     row: Dict[str, Any],
     current_version_id: Optional[str],

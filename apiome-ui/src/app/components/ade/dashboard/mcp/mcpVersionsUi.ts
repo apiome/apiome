@@ -178,6 +178,60 @@ export function mcpVersionListFromPayload(data: unknown): McpVersionSummary[] {
     .sort((a, b) => b.version_seq - a.version_seq);
 }
 
+/**
+ * One page of an endpoint's version history (RCU-50, #7854): the snapshots, newest first, and the
+ * token for the next (older) page. The REST list pages at 200; `next_cursor` is `null` once
+ * `has_more` is false, so a list never silently stops at the first page.
+ */
+export interface McpVersionPage {
+  versions: McpVersionSummary[];
+  /** The opaque cursor for the next, older page; `null` when this is the last page. */
+  next_cursor: string | null;
+}
+
+/**
+ * Parse a `{ versions, has_more, next_cursor }` history payload into one page.
+ *
+ * @param data The versions route's JSON body.
+ * @returns The page's snapshots (newest first) and the cursor for older ones, or `null` when the
+ *          payload says there are none (or omits the paging fields).
+ */
+export function mcpVersionPageFromPayload(data: unknown): McpVersionPage {
+  const payload = (data ?? {}) as Record<string, unknown>;
+  const cursor = payload.has_more === true ? asString(payload.next_cursor) : null;
+  return { versions: mcpVersionListFromPayload(data), next_cursor: cursor };
+}
+
+/**
+ * Append an older page to a loaded history, dropping any snapshot already present (by `id`) and
+ * keeping the result newest first.
+ *
+ * @param loaded The snapshots already shown.
+ * @param older  The page just read.
+ * @returns The combined list.
+ */
+export function mcpMergeVersionPages(
+  loaded: readonly McpVersionSummary[],
+  older: readonly McpVersionSummary[],
+): McpVersionSummary[] {
+  const seen = new Set(loaded.map((v) => v.id));
+  return [...loaded, ...older.filter((v) => !seen.has(v.id))].sort(
+    (a, b) => b.version_seq - a.version_seq,
+  );
+}
+
+/**
+ * The versions route URL for one page.
+ *
+ * @param endpointId The endpoint.
+ * @param cursor     The page's cursor, or `null` for the newest page.
+ * @returns The BFF URL.
+ */
+export function mcpVersionsPageUrl(endpointId: string, cursor: string | null): string {
+  const base = `/api/mcp/endpoints/${endpointId}/versions`;
+  return cursor ? `${base}?cursor=${encodeURIComponent(cursor)}` : base;
+}
+
 /** Parse one compare-side reference defensively. */
 export function mcpVersionRefFromPayload(raw: unknown): McpVersionRef {
   const r = (raw ?? {}) as Record<string, unknown>;
