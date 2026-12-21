@@ -278,6 +278,34 @@ def test_switch_active_scenario():
     assert captured["settings"]["activeScenario"] == "server-error"
 
 
+def test_switching_the_scenario_drops_the_data_planes_cached_row():
+    """RCH-42 (#7565): the data plane must serve the new scenario at once, not after the cache TTL."""
+    from app.mock_data_plane import bundle_cache, serving_row_cache
+
+    serving_row_cache.put(MOCK_ID, _instance_row())
+    bundle_cache.put(MOCK_ID, {"key": "old", "bundle": {}})
+    updated = _instance_row(settings={"activeScenario": "server-error"})
+    with patch(
+        "app.mock_routes.db.get_mock_instance_for_tenant", return_value=_instance_row()
+    ), patch("app.mock_routes.db.update_mock_instance_settings", return_value=updated):
+        r = client.put(
+            f"/v1/mocks/{TENANT}/{MOCK_ID}/active-scenario",
+            json={"activeScenario": "server-error"},
+        )
+    assert r.status_code == 200
+    assert serving_row_cache.peek(MOCK_ID) is None
+    assert bundle_cache.peek(MOCK_ID) is None
+
+
+def test_destroying_a_mock_drops_the_data_planes_cached_row():
+    from app.mock_data_plane import serving_row_cache
+
+    serving_row_cache.put(MOCK_ID, _instance_row())
+    with patch("app.mock_routes.db.delete_mock_instance", return_value=True):
+        assert client.delete(f"/v1/mocks/{TENANT}/{MOCK_ID}").status_code == 204
+    assert serving_row_cache.peek(MOCK_ID) is None
+
+
 def test_switch_unknown_scenario_rejected():
     with patch(
         "app.mock_routes.db.get_mock_instance_for_tenant", return_value=_instance_row()

@@ -90,6 +90,8 @@ class _Window:
 
     count: int
     reset_at: float
+    #: The limit the last :meth:`FixedWindowRateLimiter.check` applied, for :meth:`~FixedWindowRateLimiter.exhausted`.
+    limit: Optional[int] = None
 
 
 class FixedWindowRateLimiter:
@@ -136,6 +138,7 @@ class FixedWindowRateLimiter:
                 self._windows.move_to_end(key)
                 self._bound(now)
             window.count += 1
+            window.limit = limit
             count = window.count
             reset_after = max(0, int(round(window.reset_at - now)))
 
@@ -143,6 +146,30 @@ class FixedWindowRateLimiter:
         remaining = max(0, limit - count)
         retry_after = reset_after if not allowed else 0
         return allowed, remaining, reset_after, retry_after
+
+    def exhausted(self, key: str, now: float) -> Optional[Tuple[int, int]]:
+        """Whether ``key``'s live window has already used up the limit last applied to it.
+
+        Answers from the key alone, without knowing the limit, so a caller can refuse a throttled
+        request before doing any work to look the limit up (RCH-42, #7565). A refused hit is
+        counted, as :meth:`check` counts one.
+
+        Args:
+            key: Bucket identifier.
+            now: Monotonic timestamp (``time.monotonic()``).
+
+        Returns:
+            ``(limit, retry_after_seconds)`` when the next hit would be refused, else ``None``
+            (no window yet, the window has reset, or it still has room).
+        """
+        with self._lock:
+            window = self._windows.get(key)
+            if window is None or window.limit is None or now >= window.reset_at:
+                return None
+            if window.count < window.limit:
+                return None
+            window.count += 1
+            return window.limit, max(0, int(round(window.reset_at - now)))
 
     def _bound(self, now: float) -> None:
         """Keep the table small after a new window was added. Caller must hold the lock.

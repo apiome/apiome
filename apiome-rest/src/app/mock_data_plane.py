@@ -12,10 +12,23 @@ write the row to bump its request counter. Two small in-process pieces take both
 Both are per process. A count is therefore up to one flush interval behind in the management
 views and in the monthly quota sum; a process killed without a shutdown loses at most that
 interval's counts. Neither affects what a mock serves.
+
+RCH-42 (#7565) took the rest of the per-request work off the hot path, with two more caches of the
+same kind:
+
+* ``serving_row_cache`` — the serving row itself, kept for :data:`SERVING_ROW_TTL_SECONDS`, so a
+  warm request runs no statement at all and a miss is read on a worker thread, not the event loop.
+  A settings change or a delete in this process drops the entry at once; another process sees it
+  within the TTL.
+* ``bundle_cache`` — the portable bundle built from the row and its spec (canonical JSON plus a
+  SHA-256 of the whole document), kept per instance together with the :func:`bundle_cache_key` it
+  was built from, so it is rebuilt only when the instance's settings or identity change.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import threading
 import time
@@ -29,7 +42,10 @@ __all__ = [
     "ActivityBuffer",
     "SpecCache",
     "activity_buffer",
+    "bundle_cache",
+    "bundle_cache_key",
     "flush_activity",
+    "serving_row_cache",
     "spec_cache",
 ]
 
@@ -39,6 +55,13 @@ logger = logging.getLogger(__name__)
 SPEC_TTL_SECONDS = 300.0
 #: How many instances' specs one process keeps (least recently used are dropped first).
 SPEC_CACHE_ENTRIES = 64
+#: How long a cached serving row is trusted before it is read again (RCH-42, #7565). Short, because
+#: a settings change or delete made by another process is only seen once it runs out.
+SERVING_ROW_TTL_SECONDS = 5.0
+#: How many instances' serving rows one process keeps (each is a few hundred bytes).
+SERVING_ROW_CACHE_ENTRIES = 1024
+#: How many instances' built bundles one process keeps (each is about the size of its spec).
+BUNDLE_CACHE_ENTRIES = SPEC_CACHE_ENTRIES
 #: How often buffered request counts are written.
 ACTIVITY_FLUSH_SECONDS = 5.0
 #: Above this many distinct instances the buffer stops taking new ones until the next flush.
@@ -46,7 +69,11 @@ ACTIVITY_MAX_INSTANCES = 10_000
 
 
 class SpecCache:
-    """A small time-bounded, size-bounded cache of frozen mock specs, keyed by instance id."""
+    """A small time-bounded, size-bounded cache keyed by instance id.
+
+    Built for frozen mock specs; the serving rows and built bundles (RCH-42, #7565) use the same
+    class through :meth:`peek` and :meth:`put`, so their loads can run off the event loop.
+    """
 
     def __init__(
         self,
@@ -91,12 +118,40 @@ class SpecCache:
         if spec is None:
             self.forget(key)
             return None
+        self.put(key, spec)
+        return spec
+
+    def peek(self, mock_id: str) -> Optional[Dict[str, Any]]:
+        """Return an instance's cached value without loading anything.
+
+        Args:
+            mock_id: The instance id.
+
+        Returns:
+            The cached value, or ``None`` when there is none or it has aged out.
+        """
+        key = str(mock_id)
+        now = self._clock()
         with self._lock:
-            self._entries[key] = (now + self._ttl, spec)
+            entry = self._entries.get(key)
+            if entry is None or entry[0] <= now:
+                return None
+            self._entries.move_to_end(key)
+            return entry[1]
+
+    def put(self, mock_id: str, value: Dict[str, Any]) -> None:
+        """Store an instance's value for the cache's TTL, dropping the least recently used.
+
+        Args:
+            mock_id: The instance id.
+            value: What to keep.
+        """
+        key = str(mock_id)
+        with self._lock:
+            self._entries[key] = (self._clock() + self._ttl, value)
             self._entries.move_to_end(key)
             while len(self._entries) > self._max:
                 self._entries.popitem(last=False)
-        return spec
 
     def forget(self, mock_id: str) -> None:
         """Drop one instance's entry (it was deleted or expired).
@@ -184,6 +239,32 @@ class ActivityBuffer:
 spec_cache = SpecCache()
 #: The process-wide request counter the data plane records into.
 activity_buffer = ActivityBuffer()
+#: The process-wide serving-row cache (RCH-42, #7565).
+serving_row_cache = SpecCache(
+    ttl_seconds=SERVING_ROW_TTL_SECONDS, max_entries=SERVING_ROW_CACHE_ENTRIES
+)
+#: The process-wide built-bundle cache (RCH-42, #7565): ``{"key": …, "bundle": …}`` per instance.
+bundle_cache = SpecCache(ttl_seconds=SPEC_TTL_SECONDS, max_entries=BUNDLE_CACHE_ENTRIES)
+
+#: The row columns that go into a bundle besides the frozen spec (see ``sandbox_bundle``).
+_BUNDLE_ROW_FIELDS = ("id", "tenant_slug", "project_slug", "version_slug", "version_id", "settings")
+
+
+def bundle_cache_key(instance: Dict[str, Any]) -> str:
+    """Digest of everything in a serving row that a bundle is built from, except the spec.
+
+    The spec never changes after provisioning, so an instance's bundle only has to be rebuilt when
+    this key does: its settings (a scenario switch) or its identity (a renamed project).
+
+    Args:
+        instance: A serving row.
+
+    Returns:
+        A hex SHA-256 over the canonical JSON of those fields.
+    """
+    material = {name: instance.get(name) for name in _BUNDLE_ROW_FIELDS}
+    canonical = json.dumps(material, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def flush_activity(database: Any, buffer: Optional[ActivityBuffer] = None) -> int:

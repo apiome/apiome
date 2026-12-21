@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.7] - 2026-12-21
+
+### Fixed
+- **Mock data plane keeps off the event loop (RCH-42, #7565).** OpenAPI 1.794.7 (no schema change).
+  `/v1/mock/{mock_id}/…` refuses a caller already over the instance's rate limit before any read
+  (`FixedWindowRateLimiter.exhausted`), caches the serving row for 5 s and the built bundle per settings
+  digest (`app.mock_data_plane.serving_row_cache` / `bundle_cache`), reads and builds on a miss through
+  `run_in_threadpool`, and sends every hop through one keep-alive `httpx.AsyncClient`.
+
 ## [1.982.6] - 2026-12-21
 
 ### Fixed

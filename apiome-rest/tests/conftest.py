@@ -654,6 +654,27 @@ def _fresh_mcp_catalog_insight_cache():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_mock_data_plane_caches():
+    """Start every test with empty mock data-plane caches (#7196, RCH-42 #7565).
+
+    The spec, serving-row and bundle caches are process-wide and keyed by instance id, and several
+    route tests patch different rows for the same id, so a row cached by one test would otherwise
+    be served to the next.
+    """
+    try:
+        from app import mock_data_plane
+    except Exception:
+        yield
+        return
+    caches = (mock_data_plane.spec_cache, mock_data_plane.serving_row_cache, mock_data_plane.bundle_cache)
+    for cache in caches:
+        cache.clear()
+    yield
+    for cache in caches:
+        cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _fresh_canonical_model_cache():
     """Start every test with an empty canonical-model cache (COA-5.4, #7080).
 

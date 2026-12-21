@@ -1,0 +1,26 @@
+---
+slug: mock-data-plane-event-loop
+title: "Hosted mocks no longer stall other requests"
+description: "The mock data plane caches what it serves from, reads the database off the event loop, refuses throttled callers before any work and reuses one connection to the mock engine."
+authors: [apiome]
+---
+
+**Fixed.** Every request to a hosted mock (`/v1/mock/{mock_id}/…`) used to run a database query on the
+REST service's single event loop, then hash the instance's whole frozen specification again, then
+open a new connection to apiome-mock. One slow query or large specification held up every other
+request in the process, and a caller over the instance's rate limit still cost a query. (#7565)
+
+{/* truncate */}
+
+- **Throttled callers cost nothing.** A caller already over the instance's rate limit gets `429`
+  before any database read, bundle build or hop. The `X-RateLimit-*` and `Retry-After` headers are
+  unchanged.
+- **Warm requests run no query.** The instance's serving row is cached for 5 seconds and its built
+  bundle until its settings change; a miss is read or built in a worker thread.
+- **One connection pool to the mock engine.** Requests reuse keep-alive connections to apiome-mock
+  instead of opening one each.
+- **Same mocks.** What a mock serves is unchanged. Switching the active scenario or deleting an
+  instance applies at once on the replica that handled it, and within 5 seconds on the others.
+- apiome-rest 1.982.7 (OpenAPI 1.794.7, no schema change).
+
+See [One mock engine](/reference/mock-runtime/one-mock-engine) and [Mock server](/reference/rest/mock-server).

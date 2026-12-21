@@ -38,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
 from .auth import get_authenticated_user_id, validate_authentication
@@ -53,7 +54,13 @@ from .keyset_pagination import (
     set_page_headers,
     time_id_key,
 )
-from .mock_data_plane import activity_buffer, spec_cache
+from .mock_data_plane import (
+    activity_buffer,
+    bundle_cache,
+    bundle_cache_key,
+    serving_row_cache,
+    spec_cache,
+)
 from .mock_instance_config import (
     ACTIVE_SCENARIO_KEY,
     DEFAULT_SCENARIO_NAME,
@@ -496,6 +503,8 @@ def switch_active_scenario(
         )
     settings_map[ACTIVE_SCENARIO_KEY] = payload.active_scenario
     updated = db.update_mock_instance_settings(mock_id, tenant_id, settings_map)
+    # The data plane must serve the new scenario now, not when its cached row ages out (#7565).
+    _forget_instance(mock_id)
     if not updated:
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
     return _instance_to_response(updated, request)
@@ -511,7 +520,7 @@ def destroy_mock(
     enforce_permission(db, auth_data, Resource.MOCKS, Action.DELETE)
     _require_enabled()
     deleted = db.delete_mock_instance(mock_id, auth_data["tenant_id"])
-    spec_cache.forget(mock_id)
+    _forget_instance(mock_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
     return Response(status_code=204)
@@ -627,13 +636,156 @@ def _response_from_sandbox(result: Dict[str, Any], extra_headers: Dict[str, str]
     return Response(status_code=status, headers=headers)
 
 
+def _forget_instance(mock_id: str) -> None:
+    """Drop everything this process caches for one instance: its spec, serving row and bundle.
+
+    Called when the instance is deleted, expires, or has its settings changed, so the data plane
+    never serves from a row that no longer describes it (RCH-42, #7565).
+
+    Args:
+        mock_id: The instance id.
+    """
+    for cache in (spec_cache, serving_row_cache, bundle_cache):
+        cache.forget(mock_id)
+
+
+def _load_serving_row(mock_id: str) -> Optional[Dict[str, Any]]:
+    """Read what the data plane needs to serve an instance. Blocking: run it on a worker thread.
+
+    One narrow statement (#7196). A row provisioned before MSC-2.2 and never read since has no
+    ``settings`` yet, so it is read whole once and folded here; its spec is handed to the spec
+    cache rather than kept in the (larger, longer-lived) serving-row cache.
+
+    Args:
+        mock_id: The instance id from the URL.
+
+    Returns:
+        The serving row, with ``settings`` always set and no ``spec``; ``None`` when no such
+        instance exists.
+    """
+    row = db.get_mock_serving_row(mock_id)
+    if row and row.get("settings") is None:
+        row = db.get_mock_instance(mock_id)
+        if row:
+            row = dict(row)
+            instance_settings(row)  # folds the legacy config and writes it back, once
+    if not row:
+        return None
+    row = dict(row)
+    spec = row.pop("spec", None)
+    if spec is not None:
+        spec_cache.put(mock_id, spec)
+    return row
+
+
+async def _serving_row(mock_id: str) -> Optional[Dict[str, Any]]:
+    """Return an instance's serving row from the cache, reading it off the event loop on a miss.
+
+    Args:
+        mock_id: The instance id from the URL.
+
+    Returns:
+        The serving row (shared with other requests: do not mutate it), or ``None`` when the
+        instance does not exist (a miss is not cached).
+    """
+    cached = serving_row_cache.peek(mock_id)
+    if cached is not None:
+        return cached
+    row = await run_in_threadpool(_load_serving_row, mock_id)
+    if row is not None:
+        serving_row_cache.put(mock_id, row)
+    return row
+
+
+async def _instance_bundle(mock_id: str, instance: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the instance's portable bundle, rebuilding it only when its inputs changed.
+
+    Building a bundle canonical-JSONs and SHA-256s the whole frozen spec, so the result is cached
+    per instance beside the :func:`bundle_cache_key` it was built from (RCH-42, #7565). A miss
+    reads the spec and builds the bundle on a worker thread, off the event loop.
+
+    Args:
+        mock_id: The instance id from the URL.
+        instance: Its serving row.
+
+    Returns:
+        The bundle document for the sandbox hop (shared: do not mutate it).
+
+    Raises:
+        HTTPException: ``404`` when the instance was deleted before its spec could be read.
+    """
+    key = bundle_cache_key(instance)
+    cached = bundle_cache.peek(mock_id)
+    if cached is not None and cached.get("key") == key:
+        return cached["bundle"]
+    spec = spec_cache.peek(mock_id)
+    if spec is None:
+        spec = await run_in_threadpool(spec_cache.get, mock_id, db.get_mock_instance_spec)
+    if spec is None:
+        _forget_instance(mock_id)
+        raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
+    bundle = await run_in_threadpool(sandbox_bundle, {**instance, "spec": spec})
+    bundle_cache.put(mock_id, {"key": key, "bundle": bundle})
+    return bundle
+
+
+def _throttled(
+    mock_id: str,
+    request: Request,
+    *,
+    path: str,
+    scenario: str,
+    rate_headers: Dict[str, str],
+    retry_after: int,
+    started: float,
+) -> Response:
+    """Answer a request over its instance's rate limit, and log it.
+
+    A throttled request is still something the caller did — the export test drive's request log
+    (MFX-44.5) has to show it, or a user hitting the budget sees silence instead of 429s.
+
+    Args:
+        mock_id: The instance id from the URL.
+        request: The incoming request.
+        path: The request path relative to the mock base URL.
+        scenario: The scenario in force, for the log entry.
+        rate_headers: The ``X-RateLimit-*`` headers to send.
+        retry_after: Seconds until the window resets.
+        started: ``time.perf_counter()`` when the request arrived.
+
+    Returns:
+        The ``429`` response.
+    """
+    mock_request_log.record(
+        mock_id,
+        method=request.method,
+        path=path,
+        status=429,
+        matched=False,
+        scenario=scenario,
+        operation_key=None,
+        schema_valid=None,
+        duration_ms=int((time.perf_counter() - started) * 1000),
+    )
+    return JSONResponse(
+        status_code=429,
+        content={"detail": "Mock rate limit exceeded. Slow down and retry later."},
+        headers={**rate_headers, "Retry-After": str(retry_after)},
+    )
+
+
 async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response:
     """Serve one data-plane request for a mock instance.
 
-    Enforces (in order): feature flag, instance existence, expiry, per-instance rate limit — the
-    sandbox's own lifecycle, which this service owns. The response itself is resolved by
-    apiome-mock, which is the only mock engine (#5532, MSC-2.2): this function builds the
-    instance's portable bundle, forwards the request, and rebuilds what came back.
+    Enforces (in order): feature flag, per-instance rate limit for an instance whose window is
+    already used up, instance existence, expiry, per-instance rate limit — the sandbox's own
+    lifecycle, which this service owns. The response itself is resolved by apiome-mock, which is
+    the only mock engine (#5532, MSC-2.2): this function builds the instance's portable bundle,
+    forwards the request, and rebuilds what came back.
+
+    Nothing here blocks the event loop (RCH-42, #7565): the serving row, spec and bundle are
+    cached, and each miss is read or built on a worker thread. A throttled caller is refused on
+    the path id alone, before any of that.
 
     Args:
         mock_id: The instance id from the URL.
@@ -650,26 +802,43 @@ async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response
     """
     _require_enabled()
     started = time.perf_counter()
-    # One narrow statement per request (#7196): the frozen spec is cached and the request counter
-    # is buffered, so serving neither reads a document-sized column nor writes the row.
-    instance = db.get_mock_serving_row(mock_id)
-    if instance and instance.get("settings") is None:
-        # Provisioned before MSC-2.2 and never read since: the one-time fold needs the whole row.
-        instance = db.get_mock_instance(mock_id)
+    # The request path relative to the mock base URL, resolved once: the rate-limit log entry and
+    # the served response below must describe the same path.
+    relative_request_path = "/" + sub_path if not sub_path.startswith("/") else sub_path
+    limiter_key = f"mock:{mock_id}"
+
+    # Rate-limit first, on the path id alone (#7565): a caller already over the budget costs no
+    # query, no bundle and no hop. The scenario is only for the log entry.
+    exhausted = _mock_limiter.exhausted(limiter_key, time.monotonic())
+    if exhausted is not None:
+        limit, retry_after = exhausted
+        known = serving_row_cache.peek(mock_id)
+        return _throttled(
+            mock_id,
+            request,
+            path=relative_request_path,
+            scenario=instance_active_scenario(instance_settings(known)) if known else DEFAULT_SCENARIO_NAME,
+            rate_headers={
+                "X-RateLimit-Limit": str(limit),
+                "X-RateLimit-Remaining": "0",
+                "X-RateLimit-Reset": str(retry_after),
+            },
+            retry_after=retry_after,
+            started=started,
+        )
+
+    # Cached for a few seconds; a miss is one narrow statement on a worker thread (#7196, #7565).
+    instance = await _serving_row(mock_id)
     if not instance:
-        spec_cache.forget(mock_id)
+        _forget_instance(mock_id)
         raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
 
     if mock_instance_is_expired(instance):
-        spec_cache.forget(mock_id)
+        _forget_instance(mock_id)
         raise HTTPException(
             status_code=410,
             detail="This mock instance has expired. Provision a new one to continue.",
         )
-
-    # The request path relative to the mock base URL, resolved once: the rate-limit log entry and
-    # the served response below must describe the same path.
-    relative_request_path = "/" + sub_path if not sub_path.startswith("/") else sub_path
 
     settings_map = instance_settings(instance)
     active_scenario = instance_active_scenario(settings_map)
@@ -677,7 +846,7 @@ async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response
     # Per-instance free-tier rate limit.
     limit = instance["rate_limit_per_minute"]
     allowed, remaining, reset_after, retry_after = _mock_limiter.check(
-        f"mock:{mock_id}", limit, 60, time.monotonic()
+        limiter_key, limit, 60, time.monotonic()
     )
     rate_headers = {
         "X-RateLimit-Limit": str(limit),
@@ -685,23 +854,14 @@ async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response
         "X-RateLimit-Reset": str(reset_after),
     }
     if not allowed:
-        # A throttled request is still something the caller did — the export test drive's request
-        # log (MFX-44.5) has to show it, or a user hitting the budget sees silence instead of 429s.
-        mock_request_log.record(
+        return _throttled(
             mock_id,
-            method=request.method,
+            request,
             path=relative_request_path,
-            status=429,
-            matched=False,
             scenario=active_scenario,
-            operation_key=None,
-            schema_valid=None,
-            duration_ms=int((time.perf_counter() - started) * 1000),
-        )
-        return JSONResponse(
-            status_code=429,
-            content={"detail": "Mock rate limit exceeded. Slow down and retry later."},
-            headers={**rate_headers, "Retry-After": str(retry_after)},
+            rate_headers=rate_headers,
+            retry_after=retry_after,
+            started=started,
         )
 
     if not sandbox_is_configured():
@@ -711,17 +871,12 @@ async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response
 
     sandbox_request = _sandbox_request(request, relative_request_path, _instance_seed(instance))
     sandbox_request["body"] = await _request_body(request)
-
-    if instance.get("spec") is None:
-        spec = spec_cache.get(mock_id, db.get_mock_instance_spec)
-        if spec is None:
-            raise HTTPException(status_code=404, detail=f"Mock instance not found: {mock_id}")
-        instance = {**instance, "spec": spec}
+    bundle = await _instance_bundle(mock_id, instance)
 
     try:
         result = await request_sandbox_serve(
             sandbox_id=str(instance["id"]),
-            bundle=sandbox_bundle(instance),
+            bundle=bundle,
             request=sandbox_request,
         )
     except MockSandboxUnavailable as exc:

@@ -52,9 +52,10 @@ Resolution moved wholesale. A sandbox request now takes one internal hop:
    caller
       │  GET /v1/mock/{id}/pets/42
       ▼
- apiome-rest ── does the instance exist? has it expired? is it inside its rate limit?
-      │      ── build the instance's portable bundle(spec, folded settings)
-      │  POST /__sandbox__              (X-Internal-Service-Token)
+ apiome-rest ── is the instance's rate window already used up?   (on the id alone, no query)
+      │      ── does the instance exist? has it expired? is it inside its rate limit?
+      │      ── the instance's portable bundle(spec, folded settings), built once and cached
+      │  POST /__sandbox__              (X-Internal-Service-Token, one keep-alive connection)
       ▼
  apiome-mock ── load_bundle_document() → serve_compiled_request()   ← the data plane's own path
       │
@@ -66,6 +67,13 @@ per-instance rate limit, the request log the Export Studio renders. apiome-mock 
 is. There is no local fallback resolver: a deployment with no `APIOME_MOCK_INTERNAL_BASE_URL` /
 `APIOME_MOCK_INTERNAL_TOKEN` answers `503` on the data plane and says so, because inventing an
 answer from a second engine is the failure this work removes.
+
+None of this blocks apiome-rest's event loop (#7565). A caller already over its instance's rate
+limit gets `429` before anything is read. The instance's serving row is cached for 5 seconds, and its
+built bundle for as long as its settings are unchanged; a miss is read or built on a worker thread.
+Switching the active scenario or deleting the instance takes effect at once in the process that
+handled it; another apiome-rest replica sees it within those 5 seconds. Every request reuses one
+keep-alive connection pool to apiome-mock rather than opening a connection of its own.
 
 `/__sandbox__` is the sibling of [`/__preview__`](./mock-response-preview.md) and differs in the three
 ways a real request differs from a dry run: chaos **applies** rather than being reported, session

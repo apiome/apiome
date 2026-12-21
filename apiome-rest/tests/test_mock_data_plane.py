@@ -3,10 +3,15 @@
 The statement budget is checked here against a scripted connection, so it runs in every test job:
 a warm request to ``/mock/{id}/…`` runs exactly one statement, that statement does not select the
 frozen ``spec`` document, and nothing is written until the flush.
+
+RCH-42 (#7565) tightened it: the serving row and the built bundle are cached too, so a warm request
+runs no statement at all; a miss is read on a worker thread, never on the event loop; and a caller
+already over its rate limit is refused on the path id alone, before any read.
 """
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 from unittest.mock import patch
@@ -16,7 +21,8 @@ from fastapi.testclient import TestClient
 
 from app import mock_data_plane, mock_routes
 from app.main import app
-from app.mock_data_plane import ActivityBuffer, SpecCache, flush_activity
+from app.mock_data_plane import ActivityBuffer, SpecCache, bundle_cache_key, flush_activity
+from app.rate_limit import FixedWindowRateLimiter
 from tests.scripted_connection import ScriptedConnection, database_with
 
 MOCK_ID = "11111111-2222-4333-8444-555555555555"
@@ -48,7 +54,11 @@ def _serving_row(**overrides: Any) -> Dict[str, Any]:
 def plane(monkeypatch):
     """The data plane on fresh buffers, a stubbed engine and a scripted database."""
     cache, buffer = SpecCache(), ActivityBuffer()
+    rows, bundles = SpecCache(ttl_seconds=5), SpecCache()
     monkeypatch.setattr(mock_routes, "spec_cache", cache)
+    monkeypatch.setattr(mock_routes, "serving_row_cache", rows)
+    monkeypatch.setattr(mock_routes, "bundle_cache", bundles)
+    monkeypatch.setattr(mock_routes, "_mock_limiter", FixedWindowRateLimiter())
     monkeypatch.setattr(mock_routes, "activity_buffer", buffer)
     monkeypatch.setattr(mock_routes, "sandbox_is_configured", lambda: True)
     monkeypatch.setattr(mock_routes.settings, "mock_server_enabled", True)
@@ -73,7 +83,18 @@ def plane(monkeypatch):
         monkeypatch.setattr(mock_routes, "db", database_with(monkeypatch, conn))
         return conn
 
-    return type("Plane", (), {"cache": cache, "buffer": buffer, "calls": calls, "use": staticmethod(use)})
+    return type(
+        "Plane",
+        (),
+        {
+            "cache": cache,
+            "rows": rows,
+            "bundles": bundles,
+            "buffer": buffer,
+            "calls": calls,
+            "use": staticmethod(use),
+        },
+    )
 
 
 # --- the budget ------------------------------------------------------------------------------
@@ -147,6 +168,93 @@ def test_an_instance_deleted_between_the_row_and_the_spec_is_a_404(plane):
     assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 404
 
 
+# --- RCH-42 (#7565): nothing blocks the loop, nothing is rebuilt -----------------------------
+
+
+def test_a_warm_request_runs_no_statement_at_all(plane):
+    conn = plane.use([[_serving_row()], [{"spec": SPEC}]])
+    assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert len(conn.statements) == 2
+    for _ in range(3):
+        assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert len(conn.statements) == 2, conn.statements[2:]
+    assert len(plane.calls) == 4
+
+
+def test_a_throttled_caller_is_refused_before_any_query(plane):
+    conn = plane.use([[_serving_row(rate_limit_per_minute=1)], [{"spec": SPEC}]])
+    assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    plane.rows.clear()  # the cached row has aged out; the rate window has not
+    plane.cache.clear()
+    before = len(conn.statements)
+
+    throttled = client.get(f"/v1/mock/{MOCK_ID}/pets")
+
+    assert throttled.status_code == 429
+    assert throttled.headers["X-RateLimit-Limit"] == "1"
+    assert throttled.headers["X-RateLimit-Remaining"] == "0"
+    assert int(throttled.headers["Retry-After"]) > 0
+    assert len(conn.statements) == before, conn.statements[before:]
+    assert len(plane.calls) == 1
+
+
+def test_the_serving_row_is_read_off_the_event_loop(plane, monkeypatch):
+    seen: List[bool] = []
+
+    def _row(mock_id: str):
+        try:
+            asyncio.get_running_loop()
+            seen.append(True)
+        except RuntimeError:
+            seen.append(False)
+        return _serving_row()
+
+    plane.cache.put(MOCK_ID, SPEC)
+    monkeypatch.setattr(mock_routes.db, "get_mock_serving_row", _row, raising=False)
+    assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert seen == [False]
+
+
+def test_the_bundle_is_built_once_per_settings(plane, monkeypatch):
+    built: List[Dict[str, Any]] = []
+    real = mock_routes.sandbox_bundle
+
+    def _build(instance):
+        built.append(instance)
+        return real(instance)
+
+    monkeypatch.setattr(mock_routes, "sandbox_bundle", _build)
+    plane.cache.put(MOCK_ID, SPEC)
+    plane.use([[_serving_row()]])
+    for _ in range(3):
+        assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert len(built) == 1
+    assert plane.calls[0]["bundle"] is plane.calls[2]["bundle"]
+
+    plane.rows.clear()  # the row is read again, now with another active scenario
+    plane.use([[_serving_row(settings={"activeScenario": "outage"})]])
+    assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert len(built) == 2
+    assert built[1]["settings"] == {"activeScenario": "outage"}
+
+
+def test_the_bundle_key_follows_settings_and_identity_not_counters():
+    row = _serving_row()
+    assert bundle_cache_key(row) == bundle_cache_key({**row, "rate_limit_per_minute": 1})
+    assert bundle_cache_key(row) != bundle_cache_key({**row, "settings": {"activeScenario": "x"}})
+    assert bundle_cache_key(row) != bundle_cache_key({**row, "project_slug": "renamed"})
+
+
+def test_a_legacy_row_is_cached_without_its_spec(plane):
+    legacy = _serving_row(settings=None)
+    full = {**legacy, "spec": SPEC, "config": {"seed": 0}, "migration_notes": []}
+    plane.use([[legacy], [full], []])
+    assert client.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    cached = plane.rows.peek(MOCK_ID)
+    assert cached is not None and "spec" not in cached and cached["settings"] is not None
+    assert plane.cache.peek(MOCK_ID) == SPEC
+
+
 # --- the spec cache --------------------------------------------------------------------------
 
 
@@ -183,6 +291,18 @@ def test_the_cache_keeps_only_the_most_recently_used_specs():
     cache.get("c", lambda _id: {"n": "c"})
     assert len(cache) == 2
     assert cache.get("b", lambda _id: {"n": "b2"}) == {"n": "b2"}  # b was the one dropped
+
+
+def test_peek_never_loads_and_put_ages_out():
+    now = [0.0]
+    cache = SpecCache(ttl_seconds=5, max_entries=1, clock=lambda: now[0])
+    assert cache.peek("a") is None
+    cache.put("a", {"n": "a"})
+    assert cache.peek("a") == {"n": "a"}
+    cache.put("b", {"n": "b"})
+    assert cache.peek("a") is None  # the size bound dropped it
+    now[0] = 5.0
+    assert cache.peek("b") is None  # aged out
 
 
 def test_forget_and_clear_drop_entries():

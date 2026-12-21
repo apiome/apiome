@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import httpx
 import pytest
+from app import mock_sandbox
 from app.config import settings
 from app.mock_bundle import verify_bundle
 from app.mock_sandbox import (
@@ -52,7 +53,50 @@ def _transport(handler: Any) -> Any:
         kwargs["transport"] = httpx.MockTransport(handler)
         return original(*args, **kwargs)
 
+    # The client is shared (RCH-42, #7565): drop any earlier test's so this transport is used.
+    mock_sandbox._shared_client = None
     return patch("app.mock_sandbox.httpx.AsyncClient", side_effect=build)
+
+
+@pytest.mark.asyncio
+async def test_requests_share_one_keep_alive_client(configured: None) -> None:
+    """RCH-42 (#7565): one client per process, not a new connection per data-plane request."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"status": 200})
+
+    with _transport(handler) as built:
+        for _ in range(3):
+            await request_sandbox_serve(sandbox_id="s", bundle={}, request={})
+        assert built.call_count == 1
+        shared = mock_sandbox._shared_client
+        assert shared is not None and not shared.is_closed
+
+        await mock_sandbox.close_sandbox_client()
+        assert shared.is_closed and mock_sandbox._shared_client is None
+        await request_sandbox_serve(sandbox_id="s", bundle={}, request={})
+        assert built.call_count == 2  # a closed client is replaced, not reused
+    await mock_sandbox.close_sandbox_client()
+
+
+@pytest.mark.asyncio
+async def test_the_per_request_timeout_still_applies(configured: None) -> None:
+    seen: Dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["timeout"] = request.extensions.get("timeout")
+        return httpx.Response(200, json={"status": 200})
+
+    with _transport(handler):
+        await request_sandbox_serve(sandbox_id="s", bundle={}, request={}, timeout=1.5)
+    assert seen["timeout"]["read"] == 1.5
+    await mock_sandbox.close_sandbox_client()
+
+
+@pytest.mark.asyncio
+async def test_closing_without_a_client_is_harmless() -> None:
+    mock_sandbox._shared_client = None
+    await mock_sandbox.close_sandbox_client()
 
 
 def test_bundle_carries_the_frozen_spec_and_folded_settings() -> None:
