@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.6] - 2026-12-21
+
+### Fixed
+- **xRegistry, `agents.json` and `llms.txt` no longer read every published version per request (RCH-41,
+  #7564).** OpenAPI 1.794.6 (no schema change). A new lean `list_latest_published_versions_for_projects`
+  (`DISTINCT ON`, five columns, no change report or tags) replaces the full Browse version read; the
+  xRegistry cache key is `get_published_versions_fingerprint` (count and newest timestamps), so a hit is one
+  aggregate query; concurrent misses of one key build once; the 18 xRegistry handlers are plain `def`.
+
 ## [1.982.5] - 2026-12-21
 
 ### Fixed

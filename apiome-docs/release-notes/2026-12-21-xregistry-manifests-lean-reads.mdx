@@ -1,0 +1,23 @@
+---
+slug: xregistry-manifests-lean-reads
+title: "xRegistry, agents.json and llms.txt: lighter on every request"
+description: "The live xRegistry and the agentic-web manifests read only each API's latest version, and a cached registry costs one small query."
+authors: [apiome]
+---
+
+**Fixed.** Every request to an organization's live xRegistry, `agents.json` or `llms.txt` read every
+published version of every API, with its change report, before it even looked in the cache. On an
+organization with many versions that slowed every response and could stall other requests to the
+REST service. (#7564)
+
+{/* truncate */}
+
+- **Only the latest version is read.** Each API contributes its latest published version, read on its own,
+  without change reports or tags. What the registry and the manifests list is unchanged.
+- **A cached registry costs one small query.** The xRegistry is reused until a version is published,
+  unpublished, edited or removed, which it now notices from a count and the newest timestamps.
+- **No duplicate rebuilds.** Requests that arrive together while the registry is rebuilt wait for that one
+  rebuild instead of each starting their own, and no request blocks the service while it waits.
+- apiome-rest 1.982.6 (OpenAPI 1.794.6, no schema change).
+
+See [Serve an xRegistry](/ship/serve-an-xregistry).
