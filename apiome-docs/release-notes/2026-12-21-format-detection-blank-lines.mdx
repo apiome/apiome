@@ -15,8 +15,9 @@ request. This affected `POST /v1/import/detect` and the auto-detection every imp
 - **Detection is linear.** Every line-based format check (API Blueprint, Smithy, TypeSpec, GraphQL,
   Thrift, Protobuf, Avro IDL, RELAX NG compact, CUE, Dhall, Pkl, Zod, TypeScript, Pydantic, nginx,
   HAProxy, Traefik, `.http` files and the removed mainframe and data-platform formats) now reads only
-  spaces and tabs before its marker on that line. A 200 KB body of newlines is classified in
-  milliseconds.
+  spaces and tabs before its marker on that line, and no repeated part of a check runs on into the
+  following lines. A 200 KB body of newlines, or of repeated Avro annotation, Pkl modifier, Zod or
+  TypeScript declaration lines, is classified in milliseconds.
 - **Marker checks read the first 256 KB.** The API Blueprint, Smithy, TypeSpec and GraphQL markers
   are read from the start of the document only. Registered importers still see the whole document.
 - **The detect endpoint caps its text.** `text` in a

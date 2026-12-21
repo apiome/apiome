@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The regex sniffers in `app.format_detection` read only the first 256 KB (`SNIFF_PREFIX_CHARS`), and
   `DetectFormatRequest.text` is capped at 20 MiB (`maxLength` 20971520; longer is a 422).
   `tests/test_sniffer_regex_linear.py` rejects the `^\s*` shape and times every sniffer on 200 KB of newlines.
+  Runs that could still cross lines are kept to one line too: the Avro IDL markers no longer match the annotation
+  lines before them, and the Pkl modifier, Zod annotation and TypeScript type-parameter runs stop at a newline,
+  so repeated `@a` / `open` / `export const a:` / `export type A<` lines are linear as well (timed in the same test).
 
 ## [1.982.4] - 2026-12-18
 

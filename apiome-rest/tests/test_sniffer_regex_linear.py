@@ -23,7 +23,13 @@ from pathlib import Path
 from typing import Iterator, List, Optional, Tuple
 
 import pytest
-from app import format_detection
+from app import (
+    avro_idl_parser,
+    format_detection,
+    pkl_parser,
+    typescript_types_parser,
+    zod_parser,
+)
 from app.auth import validate_session_credentials
 from app.format_detection import (
     _SNIFFERS,
@@ -218,6 +224,43 @@ def test_detect_route_answers_blank_line_flood_quickly():
     assert response.status_code == 200
     assert response.json()["matched"] is False
     assert elapsed < _BUDGET_SECONDS * 8
+
+
+# ---------------------------------------------------------------------------
+# Timing guard: repeated non-blank lines a cross-line run used to swallow
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("module", "name", "line"),
+    [
+        (avro_idl_parser, "_PROTOCOL_MARKER_RE", "@a\n"),
+        (avro_idl_parser, "_DECLARATION_MARKER_RE", "@a\n"),
+        (pkl_parser, "_DECLARATION_RE", "open\n"),
+        (zod_parser, "_EXPORTED_SCHEMA_RE", "export const a:\n"),
+        (typescript_types_parser, "_DECLARATION_RE", "export type A<\n"),
+    ],
+    ids=["avro-protocol", "avro-declaration", "pkl", "zod", "typescript"],
+)
+def test_pattern_is_linear_on_repeated_lines(module, name, line):
+    pattern = getattr(module, name)
+    flood = line * (len(_FLOOD) // len(line))
+    assert _timed(pattern.search, flood) < _BUDGET_SECONDS
+
+
+@pytest.mark.parametrize(
+    ("module", "name", "text"),
+    [
+        (avro_idl_parser, "_PROTOCOL_MARKER_RE", '@namespace("a.b")\n  @x(1)\nprotocol Demo {\n}\n'),
+        (avro_idl_parser, "_DECLARATION_MARKER_RE", '@aliases(["B"])\nrecord A {\n}\n'),
+        (pkl_parser, "_DECLARATION_RE", "open abstract class Pet {\n}\n"),
+        (zod_parser, "_EXPORTED_SCHEMA_RE", "export const A: z.ZodType<Pet> = z.lazy(() => B);\n"),
+        (typescript_types_parser, "_DECLARATION_RE", "export type Box<T> = { value: T };\n"),
+    ],
+    ids=["avro-protocol", "avro-declaration", "pkl", "zod", "typescript"],
+)
+def test_repeated_line_patterns_still_match_their_markers(module, name, text):
+    assert getattr(module, name).search(text)
 
 
 # ---------------------------------------------------------------------------

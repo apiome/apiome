@@ -211,7 +211,7 @@ _MODULE_RE = re.compile(r"^[ \t]*module\s+[A-Za-z_][\w.]*\s*$", re.MULTILINE)
 #: A ``class`` declaration in Pkl's brace form (``class Order {``, ``open class B extends A {``)
 #: — not Python's ``class Order(BaseModel):`` — or a ``typealias``.
 _DECLARATION_RE = re.compile(
-    r"^[ \t]*(?:(?:open|abstract|external|local)\s+)*"
+    r"^[ \t]*(?:(?:open|abstract|external|local)[ \t]+)*"
     r"(?:class\s+[A-Z]\w*(?:<[^>\n]*>)?(?:\s+extends\s+[\w.]+(?:<[^>\n]*>)?)?\s*\{|typealias\s+[A-Z]\w*\b[^\n]*=)",
     re.MULTILINE,
 )

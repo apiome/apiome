@@ -84,7 +84,7 @@ _ENCODING_FAULT_MARKERS: Tuple[str, ...] = ("\x00", "�")
 
 #: A top-level type declaration, the evidence detection weighs.
 _DECLARATION_RE = re.compile(
-    r"^[ \t]*export\s+(?:declare\s+)?(?:interface\s+[A-Za-z_$]|type\s+[A-Za-z_$][\w$]*\s*(?:<[^=]*>)?\s*=|"
+    r"^[ \t]*export\s+(?:declare\s+)?(?:interface\s+[A-Za-z_$]|type\s+[A-Za-z_$][\w$]*\s*(?:<[^=\n]*>)?\s*=|"
     r"(?:const\s+)?enum\s+[A-Za-z_$])",
     re.MULTILINE,
 )
