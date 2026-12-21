@@ -6,13 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.982.5] - 2026-12-21
+## [1.982.7] - 2026-12-21
 
 ### Fixed
-- **Saved MCP catalog searches: create and `filters` PATCH no longer 500 (RCH-17, #7540).** OpenAPI 1.794.5
-  (no schema change). `create_mcp_saved_search` and `update_mcp_saved_search` bind `filters` through
-  `psycopg2.extras.Json`; a raw `dict` raised `can't adapt type 'dict'` before the statement was sent.
-- **Format sniffers stay linear on blank-line floods (RCH-12, #7535).** OpenAPI 1.794.5.
+- **Format sniffers stay linear on blank-line floods (RCH-12, #7535).** OpenAPI 1.794.7.
   Every line-anchored (`re.MULTILINE`) sniffer in `app/` opened `^\s*`, which costs O(n²) on a body of newlines
   while `re` holds the GIL, so one `POST /v1/import/detect` could freeze the process. They now open `^[ \t]*`.
   The regex sniffers in `app.format_detection` read only the first 256 KB (`SNIFF_PREFIX_CHARS`), and
@@ -21,6 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Runs that could still cross lines are kept to one line too: the Avro IDL markers no longer match the annotation
   lines before them, and the Pkl modifier, Zod annotation and TypeScript type-parameter runs stop at a newline,
   so repeated `@a` / `open` / `export const a:` / `export type A<` lines are linear as well (timed in the same test).
+
+## [1.982.6] - 2026-12-21
+
+### Fixed
+- **Lint report work runs off the event loop (RCH-40, #7563).** OpenAPI 1.794.6 (no schema change).
+  `app.lint_report_engine.build_lint_report` runs its stored-report read, OpenAPI rebuild, canonical
+  re-lint, compatibility run, guided lint, guide-revision pin and report persistence in a worker thread
+  (`run_in_threadpool`); only the two `capture_*_evidence` coroutines stay on the loop.
+
+## [1.982.5] - 2026-12-21
+
+### Fixed
+- **Saved MCP catalog searches: create and `filters` PATCH no longer 500 (RCH-17, #7540).** OpenAPI 1.794.5
+  (no schema change). `create_mcp_saved_search` and `update_mcp_saved_search` bind `filters` through
+  `psycopg2.extras.Json`; a raw `dict` raised `can't adapt type 'dict'` before the statement was sent.
 
 ## [1.982.4] - 2026-12-18
 
