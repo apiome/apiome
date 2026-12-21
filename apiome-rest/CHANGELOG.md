@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.982.6] - 2026-12-21
+
+### Fixed
+- **Lint report work runs off the event loop (RCH-40, #7563).** OpenAPI 1.794.6 (no schema change).
+  `app.lint_report_engine.build_lint_report` runs its stored-report read, OpenAPI rebuild, canonical
+  re-lint, compatibility run, guided lint, guide-revision pin and report persistence in a worker thread
+  (`run_in_threadpool`); only the two `capture_*_evidence` coroutines stay on the loop.
+
 ## [1.982.5] - 2026-12-21
 
 ### Fixed
