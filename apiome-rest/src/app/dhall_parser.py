@@ -124,14 +124,14 @@ _RECORD_TYPE, _RECORD, _FIELD, _UNION_TYPE = 7, 8, 9, 11
 _NATURAL, _INTEGER, _TEXT = 15, 16, 18
 
 #: A ``let`` binding at the start of a line.
-_LET_RE = re.compile(r"^\s*let\s+[A-Za-z_][\w/-]*\s*(?::|=)", re.MULTILINE)
+_LET_RE = re.compile(r"^[ \t]*let\s+[A-Za-z_][\w/-]*\s*(?::|=)", re.MULTILINE)
 #: A typed field written the Dhall way, with whitespace before the colon (``id : Text``). YAML and
 #: JSON never put a space there, so ``summary: List widgets`` is not mistaken for Dhall.
 _TYPED_FIELD_RE = re.compile(
     r"\b[A-Za-z_]\w*\s+:\s+(?:Text|Natural|Integer|Double|Bool|Optional\s+\S|List\s+\S)"
 )
 _FOREIGN_MARKERS_RE = re.compile(
-    r"^\s*package\s+\w+\s*$|^#\w+\s*:|^\s*module\s+[\w.]+\s*$|^\s*class\s+[A-Z]|\|\s*doc\s+\"|\bstd\.\w",
+    r"^[ \t]*package\s+\w+\s*$|^#\w+\s*:|^[ \t]*module\s+[\w.]+\s*$|^[ \t]*class\s+[A-Z]|\|\s*doc\s+\"|\bstd\.\w",
     re.MULTILINE,
 )
 _REMOTE_IMPORT_RE = re.compile(r"\bhttps?://[^\s)]+")

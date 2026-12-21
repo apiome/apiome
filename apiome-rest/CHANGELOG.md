@@ -6,14 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.982.6] - 2026-12-21
+## [1.982.8] - 2026-12-21
 
 ### Fixed
 - **xRegistry, `agents.json` and `llms.txt` no longer read every published version per request (RCH-41,
-  #7564).** OpenAPI 1.794.6 (no schema change). A new lean `list_latest_published_versions_for_projects`
+  #7564).** OpenAPI 1.794.8 (no schema change). A new lean `list_latest_published_versions_for_projects`
   (`DISTINCT ON`, five columns, no change report or tags) replaces the full Browse version read; the
   xRegistry cache key is `get_published_versions_fingerprint` (count and newest timestamps), so a hit is one
   aggregate query; concurrent misses of one key build once; the 18 xRegistry handlers are plain `def`.
+
+## [1.982.7] - 2026-12-21
+
+### Fixed
+- **Format sniffers stay linear on blank-line floods (RCH-12, #7535).** OpenAPI 1.794.7.
+  Every line-anchored (`re.MULTILINE`) sniffer in `app/` opened `^\s*`, which costs O(n²) on a body of newlines
+  while `re` holds the GIL, so one `POST /v1/import/detect` could freeze the process. They now open `^[ \t]*`.
+  The regex sniffers in `app.format_detection` read only the first 256 KB (`SNIFF_PREFIX_CHARS`), and
+  `DetectFormatRequest.text` is capped at 20 MiB (`maxLength` 20971520; longer is a 422).
+  `tests/test_sniffer_regex_linear.py` rejects the `^\s*` shape and times every sniffer on 200 KB of newlines.
+  Runs that could still cross lines are kept to one line too: the Avro IDL markers no longer match the annotation
+  lines before them, and the Pkl modifier, Zod annotation and TypeScript type-parameter runs stop at a newline,
+  so repeated `@a` / `open` / `export const a:` / `export type A<` lines are linear as well (timed in the same test).
+
+## [1.982.6] - 2026-12-21
+
+### Fixed
+- **Lint report work runs off the event loop (RCH-40, #7563).** OpenAPI 1.794.6 (no schema change).
+  `app.lint_report_engine.build_lint_report` runs its stored-report read, OpenAPI rebuild, canonical
+  re-lint, compatibility run, guided lint, guide-revision pin and report persistence in a worker thread
+  (`run_in_threadpool`); only the two `capture_*_evidence` coroutines stay on the loop.
 
 ## [1.982.5] - 2026-12-21
 

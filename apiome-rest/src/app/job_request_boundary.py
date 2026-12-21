@@ -84,7 +84,7 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
     # Lint: evaluate a style guide's custom rules over a document.
     "custom_rule_dsl": frozenset({"evaluate_custom_rules"}),
     # Lint: a revision's report — the stored one when current, else a fresh lint (JOB-1.15).
-    "lint_report_engine": frozenset({"build_lint_report", "_lint_revision"}),
+    "lint_report_engine": frozenset({"build_lint_report", "_lint_revision", "_score_revision"}),
     # Lint: rebuild, lint and store a revision's score (import, push, fork).
     "version_quality_capture": frozenset({"capture_version_quality_score"}),
     # Lint: the ``lint.revision`` job handler.

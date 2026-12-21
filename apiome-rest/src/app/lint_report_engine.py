@@ -18,7 +18,10 @@ de-duplicated by the evidence store.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
+
+from fastapi.concurrency import run_in_threadpool
 
 from .axis_score import catalog_axis_evaluation
 from .compatibility_engine import CompatibilityCheckEngine, openapi_for_revision
@@ -297,6 +300,56 @@ def _stored_report_and_spec(
     return report, head_spec
 
 
+def _stored_or_canonical_report(
+    version: Dict[str, Any],
+    project_id: str,
+    tenant_slug: str,
+    tenant_id: str,
+    *,
+    resolved_base_id: Optional[str],
+    catalog_item: Optional[Dict[str, Any]],
+) -> Tuple[Optional[LintReportResponse], Dict[str, Any], Optional[Dict[str, Any]]]:
+    """The report :func:`build_lint_report` can answer without linting the OpenAPI document.
+
+    Synchronous and blocking (DB reads, the freshness rebuild, a canonical re-lint and its
+    write-back): the async caller runs it in a worker thread.
+
+    Args:
+        version: The resolved ``versions`` row.
+        project_id: The owning project id.
+        tenant_slug: The tenant slug, used to rebuild the OpenAPI document.
+        tenant_id: The tenant id.
+        resolved_base_id: The base revision's id; with one, nothing stored applies.
+        catalog_item: Optional catalog item row for the canonical-model re-lint.
+
+    Returns:
+        ``(report, captured, head_spec)``: the stored or canonical report, or ``None`` when the
+        revision needs a lint; the revision's stored scores; and the OpenAPI document the freshness
+        check rebuilt, if it built one (so the lint does not build it again).
+    """
+    captured = _captured_scores(version, tenant_id)
+    if resolved_base_id is not None:
+        return None, captured, None
+    stored, head_spec = _stored_report_and_spec(
+        version, project_id, tenant_slug, tenant_id, captured=captured
+    )
+    if stored is not None:
+        return stored, captured, head_spec
+    canonical_report = _try_relint_canonical_source(version, catalog_item=catalog_item)
+    if canonical_report and canonical_report.get("report_fingerprint"):
+        # Persist the reconstructed native report so this legacy import is not re-linted
+        # on every open (best-effort; the report is returned either way).
+        _persist_canonical_report(version, tenant_id, canonical_report)
+        report = lint_report_response_from_persisted_dict(
+            version=version,
+            project_id=project_id,
+            report=canonical_report,
+            captured=captured,
+        )
+        return report, captured, head_spec
+    return None, captured, head_spec
+
+
 async def build_lint_report(
     version: Dict[str, Any],
     project_id: str,
@@ -330,26 +383,21 @@ async def build_lint_report(
 
     Returns:
         The quality score, grade and itemized findings for ``version``.
+
+    Every blocking step (DB reads and writes, the OpenAPI rebuild, the lint) runs in a worker
+    thread, so the calling event loop keeps serving other requests (RCH-40, #7563).
     """
-    captured = _captured_scores(version, tenant_id)
-    head_spec: Optional[Dict[str, Any]] = None
-    if resolved_base_id is None:
-        stored, head_spec = _stored_report_and_spec(
-            version, project_id, tenant_slug, tenant_id, captured=captured
-        )
-        if stored is not None:
-            return stored
-        canonical_report = _try_relint_canonical_source(version, catalog_item=catalog_item)
-        if canonical_report and canonical_report.get("report_fingerprint"):
-            # Persist the reconstructed native report so this legacy import is not re-linted
-            # on every open (best-effort; the report is returned either way).
-            _persist_canonical_report(version, tenant_id, canonical_report)
-            return lint_report_response_from_persisted_dict(
-                version=version,
-                project_id=project_id,
-                report=canonical_report,
-                captured=captured,
-            )
+    stored, captured, head_spec = await run_in_threadpool(
+        _stored_or_canonical_report,
+        version,
+        project_id,
+        tenant_slug,
+        tenant_id,
+        resolved_base_id=resolved_base_id,
+        catalog_item=catalog_item,
+    )
+    if stored is not None:
+        return stored
     return await _lint_revision(
         version,
         project_id,
@@ -375,6 +423,10 @@ async def _lint_revision(
 ) -> LintReportResponse:
     """Lint the revision's rebuilt OpenAPI document under its style guide and shape the report.
 
+    The rebuild, compatibility run and lint (:func:`_score_revision`) and the pin, persistence and
+    shaping (:func:`_finish_lint_report`) are blocking, so each runs in a worker thread; only the
+    evidence captures, which are coroutines, run on the event loop (RCH-40, #7563).
+
     Args:
         version: The resolved ``versions`` row.
         project_id: The owning project id.
@@ -387,6 +439,80 @@ async def _lint_revision(
 
     Returns:
         The fresh report. A base-less one is also persisted onto the revision (best-effort).
+    """
+    run = await run_in_threadpool(
+        _score_revision,
+        version,
+        project_id,
+        tenant_slug,
+        tenant_id,
+        captured=captured,
+        head_spec=head_spec,
+        base_version=base_version,
+        resolved_base_id=resolved_base_id,
+    )
+    await _capture_lint_evidence(run)
+    return await run_in_threadpool(_finish_lint_report, run)
+
+
+@dataclass
+class _ScoredRevision:
+    """One revision's fresh lint, between scoring and the stored, shaped report.
+
+    Attributes:
+        version: The resolved ``versions`` row.
+        project_id: The owning project id.
+        tenant_id: The tenant id.
+        captured: The revision's stored scores.
+        head_spec: The revision's rebuilt OpenAPI document.
+        base_version: The base revision row, or ``None``.
+        base_spec: The base revision's rebuilt OpenAPI document, or ``None``.
+        resolved_base_id: The base revision's id, or ``None``.
+        compatibility_overall: The compatibility verdict against the base, or ``None``.
+        result: The guided lint result.
+        guide: The style guide that scored it.
+    """
+
+    version: Dict[str, Any]
+    project_id: str
+    tenant_id: str
+    captured: Dict[str, Any]
+    head_spec: Dict[str, Any]
+    base_version: Optional[Dict[str, Any]]
+    base_spec: Optional[Dict[str, Any]]
+    resolved_base_id: Optional[str]
+    compatibility_overall: Optional[str]
+    result: Any
+    guide: Any
+
+
+def _score_revision(
+    version: Dict[str, Any],
+    project_id: str,
+    tenant_slug: str,
+    tenant_id: str,
+    *,
+    captured: Dict[str, Any],
+    head_spec: Optional[Dict[str, Any]],
+    base_version: Optional[Dict[str, Any]],
+    resolved_base_id: Optional[str],
+) -> _ScoredRevision:
+    """Rebuild the document (and base), run the compatibility check, and lint under the style guide.
+
+    Synchronous and blocking: :func:`_lint_revision` runs it in a worker thread.
+
+    Args:
+        version: The resolved ``versions`` row.
+        project_id: The owning project id.
+        tenant_slug: The tenant slug.
+        tenant_id: The tenant id.
+        captured: The revision's stored scores.
+        head_spec: The rebuilt OpenAPI document when the freshness check already built it.
+        base_version: Optional base revision row for the compatibility findings.
+        resolved_base_id: The base revision's id, or ``None``.
+
+    Returns:
+        The scored revision, ready for the evidence captures and :func:`_finish_lint_report`.
     """
     if head_spec is None:
         head_spec = openapi_for_revision(version, tenant_slug, tenant_id)
@@ -405,37 +531,77 @@ async def _lint_revision(
     result, guide = guided_lint_openapi_spec(
         head_spec, tenant_id, project_id=project_id, extra_findings=extra_findings
     )
+    return _ScoredRevision(
+        version=version,
+        project_id=project_id,
+        tenant_id=tenant_id,
+        captured=captured,
+        head_spec=head_spec,
+        base_version=base_version,
+        base_spec=base_spec,
+        resolved_base_id=resolved_base_id,
+        compatibility_overall=compatibility_overall,
+        result=result,
+        guide=guide,
+    )
 
+
+async def _capture_lint_evidence(run: _ScoredRevision) -> None:
+    """Record the external validation evidence and, with a base, the oasdiff evidence. Never raises.
+
+    Args:
+        run: The scored revision.
+    """
+    version = run.version
     # CLX-2.2: run default bulk external validation pack → evidence (native score unchanged).
     try:
         from .openapi_validation_evidence import capture_openapi_external_validation_evidence
 
         await capture_openapi_external_validation_evidence(
-            head_spec,
+            run.head_spec,
             version_record_id=str(version["id"]),
-            tenant_id=tenant_id,
-            project_id=project_id,
+            tenant_id=run.tenant_id,
+            project_id=run.project_id,
         )
     except Exception:  # noqa: BLE001 — evidence must never break lint
         pass
 
     # CLX-2.3: when a base revision is supplied, capture independent oasdiff evidence.
-    if base_version is not None:
+    if run.base_version is not None:
         try:
             from .openapi_compatibility_evidence import (
                 capture_oasdiff_compatibility_evidence,
             )
 
             await capture_oasdiff_compatibility_evidence(
-                base_document=base_spec,
-                head_document=head_spec,
+                base_document=run.base_spec,
+                head_document=run.head_spec,
                 version_record_id=str(version["id"]),
-                base_revision_id=str(base_version["id"]),
+                base_revision_id=str(run.base_version["id"]),
                 head_revision_id=str(version["id"]),
             )
         except Exception:  # noqa: BLE001
             pass
 
+
+def _finish_lint_report(run: _ScoredRevision) -> LintReportResponse:
+    """Pin the guide revision, store a base-less report on the revision, and shape the response.
+
+    Synchronous and blocking (DB reads and writes): :func:`_lint_revision` runs it in a worker
+    thread.
+
+    Args:
+        run: The scored revision.
+
+    Returns:
+        The fresh report.
+    """
+    version = run.version
+    tenant_id = run.tenant_id
+    result = run.result
+    guide = run.guide
+    resolved_base_id = run.resolved_base_id
+    captured = run.captured
     findings_out = [
         LintFindingOut(
             id=f.id,
@@ -459,7 +625,7 @@ async def _lint_revision(
         str(version["id"]),
         tenant_id,
         result,
-        head_spec,
+        run.head_spec,
         guide=guide,
         guide_revision_id=guide_revision_id,
     ):
@@ -483,12 +649,12 @@ async def _lint_revision(
     axis_report = result.report_dict()
     if resolved_base_id:
         axis_report["base_revision_id"] = resolved_base_id
-    if compatibility_overall:
-        axis_report["compatibility_overall"] = compatibility_overall
+    if run.compatibility_overall:
+        axis_report["compatibility_overall"] = run.compatibility_overall
     axis_eval = catalog_axis_evaluation(axis_report).as_dict()
 
     return LintReportResponse(
-        project_id=project_id,
+        project_id=run.project_id,
         version_record_id=version["id"],
         version_id=version["version_id"],
         score=result.score,
@@ -501,7 +667,7 @@ async def _lint_revision(
         ],
         report_fingerprint=result.report_fingerprint,
         base_revision_id=resolved_base_id,
-        compatibility_overall=compatibility_overall,
+        compatibility_overall=run.compatibility_overall,
         captured_score=captured.get("quality_score"),
         captured_grade=captured.get("quality_grade"),
         captured_report_fingerprint=captured_fingerprint,

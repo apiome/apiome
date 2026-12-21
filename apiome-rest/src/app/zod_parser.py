@@ -90,7 +90,7 @@ _ZOD_OTHER_SPECIFIERS = frozenset({"zod/v4", "zod/mini", "zod/v4-mini", "zod/v4/
 
 #: An exported Zod value: ``export const X = z.…`` (or a re-export of one).
 _EXPORTED_SCHEMA_RE = re.compile(
-    r"^\s*export\s+(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*(?::[^=]+)?=\s*z\s*\.", re.MULTILINE
+    r"^[ \t]*export\s+(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*(?::[^=\n]+)?=\s*z\s*\.", re.MULTILINE
 )
 
 #: Characters that only appear in source decoded from something that was not UTF-8 text.
@@ -296,7 +296,7 @@ def is_zod_module(text: str) -> bool:
         # A tRPC router module imports Zod for its procedures' inputs; it belongs to FMT-8.3.
         return False
     return bool(
-        _EXPORTED_SCHEMA_RE.search(text) or re.search(r"^\s*export\s+\*\s+from", text, re.M)
+        _EXPORTED_SCHEMA_RE.search(text) or re.search(r"^[ \t]*export\s+\*\s+from", text, re.M)
     )
 
 

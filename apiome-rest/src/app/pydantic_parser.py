@@ -65,7 +65,7 @@ _ENCODING_FAULT_MARKERS: Tuple[str, ...] = ("\x00", "�")
 #: A ``class X(...BaseModel...)`` line — the detection evidence.
 _MODEL_CLASS_RE = re.compile(r"^class\s+\w+\s*\([^)]*\b(?:BaseModel|RootModel)\b", re.MULTILINE)
 _PYDANTIC_IMPORT_RE = re.compile(
-    r"^\s*(?:from\s+pydantic(?:\.\w+)*\s+import|import\s+pydantic)\b", re.M
+    r"^[ \t]*(?:from\s+pydantic(?:\.\w+)*\s+import|import\s+pydantic)\b", re.M
 )
 
 #: Modules whose names a model may import without the upload containing them: the standard

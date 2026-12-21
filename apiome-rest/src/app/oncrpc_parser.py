@@ -137,7 +137,7 @@ def is_oncrpc(content: str) -> bool:
 
 #: Markers of the C-family IDLs whose ``struct X { … };`` looks like XDR: an OMG IDL ``module`` or
 #: ``interface``, a C preprocessor line, a Cap'n Proto ordinal.
-_NOT_XDR_RE = re.compile(r"\b(module|interface)\s+\w+|^\s*#\s*(include|define|pragma)\b|@\d+\b", re.MULTILINE)
+_NOT_XDR_RE = re.compile(r"\b(module|interface)\s+\w+|^[ \t]*#\s*(include|define|pragma)\b|@\d+\b", re.MULTILINE)
 
 
 def is_xdr_types_only(content: str) -> bool:

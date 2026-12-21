@@ -111,29 +111,59 @@ class FormatDetection:
 # :class:`DetectionResult` — ``NO_MATCH`` when its marker is absent, or a
 # confidence + ``format`` key + ``reason`` when present. They must be cheap and
 # must never raise (an unrecognized input is simply not a match).
+#
+# Every line-anchored (``re.MULTILINE``) marker below starts ``^[ \t]*``, never
+# ``^\s*``: with ``re.M`` the ``^`` matches at every line start and ``\s*`` would
+# then swallow every following blank line before failing, so a body of n newlines
+# cost O(n²) per pattern — while ``re`` holds the GIL and stalls the whole process
+# (RCH-12, #7535). ``tests/test_sniffer_regex_linear.py`` keeps the shape out.
+
+#: How much of a document the marker-regex sniffers read (RCH-12, #7535). Their markers
+#: (``FORMAT: 1A``, ``$version``, ``namespace``, ``import "@typespec/…"``, a GraphQL root
+#: type) sit in a document's opening lines, so the head is enough to name the format, and
+#: a hostile multi-megabyte body costs no more than this much scanning per pattern.
+SNIFF_PREFIX_CHARS = 256 * 1024
+
+#: The longest ``text`` ``POST /v1/import/detect`` accepts (RCH-12, #7535): 20 MiB, the
+#: elevated tier's document ceiling (twice ``maxDocumentBytes`` in
+#: ``data/oas_resource_limits.json``). Anything longer could never be imported anyway.
+MAX_DETECT_TEXT_CHARS = 20 * 1024 * 1024
 
 # A leading ``#%RAML`` comment is the spec-mandated first line of a RAML document.
 _RAML_RE = re.compile(r"^\s*#%RAML\s+(\d+\.\d+)", re.IGNORECASE)
 # API Blueprint declares its version with a ``FORMAT: 1A`` metadata line.
-_API_BLUEPRINT_RE = re.compile(r"^\s*FORMAT\s*:\s*1A\b", re.IGNORECASE | re.MULTILINE)
+_API_BLUEPRINT_RE = re.compile(r"^[ \t]*FORMAT\s*:\s*1A\b", re.IGNORECASE | re.MULTILINE)
 # Protobuf files pin the wire syntax with ``syntax = "proto2"|"proto3"``.
 _PROTOBUF_RE = re.compile(r"""\bsyntax\s*=\s*['"]proto([23])['"]""")
 # Smithy IDL opens with a control statement ``$version: "2.0"``.
-_SMITHY_VERSION_RE = re.compile(r"""^\s*\$version\s*:\s*['"]\d""", re.MULTILINE)
-_SMITHY_KEYWORD_RE = re.compile(r"^\s*(service|structure|operation|resource)\s+\w", re.MULTILINE)
+_SMITHY_VERSION_RE = re.compile(r"""^[ \t]*\$version\s*:\s*['"]\d""", re.MULTILINE)
+_SMITHY_KEYWORD_RE = re.compile(r"^[ \t]*(service|structure|operation|resource)\s+\w", re.MULTILINE)
 # A namespace declaration is shared by Smithy and TypeSpec, so it is only a weak
 # signal on its own (the two disambiguate via their distinctive markers below).
-_NAMESPACE_RE = re.compile(r"^\s*namespace\s+[\w.]+", re.MULTILINE)
+_NAMESPACE_RE = re.compile(r"^[ \t]*namespace\s+[\w.]+", re.MULTILINE)
 # TypeSpec imports its standard library and declares models/operations.
-_TYPESPEC_IMPORT_RE = re.compile(r"""^\s*import\s+['"]@typespec/""", re.MULTILINE)
-_TYPESPEC_DECL_RE = re.compile(r"^\s*(model|op|interface)\s+\w", re.MULTILINE)
+_TYPESPEC_IMPORT_RE = re.compile(r"""^[ \t]*import\s+['"]@typespec/""", re.MULTILINE)
+_TYPESPEC_DECL_RE = re.compile(r"^[ \t]*(model|op|interface)\s+\w", re.MULTILINE)
 # GraphQL SDL defines a root operation type or an explicit schema block.
-_GRAPHQL_RE = re.compile(r"^\s*(type\s+(Query|Mutation|Subscription)\b|schema\s*\{)", re.MULTILINE)
+_GRAPHQL_RE = re.compile(r"^[ \t]*(type\s+(Query|Mutation|Subscription)\b|schema\s*\{)", re.MULTILINE)
 
 
 def _text_of(payload: DetectionInput) -> str:
     """Return the raw document text for content sniffing (empty when absent)."""
     return payload.text or ""
+
+
+def _head_of(payload: DetectionInput) -> str:
+    """Return the first :data:`SNIFF_PREFIX_CHARS` of the document text, for the regex sniffers.
+
+    Args:
+        payload: The document being classified.
+
+    Returns:
+        At most :data:`SNIFF_PREFIX_CHARS` characters from the start of ``payload.text``
+        (empty when there is no text).
+    """
+    return _text_of(payload)[:SNIFF_PREFIX_CHARS]
 
 
 def _sniff_raml(payload: DetectionInput) -> DetectionResult:
@@ -146,7 +176,7 @@ def _sniff_raml(payload: DetectionInput) -> DetectionResult:
 
 
 def _sniff_api_blueprint(payload: DetectionInput) -> DetectionResult:
-    if _API_BLUEPRINT_RE.search(_text_of(payload)):
+    if _API_BLUEPRINT_RE.search(_head_of(payload)):
         return DetectionResult(
             confidence=0.95, format="api-blueprint", reason="`FORMAT: 1A` marker"
         )
@@ -175,7 +205,7 @@ def _sniff_protobuf(payload: DetectionInput) -> DetectionResult:
 
 
 def _sniff_graphql(payload: DetectionInput) -> DetectionResult:
-    if _GRAPHQL_RE.search(_text_of(payload)):
+    if _GRAPHQL_RE.search(_head_of(payload)):
         return DetectionResult(
             confidence=0.9, format="graphql", reason="GraphQL root type / `schema {}` block"
         )
@@ -211,7 +241,7 @@ def _sniff_odata(payload: DetectionInput) -> DetectionResult:
 
 
 def _sniff_smithy(payload: DetectionInput) -> DetectionResult:
-    text = _text_of(payload)
+    text = _head_of(payload)
     has_version = bool(_SMITHY_VERSION_RE.search(text))
     has_namespace = bool(_NAMESPACE_RE.search(text))
     has_keyword = bool(_SMITHY_KEYWORD_RE.search(text))
@@ -229,7 +259,7 @@ def _sniff_smithy(payload: DetectionInput) -> DetectionResult:
 
 
 def _sniff_typespec(payload: DetectionInput) -> DetectionResult:
-    text = _text_of(payload)
+    text = _head_of(payload)
     if _TYPESPEC_IMPORT_RE.search(text):
         return DetectionResult(confidence=0.97, format="typespec", reason="`import \"@typespec/...\"`")
     has_namespace = bool(_NAMESPACE_RE.search(text))

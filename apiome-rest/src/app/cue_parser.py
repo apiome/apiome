@@ -139,7 +139,7 @@ _EXPRESSIBLE_BUILTINS = frozenset(
     {"strings.MinRunes", "strings.MaxRunes", "list.MinItems", "list.MaxItems", "list.UniqueItems"}
 )
 
-_PACKAGE_RE = re.compile(r"^\s*package\s+([A-Za-z_][A-Za-z0-9_]*)\s*$", re.MULTILINE)
+_PACKAGE_RE = re.compile(r"^[ \t]*package\s+([A-Za-z_][A-Za-z0-9_]*)\s*$", re.MULTILINE)
 _DEFINITION_RE = re.compile(r"^#([A-Za-z][A-Za-z0-9_]*)\s*:", re.MULTILINE)
 _HIDDEN_DEFINITION_RE = re.compile(r"^#?_[A-Za-z0-9_]*\s*:", re.MULTILINE)
 _FIELD_RE = re.compile(r"^\s*(#?[A-Za-z_$][A-Za-z0-9_$]*|\"[^\"]*\")\s*[?!]?\s*:")

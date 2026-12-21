@@ -1,0 +1,22 @@
+---
+slug: lint-report-event-loop
+title: "Lint reports no longer stall other requests"
+description: "Building a lint report now runs its slow steps in a worker thread, so the REST service keeps answering while it works."
+authors: [apiome]
+---
+
+**Fixed.** Building a revision's lint report ran its slow steps on the REST service's single event
+loop: reading the stored report, rebuilding the OpenAPI document, linting it, the compatibility check
+against a base revision and storing the result. On a large specification that took seconds, and
+every other request to the same process waited, health checks included. (#7563)
+
+{/* truncate */}
+
+- **The service keeps answering.** Each of those steps now runs in a worker thread. Only the
+  validation and oasdiff evidence captures still run on the event loop.
+- **Same reports.** Scores, findings and what is stored on the revision are unchanged. This covers the
+  `lint.revision` job behind `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/lint`
+  and the API Library lint report, and the lint component of an API check suite run.
+- apiome-rest 1.982.6 (OpenAPI 1.794.6, no schema change).
+
+See [Lint](/reference/rest/lint).
