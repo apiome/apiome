@@ -1,0 +1,26 @@
+---
+slug: browse-spec-viewer-lazy-text
+title: "Large specifications stay responsive on Browse"
+description: "The Browse version page no longer rebuilds the specification's text on every keystroke, and loads the YAML library only when it is needed."
+authors: [apiome]
+---
+
+**Fixed.** On a Browse version page, the specification viewer used to turn the whole specification
+into JSON or YAML text on every update, even in **Overview** where that text is never shown. Each
+keystroke in **Find in this version** and each sidebar click paid that cost again, which made a
+large specification slow to use. (#7610)
+
+{/* truncate */}
+
+## Fixed
+
+- **Text only when it is shown.** The JSON or YAML text is built when you open **Code**, or when
+  you use **Copy contents** or **Download**. It is built once per specification and format, and
+  reused until either changes.
+- **A lighter page.** The YAML library is loaded only when you choose **YAML**, copy or download as
+  YAML, so it is no longer part of the version page's first download.
+- **Same views.** What **Overview**, **Code** and **Visual** show is unchanged. Switching **Code**
+  to YAML on a large specification may show *Preparing YAML...* for a moment.
+- apiome-browse 0.70.9.
+
+See [Browse published specs](/ship/browse-published-specs).

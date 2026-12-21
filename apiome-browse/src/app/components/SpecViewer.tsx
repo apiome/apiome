@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import YAML from 'yaml';
 import { useTheme, specThemes, SpecTheme } from './ThemeProvider';
 import { operationAnchorId, schemaAnchorId } from '../../../lib/search/anchors';
 import { HTTP_METHOD_TONE } from './search/httpMethodTone';
@@ -10,6 +9,7 @@ import { Highlight } from './search/Highlight';
 import type { FindResult } from '../../../lib/search/findInVersion';
 import { TryItPanel } from './tryit/TryItPanel';
 import { CheckPayloadPanel } from './contracts/CheckPayloadPanel';
+import { createSpecTextCache, type SpecText, type SpecTextFormat } from '../../../lib/spec/specText';
 import { OperationSnippetTabs } from './sdk/OperationSnippetTabs';
 
 const Editor = dynamic(() => import('@monaco-editor/react'), {
@@ -120,7 +120,7 @@ export function SpecViewer({
 }: SpecViewerProps) {
   const { specTheme, setSpecTheme, resolvedTheme } = useTheme();
   const [format, setFormat] = useState<SpecFormat>('openapi');
-  const [viewFormat, setViewFormat] = useState<'json' | 'yaml'>('json');
+  const [viewFormat, setViewFormat] = useState<SpecTextFormat>('json');
   const [viewMode, setViewMode] = useState<ViewMode>('overview');
   const [spec, setSpec] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
@@ -130,6 +130,13 @@ export function SpecViewer({
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [lineNumbers, setLineNumbers] = useState(true);
   const [wordWrap, setWordWrap] = useState(false);
+  // The spec's text is made only for the Code view, copy and download, once per (spec, format),
+  // never in the render body: a multi-MB spec costs tens of ms per serialisation (RCB-31, #7610).
+  const specTextCache = useRef<ReturnType<typeof createSpecTextCache> | null>(null);
+  const [codeText, setCodeText] = useState<SpecText | null>(null);
+  const [codeTextError, setCodeTextError] = useState<{ spec: unknown; format: SpecTextFormat; message: string } | null>(
+    null
+  );
 
   const buildUrl = useCallback(
     (f: SpecFormat) => {
@@ -176,16 +183,45 @@ export function SpecViewer({
     loadSpec();
   }, [loadSpec]);
 
-  const specContent = spec
-    ? viewFormat === 'json'
-      ? JSON.stringify(spec, null, 2)
-      : YAML.stringify(spec)
-    : '';
-  const lineCount = specContent.split('\n').length;
+  /**
+   * The spec's text in the chosen format, serialised at most once per (spec, format).
+   *
+   * @returns The memoised {@link SpecText}; `yaml` is loaded on the first YAML request.
+   */
+  const getSpecText = useCallback((): Promise<SpecText> => {
+    specTextCache.current ??= createSpecTextCache();
+    return specTextCache.current(spec, viewFormat);
+  }, [spec, viewFormat]);
 
-  const downloadSpec = () => {
+  useEffect(() => {
+    if (viewMode !== 'code' || spec == null) return;
+    let cancelled = false;
+    getSpecText().then(
+      (result) => {
+        if (cancelled) return;
+        setCodeText(result);
+        setCodeTextError(null);
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        setCodeTextError({ spec, format: viewFormat, message });
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, spec, viewFormat, getSpecText]);
+
+  // Only the text of the spec and format on screen is shown; a stale one waits for its replacement.
+  const shownText = codeText && codeText.spec === spec && codeText.format === viewFormat ? codeText : null;
+  const shownTextError =
+    codeTextError && codeTextError.spec === spec && codeTextError.format === viewFormat ? codeTextError.message : null;
+
+  const downloadSpec = async () => {
     if (!spec) return;
-    const blob = new Blob([specContent], {
+    const { text } = await getSpecText();
+    const blob = new Blob([text], {
       type: viewFormat === 'json' ? 'application/json' : 'text/yaml',
     });
     const url = URL.createObjectURL(blob);
@@ -200,7 +236,8 @@ export function SpecViewer({
 
   const copyToClipboard = async () => {
     if (!spec) return;
-    await navigator.clipboard.writeText(specContent);
+    const { text } = await getSpecText();
+    await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -249,7 +286,7 @@ export function SpecViewer({
                   { value: 'json', label: 'JSON' },
                   { value: 'yaml', label: 'YAML' },
                 ]}
-                onChange={(v) => setViewFormat(v as 'json' | 'yaml')}
+                onChange={(v) => setViewFormat(v as SpecTextFormat)}
               />
             </>
           )}
@@ -430,31 +467,46 @@ export function SpecViewer({
                   ? `arazzo.${viewFormat}`
                   : `schema.${viewFormat}`}
               </span>
-              <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">{lineCount} lines</span>
+              {shownText && (
+                <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">{shownText.lineCount} lines</span>
+              )}
             </div>
             <SpecMetaSummary spec={spec} format={format} />
           </div>
-          <Editor
-            height="600px"
-            language={viewFormat}
-            value={specContent}
-            theme={monacoThemeMap[specTheme]}
-            options={{
-              readOnly: true,
-              minimap: { enabled: true },
-              lineNumbers: lineNumbers ? 'on' : 'off',
-              wordWrap: wordWrap ? 'on' : 'off',
-              scrollBeyondLastLine: false,
-              fontSize: 13,
-              fontFamily:
-                'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-              automaticLayout: true,
-              folding: true,
-              foldingHighlight: true,
-              renderLineHighlight: 'line',
-              scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
-            }}
-          />
+          {shownTextError && !shownText ? (
+            <p className="p-5 text-[13px] text-rose-800 dark:text-rose-300/90">
+              Could not show the specification as {viewFormat.toUpperCase()}: {shownTextError}
+            </p>
+          ) : !shownText ? (
+            <div className="flex h-[600px] items-center justify-center bg-zinc-50 dark:bg-zinc-900">
+              <div className="flex items-center gap-3">
+                <Spinner />
+                <span className="text-sm text-zinc-600 dark:text-zinc-400">Preparing {viewFormat.toUpperCase()}...</span>
+              </div>
+            </div>
+          ) : (
+            <Editor
+              height="600px"
+              language={viewFormat}
+              value={shownText.text}
+              theme={monacoThemeMap[specTheme]}
+              options={{
+                readOnly: true,
+                minimap: { enabled: true },
+                lineNumbers: lineNumbers ? 'on' : 'off',
+                wordWrap: wordWrap ? 'on' : 'off',
+                scrollBeyondLastLine: false,
+                fontSize: 13,
+                fontFamily:
+                  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+                automaticLayout: true,
+                folding: true,
+                foldingHighlight: true,
+                renderLineHighlight: 'line',
+                scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
+              }}
+            />
+          )}
         </div>
       )}
     </div>
