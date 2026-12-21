@@ -26027,7 +26027,23 @@ class Database:
         sort: str,
         is_pinned: bool,
     ) -> Dict[str, Any]:
-        """Insert a saved catalog search for the owner (MCAT-21.3)."""
+        """Insert a saved catalog search for the owner (MCAT-21.3).
+
+        ``filters`` is bound through :class:`psycopg2.extras.Json`: psycopg2 cannot
+        adapt a plain ``dict`` (#7540).
+
+        Args:
+            tenant_id: The tenant.
+            user_id: The owner.
+            name: Display name, unique per owner.
+            filters: Normalised facet filters, ``{facet: [values]}``.
+            query: Free-text query.
+            sort: Sort key.
+            is_pinned: Whether the search is pinned.
+
+        Returns:
+            The inserted row, or ``{}`` when nothing was returned.
+        """
         q = f"""
             INSERT INTO apiome.mcp_saved_searches
                 (tenant_id, user_id, name, filters, query, sort, is_pinned)
@@ -26036,7 +26052,7 @@ class Database:
         """
         rows = self.execute_query(
             q,
-            (tenant_id, user_id, name, filters, query, sort, is_pinned),
+            (tenant_id, user_id, name, Json(filters), query, sort, is_pinned),
         )
         return dict(rows[0]) if rows else {}
 
@@ -26052,7 +26068,24 @@ class Database:
         sort: Optional[str] = None,
         is_pinned: Optional[bool] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Patch a saved search owned by the caller (MCAT-21.3)."""
+        """Patch a saved search owned by the caller (MCAT-21.3).
+
+        Only the fields given (not ``None``) change. ``filters`` is bound through
+        :class:`psycopg2.extras.Json`: psycopg2 cannot adapt a plain ``dict`` (#7540).
+
+        Args:
+            tenant_id: The tenant.
+            user_id: The owner.
+            search_id: The saved search to patch.
+            name: New display name.
+            filters: New normalised facet filters, ``{facet: [values]}``.
+            query: New free-text query.
+            sort: New sort key.
+            is_pinned: New pinned state.
+
+        Returns:
+            The updated row, or ``None`` when no row of the caller matched.
+        """
         sets: List[str] = ["updated_at = CURRENT_TIMESTAMP"]
         params: List[Any] = []
         if name is not None:
@@ -26060,7 +26093,7 @@ class Database:
             params.append(name)
         if filters is not None:
             sets.append("filters = %s::jsonb")
-            params.append(filters)
+            params.append(Json(filters))
         if query is not None:
             sets.append("query = %s")
             params.append(query)

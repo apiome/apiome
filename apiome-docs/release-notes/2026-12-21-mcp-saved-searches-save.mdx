@@ -1,0 +1,18 @@
+---
+slug: mcp-saved-searches-save
+title: "MCP servers: saving a search works again"
+description: "Creating a saved search, and changing its filters, no longer fails with a server error."
+authors: [apiome]
+---
+
+**Fixed.** Saving a search in the MCP server API Library always failed with a server error, and so did
+any change to a saved search's filters. The REST service sent the filters to the database in a form
+it could not store. Renaming, pinning or changing the sort of a saved search still worked. (#7540)
+
+{/* truncate */}
+
+- **Save search works.** `POST /v1/mcp/{tenant_slug}/saved-searches` stores the search and returns it.
+- **Filters can be changed.** `PATCH /v1/mcp/{tenant_slug}/saved-searches/{search_id}` with `filters` updates them.
+- apiome-rest 1.982.5 (OpenAPI 1.794.5, no schema change).
+
+See [Saved searches](/bring-in/mcp-servers#saved-searches).

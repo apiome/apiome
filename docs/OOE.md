@@ -91,7 +91,7 @@ Done when no single request can freeze a service, hang a tab or take a mock offl
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 28 | ⬜ [#7540](https://github.com/apiome/apiome/issues/7540) | S | R17.1 · rest | Y | Saved MCP catalog searches: every create, and every update of `filters`, returns 500 (RCH-17). |
+| 28 | ✅ [#7540](https://github.com/apiome/apiome/issues/7540) | S | R17.1 · rest | Y | Saved MCP catalog searches: every create, and every update of `filters`, returns 500 (RCH-17). |
 | 29 | ✅ [#7535](https://github.com/apiome/apiome/issues/7535) | S | R17.2 · rest | Y | Format-detection regexes are quadratic on blank-line runs — one detect call can freeze the whole process (RCH-12). |
 | 30 | ⬜ [#7563](https://github.com/apiome/apiome/issues/7563) | M | R17.3 · rest | Y | Lint report GET runs document rebuild, linting and DB writes on the event loop (RCH-40). |
 | 31 | ⬜ [#7564](https://github.com/apiome/apiome/issues/7564) | M | R17.4 · rest | Y | xRegistry, `agents.json` and `llms.txt` read every published version of the tenant — with change-report aggregates — on every request, on the event… (RCH-41). |

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.982.5] - 2026-12-21
 
 ### Fixed
+- **Saved MCP catalog searches: create and `filters` PATCH no longer 500 (RCH-17, #7540).** OpenAPI 1.794.5
+  (no schema change). `create_mcp_saved_search` and `update_mcp_saved_search` bind `filters` through
+  `psycopg2.extras.Json`; a raw `dict` raised `can't adapt type 'dict'` before the statement was sent.
 - **Format sniffers stay linear on blank-line floods (RCH-12, #7535).** OpenAPI 1.794.5.
   Every line-anchored (`re.MULTILINE`) sniffer in `app/` opened `^\s*`, which costs O(n²) on a body of newlines
   while `re` holds the GIL, so one `POST /v1/import/detect` could freeze the process. They now open `^[ \t]*`.
