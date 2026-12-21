@@ -27,6 +27,7 @@ request. Those are lifecycle concerns this package owns; resolution is not.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Dict, Mapping, Optional
 
@@ -46,6 +47,7 @@ __all__ = [
     "MockSandboxError",
     "MockSandboxRejected",
     "MockSandboxUnavailable",
+    "close_sandbox_client",
     "sandbox_bundle",
     "sandbox_is_configured",
     "request_sandbox_serve",
@@ -68,6 +70,58 @@ NOT_CONFIGURED_DETAIL = (
     "The mock data plane is not configured on this deployment: set APIOME_MOCK_INTERNAL_BASE_URL "
     "and APIOME_MOCK_INTERNAL_TOKEN so mock requests can reach the mock engine."
 )
+
+
+#: Keep-alive pool for the hop to apiome-mock (RCH-42, #7565): every data-plane request goes to the
+#: same host, so a few warm connections serve them all. No cap on concurrent hops: before the pool
+#: each request had its own client, and a cap here would let a burst against slow (latency-injecting)
+#: mocks queue everyone else's. ``max_keepalive_connections`` bounds only the idle pool. An idle
+#: connection is dropped after 4 s, under uvicorn's default 5 s keep-alive timeout that apiome-mock
+#: serves with, so the client never reuses one the server is closing.
+_CLIENT_LIMITS = httpx.Limits(max_connections=None, max_keepalive_connections=20, keepalive_expiry=4.0)
+
+#: The shared client and the event loop it belongs to (an httpx client must not cross loops).
+_shared_client: Optional[httpx.AsyncClient] = None
+_shared_loop: Optional[asyncio.AbstractEventLoop] = None
+
+
+def _sandbox_client() -> httpx.AsyncClient:
+    """Return the process's one keep-alive client for the hop, creating it on first use.
+
+    One client per event loop: production runs one loop per process, so this is one client per
+    process. A new loop (a test client, a restarted loop) gets a new client rather than reusing
+    connections bound to a loop that is gone.
+
+    Returns:
+        The shared client. Callers pass their own ``timeout`` per request.
+    """
+    global _shared_client, _shared_loop
+    loop = asyncio.get_running_loop()
+    if _shared_client is None or _shared_client.is_closed or _shared_loop is not loop:
+        _shared_client = httpx.AsyncClient(
+            timeout=settings.mock_sandbox_timeout_seconds, limits=_CLIENT_LIMITS
+        )
+        _shared_loop = loop
+    return _shared_client
+
+
+async def close_sandbox_client() -> None:
+    """Close the shared client (at shutdown, and between tests that swap its transport).
+
+    Safe to call when no client was ever created. A client that belongs to another loop is only
+    forgotten: its connections cannot be closed from here and go with their loop.
+    """
+    global _shared_client, _shared_loop
+    client, loop = _shared_client, _shared_loop
+    _shared_client, _shared_loop = None, None
+    if client is None or client.is_closed:
+        return
+    try:
+        same_loop = loop is asyncio.get_running_loop()
+    except RuntimeError:
+        same_loop = False
+    if same_loop:
+        await client.aclose()
 
 
 class MockSandboxError(RuntimeError):
@@ -170,12 +224,13 @@ async def request_sandbox_serve(
     url = settings.mock_internal_base_url.rstrip("/") + SANDBOX_PATH
     ceiling = timeout if timeout is not None else settings.mock_sandbox_timeout_seconds
     try:
-        async with httpx.AsyncClient(timeout=ceiling) as client:
-            response = await client.post(
-                url,
-                json={"sandbox": sandbox_id, "bundle": dict(bundle), "request": dict(request)},
-                headers={INTERNAL_TOKEN_HEADER: str(settings.mock_internal_token)},
-            )
+        # One shared keep-alive client (RCH-42, #7565), not a new connection per request.
+        response = await _sandbox_client().post(
+            url,
+            json={"sandbox": sandbox_id, "bundle": dict(bundle), "request": dict(request)},
+            headers={INTERNAL_TOKEN_HEADER: str(settings.mock_internal_token)},
+            timeout=ceiling,
+        )
     except httpx.HTTPError as exc:
         logger.warning("Mock sandbox transport failure: %s", exc)
         raise MockSandboxError(f"The mock engine could not be reached: {exc}") from exc

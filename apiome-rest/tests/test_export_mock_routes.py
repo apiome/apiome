@@ -40,6 +40,7 @@ from app.config import settings
 from app.export_mock import EXPORT_MOCK_ORIGIN, mock_request_log
 from app.export_source import ExportSource, ExportSourceError
 from app.main import app
+from app.mock_data_plane import bundle_cache, serving_row_cache, spec_cache
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -326,6 +327,7 @@ def test_provisioning_reaps_this_tenants_lapsed_test_drive_mocks():
         schema_valid=True,
         duration_ms=2,
     )
+    serving_row_cache.put("expired-1", {"cached": True})
     with (
         patch("app.export_mock_routes.load_export_source", return_value=_source()),
         patch("app.export_mock_routes.db.list_mock_instances", return_value=[expired]),
@@ -338,6 +340,7 @@ def test_provisioning_reaps_this_tenants_lapsed_test_drive_mocks():
         assert client.post(BASE, json={"artifact": "artifact-1", "target": "openapi"}).status_code == 201
     delete.assert_called_once_with("expired-1", TENANT_ID)
     assert mock_request_log.entries("expired-1") == []
+    assert serving_row_cache.peek("expired-1") is None
 
 
 def test_reaping_never_touches_a_hosted_mock_or_a_live_one():
@@ -566,6 +569,19 @@ def test_stopping_a_mock_deletes_it_and_discards_its_log():
     assert response.status_code == 204
     delete.assert_called_once_with(MOCK_ID, TENANT_ID)
     assert mock_request_log.entries(MOCK_ID) == []
+
+
+def test_destroying_a_mock_drops_the_data_planes_cached_row():
+    """The base URL stops resolving at once, not when the data plane's cached row ages out (#7565)."""
+    for cache in (spec_cache, serving_row_cache, bundle_cache):
+        cache.put(MOCK_ID, {"cached": True})
+    with (
+        patch("app.export_mock_routes.db.get_mock_instance_for_tenant", return_value=_row()),
+        patch("app.export_mock_routes.db.delete_mock_instance", return_value=True),
+    ):
+        assert client.delete(f"{BASE}/{MOCK_ID}").status_code == 204
+    for cache in (spec_cache, serving_row_cache, bundle_cache):
+        assert cache.peek(MOCK_ID) is None
 
 
 def test_stopping_an_unknown_mock_is_not_found():

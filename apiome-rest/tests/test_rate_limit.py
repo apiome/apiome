@@ -100,6 +100,27 @@ def test_limiter_retry_after_zero_when_allowed_and_positive_when_blocked():
 # ===========================================================================
 
 
+def test_exhausted_answers_from_the_key_alone_once_the_limit_is_used_up():
+    """RCH-42 (#7565): a caller over budget can be refused before its limit is looked up."""
+    limiter = FixedWindowRateLimiter()
+    assert limiter.exhausted("k", 0.0) is None  # no window yet
+    limiter.check("k", 2, 60, 0.0)
+    assert limiter.exhausted("k", 1.0) is None  # one request left
+    limiter.check("k", 2, 60, 1.0)
+    assert limiter.exhausted("k", 2.0) == (2, 58)
+    assert limiter.exhausted("k", 60.0) is None  # the window has reset
+    assert limiter.exhausted("other", 2.0) is None
+
+
+def test_exhausted_uses_the_limit_last_applied():
+    limiter = FixedWindowRateLimiter()
+    limiter.check("k", 1, 60, 0.0)
+    assert limiter.exhausted("k", 0.0) == (1, 60)
+    allowed, *_ = limiter.check("k", 5, 60, 0.0)  # the limit was raised
+    assert allowed
+    assert limiter.exhausted("k", 0.0) is None
+
+
 def test_identity_api_key_is_authenticated_and_hashed():
     note_verified_credential("secret")
     key, authed = resolve_identity(_make_request("/v1/primitives/acme", {"X-API-Key": "secret"}))
