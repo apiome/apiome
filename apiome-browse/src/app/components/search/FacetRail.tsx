@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { formatLabel, paradigmLabel } from '../../../../lib/browseFacets';
+import { formatCount } from '../../../../lib/format';
 import type { CatalogSearchResponse } from '../../../../lib/search/hits';
 import { HIT_KIND_LABELS, SCOPE_KINDS, type HitKind } from '../../../../lib/search/kinds';
 import type { SearchRequest } from '../../../../lib/search/params';
@@ -89,7 +90,7 @@ function CheckRow({
       <label htmlFor={id} className={`min-w-0 flex-1 cursor-pointer truncate text-[13px] text-zinc-700 dark:text-zinc-300 ${mono ? 'font-mono text-[12px]' : ''}`}>
         {label}
       </label>
-      <span className="font-mono text-[11px] tabular-nums text-zinc-400">{count.toLocaleString()}</span>
+      <span className="font-mono text-[11px] tabular-nums text-zinc-400">{formatCount(count)}</span>
     </li>
   );
 }

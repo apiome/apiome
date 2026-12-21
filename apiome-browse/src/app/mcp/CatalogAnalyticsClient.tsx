@@ -11,6 +11,7 @@
 import Link from 'next/link';
 import { AppShell } from '../components/AppShell';
 import type { McpPublicCatalogInsight } from '../../../lib/types';
+import { formatCount } from '../../../lib/format';
 import {
   mcpCatalogBucketTotal,
   mcpCatalogBucketViews,
@@ -124,7 +125,7 @@ export function CatalogAnalyticsClient({ insight }: { insight: McpPublicCatalogI
           <div className="flex flex-wrap gap-3">
             <div className="rounded-xl border border-zinc-200 bg-white/60 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
               <div className="text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
-                {insight.endpoint_count.toLocaleString()}
+                {formatCount(insight.endpoint_count)}
               </div>
               <div className="mt-0.5 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Public servers

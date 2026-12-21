@@ -12,6 +12,7 @@ import { PublicExportDialog } from '../../../../components/export/PublicExportDi
 import { GetSdkPanel } from '../../../../components/sdk/GetSdkPanel';
 import { VersionFindBox } from '../../../../components/search/VersionFindBox';
 import { parseQuery } from '../../../../../../lib/search/query';
+import { formatDate } from '../../../../../../lib/format';
 import {
   buildFindItems,
   findInVersion,
@@ -298,9 +299,7 @@ export function VersionClient({
             { label: 'Organization', value: version.tenant_name ?? tenantSlug },
             {
               label: 'Published',
-              value: version.published_at
-                ? new Date(version.published_at).toLocaleDateString()
-                : '—',
+              value: formatDate(version.published_at) ?? '—',
             },
             {
               label: 'Format',

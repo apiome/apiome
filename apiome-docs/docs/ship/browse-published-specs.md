@@ -82,6 +82,14 @@ A fact that does not apply is left out, not shown as *0* or *No*. Surfaces that 
 another way skip it. On the version page, for example, the **Mock available** badge, **Published**
 and **Format** already appear in the header.
 
+### Dates and numbers
+
+Browse writes dates and numbers the same way for every visitor, whatever their browser's language
+or timezone: dates as `Dec 5, 2026` (the day in UTC) and counts with commas (`1,234`). Relative
+times such as *updated 3d ago* refresh every minute while the page is open. Your choices of **Grid**
+or **Table** on an organization page and of page and spec themes are kept in this browser and apply
+as soon as the page has loaded.
+
 ### Sort by size or grade
 
 - **Home** — the project rail has three orders: **Most versions** (*Most active projects*), **Most

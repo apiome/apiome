@@ -1,0 +1,29 @@
+---
+slug: browse-hydration-stable
+title: "Browse: pages no longer re-render on load for visitors outside en-US"
+description: "Browse now prints dates, numbers, relative times and stored preferences the same way on the server and in every browser, so the server-rendered page is kept instead of thrown away."
+authors: [apiome]
+---
+
+**Fixed.** Browse pages printed some values differently on the server and in the visitor's browser.
+A browser in German or British English wrote `1.234` or `5.12.2026` where the server wrote `1,234`
+or `12/5/2026`. A relative time could read *59m ago* on the server and *1h ago* a moment later, and a
+saved **Table** layout or theme was read before the page had loaded. React then discarded the whole
+server-rendered page and drew it again, so the page flickered. The totals in the navigation bar did
+this on every page for every visitor outside en-US. (#7593)
+
+{/* truncate */}
+
+- **Dates and numbers.** Dates read `Dec 5, 2026` (the day in UTC) and counts `1,234`, for every
+  visitor. Before, Browse used the browser's language and timezone, so a date near midnight UTC
+  could show a different day.
+- **Relative times.** *updated 3d ago* and similar labels use the server's render time while the page
+  loads, then follow the browser's clock and refresh every minute.
+- **Saved choices.** The organization page's **Grid** / **Table** choice and the page and spec themes
+  apply as soon as the page has loaded, with no mismatch.
+- **Status badge snippet.** On an MCP endpoint page, the Markdown / HTML snippet now shows the full
+  link to the page as soon as it loads, the same text **Copy** copies. Before, it showed `](/mcp/…)`
+  until you changed a control.
+- apiome-browse 0.70.9.
+
+See [Browse published specs › Dates and numbers](/ship/browse-published-specs#dates-and-numbers).

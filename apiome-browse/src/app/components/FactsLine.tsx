@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment } from 'react';
+import { useNow } from './NowProvider';
 import {
   factsLine,
   factsLineText,
@@ -63,7 +64,8 @@ export function FactsLine({
   size?: 'sm' | 'md';
   className?: string;
 }) {
-  const items = factsLine(facts, { omit });
+  const now = useNow();
+  const items = factsLine(facts, { omit, now });
   if (items.length === 0) return null;
   return (
     <p

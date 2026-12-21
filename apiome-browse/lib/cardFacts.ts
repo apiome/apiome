@@ -24,6 +24,7 @@
  */
 
 import { formatLabel } from './browseFacets';
+import { formatCount } from './format';
 import { relativeTime } from './relativeTime';
 
 /**
@@ -178,13 +179,16 @@ export interface FactItem {
 export interface FactsLineOptions {
   /** Facts to leave out, because the surface already says them another way. */
   omit?: readonly FactKind[];
-  /** The reference time for "updated …", in epoch milliseconds; injectable for tests. */
-  now?: number;
+  /**
+   * The reference time for "updated …", in epoch milliseconds. A client component passes `useNow()`
+   * so its server and hydration renders agree (#7593).
+   */
+  now: number;
 }
 
 /** `1 operation`, `42 operations`. */
 function counted(n: number, one: string, many: string): string {
-  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+  return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
 
 /**
@@ -198,7 +202,7 @@ function counted(n: number, one: string, many: string): string {
  * @param options - What to omit, and the reference time.
  * @returns The items to render; empty when there is nothing to say.
  */
-export function factsLine(facts: CardFacts | null | undefined, options: FactsLineOptions = {}): FactItem[] {
+export function factsLine(facts: CardFacts | null | undefined, options: FactsLineOptions): FactItem[] {
   if (!facts) return [];
   const omit = new Set(options.omit ?? []);
   const items: FactItem[] = [];

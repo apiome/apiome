@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ClientLayout } from "./components/ClientLayout";
 import { getDirectoryStats } from "../../lib/db/helper";
+import { renderNow } from "../../lib/relativeTime";
+import { NowProvider } from "./components/NowProvider";
 
 export const metadata: Metadata = {
   title: "Apiome Browse - API Specification Browser",
@@ -20,7 +22,10 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
-        <ClientLayout stats={stats}>{children}</ClientLayout>
+        {/* One render time for relative labels, so server HTML and hydration agree (#7593). */}
+        <NowProvider now={renderNow()}>
+          <ClientLayout stats={stats}>{children}</ClientLayout>
+        </NowProvider>
       </body>
     </html>
   );

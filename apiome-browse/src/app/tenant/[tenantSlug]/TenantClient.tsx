@@ -19,6 +19,8 @@ import { DataTable } from '../../components/DataTable';
 import { EntityHeader } from '../../components/EntityHeader';
 import { FacetFilter, FacetValueChips } from '../../components/FacetFilter';
 import { SpecCard } from '../../components/SpecCard';
+import { useStoredPref } from '../../components/search/useStoredPref';
+import { formatCount, formatDate } from '../../../../lib/format';
 import { sanitizeSearchInput, SAFE_SEARCH_HTML_PATTERN } from '../../utils/searchValidation';
 import { siteManifestLinks, xregistryRegistryUrl } from '../../../../lib/agentic/siteManifest';
 import {
@@ -66,15 +68,19 @@ interface TenantClientProps {
 type LayoutMode = 'grid' | 'table';
 const LAYOUT_KEY = 'apiome-browse:tenant-layout';
 
-function readLayoutPreference(): LayoutMode {
-  if (typeof window === 'undefined') return 'grid';
-  try {
-    const saved = window.localStorage.getItem(LAYOUT_KEY);
-    if (saved === 'grid' || saved === 'table') return saved;
-  } catch {
-    /* ignore */
-  }
-  return 'grid';
+/**
+ * Read the stored layout (a bare `grid` / `table` string); anything else falls back to the grid.
+ *
+ * @param raw - The stored string.
+ * @returns The layout to show.
+ */
+function parseLayout(raw: string): LayoutMode {
+  return raw === 'table' ? 'table' : 'grid';
+}
+
+/** Store the layout as the bare string, as earlier versions did, so a saved choice survives. */
+function serializeLayout(mode: LayoutMode): string {
+  return mode;
 }
 
 function monogram(name: string): string {
@@ -101,19 +107,12 @@ function projectFacetMeta(project: Project): { label: string; value?: string }[]
 
 export function TenantClient({ tenant, projects, products = [], tenantSlug }: TenantClientProps) {
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
-  const [layout, setLayout] = useState<LayoutMode>(readLayoutPreference);
+  // The stored layout arrives after hydration (useStoredPref returns the grid as the server
+  // snapshot), so the server HTML and the first client render agree (#7593).
+  const [layout, updateLayout] = useStoredPref<LayoutMode>(LAYOUT_KEY, 'grid', parseLayout, serializeLayout);
   const [query, setQuery] = useState('');
   const [facets, setFacets] = useState<BrowseFacetSelection>(NO_FACET_SELECTION);
   const [sort, setSort] = useState<ProjectSort>('name');
-
-  const updateLayout = (next: LayoutMode) => {
-    setLayout(next);
-    try {
-      localStorage.setItem(LAYOUT_KEY, next);
-    } catch {
-      /* ignore */
-    }
-  };
 
   const onToggleFacet = useCallback((axis: BrowseFacetAxis, value: string) => {
     setFacets((current) => toggleFacet(current, axis, value));
@@ -175,9 +174,7 @@ export function TenantClient({ tenant, projects, products = [], tenantSlug }: Te
             { label: 'Projects', value: projects.length },
             {
               label: 'Joined',
-              value: tenant.created_at
-                ? new Date(tenant.created_at).toLocaleDateString()
-                : '—',
+              value: formatDate(tenant.created_at) ?? '—',
             },
             { label: 'Visibility', value: 'Public' },
           ]}
@@ -331,7 +328,7 @@ export function TenantClient({ tenant, projects, products = [], tenantSlug }: Te
                         ? [
                             {
                               label: 'Created',
-                              value: new Date(p.created_at).toLocaleDateString(),
+                              value: formatDate(p.created_at),
                             },
                           ]
                         : []),
@@ -400,7 +397,7 @@ export function TenantClient({ tenant, projects, products = [], tenantSlug }: Te
                   sortable: true,
                   render: (project) => (
                     <span className="tabular-nums text-zinc-700 dark:text-zinc-300">
-                      {project.operation_count ? project.operation_count.toLocaleString('en-US') : '—'}
+                      {project.operation_count ? formatCount(project.operation_count) : '—'}
                     </span>
                   ),
                 },
@@ -424,9 +421,7 @@ export function TenantClient({ tenant, projects, products = [], tenantSlug }: Te
                   sortable: true,
                   render: (project) => (
                     <span className="text-zinc-500 dark:text-zinc-400">
-                      {project.created_at
-                        ? new Date(project.created_at).toLocaleDateString()
-                        : '—'}
+                      {formatDate(project.created_at) ?? '—'}
                     </span>
                   ),
                 },

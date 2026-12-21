@@ -24,7 +24,7 @@ import {
   type PortalMember,
   type PortalPlan,
 } from '../../../../../../lib/products/portalProducts';
-import { relativeTime } from '../../../../../../lib/relativeTime';
+import { relativeTime, renderNow } from '../../../../../../lib/relativeTime';
 import { AppShell } from '../../../../components/AppShell';
 import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { EntityHeader } from '../../../../components/EntityHeader';
@@ -91,7 +91,7 @@ export default async function ProductPage({ params }: ProductPageParams) {
             { label: 'APIs', value: apiCount },
             { label: 'Plans', value: product.plans.length },
             { label: 'Owner', value: product.ownerTeam ?? '—' },
-            { label: 'Last updated', value: relativeTime(product.updatedAt) ?? '—' },
+            { label: 'Last updated', value: relativeTime(product.updatedAt, renderNow()) ?? '—' },
           ]}
         />
 
