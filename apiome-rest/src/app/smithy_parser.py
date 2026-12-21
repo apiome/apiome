@@ -25,14 +25,14 @@ __all__ = [
     "parse_smithy",
 ]
 
-_SMITHY_VERSION_RE = re.compile(r"""^\s*\$version\s*:\s*['"]([^'"]+)['"]""", re.MULTILINE)
+_SMITHY_VERSION_RE = re.compile(r"""^[ \t]*\$version\s*:\s*['"]([^'"]+)['"]""", re.MULTILINE)
 _SMITHY_KEYWORD_RE = re.compile(
-    r"^\s*(service|structure|operation|resource|enum|list|map|union)\s+\w",
+    r"^[ \t]*(service|structure|operation|resource|enum|list|map|union)\s+\w",
     re.MULTILINE,
 )
-_NAMESPACE_RE = re.compile(r"^\s*namespace\s+([\w.]+)", re.MULTILINE)
-_TYPESPEC_IMPORT_RE = re.compile(r"""^\s*import\s+['"]@typespec/""", re.MULTILINE)
-_TYPESPEC_DECL_RE = re.compile(r"^\s*(model|op|interface)\s+\w", re.MULTILINE)
+_NAMESPACE_RE = re.compile(r"^[ \t]*namespace\s+([\w.]+)", re.MULTILINE)
+_TYPESPEC_IMPORT_RE = re.compile(r"""^[ \t]*import\s+['"]@typespec/""", re.MULTILINE)
+_TYPESPEC_DECL_RE = re.compile(r"^[ \t]*(model|op|interface)\s+\w", re.MULTILINE)
 _SHAPE_RE = re.compile(
     r"\b(structure|union|enum|list|map|operation|service|resource)\s+(\w+)\s*\{",
     re.MULTILINE,

@@ -33265,6 +33265,91 @@ class Database:
             grouped[str(row.pop("browse_project_slug"))].append(row)
         return grouped
 
+    def list_latest_published_versions_for_projects(
+        self, tenant_id: str, project_slugs: Sequence[str], *, public: bool
+    ) -> Dict[str, Dict[str, Any]]:
+        """Each project's latest published version, lean, in one query (#7564).
+
+        For the xRegistry façade and the ``agents.json`` / ``llms.txt`` manifests, which use only
+        the latest version of each project and five of its columns. Unlike
+        :meth:`list_browse_versions_for_projects` it reads no change report, no tags and no change
+        log, and returns at most one row per project (``DISTINCT ON``). "Latest" is ordered exactly
+        as the browse project listings order their ``latest_version``: newest
+        ``COALESCE(published_at, updated_at, created_at)``, then the highest ``version_id``.
+
+        Args:
+            tenant_id: The tenant.
+            project_slugs: The projects' slugs.
+            public: Only ``visibility = 'public'`` versions (the anonymous slice).
+
+        Returns:
+            ``{slug: {version_id, published_at, protocol, source_format, description}}`` for every
+            slug given that has a published version of the slice; a slug without one is absent.
+        """
+        slugs = [str(slug) for slug in project_slugs]
+        if not slugs:
+            return {}
+        visibility = "AND v.visibility = 'public'" if public else ""
+        query = f"""
+            SELECT DISTINCT ON (v.project_id)
+                p.slug AS browse_project_slug,
+                v.version_id AS version_id,
+                v.published_at,
+                v.protocol,
+                v.source_format,
+                v.description
+            FROM apiome.versions v
+            INNER JOIN apiome.projects p ON v.project_id = p.id
+            WHERE p.tenant_id = %s
+              AND p.slug = ANY(%s)
+              AND p.deleted_at IS NULL
+              AND v.deleted_at IS NULL
+              AND v.published IS TRUE
+              {visibility}
+            ORDER BY
+                v.project_id,
+                COALESCE(v.published_at, v.updated_at, v.created_at) DESC NULLS LAST,
+                v.version_id DESC
+        """
+        latest: Dict[str, Dict[str, Any]] = {}
+        for row in self.execute_query(query, (tenant_id, slugs)):
+            latest[str(row.pop("browse_project_slug"))] = row
+        return latest
+
+    def get_published_versions_fingerprint(self, tenant_id: str, *, public: bool) -> Tuple[Any, ...]:
+        """A cheap fingerprint of a tenant's published versions, for cache keys (#7564).
+
+        One aggregate row: how many published versions the slice holds, the newest
+        ``published_at``, and the newest ``updated_at`` of those versions and their projects. A
+        publish, unpublish, delete, visibility change, project rename or version edit moves at
+        least one of them, so a cache keyed on it is invalidated without reading the versions.
+
+        Args:
+            tenant_id: The tenant.
+            public: Only ``visibility = 'public'`` versions (the anonymous slice).
+
+        Returns:
+            ``(count, last_published_at, last_updated_at)``; the timestamps are ``None`` when the
+            slice is empty.
+        """
+        visibility = "AND v.visibility = 'public'" if public else ""
+        query = f"""
+            SELECT
+                COUNT(*)::int AS versions,
+                MAX(v.published_at) AS last_published_at,
+                MAX(GREATEST(v.updated_at, p.updated_at)) AS last_updated_at
+            FROM apiome.versions v
+            INNER JOIN apiome.projects p ON v.project_id = p.id
+            WHERE p.tenant_id = %s
+              AND p.deleted_at IS NULL
+              AND v.deleted_at IS NULL
+              AND v.published IS TRUE
+              {visibility}
+        """
+        rows = self.execute_query(query, (tenant_id,))
+        row = rows[0] if rows else {}
+        return (int(row.get("versions") or 0), row.get("last_published_at"), row.get("last_updated_at"))
+
     # ------------------------------------------------------------------
     # Mock Server instances (#3615, RC1-2.2)
     # ------------------------------------------------------------------

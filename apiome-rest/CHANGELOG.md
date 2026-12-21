@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.982.7] - 2026-12-21
+## [1.982.9] - 2026-12-21
 
 ### Fixed
-- **Mock data plane keeps off the event loop (RCH-42, #7565).** OpenAPI 1.794.7 (no schema change).
+- **Mock data plane keeps off the event loop (RCH-42, #7565).** OpenAPI 1.794.9 (no schema change).
   `/v1/mock/{mock_id}/…` refuses a caller already over the instance's rate limit before any read
   (`FixedWindowRateLimiter.exhausted`), caches the serving row for 5 s and the built bundle per settings
   digest (`app.mock_data_plane.serving_row_cache` / `bundle_cache`), reads and builds on a miss through
@@ -17,6 +17,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   concurrent hops; idle connections dropped after 4 s, under apiome-mock's 5 s keep-alive). A scenario
   switch, a hosted-mock delete and a test-drive stop or reap all drop the cached entries
   (`mock_routes.forget_instance`), and a row load in flight across one is served but not re-cached.
+
+## [1.982.8] - 2026-12-21
+
+### Fixed
+- **xRegistry, `agents.json` and `llms.txt` no longer read every published version per request (RCH-41,
+  #7564).** OpenAPI 1.794.8 (no schema change). A new lean `list_latest_published_versions_for_projects`
+  (`DISTINCT ON`, five columns, no change report or tags) replaces the full Browse version read; the
+  xRegistry cache key is `get_published_versions_fingerprint` (count and newest timestamps), so a hit is one
+  aggregate query; concurrent misses of one key build once; the 18 xRegistry handlers are plain `def`.
+
+## [1.982.7] - 2026-12-21
+
+### Fixed
+- **Format sniffers stay linear on blank-line floods (RCH-12, #7535).** OpenAPI 1.794.7.
+  Every line-anchored (`re.MULTILINE`) sniffer in `app/` opened `^\s*`, which costs O(n²) on a body of newlines
+  while `re` holds the GIL, so one `POST /v1/import/detect` could freeze the process. They now open `^[ \t]*`.
+  The regex sniffers in `app.format_detection` read only the first 256 KB (`SNIFF_PREFIX_CHARS`), and
+  `DetectFormatRequest.text` is capped at 20 MiB (`maxLength` 20971520; longer is a 422).
+  `tests/test_sniffer_regex_linear.py` rejects the `^\s*` shape and times every sniffer on 200 KB of newlines.
+  Runs that could still cross lines are kept to one line too: the Avro IDL markers no longer match the annotation
+  lines before them, and the Pkl modifier, Zod annotation and TypeScript type-parameter runs stop at a newline,
+  so repeated `@a` / `open` / `export const a:` / `export type A<` lines are linear as well (timed in the same test).
 
 ## [1.982.6] - 2026-12-21
 

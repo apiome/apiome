@@ -16,7 +16,9 @@ Plus ``/capabilities``, ``/model``, ``inline``, the 404s, the cache and the rate
 
 from __future__ import annotations
 
+import inspect
 import json
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from unittest.mock import patch
@@ -40,7 +42,7 @@ from app.xregistry_registry import (
     compose_registry,
     resource_ids,
 )
-from app.xregistry_routes import registry_cache
+from app.xregistry_routes import _RegistryCache, registry_cache
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "apiome-ui" / "examples"
 _TENANT = {"id": "t-1", "slug": "acme", "name": "Acme Corp"}
@@ -209,11 +211,21 @@ def test_an_unknown_path_is_not_found(call: Any) -> None:
 
 _PROJECTS = [{"slug": "pets", "name": "Pet Store", "latest_version": "1.2.0"},
              {"slug": "orders", "name": "Order events", "latest_version": "2.0.0"}]
-_VERSIONS = {
-    "pets": [{"version_id": "1.1.0", "published_at": "2026-10-01T00:00:00Z"},
-             {"version_id": "1.2.0", "published_at": "2026-11-01T08:30:00Z"}],
-    "orders": [{"version_id": "2.0.0", "published_at": "2026-10-01T12:00:00Z"}],
+#: Each project's latest published version, as the lean read returns it (#7564).
+_LATEST = {
+    "pets": {"version_id": "1.2.0", "published_at": "2026-11-01T08:30:00Z"},
+    "orders": {"version_id": "2.0.0", "published_at": "2026-10-01T12:00:00Z"},
 }
+
+
+def _fake_versions(db: Any, latest: Dict[str, Any]) -> None:
+    """Fake the lean latest-version read and the slice fingerprint the cache key comes from."""
+    db.list_latest_published_versions_for_projects.side_effect = (
+        lambda tid, slugs, public: {slug: latest[slug] for slug in slugs if slug in latest}
+    )
+    db.get_published_versions_fingerprint.side_effect = lambda tid, public: (
+        len(latest), max(str(v["published_at"]) for v in latest.values()), None,
+    )
 
 
 class _Source:
@@ -239,9 +251,7 @@ def _public(path: str, *, versions: Optional[Dict[str, Any]] = None, hidden: tup
             patch("app.xregistry_routes.load_export_source") as member:
         db.get_tenant_row_by_slug.side_effect = lambda slug: _TENANT if slug == "acme" else None
         db.list_public_browse_projects_for_tenant.return_value = _PROJECTS
-        db.list_browse_versions_for_projects.side_effect = (
-            lambda tid, slugs, public: {slug: (versions or _VERSIONS)[slug] for slug in slugs}
-        )
+        _fake_versions(db, versions or _LATEST)
         response = client.get(path, headers=headers)
     response.db, response.public, response.member = db, public, member  # type: ignore[attr-defined]
     return response
@@ -328,9 +338,81 @@ def test_the_registry_is_cached_until_a_version_changes() -> None:
     assert first.public.call_count == 2
     again = _public("/v1/browse/tenants/acme/xregistry/schemagroups")
     assert again.public.call_count == 0  # served from the cache
-    newer = dict(_VERSIONS, orders=[{"version_id": "2.1.0", "published_at": "2026-11-03T00:00:00Z"}])
+    newer = dict(_LATEST, orders={"version_id": "2.1.0", "published_at": "2026-11-03T00:00:00Z"})
     rebuilt = _public("/v1/browse/tenants/acme/xregistry", versions=newer)
     assert rebuilt.public.call_count == 2
+
+
+# ===========================================================================
+# Cost per request (#7564)
+# ===========================================================================
+
+
+def test_a_cache_hit_reads_only_the_slice_fingerprint() -> None:
+    """A hit costs the tenant row and one aggregate query: no project list, no version read."""
+    _public("/v1/browse/tenants/acme/xregistry")
+    hit = _public("/v1/browse/tenants/acme/xregistry/schemagroups")
+    assert hit.status_code == 200
+    hit.db.get_published_versions_fingerprint.assert_called_once_with("t-1", public=True)
+    assert not hit.db.list_public_browse_projects_for_tenant.called
+    assert not hit.db.list_latest_published_versions_for_projects.called
+    assert not hit.db.list_browse_versions_for_projects.called  # the change-report read is never used
+
+
+def test_a_miss_reads_each_projects_latest_version_lean() -> None:
+    miss = _public("/v1/browse/tenants/acme/xregistry")
+    assert miss.status_code == 200
+    miss.db.list_latest_published_versions_for_projects.assert_called_once_with(
+        "t-1", ["orders", "pets"], public=True
+    )
+    assert not miss.db.list_browse_versions_for_projects.called
+
+
+def test_the_handlers_run_off_the_event_loop() -> None:
+    """Every xRegistry handler is a plain ``def``, so FastAPI runs its blocking reads in a thread."""
+    handlers = [r.endpoint for r in app.routes
+                if getattr(r, "name", "").startswith("xregistry_") and hasattr(r, "endpoint")]
+    assert len(handlers) == 18
+    assert not [h.__name__ for h in handlers if inspect.iscoroutinefunction(h)]
+
+
+def test_concurrent_misses_of_one_key_build_once() -> None:
+    cache = _RegistryCache()
+    started, release = threading.Event(), threading.Event()
+    builds: List[int] = []
+    registry = compose_registry("acme", "Acme", _artifacts())
+
+    def build() -> Any:
+        builds.append(1)
+        started.set()
+        release.wait(5)
+        return registry
+
+    results: List[Any] = []
+    workers = [threading.Thread(target=lambda: results.append(cache.get_or_build(("k",), build)))
+               for _ in range(4)]
+    workers[0].start()
+    assert started.wait(5)
+    for worker in workers[1:]:
+        worker.start()
+    release.set()
+    for worker in workers:
+        worker.join(5)
+    assert len(builds) == 1
+    assert len(results) == 4 and all(r is registry for r in results)
+
+
+def test_a_failed_build_caches_nothing_and_the_next_call_retries() -> None:
+    cache = _RegistryCache()
+    registry = compose_registry("acme", "Acme", _artifacts())
+
+    def fail() -> Any:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        cache.get_or_build(("k",), fail)
+    assert cache.get_or_build(("k",), lambda: registry) is registry
+    assert cache.get_or_build(("k",), fail) is registry  # now a hit
 
 
 def test_the_public_export_rate_limit_applies(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -358,7 +440,7 @@ def _member(path: str, *, authenticated: bool = True) -> Any:
             patch("app.xregistry_routes.load_public_export_source") as public:
         db.get_tenant_row_by_slug.side_effect = lambda slug: _TENANT if slug == "acme" else None
         db.list_member_browse_projects_for_tenant.return_value = _PROJECTS
-        db.list_browse_versions_for_projects.side_effect = lambda tid, slugs, public: {s: _VERSIONS[s] for s in slugs}
+        _fake_versions(db, _LATEST)
         db.get_project_by_slug.side_effect = lambda slug, tid: {"id": f"id-{slug}", "slug": slug}
         response = client.get(path)
     app.dependency_overrides.pop(validate_authentication, None)

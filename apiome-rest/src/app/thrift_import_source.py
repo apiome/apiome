@@ -53,7 +53,7 @@ class ThriftImportSource(ImportSource, register=True):
         if text is not None and is_thrift(text):
             if 'include "' in text:
                 reason = '`include "..."` marker'
-            elif re.search(r"^\s*namespace\s+\w+\s+", text, re.MULTILINE):
+            elif re.search(r"^[ \t]*namespace\s+\w+\s+", text, re.MULTILINE):
                 reason = "`namespace` declaration"
             elif "struct " in text:
                 reason = "`struct` definition"

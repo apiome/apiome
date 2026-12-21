@@ -57,7 +57,7 @@ _CORBA_HEADER_RE = re.compile(r"^//\s*Generated OMG IDL[^\n]*\(CORBA profile\)",
 #: An annotation (``@key``, ``@optional``, ``@topic``): OMG IDL uses ``@`` for nothing else.
 _ANNOTATION_RE = re.compile(r"(?<![\w\"'])@[A-Za-z_]")
 #: A declaration only the CORBA profile writes: the DDS profile has no interfaces or exceptions.
-_CORBA_DECLARATION_RE = re.compile(r"^\s*(?:local\s+|abstract\s+)?(?:interface|exception)\s+\w+", re.MULTILINE)
+_CORBA_DECLARATION_RE = re.compile(r"^[ \t]*(?:local\s+|abstract\s+)?(?:interface|exception)\s+\w+", re.MULTILINE)
 _DIAGNOSTIC_RE = re.compile(r"\berror\b", re.IGNORECASE)
 #: The compiler's closing tally (``omniidl: 1 error.``), which repeats nothing a finding needs.
 _SUMMARY_RE = re.compile(r"^\S+:\s*\d+\s+errors?\.?$", re.IGNORECASE)

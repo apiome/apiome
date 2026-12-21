@@ -40,7 +40,7 @@ _VAR_DEF_RE = re.compile(r"^@(?P<name>[A-Za-z_][\w-]*)\s*=\s*(?P<value>.*)$")
 _VAR_REF_RE = re.compile(r"\{\{\s*([A-Za-z_][\w-]*)\s*\}\}")
 _SEPARATOR_RE = re.compile(r"^#{3,}.*$")
 _REQUEST_NAME_RE = re.compile(r"^#\s*@name\s+(\S+)\s*$", re.IGNORECASE)
-_CURL_RE = re.compile(r"^\s*curl\b", re.IGNORECASE | re.MULTILINE)
+_CURL_RE = re.compile(r"^[ \t]*curl\b", re.IGNORECASE | re.MULTILINE)
 
 
 class HttpFileParseError(ValueError):

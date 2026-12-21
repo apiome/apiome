@@ -115,7 +115,7 @@ _VENDORED_PROTOS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("buf/validate/validate.proto", ()),
 )
 
-_IMPORT_RE = re.compile(r'^\s*import\s+(?:public\s+|weak\s+)?"([^"]+)"\s*;', re.MULTILINE)
+_IMPORT_RE = re.compile(r'^[ \t]*import\s+(?:public\s+|weak\s+)?"([^"]+)"\s*;', re.MULTILINE)
 
 
 # ===========================================================================

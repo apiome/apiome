@@ -170,8 +170,8 @@ REASON_SCHEMA_TYPE_UNAVAILABLE = "schema-type-unavailable"
 FINDING_LEVEL_UNKNOWN = "registry-level-unknown"
 
 _ERROR_DETAIL_MAX = 300
-_PROTO_PACKAGE = re.compile(r"^\s*package\s+([A-Za-z_][\w.]*)\s*;", re.MULTILINE)
-_PROTO_MESSAGE = re.compile(r"^\s*message\s+([A-Za-z_]\w*)", re.MULTILINE)
+_PROTO_PACKAGE = re.compile(r"^[ \t]*package\s+([A-Za-z_][\w.]*)\s*;", re.MULTILINE)
+_PROTO_MESSAGE = re.compile(r"^[ \t]*message\s+([A-Za-z_]\w*)", re.MULTILINE)
 
 
 # ---------------------------------------------------------------------------------------

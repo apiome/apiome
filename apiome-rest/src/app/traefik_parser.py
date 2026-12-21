@@ -394,7 +394,7 @@ class _Collected:
 
 def _is_toml(text: str) -> bool:
     """True when the text is Traefik TOML (an ``[http.…]`` / ``[tcp.…]`` table header)."""
-    return bool(re.search(r"^\s*\[\[?\s*(http|tcp|udp|tls)\.", text, re.MULTILINE))
+    return bool(re.search(r"^[ \t]*\[\[?\s*(http|tcp|udp|tls)\.", text, re.MULTILINE))
 
 
 def _looks_like_traefik(text: str) -> bool:
