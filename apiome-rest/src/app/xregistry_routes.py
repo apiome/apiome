@@ -13,9 +13,10 @@ same xRegistry core API (``GET`` only):
 
 Each project contributes its latest published version, projected by MFX-34.1 and merged by
 :func:`app.xregistry_registry.compose_registry`. Both mounts are capped by the public-export per-IP
-rate limit (MFX-7.3). The composed registry is cached per slice and per exact set of versions, so a
-client walking the API does not rebuild every model on every request, and a newly published version
-is served at once.
+rate limit (MFX-7.3). The composed registry is cached per slice and per a cheap fingerprint of its
+published versions (count and newest timestamps, #7564), so a client walking the API does not
+rebuild every model on every request, and a newly published version is served at once. The handlers
+are plain ``def`` (they read the database synchronously), so FastAPI runs them off the event loop.
 
 Paths under either mount::
 
@@ -42,7 +43,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from .auth import validate_authentication
-from .browse_public_routes import _sort_versions_semver_desc
 from .database import db
 from .export_source import ExportSourceError, load_export_source, load_public_export_source
 from .public_export_guards import enforce_public_export_rate_limit
@@ -82,32 +82,21 @@ _INLINE = Query(None, description="`*` (any value) embeds every collection below
 # ===========================================================================
 
 
-def _latest(project: Dict[str, Any], versions: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The project's latest published version row (its ``latest_version``, else the highest semver)."""
-    ordered = _sort_versions_semver_desc(versions)
-    if not ordered:
-        return None
-    latest = str(project.get("latest_version") or "")
-    return next((v for v in ordered if str(v.get("version_id")) == latest), ordered[0])
-
-
 def _published(tenant_id: str, *, member: bool) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
-    """``(project, latest published version)`` per project of the slice, sorted by slug."""
+    """``(project, latest published version)`` per project of the slice, sorted by slug.
+
+    The versions come from the lean :meth:`~app.database.Database.list_latest_published_versions_for_projects`
+    (one row per project, no change report), not the full Browse version list (#7564).
+    """
     if member:
         projects = db.list_member_browse_projects_for_tenant(tenant_id, require_published=True)
     else:
         projects = db.list_public_browse_projects_for_tenant(tenant_id, require_published=True)
     ordered = sorted(projects, key=lambda row: str(row["slug"]))
-    # Every project's versions in one query (DBP-1.6, #7189).
-    versions_by_slug = db.list_browse_versions_for_projects(
+    latest = db.list_latest_published_versions_for_projects(
         tenant_id, [str(project["slug"]) for project in ordered], public=not member
     )
-    chosen = []
-    for project in ordered:
-        row = _latest(project, versions_by_slug.get(str(project["slug"]), []))
-        if row is not None:
-            chosen.append((project, row))
-    return chosen
+    return [(project, latest[str(project["slug"])]) for project in ordered if str(project["slug"]) in latest]
 
 
 def _load_api(tenant: Dict[str, Any], project: Dict[str, Any], version: str, *, member: bool) -> Any:
@@ -126,27 +115,61 @@ def _load_api(tenant: Dict[str, Any], project: Dict[str, Any], version: str, *, 
 
 
 class _RegistryCache:
-    """A small LRU of composed registries, keyed by slice and by the exact versions they hold."""
+    """A small LRU of composed registries, keyed by slice and by a fingerprint of their versions.
+
+    Concurrent misses of one key build once (#7564): the first caller builds under that key's
+    lock while the others wait for it, then read its result from the cache.
+    """
 
     def __init__(self) -> None:
         self._entries: "OrderedDict[Tuple[Any, ...], Tuple[float, ComposedRegistry]]" = OrderedDict()
         self._lock = threading.Lock()
+        #: One build lock per key being built; dropped once its build ends.
+        self._building: Dict[Tuple[Any, ...], threading.Lock] = {}
+
+    def _fresh(self, key: Tuple[Any, ...]) -> Optional[ComposedRegistry]:
+        """The cached registry for ``key`` while it is younger than the TTL, else ``None``.
+
+        Callers hold :attr:`_lock`.
+        """
+        hit = self._entries.get(key)
+        if hit is not None and time.monotonic() - hit[0] < CACHE_TTL_SECONDS:
+            self._entries.move_to_end(key)
+            return hit[1]
+        return None
 
     def get_or_build(self, key: Tuple[Any, ...], build: Callable[[], ComposedRegistry]) -> ComposedRegistry:
-        """The cached registry for ``key``, else ``build()`` (cached for :data:`CACHE_TTL_SECONDS`)."""
-        now = time.monotonic()
+        """The cached registry for ``key``, else ``build()`` (cached for :data:`CACHE_TTL_SECONDS`).
+
+        Args:
+            key: The cache key (slice, tenant and fingerprint).
+            build: Composes the registry; called at most once at a time per key.
+
+        Returns:
+            The registry. An exception from ``build`` propagates and caches nothing.
+        """
         with self._lock:
-            hit = self._entries.get(key)
-            if hit is not None and now - hit[0] < CACHE_TTL_SECONDS:
-                self._entries.move_to_end(key)
-                return hit[1]
-        registry = build()
-        with self._lock:
-            self._entries[key] = (now, registry)
-            self._entries.move_to_end(key)
-            while len(self._entries) > CACHE_MAX_ENTRIES:
-                self._entries.popitem(last=False)
-        return registry
+            hit = self._fresh(key)
+            if hit is not None:
+                return hit
+            build_lock = self._building.setdefault(key, threading.Lock())
+        with build_lock:
+            with self._lock:
+                hit = self._fresh(key)  # another caller built it while this one waited
+            if hit is not None:
+                return hit
+            try:
+                registry = build()
+                with self._lock:
+                    self._entries[key] = (time.monotonic(), registry)
+                    self._entries.move_to_end(key)
+                    while len(self._entries) > CACHE_MAX_ENTRIES:
+                        self._entries.popitem(last=False)
+                return registry
+            finally:
+                with self._lock:
+                    if self._building.get(key) is build_lock:
+                        del self._building[key]
 
     def clear(self) -> None:
         """Forget every entry (tests)."""
@@ -160,6 +183,10 @@ registry_cache = _RegistryCache()
 def build_tenant_registry(tenant: Dict[str, Any], *, member: bool) -> ComposedRegistry:
     """The tenant's registry for one slice (public, or member), from the cache when it is current.
 
+    A cache hit costs one small aggregate query (the slice's fingerprint, see
+    :meth:`~app.database.Database.get_published_versions_fingerprint`); the projects and their
+    latest versions are read, and their models loaded, only on a miss (#7564).
+
     Args:
         tenant: The tenant row (``id``, ``slug``, ``name``).
         member: ``True`` for the authenticated mount (published, any visibility); ``False`` for the
@@ -168,13 +195,13 @@ def build_tenant_registry(tenant: Dict[str, Any], *, member: bool) -> ComposedRe
     Returns:
         The composed registry.
     """
-    chosen = _published(str(tenant["id"]), member=member)
-    key = ("member" if member else "public", str(tenant["id"]),
-           tuple((str(p["slug"]), str(v["version_id"]), str(v.get("published_at"))) for p, v in chosen))
+    tenant_id = str(tenant["id"])
+    fingerprint = db.get_published_versions_fingerprint(tenant_id, public=not member)
+    key = ("member" if member else "public", tenant_id, tuple(str(part) for part in fingerprint))
 
     def build() -> ComposedRegistry:
         artifacts = []
-        for project, version in chosen:
+        for project, version in _published(tenant_id, member=member):
             api = _load_api(tenant, project, str(version["version_id"]), member=member)
             if api is not None:
                 artifacts.append(RegistryArtifact(
@@ -251,42 +278,42 @@ def _register(member: bool) -> None:
                           response_class=Response)
 
     @route("", "The xRegistry registry entity", "root")
-    async def get_root(request: Request, tenant_slug: str, inline: Optional[str] = _INLINE) -> Response:
+    def get_root(request: Request, tenant_slug: str, inline: Optional[str] = _INLINE) -> Response:
         """The registry: its attributes, each group collection's URL and count (``inline`` embeds all)."""
         return _serve(member, lambda v: _json(v.root(inline=inline is not None), member=member), request, tenant_slug)
 
     @route("/capabilities", "The xRegistry server capabilities", "capabilities")
-    async def get_capabilities(request: Request, tenant_slug: str) -> Response:
+    def get_capabilities(request: Request, tenant_slug: str) -> Response:
         """What the façade supports: read-only, ``inline``, no pagination."""
         return _serve(member, lambda v: _json(v.capabilities(), member=member), request, tenant_slug)
 
     @route("/model", "The xRegistry model", "model")
-    async def get_model(request: Request, tenant_slug: str) -> Response:
+    def get_model(request: Request, tenant_slug: str) -> Response:
         """The two group types (schemagroups, messagegroups) and their resources."""
         return _serve(member, lambda v: _json(v.model(), member=member), request, tenant_slug)
 
     @route("/{groups}", "An xRegistry group collection", "groups")
-    async def get_groups(request: Request, tenant_slug: str, groups: str, inline: Optional[str] = _INLINE) -> Response:
+    def get_groups(request: Request, tenant_slug: str, groups: str, inline: Optional[str] = _INLINE) -> Response:
         """``schemagroups`` or ``messagegroups``: group id → group."""
         return _serve(member, lambda v: _json(v.groups(groups, inline=inline is not None), member=member),
                       request, tenant_slug)
 
     @route("/{groups}/{gid}", "An xRegistry group", "group")
-    async def get_group(request: Request, tenant_slug: str, groups: str, gid: str,
+    def get_group(request: Request, tenant_slug: str, groups: str, gid: str,
                         inline: Optional[str] = _INLINE) -> Response:
         """One group, with its resource collection's URL and count."""
         return _serve(member, lambda v: _json(v.group(groups, gid, inline=inline is not None), member=member),
                       request, tenant_slug)
 
     @route("/{groups}/{gid}/{resources}", "An xRegistry resource collection", "resources")
-    async def get_resources(request: Request, tenant_slug: str, groups: str, gid: str, resources: str) -> Response:
+    def get_resources(request: Request, tenant_slug: str, groups: str, gid: str, resources: str) -> Response:
         """``schemas`` or ``messages``: resource id → its attributes."""
         return _serve(member, lambda v: _json(v.resources(groups, gid, resources), member=member),
                       request, tenant_slug)
 
     @route("/{groups}/{gid}/{resources}/{rid}", "An xRegistry resource (append $details for its attributes)",
            "resource")
-    async def get_resource(request: Request, tenant_slug: str, groups: str, gid: str, resources: str,
+    def get_resource(request: Request, tenant_slug: str, groups: str, gid: str, resources: str,
                            rid: str) -> Response:
         """A schema's document (``xRegistry-*`` headers); a message's attributes; ``$details`` → attributes."""
         rid, details = split_details(rid)
@@ -300,7 +327,7 @@ def _register(member: bool) -> None:
         return _serve(member, render, request, tenant_slug)
 
     @route("/{groups}/{gid}/{resources}/{rid}/versions", "An xRegistry resource's versions", "versions")
-    async def get_versions(request: Request, tenant_slug: str, groups: str, gid: str, resources: str,
+    def get_versions(request: Request, tenant_slug: str, groups: str, gid: str, resources: str,
                            rid: str) -> Response:
         """Version id → version attributes (one version: the artifact's published one)."""
         return _serve(member, lambda v: _json(v.versions(groups, gid, resources, rid), member=member),
@@ -308,7 +335,7 @@ def _register(member: bool) -> None:
 
     @route("/{groups}/{gid}/{resources}/{rid}/versions/{vid}",
            "An xRegistry resource version (append $details for its attributes)", "version")
-    async def get_version(request: Request, tenant_slug: str, groups: str, gid: str, resources: str, rid: str,
+    def get_version(request: Request, tenant_slug: str, groups: str, gid: str, resources: str, rid: str,
                           vid: str) -> Response:
         """A version's document, or its attributes (``$details``, or a message)."""
         vid, details = split_details(vid)

@@ -139,6 +139,47 @@ def test_the_batched_browse_version_read_also_leaves_the_change_model_behind():
     assert "cr.change_model_json," not in select_list and "AS change_path_count" in select_list
 
 
+@pytest.mark.parametrize("public", [True, False], ids=["public", "member"])
+def test_the_latest_version_read_is_lean_and_one_row_per_project(public):
+    """xRegistry, agents.json and llms.txt read only each project's latest version (#7564)."""
+    sql, params = _capture(
+        lambda: db.list_latest_published_versions_for_projects(TENANT, ["payments", "orders"], public=public)
+    )
+    assert sql.startswith("SELECT DISTINCT ON (v.project_id)")
+    assert "change_reports" not in sql and "change_model_json" not in sql and "version_tags" not in sql
+    assert "v.change_log" not in sql
+    assert sql.endswith(
+        "ORDER BY v.project_id, COALESCE(v.published_at, v.updated_at, v.created_at) DESC NULLS LAST, "
+        "v.version_id DESC"
+    )
+    assert ("v.visibility = 'public'" in sql) is public
+    assert params == (TENANT, ["payments", "orders"])
+
+
+def test_the_latest_version_read_is_keyed_by_slug():
+    rows = [{"browse_project_slug": "payments", "version_id": "1.2.0", "published_at": STAMP,
+             "protocol": "rest", "source_format": "openapi-3.1", "description": "Pay."}]
+    with patch.object(db, "execute_query", return_value=rows):
+        latest = db.list_latest_published_versions_for_projects(TENANT, ["payments", "orders"], public=True)
+    assert latest == {"payments": {"version_id": "1.2.0", "published_at": STAMP, "protocol": "rest",
+                                   "source_format": "openapi-3.1", "description": "Pay."}}
+    with patch.object(db, "execute_query") as query:
+        assert db.list_latest_published_versions_for_projects(TENANT, [], public=True) == {}
+    assert not query.called
+
+
+@pytest.mark.parametrize("public", [True, False], ids=["public", "member"])
+def test_the_published_versions_fingerprint_is_one_aggregate_row(public):
+    sql, params = _capture(lambda: db.get_published_versions_fingerprint(TENANT, public=public))
+    assert sql.startswith("SELECT COUNT(*)::int AS versions, MAX(v.published_at)")
+    assert "change_reports" not in sql and "ORDER BY" not in sql and "GROUP BY" not in sql
+    assert ("v.visibility = 'public'" in sql) is public
+    assert params == (TENANT,)
+    with patch.object(db, "execute_query", return_value=[{"versions": 3, "last_published_at": STAMP,
+                                                          "last_updated_at": STAMP}]):
+        assert db.get_published_versions_fingerprint(TENANT, public=True) == (3, STAMP, STAMP)
+
+
 @pytest.mark.parametrize(
     "accessor",
     [
