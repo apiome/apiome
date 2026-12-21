@@ -14,6 +14,7 @@ Requested 2026-12-13 and 2026-12-16.
 
 - The MVP launch OOE ([finished/OOE_MVP_LAUNCH.md](../finished/OOE_MVP_LAUNCH.md)) finished its fix-now, safety-net, scope-boundary and job-engine work. Its new features (the jobs admin console, quality over time, demo videos) and refactors were moved after 1.0 on 2026-12-16; they are releases in [NEXT_ROADMAPS](../NEXT_ROADMAPS.md).
 - The eight hardening epics (#7523, #7579, #7631, #7665, #7724, #7769, #7804, #7877) hold 309 open findings: 34 high, 224 medium, 51 low. 1.0 fixes every high one; the release gate triages the rest.
+- On 2026-12-21 the code was reviewed again against the order, with 33 of its 42 tickets done. Epic 19 comes from that review: four new tickets (the REST suite, Browse checks, dependencies and their audit) and 19 open findings that should not wait for the gate's triage. Three of them (#7857, #7834, #7799) were rated high in their text but labelled medium; the labels are corrected.
 - Contract Agreements were taken out of the release plan on 2026-12-06 but are still served.
 
 ## MVP definition
@@ -31,6 +32,7 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 15 | Import fidelity |  importing a real specification keeps everything it should, on the stable formats. | Y |
 | 16 | CLI correctness |  the CLI's tenant, export, operations, backup and import commands do what they say, or fail loudly. | Y |
 | 17 | Errors, performance and availability |  no single request can freeze a service, hang a tab or take a mock offline. | Y |
+| 19 | Tested, patched and closed |  every change is tested before it merges, no shipped dependency has a known critical or high vulnerability, and the worst open security, data and upgrade findings are fixed. | Y |
 | 18 | The release gate |  the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
 
 Codes in the OOE are `R<epic>.<issue>`; each ticket keeps its own key (RCH-12, SCP-6, …) in its title. Sizes are estimates made on 2026-12-16 from each issue; an L is split before it is built.
@@ -80,7 +82,7 @@ Done when pull-request code can no longer reach the release runners, credentials
 
 - **13.1 (#7676):** **Needs you:** the fork-PR approval setting and the runners themselves.
 
-**Checkpoint:** No known security finding is open.
+**Checkpoint:** No finding of this epic is open. The other security findings are in Epic 19, and the gate triages the rest.
 
 ---
 
@@ -165,6 +167,47 @@ Done when no single request can freeze a service, hang a tab or take a mock offl
 
 ---
 
+## Epic 19: Tested, patched and closed
+
+Done when every change is tested before it merges, no shipped dependency has a known critical or high vulnerability, and the worst open security, data and upgrade findings are fixed.
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 19.1 | [#8082](https://github.com/apiome/apiome/issues/8082) | REL-2 | The full REST test suite is red (37 failures when it last ran) and does not run on pull requests | M | N | ci · rest |
+| 19.2 | [#8085](https://github.com/apiome/apiome/issues/8085) | REL-5 | Browse has no pull-request checks: lint, types, tests and build run only after a merge | S | Y | ci · browse |
+| 19.3 | [#8083](https://github.com/apiome/apiome/issues/8083) | REL-3 | Upgrade dependencies with known vulnerabilities (Next.js first), and ship the versions that were tested | L | N | all |
+| 19.4 | [#8084](https://github.com/apiome/apiome/issues/8084) | REL-4 | Audit dependencies in CI, and extend Dependabot beyond GitHub Actions | S | N | ci |
+| 19.5 | [#7857](https://github.com/apiome/apiome/issues/7857) | RCU-53 | Stored XSS: the change report renders tenant-authored HTML with no sanitiser | S | Y | ui |
+| 19.6 | [#7834](https://github.com/apiome/apiome/issues/7834) | RCU-30 | Branch, tag and revision routes write SQL with no role check | S | Y | ui |
+| 19.7 | [#7825](https://github.com/apiome/apiome/issues/7825) | RCU-21 | Workspace "require two-factor" is enforced only by a page layout guard, which also fails open | M | Y | ui · rest |
+| 19.8 | [#7639](https://github.com/apiome/apiome/issues/7639) | RCM-8 | MCP `version.export` bypasses the role check, the audit and the published-only rule | M | Y | mcp · rest |
+| 19.9 | [#7525](https://github.com/apiome/apiome/issues/7525) | RCH-2 | Class-property routes accept `property_id`, `primitive_id` and `parent_id` from any tenant | M | Y | rest |
+| 19.10 | [#7841](https://github.com/apiome/apiome/issues/7841) | RCU-37 | Proxy routes build REST URLs from unencoded request values, letting a caller reach any REST path | L | Y | ui |
+| 19.11 | [#7842](https://github.com/apiome/apiome/issues/7842) | RCU-38 | Server-side request forgery in `POST /api/repositories/test-public-url` | S | Y | ui |
+| 19.12 | [#7530](https://github.com/apiome/apiome/issues/7530) | RCH-7 | Push-webhook deliveries skip the SSRF guard and return response previews | S | Y | rest |
+| 19.13 | [#7533](https://github.com/apiome/apiome/issues/7533) | RCH-10 | WSDL fetch sends the user's credential headers to every host the WSDL references | S | Y | rest |
+| 19.14 | [#7672](https://github.com/apiome/apiome/issues/7672) | RCC-7 | HAR intake uploads credentials: `Authorization` and `Cookie` values, unredacted | S | Y | cli |
+| 19.15 | [#7674](https://github.com/apiome/apiome/issues/7674) | RCC-9 | `mcp policy set --file` fails open: missing fields allow anonymous MCP and empty the tool ceiling | S | Y | cli |
+| 19.16 | [#7759](https://github.com/apiome/apiome/issues/7759) | RMK-35 | Remove on-demand Kafka publish from the mock: caller-supplied payloads must never reach a broker | S | Y | mock |
+| 19.17 | [#7824](https://github.com/apiome/apiome/issues/7824) | RCU-20 | Open redirect: the callback-path check accepts `/<TAB>/evil.com` | S | Y | ui |
+| 19.18 | [#7589](https://github.com/apiome/apiome/issues/7589) | RCB-10 | No security headers or CSP in Browse; Monaco is loaded from a third-party CDN at runtime | M | Y | browse |
+| 19.19 | [#7777](https://github.com/apiome/apiome/issues/7777) | RDB-8 | Migrator: no lock against concurrent runs, no `lock_timeout`, no way to run outside a transaction | M | N | db |
+| 19.20 | [#7799](https://github.com/apiome/apiome/issues/7799) | RDB-30 | The RC10 upgrade (V400–V490) will block production tables: correct the scripts and write the runbook | L | N | db |
+| 19.21 | [#7780](https://github.com/apiome/apiome/issues/7780) | RDB-11 | "Tenant backup" and "PITR" cover three tables and are not a consistent snapshot | M | Y | db |
+| 19.22 | [#7541](https://github.com/apiome/apiome/issues/7541) | RCH-18 | Branch merge advances the target tip without compare-and-set (lost update) | S | Y | rest |
+| 19.23 | [#7838](https://github.com/apiome/apiome/issues/7838) | RCU-34 | Project delete and edit by direct SQL: permanent delete fails, and saving the edit dialog wipes metadata | M | Y | ui |
+
+- **19.1 (#8082):** Built first: until it is done, REST changes merge untested. **Needs you:** making the check required on `main`.
+- **19.2 (#8085):** Before the Browse tickets below, so they are checked.
+- **19.3 (#8083):** After #8082. Split by package before building.
+- **19.4 (#8084):** After #8083. **Needs you:** turning on Dependabot alerts.
+- **19.10 (#7841):** Split by route family before building.
+- **19.20 (#7799):** After #7777. **Needs you:** has production already run V400–V490? If so, only the runbook lessons remain. Split before building.
+
+**Checkpoint:** The full test suites pass on every pull request; no `sev:high` finding is open; every finding of this epic is closed; an upgrade of a populated database is rehearsed.
+
+---
+
 ## Epic 18: The release gate
 
 Done when the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
@@ -179,7 +222,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: its first two tickets (the REST suite and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -189,5 +232,8 @@ flowchart LR
   D[14 data integrity] --> G
   E[15 import fidelity] --> G
   F[16 CLI] --> G
-  P[17 performance] --> G
+  T[19.1–19.2 tests] --> P[17 performance]
+  T --> H[19 dependencies, security, data]
+  P --> G
+  H --> G
 ```
