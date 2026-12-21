@@ -270,3 +270,52 @@ def test_a_document_nested_too_deeply_is_reported_not_raised() -> None:
     }
     validators = precompile_operation_validators(spec, extract_operations(spec))
     assert validators.validate(1, {"type": "integer"}) == "<root>: schema nesting is too deep to validate"
+
+
+@pytest.mark.parametrize("schema_id", [None, "https://example.test/payload"])
+def test_a_schemas_own_defs_resolve_with_a_document_as_root(schema_id: str | None) -> None:
+    """``#/$defs/...`` in a schema (with or without its own ``$id``) resolves with a non-empty root."""
+    schema: dict[str, Any] = {
+        "$defs": {"n": {"type": "integer"}},
+        "type": "object",
+        "properties": {"n": {"$ref": "#/$defs/n"}, "item": {"$ref": "#/components/schemas/Item"}},
+    }
+    if schema_id is not None:
+        schema["$id"] = schema_id
+    spec = _spec(1)
+    assert validate_value({"n": 1}, schema, spec) is None
+    assert validate_value({"n": "x"}, schema, spec) == "n: 'x' is not of type 'integer'"
+    assert validate_value({"n": 1}, schema, {"openapi": "3.1.0", "paths": {}}) is None
+    if schema_id is None:
+        assert validate_value({"item": {"name": 5, "price": 1}}, schema, spec) == "item/name: 5 is not of type 'string'"
+
+
+@pytest.mark.parametrize("bad_dialect", [5, []])
+def test_a_malformed_schema_does_not_fail_precompilation(bad_dialect: Any) -> None:
+    """A parameter schema that makes ``jsonschema`` raise is reported per request, not at compile."""
+    spec = {
+        "openapi": "3.1.0",
+        "paths": {
+            "/bad": {"get": {"parameters": [{"name": "a", "in": "query", "schema": {"$schema": bad_dialect}}]}},
+            "/good": {"get": {"parameters": [{"name": "b", "in": "query", "schema": {"type": "integer"}}]}},
+        },
+    }
+    validators = precompile_operation_validators(spec, extract_operations(spec))
+    bad = spec["paths"]["/bad"]["get"]["parameters"][0]["schema"]
+    good = spec["paths"]["/good"]["get"]["parameters"][0]["schema"]
+    assert str(validators.validate("x", bad)).startswith("invalid schema:")
+    assert validators.validate(1, good) is None
+
+
+def test_a_conditionally_required_property_is_filled_at_the_depth_cap() -> None:
+    """``then: {required: [x]}`` naming a parent property still yields ``x`` past the depth cap."""
+    schema: dict[str, Any] = {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {"kind": {"const": "a"}, "extra": {"type": "integer"}},
+        "if": {"properties": {"kind": {"const": "a"}}},
+        "then": {"required": ["extra"]},
+    }
+    for _ in range(6):
+        schema = {"type": "object", "required": ["n"], "properties": {"n": schema}}
+    assert validate_value(generate_example(schema, seed=1), schema) is None

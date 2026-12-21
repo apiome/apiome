@@ -740,11 +740,11 @@ def _apply_applicators(
         if _instance_satisfies(result, if_block, root):
             then = schema.get("then")
             if isinstance(then, dict):
-                _merge_generated_properties(result, then, root, seed, depth)
+                _merge_generated_properties(result, then, root, seed, depth, schema)
         else:
             otherwise = schema.get("else")
             if isinstance(otherwise, dict):
-                _merge_generated_properties(result, otherwise, root, seed, depth)
+                _merge_generated_properties(result, otherwise, root, seed, depth, schema)
 
     dependent = schema.get("dependentSchemas")
     if isinstance(dependent, dict):
@@ -756,7 +756,7 @@ def _apply_applicators(
                 if if_part is None or _instance_satisfies(result, if_part, root):
                     then = dep_schema.get("then", dep_schema)
                     if isinstance(then, dict):
-                        _merge_generated_properties(result, then, root, seed, depth)
+                        _merge_generated_properties(result, then, root, seed, depth, schema)
 
 
 def _merge_generated_properties(
@@ -765,15 +765,26 @@ def _merge_generated_properties(
     root: dict[str, Any],
     seed: int,
     depth: int,
+    parent: dict[str, Any] | None = None,
 ) -> None:
     props = fragment.get("properties", {})
     if isinstance(props, dict):
         for name, subschema in props.items():
             if name not in result:
                 result[name] = generate_example(subschema, root, seed=seed, field=name, _depth=depth + 1)
-    for req in fragment.get("required", []):
-        if req not in result and req in props:
-            result[req] = generate_example(props[req], root, seed=seed, field=req, _depth=depth + 1)
+    else:
+        props = {}
+    # A fragment's ``required`` may name a property only the parent declares (``then: {required:
+    # [x]}``). At the depth cap the parent dropped its optional properties, so fill it from there.
+    parent_props = parent.get("properties") if isinstance(parent, dict) else None
+    parent_props = parent_props if isinstance(parent_props, dict) else {}
+    required = fragment.get("required", [])
+    for req in required if isinstance(required, list) else []:
+        if not isinstance(req, str) or req in result:
+            continue
+        source = props.get(req, parent_props.get(req))
+        if isinstance(source, (dict, bool)):
+            result[req] = generate_example(source, root, seed=seed, field=req, _depth=depth + 1)
 
 
 def _fixup_object(

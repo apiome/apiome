@@ -151,6 +151,8 @@ class SchemaValidators:
                 self._root_error = f"invalid schema: {exc.message}"
             except RecursionError:
                 self._root_error = _TOO_DEEP
+            except Exception as exc:  # a malformed published document must not fail compile_spec
+                self._root_error = f"invalid schema: {exc}"
 
     def __len__(self) -> int:
         """How many validators are cached."""
@@ -188,17 +190,23 @@ class SchemaValidators:
             normalized = normalize_openapi_schema(schema)
             validator_cls = bounded_validator_class(normalized, self._default_class)
             validator_cls.check_schema(normalized)
+            if self._registry is None:
+                return validator_cls(normalized)
+            # The schema's keys over the document's top level (a shallow merge, not a copy of the
+            # document), so ``#/components/...``, the schema's own ``#/$defs/...`` and a schema's
+            # own ``$id`` all resolve as they did when the whole document was merged in.
+            document = self._registry.contents(self._base_uri)
+            merged = {**document, **normalized} if isinstance(document, dict) else normalized
+            resource = Resource.from_contents(merged, default_specification=DRAFT202012)
+            base_uri = resource.id() or ROOT_URI
+            registry = self._registry.with_resource(base_uri, resource)
+            return validator_cls(normalized, registry=registry, _resolver=registry.resolver(base_uri=base_uri))
         except jsonschema.SchemaError as exc:
             return f"invalid schema: {exc.message}"
         except RecursionError:
             return _TOO_DEEP
-        if self._registry is None:
-            return validator_cls(normalized)
-        # Resolve ``#/...`` against the shared document, not against ``schema`` itself; a schema
-        # that declares its own ``$id`` still resolves relative to that id.
-        resolver = self._registry.resolver(base_uri=self._base_uri)
-        resolver = resolver.in_subresource(Resource.from_contents(normalized, default_specification=DRAFT202012))
-        return validator_cls(normalized, registry=self._registry, _resolver=resolver)
+        except Exception as exc:  # a malformed published schema must not fail compile_spec
+            return f"invalid schema: {exc}"
 
     def validate(self, value: Any, schema: dict[str, Any]) -> str | None:
         """Validate ``value`` against ``schema``; return an error message or ``None``.
