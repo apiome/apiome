@@ -1134,6 +1134,7 @@ describe('loading and reloading (RCU-50)', () => {
     await openTab('Insight');
     await screen.findByTestId('insight-stub');
     expect(insightMounts).toBe(1);
+    expect(insightRenders[insightRenders.length - 1]?.reloadToken).toBe(0);
 
     const actions = screen.getByTestId('page-header-actions');
     await userEvent.click(within(actions).getByRole('button', { name: /Re-discover/ }));
@@ -1149,5 +1150,7 @@ describe('loading and reloading (RCU-50)', () => {
       expect(fetchedUrls().filter((url) => url.endsWith(`/versions/${V5}/lint`))).toHaveLength(2),
     );
     expect(insightMounts).toBe(1);
+    // The same snapshot kept the tab mounted, so the page tells it to drop its cached reads.
+    expect(insightRenders[insightRenders.length - 1]?.reloadToken).toBe(1);
   });
 });

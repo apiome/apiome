@@ -1459,6 +1459,76 @@ describe('McpEndpointInsight — lazy per-view loading (RCU-50)', () => {
     );
   });
 
+  it("reads the current snapshot itself while the parent still holds the previous one's data", async () => {
+    // Mid silent reload onto V3: the tab remounted with the new current id, but the parent's
+    // version and lint report are still V2's. They must not be shown as V3's.
+    routeFetch({
+      versions: () => jsonResponse(versionsPayload()),
+      surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
+    });
+    const staleVersion = {
+      id: V2,
+      version_seq: 2,
+      items: [],
+    } as unknown as React.ComponentProps<typeof McpEndpointInsight>['currentVersion'];
+    const staleLintReport = {
+      version_id: V2,
+      score: 50,
+      grade: 'D',
+      findings: [],
+    } as unknown as React.ComponentProps<typeof McpEndpointInsight>['currentLintReport'];
+
+    render(
+      <McpEndpointInsight
+        endpointId={ENDPOINT_ID}
+        currentVersionId={V3}
+        currentVersion={staleVersion}
+        currentLintReport={staleLintReport}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Safety posture' })).toBeInTheDocument(),
+    );
+
+    await openInsightView('Safety posture');
+    await openInsightView('Score breakdown');
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.endsWith(`/versions/${V3}/lint`))).toBe(true),
+    );
+    await waitFor(() =>
+      expect(fetchedUrls().some((url) => url.endsWith(`/versions/${V3}`))).toBe(true),
+    );
+  });
+
+  it('re-reads the views already opened when the reload token changes, and only those', async () => {
+    routeFetch({
+      versions: () => jsonResponse(versionsPayload()),
+      surface: (vid) => jsonResponse(surfacePayload(vid ?? V3, 3, 4)),
+    });
+
+    const { rerender } = render(
+      <McpEndpointInsight endpointId={ENDPOINT_ID} currentVersionId={V3} reloadToken={0} />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Discovery health' })).toBeInTheDocument(),
+    );
+    await openInsightView('Discovery health');
+    await waitFor(() =>
+      expect(fetchedUrls().filter((url) => url.includes('/insight/reliability'))).toHaveLength(1),
+    );
+
+    // Re-discover produced no new snapshot: the tab stays mounted, and the page bumps the token.
+    rerender(<McpEndpointInsight endpointId={ENDPOINT_ID} currentVersionId={V3} reloadToken={1} />);
+    await waitFor(() =>
+      expect(fetchedUrls().filter((url) => url.includes('/insight/reliability'))).toHaveLength(2),
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Discovery health & availability')).toBeInTheDocument(),
+    );
+    // A view never opened is still not read.
+    expect(fetchedUrls().filter((url) => url.includes('/insight/evolution'))).toEqual([]);
+  });
+
   it('pages the snapshot selector with "Load older snapshots"', async () => {
     const OLDER = '44444444-4444-4444-8444-444444444444';
     routeFetch({

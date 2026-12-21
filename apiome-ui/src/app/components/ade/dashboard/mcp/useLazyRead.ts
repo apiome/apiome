@@ -38,6 +38,8 @@ interface ReadState<T> extends LazyRead<T> {
  * @param enabled      Whether the panel that needs the data has been shown yet.
  * @param parse        Turns the JSON body into the panel's data; may throw on a malformed body.
  * @param fallbackError The message when the failure carries none.
+ * @param reloadToken  Changing it drops the cache and re-reads the current URL (e.g. after a
+ *   re-discovery that kept the component mounted). Defaults to `0`.
  * @returns The current URL's data, loading flag and error.
  */
 export function useLazyRead<T>(
@@ -45,6 +47,7 @@ export function useLazyRead<T>(
   enabled: boolean,
   parse: (body: unknown) => T,
   fallbackError: string,
+  reloadToken: number = 0,
 ): LazyRead<T> {
   const [state, setState] = useState<ReadState<T>>({
     url: null,
@@ -58,6 +61,11 @@ export function useLazyRead<T>(
   useEffect(() => {
     parseRef.current = parse;
   }, [parse]);
+
+  // Declared before the read effect, so a new token empties the cache before the re-read runs.
+  useEffect(() => {
+    cache.current.clear();
+  }, [reloadToken]);
 
   useEffect(() => {
     if (!enabled || !url) return;
@@ -87,7 +95,7 @@ export function useLazyRead<T>(
     return () => {
       active = false;
     };
-  }, [url, enabled, fallbackError]);
+  }, [url, enabled, fallbackError, reloadToken]);
 
   if (!enabled || !url) return { data: null, loading: false, error: null };
   if (state.url !== url) return { data: null, loading: true, error: null };

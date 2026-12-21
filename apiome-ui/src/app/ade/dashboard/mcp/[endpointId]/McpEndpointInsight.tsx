@@ -166,6 +166,12 @@ interface Props {
    */
   currentLintReport?: McpLintReport | null;
   /**
+   * Bumped by the detail page after each successful silent reload (**Re-discover**). A change
+   * drops every cached read and re-reads the views already opened, so a run that produced no new
+   * snapshot (the tab stays mounted) still shows fresh health, trust and the like. Defaults to `0`.
+   */
+  reloadToken?: number;
+  /**
    * Deep-link a snapshot's churn column to its diff: called with a `version_id` when a column in the
    * churn timeline is activated. The detail page handles it by switching to the Versions tab and
    * selecting that version against its predecessor (MCAT-16.1 → MCAT-10.3). Optional so the tab still
@@ -601,6 +607,7 @@ function parseReliability(body: unknown): {
  * @param currentInstructions The current version's server instructions, for the profile card.
  * @param currentVersion      The current snapshot's detail, reused instead of re-fetched (optional).
  * @param currentLintReport   The current snapshot's lint report, reused instead of re-fetched (optional).
+ * @param reloadToken         Changes after a silent reload; drops the cached reads (optional).
  * @param onOpenVersionDiff   Deep-link a churn column to its diff in the Versions tab (optional).
  * @param onNavigateToItem    Deep-link a lint finding to its capability item (optional).
  */
@@ -611,6 +618,7 @@ export default function McpEndpointInsight({
   currentInstructions = null,
   currentVersion = null,
   currentLintReport = null,
+  reloadToken = 0,
   onOpenVersionDiff,
   onNavigateToItem,
 }: Props) {
@@ -720,10 +728,18 @@ export default function McpEndpointInsight({
 
   const base = `/api/mcp/endpoints/${endpointId}`;
   const versionQuery = selectedVersionId ? encodeURIComponent(selectedVersionId) : null;
-  /** The parent already holds the current snapshot's detail and lint report: reuse them. */
+  /**
+   * The parent already holds the current snapshot's detail and lint report: reuse them — but only
+   * when they are that snapshot's. During a silent reload onto a new snapshot the parent still holds
+   * the old one's for a moment; matching on the data's own id makes the tab read the new one itself.
+   */
   const selectedIsCurrent = !!selectedVersionId && selectedVersionId === currentVersionId;
-  const parentItems = selectedIsCurrent && currentVersion ? currentVersion.items : null;
-  const parentReport = selectedIsCurrent ? currentLintReport : null;
+  const parentItems =
+    selectedIsCurrent && currentVersion?.id === selectedVersionId ? currentVersion.items : null;
+  const parentReport =
+    selectedIsCurrent && currentLintReport?.version_id === selectedVersionId
+      ? currentLintReport
+      : null;
 
   // Per-snapshot reads (re-read when the selector changes, cached per snapshot).
   const surfaceRead = useLazyRead(
@@ -731,24 +747,28 @@ export default function McpEndpointInsight({
     opened("overview", "counts", "complexity"),
     parseSurface,
     "Could not load insight.",
+    reloadToken,
   );
   const graphRead = useLazyRead(
     versionQuery ? `${base}/insight/graph?version_id=${versionQuery}` : null,
     opened("graph"),
     parseGraph,
     "Could not load graph.",
+    reloadToken,
   );
   const itemsRead = useLazyRead(
     versionQuery && !parentItems ? `${base}/versions/${versionQuery}` : null,
     opened("safety", "docs"),
     parseItems,
     "Could not load capabilities.",
+    reloadToken,
   );
   const reportRead = useLazyRead(
     versionQuery && !parentReport ? `${base}/versions/${versionQuery}/lint` : null,
     opened("score"),
     parseLintReport,
     "Could not load the score breakdown.",
+    reloadToken,
   );
 
   // Endpoint-level reads (read once, the first time a view that needs them is opened).
@@ -757,42 +777,49 @@ export default function McpEndpointInsight({
     opened("safety"),
     parseAuthType,
     "Could not load credentials.",
+    reloadToken,
   );
   const evolutionRead = useLazyRead(
     `${base}/insight/evolution`,
     opened("churn", "trend"),
     mcpEvolutionSeriesFromPayload,
     "Could not load evolution history.",
+    reloadToken,
   );
   const presenceRead = useLazyRead(
     `${base}/insight/presence`,
     opened("presence"),
     mcpPresenceGridFromPayload,
     "Could not load presence matrix.",
+    reloadToken,
   );
   const digestRead = useLazyRead(
     `${base}/insight/digest`,
     opened("overview"),
     mcpDigestFromPayload,
     "Could not load the digest.",
+    reloadToken,
   );
   const reliabilityRead = useLazyRead(
     `${base}/insight/reliability`,
     opened("health", "latency"),
     parseReliability,
     "Could not load reliability.",
+    reloadToken,
   );
   const trustRead = useLazyRead(
     `${base}/insight/trust`,
     opened("trust"),
     mcpTrustProfileFromPayload,
     "Could not load the trust profile.",
+    reloadToken,
   );
   const peerRead = useLazyRead(
     `${base}/insight/percentile`,
     opened("peers"),
     mcpPeerPercentileFromPayload,
     "Could not load the peer ranking.",
+    reloadToken,
   );
 
   // After the digest is read, advance the caller's seen-marker to the version they are now seeing,

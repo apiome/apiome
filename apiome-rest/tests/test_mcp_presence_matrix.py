@@ -3,7 +3,7 @@
 Covers the pure projection (:func:`app.mcp_presence_matrix.build_presence_matrix`) and the
 ``GET /v1/mcp/{slug}/endpoints/{id}/insight/presence`` route: the cell states, the one batched
 item read (never one read per snapshot), the window/truncation, and the guards (wrong tenant,
-signed out, bad limit).
+signed out, any member's role, bad limit).
 """
 
 from datetime import datetime, timezone
@@ -172,6 +172,33 @@ def test_route_rejects_an_out_of_range_limit(authed, limit):
         mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
         r = client.get(_PATH, params={"limit": limit})
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize("role", ["viewer", "editor", "admin", "owner"])
+def test_route_is_any_members_read_and_consults_no_role_guard(role):
+    """The role guard: like every ``insight/*`` read, no role is refused, not even the viewer.
+
+    The presence grid is a read of the tenant's own endpoint, so the only guards are the tenant
+    scope (wrong tenant → 404 above) and authentication (below). A role check added here later
+    would have to be a deliberate change to this test, not a silent one.
+    """
+    auth = dict(_JWT_T1, user_id=f"user-{role}", role=role)
+    app.dependency_overrides[validate_authentication] = lambda: auth
+    try:
+        with patch("app.mcp_catalog_routes.db") as mdb, patch(
+            "app.mcp_catalog_routes.enforce_permission"
+        ) as guard:
+            mdb.get_mcp_endpoint.return_value = _ENDPOINT_ROW
+            mdb.list_mcp_endpoint_versions.return_value = [_version(_V3, 3)]
+            mdb.get_mcp_capability_items_for_versions.return_value = {}
+            r = client.get(_PATH)
+    finally:
+        app.dependency_overrides.pop(validate_authentication, None)
+
+    assert r.status_code == 200
+    guard.assert_not_called()
+    mdb.user_has_permission.assert_not_called()
+    mdb.get_mcp_endpoint.assert_called_once_with("t1", _EP)
 
 
 def test_route_requires_authentication():

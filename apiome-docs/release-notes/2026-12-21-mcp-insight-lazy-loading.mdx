@@ -25,7 +25,9 @@ without saying so. (#7854)
 - **Load older snapshots.** The **Versions** timeline and the Insight **Snapshot** selector show
   **Load older versions** and **Load older snapshots** while older history exists.
 - **Faster, steadier endpoint page.** The page loads the current version and its lint report at the
-  same time. After **Re-discover**, it refreshes in place instead of showing a loading skeleton.
+  same time. After **Re-discover**, it refreshes in place instead of showing a loading skeleton, and
+  the Insight views you already opened read their data again, so **Discovery health** shows the run
+  you just made even when the server has not changed.
 - apiome-rest 1.983.0 (OpenAPI 1.795.0): new `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/presence`.
 
 See [MCP catalog](/reference/rest/mcp-catalog).

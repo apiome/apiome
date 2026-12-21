@@ -338,6 +338,11 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
   const router = useRouter();
   const [endpoint, setEndpoint] = React.useState<McpEndpointDetail | null>(null);
   const [version, setVersion] = React.useState<McpVersionDetail | null>(null);
+  /**
+   * Counts successful silent reloads (after **Re-discover**). Passed to the Insight tab so it drops
+   * its cached reads even when the run produced no new snapshot (the tab's `key` is unchanged).
+   */
+  const [reloadToken, setReloadToken] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   /** Which control is mid-flight ("discover" | "enabled" | "published"), or null when idle. */
@@ -449,6 +454,9 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
         const ep = mcpEndpointDetailFromPayload(epData);
         if (!mountedRef.current) return;
         setEndpoint(ep);
+        // Same render as the new endpoint: a new snapshot remounts the Insight tab with this token
+        // (one read each), an unchanged one keeps it mounted and makes it re-read.
+        if (silent) setReloadToken((n) => n + 1);
 
         const versionId = ep?.current_version_id;
         if (versionId) {
@@ -929,6 +937,7 @@ export default function McpEndpointDetailClient({ endpointId }: Props) {
                 currentInstructions={version?.instructions ?? null}
                 currentVersion={version}
                 currentLintReport={lintReport}
+                reloadToken={reloadToken}
                 onOpenVersionDiff={openVersionDiff}
                 onNavigateToItem={navigateToItem}
               />
