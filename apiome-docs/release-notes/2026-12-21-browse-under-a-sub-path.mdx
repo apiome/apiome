@@ -1,0 +1,28 @@
+---
+slug: browse-under-a-sub-path
+title: "Browse works when it is hosted under a sub-path"
+description: "Search, Try It, sample generation, the logo and badge links honour NEXT_PUBLIC_BASE_PATH."
+authors: [apiome]
+---
+
+**Fix.** When Browse is hosted under a sub-path (`NEXT_PUBLIC_BASE_PATH=/browse`), the search
+palette, **Try It**, **Generate sample**, the navbar logo and the copied status badge work again.
+
+{/* truncate */}
+
+## Fixed
+
+- **The ⌘K search palette always said "Nothing matches".** Its suggestions are now
+  requested under the base path.
+- **Every relayed Try It send failed** with "relay is not available in this deployment". The panel
+  now sends to the relay under the base path.
+- **Generate sample failed.** The sample request now goes under the base path.
+- **The navbar logo was a broken image.** It is now served under the base path.
+- **The copied MCP status badge linked to a 404.** The badge's link now includes the base path.
+- **The changelog page's feed links** (`<link rel="alternate">` for Markdown, RSS and JSON Feed)
+  now include the base path, and page metadata resolves against the site's own address.
+
+## What changes for you
+
+Nothing, if Browse is served at the root of its domain. If you host it under a sub-path, rebuild the
+Browse image with `NEXT_PUBLIC_BASE_PATH` set, as before: these features now work there too.

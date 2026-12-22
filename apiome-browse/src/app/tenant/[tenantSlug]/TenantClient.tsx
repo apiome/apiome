@@ -30,6 +30,7 @@ import {
   type ProjectSort,
 } from '../../../../lib/cardFacts';
 import { productHref, type PortalProductSummary } from '../../../../lib/products/portalProducts';
+import { basePath as configuredBasePath } from '../../../../lib/basePath';
 
 interface Tenant {
   id: string;
@@ -100,7 +101,7 @@ function projectFacetMeta(project: Project): { label: string; value?: string }[]
 }
 
 export function TenantClient({ tenant, projects, products = [], tenantSlug }: TenantClientProps) {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  const basePath = configuredBasePath();
   const [layout, setLayout] = useState<LayoutMode>(readLayoutPreference);
   const [query, setQuery] = useState('');
   const [facets, setFacets] = useState<BrowseFacetSelection>(NO_FACET_SELECTION);

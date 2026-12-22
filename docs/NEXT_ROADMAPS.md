@@ -35,7 +35,7 @@ agents), and last what an enterprise buys as one package (2.0).
 
 | Done | Order | Release | Theme | Built from (open issues) | Why here |
 | --- | --- | --- | --- | --- | --- |
-| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the 34 high-severity findings, the release gate (42 tickets) | Nothing new until the code that shipped is trustworthy. |
+| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the high-severity findings, tests on every pull request, patched dependencies, the release gate (64 tickets) | Nothing new until the code that shipped is trustworthy. |
 | ⬜ | 02 | **1.1** | Operate it | The medium findings 1.0's gate marks *fix soon*; the jobs admin console, JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911) (#7912–#7921) with named operator accounts [#8004](https://github.com/apiome/apiome/issues/8004); one REST client for the BFF [#7845](https://github.com/apiome/apiome/issues/7845); forced refresh on a new UI version [#7876](https://github.com/apiome/apiome/issues/7876) (~14 + triage) | 1.0 moves all background work to a worker and a scheduler; running that in production needs operators who can see, retry and cancel jobs, with a name on every action. The BFF client removes the class of bug the UI review kept finding. |
 | ⬜ | 03 | **1.2** | Quality over time | QOT-EPIC-1 [#7922](https://github.com/apiome/apiome/issues/7922) (#7923–#7931); the seven contract-testing demo videos #7163–#7169 (16) | The headline: score an API, see what got worse, gate it in CI, get told. It needs 1.0's import fixes (#7930 is gated on them) and 1.1's job system for scheduled re-checks. The videos are the launch's content. |
 | ⬜ | 04 | **1.3** | How it all connects | Enable Dependency graph [#6902](https://github.com/apiome/apiome/issues/6902), then Schema registry [#6904](https://github.com/apiome/apiome/issues/6904) (2 umbrellas, split into S/M tickets) | Built and held back: the cheapest features to ship. The enablement plan's order puts these two first; each is turned on by itself. |
@@ -71,6 +71,11 @@ than the release named:
   another format is added to the wizard.
 - **Go for the concurrency-bound planes, a spike** [#7578](https://github.com/apiome/apiome/issues/7578):
   only if 1.0's event-loop fixes leave a plane that still can't keep up.
+- **Before the Git-like controls are turned on:** the change report needs a sanitiser
+  [#7857](https://github.com/apiome/apiome/issues/7857), and the branch, tag and revision routes need a role check
+  [#7834](https://github.com/apiome/apiome/issues/7834). Both sit behind `FEATURE_GITLIKE`, which is off: nobody can reach
+  them today, and both become real the moment it is on. Whichever release turns it on builds them
+  first.
 
 ## Not in a release yet
 
