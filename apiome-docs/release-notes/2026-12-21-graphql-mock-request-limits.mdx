@@ -1,0 +1,39 @@
+---
+slug: graphql-mock-request-limits
+title: "Mock: small GraphQL queries can no longer stall the mock server"
+description: "The GraphQL mock now bounds a document before it runs, counts introspection, and does its work off the shared event loop."
+authors: [apiome]
+---
+
+**Fixed.** Three small, anonymous GraphQL documents could hold the mock server's shared event loop,
+which stalled every tenant's mocks and the gRPC server. A 4.6 KB query that selected `__schema` 50
+times under aliases measured as free, ran for 5 seconds and returned 50 MB. An 800-byte document
+whose fragments each spread the next one twice took time that doubled with every fragment, before
+any limit was checked. A query nested 300 levels deep failed with a bare `500`. (#7756)
+
+{/* truncate */}
+
+- **Introspection has a budget.** `__schema` and `__type` selections are now costed from the
+  schema's real sizes. One operation may cost up to twice the standard introspection query, so
+  GraphiQL and code generators still work on a schema of any size. Above that the answer is
+  `MAX_COMPLEXITY_EXCEEDED`. Only `__typename` is free.
+- **Fragments are measured once.** Depth and complexity are computed in time linear in the size of
+  the document, however often a fragment is spread.
+- **Deep nesting is an `errors[]` document.** A document that nests more than 120 brackets answers
+  `MAX_DEPTH_EXCEEDED` and is not parsed.
+- **Fixed request limits.** A GraphQL body or `query` above 256 KiB answers `413` with
+  `REQUEST_TOO_LARGE`. A document above 2,000 tokens is a syntax error.
+- **Off the event loop.** Parsing, validation and execution run in a worker thread with a 5 second
+  deadline (`503` with `MOCK_TIMEOUT`), and execution stops itself at that deadline. Execution also
+  stops at a field ceiling and at an 8 MiB response (`RESPONSE_TOO_LARGE`).
+- **Deeply nested JSON is a `400`.** A body or `variables` value nested thousands of levels deep
+  answers `400`, not a bare `500`.
+- **Consumer capture is bounded too.** A request tagged `X-Mock-Capture` no longer parses a document
+  the mock refused for its nesting or token count.
+- **Validated documents are cached.** Repeating a query skips parsing and validation.
+- **GraphiQL assets are pinned by hash.** The landing page's scripts and stylesheet carry
+  Subresource Integrity hashes.
+- A version's own `maxDepth`, `maxComplexity` and `listLength` settings are unchanged.
+- apiome-mock 0.26.11.
+
+See [Request limits](/reference/mock-runtime/graphql-mock#request-limits).
