@@ -42,11 +42,7 @@ export const getReaderSession = cache(async (tenantSlug?: string): Promise<Reade
 
 /**
  * Prefix a Browse path with `NEXT_PUBLIC_BASE_PATH` for a plain HTML `<form action>`, which (unlike
- * `<Link>` and the router) Next does not prefix itself.
- *
- * @param path - A path starting with `/`.
- * @returns The path under the base path.
+ * `<Link>` and the router) Next does not prefix itself. Re-exported from the shared helper
+ * (`lib/basePath.ts`, RCB-13 #7592) so existing imports keep working.
  */
-export function withBasePath(path: string): string {
-  return `${(process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/+$/, '')}${path}`;
-}
+export { withBasePath } from '../../../lib/basePath';
