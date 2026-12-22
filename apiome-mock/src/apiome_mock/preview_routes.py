@@ -31,9 +31,10 @@ import structlog
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from apiome_mock.bundle import MockBundleError, MockBundleIncompatibleError, load_bundle_document
+from apiome_mock.bundle import MockBundleError, MockBundleIncompatibleError
 from apiome_mock.preview import PreviewRequest, render_preview
 from apiome_mock.settings import Settings, get_settings
+from apiome_mock.verified_bundle_cache import PREVIEW_SCOPE, VerifiedBundleCache
 
 _log = structlog.get_logger(__name__)
 
@@ -147,12 +148,17 @@ def _require_internal_token(presented: Optional[str], settings: Settings) -> Non
         raise HTTPException(status_code=403, detail="Internal service token is not valid.")
 
 
-def create_preview_router() -> APIRouter:
+def create_preview_router(bundles: Optional[VerifiedBundleCache] = None) -> APIRouter:
     """Build the router carrying the internal preview endpoint.
+
+    Args:
+        bundles: Memo of verified, compiled bundles keyed by manifest digest (#7747, RMK-23); a
+            fresh one is created when omitted.
 
     Returns:
         A router with ``POST /__preview__`` registered.
     """
+    verified_bundles = bundles if bundles is not None else VerifiedBundleCache()
     router = APIRouter(tags=["preview"])
 
     @router.post(PREVIEW_PATH)
@@ -183,14 +189,17 @@ def create_preview_router() -> APIRouter:
             # No secret and no signature requirement: this bundle came over an authenticated
             # internal hop and was built moments ago by the control plane, so a signature would
             # attest to nothing the token has not already established. Content digests are still
-            # verified, which is what protects against a truncated or garbled payload.
-            bundle = load_bundle_document(payload.bundle)
+            # verified, which is what protects against a truncated or garbled payload. A bundle
+            # already verified is served from the memo, keyed by the digest verification
+            # recomputed (#7747, RMK-23).
+            verified = verified_bundles.load(PREVIEW_SCOPE, payload.bundle)
         except MockBundleIncompatibleError as exc:
             raise HTTPException(status_code=422, detail=exc.as_dict()) from exc
         except MockBundleError as exc:
             raise HTTPException(status_code=422, detail=exc.as_dict()) from exc
+        bundle = verified.bundle
 
-        result = await render_preview(bundle.to_compiled_spec(), request)
+        result = await render_preview(verified.compiled, request)
         _log.info(
             "mock_preview",
             tenant=bundle.tenant_slug,

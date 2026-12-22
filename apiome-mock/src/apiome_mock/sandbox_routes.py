@@ -29,7 +29,7 @@ import structlog
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from apiome_mock.bundle import MockBundleError, MockBundleIncompatibleError, load_bundle_document
+from apiome_mock.bundle import MockBundleError, MockBundleIncompatibleError
 from apiome_mock.sandbox import (
     SandboxSessionStores,
     is_graphql_sandbox_request,
@@ -38,6 +38,7 @@ from apiome_mock.sandbox import (
 )
 from apiome_mock.settings import Settings, get_settings
 from apiome_mock.synthetic import SyntheticRequest
+from apiome_mock.verified_bundle_cache import VerifiedBundleCache
 
 _log = structlog.get_logger(__name__)
 
@@ -167,17 +168,23 @@ def _require_internal_token(presented: Optional[str], settings: Settings) -> Non
         raise HTTPException(status_code=403, detail="Internal service token is not valid.")
 
 
-def create_sandbox_router(stores: Optional[SandboxSessionStores] = None) -> APIRouter:
+def create_sandbox_router(
+    stores: Optional[SandboxSessionStores] = None,
+    bundles: Optional[VerifiedBundleCache] = None,
+) -> APIRouter:
     """Build the router carrying the internal sandbox endpoint.
 
     Args:
         stores: Registry backing per-sandbox session state; a fresh one is created when omitted.
             Injectable so tests can assert on isolation and eviction.
+        bundles: Memo of verified, compiled bundles and built GraphQL schemas, keyed by sandbox id
+            and manifest digest (#7747, RMK-23); a fresh one is created when omitted.
 
     Returns:
         A router with ``POST /__sandbox__`` registered.
     """
     session_stores = stores if stores is not None else SandboxSessionStores()
+    verified_bundles = bundles if bundles is not None else VerifiedBundleCache()
     router = APIRouter(tags=["sandbox"])
 
     @router.post(SANDBOX_PATH)
@@ -206,18 +213,26 @@ def create_sandbox_router(stores: Optional[SandboxSessionStores] = None) -> APIR
         try:
             # No secret and no signature requirement, for the same reason as the preview endpoint:
             # the bundle crossed one authenticated internal hop. Content digests are still
-            # verified, which is what protects against a truncated or garbled payload.
-            bundle = load_bundle_document(payload.bundle)
+            # verified, which is what protects against a truncated or garbled payload. A bundle
+            # already verified for this sandbox is served from the memo, keyed by the digest
+            # verification recomputed (#7747, RMK-23).
+            verified = verified_bundles.load(payload.sandbox, payload.bundle)
         except MockBundleIncompatibleError as exc:
             raise HTTPException(status_code=422, detail=exc.as_dict()) from exc
         except MockBundleError as exc:
             raise HTTPException(status_code=422, detail=exc.as_dict()) from exc
+        bundle = verified.bundle
 
         if payload.graphql_sdl is not None and is_graphql_sandbox_request(request):
-            result = await serve_sandbox_graphql(bundle, payload.graphql_sdl, request)
+            result = await serve_sandbox_graphql(
+                bundle,
+                payload.graphql_sdl,
+                request,
+                schema_builder=lambda sdl: verified_bundles.graphql_schema(payload.sandbox, bundle, sdl),
+            )
         else:
             result = await serve_sandbox_request(
-                bundle.to_compiled_spec(),
+                verified.compiled,
                 request,
                 session_store=session_stores.for_sandbox(payload.sandbox),
             )

@@ -30,9 +30,9 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
-from graphql import GraphQLError, build_schema
+from graphql import GraphQLError, GraphQLSchema, build_schema
 
 from apiome_mock.bundle import LoadedBundle
 from apiome_mock.canonical_compiler import GraphQlRoute
@@ -225,7 +225,13 @@ def is_graphql_sandbox_request(spec: SyntheticRequest) -> bool:
     return spec.relative_path == f"/{GRAPHQL_PATH_SEGMENT}"
 
 
-async def serve_sandbox_graphql(bundle: LoadedBundle, sdl: str, spec: SyntheticRequest) -> SandboxResult:
+async def serve_sandbox_graphql(
+    bundle: LoadedBundle,
+    sdl: str,
+    spec: SyntheticRequest,
+    *,
+    schema_builder: Callable[[str], GraphQLSchema] = build_schema,
+) -> SandboxResult:
     """Serve one ``/graphql`` sandbox request from a GraphQL schema (#5729, XPC-1.1).
 
     The bundle supplies everything except the schema: scenarios, the active scenario, chaos,
@@ -237,6 +243,9 @@ async def serve_sandbox_graphql(bundle: LoadedBundle, sdl: str, spec: SyntheticR
         bundle: The verified sandbox bundle.
         sdl: The GraphQL schema to serve.
         spec: The described request (``GET`` or ``POST`` on ``/graphql``).
+        schema_builder: Builds the schema from ``sdl``; the sandbox route passes a memoised builder
+            so a schema is built once per bundle and SDL (#7747, RMK-23). Defaults to
+            ``graphql.build_schema``.
 
     Returns:
         The served GraphQL document as a JSON sandbox result. An SDL that does not build answers
@@ -250,7 +259,7 @@ async def serve_sandbox_graphql(bundle: LoadedBundle, sdl: str, spec: SyntheticR
         host="sandbox.invalid",
     )
     try:
-        schema = build_schema(sdl)
+        schema = schema_builder(sdl)
     except (GraphQLError, TypeError) as exc:
         return SandboxResult(
             status=200,
