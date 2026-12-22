@@ -1,6 +1,10 @@
 /**
  * Client helper for `POST /api/try-it/sample` — SIM-3.4 (#4450).
+ *
+ * RCB-13 (#7592): the route is requested under `NEXT_PUBLIC_BASE_PATH` (see `lib/basePath.ts`).
  */
+
+import { apiPath } from '../basePath';
 
 export class SampleSynthesisError extends Error {
   constructor(
@@ -19,7 +23,7 @@ export async function fetchGeneratedBodySample(input: {
   seed: number;
   field?: string;
 }): Promise<{ value: unknown; seed: number }> {
-  const response = await fetch('/api/try-it/sample', {
+  const response = await fetch(apiPath('/api/try-it/sample'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

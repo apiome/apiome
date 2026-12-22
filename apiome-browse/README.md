@@ -44,9 +44,15 @@ This application follows a clean architecture pattern:
 
 ### Installation
 
+apiome-browse is a Yarn 4 workspace of the repository root, locked by the root `yarn.lock` (there is no
+`package-lock.json`). From the repository root:
+
 ```bash
-npm install
+corepack enable          # once: provides the Yarn version the root package.json pins
+yarn install --immutable
 ```
+
+To install only what apiome-browse needs, as the Docker image does: `yarn workspaces focus apiome-browse`.
 
 ### Configuration
 
@@ -86,10 +92,15 @@ NEXT_PUBLIC_BASE_PATH=/browse
 - The path must start with `/` but not end with `/`
 - You must rebuild the application after changing this value
 - All internal links will automatically use the base path
+- Next adds the base path only to `<Link>` and the router. Anything else that names a Browse URL —
+  a `fetch` of an `/api/…` route, a plain `<a>` or `<form action>`, a copied link, a metadata URL —
+  builds it with `withBasePath()` / `apiPath()` from `lib/basePath.ts`, and images are imported
+  statically. `npm run lint` rejects a bare `fetch('/api/…')`.
 
 **Example with Docker:**
 ```bash
-docker build \
+# From the repository root: the image installs from the root yarn.lock
+docker build -f apiome-browse/Dockerfile \
   --build-arg NEXT_PUBLIC_BASE_PATH=/browse \
   --build-arg NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
   -t apiome-browse:latest .
@@ -98,7 +109,7 @@ docker build \
 ### Development
 
 ```bash
-npm run dev
+yarn workspace apiome-browse dev
 ```
 
 The application will be available at `http://localhost:3000` (or next available port).
@@ -106,8 +117,8 @@ The application will be available at `http://localhost:3000` (or next available 
 ### Production
 
 ```bash
-npm run build
-npm start
+yarn workspace apiome-browse build
+yarn workspace apiome-browse start
 ```
 
 ## Project Structure

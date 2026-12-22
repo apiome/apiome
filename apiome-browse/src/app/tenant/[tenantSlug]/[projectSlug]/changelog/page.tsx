@@ -29,6 +29,7 @@ import { severityLabel } from '../../../../../../lib/changelog/group';
 import {
   CHANGELOG_SEVERITIES,
   buildProjectChangelog,
+  changelogAlternateTypes,
   changelogFilterQuery,
   changelogPageQuery,
   parseChangelogBefore,
@@ -37,6 +38,7 @@ import {
   type ChangelogPageSection,
   type ShownCounts,
 } from '../../../../../../lib/changelog/projectChangelog';
+import { basePath as configuredBasePath } from '../../../../../../lib/basePath';
 
 type PageParams = Promise<{ tenantSlug: string; projectSlug: string }>;
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -57,17 +59,10 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   // Shared with the page through React's cache(): one lookup per request.
   const project = await getPublicProjectIdentity(tenantSlug, projectSlug);
   if (!project) return {};
-  const base = `/tenant/${tenantSlug}/${projectSlug}`;
   return {
     title: `${project.name} — API changelog`,
     description: `Every published version of ${project.name}, breaking changes first.`,
-    alternates: {
-      types: {
-        'text/markdown': `${base}/changelog.md`,
-        'application/rss+xml': `${base}/changelog.xml`,
-        'application/feed+json': `${base}/changelog.json`,
-      },
-    },
+    alternates: { types: changelogAlternateTypes(tenantSlug, projectSlug) },
   };
 }
 
@@ -253,7 +248,7 @@ export default async function ProjectChangelogPage({
   const versionCount = project.version_count;
 
   const projectHref = `/tenant/${tenantSlug}/${projectSlug}`;
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  const basePath = configuredBasePath();
   const markdownHref = `${basePath}${projectHref}/changelog.md${changelogFilterQuery(filters)}`;
 
   return (
