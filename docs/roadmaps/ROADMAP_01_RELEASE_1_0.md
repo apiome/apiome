@@ -33,6 +33,7 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 16 | CLI correctness |  the CLI's tenant, export, operations, backup and import commands do what they say, or fail loudly. | Y |
 | 17 | Errors, performance and availability |  no single request can freeze a service, hang a tab or take a mock offline. | Y |
 | 19 | Tested, patched and closed |  every change is tested before it merges, no shipped dependency has a known critical or high vulnerability, and the worst open security, data and upgrade findings are fixed. | Y |
+| 21 | Security and network | an anonymous caller cannot exhaust, script or see into what belongs to someone else, and a break-in at one service does not open the others. | Y |
 | 20 | Browse, ready for the public | an anonymous visitor cannot see what is private, reach what is internal or stall the site, and Browse can be deployed from the runbook. | Y |
 | 18 | The release gate |  the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
 
@@ -211,6 +212,35 @@ Done when every change is tested before it merges, no shipped dependency has a k
 
 ---
 
+## Epic 21: Security and network
+
+Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else, and a break-in at one service does not open the others.
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21.1 | [#7736](https://github.com/apiome/apiome/issues/7736) | RMK-12 | Behind the proxy every caller of a mock shares one rate limit, and the limit runs after the key check | M | N | mock |
+| 21.2 | [#7758](https://github.com/apiome/apiome/issues/7758) | RMK-34 | Event streams have no cap or lifetime: one idle connection can use up a monthly quota | M | N | mock |
+| 21.3 | [#7731](https://github.com/apiome/apiome/issues/7731) | RMK-7 | One caller can fill the session cap of every workspace | M | N | mock |
+| 21.4 | [#7735](https://github.com/apiome/apiome/issues/7735) | RMK-11 | A published spec can run script on the mock's address: no `nosniff`, CSP or sandbox headers | S | Y | mock |
+| 21.5 | [#7636](https://github.com/apiome/apiome/issues/7636) | RCM-5 | Anyone can open MCP sessions without a key, a cap or an idle timeout | S | Y | mcp |
+| 21.6 | [#7827](https://github.com/apiome/apiome/issues/7827) | RCU-23 | State-changing routes do not check where a request came from | M | Y | ui |
+| 21.7 | [#7865](https://github.com/apiome/apiome/issues/7865) | RCU-61 | Opening a private version puts the API key in the URL, and keeps it in the browser by default | S | Y | ui |
+| 21.8 | [#7839](https://github.com/apiome/apiome/issues/7839) | RCU-35 | Home shows data of suspended memberships and disabled workspaces | M | Y | ui |
+| 21.9 | [#7562](https://github.com/apiome/apiome/issues/7562) | RCH-39 | A webhook test run gives any member with `pacts:create` the stored secrets | S | Y | rest |
+| 21.10 | [#7532](https://github.com/apiome/apiome/issues/7532) | RCH-9 | Webhook delivery logs show secrets sent in headers with ordinary names | S | N | rest |
+| 21.11 | [#8100](https://github.com/apiome/apiome/issues/8100) | REL-11 | The public proxy forwards internal endpoints, sets no limits, and sends HSTS for customers' subdomains | S | Y | deploy |
+| 21.12 | [#8101](https://github.com/apiome/apiome/issues/8101) | REL-12 | Containers share one network and run with default privileges and no limits | M | N | deploy |
+
+- **21.3 (#7731):** Mock data stays temporary and bounded, as decided on #7759.
+- **21.9 (#7562):** Decided 2026-12-05: saved webhooks only.
+- **21.10 (#7532):** After #7562, in the same code.
+- **21.11 (#8100):** **Needs you:** the same rules on the proxy in front of the UI and Browse.
+- **21.12 (#8101):** After #8100, in the same files. **Needs you:** the firewall rules on the production host.
+
+**Checkpoint:** No caller can use up another workspace's mock, quota or MCP server; no key or secret reaches a URL or a log; from outside, only the public endpoints answer.
+
+---
+
 ## Epic 20: Browse, ready for the public
 
 Done when an anonymous visitor cannot see what is private, reach what is internal or stall the site, and Browse can be deployed from the runbook.
@@ -265,7 +295,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 20 (Browse) follows it, except its first three tickets, which come right after the dependencies. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -278,6 +308,7 @@ flowchart LR
   T[19.1, 19.25, 19.24, 19.2 tests] --> P[17 performance]
   T --> H[19 dependencies, security, data]
   P --> G
-  H --> B2[20 Browse]
+  H --> S2[21 security and network]
+  S2 --> B2[20 Browse]
   B2 --> G
 ```
