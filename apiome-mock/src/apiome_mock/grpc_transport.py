@@ -1,5 +1,10 @@
 """gRPC reflection mock transport for canonical RPC models (SIM-4.4).
 
+A call is routed by its ``x-apiome-tenant`` / ``x-apiome-project`` / ``x-apiome-version`` metadata.
+The handler is chosen without consulting the spec cache and loads the spec itself, so the first
+call for a version, and calls after an eviction, invalidation or the cache TTL, are served rather
+than answered ``UNIMPLEMENTED`` (RMK-31, #7755).
+
 A unary call carrying the ``x-mock-capture: <consumer>@<version>`` metadata entry is recorded for
 that consumer (PFX-9.8, #7326): its request and reply as protobuf-JSON and its status code. The
 reply's trailing metadata says ``x-mock-capture: queued`` (with ``x-mock-capture-session``) or
@@ -10,7 +15,7 @@ protobuf-plugin pact replays one unary call.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 import grpc
@@ -41,6 +46,9 @@ _METADATA_PROJECT = "x-apiome-project"
 _METADATA_VERSION = "x-apiome-version"
 _METADATA_API_KEY = "x-api-key"
 _STREAM_BOUND = 3
+
+_Resolved = tuple[CompiledCanonicalSpec, GrpcMethodRoute, ValidatedApiKey | None]
+"""A call's compiled spec, its method route and the caller's validated key (if any)."""
 
 
 @dataclass(frozen=True)
@@ -87,6 +95,19 @@ class GrpcMockRuntime:
         self._server = None
 
     def _build_generic_handler(self) -> grpc.GenericRpcHandler:
+        """The generic handler that answers every mock method (RMK-31, #7755).
+
+        ``service()`` does not consult the compiled-spec cache: a peek misses on a cold or expired
+        cache, and the spec is only loaded inside a handler. It returns one adapting bidirectional
+        handler for any ``/<service>/<method>`` path that carries the ``x-apiome-*`` routing
+        metadata; that handler checks access, loads the spec, picks the route (``UNIMPLEMENTED``
+        when the spec has no such method) and serves it in the route's streaming shape. A
+        bidirectional handler can answer every shape: on the wire, a unary call is a stream of one
+        message each way.
+
+        Returns:
+            The handler to register on the ``grpc.aio`` server.
+        """
         runtime = self
 
         class _Handler(grpc.GenericRpcHandler):
@@ -97,26 +118,13 @@ class GrpcMockRuntime:
                 if method_path.startswith("/grpc.reflection."):
                     return None
                 parts = method_path.strip("/").split("/")
-                if len(parts) != 2:
+                if len(parts) != 2 or not all(parts):
+                    return None
+                if not runtime._has_routing_metadata(handler_call_details):
                     return None
                 service_name, method_name = parts
-                route = runtime._lookup_route(handler_call_details, service_name=service_name, method_name=method_name)
-                if route is None:
-                    return None
-                if route.operation.streaming is StreamingMode.SERVER:
-                    return grpc.unary_stream_rpc_method_handler(
-                        runtime._unary_stream_handler(service_name, method_name),
-                    )
-                if route.operation.streaming is StreamingMode.CLIENT:
-                    return grpc.stream_unary_rpc_method_handler(
-                        runtime._stream_unary_handler(service_name, method_name),
-                    )
-                if route.operation.streaming is StreamingMode.BIDIRECTIONAL:
-                    return grpc.stream_stream_rpc_method_handler(
-                        runtime._stream_stream_handler(service_name, method_name),
-                    )
-                return grpc.unary_unary_rpc_method_handler(
-                    runtime._unary_unary_handler(service_name, method_name),
+                return grpc.stream_stream_rpc_method_handler(
+                    runtime._adaptive_handler(service_name, method_name),
                 )
 
         return _Handler()
@@ -131,41 +139,28 @@ class GrpcMockRuntime:
             for key, value in handler_call_details.invocation_metadata or ()
         }
 
-    def _lookup_route(
-        self,
-        handler_call_details: grpc.HandlerCallDetails,
-        *,
-        service_name: str,
-        method_name: str,
-    ) -> GrpcMethodRoute | None:
+    def _has_routing_metadata(self, handler_call_details: grpc.HandlerCallDetails) -> bool:
+        """Whether a call names its tenant, project and version (it can be routed to a mock).
+
+        Args:
+            handler_call_details: The call's method and invocation metadata.
+
+        Returns:
+            ``True`` when all three ``x-apiome-*`` routing entries are present and non-empty.
+        """
         metadata = self._metadata(handler_call_details)
-        tenant = metadata.get(_METADATA_TENANT)
-        project = metadata.get(_METADATA_PROJECT)
-        version = metadata.get(_METADATA_VERSION)
-        if not tenant or not project or not version:
-            return None
-        compiled = self._cache.get(tenant, project, version)
-        if compiled is None:
-            return None
-        for route in compiled.grpc_methods:
-            if route.method_name == method_name:
-                return route
-        return None
+        return all(metadata.get(key) for key in (_METADATA_TENANT, _METADATA_PROJECT, _METADATA_VERSION))
 
-    def _unary_unary_handler(
+    def _adaptive_handler(
         self, service_name: str, method_name: str
-    ) -> Callable[[bytes, grpc.aio.ServicerContext[bytes, bytes]], Awaitable[bytes]]:
-        async def _handler(request: bytes, context: grpc.aio.ServicerContext[bytes, bytes]) -> bytes:
-            return await self._serve_unary(request, context, service_name=service_name, method_name=method_name)
+    ) -> Callable[[AsyncIterator[bytes], grpc.aio.ServicerContext[bytes, bytes]], AsyncIterator[bytes]]:
+        """The bidirectional handler body for one method path (see :meth:`_serve_adaptive`)."""
 
-        return _handler
-
-    def _unary_stream_handler(
-        self, service_name: str, method_name: str
-    ) -> Callable[[bytes, grpc.aio.ServicerContext[bytes, bytes]], AsyncIterator[bytes]]:
-        async def _handler(request: bytes, context: grpc.aio.ServicerContext[bytes, bytes]) -> AsyncIterator[bytes]:
-            async for item in self._serve_server_stream(
-                request,
+        async def _handler(
+            request_iterator: AsyncIterator[bytes], context: grpc.aio.ServicerContext[bytes, bytes]
+        ) -> AsyncIterator[bytes]:
+            async for item in self._serve_adaptive(
+                request_iterator,
                 context,
                 service_name=service_name,
                 method_name=method_name,
@@ -174,40 +169,74 @@ class GrpcMockRuntime:
 
         return _handler
 
-    def _stream_unary_handler(
-        self, service_name: str, method_name: str
-    ) -> Callable[[AsyncIterator[bytes], grpc.aio.ServicerContext[bytes, bytes]], Awaitable[bytes]]:
-        async def _handler(
-            request_iterator: AsyncIterator[bytes], context: grpc.aio.ServicerContext[bytes, bytes]
-        ) -> bytes:
-            last = b""
-            async for item in request_iterator:
-                last = item
-            return await self._serve_unary(last, context, service_name=service_name, method_name=method_name)
+    async def _serve_adaptive(
+        self,
+        request_iterator: AsyncIterator[bytes],
+        context: grpc.aio.ServicerContext[bytes, bytes],
+        *,
+        service_name: str,
+        method_name: str,
+    ) -> AsyncIterator[bytes]:
+        """Load the route, then answer in its streaming shape.
 
-        return _handler
+        The spec is resolved first (access, then a single-flight load through the cache, then the
+        route), so a cold, evicted, invalidated or expired cache entry is loaded rather than
+        answered ``UNIMPLEMENTED``. Then:
 
-    def _stream_stream_handler(
-        self, service_name: str, method_name: str
-    ) -> Callable[[AsyncIterator[bytes], grpc.aio.ServicerContext[bytes, bytes]], AsyncIterator[bytes]]:
-        async def _handler(
-            request_iterator: AsyncIterator[bytes], context: grpc.aio.ServicerContext[bytes, bytes]
-        ) -> AsyncIterator[bytes]:
+        * unary and client streaming: read every request, reply once (to the last request);
+        * server streaming: read the request, reply with a bounded stream (``_STREAM_BOUND``);
+        * bidirectional: reply once per request, up to ``_STREAM_BOUND`` replies.
+
+        Args:
+            request_iterator: The client's request messages (one for unary and server streaming).
+            context: The call context (metadata, abort).
+            service_name: The service segment of the method path.
+            method_name: The method segment of the method path.
+
+        Yields:
+            Serialized reply messages.
+        """
+        resolved = await self._resolve_compiled(context, method_name=method_name)
+        if resolved is None:
+            return
+        streaming = resolved[1].operation.streaming
+        if streaming is StreamingMode.BIDIRECTIONAL:
             count = 0
             async for _ in request_iterator:
                 if count >= _STREAM_BOUND:
                     break
-                yield await self._serve_unary(b"", context, service_name=service_name, method_name=method_name)
+                yield await self._serve_unary(
+                    b"",
+                    context,
+                    service_name=service_name,
+                    method_name=method_name,
+                    resolved=resolved if count == 0 else None,
+                )
                 count += 1
-
-        return _handler
+            return
+        request = b""
+        async for item in request_iterator:
+            request = item
+        if streaming is StreamingMode.SERVER:
+            async for payload in self._serve_server_stream(
+                request,
+                context,
+                service_name=service_name,
+                method_name=method_name,
+                resolved=resolved,
+            ):
+                yield payload
+            return
+        yield await self._serve_unary(
+            request, context, service_name=service_name, method_name=method_name, resolved=resolved
+        )
 
     async def _resolve_compiled(
         self,
         context: grpc.aio.ServicerContext[bytes, bytes],
         *,
         method_name: str,
-    ) -> tuple[CompiledCanonicalSpec, GrpcMethodRoute, ValidatedApiKey | None] | None:
+    ) -> _Resolved | None:
         metadata = {
             key.lower(): self._decode_metadata_value(value) for key, value in context.invocation_metadata() or ()
         }
@@ -322,8 +351,23 @@ class GrpcMockRuntime:
         *,
         service_name: str,
         method_name: str,
+        resolved: _Resolved | None = None,
     ) -> bytes:
-        resolved = await self._resolve_compiled(context, method_name=method_name)
+        """Synthesize one reply for a call.
+
+        Args:
+            request: The serialized request message (recorded when the call is capture-tagged).
+            context: The call context.
+            service_name: The service segment of the method path.
+            method_name: The method segment of the method path.
+            resolved: The spec, route and key already resolved for this call; ``None`` resolves
+                them here (access, limits and load), as every message after the first does.
+
+        Returns:
+            The serialized reply (empty when it cannot be built).
+        """
+        if resolved is None:
+            resolved = await self._resolve_compiled(context, method_name=method_name)
         if resolved is None:
             return b""
         compiled, route, api_key = resolved
@@ -422,8 +466,16 @@ class GrpcMockRuntime:
         *,
         service_name: str,
         method_name: str,
+        resolved: _Resolved | None = None,
     ) -> AsyncIterator[bytes]:
-        for _ in range(_STREAM_BOUND):
-            payload = await self._serve_unary(request, context, service_name=service_name, method_name=method_name)
+        """Yield a bounded stream of replies; the first reuses ``resolved`` when given."""
+        for index in range(_STREAM_BOUND):
+            payload = await self._serve_unary(
+                request,
+                context,
+                service_name=service_name,
+                method_name=method_name,
+                resolved=resolved if index == 0 else None,
+            )
             yield payload
             await asyncio.sleep(0)
