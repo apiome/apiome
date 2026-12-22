@@ -121,25 +121,23 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | --- | --- | --- | --- | --- | --- |
 | 45 | ⬜ [#8083](https://github.com/apiome/apiome/issues/8083) | L | R19.3 · all | N | Upgrade dependencies with known vulnerabilities (Next.js first), and ship the versions that were tested (REL-3). After #8082. Split by package before building. |
 | 46 | ⬜ [#8084](https://github.com/apiome/apiome/issues/8084) | S | R19.4 · ci | N | Audit dependencies in CI, and extend Dependabot beyond GitHub Actions (REL-4). After #8083. **Needs you:** turning on Dependabot alerts. |
-| 47 | ⬜ [#7857](https://github.com/apiome/apiome/issues/7857) | S | R19.5 · ui | Y | Stored XSS: the change report renders tenant-authored HTML with no sanitiser (RCU-53). |
-| 48 | ⬜ [#7834](https://github.com/apiome/apiome/issues/7834) | S | R19.6 · ui | Y | Branch, tag and revision routes write SQL with no role check (RCU-30). |
-| 49 | ⬜ [#7825](https://github.com/apiome/apiome/issues/7825) | M | R19.7 · ui · rest | Y | Workspace "require two-factor" is enforced only by a page layout guard, which also fails open (RCU-21). |
-| 50 | ⬜ [#7639](https://github.com/apiome/apiome/issues/7639) | M | R19.8 · mcp · rest | Y | MCP `version.export` bypasses the role check, the audit and the published-only rule (RCM-8). |
-| 51 | ⬜ [#7525](https://github.com/apiome/apiome/issues/7525) | M | R19.9 · rest | Y | Class-property routes accept `property_id`, `primitive_id` and `parent_id` from any tenant (RCH-2). |
-| 52 | ⬜ [#7841](https://github.com/apiome/apiome/issues/7841) | L | R19.10 · ui | Y | Proxy routes build REST URLs from unencoded request values, letting a caller reach any REST path (RCU-37). Split by route family before building. |
-| 53 | ⬜ [#7842](https://github.com/apiome/apiome/issues/7842) | S | R19.11 · ui | Y | Server-side request forgery in `POST /api/repositories/test-public-url` (RCU-38). |
-| 54 | ⬜ [#7530](https://github.com/apiome/apiome/issues/7530) | S | R19.12 · rest | Y | Push-webhook deliveries skip the SSRF guard and return response previews (RCH-7). |
-| 55 | ⬜ [#7533](https://github.com/apiome/apiome/issues/7533) | S | R19.13 · rest | Y | WSDL fetch sends the user's credential headers to every host the WSDL references (RCH-10). |
-| 56 | ⬜ [#7672](https://github.com/apiome/apiome/issues/7672) | S | R19.14 · cli | Y | HAR intake uploads credentials: `Authorization` and `Cookie` values, unredacted (RCC-7). |
-| 57 | ⬜ [#7674](https://github.com/apiome/apiome/issues/7674) | S | R19.15 · cli | Y | `mcp policy set --file` fails open: missing fields allow anonymous MCP and empty the tool ceiling (RCC-9). |
-| 58 | ⬜ [#7759](https://github.com/apiome/apiome/issues/7759) | S | R19.16 · mock | Y | Remove on-demand Kafka publish from the mock: caller-supplied payloads must never reach a broker (RMK-35). |
-| 59 | ⬜ [#7824](https://github.com/apiome/apiome/issues/7824) | S | R19.17 · ui | Y | Open redirect: the callback-path check accepts `/<TAB>/evil.com` (RCU-20). |
-| 60 | ⬜ [#7589](https://github.com/apiome/apiome/issues/7589) | M | R19.18 · browse | Y | No security headers or CSP in Browse; Monaco is loaded from a third-party CDN at runtime (RCB-10). |
-| 61 | ⬜ [#7777](https://github.com/apiome/apiome/issues/7777) | M | R19.19 · db | N | Migrator: no lock against concurrent runs, no `lock_timeout`, no way to run outside a transaction (RDB-8). |
-| 62 | ⬜ [#7799](https://github.com/apiome/apiome/issues/7799) | L | R19.20 · db | N | The RC10 upgrade (V400–V490) will block production tables: correct the scripts and write the runbook (RDB-30). After #7777. **Needs you:** has production already run V400–V490? If so, only the runbook lessons remain. Split before building. |
-| 63 | ⬜ [#7780](https://github.com/apiome/apiome/issues/7780) | M | R19.21 · db | Y | "Tenant backup" and "PITR" cover three tables and are not a consistent snapshot (RDB-11). |
-| 64 | ⬜ [#7541](https://github.com/apiome/apiome/issues/7541) | S | R19.22 · rest | Y | Branch merge advances the target tip without compare-and-set (lost update) (RCH-18). |
-| 65 | ⬜ [#7838](https://github.com/apiome/apiome/issues/7838) | M | R19.23 · ui | Y | Project delete and edit by direct SQL: permanent delete fails, and saving the edit dialog wipes metadata (RCU-34). |
+| 47 | ⬜ [#7825](https://github.com/apiome/apiome/issues/7825) | M | R19.7 · ui · rest | Y | Workspace "require two-factor" is enforced only by a page layout guard, which also fails open (RCU-21). |
+| 48 | ⬜ [#7639](https://github.com/apiome/apiome/issues/7639) | M | R19.8 · mcp · rest | Y | MCP `version.export` bypasses the role check, the audit and the published-only rule (RCM-8). |
+| 49 | ⬜ [#7525](https://github.com/apiome/apiome/issues/7525) | M | R19.9 · rest | Y | Class-property routes accept `property_id`, `primitive_id` and `parent_id` from any tenant (RCH-2). |
+| 50 | ⬜ [#7841](https://github.com/apiome/apiome/issues/7841) | L | R19.10 · ui | Y | Proxy routes build REST URLs from unencoded request values, letting a caller reach any REST path (RCU-37). Split by route family before building. |
+| 51 | ⬜ [#7842](https://github.com/apiome/apiome/issues/7842) | S | R19.11 · ui | Y | Server-side request forgery in `POST /api/repositories/test-public-url` (RCU-38). |
+| 52 | ⬜ [#7530](https://github.com/apiome/apiome/issues/7530) | S | R19.12 · rest | Y | Push-webhook deliveries skip the SSRF guard and return response previews (RCH-7). |
+| 53 | ⬜ [#7533](https://github.com/apiome/apiome/issues/7533) | S | R19.13 · rest | Y | WSDL fetch sends the user's credential headers to every host the WSDL references (RCH-10). |
+| 54 | ⬜ [#7672](https://github.com/apiome/apiome/issues/7672) | S | R19.14 · cli | Y | HAR intake uploads credentials: `Authorization` and `Cookie` values, unredacted (RCC-7). |
+| 55 | ⬜ [#7674](https://github.com/apiome/apiome/issues/7674) | S | R19.15 · cli | Y | `mcp policy set --file` fails open: missing fields allow anonymous MCP and empty the tool ceiling (RCC-9). |
+| 56 | ⬜ [#7759](https://github.com/apiome/apiome/issues/7759) | S | R19.16 · mock | Y | Remove on-demand Kafka publish from the mock: caller-supplied payloads must never reach a broker (RMK-35). |
+| 57 | ⬜ [#7824](https://github.com/apiome/apiome/issues/7824) | S | R19.17 · ui | Y | Open redirect: the callback-path check accepts `/<TAB>/evil.com` (RCU-20). |
+| 58 | ⬜ [#7589](https://github.com/apiome/apiome/issues/7589) | M | R19.18 · browse | Y | No security headers or CSP in Browse; Monaco is loaded from a third-party CDN at runtime (RCB-10). |
+| 59 | ⬜ [#7777](https://github.com/apiome/apiome/issues/7777) | M | R19.19 · db | N | Migrator: no lock against concurrent runs, no `lock_timeout`, no way to run outside a transaction (RDB-8). |
+| 60 | ⬜ [#7799](https://github.com/apiome/apiome/issues/7799) | S | R19.20 · db · docs | Y | Upgrade notes for V400–V490: a maintenance window for self-hosted installs; check table and index bloat on production's `versions` (RDB-30). Rescoped: production has run V400–V490, so the scripts stay as released. The migrator's safeguards are #7777. **Needs you:** running the bloat check on production. |
+| 61 | ⬜ [#7780](https://github.com/apiome/apiome/issues/7780) | M | R19.21 · db | Y | "Tenant backup" and "PITR" cover three tables and are not a consistent snapshot (RDB-11). |
+| 62 | ⬜ [#7541](https://github.com/apiome/apiome/issues/7541) | S | R19.22 · rest | Y | Branch merge advances the target tip without compare-and-set (lost update) (RCH-18). |
+| 63 | ⬜ [#7838](https://github.com/apiome/apiome/issues/7838) | M | R19.23 · ui | Y | Project delete and edit by direct SQL: permanent delete fails, and saving the edit dialog wipes metadata (RCU-34). |
 
 > **Checkpoint:** The full test suites pass on every pull request; no `sev:high` finding is open; every finding of this epic is closed; an upgrade of a populated database is rehearsed.
 
@@ -149,6 +147,6 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 66 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: triage the hardening epics, check the release end to end on a clean deploy, cut 1.0 (REL-1). After every ticket above. **Needs you:** the triage decisions and the release sign-off. |
+| 64 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: triage the hardening epics, check the release end to end on a clean deploy, cut 1.0 (REL-1). After every ticket above. **Needs you:** the triage decisions and the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.

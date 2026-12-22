@@ -14,7 +14,7 @@ Requested 2026-12-13 and 2026-12-16.
 
 - The MVP launch OOE ([finished/OOE_MVP_LAUNCH.md](../finished/OOE_MVP_LAUNCH.md)) finished its fix-now, safety-net, scope-boundary and job-engine work. Its new features (the jobs admin console, quality over time, demo videos) and refactors were moved after 1.0 on 2026-12-16; they are releases in [NEXT_ROADMAPS](../NEXT_ROADMAPS.md).
 - The eight hardening epics (#7523, #7579, #7631, #7665, #7724, #7769, #7804, #7877) hold 309 open findings: 34 high, 224 medium, 51 low. 1.0 fixes every high one; the release gate triages the rest.
-- On 2026-12-21 the code was reviewed again against the order, with 33 of its 42 tickets done. Epic 19 comes from that review: four new tickets (the REST suite, Browse checks, dependencies and their audit) and 19 open findings that should not wait for the gate's triage. Three of them (#7857, #7834, #7799) were rated high in their text but labelled medium; the labels are corrected.
+- On 2026-12-21 the code was reviewed again against the order, with 33 of its 42 tickets done. Epic 19 comes from that review: four new tickets (the REST suite, Browse checks, dependencies and their audit) and 17 open findings that should not wait for the gate's triage. #7857 and #7834 were in it for a few hours and are out again: their code sits behind `FEATURE_GITLIKE`, which is off, and its routes answer 404 (see [NEXT_ROADMAPS](../NEXT_ROADMAPS.md)). They, and #7799, are rated medium, as their comments of 2026-12-05 and 06 decided.
 - Contract Agreements were taken out of the release plan on 2026-12-06 but are still served.
 
 ## MVP definition
@@ -177,8 +177,6 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 19.2 | [#8085](https://github.com/apiome/apiome/issues/8085) | REL-5 | Browse has no pull-request checks: lint, types, tests and build run only after a merge | S | Y | ci · browse |
 | 19.3 | [#8083](https://github.com/apiome/apiome/issues/8083) | REL-3 | Upgrade dependencies with known vulnerabilities (Next.js first), and ship the versions that were tested | L | N | all |
 | 19.4 | [#8084](https://github.com/apiome/apiome/issues/8084) | REL-4 | Audit dependencies in CI, and extend Dependabot beyond GitHub Actions | S | N | ci |
-| 19.5 | [#7857](https://github.com/apiome/apiome/issues/7857) | RCU-53 | Stored XSS: the change report renders tenant-authored HTML with no sanitiser | S | Y | ui |
-| 19.6 | [#7834](https://github.com/apiome/apiome/issues/7834) | RCU-30 | Branch, tag and revision routes write SQL with no role check | S | Y | ui |
 | 19.7 | [#7825](https://github.com/apiome/apiome/issues/7825) | RCU-21 | Workspace "require two-factor" is enforced only by a page layout guard, which also fails open | M | Y | ui · rest |
 | 19.8 | [#7639](https://github.com/apiome/apiome/issues/7639) | RCM-8 | MCP `version.export` bypasses the role check, the audit and the published-only rule | M | Y | mcp · rest |
 | 19.9 | [#7525](https://github.com/apiome/apiome/issues/7525) | RCH-2 | Class-property routes accept `property_id`, `primitive_id` and `parent_id` from any tenant | M | Y | rest |
@@ -192,7 +190,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 19.17 | [#7824](https://github.com/apiome/apiome/issues/7824) | RCU-20 | Open redirect: the callback-path check accepts `/<TAB>/evil.com` | S | Y | ui |
 | 19.18 | [#7589](https://github.com/apiome/apiome/issues/7589) | RCB-10 | No security headers or CSP in Browse; Monaco is loaded from a third-party CDN at runtime | M | Y | browse |
 | 19.19 | [#7777](https://github.com/apiome/apiome/issues/7777) | RDB-8 | Migrator: no lock against concurrent runs, no `lock_timeout`, no way to run outside a transaction | M | N | db |
-| 19.20 | [#7799](https://github.com/apiome/apiome/issues/7799) | RDB-30 | The RC10 upgrade (V400–V490) will block production tables: correct the scripts and write the runbook | L | N | db |
+| 19.20 | [#7799](https://github.com/apiome/apiome/issues/7799) | RDB-30 | Upgrade notes for V400–V490: a maintenance window for self-hosted installs; check table and index bloat on production's `versions` | S | Y | db · docs |
 | 19.21 | [#7780](https://github.com/apiome/apiome/issues/7780) | RDB-11 | "Tenant backup" and "PITR" cover three tables and are not a consistent snapshot | M | Y | db |
 | 19.22 | [#7541](https://github.com/apiome/apiome/issues/7541) | RCH-18 | Branch merge advances the target tip without compare-and-set (lost update) | S | Y | rest |
 | 19.23 | [#7838](https://github.com/apiome/apiome/issues/7838) | RCU-34 | Project delete and edit by direct SQL: permanent delete fails, and saving the edit dialog wipes metadata | M | Y | ui |
@@ -203,7 +201,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 - **19.3 (#8083):** After #8082. Split by package before building.
 - **19.4 (#8084):** After #8083. **Needs you:** turning on Dependabot alerts.
 - **19.10 (#7841):** Split by route family before building.
-- **19.20 (#7799):** After #7777. **Needs you:** has production already run V400–V490? If so, only the runbook lessons remain. Split before building.
+- **19.20 (#7799):** Rescoped: production has run V400–V490, so the scripts stay as released. The migrator's safeguards are #7777. **Needs you:** running the bloat check on production.
 - **19.24 (#8088):** After #8082. **Needs you:** Docker or PostgreSQL on the machine that validates. Added 2026-12-21: 97 of the 103 test steps that could not be run in the last 40 validated pull requests needed it.
 
 **Checkpoint:** The full test suites pass on every pull request; no `sev:high` finding is open; every finding of this epic is closed; an upgrade of a populated database is rehearsed.
