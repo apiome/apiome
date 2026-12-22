@@ -1,6 +1,19 @@
 # Context rules for `docker build -f apiome-browse/Dockerfile .` (BuildKit reads this file in place of
-# the root .dockerignore). Send only apiome-browse and the shared Try-It and payload-check modules it re-exports.
+# the root .dockerignore). Send only apiome-browse, the shared Try-It and payload-check modules it
+# re-exports, and what a lockfile-exact Yarn 4 install needs: the root manifest, yarn.lock, .yarnrc.yml
+# and every workspace manifest (Yarn validates the lockfile against all of them; RCB-41).
 **
+!package.json
+!yarn.lock
+!.yarnrc.yml
+!apiome-cli/package.json
+!apiome-db/package.json
+!apiome-mcp/package.json
+!apiome-mock/package.json
+!apiome-ui/package.json
+!apiome-rest/package.json
+!mock-action/package.json
+!apiome-docs/package.json
 !apiome-browse/**
 !apiome-ui/lib/tryit/**
 !apiome-ui/lib/contracts-check-payload.ts
