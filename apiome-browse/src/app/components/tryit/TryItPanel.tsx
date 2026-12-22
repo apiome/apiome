@@ -37,6 +37,7 @@ import {
 import { fetchGeneratedBodySample, SampleSynthesisError } from '../../../../lib/tryit/sample';
 import { describeSendFailure } from '../../../../lib/tryit/response';
 import {
+  browseRelayPath,
   sendTryIt,
   TryItSendError,
   type TryItResult,
@@ -392,6 +393,7 @@ export function TryItPanel({
         },
         {
           pageOrigin: window.location.origin,
+          relayPath: browseRelayPath(),
           relayHeaders: relayToken ? { [RELAY_TOKEN_HEADER]: relayToken } : {},
         }
       );
