@@ -33,15 +33,25 @@ import {
   mcpMatrixKindLabel,
   mcpMatrixLifespanLabel,
   mcpPresenceMatrix,
+  mcpPresenceMatrixFromGrid,
   type McpMatrixCellState,
   type McpMatrixColumn,
   type McpMatrixLifespan,
   type McpMatrixRow,
+  type McpPresenceGrid,
 } from '@/app/components/ade/dashboard/mcp/mcpPresenceMatrixUi';
 
 interface Props {
-  /** The endpoint's per-version snapshots (any order), or `null` while they have not loaded. */
-  versions: readonly McpVersionDetail[] | null;
+  /**
+   * The server-computed presence grid (`insight/presence`, RCU-50 #7854), or `null` while it has
+   * not loaded. When given (even as `null`), it is the source and `versions` is ignored.
+   */
+  presence?: McpPresenceGrid | null;
+  /**
+   * The endpoint's per-version snapshots (any order), or `null` while they have not loaded. Used
+   * only when `presence` is not passed — the design-system gallery holds snapshots, not a grid.
+   */
+  versions?: readonly McpVersionDetail[] | null;
   loading: boolean;
   error: string | null;
   /** Called with a snapshot's `version_id` when its column header is activated, to open its diff. */
@@ -178,10 +188,24 @@ function SummaryChip({ tone, count, label }: { tone: McpBadgeTone; count: number
  * reconstructed exactly from the per-version snapshots, renamed-vs-removed is handled per the diff
  * record via name-keyed rows, and the matrix scrolls for many items).
  */
-export function CapabilityPresenceMatrixPanel({ versions, loading, error, onSelectVersion }: Props) {
-  const matrix = React.useMemo(() => mcpPresenceMatrix(versions ?? []), [versions]);
+export function CapabilityPresenceMatrixPanel({
+  presence,
+  versions = null,
+  loading,
+  error,
+  onSelectVersion,
+}: Props) {
+  const fromGrid = presence !== undefined;
+  const matrix = React.useMemo(
+    () =>
+      fromGrid
+        ? mcpPresenceMatrixFromGrid(presence ?? { columns: [], rows: [], truncated: false })
+        : mcpPresenceMatrix(versions ?? []),
+    [fromGrid, presence, versions],
+  );
+  const loaded = fromGrid ? presence !== null : versions !== null;
 
-  if (loading && !versions) {
+  if (loading && !loaded) {
     return <LoadingState minHeightClassName="min-h-[180px]" message="Loading presence matrix…" />;
   }
   if (error) {
@@ -194,7 +218,7 @@ export function CapabilityPresenceMatrixPanel({ versions, loading, error, onSele
       />
     );
   }
-  if (!versions) return null;
+  if (!loaded) return null;
   if (matrix.columns.length === 0 || matrix.rows.length === 0) {
     return (
       <EmptyState
@@ -219,6 +243,7 @@ export function CapabilityPresenceMatrixPanel({ versions, loading, error, onSele
             {matrix.columns.length}
           </span>{' '}
           {matrix.columns.length === 1 ? 'snapshot' : 'snapshots'}
+          {presence?.truncated ? ' (the most recent; older snapshots are not charted)' : null}
         </span>
         <span className="flex flex-wrap items-center gap-1.5">
           <SummaryChip tone="green" count={matrix.currentCount} label="current" />

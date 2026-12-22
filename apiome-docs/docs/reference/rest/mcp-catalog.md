@@ -1,6 +1,6 @@
 ---
 title: "MCP catalog"
-description: "REST endpoints tagged mcp-catalog: 98 operations."
+description: "REST endpoints tagged mcp-catalog: 99 operations."
 sidebar_position: 58
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.794.9**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.795.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `mcp-catalog` · 98 operations
+Tag: `mcp-catalog` · 99 operations
 
 ## `GET /mcp/badge/{tenant}/{slug}.svg` {#get-mcp-status-badge-mcp-badge-tenant-slug-svg-get}
 
@@ -1445,6 +1445,42 @@ Operation id: `get_mcp_endpoint_insight_percentile_v1_mcp__tenant_slug__endpoint
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for get mcp endpoint insight percentile. | `application/json` [`McpInsightPercentileResponse`](#schema-mcpinsightpercentileresponse) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/presence` {#get-mcp-endpoint-insight-presence-v1-mcp-tenant-slug-endpoints-endpoint-id-insight-presence-get}
+
+**Get Mcp Endpoint Insight Presence**
+
+Return the endpoint's capability presence matrix (RCU-50, #7854).
+
+Rows are every capability (``item_type`` + ``name``) seen across the endpoint's ``limit``
+most recent snapshots (200 by default, 1,000 at most); columns are those snapshots,
+oldest first. Each cell is ``added`` / ``present`` / ``modified`` / ``absent`` relative to
+the previous column, judged by the same fingerprint projection the diff engine uses.
+``truncated`` is true when older snapshots fall outside the window.
+
+Replaces the client fetching the full detail of every snapshot: one version read and one
+batched item read, and the response carries names and states only. An endpoint that was
+never discovered returns empty ``columns`` and ``rows``. ``404`` when the endpoint is not
+the caller's tenant's.
+
+Operation id: `get_mcp_endpoint_insight_presence_v1_mcp__tenant_slug__endpoints__endpoint_id__insight_presence_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `endpoint_id` | path | string (uuid) | yes | MCP endpoint identifier. |
+| `limit` | query | integer | no | Page size. At most 1000. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for get mcp endpoint insight presence. | `application/json` [`McpInsightPresenceResponse`](#schema-mcpinsightpresenceresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/mcp/{tenant_slug}/endpoints/{endpoint_id}/insight/reliability` {#get-mcp-endpoint-insight-reliability-v1-mcp-tenant-slug-endpoints-endpoint-id-insight-reliability-get}
@@ -4109,6 +4145,21 @@ explicit gap, so an undiscovered or never-tested endpoint returns a ``200``, nev
 | `success` | boolean | no | Success. |
 | `endpoint_id` | string | yes | Endpoint ID. |
 | `profile` | `McpPeerPercentileOut` | yes | Profile. |
+
+### `McpInsightPresenceResponse` {#schema-mcpinsightpresenceresponse}
+
+Response envelope for an endpoint's capability presence matrix (RCU-50, #7854).
+
+Columns run oldest→newest over the endpoint's ``limit`` most recent snapshots;
+``truncated`` is true when older snapshots exist beyond that window.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `success` | boolean | no | Success. |
+| `endpoint_id` | string | yes | Endpoint ID. |
+| `columns` | array of `McpPresenceColumn` | no | Columns. |
+| `rows` | array of `McpPresenceRow` | no | Rows. |
+| `truncated` | boolean | no | Truncated. |
 
 ### `McpInsightReliabilityResponse` {#schema-mcpinsightreliabilityresponse}
 

@@ -73,10 +73,12 @@ import {
   mcpOrderedPair,
   mcpToggleSelection,
   mcpVersionChangeCountParts,
+  mcpMergeVersionPages,
   mcpVersionDateTag,
-  mcpVersionListFromPayload,
   mcpVersionCompareFromPayload,
+  mcpVersionPageFromPayload,
   mcpVersionSeqLabel,
+  mcpVersionsPageUrl,
   type McpVersionChange,
   type McpVersionCompare,
   type McpVersionSummary,
@@ -450,6 +452,13 @@ export default function McpVersionHistory({
   const [versions, setVersions] = useState<McpVersionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The cursor for the next, older page of the history (RCU-50, #7854): the REST list pages at
+   * 200, so a long history shows "Load older versions" instead of silently stopping.
+   */
+  const [olderCursor, setOlderCursor] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
   /** Up to two ticked version ids, in pick order (chronological order is derived for the diff). */
   const [selection, setSelection] = useState<string[]>([]);
   const [compare, setCompare] = useState<McpVersionCompare | null>(null);
@@ -502,7 +511,7 @@ export default function McpVersionHistory({
     setError(null);
     (async () => {
       try {
-        const res = await fetch(`/api/mcp/endpoints/${endpointId}/versions`, {
+        const res = await fetch(mcpVersionsPageUrl(endpointId, null), {
           credentials: "include",
           cache: "no-store",
         });
@@ -510,9 +519,11 @@ export default function McpVersionHistory({
         if (!res.ok) {
           throw new Error(typeof data.error === "string" ? data.error : res.statusText);
         }
-        const list = mcpVersionListFromPayload(data);
+        const page = mcpVersionPageFromPayload(data);
+        const list = page.versions;
         if (!active) return;
         setVersions(list);
+        setOlderCursor(page.next_cursor);
         // Honor a churn-timeline deep-link when one is pending: open that version against its
         // predecessor instead of the default two-newest diff, then let the parent clear the request.
         const requested = requestedDiffRef.current;
@@ -527,6 +538,7 @@ export default function McpVersionHistory({
         if (!active) return;
         setError(e instanceof Error ? e.message : "Could not load version history.");
         setVersions([]);
+        setOlderCursor(null);
         setSelection([]);
       } finally {
         if (active) setLoading(false);
@@ -536,6 +548,33 @@ export default function McpVersionHistory({
       active = false;
     };
   }, [endpointId]);
+
+  /** Append the next, older page to the timeline. A failure keeps the timeline and says so. */
+  const loadOlder = useCallback(async () => {
+    if (!olderCursor) return;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const res = await fetch(mcpVersionsPageUrl(endpointId, olderCursor), {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof data.error === "string" ? data.error : res.statusText);
+      }
+      const page = mcpVersionPageFromPayload(data);
+      if (!mountedRef.current) return;
+      setVersions((loaded) => mcpMergeVersionPages(loaded, page.versions));
+      setOlderCursor(page.next_cursor);
+    } catch (e) {
+      if (mountedRef.current) {
+        setOlderError(e instanceof Error ? e.message : "Could not load older versions.");
+      }
+    } finally {
+      if (mountedRef.current) setLoadingOlder(false);
+    }
+  }, [endpointId, olderCursor]);
 
   /** Chronologically ordered base→target for the current selection (auto-swaps older→newer). */
   const pair = useMemo(() => mcpOrderedPair(selection, versions), [selection, versions]);
@@ -640,6 +679,29 @@ export default function McpVersionHistory({
               />
             ))}
           </div>
+          {olderCursor || olderError ? (
+            <CardBody className="flex flex-col items-start gap-2">
+              {olderCursor ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loadingOlder}
+                  title={loadingOlder ? "Loading older versions…" : undefined}
+                  onClick={() => void loadOlder()}
+                  data-testid="mcp-versions-load-older"
+                >
+                  {loadingOlder ? <Loader2 className="animate-spin" aria-hidden /> : <History aria-hidden />}
+                  Load older versions
+                </Button>
+              ) : null}
+              {olderError ? (
+                <p className="text-xs text-danger-fg" role="alert">
+                  {olderError}
+                </p>
+              ) : null}
+            </CardBody>
+          ) : null}
         </Card>
 
         <Card className="min-w-0" data-testid="mcp-version-diff">

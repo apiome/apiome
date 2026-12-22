@@ -8,9 +8,11 @@
  * columns = discovery snapshots oldest→newest — shading each cell **added / present / modified /
  * absent**. It is the "gantt of the surface" that reveals volatile vs long-lived capabilities.
  *
- * There is no server-side matrix endpoint: the projection is reconstructed entirely on the client
- * from the same per-version {@link McpVersionDetail} snapshots the browse/insight views already load
- * (`mcp_capability_items` per version). Presence is exact (a capability is present in a snapshot iff
+ * The Insight tab reads the grid from the server-side `insight/presence` route (RCU-50, #7854),
+ * which classifies each cell with the diff engine's own fingerprint projection, and only derives the
+ * lifespan and headline metrics here ({@link mcpPresenceMatrixFromGrid}). The original client-side
+ * reconstruction from per-version {@link McpVersionDetail} snapshots remains
+ * ({@link mcpPresenceMatrix}) for callers that already hold the snapshots. Presence is exact (a capability is present in a snapshot iff
  * that snapshot lists it), and the added/modified classification is **adjacency-based** — each cell is
  * compared only to the *immediately preceding* snapshot, exactly as the server's diff engine
  * (`diff_surfaces`) does. That keeps the matrix consistent with `mcp_version_changes`: a renamed
@@ -209,69 +211,109 @@ function classifyLifespan(
 }
 
 /**
- * Project a set of per-version snapshots into the capability presence matrix. Snapshots are sorted
- * oldest→newest by `version_seq` (defensively, regardless of input order) so the axis is stable, then
- * every distinct capability becomes a row whose cells are classified against the immediately preceding
- * column — the same adjacency the server's diff engine uses, so the matrix agrees with the recorded
- * change history (renames included; see the module doc).
- *
- * @param versions The endpoint's version snapshots (any order); each carries its capability `items`.
- * @returns The presence matrix and its headline metrics. An empty input yields an empty matrix.
+ * One capability's raw presence across the columns, before any derived metrics: its identity and
+ * a cell state per column. This is what the server-side presence route returns per row, and what
+ * {@link mcpPresenceMatrix} builds from per-version snapshots.
  */
-export function mcpPresenceMatrix(versions: readonly McpVersionDetail[]): McpPresenceMatrix {
-  const ordered = [...versions].sort((a, b) => a.version_seq - b.version_seq);
+export interface McpPresenceGridRow {
+  item_type: string;
+  name: string;
+  cells: McpMatrixCellState[];
+}
 
-  const columns: McpMatrixColumn[] = ordered.map((v) => ({
-    version_id: v.id,
-    version_seq: v.version_seq,
-    version_tag: v.version_tag,
-    discovered_at: v.discovered_at,
-    is_current: v.is_current,
-  }));
-  const indexed = ordered.map((v) => indexSnapshot(v.items));
+/**
+ * The presence grid as the server computes it (RCU-50, #7854): snapshot columns oldest→newest and
+ * one row of cell states per capability. `truncated` is true when older snapshots exist beyond
+ * the server's window.
+ */
+export interface McpPresenceGrid {
+  columns: McpMatrixColumn[];
+  rows: McpPresenceGridRow[];
+  truncated: boolean;
+}
 
+const CELL_STATES: readonly McpMatrixCellState[] = ['added', 'present', 'modified', 'absent'];
+
+function asCellState(value: unknown): McpMatrixCellState {
+  return CELL_STATES.includes(value as McpMatrixCellState) ? (value as McpMatrixCellState) : 'absent';
+}
+
+function asOptionalString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/**
+ * Parse the `insight/presence` route's body defensively. Every row's `cells` is padded or cut to
+ * the column count, and an unknown state reads as `absent`, so a malformed body can never
+ * misalign the grid.
+ *
+ * @param data The route's JSON body.
+ * @returns The grid; an unrecognized body yields an empty one.
+ */
+export function mcpPresenceGridFromPayload(data: unknown): McpPresenceGrid {
+  const payload = (data ?? {}) as Record<string, unknown>;
+  const rawColumns = Array.isArray(payload.columns) ? payload.columns : [];
+  const columns: McpMatrixColumn[] = rawColumns.map((raw) => {
+    const c = (raw ?? {}) as Record<string, unknown>;
+    return {
+      version_id: String(c.version_id ?? ''),
+      version_seq: typeof c.version_seq === 'number' ? c.version_seq : 0,
+      version_tag: asOptionalString(c.version_tag),
+      discovered_at: asOptionalString(c.discovered_at),
+      is_current: c.is_current === true,
+    };
+  });
+  const rawRows = Array.isArray(payload.rows) ? payload.rows : [];
+  const rows: McpPresenceGridRow[] = [];
+  for (const raw of rawRows) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const name = asOptionalString(r.name);
+    if (!name) continue;
+    const cells = Array.isArray(r.cells) ? r.cells : [];
+    rows.push({
+      item_type: String(r.item_type ?? ''),
+      name,
+      cells: columns.map((_, index) => asCellState(cells[index])),
+    });
+  }
+  return { columns, rows, truncated: payload.truncated === true };
+}
+
+/**
+ * Derive the full presence matrix — per-row lifespan, gap and counts, display order, headline
+ * metrics — from a grid of cell states. Shared by the server-grid path
+ * ({@link mcpPresenceMatrixFromGrid}) and the snapshot path ({@link mcpPresenceMatrix}) so the two
+ * can never classify a row differently.
+ *
+ * @param columns  Snapshot columns, oldest→newest.
+ * @param gridRows One row of cell states per capability, parallel to `columns`.
+ * @returns The presence matrix and its headline metrics.
+ */
+function assembleMatrix(
+  columns: McpMatrixColumn[],
+  gridRows: readonly McpPresenceGridRow[],
+): McpPresenceMatrix {
   // The "current" column anchors lifespan (currently-present, brand-new). Prefer the flagged current
   // snapshot; fall back to the newest column so the matrix still reads for a history with no current.
   let currentIndex = columns.findIndex((c) => c.is_current);
   if (currentIndex === -1 && columns.length > 0) currentIndex = columns.length - 1;
 
-  // Assemble the full row-identity set (every capability seen in any snapshot), keeping one
-  // canonical kind/name per key.
-  const identities = new Map<string, { item_type: string; name: string }>();
-  for (const snapshot of indexed) {
-    for (const [key, identity] of snapshot.identities) {
-      if (!identities.has(key)) identities.set(key, identity);
-    }
-  }
-
   const rows: McpMatrixRow[] = [];
-  for (const [key, identity] of identities) {
-    const cells: McpMatrixCellState[] = [];
+  for (const gridRow of gridRows) {
+    const { cells } = gridRow;
     let firstIndex = -1;
     let lastIndex = -1;
     let presentCount = 0;
     let modifiedCount = 0;
-
-    indexed.forEach((snapshot, index) => {
-      const sig = snapshot.signatures.get(key);
-      if (sig === undefined) {
-        cells.push('absent');
-        return;
-      }
+    cells.forEach((cell, index) => {
+      if (cell === 'absent') return;
       presentCount += 1;
       if (firstIndex === -1) firstIndex = index;
       lastIndex = index;
-
-      const prevSig = index > 0 ? indexed[index - 1].signatures.get(key) : undefined;
-      if (prevSig === undefined) {
-        cells.push('added');
-      } else if (prevSig !== sig) {
-        cells.push('modified');
-        modifiedCount += 1;
-      } else {
-        cells.push('present');
-      }
+      if (cell === 'modified') modifiedCount += 1;
     });
+    // A row that is never present has nothing to chart (only a malformed grid can produce one).
+    if (presentCount === 0) continue;
 
     // A gap is an absent cell strictly between the first and last presence — the capability
     // disappeared and later came back.
@@ -285,10 +327,10 @@ export function mcpPresenceMatrix(versions: readonly McpVersionDetail[]): McpPre
     const currentlyPresent = currentIndex >= 0 && cells[currentIndex] !== 'absent';
 
     rows.push({
-      key,
-      item_type: identity.item_type,
-      name: identity.name,
-      cells,
+      key: mcpCapabilityKey(gridRow.item_type, gridRow.name),
+      item_type: gridRow.item_type,
+      name: gridRow.name,
+      cells: [...cells],
       firstIndex,
       lastIndex,
       presentCount,
@@ -318,6 +360,74 @@ export function mcpPresenceMatrix(versions: readonly McpVersionDetail[]): McpPre
     volatileCount: rows.filter((r) => r.hasGap).length,
     newCount: rows.filter((r) => r.lifespan === 'new').length,
   };
+}
+
+/**
+ * Project the server-computed presence grid (RCU-50, #7854) into the presence matrix. Columns are
+ * re-sorted oldest→newest defensively, carrying each row's cells with them.
+ *
+ * @param grid The parsed `insight/presence` body.
+ * @returns The presence matrix and its headline metrics.
+ */
+export function mcpPresenceMatrixFromGrid(grid: McpPresenceGrid): McpPresenceMatrix {
+  const order = grid.columns
+    .map((column, index) => ({ column, index }))
+    .sort((a, b) => a.column.version_seq - b.column.version_seq);
+  const columns = order.map((entry) => entry.column);
+  const rows = grid.rows.map((row) => ({
+    ...row,
+    cells: order.map((entry) => row.cells[entry.index] ?? 'absent'),
+  }));
+  return assembleMatrix(columns, rows);
+}
+
+/**
+ * Project a set of per-version snapshots into the capability presence matrix. Snapshots are sorted
+ * oldest→newest by `version_seq` (defensively, regardless of input order) so the axis is stable, then
+ * every distinct capability becomes a row whose cells are classified against the immediately preceding
+ * column — the same adjacency the server's diff engine uses, so the matrix agrees with the recorded
+ * change history (renames included; see the module doc).
+ *
+ * The Insight tab reads the server-computed grid instead ({@link mcpPresenceMatrixFromGrid}); this
+ * path serves callers that already hold the snapshots (the design-system gallery).
+ *
+ * @param versions The endpoint's version snapshots (any order); each carries its capability `items`.
+ * @returns The presence matrix and its headline metrics. An empty input yields an empty matrix.
+ */
+export function mcpPresenceMatrix(versions: readonly McpVersionDetail[]): McpPresenceMatrix {
+  const ordered = [...versions].sort((a, b) => a.version_seq - b.version_seq);
+
+  const columns: McpMatrixColumn[] = ordered.map((v) => ({
+    version_id: v.id,
+    version_seq: v.version_seq,
+    version_tag: v.version_tag,
+    discovered_at: v.discovered_at,
+    is_current: v.is_current,
+  }));
+  const indexed = ordered.map((v) => indexSnapshot(v.items));
+
+  // Assemble the full row-identity set (every capability seen in any snapshot), keeping one
+  // canonical kind/name per key.
+  const identities = new Map<string, { item_type: string; name: string }>();
+  for (const snapshot of indexed) {
+    for (const [key, identity] of snapshot.identities) {
+      if (!identities.has(key)) identities.set(key, identity);
+    }
+  }
+
+  const gridRows: McpPresenceGridRow[] = [];
+  for (const [key, identity] of identities) {
+    const cells: McpMatrixCellState[] = indexed.map((snapshot, index) => {
+      const sig = snapshot.signatures.get(key);
+      if (sig === undefined) return 'absent';
+      const prevSig = index > 0 ? indexed[index - 1].signatures.get(key) : undefined;
+      if (prevSig === undefined) return 'added';
+      return prevSig !== sig ? 'modified' : 'present';
+    });
+    gridRows.push({ item_type: identity.item_type, name: identity.name, cells });
+  }
+
+  return assembleMatrix(columns, gridRows);
 }
 
 // --- Labels ----------------------------------------------------------------------------------
