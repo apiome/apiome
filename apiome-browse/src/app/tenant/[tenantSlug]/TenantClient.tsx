@@ -32,6 +32,7 @@ import {
   type ProjectSort,
 } from '../../../../lib/cardFacts';
 import { productHref, type PortalProductSummary } from '../../../../lib/products/portalProducts';
+import { basePath as configuredBasePath } from '../../../../lib/basePath';
 
 interface Tenant {
   id: string;
@@ -106,7 +107,7 @@ function projectFacetMeta(project: Project): { label: string; value?: string }[]
 }
 
 export function TenantClient({ tenant, projects, products = [], tenantSlug }: TenantClientProps) {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  const basePath = configuredBasePath();
   // The stored layout arrives after hydration (useStoredPref returns the grid as the server
   // snapshot), so the server HTML and the first client render agree (#7593).
   const [layout, updateLayout] = useStoredPref<LayoutMode>(LAYOUT_KEY, 'grid', parseLayout, serializeLayout);

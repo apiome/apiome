@@ -17,6 +17,7 @@ import { HIT_KINDS, SCOPE_KINDS, resolveHitKind, resolveScope, type HitKind, typ
 import type { Severity } from '../changelog/types';
 import { EMPTY_QUERY, parseQuery, type ParsedQuery } from './query';
 import { resolveChangeSeverity } from './severity';
+import { apiPath, basePath } from '../basePath';
 
 export const SEARCH_SORTS = ['relevance', 'newest', 'oldest', 'name'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
@@ -351,3 +352,16 @@ export function toggleUrlValue(
 
 /** All kinds, for callers that want to iterate the vocabulary without importing kinds.ts. */
 export const ALL_HIT_KINDS = HIT_KINDS;
+
+/**
+ * The ⌘K palette's suggestion request URL, under `NEXT_PUBLIC_BASE_PATH` — RCB-13 (#7592). A bare
+ * `/api/search/suggest` 404s when Browse is hosted under a sub-path, and the palette then shows
+ * "Nothing matches" for every query.
+ *
+ * @param q - The trimmed query text.
+ * @param base - The base path to use; defaults to the configured one.
+ * @returns e.g. `/browse/api/search/suggest?q=pets`.
+ */
+export function suggestUrl(q: string, base: string = basePath()): string {
+  return `${apiPath('/api/search/suggest', base)}?q=${encodeURIComponent(q)}`;
+}

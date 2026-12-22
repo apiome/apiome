@@ -21,6 +21,7 @@ import {
   ifNoneMatchMatches,
   type ChangelogFeedMeta,
 } from './changelog-feed';
+import { basePath } from '../basePath';
 
 /** One feed format. */
 export interface FeedFormat {
@@ -55,7 +56,7 @@ export async function serveChangelogFeed(
     const metaFor = (updated: Date) =>
       buildProjectFeedMeta(
         request.url,
-        process.env.NEXT_PUBLIC_BASE_PATH ?? '',
+        basePath(),
         validator.projectName,
         tenantSlug,
         projectSlug,

@@ -8,7 +8,7 @@ import { hitHref } from '../../../../lib/search/hits';
 import { formatCount } from '../../../../lib/format';
 import { HIT_KIND_LABELS, scopeOfKind, type HitKind } from '../../../../lib/search/kinds';
 import { parseQuery, textNeedles } from '../../../../lib/search/query';
-import { toSearchParams } from '../../../../lib/search/params';
+import { suggestUrl, toSearchParams } from '../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../utils/searchValidation';
 import { HitRow } from './HitRow';
 import {
@@ -142,7 +142,7 @@ export function SearchPalette() {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search/suggest?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+        const res = await fetch(suggestUrl(q), { cache: 'no-store' });
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as SuggestResponse;
         if (seq === requestSeq.current) {

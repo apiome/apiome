@@ -4,6 +4,7 @@
  */
 
 import { serveSiteManifest, serverRestApiBaseUrl } from '../../../../../lib/agentic/siteManifest';
+import { basePath } from '../../../../../lib/basePath';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,6 @@ export async function GET(
   const { tenantSlug } = await params;
   return serveSiteManifest('agents.json', tenantSlug, request.url, {
     restApiBaseUrl: serverRestApiBaseUrl(),
-    basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? '',
+    basePath: basePath(),
   });
 }
