@@ -1,0 +1,27 @@
+---
+slug: browse-image-built-from-the-lockfile
+title: "Browse: the image installs the versions that were tested"
+description: "The apiome-browse image now installs the exact dependency versions in the repository's yarn.lock on a pinned Node base image, and CI checks the result."
+authors: [apiome]
+---
+
+**Fixed.** The apiome-browse image installed its dependencies with Yarn classic from its own
+`package.json` alone. Each build took the newest versions those ranges allowed (Next.js, React, `pg`,
+`undici`, Monaco and the rest) and ignored the repository's `yarn.lock` and its `resolutions`. The
+image could ship different code from what was tested, and two builds of the same commit could
+differ. Its base image, `node:alpine`, moved to every new Node release. (#7620)
+
+{/* truncate */}
+
+- **Built from the lockfile.** The image installs apiome-browse with Yarn 4 from the repository root
+  (`yarn workspaces focus apiome-browse`), at the versions in the root `yarn.lock`. If `yarn.lock` is
+  out of date with a `package.json`, the build stops and says so.
+- **Pinned base image.** Every stage uses `node:26-alpine`, pinned by digest, so a rebuild of a commit
+  starts from the same image.
+- **Checked in CI.** Before the image is pushed, CI lists the packages in it and compares them with
+  `yarn.lock`. A package at a version the lockfile does not name fails the job.
+- **No stale npm lockfile.** `apiome-browse/package-lock.json` is gone. It described an old version of
+  the app, so `npm ci` failed and dependency scanners read the wrong dependency tree. The README now
+  gives the Yarn commands.
+- The image starts Next.js with `node` directly and no longer contains Yarn.
+- apiome-browse 0.70.9.

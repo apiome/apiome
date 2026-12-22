@@ -9,6 +9,10 @@ on:
       - 'apiome-ui/lib/tryit/**'
       - 'apiome-ui/lib/contracts-check-payload.ts'
       - 'apiome-ui/lib/contracts-check-report.ts'
+      # The image installs from the root lockfile (RCB-41).
+      - 'package.json'
+      - 'yarn.lock'
+      - '.yarnrc.yml'
   workflow_dispatch:
 
 env:
@@ -63,6 +67,20 @@ jobs:
             ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
             ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:latest
             ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      # RCB-41 (#7620): the image must carry exactly the versions the root yarn.lock names. The check
+      # script is fed to the image's own Node on stdin, lists /app/node_modules, and the runner
+      # compares that list with yarn.lock; any package yarn.lock does not pin fails the job before
+      # anything is pushed.
+      - name: Check the image's packages match yarn.lock
+        env:
+          IMAGE: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          installed="$RUNNER_TEMP/apiome-browse-installed.json"
+          docker run --rm -i --entrypoint node "$IMAGE" --input-type=module - list /app/node_modules \
+            < apiome-browse/scripts/image-lockfile-check.mjs > "$installed"
+          node apiome-browse/scripts/image-lockfile-check.mjs compare "$installed" yarn.lock
 
       - name: Push Docker image
         run: |
