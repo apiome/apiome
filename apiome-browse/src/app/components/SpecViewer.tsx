@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useTheme, specThemes, SpecTheme } from './ThemeProvider';
 import { operationAnchorId, schemaAnchorId } from '../../../lib/search/anchors';
+import { formatCount } from '../../../lib/format';
 import { HTTP_METHOD_TONE } from './search/httpMethodTone';
 import { Highlight } from './search/Highlight';
 import type { FindResult } from '../../../lib/search/findInVersion';
@@ -1150,7 +1151,7 @@ function Metric({ label, value }: { label: string; value: number }) {
         {label}
       </div>
       <div className="mt-0.5 text-lg font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
-        {value.toLocaleString()}
+        {formatCount(value)}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/AppShell';
 import type { McpCapabilityItem, McpPublicEndpointDetail } from '../../../../../lib/types';
+import { formatDate } from '../../../../../lib/format';
 import { GradeBadge, TransportBadge } from '../../McpShared';
 import { McpBadgeSnippet } from './McpBadgeSnippet';
 
@@ -16,13 +17,6 @@ const TAB_LABELS: Record<ItemType, string> = {
   resource_template: 'Resource Templates',
   prompt: 'Prompts',
 };
-
-function formatDate(value: Date | null): string | null {
-  if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 /**
  * Public MCP endpoint detail (MCAT-9.6): the grade/score/transport/host header and the endpoint's
@@ -54,7 +48,7 @@ export function McpEndpointDetailClient({
 
   const availableTabs = TAB_ORDER.filter((t) => byType[t].length > 0);
   const [activeTab, setActiveTab] = useState<ItemType | null>(availableTabs[0] ?? null);
-  const lastDiscovered = formatDate(endpoint.last_discovered_at);
+  const lastDiscovered = formatDate(endpoint.last_discovered_at) ?? null;
 
   return (
     <AppShell containerSize="wide">

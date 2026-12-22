@@ -11267,6 +11267,7 @@ __metadata:
     diff: "npm:^9.0.0"
     eslint: "npm:^9.39.4"
     eslint-config-next: "npm:^16.2.3"
+    jsdom: "npm:^26.1.0"
     monaco-editor: "npm:^0.55.1"
     next: "npm:^16.2.3"
     pg: "npm:^8.20.0"

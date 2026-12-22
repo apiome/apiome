@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   BADGE_METRICS,
   BADGE_METRIC_LABELS,
@@ -13,6 +13,21 @@ import {
   badgeLinkUrl,
   badgeSnippet,
 } from '../../../../../lib/mcp/badge';
+
+/** The page's origin never changes while it is open, so there is nothing to subscribe to. */
+function subscribeToNothing(): () => void {
+  return () => undefined;
+}
+
+/** The browser's origin (the client snapshot). */
+function browserOrigin(): string {
+  return window.location.origin;
+}
+
+/** No origin on the server (the server snapshot, also used while hydrating). */
+function noOrigin(): string {
+  return '';
+}
 
 const FORMAT_ORDER: BadgeSnippetFormat[] = ['markdown', 'html', 'url'];
 const FORMAT_LABELS: Record<BadgeSnippetFormat, string> = {
@@ -46,10 +61,10 @@ export function McpBadgeSnippet({
   const [format, setFormat] = useState<BadgeSnippetFormat>('markdown');
   const [copied, setCopied] = useState(false);
 
-  // The badge link points at this app's own detail page; the origin is only known in the browser, so
-  // it is empty during SSR and resolves on the client. The rendered snippet therefore differs between
-  // server and client (`suppressHydrationWarning` on the <code> below acknowledges that).
-  const appOrigin = useMemo(() => (typeof window === 'undefined' ? '' : window.location.origin), []);
+  // The badge link points at this app's own detail page; the origin is only known in the browser.
+  // The server and the hydrating render both see '' (so the HTML matches), then React re-renders
+  // with the real origin straight after hydration, so the visible snippet matches what Copy copies.
+  const appOrigin = useSyncExternalStore(subscribeToNothing, browserOrigin, noOrigin);
 
   const imageUrl = useMemo(
     () => badgeImageUrl(restApiBaseUrl, tenantSlug, endpointSlug, metric, theme),
@@ -159,7 +174,6 @@ export function McpBadgeSnippet({
 
       <div className="mt-3 flex items-stretch gap-2">
         <code
-          suppressHydrationWarning
           className="min-w-0 flex-1 overflow-x-auto whitespace-pre rounded-lg bg-zinc-50 p-3 font-mono text-xs text-zinc-700 ring-1 ring-inset ring-zinc-200 dark:bg-zinc-950 dark:text-zinc-300 dark:ring-zinc-800"
         >
           {snippet}

@@ -53,10 +53,10 @@ describe('factsLine', () => {
   });
 
   it('uses the singular for one operation and one schema, and groups thousands', () => {
-    expect(factsLineText(factsLine(facts({ operation_count: 1, schema_count: 1 }), { omit: ['grade', 'mock', 'sdk', 'format', 'updated'] }))).toBe(
+    expect(factsLineText(factsLine(facts({ operation_count: 1, schema_count: 1 }), { now: NOW, omit: ['grade', 'mock', 'sdk', 'format', 'updated'] }))).toBe(
       '1 operation · 1 schema'
     );
-    expect(factsLine(facts({ operation_count: 1234 }))[0].label).toBe('1,234 operations');
+    expect(factsLine(facts({ operation_count: 1234 }), { now: NOW })[0].label).toBe('1,234 operations');
   });
 
   it('leaves out what is unknown, zero, off or not offered', () => {
@@ -80,7 +80,7 @@ describe('factsLine', () => {
     const [grade] = factsLine(facts({ operation_count: 0, schema_count: 0 }), { now: NOW });
     expect(grade).toMatchObject({ kind: 'grade', label: 'Grade B', grade: 'B' });
     expect(grade.title).toBe('Quality grade B (score 84 of 100)');
-    const noScore = factsLine(facts({ operation_count: 0, schema_count: 0, quality_score: null }))[0];
+    const noScore = factsLine(facts({ operation_count: 0, schema_count: 0, quality_score: null }), { now: NOW })[0];
     expect(noScore.title).toBe('Quality grade B');
   });
 
@@ -92,8 +92,8 @@ describe('factsLine', () => {
   });
 
   it('returns nothing for no facts', () => {
-    expect(factsLine(null)).toEqual([]);
-    expect(factsLine(undefined)).toEqual([]);
+    expect(factsLine(null, { now: NOW })).toEqual([]);
+    expect(factsLine(undefined, { now: NOW })).toEqual([]);
   });
 });
 

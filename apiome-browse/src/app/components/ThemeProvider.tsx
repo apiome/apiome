@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useStoredPref } from './search/useStoredPref';
 
 export type Theme = 'light' | 'dark' | 'system';
 export type SpecTheme = 'default' | 'monokai' | 'github' | 'darcula' | 'solarized' | 'nord';
@@ -101,16 +102,32 @@ export const specThemes: Record<SpecTheme, {
   },
 };
 
-function readStoredTheme<T extends string>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback;
-  const value = window.localStorage.getItem(key) as T | null;
-  return value ?? fallback;
+const THEMES: readonly Theme[] = ['light', 'dark', 'system'];
+
+/** Read a stored page theme (a bare string); anything unknown falls back to `system`. */
+function parseTheme(raw: string): Theme {
+  return (THEMES as readonly string[]).includes(raw) ? (raw as Theme) : 'system';
+}
+
+/** Read a stored spec theme (a bare string); anything unknown falls back to `default`. */
+function parseSpecTheme(raw: string): SpecTheme {
+  return Object.prototype.hasOwnProperty.call(specThemes, raw) ? (raw as SpecTheme) : 'default';
+}
+
+/** Store a theme as the bare string, as earlier versions did, so a saved choice survives. */
+function serializeRaw(value: string): string {
+  return value;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme<Theme>('theme', 'system'));
-  const [specTheme, setSpecThemeState] = useState<SpecTheme>(() =>
-    readStoredTheme<SpecTheme>('specTheme', 'default')
+  // Stored choices arrive after hydration (the server snapshot is the default), so the server HTML
+  // and the first client render agree (#7593).
+  const [theme, setTheme] = useStoredPref<Theme>('theme', 'system', parseTheme, serializeRaw);
+  const [specTheme, setSpecTheme] = useStoredPref<SpecTheme>(
+    'specTheme',
+    'default',
+    parseSpecTheme,
+    serializeRaw
   );
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
 
@@ -135,16 +152,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.remove('light', 'dark');
     document.documentElement.classList.add(resolvedTheme);
   }, [resolvedTheme]);
-
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme);
-    localStorage.setItem('theme', newTheme);
-  };
-
-  const setSpecTheme = (newTheme: SpecTheme) => {
-    setSpecThemeState(newTheme);
-    localStorage.setItem('specTheme', newTheme);
-  };
 
   return (
     <ThemeContext.Provider value={{ theme, specTheme, resolvedTheme, setTheme, setSpecTheme }}>

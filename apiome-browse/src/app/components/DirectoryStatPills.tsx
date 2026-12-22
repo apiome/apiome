@@ -1,3 +1,5 @@
+import { formatCount } from '../../../lib/format';
+
 export type DirectoryStats = {
   tenant_count: number;
   project_count: number;
@@ -9,7 +11,7 @@ function StatPill({ value, label }: { value: number; label: string }) {
     <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/90 px-3 py-1 text-[12px] font-medium text-zinc-600 shadow-xs dark:border-zinc-700/90 dark:bg-zinc-950/90 dark:text-zinc-400">
       <span aria-hidden="true" className="hex inline-block h-2 w-2 bg-[var(--gold)]" />
       <strong className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-        {value.toLocaleString()}
+        {formatCount(value)}
       </strong>
       {label}
     </span>

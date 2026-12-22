@@ -34,7 +34,9 @@ import {
   type CardFacts,
   type ProjectRailSort,
 } from '../../lib/cardFacts';
+import { formatDate } from '../../lib/format';
 import { relativeTime } from '../../lib/relativeTime';
+import { useNow } from './components/NowProvider';
 
 const HERO_EXAMPLES: { label: string; q: string }[] = [
   { label: 'POST operations', q: 'method:POST' },
@@ -145,6 +147,7 @@ export function HomeClient({
 }: HomeClientProps) {
   const rail = PROJECT_RAIL_SORTS.find((o) => o.value === railSort) ?? PROJECT_RAIL_SORTS[0];
   const router = useRouter();
+  const now = useNow();
   const [query, setQuery] = useState('');
   const [facets, setFacets] = useState<BrowseFacetSelection>(NO_FACET_SELECTION);
 
@@ -347,8 +350,8 @@ export function HomeClient({
                   subtitle={v.project_name}
                   description={v.description || v.project_description || `Published by ${v.tenant_name}`}
                   badge={
-                    relativeTime(v.published_at)
-                      ? { label: relativeTime(v.published_at) as string, tone: 'success' }
+                    relativeTime(v.published_at, now)
+                      ? { label: relativeTime(v.published_at, now) as string, tone: 'success' }
                       : undefined
                   }
                   meta={[{ label: v.tenant_name }, { label: v.project_name }]}
@@ -405,7 +408,7 @@ export function HomeClient({
                   monogram={monogram(t.name)}
                   meta={
                     t.created_at
-                      ? [{ label: 'Joined', value: relativeTime(t.created_at) }]
+                      ? [{ label: 'Joined', value: relativeTime(t.created_at, now) }]
                       : undefined
                   }
                 />
@@ -498,7 +501,7 @@ export function HomeClient({
                   sortable: true,
                   render: (tenant) => (
                     <span className="text-zinc-500 dark:text-zinc-400">
-                      {tenant.created_at ? new Date(tenant.created_at).toLocaleDateString() : '—'}
+                      {formatDate(tenant.created_at) ?? '—'}
                     </span>
                   ),
                 },

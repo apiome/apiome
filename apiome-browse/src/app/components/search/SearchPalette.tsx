@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogSearchHit, FacetBucket } from '../../../../lib/search/hits';
 import { hitHref } from '../../../../lib/search/hits';
+import { formatCount } from '../../../../lib/format';
 import { HIT_KIND_LABELS, scopeOfKind, type HitKind } from '../../../../lib/search/kinds';
 import { parseQuery, textNeedles } from '../../../../lib/search/query';
 import { suggestUrl, toSearchParams } from '../../../../lib/search/params';
@@ -321,7 +322,7 @@ export function SearchPalette() {
                       </span>
                       {result && !loading && (
                         <span className="shrink-0 text-[11px] tabular-nums text-zinc-400">
-                          {result.total.toLocaleString()}
+                          {formatCount(result.total)}
                           {result.truncated ? '+' : ''} {result.total === 1 && !result.truncated ? 'name match' : 'name matches'}
                         </span>
                       )}
@@ -334,7 +335,7 @@ export function SearchPalette() {
                         All <span className="font-medium">{item.label.toLowerCase()}</span> matching &ldquo;{q}&rdquo;
                       </span>
                       <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-400">
-                        {item.count.toLocaleString()}
+                        {formatCount(item.count)}
                         {item.capped ? '+' : ''}
                       </span>
                     </>

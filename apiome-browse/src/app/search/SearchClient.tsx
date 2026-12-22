@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { formatLabel, paradigmLabel } from '../../../lib/browseFacets';
 import { severityLabel } from '../../../lib/changelog/group';
+import { formatCount } from '../../../lib/format';
 import {
   isCompareEligible,
   moreVersionsCount,
@@ -409,7 +410,7 @@ export function SearchClient({
                     {SEARCH_SCOPE_LABELS[scope]}
                     {count !== null && (
                       <span className={`rounded-full px-1.5 text-[10.5px] tabular-nums ${active ? 'bg-[var(--brand-soft)] text-[var(--brand-soft-text)]' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'}`}>
-                        {count.toLocaleString()}
+                        {formatCount(count)}
                         {scope === 'all' && response.truncated ? '+' : ''}
                       </span>
                     )}
@@ -484,7 +485,7 @@ export function SearchClient({
                         <>
                           <span className="font-semibold text-zinc-900 dark:text-zinc-50">
                             {response.truncated && request.scope === 'all' ? 'More than ' : ''}
-                            {response.total.toLocaleString()} {response.total === 1 ? 'result' : 'results'}
+                            {formatCount(response.total)} {response.total === 1 ? 'result' : 'results'}
                           </span>
                           {hasText && (
                             <>
@@ -493,7 +494,7 @@ export function SearchClient({
                             </>
                           )}
                           {response.total > 0 && (
-                            <span className="text-zinc-400"> · {pageStart.toLocaleString()}–{pageEnd.toLocaleString()}</span>
+                            <span className="text-zinc-400"> · {formatCount(pageStart)}–{formatCount(pageEnd)}</span>
                           )}
                           {response.tookMs > 0 && <span className="text-zinc-400"> · {response.tookMs} ms</span>}
                           {!request.allVersions && <span className="text-zinc-400"> · latest versions</span>}

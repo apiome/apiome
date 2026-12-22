@@ -8,6 +8,7 @@ import { AppShell } from '../../../../components/AppShell';
 import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { useTheme, specThemes } from '../../../../components/ThemeProvider';
 import type { PublicVersionChangelogRow } from '../../../../../../lib/changelog/types';
+import { formatCount } from '../../../../../../lib/format';
 import { findDiffLineIndexForPointer } from '../../../../../../lib/changelog/focus';
 import {
   severityBadgeClasses,
@@ -726,7 +727,7 @@ function DiffSummaryChip({
           <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
         </svg>
       )}
-      <span className="tabular-nums">{count.toLocaleString()}</span>
+      <span className="tabular-nums">{formatCount(count)}</span>
       <span className="hidden sm:inline">{label}</span>
     </span>
   );

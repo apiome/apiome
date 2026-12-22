@@ -9,6 +9,9 @@ import {
   severityDotClasses,
   severityLabel,
 } from '../../../lib/changelog/group';
+import { formatDate } from '../../../lib/format';
+import { relativeTime } from '../../../lib/relativeTime';
+import { useNow } from './NowProvider';
 
 interface Version {
   id: string;
@@ -30,23 +33,6 @@ interface VersionTimelineProps {
   searchable?: boolean;
 }
 
-function relativeTime(iso?: string): string | undefined {
-  if (!iso) return undefined;
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return undefined;
-  const seconds = Math.round((Date.now() - then) / 1000);
-  if (seconds < 60) return 'just now';
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.round(days / 30);
-  if (months < 12) return `${months}mo ago`;
-  return `${Math.round(months / 12)}y ago`;
-}
-
 export function VersionTimeline({
   versions,
   changelogSeverities,
@@ -55,6 +41,7 @@ export function VersionTimeline({
   latestVersionId,
   searchable = false,
 }: VersionTimelineProps) {
+  const now = useNow();
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -169,10 +156,10 @@ export function VersionTimeline({
                     {v.published_at && (
                       <>
                         <div className="font-medium text-zinc-700 dark:text-zinc-300">
-                          {relativeTime(v.published_at)}
+                          {relativeTime(v.published_at, now)}
                         </div>
                         <div className="mt-0.5 tabular-nums">
-                          {new Date(v.published_at).toLocaleDateString()}
+                          {formatDate(v.published_at)}
                         </div>
                       </>
                     )}

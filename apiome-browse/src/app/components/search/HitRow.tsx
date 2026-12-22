@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { formatLabel, paradigmLabel } from '../../../../lib/browseFacets';
+import { formatDate } from '../../../../lib/format';
 import { pickCardFacts } from '../../../../lib/cardFacts';
 import { severityBadgeClasses, severityDotClasses, severityLabel } from '../../../../lib/changelog/group';
 import type { VersionMenuEntry } from '../../../../lib/search/compare';
@@ -108,11 +109,9 @@ function KindIcon({ kind }: { kind: HitKind }) {
   }
 }
 
+/** The hit's publish date as fixed-locale UTC text (`Dec 5, 2026`), or null when unknown. */
 function formatPublished(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return formatDate(iso) ?? null;
 }
 
 /** The *Compare* tick of a results-page row (BDX-2.6). */

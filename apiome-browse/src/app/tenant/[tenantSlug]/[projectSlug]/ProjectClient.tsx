@@ -6,6 +6,7 @@ import { AppShell } from '../../../components/AppShell';
 import { Breadcrumb } from '../../../components/Breadcrumb';
 import { EntityHeader } from '../../../components/EntityHeader';
 import { VersionTimeline } from '../../../components/VersionTimeline';
+import { useNow } from '../../../components/NowProvider';
 import { PactBadges } from './PactBadges';
 import type { Severity } from '../../../../../lib/changelog/types';
 import { pickCardFacts, type CardFacts } from '../../../../../lib/cardFacts';
@@ -52,6 +53,7 @@ export function ProjectClient({
   tenantSlug,
   projectSlug,
 }: ProjectClientProps) {
+  const now = useNow();
   const latest = versions[0];
   // The list carries the newest versions only; the count is of all of them.
   const total = Math.max(versionCount ?? 0, versions.length);
@@ -102,7 +104,7 @@ export function ProjectClient({
             },
             {
               label: 'Last updated',
-              value: relativeTime(latest?.published_at) ?? '—',
+              value: relativeTime(latest?.published_at, now) ?? '—',
             },
             {
               label: 'Organization',
