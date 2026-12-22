@@ -54,6 +54,7 @@ import { SearchBox } from '../components/search/SearchBox';
 import { OperatorChips, SyntaxHelpCard } from '../components/search/SyntaxHelp';
 import { RECENT_SEARCHES_KEY, clearRecentSearches, pushRecentSearch } from '../components/search/searchPaletteBus';
 import { useStoredPref } from '../components/search/useStoredPref';
+import { apiPath } from '../../../lib/basePath';
 
 const GROUP_KEY = 'apiome-browse:search-grouped';
 const parseGrouped = (raw: string) => raw !== '0';
@@ -127,7 +128,7 @@ function versionMenuMoreFor(
         query.set('path', hit.path ?? '');
       }
       if (hit.hit_type === 'schema') query.set('name', hit.anchor_key ?? '');
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/api/search/hit-versions?${query}`);
+      const res = await fetch(`${apiPath('/api/search/hit-versions')}?${query}`);
       if (!res.ok) throw new Error(`hit-versions answered ${res.status}`);
       const body = (await res.json()) as { versions?: HitVersion[] };
       return versionMenuEntries(hit, body.versions ?? []);

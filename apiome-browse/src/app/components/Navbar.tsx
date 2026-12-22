@@ -7,6 +7,10 @@ import { useState } from 'react';
 import { useTheme, specThemes, SpecTheme, Theme } from './ThemeProvider';
 import { DirectoryStatPills, type DirectoryStats } from './DirectoryStatPills';
 import { openSearchPalette } from './search/searchPaletteBus';
+// Static imports (RCB-13 #7592): Next serves them under `basePath`; a string `src={logoLight}`
+// is not prefixed and 404s when Browse is hosted under a sub-path.
+import logoLight from '../../../public/Apiome-02.png';
+import logoDark from '../../../public/Apiome-05.png';
 
 export function Navbar({ stats }: { stats: DirectoryStats }) {
   const pathname = usePathname();
@@ -28,7 +32,7 @@ export function Navbar({ stats }: { stats: DirectoryStats }) {
           <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="Apiome home">
             <div className="flex h-9 items-center justify-center relative">
               <Image
-                src="/Apiome-02.png"
+                src={logoLight}
                 alt=""
                 width={108}
                 height={36}
@@ -36,7 +40,7 @@ export function Navbar({ stats }: { stats: DirectoryStats }) {
                 priority
               />
               <Image
-                src="/Apiome-05.png"
+                src={logoDark}
                 alt=""
                 width={108}
                 height={36}
