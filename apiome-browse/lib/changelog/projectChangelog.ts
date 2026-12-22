@@ -9,6 +9,7 @@
  * explicit state so a version never renders as an empty section.
  */
 
+import { basePath, withBasePath } from '../basePath';
 import { groupChangelogEntries, type SeveritySection } from './group';
 import type { ChangelogEntry, PublicVersionChangelogRow, Severity } from './types';
 
@@ -143,6 +144,29 @@ export function changelogPageQuery(filters: ChangelogFilters, before?: string | 
   if (before) query.set('before', before);
   const text = query.toString();
   return text ? `?${text}` : '';
+}
+
+/**
+ * The changelog page's `<link rel="alternate">` types (Markdown, RSS, JSON Feed), under the Browse
+ * base path — RCB-13 (#7592). Metadata URLs are not prefixed by Next, so a bare
+ * `/tenant/…/changelog.xml` points outside a Browse hosted under `/browse`.
+ *
+ * @param tenantSlug - The tenant's slug.
+ * @param projectSlug - The project's slug.
+ * @param base - The Browse base path; defaults to the configured one (`''` at the root).
+ * @returns The `alternates.types` map of the page's metadata.
+ */
+export function changelogAlternateTypes(
+  tenantSlug: string,
+  projectSlug: string,
+  base: string = basePath()
+): Record<'text/markdown' | 'application/rss+xml' | 'application/feed+json', string> {
+  const root = withBasePath(`/tenant/${tenantSlug}/${projectSlug}`, base);
+  return {
+    'text/markdown': `${root}/changelog.md`,
+    'application/rss+xml': `${root}/changelog.xml`,
+    'application/feed+json': `${root}/changelog.json`,
+  };
 }
 
 /**

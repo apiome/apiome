@@ -26,6 +26,7 @@ import {
   type FeedbackThreadList,
 } from '../../../../../../lib/portal/feedback';
 import { portalPath } from '../../../../../../lib/portal/session';
+import { basePath } from '../../../../../../lib/basePath';
 
 interface FeedbackPanelProps {
   /** The portal. */
@@ -43,7 +44,7 @@ interface FeedbackPanelProps {
 }
 
 /** The base path Next does not add to a `fetch`. */
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+const BASE_PATH = basePath();
 
 /**
  * Read `detail.code` from an error response.
