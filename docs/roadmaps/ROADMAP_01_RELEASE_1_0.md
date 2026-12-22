@@ -33,6 +33,7 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 16 | CLI correctness |  the CLI's tenant, export, operations, backup and import commands do what they say, or fail loudly. | Y |
 | 17 | Errors, performance and availability |  no single request can freeze a service, hang a tab or take a mock offline. | Y |
 | 19 | Tested, patched and closed |  every change is tested before it merges, no shipped dependency has a known critical or high vulnerability, and the worst open security, data and upgrade findings are fixed. | Y |
+| 20 | Browse, ready for the public | an anonymous visitor cannot see what is private, reach what is internal or stall the site, and Browse can be deployed from the runbook. | Y |
 | 18 | The release gate |  the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
 
 Codes in the OOE are `R<epic>.<issue>`; each ticket keeps its own key (RCH-12, SCP-6, …) in its title. Sizes are estimates made on 2026-12-16 from each issue; an L is split before it is built.
@@ -210,6 +211,46 @@ Done when every change is tested before it merges, no shipped dependency has a k
 
 ---
 
+## Epic 20: Browse, ready for the public
+
+Done when an anonymous visitor cannot see what is private, reach what is internal or stall the site, and Browse can be deployed from the runbook.
+
+Browse is released with Apiome 1.0 in January. On 2026-12-21 its 45 open findings outside the order, and its code, were reviewed: 16 findings and three new tickets are here. #7621 was closed as a duplicate of #8085. The rest go to the gate's triage.
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20.1 | [#8096](https://github.com/apiome/apiome/issues/8096) | REL-8 | Browse connects to the database as its owner: give it a read-only role | M | N | db · browse |
+| 20.2 | [#7785](https://github.com/apiome/apiome/issues/7785) | RDB-16 | "Public" has three definitions: disabled projects, versions and workspaces must be hidden on Browse and MCP | M | N | db · mcp · browse |
+| 20.3 | [#7587](https://github.com/apiome/apiome/issues/7587) | RCB-8 | Search trusts the summary table, so it can show a version that was made private | S | Y | browse |
+| 20.4 | [#7585](https://github.com/apiome/apiome/issues/7585) | RCB-6 | Try It relay: a redirect can reach any path of the mock origin, which defaults to loopback | S | Y | browse · ui |
+| 20.5 | [#7586](https://github.com/apiome/apiome/issues/7586) | RCB-7 | Try It relay: deadline, body caps, credential headers across redirects, IPv6 ranges, error text | M | N | browse · ui |
+| 20.6 | [#7588](https://github.com/apiome/apiome/issues/7588) | RCB-9 | No canonical public address: feeds, manifests and the sign-in check trust the request's `Host` | M | Y | browse |
+| 20.7 | [#7590](https://github.com/apiome/apiome/issues/7590) | RCB-11 | Copyable snippets carry unescaped publisher data into a shell or a page | S | Y | browse |
+| 20.8 | [#7591](https://github.com/apiome/apiome/issues/7591) | RCB-12 | `'use server'` on query modules would make them callable from the browser | S | Y | browse |
+| 20.9 | [#7603](https://github.com/apiome/apiome/issues/7603) | RCB-24 | Calls to apiome-rest have no timeout: a stalled REST hangs pages and sign-in | S | Y | browse |
+| 20.10 | [#7601](https://github.com/apiome/apiome/issues/7601) | RCB-22 | A search failure or a database outage reads as "no results" | S | Y | browse |
+| 20.11 | [#7615](https://github.com/apiome/apiome/issues/7615) | RCB-36 | Search can hold every database connection for 30 s | M | N | browse |
+| 20.12 | [#8097](https://github.com/apiome/apiome/issues/8097) | REL-9 | Search and "Generate sample" have no per-visitor limit, and the Try It limit can be side-stepped | M | Y | browse |
+| 20.13 | [#7608](https://github.com/apiome/apiome/issues/7608) | RCB-29 | `localhost` fallbacks reach visitors; production must refuse to start without its addresses | S | Y | browse |
+| 20.14 | [#7623](https://github.com/apiome/apiome/issues/7623) | RCB-44 | No health check, and a full development install in the image | S | Y | browse |
+| 20.15 | [#8098](https://github.com/apiome/apiome/issues/8098) | REL-10 | Nothing says how Browse runs in production | S | N | browse · docs |
+| 20.16 | [#7602](https://github.com/apiome/apiome/issues/7602) | RCB-23 | "Generate sample" fails for any spec over 256 KB | S | Y | browse |
+| 20.17 | [#7596](https://github.com/apiome/apiome/issues/7596) | RCB-17 | Landing on the feedback or changes tab never loads the spec | S | Y | browse |
+| 20.18 | [#7598](https://github.com/apiome/apiome/issues/7598) | RCB-19 | A slow earlier response can show the wrong document | S | Y | browse |
+| 20.19 | [#7599](https://github.com/apiome/apiome/issues/7599) | RCB-20 | Feedback buttons hang after a network error | S | Y | browse |
+
+- **20.1 (#8096):** After #8088. The first slice of #7788. **Needs you:** the role's password in production.
+- **20.2 (#7785):** Decided 2026-12-05: `enabled` hides content. After #8088.
+- **20.5 (#7586):** After #7585, in the same file.
+- **20.11 (#7615):** After #7601, in the same file.
+- **20.14 (#7623):** The start command was fixed by #7620; the rest remains.
+- **20.15 (#8098):** After #7588, #7608, #7623 and #8096. **Needs you:** how Browse is hosted today, and its public address.
+- **20.16 (#7602):** With #8097: the size cap and the limit are set together.
+
+**Checkpoint:** Browse reads the database with a role that cannot write; nothing disabled or private is shown; one visitor cannot use up the site; the runbook's check passes on a clean deploy.
+
+---
+
 ## Epic 18: The release gate
 
 Done when the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
@@ -224,7 +265,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 20 (Browse) follows it, except its first three tickets, which come right after the dependencies. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -237,5 +278,6 @@ flowchart LR
   T[19.1, 19.25, 19.24, 19.2 tests] --> P[17 performance]
   T --> H[19 dependencies, security, data]
   P --> G
-  H --> G
+  H --> B2[20 Browse]
+  B2 --> G
 ```
