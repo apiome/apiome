@@ -35,7 +35,9 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 19 | Tested, patched and closed |  every change is tested before it merges, no shipped dependency has a known critical or high vulnerability, and the worst open security, data and upgrade findings are fixed. | Y |
 | 21 | Security and network | an anonymous caller cannot exhaust, script or see into what belongs to someone else, and a break-in at one service does not open the others. | Y |
 | 20 | Browse, ready for the public | an anonymous visitor cannot see what is private, reach what is internal or stall the site, and Browse can be deployed from the runbook. | Y |
-| 18 | The release gate |  the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
+| 23 | Findings that can't wait | no open finding leaks a secret, crosses workspaces, loses data or breaks a documented flow. | Y |
+| 22 | Proven and operable | tests prove every night that Apiome works as a whole, and the people who run it know when it doesn't. | Y |
+| 18 | The release gate |  the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
 
 Codes in the OOE are `R<epic>.<issue>`; each ticket keeps its own key (RCH-12, SCP-6, …) in its title. Sizes are estimates made on 2026-12-16 from each issue; an L is split before it is built.
 
@@ -281,6 +283,81 @@ Browse is released with Apiome 1.0 in January. On 2026-12-21 its 45 open finding
 
 ---
 
+## Epic 23: Findings that can't wait
+
+Done when no open finding leaks a secret, crosses workspaces, loses data or breaks a documented flow.
+
+On 2026-12-22 every open finding outside the order was sorted, instead of waiting for the gate. These are the ones for 1.0; [TRIAGE_1_0.md](../TRIAGE_1_0.md) has the rest.
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 23.1 | [#7642](https://github.com/apiome/apiome/issues/7642) | RCM-11 | Agents can reach the internal mock server, and other workspaces' mocks, by naming its address in a spec | S | Y | mcp |
+| 23.2 | [#7640](https://github.com/apiome/apiome/issues/7640) | RCM-9 | Database and provider error text reaches the caller, on `tools/call` even before sign-in | S | Y | mcp |
+| 23.3 | [#7669](https://github.com/apiome/apiome/issues/7669) | RCC-4 | A server-supplied file name can write outside the chosen folder on export | S | Y | cli |
+| 23.4 | [#7670](https://github.com/apiome/apiome/issues/7670) | RCC-5 | `pact migrate` sends the source broker's password to Apiome, and into a file and a report | S | Y | cli |
+| 23.5 | [#7671](https://github.com/apiome/apiome/issues/7671) | RCC-6 | `pact setup --write-secrets` copies the caller's own key into every linked repository without asking | S | Y | cli |
+| 23.6 | [#7673](https://github.com/apiome/apiome/issues/7673) | RCC-8 | URLs that carry secrets are printed and sent to Apiome | S | Y | cli |
+| 23.7 | [#7675](https://github.com/apiome/apiome/issues/7675) | RCC-10 | `install.sh` installs whatever is on `main`, not the latest release | S | Y | cli |
+| 23.8 | [#7732](https://github.com/apiome/apiome/issues/7732) | RMK-8 | Outbound calls: DNS can change after the check, and a slow DNS server stalls the mock | M | Y | mock |
+| 23.9 | [#7734](https://github.com/apiome/apiome/issues/7734) | RMK-10 | Anyone can trigger callbacks with their own payload, and `..` escapes the allowed paths | M | N | mock |
+| 23.10 | [#7730](https://github.com/apiome/apiome/issues/7730) | RMK-6 | Consumer capture needs an API key; without one, only from an allow-list that starts empty | M | Y | mock |
+| 23.11 | [#7531](https://github.com/apiome/apiome/issues/7531) | RCH-8 | A cache purge accepts another workspace's release | S | Y | rest |
+| 23.12 | [#7552](https://github.com/apiome/apiome/issues/7552) | RCH-29 | Deleting an MCP endpoint during a discovery brings back purged data, a credential row included | S | Y | rest |
+| 23.13 | [#7560](https://github.com/apiome/apiome/issues/7560) | RCH-37 | The size limit on fetched documents is checked only after the whole answer is in memory | S | Y | rest |
+| 23.14 | [#7828](https://github.com/apiome/apiome/issues/7828) | RCU-24 | Anyone can sign up with someone else's address and block their Google or GitHub sign-in | M | Y | ui |
+| 23.15 | [#7808](https://github.com/apiome/apiome/issues/7808) | RCU-4 | Deleting a user can leave a workspace with no administrator | M | Y | ui |
+| 23.16 | [#7811](https://github.com/apiome/apiome/issues/7811) | RCU-7 | Deleting a workspace leaves its keys, versions and memberships in place, against what the dialog says | S | Y | ui |
+| 23.17 | [#7809](https://github.com/apiome/apiome/issues/7809) | RCU-5 | Removing a licence keeps its paid limits, and users with no plan row have none | M | Y | ui |
+| 23.18 | [#7542](https://github.com/apiome/apiome/issues/7542) | RCH-19 | Merge and rollback drop paths, operations and shared parts from the new revision | M | Y | rest |
+| 23.19 | [#7549](https://github.com/apiome/apiome/issues/7549) | RCH-26 | The OpenAPI import worker has no time limit and can hang for good | S | Y | rest |
+| 23.20 | [#7687](https://github.com/apiome/apiome/issues/7687) | RCC-22 | Import: query strings in path keys are dropped, and distinct operations collapse into one | M | Y | cli |
+| 23.21 | [#7686](https://github.com/apiome/apiome/issues/7686) | RCC-21 | Import: valid `required`, `pattern` and `enum` content is removed or changed | M | Y | cli |
+| 23.22 | [#7688](https://github.com/apiome/apiome/issues/7688) | RCC-23 | Import: text and tabs inside YAML strings are changed, and JSON with a byte-order mark is refused | S | Y | cli |
+| 23.23 | [#7645](https://github.com/apiome/apiome/issues/7645) | RCM-14 | Audit rows are lost in a database outage, and shutdown hangs | M | Y | mcp |
+| 23.24 | [#7646](https://github.com/apiome/apiome/issues/7646) | RCM-15 | One failed read gives a paying workspace the Free limits, for up to a day | S | Y | mcp |
+| 23.25 | [#7820](https://github.com/apiome/apiome/issues/7820) | RCU-16 | No error, loading or not-found page: one failing screen takes down the whole application | M | Y | ui |
+| 23.26 | [#7866](https://github.com/apiome/apiome/issues/7866) | RCU-62 | Unsaved edits are thrown away without asking | M | Y | ui |
+| 23.27 | [#7609](https://github.com/apiome/apiome/issues/7609) | RCB-30 | Browse pages are never cached, and have no not-found page, so a traffic spike goes straight to the database | M | Y | browse |
+| 23.28 | [#7797](https://github.com/apiome/apiome/issues/7797) | RDB-28 | The database README's instructions would destroy the database | S | Y | db · docs |
+
+- **23.7 (#7675):** Before the gate: 1.0 is installed with it.
+- **23.9 (#7734):** After #7732, in the same code.
+- **23.10 (#7730):** Decided 2026-12-05.
+- **23.15 (#7808):** With the owner decisions on #7782 and #7776: accounts are disabled, not deleted.
+- **23.16 (#7811):** After #7785, which decides what a disabled workspace hides.
+- **23.18 (#7542):** Decided 2026-12-05: they must carry everything. After #7541, in the same code.
+
+**Checkpoint:** Every finding of this epic is closed, with a test that failed before the fix.
+
+---
+
+## Epic 22: Proven and operable
+
+Done when tests prove every night that Apiome works as a whole, and the people who run it know when it doesn't.
+
+From a review on 2026-12-22 of what the order did not cover: the end-to-end tests had not passed since July, four nightly or on-demand checks were red with no ticket, and the runbooks said nothing about monitoring, the encryption keys or how to report a problem.
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 22.1 | [#8103](https://github.com/apiome/apiome/issues/8103) | REL-13 | The end-to-end tests have not passed since July 31: the golden path fails at MCP | M | Y | scripts · ci |
+| 22.2 | [#8104](https://github.com/apiome/apiome/issues/8104) | REL-14 | The MCP checks fail on some runners: the converter sandbox cannot start there | S | Y | ci · mcp |
+| 22.3 | [#8105](https://github.com/apiome/apiome/issues/8105) | REL-15 | The nightly speed checks are always red, so nobody would see Apiome get slower | M | Y | rest · db · ci |
+| 22.4 | [#8106](https://github.com/apiome/apiome/issues/8106) | REL-16 | The contract action's test import never starts: its stack has no worker | S | Y | ci |
+| 22.5 | [#8107](https://github.com/apiome/apiome/issues/8107) | REL-17 | MCP and the mock connect to the database as the superuser: give each its own role | M | N | db · mcp · mock |
+| 22.6 | [#8108](https://github.com/apiome/apiome/issues/8108) | REL-18 | Nothing tells you when production is down | S | Y | deploy · docs |
+| 22.7 | [#8109](https://github.com/apiome/apiome/issues/8109) | REL-19 | The backup guide never mentions the encryption keys, without which stored credentials are lost | S | Y | docs · db |
+| 22.8 | [#8110](https://github.com/apiome/apiome/issues/8110) | REL-20 | No way to report a security problem or a bad public API | S | Y | docs · browse · ui |
+
+- **22.1 (#8103):** After #8094 (the UI checks and the runner without Chromium).
+- **22.3 (#8105):** After #8082.
+- **22.5 (#8107):** After #8096, in the same files.
+- **22.6 (#8108):** After #8100.
+- **22.7 (#8109):** Beside #7780 (tenant backup).
+
+**Checkpoint:** The golden path, the sign-in journey and the speed checks pass every night; stopping a service raises an alert; a restore on a new host can read its stored credentials.
+
+---
+
 ## Epic 18: The release gate
 
 Done when the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
@@ -295,7 +372,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -309,6 +386,7 @@ flowchart LR
   T --> H[19 dependencies, security, data]
   P --> G
   H --> S2[21 security and network]
-  S2 --> B2[20 Browse]
-  B2 --> G
+  S2 --> F3[23 findings] --> B2[20 Browse]
+  B2 --> O2[22 operable] --> G
+  E2[22.1, 22.2, 22.4 end-to-end tests] --> P
 ```
