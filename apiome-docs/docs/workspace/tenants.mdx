@@ -103,9 +103,12 @@ What members see:
 - **After it**, the app opens on **Set up two-factor to continue** instead of any page. **Set up
   two-factor** runs the usual enrolment (Authy, Google Authenticator or any TOTP app); **Sign out**
   is the only other way out. Once enrolled they carry on where they were.
+  Until then the server refuses their session too: every tenant API call answers `403` with the
+  code `two-factor-required`, and every server action answers as if they were signed out. If the
+  requirement cannot be checked, the page does not open — it is never let through by accident.
 
 Two-factor protects the whole account, so a person in several workspaces enrols once, by the
-earliest deadline. Members who sign in with GitHub, GitLab, Microsoft or Google can comply too. API
+earliest deadline. Tenant administrators are held to it like every other member. Members who sign in with GitHub, GitLab, Microsoft or Google can comply too. API
 keys are not affected. Turning the requirement off and on again restarts every grace period; changing
 only the grace period does not. Every change is recorded in the
 [Access audit](../govern/access-audit.mdx) as `two_factor_policy.update`. Only tenant administrators can change it.

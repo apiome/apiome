@@ -2,7 +2,7 @@
  * Enforcing a workspace's two-factor requirement — TFA-1.3 (#5657).
  *
  * - `TwoFactorRequirementGuard` swaps every `/ade` route for the blocking screen once the earliest
- *   deadline has passed, and fails open on a lookup error;
+ *   deadline has passed, and fails closed (throws) on a lookup error (RCU-21, #7825);
  * - `TwoFactorRequiredScreen` names the workspaces, runs the shared enrolment, and refreshes the
  *   route once enrolled — its only other way out is signing out;
  * - `TwoFactorGraceNotice` reminds a member inside their grace period, until dismissed for the
@@ -122,12 +122,13 @@ describe('TwoFactorRequirementGuard', () => {
     expect(screen.getByTestId('two-factor-required-screen')).toBeInTheDocument();
   });
 
-  it('fails open when the lookup fails', async () => {
+  // RCU-21 (#7825): a database error must not show an overdue member the route.
+  it('fails closed when the lookup fails: it throws instead of rendering the route', async () => {
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     mockGetAuthSession.mockResolvedValue({ user: { user_id: 'u-1' } });
     mockReadRequirement.mockRejectedValue(new Error('db down'));
-    await renderGuard();
-    expect(screen.getByText('The route')).toBeInTheDocument();
+    await expect(TwoFactorRequirementGuard({ children: <p>The route</p> })).rejects.toThrow('db down');
+    expect(screen.queryByText('The route')).not.toBeInTheDocument();
     consoleError.mockRestore();
   });
 });

@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.983.1] - 2026-12-23
+## [1.983.3] - 2026-12-23
 
 ### Fixed
-- **Class-property ids stay in your tenant (RCH-2, #7525).** OpenAPI 1.795.1.
+- **Class-property ids stay in your tenant (RCH-2, #7525).** OpenAPI 1.795.3.
   `POST /v1/classes/{tenant_slug}/{class_id}/properties` and
   `PUT /v1/classes/{tenant_slug}/{class_id}/properties/{class_property_id}` checked only the class:
   - `property_id` must be a library property of the class's project, `parent_id` a property of the same
@@ -21,6 +21,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Copying a revision's classes (fork, branch, merge) copies a nested property only from its parent's
     own class, and class-property reads show a library property only from the class's project, so rows
     stored before this fix no longer leak.
+
+## [1.983.2] - 2026-12-23
+
+### Security
+- **MCP export applies the key's role and exports published revisions only (RCM-8, #7639).** OpenAPI 1.795.2.
+  `POST /v1/internal/mcp/export/targets` and `…/run` now require `keyId`: the key is re-read and its
+  owner needs `versions:view`. Only published, enabled revisions resolve (`version` omitted: the latest
+  published); a draft answers `404 mcp-export-unknown-spec`. A private revision's export writes an
+  `mcp_access_audit` row; a `jobId` not tied to one published revision answers `404 mcp-export-job-unknown`,
+  and every answer names the job's `artifact` (`app.mcp_export_access`).
+
+## [1.983.1] - 2026-12-23
+
+### Fixed
+- **A workspace's two-factor requirement is enforced in tenant authorization (RCU-21, #7825).**
+  OpenAPI 1.795.1 (no schema change). A signed-in user past their two-factor deadline in any
+  workspace they belong to — as an active member or as an administrator without a member row — is
+  refused on every tenant route with `403` and `detail.code` `two-factor-required` until they turn
+  two-factor on (`app.auth.resolve_jwt_tenant_access`). The deadline comes from the same
+  authorization statement as membership (`AuthorizationContext.two_factor_due_at`), so it costs no
+  extra read. API keys are unaffected, as the policy has always said.
 
 ## [1.983.0] - 2026-12-21
 

@@ -22,15 +22,23 @@ the advisory and emits **nothing** (no job, no files). Every answer that carries
 carries ``advisory`` — the canonical MFX-2.4 ``ExportAdvisory.message``, the very string the UI, the browse
 page and the CLI render, so an agent reads the same words a person does.
 
-Both routes are **internal**: they trust the ``tenantId`` the MCP server sends, so they require the
-shared ``X-Internal-Service-Token`` (``INTERNAL_SERVICE_TOKEN``) and are fail-closed without it.
+**Who may export, and which revisions** (RCM-8, #7639; :mod:`app.mcp_export_access`). The MCP server sends
+the key's ``keyId``: the key is re-read and its owner must hold ``versions:view``. Only published, enabled,
+non-deleted revisions are exported — ``version`` omitted means the latest *published* revision — and a draft,
+unpublished or disabled revision answers ``404`` "Unknown or non-public spec.", as the ``spec.*`` tools do. An
+export of a private revision writes one ``mcp_access_audit`` row. A ``jobId`` is collected only when the job is
+tied to one published revision of the tenant, and every answer names the job's ``artifact`` so the MCP server
+can check the key's project scope whatever the job's state.
+
+Both routes are **internal**: they trust the ``tenantId`` and ``keyId`` the MCP server sends, so they require
+the shared ``X-Internal-Service-Token`` (``INTERNAL_SERVICE_TOKEN``) and are fail-closed without it.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -51,6 +59,13 @@ from .export_routes import ExportTargetsResponse, build_target_fidelity_entries
 from .export_service import ExportError
 from .export_source import ExportSourceError, load_export_source
 from .format_maturity_result import maturity_and_warnings
+from .mcp_export_access import (
+    PublishedRevision,
+    job_revision,
+    record_private_read,
+    require_export_access,
+    resolve_published_revision,
+)
 
 router = APIRouter(prefix="/v1/internal/mcp/export", tags=["internal-mcp-export"],
                    dependencies=[Depends(require_internal_service)])
@@ -68,8 +83,10 @@ class McpExportTargetsRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     tenant_id: str = Field(alias="tenantId", description="The MCP key's tenant (trusted: internal route).")
+    key_id: str = Field(alias="keyId", description="The MCP key; its owner needs `versions:view` (RCM-8).")
     artifact: str = Field(description="The artifact (project or library item) id.")
-    version: Optional[str] = Field(default=None, description="Revision id or label; the latest when omitted.")
+    version: Optional[str] = Field(default=None,
+                                   description="Published revision id or label; the latest published when omitted.")
 
 
 class McpExportRunRequest(BaseModel):
@@ -78,8 +95,10 @@ class McpExportRunRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     tenant_id: str = Field(alias="tenantId", description="The MCP key's tenant (trusted: internal route).")
+    key_id: str = Field(alias="keyId", description="The MCP key; its owner needs `versions:view` (RCM-8).")
     artifact: Optional[str] = Field(default=None, description="The artifact id (required to start a job).")
-    version: Optional[str] = Field(default=None, description="Revision id or label; the latest when omitted.")
+    version: Optional[str] = Field(default=None,
+                                   description="Published revision id or label; the latest published when omitted.")
     target: Optional[str] = Field(default=None, description="Any registered target key (`export.targets`).")
     options: Optional[Dict[str, Any]] = Field(default=None, description="The target's emit options (MFX-1.4).")
     confirm: bool = Field(default=False, description="Proceed with a severe conversion (MFX-3.3).")
@@ -270,12 +289,58 @@ def run_response(tenant_slug: str, job_id: str, status: Any) -> McpExportRunResp
     })
 
 
+def _authorize(tenant_id: str, key_id: str, artifact: Optional[str], version: Optional[str],
+               tool: str) -> Tuple[Dict[str, Any], PublishedRevision]:
+    """Apply the key's role, resolve a published revision and audit a private read (blocking; RCM-8).
+
+    Args:
+        tenant_id: The key's tenant.
+        key_id: The MCP key.
+        artifact: The artifact asked for.
+        version: The revision id or label asked for; ``None`` for the latest published.
+        tool: The MCP tool, recorded on a private read's audit row.
+
+    Returns:
+        ``(auth_data, revision)``: the key's auth context and the published revision to export.
+
+    Raises:
+        HTTPException: 403 for the key or without ``versions:view``; 404 ``mcp-export-unknown-spec``.
+    """
+    auth_data = require_export_access(tenant_id, key_id, artifact)
+    revision = resolve_published_revision(tenant_id, artifact, version)
+    record_private_read(key_id, tool, revision)
+    return auth_data, revision
+
+
+def _authorize_job(tenant_id: str, key_id: str, job_id: str, status: Any) -> PublishedRevision:
+    """Apply the key's role to a job and require it to export one published revision (blocking; RCM-8).
+
+    Args:
+        tenant_id: The key's tenant.
+        key_id: The MCP key.
+        job_id: The job to collect.
+        status: Its current ``ExportJobStatus``.
+
+    Returns:
+        The published revision the job exports.
+
+    Raises:
+        HTTPException: 403 for the key or without ``versions:view``; 404 ``mcp-export-job-unknown`` for a job
+            not tied to one revision, ``mcp-export-unknown-spec`` for one whose revision is not published.
+    """
+    artifact, revision_id = job_revision(tenant_id, job_id, status)
+    _, revision = _authorize(tenant_id, key_id, artifact, revision_id, "version.export")
+    return revision
+
+
 @router.post(
     "/targets",
     response_model=ExportTargetsResponse,
     summary="Export targets for the MCP `export.targets` tool",
     description="Internal (`X-Internal-Service-Token`). The same answer as `GET /v1/export/{tenant}/targets` for "
-    "the given tenant: every registered target with its per-source fidelity tier.",
+    "the given tenant: every registered target with its per-source fidelity tier. The key's owner (`keyId`) needs "
+    "`versions:view`; only a published, enabled revision is read (the latest published when `version` is omitted) "
+    "— anything else answers `404 mcp-export-unknown-spec`. A private revision's read is audited.",
 )
 async def mcp_export_targets(body: McpExportTargetsRequest) -> ExportTargetsResponse:
     """List every registered export target with its fidelity for one source.
@@ -287,11 +352,15 @@ async def mcp_export_targets(body: McpExportTargetsRequest) -> ExportTargetsResp
         The per-target fidelity list.
 
     Raises:
-        HTTPException: 404 for an unknown tenant or artifact/version; 422 / 400 as the targets route.
+        HTTPException: 403 for the key or without ``versions:view``; 404 for an unknown tenant, or an
+            artifact/version that is not published (``mcp-export-unknown-spec``); 422 / 400 as the targets route.
     """
     await asyncio.to_thread(_tenant_slug, body.tenant_id)
+    _, revision = await asyncio.to_thread(_authorize, body.tenant_id, body.key_id, body.artifact, body.version,
+                                          "export.targets")
     try:
-        source = await asyncio.to_thread(load_export_source, body.tenant_id, body.artifact, body.version)
+        source = await asyncio.to_thread(load_export_source, body.tenant_id, revision.artifact_id,
+                                         revision.revision_id)
     except ExportSourceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.http_detail()) from exc
     return ExportTargetsResponse(
@@ -313,7 +382,11 @@ async def mcp_export_targets(body: McpExportTargetsRequest) -> ExportTargetsResp
         "nothing. A completed job answers with the fidelity envelope (including the structured "
         "`LossinessReport`), the guard and the files — inline up to `APIOME_MCP_EXPORT_INLINE_MAX_BYTES`, otherwise "
         "with `downloadPath`. `400` / `422` for an unknown target or invalid options; `429` when the tenant's export "
-        "slots are full; `404` for an unknown job."
+        "slots are full; `404` for an unknown job. The key's owner (`keyId`) needs `versions:view` (`403`); only a "
+        "published, enabled revision is exported (the latest published when `version` is omitted) — a draft, "
+        "unpublished or disabled revision answers `404 mcp-export-unknown-spec`, and a `jobId` not tied to one "
+        "published revision `404 mcp-export-job-unknown`. Every answer names the job's `artifact`. An export of a "
+        "private revision is audited."
     ),
 )
 async def mcp_export_run(body: McpExportRunRequest) -> McpExportRunResponse:
@@ -326,23 +399,30 @@ async def mcp_export_run(body: McpExportRunRequest) -> McpExportRunResponse:
         The job's state and, when completed, its fidelity report and files.
 
     Raises:
-        HTTPException: 400 / 422 for an invalid request, unknown target or options; 404 for an unknown
-            tenant or job; 429 when the tenant already runs its maximum of export jobs.
+        HTTPException: 400 / 422 for an invalid request, unknown target or options; 403 for the key or without
+            ``versions:view``; 404 for an unknown tenant or job, or a revision that is not published; 429 when
+            the tenant already runs its maximum of export jobs.
     """
     tenant_slug = await asyncio.to_thread(_tenant_slug, body.tenant_id)
     if body.job_id:
         job_id = body.job_id
+        status = await get_export_job_status(tenant_slug, job_id)  # 404 for an unknown job
+        revision = await asyncio.to_thread(_authorize_job, body.tenant_id, body.key_id, job_id, status)
     else:
         if not body.artifact or not body.target:
             raise HTTPException(status_code=400, detail={"code": "mcp-export-invalid",
                                                          "message": "Name an `artifact` and a `target`, or a `jobId`."})
+        auth_data, revision = await asyncio.to_thread(_authorize, body.tenant_id, body.key_id, body.artifact,
+                                                      body.version, "version.export")
+        # From here on the export names the resolved published revision, never "latest" or a label.
+        body = body.model_copy(update={"artifact": revision.artifact_id, "version": revision.revision_id})
         try:
             blocked = await asyncio.to_thread(lossy_preflight, body.tenant_id, body)
             if blocked is not None:
                 return blocked
             request = ExportJobStartRequest(artifact=body.artifact, version=body.version, target=body.target,
                                             options=body.options, confirm=body.confirm)
-            accepted = await schedule_export_job(tenant_slug, body.tenant_id, request)
+            accepted = await schedule_export_job(tenant_slug, body.tenant_id, request, auth_data=auth_data)
         except ExportSourceError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.http_detail()) from exc
         except ExportError as exc:
@@ -356,5 +436,10 @@ async def mcp_export_run(body: McpExportRunRequest) -> McpExportRunResponse:
         status = await get_export_job_status(tenant_slug, job_id)  # 404 for an unknown job
         if status.state in ("completed", "failed", "canceled") or time.monotonic() >= deadline:
             # Reads the stored artifact for inline text: off the event loop.
-            return await asyncio.to_thread(run_response, tenant_slug, job_id, status)
+            response = await asyncio.to_thread(run_response, tenant_slug, job_id, status)
+            # Every state names the job's artifact, so the MCP server checks the key's scope (RCM-8).
+            return response.model_copy(update={
+                "artifact": response.artifact or revision.artifact_id,
+                "version_record_id": response.version_record_id or revision.revision_id,
+            })
         await asyncio.sleep(POLL_SECONDS)
