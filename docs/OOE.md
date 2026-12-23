@@ -4,6 +4,8 @@ The tickets of [roadmap 01: Release 1.0](roadmaps/ROADMAP_01_RELEASE_1_0.md), in
 
 **#** is the place in the order, **Ticket** the GitHub issue (⬜ open, ✅ closed), **Size** its estimated size (XS under half a day, S about a day, M two to three days, L about a week: split an L before building it), and **Code · area** the roadmap's item (`R<epic>.<issue>`) and the package it changes. **Parallel** `Y`: it can be built beside the other `Y` tickets of its epic; `N`: it can't. The tickets it comes after are named in *What and why*.
 
+**1.0 is frozen since 2026-12-23.** A ticket joins only when, without it, Apiome loses data, leaks data, or stops someone from importing. Everything else goes to a 1.x release in [NEXT_ROADMAPS.md](NEXT_ROADMAPS.md). The date may move (the target is the middle of January 2027); the list doesn't grow.
+
 ## Epic 11: Contract Agreements off
 
 Done when Contract Agreements are off everywhere, behind one switch, with their code and data kept.
