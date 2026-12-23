@@ -25,9 +25,8 @@ Asking again, or louder, doesn't change the answer. New facts can. An idea or a 
 
 ## Reporting a security problem
 
-**Never describe it in an issue.** If the repository's **Security** tab offers **Report a vulnerability**, use that. If it
-doesn't, open an issue that says only that you have found a security problem, with no details, and you will be given a
-private way to send them.
+**Never describe it in an issue.** Report it privately, as the [security policy](SECURITY.md) says. It goes ahead of everything
+else.
 
 ## Pull requests
 
