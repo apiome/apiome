@@ -1,0 +1,63 @@
+# The rules are in CONTRIBUTING.md, "Reporting a bug". Change both together.
+# The private beta keeps its own form, beta-feedback.yml.
+name: Bug
+description: Something in Apiome doesn't do what its documentation says.
+labels: ["bug", "triage:new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One bug per issue. Search the open issues first. Read [Reporting a bug](https://github.com/apiome/apiome/blob/main/CONTRIBUTING.md#reporting-a-bug): a report that can't be acted on is closed.
+
+        **This page is public.** Don't paste secrets, API keys or private specs. **A security problem doesn't go here:** the same page says what to do.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the app, it is on the Help page. For the CLI, use `apiome --version`. Say if you host Apiome yourself.
+      placeholder: apiome-ui 0.351.0, on apiome.app
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Browser or system
+      placeholder: Firefox 131 on macOS
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Everything somebody else needs to see it happen. For an import or a lint problem, include the smallest spec that shows it.
+      placeholder: |
+        1. Import the spec below as a new project
+        2. Open the version and choose Lint
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Error messages word for word, as text.
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Always welcome. Needed when words can't show the problem, such as a layout bug. Hide anything private first.
+    validations:
+      required: false

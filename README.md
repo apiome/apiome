@@ -100,8 +100,8 @@ See the .github/skills directory.
 
 ## Contributing
 
-Fork the project, and off you go.  Please feel free to contribute to the project in the form of pull requests,
-bug reports, fixes, and so on.  We encourage users to contribute!
+Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it says what a bug report needs,
+and what to do about a security problem.
 
 Adding an example to the import corpus (`apiome-ui/examples/`)?  Read the
 [corpus contributor guide](docs/CORPUS_CONTRIBUTOR_GUIDE.md) first — it covers the manifest fields,
