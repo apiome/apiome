@@ -28,7 +28,7 @@
  */
 
 import { cardFactsJoinSql } from '../cardFacts';
-import { LIVE_TENANT_GATES, publicChangelogBaselineGate } from '../db/gates';
+import { LIVE_TENANT_GATES, PUBLIC_VERSION_ROW_GATES, publicChangelogBaselineGate } from '../db/gates';
 import { PORTAL_PRODUCT_ROW_GATES } from '../products/sql';
 import { HIT_KIND_WEIGHT, type HitKind } from './kinds';
 import type { SearchRequest } from './params';
@@ -653,7 +653,8 @@ function scopeSql(request: SearchRequest, params: Params): string {
                              AND v.published = true
                              AND v.visibility = 'public'
                              AND v.deleted_at IS NULL`
-    : 'JOIN apiome.versions v ON v.id = b.latest_version_id';
+    : `JOIN apiome.versions v ON v.id = b.latest_version_id
+                             AND ${PUBLIC_VERSION_ROW_GATES}`;
   return `SELECT v.id AS version_pk,
              v.version_id AS version_slug,
              v.published_at,

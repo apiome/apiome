@@ -23,6 +23,7 @@
  *   home rail.
  */
 
+import { publicVersionRowGates } from './db/gates';
 import { formatLabel } from './browseFacets';
 import { formatCount } from './format';
 import { relativeTime } from './relativeTime';
@@ -123,6 +124,7 @@ export function cardFactsJoinSql(versionPkExpr: string, alias = 'cf'): string {
          FROM apiome.versions f_v
          JOIN apiome.projects f_p ON f_p.id = f_v.project_id
          WHERE f_v.id = ${versionPkExpr}
+           AND ${publicVersionRowGates('f_v')}
        ) ${alias} ON TRUE`;
 }
 

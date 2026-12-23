@@ -52,6 +52,11 @@ describe('buildCatalogSearchSql', () => {
     const scope = text.slice(text.indexOf('WITH scope AS'), text.indexOf('sv AS ('));
     expect(scope).toContain('FROM apiome.browse_public_projects b');
     expect(scope).toContain('JOIN apiome.versions v ON v.id = b.latest_version_id');
+    // A stale summary row must not expose a version since made private, unpublished or deleted (#7587).
+    const join = scope.slice(scope.indexOf('JOIN apiome.versions v'), scope.indexOf('WHERE'));
+    expect(join).toContain('v.published = true');
+    expect(join).toContain("v.visibility = 'public'");
+    expect(join).toContain('v.deleted_at IS NULL');
     expect(text).not.toContain('ROW_NUMBER() OVER (PARTITION BY');
     expect(text).not.toContain('version_rank');
   });
