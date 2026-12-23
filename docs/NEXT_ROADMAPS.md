@@ -35,7 +35,7 @@ agents), and last what an enterprise buys as one package (2.0).
 
 | Done | Order | Release | Theme | Built from (open issues) | Why here |
 | --- | --- | --- | --- | --- | --- |
-| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the high-severity findings, tests on every pull request, patched dependencies, security and network, Browse ready for the public, the end-to-end tests and monitoring, one quality history for everyone, the first ten minutes, the release gate (137 tickets) | Nothing new until the code that shipped is trustworthy. |
+| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the high-severity findings, tests on every pull request, patched dependencies, security and network, Browse ready for the public, the end-to-end tests and monitoring, one quality history for everyone, the first ten minutes, the release gate (138 tickets) | Nothing new until the code that shipped is trustworthy. |
 | ⬜ | 02 | **1.1** | Operate it | The 28 findings marked *first after 1.0* in [TRIAGE_1_0.md](TRIAGE_1_0.md); the jobs admin console, JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911) (#7912–#7921) with named operator accounts [#8004](https://github.com/apiome/apiome/issues/8004); one REST client for the BFF [#7845](https://github.com/apiome/apiome/issues/7845); forced refresh on a new UI version [#7876](https://github.com/apiome/apiome/issues/7876) (~14 + triage) | 1.0 moves all background work to a worker and a scheduler; running that in production needs operators who can see, retry and cancel jobs, with a name on every action. The BFF client removes the class of bug the UI review kept finding. |
 | ⬜ | 03 | **1.2** | Quality over time | QOT-EPIC-1 [#7922](https://github.com/apiome/apiome/issues/7922) (#7924–#7931; #7923, the history itself, moved into 1.0); the seven contract-testing demo videos #7163–#7169 (15) | The headline: score an API, see what got worse, gate it in CI, get told. It needs 1.0's import fixes (#7930 is gated on them) and 1.1's job system for scheduled re-checks. The videos are the launch's content. |
 | ⬜ | 04 | **1.3** | How it all connects | Enable Dependency graph [#6902](https://github.com/apiome/apiome/issues/6902), then Schema registry [#6904](https://github.com/apiome/apiome/issues/6904) (2 umbrellas, split into S/M tickets) | Built and held back: the cheapest features to ship. The enablement plan's order puts these two first; each is turned on by itself. |
@@ -82,7 +82,8 @@ than the release named:
 Decide these before 2.0 is planned:
 
 - **What one import of a workflow and its APIs creates.** [Decision 1](decisions/0001-one-spec-is-one-project.md) says a
-  project each; through the CLI and REST it is a library item today. Settle that record's open questions first.
+  project each; through the CLI and REST it is a library item today, and importing the same
+  OpenAPI file twice there makes two projects. Settle that record's open questions first.
 - **A simpler import, in baby steps** (noted 2026-12-22). The import wizard shows a lot in a short
   time. It is good enough for 1.0; after that, simplify it or split it into more logical steps, one
   small change at a time, led by what users say. The same goes for the tabs: first explain how to use

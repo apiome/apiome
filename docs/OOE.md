@@ -262,9 +262,10 @@ Done when someone new, with nobody beside them, goes from importing an API to se
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 134 | ⬜ [#8116](https://github.com/apiome/apiome/issues/8116) | M | R25.3 · ui · rest · db | N | A new person on the Free plan can't import: the sample project uses up their only project. Free holds five, the sample counts for nothing, and versions are counted per project (REL-23). After #7809, in the same file. **Needs you:** how many versions per project Free allows. |
-| 135 | ⬜ [#8113](https://github.com/apiome/apiome/issues/8113) | S | R25.1 · ui · docs | N | Getting started counts the sample project, so a new workspace opens on "You're all set": start from importing an API, seeing its score and fixing the top finding (REL-21). After #7923 and #8116. |
-| 136 | ⬜ [#8114](https://github.com/apiome/apiome/issues/8114) | S | R25.2 · ui · docs | Y | The import's last screen leads away from the findings, and most of its buttons do nothing (REL-22). |
+| 134 | ⬜ [#8116](https://github.com/apiome/apiome/issues/8116) | M | R25.3 · ui · rest · db | N | A new person on the Free plan can't import: the sample project uses up their only project. Free holds five, the sample and library items don't count as projects, and versions are unlimited (REL-23). After #7809, in the same file. |
+| 135 | ⬜ [#8118](https://github.com/apiome/apiome/issues/8118) | M | R25.4 · rest · ui · db | N | The API checks no plan limit, and library items have none: check both on the server, wherever one is created (REL-24). After #8116. |
+| 136 | ⬜ [#8113](https://github.com/apiome/apiome/issues/8113) | S | R25.1 · ui · docs | N | Getting started counts the sample project, so a new workspace opens on "You're all set": start from importing an API, seeing its score and fixing the top finding (REL-21). After #7923 and #8116. |
+| 137 | ⬜ [#8114](https://github.com/apiome/apiome/issues/8114) | S | R25.2 · ui · docs | Y | The import's last screen leads away from the findings, and most of its buttons do nothing (REL-22). |
 
 > **Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
 
@@ -274,6 +275,6 @@ Done when the release passes its end-to-end check on a clean deploy, and 1.0 is 
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 137 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
+| 138 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.
