@@ -1,0 +1,68 @@
+name: Apiome Browse checks
+
+# Lint, type check, vitest and `next build` for apiome-browse (REL-5, #8085, replaces #7621).
+#
+# - On a pull request that touches Browse or a shared module its image bundles, so a broken Browse
+#   shows a failed check before it merges.
+# - Called by apiome-browse.yml on a push to main, where the image job needs it: the image is not
+#   built or pushed when a check fails.
+#
+# It runs on a GitHub-hosted runner (the workflow guard, #7676, refuses pull-request code on a
+# persistent self-hosted one) and has no secrets: the Browse suites need no database (the `.db`
+# suites skip themselves without one) and the build needs no environment.
+
+on:
+  pull_request:
+    paths:
+      - 'apiome-browse/**'
+      # The image bundles the shared modules apiome-browse/lib/tryit and lib/contracts re-export.
+      - 'apiome-ui/lib/tryit/**'
+      - 'apiome-ui/lib/contracts-check-payload.ts'
+      - 'apiome-ui/lib/contracts-check-report.ts'
+      # Browse installs from the root lockfile (RCB-41).
+      - 'package.json'
+      - 'yarn.lock'
+      - '.yarnrc.yml'
+      - '.github/workflows/apiome-browse-checks.yml'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      # Browse is a workspace of the root: one install, from the root lockfile, which must not change.
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Lint
+        run: yarn workspace apiome-browse lint
+
+      - name: Unit tests (vitest)
+        run: yarn workspace apiome-browse test
+
+      # The build writes next-env.d.ts and the typed routes the type check reads, so it runs first.
+      - name: Build (next build)
+        run: yarn workspace apiome-browse build
+
+      - name: Type check
+        run: yarn workspace apiome-browse typecheck
