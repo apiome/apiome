@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applyAuthToRequest,
   authSecretPlaceholders,
@@ -369,7 +369,7 @@ describe('hasFilledCredentials / shouldWarnProxyCredentials', () => {
 
 describe('session storage helpers', () => {
   afterEach(() => {
-    // no shared state
+    vi.unstubAllGlobals();
   });
 
   const SCOPE: AuthStorageScope = { tenantSlug: 'acme', projectSlug: 'pets' };
@@ -405,6 +405,8 @@ describe('session storage helpers', () => {
   });
 
   it('no-ops when storage is null', () => {
+    // Newer Node versions define a global sessionStorage; null must mean "no storage" regardless.
+    vi.stubGlobal('sessionStorage', undefined);
     expect(() => saveAuthCredentials(SCOPE, 'X', { apiKey: 'k' }, null)).not.toThrow();
     expect(loadAuthCredentials(SCOPE, ['X'], null)).toEqual({});
     expect(() => clearAuthCredentials(SCOPE, ['X'], null)).not.toThrow();
