@@ -52,6 +52,27 @@ ALLOWED: Dict[str, Dict[str, str]] = {
         "SELECT *, ({}) AS rank": "matched: the `classified` CTE's columns plus the rank",
         "SELECT *": "the page: every column of the `matched` CTE",
     },
+    # The stars below read a CTE or a derived table that names its own columns, never a table:
+    # a column a migration adds cannot travel through them (REL-2, #8082).
+    "agreement_consent_store.py": {
+        "SELECT d.* FROM claimed c JOIN due d": "the `due` CTE's _NOTICE_COLUMNS, for the notices claimed",
+    },
+    "agreement_lifecycle_store.py": {
+        "SELECT * FROM reached WHERE days_before": "the `reached` CTE's named columns, filtered",
+    },
+    "contract_run_store.py": {
+        "SELECT * FROM (": "the DISTINCT ON subquery's _RUN_COLUMNS, re-ordered and limited",
+    },
+    "job_queue_pg.py": {
+        "SELECT *": "the `known` CTE: the unnest() of four typed arrays, named k(kind, …) beside it",
+        "SELECT c.*,": "the `candidates` CTE's five named columns, plus the per-tenant rank",
+    },
+    "pact_matrix_store.py": {
+        "SELECT recent.* FROM unnest(": "the LATERAL subquery's _PUBLICATION_COLUMNS, per named pacticipant",
+    },
+    "pact_webhook_store.py": {
+        "SELECT * FROM (": "the DISTINCT ON subquery of _TRIGGERED_SELECT's named columns, re-ordered",
+    },
 }
 
 _STAR = re.compile(

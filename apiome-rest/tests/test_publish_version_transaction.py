@@ -88,7 +88,9 @@ def test_a_publish_reads_its_classes_on_its_own_cursor_and_commits_once(monkeypa
     result = database.publish_version(VERSION, TENANT, ALICE, "private", notify=_notifier(seen))
 
     assert result == {"id": VERSION, "published": True}
-    assert len(_statements(conn, "FROM apiome.classes")) == 1
+    # The class-property read names apiome.classes in a subquery (RCH-2, #7525): count the class read only.
+    class_reads = [sql for sql in _statements(conn, "FROM apiome.classes") if "class_properties" not in sql]
+    assert len(class_reads) == 1
     assert len(_statements(conn, "INSERT INTO apiome.class_schema")) == 1
     assert len(_statements(conn, "INSERT INTO apiome.notifications")) == 1
     assert seen == [{"version_id": VERSION}]

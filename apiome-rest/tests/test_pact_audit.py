@@ -261,7 +261,11 @@ def test_recording_a_deployment_over_mcp_writes_its_row(monkeypatch: pytest.Monk
     with (
         patch.object(mcp.routes, "key_auth_data", return_value=dict(mcp._AUTH)),
         patch.object(mcp.routes, "enforce_permission", return_value=mcp.OWNER),
-        patch.object(mcp.routes, "list_environments", return_value=[mcp._PRODUCTION]),
+        # PFX-8.15: the Agents switch for recording is on, and the environment is not production
+        # (agents never record to a production one).
+        patch.object(mcp.routes, "read_settings", return_value=mcp._settings(record=True)),
+        patch.object(mcp.routes, "list_environments", return_value=[mcp._STAGING]),
+        patch.object(mcp.routes, "verdict_when_recorded", return_value=None),
         patch.object(mcp.routes, "record_deployment", return_value=(deployed, True)),
         patch.object(mcp.routes, "deployment_document", return_value={}),
         patch.object(mcp.routes.db, "write_access_audit", audit),
@@ -271,7 +275,7 @@ def test_recording_a_deployment_over_mcp_writes_its_row(monkeypatch: pytest.Monk
             "keyId": mcp.KEY,
             "pacticipant": "billing-service",
             "version": "2.0.0",
-            "environment": "production",
+            "environment": "staging",
         }
         response = mcp.client.post(mcp.BASE + "/record-deployment", json=body, headers=mcp.HEADERS)
     assert response.status_code == 200, response.text

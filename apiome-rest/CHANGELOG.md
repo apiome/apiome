@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.983.4] - 2026-12-23
+
+### Fixed
+- **The REST test suite is green and runs on pull requests (REL-2, #8082).** OpenAPI 1.795.4.
+  - Pull requests touching `apiome-rest/**` or what its tests read run the generated-page gates and pytest
+    in 8 shards (`APIOME_TEST_SHARD=i/N`), behind one **REST suite result** check. The nightly run keeps
+    coverage and opens or updates the issue *Nightly REST suite failed* when it goes red.
+  - Timing tests scale their budget by `APIOME_TEST_TIME_SCALE`; PostgreSQL tests skip when no database is
+    reachable.
+  - `check_schema_instance` resolves the instance schema off the event loop; the publish gate reads the
+    version with `get_version_core`; the contract lock selects named columns.
+  - `POST /pact-broker/pacts/generate` accepts a `pact:read` key, as documented; the compatibility table
+    lists `external-verification-results`.
+  - Mock-capture field usage now names a capture session of its own tenant (apiome-db V505).
+  - The recorded export-target cards in apiome-cli and apiome-ui carry `maturity`, as the live registry
+    does since #8019.
+
 ## [1.983.3] - 2026-12-23
 
 ### Fixed

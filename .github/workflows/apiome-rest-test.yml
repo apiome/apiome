@@ -1,35 +1,71 @@
 name: Apiome REST Tests
 
-# Runs the apiome-rest pytest suite with coverage once a night (RC1-3.1, #3616), beside the larger
-# scale benchmarks (apiome-rest-scale.yml), rather than on every push / PR: the full suite takes too
-# long to gate each change. Run it by hand with workflow_dispatch to check a branch before merging.
-# The suite is self-contained (no external database) — the handful of live-DB integration tests skip
-# themselves when DATABASE_URL is unset. Full end-to-end DB coverage is the golden-path workflow's
-# job (postgres -> migrate -> seed -> rest -> mcp).
+# The whole apiome-rest pytest suite (REL-2, #8082; first RC1-3.1, #3616):
 #
-# A nightly run covers everything this suite drift-checks — the generated supported-formats page,
-# the import corpus (apiome-ui/examples), the format-count surfaces and the generated docs pages —
-# so they no longer need path filters here.
+# - on every pull request that touches apiome-rest or a file its tests read, so a change that breaks
+#   a REST test shows a failed check before it merges;
+# - every night on main, with coverage; a failed night opens (or comments on) one issue;
+# - by hand (workflow_dispatch) on any branch.
+#
+# The suite takes over an hour in one process, so it runs as eight shards side by side
+# (APIOME_TEST_SHARD=<i>/8, tests/shards.py: whole modules, balanced by test count). The generated
+# pages and the corpus gates run in their own job, so a stale page fails that job and never stops
+# pytest from running. "REST suite result" is the one check to make required: it fails when either
+# job failed.
+#
+# Every job runs on a GitHub-hosted runner: the workflow guard (#7676) refuses pull-request code on
+# a persistent self-hosted runner, and the nightly run uses the same runner so it tests what a pull
+# request tests. The suite needs no database: DATABASE_URL is empty, and every `requires_db` test
+# skips itself with the reason ("no database reachable"). The migrated-database suites run in
+# apiome-rest-job-handling-db.yml and golden-path.yml.
+#
+# Contributor documentation: apiome-docs/docs/admin/rest-test-suite.mdx
 
 on:
+  pull_request:
+    paths:
+      - 'apiome-rest/**'
+      # What the REST tests read outside apiome-rest: migrations, generated docs pages and the
+      # format corpus, the UI fixtures they record, the permission matrices, CLI / MCP / Browse
+      # sources they compare with, and the repository scripts and workflows they check.
+      - 'apiome-db/scripts/**'
+      - 'apiome-docs/docs/**'
+      - 'apiome-docs/static/**'
+      - 'apiome-ui/examples/**'
+      - 'apiome-ui/tests/fixtures/**'
+      - 'apiome-ui/lib/db/**'
+      - 'apiome-cli/src/**'
+      - 'apiome-cli/tests/**'
+      - 'apiome-mcp/src/**'
+      - 'apiome-browse/lib/**'
+      - 'docs/*.json'
+      - 'docs/CORPUS_CONTRIBUTOR_GUIDE.md'
+      - 'docs/guide/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
   schedule:
-    # 03:00 UTC every night, on main. Finishes before the 04:15 scale benchmarks start, so the
-    # two never share the self-hosted runner and skew the benchmark timings.
     - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces its run; the nightly and manual runs are never cancelled.
+concurrency:
+  group: apiome-rest-test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  # Clear any DATABASE_URL a runner exports: the suite runs without a database (see above).
+  DATABASE_URL: ""
+  # Timing tests scale their budgets on a shared runner (tests/time_budget.py).
+  APIOME_TEST_TIME_SCALE: "3"
+
 jobs:
-  test:
-    name: pytest + coverage
-    runs-on: self-hosted
-    timeout-minutes: 120
-    # Self-hosted runners may export a host DATABASE_URL (e.g. …/objectified) that is not
-    # the apiome CI database. Clear it so live-DB integration tests skip as documented above.
-    env:
-      DATABASE_URL: ""
+  generated:
+    name: Generated pages and corpus gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apiome-rest
@@ -37,122 +73,71 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      # Python comes from uv, not actions/setup-python: the CPython builds setup-python
-      # downloads for Ubuntu 26.04 declare `x86 ISA needed: x86-64-v3`, which the self-hosted
-      # runner's vCPU does not provide, so they abort with "CPU ISA level is lower than
-      # required". uv's python-build-standalone builds are baseline x86-64.
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
 
-      - name: Set up Python
-        run: uv python install
-
       - name: Install dependencies (incl. dev/test group)
         run: uv sync
 
-      # The AsyncAPI parser and the TypeScript-types and Zod extractors are HARD toolchain
-      # dependencies (FMT-1.3, #5414; FMT-8.1, #5462; FMT-8.2, #5463): none of these adapters has
-      # a fallback, so without them every asyncapi / typescript-types / zod corpus, golden and
-      # round-trip row silently skips and a regression in a shipped format never goes red here. Install the exact pin from the
-      # toolchain manifest (the same one the container build uses) into apiome-rest/.tools,
-      # where app.toolchain_runner resolves bundled tools without touching PATH.
-      # npm is what installs the pinned parser; the runtime image uses node for the same wrapper.
+      # npm installs the pinned Node parsers; the runtime image uses node for the same wrappers.
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
-      - name: Install the required Node toolchain (AsyncAPI, TypeScript types, Zod)
-        run: ./scripts/install_dev_toolchain.sh asyncapi-parser typescript-types-extractor zod-schema-extractor
+      # The generated supported-formats page describes the production image, which bundles every
+      # one of these tools: without them its Runtime column reads "Needs toolchain" and the page
+      # check fails. AsyncAPI, TypeScript types, Zod, CUE, Pkl and Dhall are hard requirements
+      # (FMT-1.3, FMT-8.1, FMT-8.2, FMT-8.5); buf is bundled in the image.
+      - name: Install the bundled toolchain
+        run: ./scripts/install_dev_toolchain.sh
 
-      - name: Install the required typed-configuration evaluators (CUE, Pkl, Dhall)
-        run: ./scripts/install_dev_toolchain.sh cue pkl dhall
-
-      # buf is optional at runtime, but the production image bundles it, and the generated
-      # supported-formats page describes that image: without buf the gRPC and Connect-RPC rows
-      # render as "Needs toolchain" and the page check below fails.
-      - name: Install buf (bundled in the production image)
-        run: ./scripts/install_dev_toolchain.sh buf
-
-      # Loud, named gate: prove the required toolchain is actually usable before spending the
-      # suite on it. A failure here says "the parser did not install", not "1,000 asyncapi
+      # Loud, named gate: a failure here says "the parser did not install", not "1,000 asyncapi
       # tests skipped".
       - name: Verify the required toolchain self-check passes
         env:
           APIOME_REQUIRE_TOOLCHAIN: "1"
         run: uv run python -m app.toolchain_selfcheck
 
-      # An explicit, readable gate for the generated docs (FMT-1.2, #5413). The pytest suite
-      # below asserts the same thing, but a dedicated step names the failure and the one-line
-      # fix instead of burying it among thousands of test results.
+      # Each gate below names its stale page and the one-line fix. `!cancelled()`: every gate runs
+      # and reports, whichever failed first. The pytest suite asserts the same things.
       - name: Check generated supported-formats page is current
+        if: ${{ !cancelled() }}
         run: uv run python scripts/generate_supported_formats_doc.py --check
 
-      # The FMT-1.6 format-count truth pass (#5417). Every human-facing count — README, the
-      # guide pages, the portal and the app — is written from the registries by this script.
-      # The pytest suite asserts the same thing; this step names the stale surface, and rejects
-      # a count that has been typed back in by hand instead of measured.
       - name: Check format counts agree with the registry
+        if: ${{ !cancelled() }}
         run: uv run python scripts/generate_format_counts.py --check
 
-      # FMT-4 (#8020): the Beta admonition on every beta format's import page and the stable list
-      # on the Format maturity page are written from the registry. This step names a stale page.
       - name: Check generated format maturity blocks are current
+        if: ${{ !cancelled() }}
         run: uv run python scripts/generate_format_maturity_docs.py --check
 
-      # The FMT-1.4 corpus parity gate (#5415). Every registered adapter must carry corpus
-      # examples, negatives, golden snapshots, a round-trip matrix row and a capability entry.
-      # The pytest suite asserts the same thing; this step names the missing artifact and the
-      # command that produces it, and writes the coverage report into the job summary so the
-      # per-format fixture counts are readable without downloading anything.
+      - name: Check the Pact Broker compatibility table is current
+        if: ${{ !cancelled() }}
+        run: uv run python scripts/generate_pact_broker_compat_doc.py --check
+
       - name: Check corpus parity (every registered adapter has examples and goldens)
+        if: ${{ !cancelled() }}
         run: uv run python scripts/generate_corpus_parity_report.py --check --fail-on-gaps
 
       - name: Corpus parity coverage summary
         if: always()
         run: cat tests/golden/parity/corpus_parity.md >> "$GITHUB_STEP_SUMMARY"
 
-      # The FMT-1 stable-format round-trip gate (#8017). A format is `stable` only with a
-      # round-trip test over its import corpus (import, export, re-import, compare); a stable
-      # adapter the test does not cover fails here. The pytest suite runs the same module; this
-      # step names the failure. buf and asyncapi-parser are installed above, so no case skips.
+      # The FMT-1 stable-format round-trip gate (#8017): a stable adapter the round-trip test does
+      # not cover fails here, by name.
       - name: Check stable formats round-trip over their corpus
+        if: ${{ !cancelled() }}
         run: uv run pytest tests/test_stable_format_roundtrip.py -q
 
-      - name: Run tests with coverage
-        run: |
-          uv run pytest \
-            --cov --cov-report=term-missing --cov-report=xml \
-            --junitxml=pytest-report.xml
-
-      - name: Coverage summary
-        if: always()
-        run: |
-          {
-            echo '### apiome-rest coverage'
-            echo ''
-            echo '```'
-            uv run coverage report || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: apiome-rest-coverage
-          path: |
-            apiome-rest/coverage.xml
-            apiome-rest/pytest-report.xml
-          if-no-files-found: ignore
-        continue-on-error: true
-
-      # Published so the parity report is downloadable per run (FMT-1.4 acceptance criterion),
-      # not only readable in the job summary.
+      # Published so the parity report is downloadable per run (FMT-1.4 acceptance criterion).
       - name: Upload corpus parity report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -163,3 +148,122 @@ jobs:
             apiome-rest/tests/golden/parity/corpus_parity.md
           if-no-files-found: ignore
         continue-on-error: true
+
+  pytest:
+    name: pytest (shard ${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # Every shard reports, so one red run lists every failing test.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      APIOME_TEST_SHARD: ${{ matrix.shard }}/8
+      # Coverage at night only: it slows every test, and a pull request needs the verdict fast.
+      COVERAGE_ARGS: ${{ github.event_name == 'pull_request' && '--no-cov' || '--cov --cov-report=xml' }}
+    defaults:
+      run:
+        working-directory: apiome-rest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dependencies (incl. dev/test group)
+        run: uv sync
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: lts/*
+
+      # Without the toolchain every asyncapi / typescript-types / zod / cue / pkl / dhall / buf
+      # corpus, golden and round-trip row would skip, and a regression in a shipped format would
+      # never go red.
+      - name: Install the bundled toolchain
+        run: ./scripts/install_dev_toolchain.sh
+
+      - name: Run the shard
+        # COVERAGE_ARGS is unquoted on purpose: it is two words, or one.
+        run: uv run pytest $COVERAGE_ARGS --junitxml=pytest-report.xml -p no:cacheprovider -rfE
+
+      - name: Coverage summary
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          {
+            echo "### apiome-rest coverage (shard ${APIOME_TEST_SHARD})"
+            echo ''
+            echo '```'
+            uv run coverage report || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apiome-rest-pytest-shard-${{ matrix.shard }}
+          path: |
+            apiome-rest/pytest-report.xml
+            apiome-rest/coverage.xml
+          if-no-files-found: ignore
+        continue-on-error: true
+
+  result:
+    name: REST suite result
+    if: always()
+    needs: [generated, pytest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          GENERATED: ${{ needs.generated.result }}
+          PYTEST: ${{ needs.pytest.result }}
+        run: |
+          echo "Generated pages and corpus gates: ${GENERATED}"
+          echo "pytest shards: ${PYTEST}"
+          [ "$GENERATED" = "success" ] && [ "$PYTEST" = "success" ]
+
+  # A failed night opens one issue, or comments on the one already open, so a red suite is seen.
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [generated, pytest, result]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GENERATED: ${{ needs.generated.result }}
+          PYTEST: ${{ needs.pytest.result }}
+        run: |
+          set -euo pipefail
+          title="Nightly REST suite failed"
+          body="The nightly apiome-rest suite failed on main: ${RUN_URL}
+
+          - Generated pages and corpus gates: ${GENERATED}
+          - pytest shards: ${PYTEST}
+
+          Opened by .github/workflows/apiome-rest-test.yml. Close this issue once a night is green."
+          number="$(gh issue list --state open --search "in:title \"${title}\"" --json number,title \
+            --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1)"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: ${RUN_URL} (generated: ${GENERATED}, pytest: ${PYTEST})"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

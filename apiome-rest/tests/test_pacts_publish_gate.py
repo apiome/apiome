@@ -274,6 +274,8 @@ def _db() -> MagicMock:
         if str(vid) == "vid-1"
         else None
     )
+    # The preflight's guard reads the core columns (#7188); the publish flow reads the full row.
+    shared.get_version_core.side_effect = shared.get_version_by_id.side_effect
     shared.get_classes_for_version.return_value = [{"name": "Pet", "description": "Animal"}]
     shared.get_project_by_id.return_value = {"id": "pid-1", "slug": "pay", "metadata": {}}
     shared.get_prior_published_baseline_revision_id.return_value = None

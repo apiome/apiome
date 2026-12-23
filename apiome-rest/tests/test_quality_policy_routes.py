@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import validate_authentication
 from app.main import app
+from app.models import SpecImportJobAccepted
 
 client = TestClient(app)
 
@@ -452,21 +453,19 @@ def test_dry_run_start_is_never_gated():
     """A dry run persists nothing, so there is nothing for the intake gate to protect."""
     scheduled: List[Any] = []
 
-    async def _schedule(*args: Any, **_kwargs: Any):
+    async def _schedule(*args: Any, **_kwargs: Any) -> SpecImportJobAccepted:
         scheduled.append(args)
-        return {
-            "job_id": "j1",
-            "status": "queued",
-            "tenant_slug": TENANT_SLUG,
-            "status_path": f"/v1/tenants/{TENANT_SLUG}/imports/j1",
-        }
+        return SpecImportJobAccepted(job_id="j1", status_path=f"/v1/tenants/{TENANT_SLUG}/imports/j1")
 
     with patch("app.spec_import_routes.enforce_permission", return_value=None), patch(
         "app.import_export_quality_policy.db.get_latest_import_export_quality_policy",
         side_effect=lambda _t: pytest.fail("the gate ran for a dry run"),
     ), patch("app.spec_import_routes.schedule_spec_import", side_effect=_schedule):
+        # `respond-async`: answer 202 at once rather than wait on the job (JOB-1.7).
         response = client.post(
-            f"/v1/tenants/{TENANT_SLUG}/imports", json=_start_body(dry_run=True)
+            f"/v1/tenants/{TENANT_SLUG}/imports",
+            json=_start_body(dry_run=True),
+            headers={"Prefer": "respond-async"},
         )
     assert response.status_code == 202, response.text
     assert len(scheduled) == 1

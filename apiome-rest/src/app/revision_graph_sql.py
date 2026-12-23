@@ -3,7 +3,7 @@
 Every walk here is one recursive query that follows the ``versions`` primary key:
 
 * ids stay ``uuid`` inside the recursion and are cast to text only in the final projection, so
-  each step is an index probe on ``versions_pkey`` (a ``text`` join, or ``id::text = …``, cannot
+  each step is an index probe on ``versions_pkey`` (a ``text`` join, or a predicate on the id cast to text, cannot
   use it);
 * a revision's two parent links are unpacked with ``CROSS JOIN LATERAL (VALUES …)`` so each link is
   its own primary-key probe, not one ``OR`` join filter evaluated against every candidate row.

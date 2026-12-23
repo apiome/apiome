@@ -1,0 +1,74 @@
+---
+title: The REST test suite in CI
+description: How the apiome-rest suite runs on pull requests and every night.
+sidebar_position: 15.5
+tags: [ci, testing]
+---
+
+The whole `apiome-rest` pytest suite runs in `.github/workflows/apiome-rest-test.yml`:
+
+- on **every pull request** that changes `apiome-rest/`, or a file its tests read (migrations in
+  `apiome-db/scripts/`, the docs pages, the format corpus in `apiome-ui/examples/`, the UI fixtures,
+  the permission matrices in `docs/`, the repository scripts and the workflows);
+- **every night** on `main`, with coverage;
+- **by hand** on any branch: **Actions › Apiome REST Tests › Run workflow**.
+
+A pull request that breaks a REST test shows a failed **REST suite result** check.
+
+## What runs
+
+| Job | What it checks |
+| --- | --- |
+| **Generated pages and corpus gates** | The generated pages are current (supported formats, format counts, format maturity, the Pact Broker compatibility table), every format has its corpus and goldens, and every stable format round-trips. Each gate runs and reports even when an earlier one failed. |
+| **pytest (shard 1/8 … 8/8)** | The suite, split into eight shards that run side by side. Each shard installs the bundled toolchain (AsyncAPI, TypeScript, Zod, CUE, Pkl, Dhall, buf), so no format test skips. |
+| **REST suite result** | Fails when either job above failed. This is the check to make required. |
+| **Report a failed night** | Nightly only: opens an issue titled *Nightly REST suite failed*, or comments on the open one. Close it once a night is green. |
+
+A stale generated page fails its own job. It no longer stops pytest from running, so a red run
+always says which tests fail.
+
+Every job runs on a GitHub-hosted runner: pull-request code never reaches a persistent self-hosted
+runner ([CI workflow security](./ci-workflow-security.mdx)).
+
+## Tests that need PostgreSQL
+
+The suite runs without a database: the workflow sets `DATABASE_URL` empty. A test marked
+`requires_db` skips itself when no database is reachable, with the reason (`no database reachable`,
+or the migration it needs, such as `V494 not applied`). The suites that need a migrated database run
+in their own workflows: **Apiome REST Job Handling (database)** and the golden path.
+
+To run them locally, point `DATABASE_URL` at a database migrated with `apiome-db migrate`.
+
+## Run it like CI
+
+From `apiome-rest/`:
+
+```bash
+uv sync
+./scripts/install_dev_toolchain.sh
+APIOME_TEST_SHARD=3/8 uv run pytest
+```
+
+| Variable | Effect |
+| --- | --- |
+| `APIOME_TEST_SHARD` | `<index>/<count>`, 1-based: run one shard. Whole test modules go to one shard, balanced by test count, and every test is on exactly one shard. Unset runs everything. |
+| `APIOME_TEST_TIME_SCALE` | Multiplies the wall-clock budget of every timing test (default `1`; CI uses `3`, because a shared runner is slower than a quiet laptop). Values below `1` count as `1`. |
+
+The generated pages are written by the scripts the job names. A failing gate prints the command
+that regenerates its page, for example
+`cd apiome-rest && uv run python scripts/generate_supported_formats_doc.py`. The supported-formats
+page describes the production image, so regenerate it with the toolchain installed (the step above);
+without it, its **Runtime** column reads *Needs toolchain*.
+
+## When a guard test fails
+
+Several tests guard the code rather than one feature: no database work on the event loop, no
+`SELECT *`, no unbounded list, no cast of a uuid column to text, every export route in the
+permission matrix, tenant-safe foreign keys. Fix the code. When the flagged line is safe on purpose,
+add it to that test's allowlist **with the reason beside it**. An allowlist entry that no longer
+matches anything fails too.
+
+## Make the check required
+
+A repository owner does this once: **Settings › Branches › the `main` rule › Require status checks
+to pass**, then add **REST suite result**.

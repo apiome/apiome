@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import time
 import zipfile
 from unittest.mock import patch
 
@@ -52,6 +53,7 @@ from app.export_job_engine import (
     ExportJobStartRequest,
     ExportJobTargetSpec,
     MultiTargetBundlePart,
+    _fetch_shared_job,
     _jobs,
     build_multi_target_manifest,
     build_multi_target_zip,
@@ -64,6 +66,7 @@ from app.export_job_engine import (
 from app.export_service import ExportError, resolve_emit_format, resolve_emitter
 from app.export_source import ExportSource
 from app.transcoding_guards import classify_transcode
+from tests.time_budget import budget
 
 TENANT_SLUG = "acme"
 TENANT_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -127,11 +130,19 @@ def _multi(*targets: str, **kwargs) -> ExportJobStartRequest:
 
 
 async def _wait_terminal(job_id: str) -> dict:
-    """Poll the engine until the job is terminal; every scheduled job must drain here."""
-    for _ in range(1000):
+    """Poll the engine until the job is terminal; every scheduled job must drain here.
+
+    Bounded by time, not by a number of polls: on a loaded runner a poll can take far longer than
+    its 10 ms sleep (REL-2, #8082). The in-process record turns terminal before its snapshot is
+    mirrored to the shared row the download reads, so this also waits for the shared row to settle.
+    """
+    deadline = time.monotonic() + budget(30.0)
+    while time.monotonic() < deadline:
         status = await get_export_job_status(TENANT_SLUG, job_id)
         if status.state in ("completed", "failed", "canceled"):
-            return status.model_dump(mode="json")
+            row = await _fetch_shared_job(TENANT_SLUG, job_id)
+            if row is not None and row["status"].get("state") == status.state:
+                return status.model_dump(mode="json")
         await asyncio.sleep(0.01)
     raise AssertionError("export job did not reach a terminal state")
 
