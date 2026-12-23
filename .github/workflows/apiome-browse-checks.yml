@@ -30,6 +30,13 @@ on:
 permissions:
   contents: read
 
+# A newer commit cancels the pull request's older run (#8131). The group is a literal, not
+# `github.workflow`: in a called run that is the caller's name, and the caller's own rule (same
+# group) would cancel the run it called. A called run is a push to main, so it never cancels.
+concurrency:
+  group: apiome-browse-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   checks:
     name: Lint, types, tests and build

@@ -79,11 +79,11 @@ on:
 permissions:
   contents: read
 
-# One run per ref at a time; a newer push supersedes a queued run but never cancels one in
-# progress.
+# A new commit to a pull request cancels the older build; a build of `main` that has started
+# always finishes (GitHub keeps only the newest of those still waiting).
 concurrency:
-  group: apiome-docs-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
