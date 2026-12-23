@@ -35,7 +35,7 @@ agents), and last what an enterprise buys as one package (2.0).
 
 | Done | Order | Release | Theme | Built from (open issues) | Why here |
 | --- | --- | --- | --- | --- | --- |
-| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the high-severity findings, tests on every pull request, patched dependencies, security and network, Browse ready for the public, the end-to-end tests and monitoring, one quality history for everyone, the first ten minutes, the release gate (138 tickets) | Nothing new until the code that shipped is trustworthy. |
+| ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the high-severity findings, tests on every pull request, patched dependencies, security and network, Browse ready for the public, the end-to-end tests and monitoring, one quality history for everyone, the first ten minutes, MCP only reads, the release gate (139 tickets) | Nothing new until the code that shipped is trustworthy. |
 | ⬜ | 02 | **1.1** | Operate it | The 28 findings marked *first after 1.0* in [TRIAGE_1_0.md](TRIAGE_1_0.md); the jobs admin console, JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911) (#7912–#7921) with named operator accounts [#8004](https://github.com/apiome/apiome/issues/8004); one REST client for the BFF [#7845](https://github.com/apiome/apiome/issues/7845); forced refresh on a new UI version [#7876](https://github.com/apiome/apiome/issues/7876); an API's score through MCP, read-only (no ticket yet) (~15 + triage) | 1.0 moves all background work to a worker and a scheduler; running that in production needs operators who can see, retry and cancel jobs, with a name on every action. The BFF client removes the class of bug the UI review kept finding. |
 | ⬜ | 03 | **1.2** | Quality over time | QOT-EPIC-1 [#7922](https://github.com/apiome/apiome/issues/7922) (#7924–#7931; #7923, the history itself, moved into 1.0); the seven contract-testing demo videos #7163–#7169 (15) | The headline: score an API, see what got worse, gate it in CI, get told. It needs 1.0's import fixes (#7930 is gated on them) and 1.1's job system for scheduled re-checks. The videos are the launch's content. |
 | ⬜ | 04 | **1.3** | How it all connects | Enable Dependency graph [#6902](https://github.com/apiome/apiome/issues/6902), then Schema registry [#6904](https://github.com/apiome/apiome/issues/6904) (2 umbrellas, split into S/M tickets) | Built and held back: the cheapest features to ship. The enablement plan's order puts these two first; each is turned on by itself. |
@@ -89,9 +89,10 @@ Decide these before 2.0 is planned:
   grade it as fully as OpenAPI. Decide first who can see it, its rules and grades, and how the library
   items people already have move.
 - **What isn't in Apiome yet, asked through MCP.** An agent sees the person's code; MCP tells it what
-  Apiome holds; the answer is a table of the APIs that are missing. Try it with today's tools
+  Apiome holds; the answer is a table of each API as resolved or unresolved, and a person imports
+  what they choose ([decision 2](decisions/0002-mcp-is-read-only.md)). Try it with today's tools
   (`spec.list_my_specs`) before building anything. Two things must be right first: library items and
-  unpublished projects have to be visible, or they are reported as missing, and a match needs more
+  unpublished projects have to be visible, or they are reported as unresolved, and a match needs more
   than a name. Shadow APIs [#6900](https://github.com/apiome/apiome/issues/6900) (1.4) answers the same question from a gateway.
 - **OpenAPI 4 ("Moonwalk").** Watch it; build nothing until a draft can be implemented. When one can,
   start by recognising the version and saying plainly that it isn't supported yet.

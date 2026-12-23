@@ -1,0 +1,37 @@
+# 2. MCP is read-only
+
+**Status:** accepted, 2026-12-23 · **Decided by:** Ken
+
+## Problem
+
+Agents reach Apiome through MCP. Should they only read, or also act: start a test run, record a deployment, import an API?
+
+## Decision
+
+**Apiome's MCP tools only read. There is no "read-only, except". Anything that writes goes through the REST service.**
+
+- **MCP can report what Apiome knows,** verdicts included: a contract's last result, whether a version can be deployed and, after 1.0, an API's score.
+- **An agent never imports an API through MCP.** It can say what it couldn't resolve; a person decides what to do.
+- **The owner of a key answers for what is done with it.** An agent that holds a REST key can write. So give an agent an MCP key and no other.
+- **A reference resolves, or it is unresolved.** Apiome doesn't call an API "missing" or "not found" when it can't match one: a typing mistake or a changed name looks the same. OpenAPI and Arazzo work by resolving references, and Apiome uses their word.
+
+## Options not chosen
+
+- **Writes that are off until a workspace allows them,** as two tools had. They were well guarded. But everyone who reviews Apiome's security would have to read the exceptions, and each new one would be easier to add than the last.
+
+## What it costs
+
+- Two working tools go. An agent can still check a request against a contract; it can't store a run or record a deployment.
+- Someone who wants an agent to act has to give it a REST key, and answer for it.
+
+## How hard it is to undo
+
+Easy in one direction only. Adding a tool that writes breaks nobody's work, but it breaks this promise. Removing one after 1.0 breaks both.
+
+## What doesn't match yet
+
+- `contract_run_start` and `pact.record_deployment`: [#8127](https://github.com/apiome/apiome/issues/8127).
+
+## Still open
+
+- **Agent access.** With a separate agent key, an agent can call the operations of a customer's *own* API through Apiome's MCP endpoint. Read operations are on; a write operation is off until someone switches it on and confirms. It changes the customer's system, not Apiome. Does this decision cover it?

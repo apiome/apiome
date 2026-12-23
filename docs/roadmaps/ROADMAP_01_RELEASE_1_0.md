@@ -39,6 +39,7 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 22 | Proven and operable | tests prove every night that Apiome works as a whole, and the people who run it know when it doesn't. | Y |
 | 24 | The same quality history for everyone | everyone in a workspace sees the same quality history for an API, and can tell whether it is getting better or worse. | Y |
 | 25 | The first ten minutes | someone new, with nobody beside them, goes from importing an API to seeing what is wrong with it without being led somewhere else. | Y |
+| 26 | MCP only reads | no tool that Apiome offers an MCP API key can change anything in Apiome. | Y |
 | 18 | The release gate |  the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
 
 Codes in the OOE are `R<epic>.<issue>`; each ticket keeps its own key (RCH-12, SCP-6, …) in its title. Sizes are estimates made on 2026-12-16 from each issue; an L is split before it is built.
@@ -397,6 +398,18 @@ Found on 2026-12-22 by reading what a newcomer meets. Apiome's promise is findin
 
 ---
 
+## Epic 26: MCP only reads
+
+Done when no tool that Apiome offers an MCP API key can change anything in Apiome. From [decision 2](../decisions/0002-mcp-is-read-only.md).
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 26.1 | [#8127](https://github.com/apiome/apiome/issues/8127) | REL-25 | MCP is read-only: remove the two tools that write | M | N | mcp · rest · ui · db |
+
+**Checkpoint:** With an MCP API key, every tool the server lists is marked read-only, and the release's end-to-end check proves it.
+
+---
+
 ## Epic 18: The release gate
 
 Done when the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
@@ -411,7 +424,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Epic 24 (one ticket) and Epic 25 (four), added the same day, come last before the gate. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Epic 24 (one ticket) and Epic 25 (four), added the same day, come last before the gate, with Epic 26 (one), added on 2026-12-23. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -426,6 +439,6 @@ flowchart LR
   P --> G
   H --> S2[21 security and network]
   S2 --> F3[23 findings] --> B2[20 Browse]
-  B2 --> O2[22 operable] --> Q2[24 quality history] --> N2[25 first ten minutes] --> G
+  B2 --> O2[22 operable] --> Q2[24 quality history] --> N2[25 first ten minutes] --> M2[26 MCP only reads] --> G
   E2[22.1, 22.2, 22.4 end-to-end tests] --> P
 ```
