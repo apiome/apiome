@@ -14,6 +14,16 @@ export const PUBLIC_VERSION_ROW_GATES = `v.published = true
          AND v.deleted_at IS NULL`;
 
 /**
+ * {@link PUBLIC_VERSION_ROW_GATES} for a version table under another alias.
+ *
+ * @param alias - The alias of the `apiome.versions` row (a code constant, never user input).
+ * @returns The three version gates, naming `alias`.
+ */
+export function publicVersionRowGates(alias: string): string {
+  return PUBLIC_VERSION_ROW_GATES.replace(/\bv\./g, `${alias}.`);
+}
+
+/**
  * A tenant aliased `t` is live: not deleted and not disabled (RCB-2, #7581). apiome-rest treats a
  * disabled workspace (`tenants.enabled = false`: suspension, non-payment, a takedown) as not there,
  * so every Browse statement that names a tenant applies both halves. `projects.enabled` /

@@ -377,3 +377,13 @@ describe('public MCP reads', () => {
     }
   });
 });
+
+describe('card facts version gates (#7587)', () => {
+  it('only read a version that is still published, public and not deleted', async () => {
+    await getPublicProjectWithFacts('acme', 'payments');
+    const text = textOf();
+    expect(text).toContain('f_v.published = true');
+    expect(text).toContain("f_v.visibility = 'public'");
+    expect(text).toContain('f_v.deleted_at IS NULL');
+  });
+});

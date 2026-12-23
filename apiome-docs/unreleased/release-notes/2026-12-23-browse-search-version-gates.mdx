@@ -1,0 +1,14 @@
+---
+slug: browse-search-version-gates
+title: Browse search only reads public versions
+description: Search and card facts no longer read a version that was made private, unpublished or deleted.
+authors: [apiome]
+---
+
+Browse search and the facts on project cards now check that a project's latest version is still
+published, public and not deleted, instead of trusting the summary table alone.
+
+{/* truncate */}
+
+- **Fixed.** A stale summary row can no longer expose the content of a version that was made
+  private, unpublished or deleted to an anonymous visitor.
