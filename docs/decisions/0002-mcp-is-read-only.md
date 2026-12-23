@@ -22,6 +22,8 @@ Someone connects Apiome's MCP server to a chat bot. Someone else talks the bot i
 
 This is not expected to change, even when a customer asks for it.
 
+Someone who hosts Apiome themselves may change their own copy: the license (Apache 2.0) lets them, and the risk is theirs. That change stays in their copy and never comes into `main`.
+
 ## Options not chosen
 
 - **Writes that are off until a workspace allows them,** as two tools had. They were well guarded. But everyone who reviews Apiome's security would have to read the exceptions, and each new one would be easier to add than the last.
