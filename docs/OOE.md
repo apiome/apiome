@@ -258,7 +258,7 @@ Done when everyone in a workspace sees the same quality history for an API, and 
 
 Its ticket, #7923 (R24.1), is built early: it is in the table of Epic 17.
 
-> **Checkpoint:** Two people open the same API and see the same quality line, including the versions imported before this change.
+It is right when two people open the same API and see the same quality line, including the versions imported before this change.
 
 ## Epic 25: The first ten minutes
 
