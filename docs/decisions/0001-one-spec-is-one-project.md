@@ -12,6 +12,8 @@ An Arazzo workflow can be imported together with the APIs it calls. Should a wor
 
 *A project is an API you work on: edit, version, publish. A library item is an API you keep track of: find, compare, lint, export.*
 
+**The line is what Apiome can do with a format, not what the format is.** When Apiome can edit, version, publish, lint and grade a format as fully as it does OpenAPI, that format becomes a project. GraphQL is the likely first. It is a larger change than it looks: who can see it, its rules, its grades, and moving the items people already have.
+
 - A workflow and the three APIs it calls are **four projects**. The workflow is a specification too.
 - The quality trend belongs to a project. It means something because every point on it is the same specification.
 - A plan counts projects, and library items separately, with the same number of each unless an operator changes it. The Free plan holds **five** of each.
@@ -22,7 +24,6 @@ An Arazzo workflow can be imported together with the APIs it calls. Should a wor
 ## Options not chosen
 
 - **One project for the workflow and its APIs.** It keeps together what was imported together. But one score would stand for four documents, and an API used by two workflows would exist twice.
-
 - **A project for every format.** One home, one word to learn. But a project promises editing and publishing, which Apiome does in depth for OpenAPI; GraphQL, Protobuf and the others would be projects with most of their buttons missing. A library item can still be converted to an OpenAPI project.
 - **Library items that use up projects,** as the code counts today. Trying the library would cost a person the thing they came for.
 
@@ -30,7 +31,6 @@ An Arazzo workflow can be imported together with the APIs it calls. Should a wor
 
 - Two homes, and two words to explain. The screens have to use the two sentences above, or people will ask where their GraphQL API went.
 - Unlimited versions can grow without anyone meaning it: a source that changes on every check adds a version each time.
-
 - One import can use four of the five projects on the Free plan. The import has to say so before it starts.
 - A workflow and its APIs can be in different workspaces, so the links between projects matter more.
 
@@ -47,5 +47,6 @@ Hard. Once people have imported their APIs in this shape, another shape means mo
 
 ## Still open
 
-1. Does the limit belong to a person or to a workspace?
-2. Who may see or change the link when a workflow calls an API in another workspace?
+- Which formats become projects after 1.0, and how the library items people already have move with their history. The database forbids changing one into the other today.
+- Does the limit belong to a person or to a workspace?
+- Who may see or change the link when a workflow calls an API in another workspace?
