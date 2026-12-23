@@ -59,6 +59,13 @@ export interface AppSession {
    * session for enrolled users after TOTP verify on the password path.
    */
   twoFactorElevated: boolean;
+  /**
+   * True when a workspace the user belongs to requires two-factor, the account has not turned it
+   * on, and the grace period has ended — or when that could not be checked (RCU-21, #7825: the
+   * check fails closed). Set by the server session read (`server-session.ts`); the server-action
+   * guard and the BFF tenant-context helper refuse such a session. Absent reads as `false`.
+   */
+  twoFactorOverdue?: boolean;
 }
 
 /**

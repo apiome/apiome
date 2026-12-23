@@ -1,0 +1,23 @@
+---
+slug: two-factor-requirement-enforced-server-side
+title: "Two-factor requirement: enforced on the server, for administrators too"
+description: "A member past their workspace's two-factor deadline is now refused by the API and server actions, not only shown the set-up screen, and tenant administrators are held to the requirement."
+authors: [apiome]
+---
+
+**Fixed.** When a workspace requires two-factor, a member past their grace period was shown
+**Set up two-factor to continue** on the app's pages, but the app's API routes and server actions
+still answered their session. A database error let them through to the page, and a tenant
+administrator without a member row was never asked to comply. (#7825)
+
+{/* truncate */}
+
+- **Refused on the server.** Until the member turns two-factor on, apiome-rest answers every tenant
+  route their session calls with `403` and the code `two-factor-required`. The app's server actions
+  answer as if they were signed out, and its API routes answer `403`. Turning two-factor on and
+  signing out still work.
+- **Fails closed.** If the requirement cannot be checked, the page shows an error instead of the
+  workspace, and the session is refused.
+- **Administrators included.** A tenant administrator is held to the requirement like every member.
+- API keys are not affected, as before.
+- apiome-rest 1.983.1 (OpenAPI 1.795.1), apiome-ui 0.793.1, apiome-docs 0.738.14.

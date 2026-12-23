@@ -63,8 +63,9 @@ def get_two_factor_policy(
     description=(
         "Set `require_two_factor` and/or `grace_days` (0–90). Omitted fields are left alone. "
         "Turning the requirement on starts every member's grace period; turning it off and on "
-        "again restarts them. Members past their deadline are asked to set up two-factor before "
-        "they can use the app; API keys are unaffected.\n\n"
+        "again restarts them. Members past their deadline (administrators included) are asked to "
+        "set up two-factor before they can use the app, and their signed-in requests to tenant "
+        "routes are refused with `403` `two-factor-required`; API keys are unaffected.\n\n"
         "Audited as `two_factor_policy.update`. Requires `members:edit`."
     ),
 )

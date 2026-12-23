@@ -11981,9 +11981,30 @@ class Database:
                        WHERE tur.tenant_id = t.id AND tur.user_id = %(user_id)s::uuid
                    ) AS assigned
             FROM t
+        ), two_factor AS (
+            -- RCU-21 (#7825): the user's earliest two-factor deadline in any workspace that
+            -- requires it, while their account has it off. Memberships are active member rows and
+            -- administrator seats; the deadline is app.two_factor_policy.DUE_AT_SQL.
+            SELECT MIN(
+                       GREATEST(tn.two_factor_required_since, tu.created_at)
+                       + make_interval(days => tn.two_factor_grace_days)
+                   ) AS due_at
+            FROM (
+                SELECT mu.tenant_id, mu.created_at FROM apiome.tenant_users mu
+                WHERE mu.user_id = %(user_id)s::uuid AND mu.status = 'active'
+                UNION ALL
+                SELECT ma.tenant_id, ma.created_at FROM apiome.tenant_administrators ma
+                WHERE ma.user_id = %(user_id)s::uuid
+            ) tu
+            JOIN apiome.tenants tn ON tn.id = tu.tenant_id
+            JOIN apiome.users u ON u.id = %(user_id)s::uuid
+            WHERE tn.deleted_at IS NULL AND tn.enabled
+              AND tn.require_two_factor AND tn.two_factor_required_since IS NOT NULL
+              AND u.deleted_at IS NULL AND NOT COALESCE(u."twoFactorEnabled", FALSE)
         )
         SELECT f.id::text AS tenant_id, f.slug AS tenant_slug, f.name AS tenant_name,
                f.active AS tenant_active, f.is_admin, f.is_active_member,
+               (SELECT due_at FROM two_factor) AS two_factor_due_at,
                COALESCE(
                    f.assigned,
                    CASE WHEN f.is_active_member THEN (
@@ -12006,8 +12027,9 @@ class Database:
     ) -> Optional[authz_cache.AuthorizationContext]:
         """Resolve a user's access to one tenant with a single statement, cached (DBP-1.3, #7186).
 
-        Returns the tenant row, whether the user is an active member and/or an administrator, and
-        the permissions their role grants. Reused from the current request's memo or the process
+        Returns the tenant row, whether the user is an active member and/or an administrator, the
+        permissions their role grants, and their earliest two-factor deadline (RCU-21, #7825).
+        Reused from the current request's memo or the process
         cache (``AUTH_CACHE_TTL_SECONDS``) when either holds it; see :mod:`app.authz_cache`.
 
         Args:
@@ -12051,6 +12073,7 @@ class Database:
                 is_admin=bool(row.get("is_admin")),
                 is_active_member=bool(row.get("is_active_member")),
                 permissions=frozenset(row.get("permissions") or ()),
+                two_factor_due_at=row.get("two_factor_due_at"),
             )
 
         return authz_cache.resolve(key, load)

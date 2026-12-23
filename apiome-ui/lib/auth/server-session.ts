@@ -51,6 +51,9 @@ export async function getAuthSession(): Promise<AuthSession | null> {
  * other path, or still in Better Auth's signed cookie cache, must not keep working. So every read
  * checks `users.enabled` / `users.deleted_at` and answers `null` for an account that may not be used.
  *
+ * **Overdue two-factor is marked (RCU-21, #7825).** The session carries `twoFactorOverdue`, so every
+ * server-side gate can refuse a member past their workspace's two-factor deadline.
+ *
  * @returns The current session, or `null` when unauthenticated or the account is disabled, deleted
  *   or missing.
  */
@@ -64,14 +67,39 @@ async function readAuthSession(): Promise<AuthSession | null> {
   if (!result?.user) {
     return null;
   }
-  if (!isAccountUsable(await readAccountState(result.user.id))) {
+  const accountState = await readAccountState(result.user.id);
+  if (!isAccountUsable(accountState)) {
     return null;
   }
   const user = result.user as typeof result.user & { user_id?: string; current_tenant_id?: string };
   // `user_id` is only present when `customSession` ran `augmentBetterAuthUser`, which also derived
   // the tenant (absent when the user has none). Without that marker, let `toAppSession` derive it.
-  if (typeof user.user_id === 'string') {
-    return toAppSession(result.user, result.session.expiresAt, { currentTenantId: user.current_tenant_id ?? null });
-  }
-  return toAppSession(result.user, result.session.expiresAt);
+  const session =
+    typeof user.user_id === 'string'
+      ? await toAppSession(result.user, result.session.expiresAt, { currentTenantId: user.current_tenant_id ?? null })
+      : await toAppSession(result.user, result.session.expiresAt);
+  return withTwoFactorOverdue(session, result.user.id, accountState?.twoFactorEnabled === true);
+}
+
+/**
+ * Mark a session whose user is past a workspace's two-factor deadline (RCU-21, #7825).
+ *
+ * The answer comes from {@link isTwoFactorOverdue}, which fails closed: a lookup error marks the
+ * session overdue, so the server-action guard and the BFF tenant-context helper refuse it. The page
+ * guard (`TwoFactorRequirementGuard`) shows the enrolment screen, which needs only Better Auth's own
+ * `/api/auth/two-factor/*` routes and sign-out — neither reads this flag.
+ *
+ * @param session The app session, or `null`.
+ * @param userId The user's id.
+ * @param twoFactorEnabled Whether the account row has two-factor on (skips the lookup).
+ * @returns The session with `twoFactorOverdue` set, or `null` unchanged.
+ */
+async function withTwoFactorOverdue(
+  session: AuthSession | null,
+  userId: string,
+  twoFactorEnabled: boolean
+): Promise<AuthSession | null> {
+  if (!session) return session;
+  const { isTwoFactorOverdue } = await import('./two-factor-requirement');
+  return { ...session, twoFactorOverdue: await isTwoFactorOverdue(userId, twoFactorEnabled) };
 }

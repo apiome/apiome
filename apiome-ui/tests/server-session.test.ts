@@ -24,12 +24,17 @@ jest.mock('@lib/auth/account-state', () => ({
   readAccountState: mockReadAccountState,
 }));
 jest.mock('@lib/db/db', () => ({ query: jest.fn() }));
+const mockIsTwoFactorOverdue = jest.fn();
+jest.mock('@lib/auth/two-factor-requirement', () => ({
+  isTwoFactorOverdue: (...args: unknown[]) => mockIsTwoFactorOverdue(...args),
+}));
 
 import { getAuthSession } from '@lib/auth/server-session';
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockReadAccountState.mockResolvedValue({ enabled: true, deleted: false });
+  mockIsTwoFactorOverdue.mockResolvedValue(false);
 });
 
 describe('getAuthSession', () => {
@@ -50,6 +55,7 @@ describe('getAuthSession', () => {
       user: { user_id: 'u1', email: 'a@b.co', current_tenant_id: 't1', twoFactorEnabled: false },
       expires: '2030-01-02T03:04:05.000Z',
       twoFactorElevated: false,
+      twoFactorOverdue: false,
     });
   });
 
@@ -78,7 +84,32 @@ describe('getAuthSession', () => {
     mockGetSession.mockResolvedValue({ user: { id: 'u1', email: 'a@b.co' }, session: { expiresAt: new Date() } });
     mockToAppSession.mockResolvedValue({ user: { user_id: 'u1' } });
 
-    expect(await getAuthSession()).toEqual({ user: { user_id: 'u1' } });
+    expect(await getAuthSession()).toEqual({ user: { user_id: 'u1' }, twoFactorOverdue: false });
     expect(mockReadAccountState).toHaveBeenCalledWith('u1');
+  });
+
+  // RCU-21 (#7825): the session carries whether the user is past a two-factor deadline.
+  it('marks the session two-factor overdue when the requirement check says so', async () => {
+    mockGetSession.mockResolvedValue({ user: { id: 'u1', email: 'a@b.co' }, session: { expiresAt: new Date() } });
+    mockToAppSession.mockResolvedValue({ user: { user_id: 'u1' } });
+    mockIsTwoFactorOverdue.mockResolvedValue(true);
+
+    expect(await getAuthSession()).toEqual({ user: { user_id: 'u1' }, twoFactorOverdue: true });
+    expect(mockIsTwoFactorOverdue).toHaveBeenCalledWith('u1', false);
+  });
+
+  it('passes the account row\'s two-factor state to the check', async () => {
+    mockGetSession.mockResolvedValue({ user: { id: 'u1', email: 'a@b.co' }, session: { expiresAt: new Date() } });
+    mockToAppSession.mockResolvedValue({ user: { user_id: 'u1' } });
+    mockReadAccountState.mockResolvedValue({ enabled: true, deleted: false, twoFactorEnabled: true });
+
+    await getAuthSession();
+    expect(mockIsTwoFactorOverdue).toHaveBeenCalledWith('u1', true);
+  });
+
+  it('does not run the check without a session', async () => {
+    mockGetSession.mockResolvedValue(null);
+    await getAuthSession();
+    expect(mockIsTwoFactorOverdue).not.toHaveBeenCalled();
   });
 });

@@ -11,8 +11,10 @@ A tenant may **require two-factor authentication** for its members (apiome-db V3
 A member's **deadline** is the later of the policy being turned on and the member joining, plus the
 grace days (:data:`DUE_AT_SQL`, shared with :meth:`app.database.Database.list_members`). Each member is
 then ``enabled`` (has two-factor), ``grace`` (before the deadline), ``overdue`` (past it) or
-``not_required`` (the policy is off). apiome-ui shows overdue members a blocking enrolment screen;
-API keys are unaffected.
+``not_required`` (the policy is off). apiome-ui shows overdue members a blocking enrolment screen,
+and every signed-in request of an overdue member (active member or administrator) is refused in
+tenant authorization with 403 ``two-factor-required`` (``app.auth.resolve_jwt_tenant_access``,
+RCU-21 #7825). API keys are unaffected.
 """
 
 from __future__ import annotations

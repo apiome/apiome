@@ -65,6 +65,8 @@ beforeEach(() => {
   db.query.mockImplementation(async (sql: unknown) => {
     const text = String(sql);
     if (text.includes('SELECT enabled, deleted_at')) return { rowCount: 1, rows: [{ enabled: true, deleted_at: null }] };
+    // The two-factor requirement read (RCU-21, #7825): nothing owed.
+    if (text.includes('apiome.tenant_administrators ma')) return { rows: [] };
     if (text.includes('tu.status')) return { rows: [{ '?column?': 1 }] };
     if (text.includes('SELECT t.slug')) return { rows: [{ slug: 'acme' }] };
     if (text.includes('JOIN apiome.tenant_administrators ta')) return { rows: [{ '?column?': 1 }] };
@@ -91,6 +93,8 @@ describe('per-request budget', () => {
     expect(mockGetSession).toHaveBeenCalledTimes(1);
     // The account state (RCU-1, #7805) is read once with the session, not per check.
     expect(statementsMatching('SELECT enabled, deleted_at')).toBe(1);
+    // So is the two-factor requirement the session is marked with (RCU-21, #7825).
+    expect(statementsMatching('apiome.tenant_administrators ma')).toBe(1);
     // The tenant came from `customSession`; the membership derivation did not run again.
     expect(resolveTenant).not.toHaveBeenCalled();
     expect(statementsMatching('tu.status')).toBe(1);

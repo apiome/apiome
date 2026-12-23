@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.795.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.795.2**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `access` · 21 operations
 
@@ -647,7 +647,7 @@ Operation id: `get_two_factor_policy_v1_tenants__tenant_slug__two_factor_policy_
 
 **Change the two-factor policy**
 
-Set `require_two_factor` and/or `grace_days` (0–90). Omitted fields are left alone. Turning the requirement on starts every member's grace period; turning it off and on again restarts them. Members past their deadline are asked to set up two-factor before they can use the app; API keys are unaffected.
+Set `require_two_factor` and/or `grace_days` (0–90). Omitted fields are left alone. Turning the requirement on starts every member's grace period; turning it off and on again restarts them. Members past their deadline (administrators included) are asked to set up two-factor before they can use the app, and their signed-in requests to tenant routes are refused with `403` `two-factor-required`; API keys are unaffected.
 
 Audited as `two_factor_policy.update`. Requires `members:edit`.
 
