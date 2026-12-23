@@ -2,10 +2,21 @@
 
 # Apiome
 
-Apiome works on API descriptions: it designs, imports, converts, lints, versions, publishes, mocks and
-contract-tests them.  It provides a visual editor for creating and editing Schema Objects and Properties
-on OpenAPI 3.2.0 documents, and keeps every other description format in its own shape rather than
-forcing it into OpenAPI's.
+**Apiome is where teams know where all of their latest APIs are, how good they are, and whether they are
+getting better or worse.**
+
+Apiome works on API descriptions:
+
+- **Find them.** Import descriptions from where they already live, keep them current when the source
+  changes, and search all of them in one place.
+- **Know how good they are.** Every API is linted and graded against your style guide, with the findings
+  behind the grade.
+- **See where they are heading.** Every version is kept, with its score, so you can see what changed and
+  whether quality is holding or slipping.
+
+Around that core is a suite for working on them: publish, mock and contract-test an API, convert it to
+another format, or edit it in a visual editor for OpenAPI 3.2.0 documents. Every other format keeps its
+own shape rather than being forced into OpenAPI's.
 
 **8<!--format-count:stable--> stable formats, tested in CI, and 84<!--format-count:beta--> more in
 beta** — 92<!--format-count:total--> formats in all, converted any-to-any, spanning all
@@ -43,11 +54,11 @@ The Apiome application is a work in progress.
 
 The goals of the project are:
 
-- Design APIs with a visual editor for OpenAPI 3.2.0 descriptions, their classes and properties
-- Import API descriptions from, and convert them between, many formats
-- Lint descriptions against style guides, and version them
+- Import API descriptions from, and convert them between, many formats, and find them all in one place
+- Lint descriptions against style guides, version them, and show their quality over time
 - Publish descriptions, and mock and contract-test the APIs they describe
 - Provide user and group tenancy for API descriptions and sharing
+- Edit OpenAPI 3.2.0 descriptions, their classes and properties, in a visual editor
 
 ## Scope
 
