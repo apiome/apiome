@@ -38,6 +38,7 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 23 | Findings that can't wait | no open finding leaks a secret, crosses workspaces, loses data or breaks a documented flow. | Y |
 | 22 | Proven and operable | tests prove every night that Apiome works as a whole, and the people who run it know when it doesn't. | Y |
 | 24 | The same quality history for everyone | everyone in a workspace sees the same quality history for an API, and can tell whether it is getting better or worse. | Y |
+| 25 | The first ten minutes | someone new, with nobody beside them, goes from importing an API to seeing what is wrong with it without being led somewhere else. | Y |
 | 18 | The release gate |  the release passes its end-to-end check on a clean deploy, and 1.0 is cut. | Y |
 
 Codes in the OOE are `R<epic>.<issue>`; each ticket keeps its own key (RCH-12, SCP-6, …) in its title. Sizes are estimates made on 2026-12-16 from each issue; an L is split before it is built.
@@ -375,6 +376,23 @@ The one exception to "nothing new" in 1.0, decided on 2026-12-22: people who wer
 
 ---
 
+## Epic 25: The first ten minutes
+
+Done when someone new, with nobody beside them, goes from importing an API to seeing what is wrong with it without being led somewhere else.
+
+Found on 2026-12-22 by reading what a newcomer meets. Apiome's promise is finding APIs and knowing how good they are; the first screens still told the older story, of designing and publishing.
+
+| # | Issue | Key | Summary | Size | Parallel | Area |
+| --- | --- | --- | --- | --- | --- | --- |
+| 25.1 | [#8113](https://github.com/apiome/apiome/issues/8113) | REL-21 | Getting started tells a new workspace it is finished | S | N | ui · docs |
+| 25.2 | [#8114](https://github.com/apiome/apiome/issues/8114) | REL-22 | The import's last screen leads away from the findings | S | Y | ui · docs |
+
+- **25.1 (#8113):** After #7923: "Fix the top finding" is ticked from the recorded scores.
+
+**Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
+
+---
+
 ## Epic 18: The release gate
 
 Done when the hardening epics are triaged, the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
@@ -389,7 +407,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Epic 24, one ticket added the same day, comes last before the gate. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Epic 24 (one ticket) and Epic 25 (two), added the same day, come last before the gate. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
@@ -404,6 +422,6 @@ flowchart LR
   P --> G
   H --> S2[21 security and network]
   S2 --> F3[23 findings] --> B2[20 Browse]
-  B2 --> O2[22 operable] --> Q2[24 quality history] --> G
+  B2 --> O2[22 operable] --> Q2[24 quality history] --> N2[25 first ten minutes] --> G
   E2[22.1, 22.2, 22.4 end-to-end tests] --> P
 ```

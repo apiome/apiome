@@ -256,12 +256,23 @@ Done when everyone in a workspace sees the same quality history for an API, and 
 
 > **Checkpoint:** Two people open the same API and see the same quality line, including the versions imported before this change.
 
+## Epic 25: The first ten minutes
+
+Done when someone new, with nobody beside them, goes from importing an API to seeing what is wrong with it without being led somewhere else. Added 2026-12-22. The guided fix (#7928) and the timed first run (#7930) stay in 1.2.
+
+| # | Ticket | Size | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- | --- |
+| 134 | ⬜ [#8113](https://github.com/apiome/apiome/issues/8113) | S | R25.1 · ui · docs | N | Getting started counts the sample project, so a new workspace opens on "You're all set": start from importing an API, seeing its score and fixing the top finding (REL-21). After #7923. |
+| 135 | ⬜ [#8114](https://github.com/apiome/apiome/issues/8114) | S | R25.2 · ui · docs | Y | The import's last screen leads away from the findings, and most of its buttons do nothing (REL-22). |
+
+> **Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
+
 ## Epic 18: The release gate
 
 Done when the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 134 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
+| 136 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.
