@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.795.0",
+    "version": "1.795.1",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -13420,7 +13420,7 @@
           "classes"
         ],
         "summary": "Add Property To Class",
-        "description": "Add a property to a class.\n\nSupports authentication via JWT token or API key.\n\nArgs:\n    tenant_slug: The tenant slug\n    class_id: The class ID\n    request: Property data containing:\n        - property_id: Optional library property ID\n        - name: Property name (required)\n        - description: Optional property description\n        - data: Property schema data (required)\n        - parent_id: Optional parent property ID for nested properties\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The created class property",
+        "description": "Add a property to a class.\n\nSupports authentication via JWT token or API key.\n\nEvery id in the body must be usable on this class (RCH-2, #7525): ``property_id`` a library\nproperty of the class's project, ``parent_id`` a property of the same class, ``primitive_id``\na primitive of the tenant or the system. Otherwise the answer is ``404`` and nothing is\nwritten. An id that is not a UUID, or a ``name`` that is not a string, answers ``422``.\n\nArgs:\n    tenant_slug: The tenant slug\n    class_id: The class ID\n    request: The property (see :class:`ClassPropertyCreateRequest`).\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The created class property",
         "operationId": "add_property_to_class_v1_classes__tenant_slug___class_id__properties_post",
         "parameters": [
           {
@@ -13491,10 +13491,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "title": "Request",
-                "description": "Request schema."
+                "$ref": "#/components/schemas/ClassPropertyCreateRequest",
+                "description": "Request body for add property to classrequest."
               }
             }
           },
@@ -13534,7 +13532,7 @@
           "classes"
         ],
         "summary": "Update Class Property",
-        "description": "Update a property in a class.\n\nSupports authentication via JWT token or API key.\n\nArgs:\n    tenant_slug: The tenant slug\n    class_id: The class ID\n    class_property_id: The class property ID\n    request: Property update data containing:\n        - name: Optional property name\n        - description: Optional property description\n        - data: Optional property schema data\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The updated class property",
+        "description": "Update a property in a class.\n\nSupports authentication via JWT token or API key.\n\nOnly the fields sent change. A ``primitive_id`` must be a primitive of the tenant or the\nsystem (RCH-2, #7525), otherwise the answer is ``404`` and nothing is written.\n\nArgs:\n    tenant_slug: The tenant slug\n    class_id: The class ID\n    class_property_id: The class property ID\n    request: The fields to change (see :class:`ClassPropertyUpdateRequest`).\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The updated class property",
         "operationId": "update_class_property_v1_classes__tenant_slug___class_id__properties__class_property_id__put",
         "parameters": [
           {
@@ -13616,10 +13614,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "title": "Request",
-                "description": "Request schema."
+                "$ref": "#/components/schemas/ClassPropertyUpdateRequest",
+                "description": "Request body for update class propertyrequest."
               }
             }
           },
@@ -325044,6 +325040,177 @@
         ],
         "title": "McpProbeAccepted",
         "description": "The ``202`` body of an active probe run still running in the worker."
+      },
+      "ClassPropertyCreateRequest": {
+        "properties": {
+          "property_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property create."
+              }
+            ],
+            "title": "Property Id",
+            "description": "Library property of the class's project this property uses."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Property name; must not be blank.",
+            "example": "Pet"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property create."
+              }
+            ],
+            "title": "Description",
+            "description": "Free-text description."
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data",
+            "description": "The property's JSON Schema; must not be empty."
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property create."
+              }
+            ],
+            "title": "Parent Id",
+            "description": "Parent property of the same class, for a nested property."
+          },
+          "primitive_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property create."
+              }
+            ],
+            "title": "Primitive Id",
+            "description": "Primitive (registry type) of the tenant or the system it is bound to."
+          },
+          "primitive_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property create."
+              }
+            ],
+            "title": "Primitive Ref",
+            "description": "The registry `$ref` of the binding."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "data"
+        ],
+        "title": "ClassPropertyCreateRequest",
+        "description": "Body of ``POST /v1/classes/{tenant_slug}/{class_id}/properties`` (RCH-2, #7525).\n\nEach id must be a UUID; whether it may be used on this class (a library property of the\nclass's project, a property of the same class, a primitive of the tenant or the system) is\nchecked by the database layer, which answers ``404`` otherwise."
+      },
+      "ClassPropertyUpdateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property update."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property update."
+              }
+            ],
+            "title": "Name",
+            "description": "New name; must not be blank."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property update."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property update."
+              }
+            ],
+            "title": "Description",
+            "description": "Free-text description."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object",
+                "description": "Request body for class property update."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property update."
+              }
+            ],
+            "title": "Data",
+            "description": "Structured payload or extension data for the resource."
+          },
+          "primitive_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property update."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property update."
+              }
+            ],
+            "title": "Primitive Id",
+            "description": "Primitive of the tenant or the system to bind; null clears it."
+          },
+          "primitive_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for class property update."
+              },
+              {
+                "type": "null",
+                "description": "Request body for class property update."
+              }
+            ],
+            "title": "Primitive Ref",
+            "description": "Stored registry ``$ref`` string for the bound primitive."
+          }
+        },
+        "type": "object",
+        "title": "ClassPropertyUpdateRequest",
+        "description": "Body of ``PUT /v1/classes/{tenant_slug}/{class_id}/properties/{class_property_id}`` (#7525).\n\nOnly the fields sent are changed. ``primitive_id`` / ``primitive_ref`` sent as ``null`` clear\nthe binding (#3448)."
       }
     },
     "securitySchemes": {

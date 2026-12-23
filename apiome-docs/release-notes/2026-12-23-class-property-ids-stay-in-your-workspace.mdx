@@ -1,0 +1,31 @@
+---
+slug: class-property-ids-stay-in-your-workspace
+title: "Class properties only use ids from your workspace"
+description: "Adding or editing a class property refuses another workspace's library property, parent property or type."
+authors: [apiome]
+---
+
+**Security fix.** The REST routes that add and edit a class's properties now check every id they
+are given against the class, not just the class itself. (#7525)
+
+{/* truncate */}
+
+## Fixed
+
+- **Class properties accepted another workspace's ids.** Someone with **Create properties** or
+  **Edit properties** who knew an id from another workspace could:
+  - point a property at that workspace's library property and then read its name and schema back;
+  - nest a property under another class's property, so it was copied into that class when its
+    revision was forked, branched or merged;
+  - bind a property to that workspace's private type and raise its usage count.
+
+  Apiome now answers `404 Not Found` for a library property outside the class's project, a parent
+  property of another class, or a type that is neither your workspace's nor a system type, and
+  changes nothing.
+- **Clearer errors.** A property name that is not text, or an id that is not a UUID, answers
+  `422` instead of `500`, and an unexpected error no longer returns the database's message.
+- **Existing data.** Copies and reads ignore such links stored before this fix.
+- Work inside your own workspace is unchanged. There is nothing to configure.
+- apiome-rest 1.983.1 (OpenAPI 1.795.1).
+
+See [Classes](/reference/rest/classes).

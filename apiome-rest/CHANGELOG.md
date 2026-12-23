@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.983.1] - 2026-12-23
+
+### Fixed
+- **Class-property ids stay in your tenant (RCH-2, #7525).** OpenAPI 1.795.1.
+  `POST /v1/classes/{tenant_slug}/{class_id}/properties` and
+  `PUT /v1/classes/{tenant_slug}/{class_id}/properties/{class_property_id}` checked only the class:
+  - `property_id` must be a library property of the class's project, `parent_id` a property of the same
+    class, `primitive_id` a primitive of the tenant or the system. Otherwise the answer is `404`
+    (`<field> not found: <id>`) and nothing is written, `usage_count` included.
+  - The bodies are typed (`ClassPropertyCreateRequest`, `ClassPropertyUpdateRequest`): a non-string `name`
+    or an id that is not a UUID answers `422` instead of `500`. An unexpected error answers
+    `500 Internal server error` without the database's text.
+  - Copying a revision's classes (fork, branch, merge) copies a nested property only from its parent's
+    own class, and class-property reads show a library property only from the class's project, so rows
+    stored before this fix no longer leak.
+
 ## [1.983.0] - 2026-12-21
 
 ### Added

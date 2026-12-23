@@ -5,11 +5,13 @@ Provides CRUD endpoints for managing class definitions.
 All endpoints are tenant-scoped and require authentication via JWT token or API key.
 """
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Query, Depends, Response
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, NoReturn
 
 from .authoring_list_orders import CLASSES_WITH_PARTS_ORDER
-from .database import db
+from .database import ClassPropertyReferenceNotFoundError, db
 from .keyset_pagination import (
     MAX_REVISION_PAGE_LIMIT,
     cursor_query,
@@ -22,12 +24,44 @@ from .keyset_pagination import (
 from .models import (
     ClassSchema,
     ClassCreateRequest,
-    ClassUpdateRequest
+    ClassUpdateRequest,
+    ClassPropertyCreateRequest,
+    ClassPropertyUpdateRequest,
 )
 from .auth import validate_authentication, get_authenticated_user_id
 from .permissions import enforce_permission, Resource, Action
 
 router = APIRouter(prefix="/v1/classes", tags=["classes"])
+
+logger = logging.getLogger(__name__)
+
+#: ``detail`` of a write that broke the unique name-per-level constraint.
+_DUPLICATE_PROPERTY_DETAIL = "A property with this name already exists at this level"
+
+
+def _raise_class_property_write_error(error: Exception) -> NoReturn:
+    """Turn an error of a class-property write into the HTTP answer (RCH-2, #7525).
+
+    Args:
+        error: What the database layer raised.
+
+    Raises:
+        HTTPException: ``404`` for an id the class may not use, ``409`` for a raw unique-constraint
+            error, ``400`` for a validation message of the database layer (its own duplicate-name
+            message included, as before), and ``500`` with a generic message otherwise (the error
+            itself is logged, never sent to the client).
+    """
+    if isinstance(error, HTTPException):
+        raise error
+    if isinstance(error, ClassPropertyReferenceNotFoundError):
+        raise HTTPException(status_code=404, detail=str(error))
+    text = str(error)
+    if "unique constraint" in text.lower() or "23505" in text:
+        raise HTTPException(status_code=409, detail=_DUPLICATE_PROPERTY_DETAIL)
+    if isinstance(error, ValueError):
+        raise HTTPException(status_code=400, detail=text)
+    logger.exception("Class property write failed")
+    raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/{tenant_slug}")
@@ -313,7 +347,7 @@ def get_class_properties(
 def add_property_to_class(
     tenant_slug: str,
     class_id: str,
-    request: Dict[str, Any],
+    request: ClassPropertyCreateRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication)
 ) -> Dict[str, Any]:
     """
@@ -321,15 +355,15 @@ def add_property_to_class(
 
     Supports authentication via JWT token or API key.
 
+    Every id in the body must be usable on this class (RCH-2, #7525): ``property_id`` a library
+    property of the class's project, ``parent_id`` a property of the same class, ``primitive_id``
+    a primitive of the tenant or the system. Otherwise the answer is ``404`` and nothing is
+    written. An id that is not a UUID, or a ``name`` that is not a string, answers ``422``.
+
     Args:
         tenant_slug: The tenant slug
         class_id: The class ID
-        request: Property data containing:
-            - property_id: Optional library property ID
-            - name: Property name (required)
-            - description: Optional property description
-            - data: Property schema data (required)
-            - parent_id: Optional parent property ID for nested properties
+        request: The property (see :class:`ClassPropertyCreateRequest`).
         auth_data: Authentication data (injected by dependency)
 
     Returns:
@@ -346,45 +380,31 @@ def add_property_to_class(
         )
 
     # Validate required fields
-    if not request.get('name') or not request['name'].strip():
+    if not request.name.strip():
         raise HTTPException(
             status_code=400,
             detail="Property name is required"
         )
 
-    if not request.get('data'):
+    if not request.data:
         raise HTTPException(
             status_code=400,
             detail="Property data is required"
         )
 
     try:
-        property_data = db.add_property_to_class(
+        return db.add_property_to_class(
             class_id=class_id,
-            property_id=request.get('property_id'),
-            name=request['name'],
-            description=request.get('description'),
-            data=request['data'],
-            parent_id=request.get('parent_id'),
-            primitive_id=request.get('primitive_id'),
-            primitive_ref=request.get('primitive_ref')
-        )
-
-        return property_data
-    except ValueError as e:
-        # Handle validation errors
-        raise HTTPException(
-            status_code=400,
-            detail=str(e)
+            property_id=request.property_id,
+            name=request.name,
+            description=request.description,
+            data=request.data,
+            parent_id=request.parent_id,
+            primitive_id=request.primitive_id,
+            primitive_ref=request.primitive_ref
         )
     except Exception as e:
-        # Check for unique constraint violation
-        if "unique constraint" in str(e).lower() or "23505" in str(e):
-            raise HTTPException(
-                status_code=409,
-                detail="A property with this name already exists at this level"
-            )
-        raise HTTPException(status_code=500, detail=str(e))
+        _raise_class_property_write_error(e)
 
 
 @router.put("/{tenant_slug}/{class_id}/properties/{class_property_id}")
@@ -392,7 +412,7 @@ def update_class_property(
     tenant_slug: str,
     class_id: str,
     class_property_id: str,
-    request: Dict[str, Any],
+    request: ClassPropertyUpdateRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication)
 ) -> Dict[str, Any]:
     """
@@ -400,14 +420,14 @@ def update_class_property(
 
     Supports authentication via JWT token or API key.
 
+    Only the fields sent change. A ``primitive_id`` must be a primitive of the tenant or the
+    system (RCH-2, #7525), otherwise the answer is ``404`` and nothing is written.
+
     Args:
         tenant_slug: The tenant slug
         class_id: The class ID
         class_property_id: The class property ID
-        request: Property update data containing:
-            - name: Optional property name
-            - description: Optional property description
-            - data: Optional property schema data
+        request: The fields to change (see :class:`ClassPropertyUpdateRequest`).
         auth_data: Authentication data (injected by dependency)
 
     Returns:
@@ -423,56 +443,32 @@ def update_class_property(
             detail=f"Class not found: {class_id}"
         )
 
+    # Only the fields the client sent; a binding sent as null clears it (#3448).
+    updates = request.model_dump(exclude_unset=True)
+
     # Validate name if provided
-    if 'name' in request and request['name'] is not None and not request['name'].strip():
+    if updates.get('name') is not None and not updates['name'].strip():
         raise HTTPException(
             status_code=400,
             detail="Property name cannot be empty"
         )
 
     try:
-        # Build updates dict from request
-        updates = {}
-        if 'name' in request:
-            updates['name'] = request['name']
-        if 'description' in request:
-            updates['description'] = request['description']
-        if 'data' in request:
-            updates['data'] = request['data']
-        # Property→primitive binding (#3448). Present-but-None clears the binding.
-        if 'primitive_id' in request:
-            updates['primitive_id'] = request['primitive_id']
-        if 'primitive_ref' in request:
-            updates['primitive_ref'] = request['primitive_ref']
-
         property_data = db.update_class_property(
             class_property_id=class_property_id,
             class_id=class_id,
             tenant_id=auth_data['tenant_id'],
             updates=updates
         )
-
-        if not property_data:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Class property not found: {class_property_id}"
-            )
-
-        return property_data
-    except ValueError as e:
-        # Handle validation errors
-        raise HTTPException(
-            status_code=400,
-            detail=str(e)
-        )
     except Exception as e:
-        # Check for unique constraint violation
-        if "unique constraint" in str(e).lower() or "23505" in str(e):
-            raise HTTPException(
-                status_code=409,
-                detail="A property with this name already exists at this level"
-            )
-        raise HTTPException(status_code=500, detail=str(e))
+        _raise_class_property_write_error(e)
+
+    if not property_data:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Class property not found: {class_property_id}"
+        )
+    return property_data
 
 
 @router.delete("/{tenant_slug}/{class_id}/properties/{class_property_id}")

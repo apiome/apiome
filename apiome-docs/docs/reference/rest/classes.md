@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.795.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.795.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `classes` · 11 operations
 
@@ -308,15 +308,15 @@ Add a property to a class.
 
 Supports authentication via JWT token or API key.
 
+Every id in the body must be usable on this class (RCH-2, #7525): ``property_id`` a library
+property of the class's project, ``parent_id`` a property of the same class, ``primitive_id``
+a primitive of the tenant or the system. Otherwise the answer is ``404`` and nothing is
+written. An id that is not a UUID, or a ``name`` that is not a string, answers ``422``.
+
 Args:
     tenant_slug: The tenant slug
     class_id: The class ID
-    request: Property data containing:
-        - property_id: Optional library property ID
-        - name: Property name (required)
-        - description: Optional property description
-        - data: Property schema data (required)
-        - parent_id: Optional parent property ID for nested properties
+    request: The property (see :class:`ClassPropertyCreateRequest`).
     auth_data: Authentication data (injected by dependency)
 
 Returns:
@@ -337,7 +337,7 @@ Operation id: `add_property_to_class_v1_classes__tenant_slug___class_id__propert
 
 Request body for add property to class.
 
-- `application/json` — object
+- `application/json` — [`ClassPropertyCreateRequest`](#schema-classpropertycreaterequest)
 
 **Responses**
 
@@ -354,14 +354,14 @@ Update a property in a class.
 
 Supports authentication via JWT token or API key.
 
+Only the fields sent change. A ``primitive_id`` must be a primitive of the tenant or the
+system (RCH-2, #7525), otherwise the answer is ``404`` and nothing is written.
+
 Args:
     tenant_slug: The tenant slug
     class_id: The class ID
     class_property_id: The class property ID
-    request: Property update data containing:
-        - name: Optional property name
-        - description: Optional property description
-        - data: Optional property schema data
+    request: The fields to change (see :class:`ClassPropertyUpdateRequest`).
     auth_data: Authentication data (injected by dependency)
 
 Returns:
@@ -383,7 +383,7 @@ Operation id: `update_class_property_v1_classes__tenant_slug___class_id__propert
 
 Request body for update class property.
 
-- `application/json` — object
+- `application/json` — [`ClassPropertyUpdateRequest`](#schema-classpropertyupdaterequest)
 
 **Responses**
 
@@ -475,6 +475,39 @@ Request body for creating a new class on a project version.
 | `description` | string or null | no | Free-text description. |
 | `schema` | object | no | Embedded JSON Schema document. |
 | `enabled` | boolean | no | Whether the resource is active. |
+
+### `ClassPropertyCreateRequest` {#schema-classpropertycreaterequest}
+
+Body of ``POST /v1/classes/{tenant_slug}/{class_id}/properties`` (RCH-2, #7525).
+
+Each id must be a UUID; whether it may be used on this class (a library property of the
+class's project, a property of the same class, a primitive of the tenant or the system) is
+checked by the database layer, which answers ``404`` otherwise.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `property_id` | string or null | no | Library property of the class's project this property uses. |
+| `name` | string | yes | Property name; must not be blank. |
+| `description` | string or null | no | Free-text description. |
+| `data` | object | yes | The property's JSON Schema; must not be empty. |
+| `parent_id` | string or null | no | Parent property of the same class, for a nested property. |
+| `primitive_id` | string or null | no | Primitive (registry type) of the tenant or the system it is bound to. |
+| `primitive_ref` | string or null | no | The registry `$ref` of the binding. |
+
+### `ClassPropertyUpdateRequest` {#schema-classpropertyupdaterequest}
+
+Body of ``PUT /v1/classes/{tenant_slug}/{class_id}/properties/{class_property_id}`` (#7525).
+
+Only the fields sent are changed. ``primitive_id`` / ``primitive_ref`` sent as ``null`` clear
+the binding (#3448).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string or null | no | New name; must not be blank. |
+| `description` | string or null | no | Free-text description. |
+| `data` | object or null | no | Structured payload or extension data for the resource. |
+| `primitive_id` | string or null | no | Primitive of the tenant or the system to bind; null clears it. |
+| `primitive_ref` | string or null | no | Stored registry ``$ref`` string for the bound primitive. |
 
 ### `ClassSchema` {#schema-classschema}
 

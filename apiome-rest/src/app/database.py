@@ -445,6 +445,30 @@ class PropertyUpdateConflict(Exception):
         self.current_updated_at = current_updated_at
 
 
+class ClassPropertyReferenceNotFoundError(LookupError):
+    """An id sent with a class property may not be used on that class (RCH-2, #7525).
+
+    Raised for a library ``property_id`` outside the class's project, a ``parent_id`` that is not
+    a property of the same class, or a ``primitive_id`` that is neither the tenant's nor a system
+    primitive — and for any of them that does not exist. Nothing was written.
+
+    Attributes:
+        field: The request field that was refused (``property_id``, ``parent_id`` or
+            ``primitive_id``).
+        value: The id that was sent.
+    """
+
+    def __init__(self, field: str, value: str) -> None:
+        super().__init__(f"{field} not found: {value}")
+        self.field = field
+        self.value = value
+
+
+#: The primitives a class may bind to: the tenant's own (the tenant of the class's project) and
+#: the system ones (RCH-2, #7525). Joined to ``apiome.primitives pm`` and ``apiome.projects pj``.
+_CLASS_PRIMITIVE_SCOPE_SQL = "(pm.is_system = true OR pm.tenant_id = pj.tenant_id)"
+
+
 #: Any well-formed UUID, whatever its version or variant bits. ``get_project_core`` uses it to
 #: answer "not found" for a slug or other non-UUID id (which would otherwise make PostgreSQL raise)
 #: while still looking up every id ``get_project_by_id`` would find (DBP-1.5, #7188).
@@ -1506,6 +1530,9 @@ class Database:
                    p.id as property_source_id, p.name as property_source_name, p.data as property_source_data
             FROM apiome.class_properties cp
             LEFT JOIN apiome.properties p ON cp.property_id = p.id
+                 AND p.project_id = (SELECT v.project_id FROM apiome.classes c
+                                     JOIN apiome.versions v ON v.id = c.version_id
+                                     WHERE c.id = cp.class_id)
             WHERE cp.class_id = %s
             ORDER BY cp.parent_id NULLS FIRST, cp.name ASC
         """
@@ -1534,6 +1561,9 @@ class Database:
                    p.id as property_source_id, p.name as property_source_name, p.data as property_source_data
             FROM apiome.class_properties cp
             LEFT JOIN apiome.properties p ON cp.property_id = p.id
+                 AND p.project_id = (SELECT v.project_id FROM apiome.classes c
+                                     JOIN apiome.versions v ON v.id = c.version_id
+                                     WHERE c.id = cp.class_id)
             WHERE cp.class_id = ANY(%s::uuid[])
             ORDER BY cp.parent_id NULLS FIRST, cp.name ASC
         """
@@ -1622,6 +1652,9 @@ class Database:
                    p.id as property_source_id, p.name as property_source_name, p.data as property_source_data
             FROM apiome.class_properties cp
             LEFT JOIN apiome.properties p ON cp.property_id = p.id
+                 AND p.project_id = (SELECT v.project_id FROM apiome.classes c
+                                     JOIN apiome.versions v ON v.id = c.version_id
+                                     WHERE c.id = cp.class_id)
             WHERE cp.class_id IN ({placeholders})
             ORDER BY cp.class_id, cp.parent_id NULLS FIRST, cp.name ASC
             """,
@@ -1678,6 +1711,9 @@ class Database:
                    p.id as property_source_id, p.name as property_source_name, p.data as property_source_data
             FROM apiome.class_properties cp
             LEFT JOIN apiome.properties p ON cp.property_id = p.id
+                 AND p.project_id = (SELECT v.project_id FROM apiome.classes c
+                                     JOIN apiome.versions v ON v.id = c.version_id
+                                     WHERE c.id = cp.class_id)
             WHERE cp.class_id = %s
             ORDER BY cp.parent_id NULLS FIRST, cp.name ASC
         """
@@ -1997,6 +2033,11 @@ class Database:
         conn = self.connect()
         try:
             with conn.cursor() as cursor:
+                # Every id must be usable on this class before anything is written (RCH-2, #7525).
+                self._cursor_check_class_property_refs(
+                    cursor, class_id,
+                    property_id=property_id, parent_id=parent_id, primitive_id=primitive_id,
+                )
                 cursor.execute(
                     query,
                     (class_id, property_id, name.strip(), description, json.dumps(data),
@@ -2008,10 +2049,7 @@ class Database:
                 # pattern). Done in the same transaction so the count and the
                 # binding commit atomically.
                 if primitive_id:
-                    cursor.execute(
-                        "UPDATE apiome.primitives SET usage_count = usage_count + 1 WHERE id = %s",
-                        (primitive_id,)
-                    )
+                    self._cursor_count_primitive_use(cursor, class_id, primitive_id)
                 conn.commit()
                 # Parse JSON data if it's a string
                 if result and isinstance(result.get('data'), str):
@@ -2090,22 +2128,23 @@ class Database:
                       primitive_id, primitive_ref
         """
 
+        new_primitive_id = updates.get('primitive_id')
         conn = self.connect()
         try:
             with conn.cursor() as cursor:
+                # A primitive must be the tenant's or a system one (RCH-2, #7525).
+                if new_primitive_id:
+                    self._cursor_check_class_property_refs(
+                        cursor, class_id, primitive_id=new_primitive_id
+                    )
                 cursor.execute(query, tuple(params))
                 result = cursor.fetchone()
                 # If this update binds the property to a *different* primitive than
                 # before, count it as a new use of that primitive (#3475). Comparing
                 # against the prior value keeps repeated saves of an unchanged binding
                 # from inflating usage_count. Same transaction as the update.
-                if 'primitive_id' in updates:
-                    new_primitive_id = updates['primitive_id']
-                    if new_primitive_id and str(new_primitive_id) != str(old_primitive_id):
-                        cursor.execute(
-                            "UPDATE apiome.primitives SET usage_count = usage_count + 1 WHERE id = %s",
-                            (new_primitive_id,)
-                        )
+                if new_primitive_id and str(new_primitive_id) != str(old_primitive_id):
+                    self._cursor_count_primitive_use(cursor, class_id, new_primitive_id)
                 conn.commit()
                 if result and isinstance(result.get('data'), str):
                     result['data'] = json.loads(result['data'])
@@ -2116,6 +2155,99 @@ class Database:
             if "unique constraint" in str(e).lower() or "23505" in str(e):
                 raise ValueError('A property with this name already exists at this level')
             raise e
+
+    @staticmethod
+    def _cursor_check_class_property_refs(
+        cursor: Any,
+        class_id: str,
+        *,
+        property_id: Optional[str] = None,
+        parent_id: Optional[str] = None,
+        primitive_id: Optional[str] = None,
+    ) -> None:
+        """Check, in one statement, that the ids sent with a class property may be used on it.
+
+        RCH-2 (#7525): the class itself is checked against the tenant by the route; these ids are
+        checked against the class, so none can reach another tenant's rows.
+
+        * ``property_id`` must be a live library property of the class's project.
+        * ``parent_id`` must be a property of the same class.
+        * ``primitive_id`` must be the tenant's own primitive (the tenant of the class's project)
+          or a system one.
+
+        Args:
+            cursor: The open transaction's cursor.
+            class_id: The class the property is written on.
+            property_id: Library property id, or ``None`` (not checked).
+            parent_id: Parent class-property id, or ``None`` (not checked).
+            primitive_id: Primitive id, or ``None`` (not checked).
+
+        Raises:
+            ClassPropertyReferenceNotFoundError: The first id (in the order above) that may not be used.
+        """
+        cursor.execute(
+            f"""
+            SELECT
+                (%(property_id)s::uuid IS NULL OR EXISTS (
+                    SELECT 1
+                    FROM apiome.properties pr
+                    JOIN apiome.versions v ON v.project_id = pr.project_id
+                    JOIN apiome.classes c ON c.version_id = v.id
+                    WHERE c.id = %(class_id)s::uuid AND pr.id = %(property_id)s::uuid
+                      AND pr.deleted_at IS NULL
+                )) AS property_ok,
+                (%(parent_id)s::uuid IS NULL OR EXISTS (
+                    SELECT 1 FROM apiome.class_properties cp
+                    WHERE cp.id = %(parent_id)s::uuid AND cp.class_id = %(class_id)s::uuid
+                )) AS parent_ok,
+                (%(primitive_id)s::uuid IS NULL OR EXISTS (
+                    SELECT 1
+                    FROM apiome.primitives pm
+                    JOIN apiome.classes c ON c.id = %(class_id)s::uuid
+                    JOIN apiome.versions v ON v.id = c.version_id
+                    JOIN apiome.projects pj ON pj.id = v.project_id
+                    WHERE pm.id = %(primitive_id)s::uuid AND {_CLASS_PRIMITIVE_SCOPE_SQL}
+                )) AS primitive_ok
+            """,
+            {
+                "class_id": str(class_id),
+                "property_id": str(property_id) if property_id else None,
+                "parent_id": str(parent_id) if parent_id else None,
+                "primitive_id": str(primitive_id) if primitive_id else None,
+            },
+        )
+        row = cursor.fetchone()
+        for field, value in (
+            ("property_id", property_id),
+            ("parent_id", parent_id),
+            ("primitive_id", primitive_id),
+        ):
+            if value and not row[field.replace("_id", "_ok")]:
+                raise ClassPropertyReferenceNotFoundError(field, str(value))
+
+    @staticmethod
+    def _cursor_count_primitive_use(cursor: Any, class_id: str, primitive_id: str) -> None:
+        """Count one more use of a primitive bound on a class (#3475), within the class's scope.
+
+        Only a primitive the class may bind to (the tenant's own or a system one, RCH-2 #7525) is
+        counted, so no request can change another tenant's ``usage_count``.
+
+        Args:
+            cursor: The open transaction's cursor.
+            class_id: The class the binding is on.
+            primitive_id: The bound primitive.
+        """
+        cursor.execute(
+            f"""
+            UPDATE apiome.primitives pm
+            SET usage_count = pm.usage_count + 1
+            FROM apiome.classes c
+            JOIN apiome.versions v ON v.id = c.version_id
+            JOIN apiome.projects pj ON pj.id = v.project_id
+            WHERE pm.id = %s::uuid AND c.id = %s::uuid AND {_CLASS_PRIMITIVE_SCOPE_SQL}
+            """,
+            (str(primitive_id), str(class_id)),
+        )
 
     def delete_class_property(
         self,
@@ -16435,6 +16567,7 @@ class Database:
                 SELECT * FROM unnest(%s::uuid[], %s::uuid[]) AS p(source_class_id, target_class_id)
             ), todo AS (
                 SELECT cp.id AS old_id, apiome.uuid_generate_v4() AS new_id, pairs.target_class_id,
+                       cp.class_id AS source_class_id,
                        cp.property_id, cp.name, cp.description, cp.data,
                        cp.primitive_id, cp.primitive_ref
                 FROM apiome.class_properties cp
@@ -16448,7 +16581,7 @@ class Database:
                        primitive_id, primitive_ref
                 FROM todo
             )
-            SELECT old_id, new_id, target_class_id FROM todo
+            SELECT old_id, new_id, target_class_id, source_class_id FROM todo
             """,
             (source_ids, target_ids),
         )
@@ -16456,18 +16589,22 @@ class Database:
         copied = len(level)
         depth = 1
         while nested and level and depth < self._CLASS_PROPERTY_COPY_MAX_DEPTH:
+            # A child is copied only from its parent's own class (RCH-2, #7525): a row of another
+            # class whose parent_id points at a copied property is never carried along.
             cursor.execute(
                 """
                 WITH parents AS (
-                    SELECT * FROM unnest(%s::uuid[], %s::uuid[], %s::uuid[])
-                        AS p(old_id, new_id, target_class_id)
+                    SELECT * FROM unnest(%s::uuid[], %s::uuid[], %s::uuid[], %s::uuid[])
+                        AS p(old_id, new_id, target_class_id, source_class_id)
                 ), todo AS (
                     SELECT cp.id AS old_id, apiome.uuid_generate_v4() AS new_id,
                            parents.target_class_id, parents.new_id AS new_parent_id,
+                           parents.source_class_id,
                            cp.property_id, cp.name, cp.description, cp.data,
                            cp.primitive_id, cp.primitive_ref
                     FROM apiome.class_properties cp
                     JOIN parents ON parents.old_id = cp.parent_id
+                                AND cp.class_id = parents.source_class_id
                 ), inserted AS (
                     INSERT INTO apiome.class_properties
                         (id, class_id, property_id, name, description, data, parent_id,
@@ -16476,12 +16613,13 @@ class Database:
                            new_parent_id, primitive_id, primitive_ref
                     FROM todo
                 )
-                SELECT old_id, new_id, target_class_id FROM todo
+                SELECT old_id, new_id, target_class_id, source_class_id FROM todo
                 """,
                 (
                     [str(row["old_id"]) for row in level],
                     [str(row["new_id"]) for row in level],
                     [str(row["target_class_id"]) for row in level],
+                    [str(row["source_class_id"]) for row in level],
                 ),
             )
             level = cursor.fetchall()
