@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.795.1",
+    "version": "1.795.2",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -22161,7 +22161,7 @@
           "internal-mcp-export"
         ],
         "summary": "Export targets for the MCP `export.targets` tool",
-        "description": "Internal (`X-Internal-Service-Token`). The same answer as `GET /v1/export/{tenant}/targets` for the given tenant: every registered target with its per-source fidelity tier.",
+        "description": "Internal (`X-Internal-Service-Token`). The same answer as `GET /v1/export/{tenant}/targets` for the given tenant: every registered target with its per-source fidelity tier. The key's owner (`keyId`) needs `versions:view`; only a published, enabled revision is read (the latest published when `version` is omitted) \u2014 anything else answers `404 mcp-export-unknown-spec`. A private revision's read is audited.",
         "operationId": "mcp_export_targets_v1_internal_mcp_export_targets_post",
         "parameters": [
           {
@@ -22229,7 +22229,7 @@
           "internal-mcp-export"
         ],
         "summary": "Run an export for the MCP `version.export` tool",
-        "description": "Internal (`X-Internal-Service-Token`). Starts an export job for any registered `target` (the pipeline of `POST /v1/export/{tenant}/jobs`) and waits up to `waitSeconds`; or, with `jobId`, collects a job a previous call left running. A conversion that loses fidelity (tier other than `lossless`) without `allowLossy` answers `state: blocked` with the report and the canonical `advisory` and emits nothing. A completed job answers with the fidelity envelope (including the structured `LossinessReport`), the guard and the files \u2014 inline up to `APIOME_MCP_EXPORT_INLINE_MAX_BYTES`, otherwise with `downloadPath`. `400` / `422` for an unknown target or invalid options; `429` when the tenant's export slots are full; `404` for an unknown job.",
+        "description": "Internal (`X-Internal-Service-Token`). Starts an export job for any registered `target` (the pipeline of `POST /v1/export/{tenant}/jobs`) and waits up to `waitSeconds`; or, with `jobId`, collects a job a previous call left running. A conversion that loses fidelity (tier other than `lossless`) without `allowLossy` answers `state: blocked` with the report and the canonical `advisory` and emits nothing. A completed job answers with the fidelity envelope (including the structured `LossinessReport`), the guard and the files \u2014 inline up to `APIOME_MCP_EXPORT_INLINE_MAX_BYTES`, otherwise with `downloadPath`. `400` / `422` for an unknown target or invalid options; `429` when the tenant's export slots are full; `404` for an unknown job. The key's owner (`keyId`) needs `versions:view` (`403`); only a published, enabled revision is exported (the latest published when `version` is omitted) \u2014 a draft, unpublished or disabled revision answers `404 mcp-export-unknown-spec`, and a `jobId` not tied to one published revision `404 mcp-export-job-unknown`. Every answer names the job's `artifact`. An export of a private revision is audited.",
         "operationId": "mcp_export_run_v1_internal_mcp_export_run_post",
         "parameters": [
           {
@@ -237030,6 +237030,12 @@
             "description": "The MCP key's tenant (trusted: internal route).",
             "example": "example"
           },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner needs `versions:view` (RCM-8).",
+            "example": "example"
+          },
           "artifact": {
             "anyOf": [
               {
@@ -237056,7 +237062,7 @@
               }
             ],
             "title": "Version",
-            "description": "Revision id or label; the latest when omitted."
+            "description": "Published revision id or label; the latest published when omitted."
           },
           "target": {
             "anyOf": [
@@ -237128,7 +237134,8 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "tenantId"
+          "tenantId",
+          "keyId"
         ],
         "title": "McpExportRunRequest",
         "description": "``version.export``: start an export (``target``) or collect one (``jobId``)."
@@ -237392,6 +237399,12 @@
             "description": "The MCP key's tenant (trusted: internal route).",
             "example": "example"
           },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner needs `versions:view` (RCM-8).",
+            "example": "example"
+          },
           "artifact": {
             "type": "string",
             "title": "Artifact",
@@ -237410,13 +237423,14 @@
               }
             ],
             "title": "Version",
-            "description": "Revision id or label; the latest when omitted."
+            "description": "Published revision id or label; the latest published when omitted."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "tenantId",
+          "keyId",
           "artifact"
         ],
         "title": "McpExportTargetsRequest",

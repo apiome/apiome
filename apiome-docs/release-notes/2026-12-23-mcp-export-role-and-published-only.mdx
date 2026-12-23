@@ -1,0 +1,27 @@
+---
+slug: mcp-export-role-and-published-only
+title: "MCP export follows the key's role and exports published versions only"
+description: "version.export and export.targets now apply the key creator's role, export only published versions, audit private reads and check a collected job's scope in every state."
+authors: [apiome]
+---
+
+**Security fix.** The MCP export tools, **version.export** and **export.targets**, skipped checks every
+other MCP tool applies. Any MCP API key could export any version of a project in its scope, including
+drafts and unpublished or disabled versions, with no role check and no audit. (#7639)
+
+{/* truncate */}
+
+- **The key's role applies.** The key acts as the person who created it, who needs the **View**
+  permission on **Versions** (`versions:view`). A key whose creator was removed is refused.
+- **Published versions only.** A draft, unpublished or disabled version answers *Unknown or non-public
+  spec.*, as the `spec.*` tools do. Without `version`, the tools export the latest **published**
+  version, not a newer draft. Drafts still export from the Export dialog and `apiome export`.
+- **Private reads are audited.** Exporting a private version writes an MCP access audit entry.
+- **Collected jobs are scope-checked in every state.** `job_id` returns a queued, running or failed job
+  only when the key's scope includes its artifact. A job not started for one published version cannot be
+  collected over MCP.
+- **Tool hints.** `export.targets` is marked read-only; `version.export` is marked as not read-only,
+  because it starts an export job that uses one of the workspace's export slots.
+- apiome-rest 1.983.2 (OpenAPI 1.795.2), apiome-mcp 0.23.2, apiome-docs 0.738.15.
+
+See [Export over MCP](/ship/export-over-mcp#who-may-export-and-which-versions).

@@ -56,11 +56,13 @@ from app.config import settings
 from app.export_job_engine import _jobs
 from app.export_source import ExportSource
 from app.main import app
+from app.mcp_export_access import PublishedRevision
 
 client = TestClient(app)
 
 TENANT_ID = "550e8400-e29b-41d4-a716-446655440000"
 TOKEN = "internal-token-0123456789"
+KEY_ID = "6f1c2b9e-0a4d-4e3b-9c1d-2a7e5f8b3c40"
 _AUTH = {"tenant_id": TENANT_ID, "user_id": "parity-user", "auth_method": "jwt"}
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -130,7 +132,12 @@ def _patched(name: str):
             patch("app.browse_export_routes.load_public_export_source", return_value=source),
             patch("app.mcp_export_routes.load_export_source", return_value=source),
             patch("app.export_job_engine.load_export_source", return_value=source),
-            patch("app.mcp_export_routes.db.get_tenant_slug_by_id", return_value="acme")]
+            patch("app.mcp_export_routes.db.get_tenant_slug_by_id", return_value="acme"),
+            # RCM-8 (#7639): the MCP key's role and published-only resolution, out of scope here.
+            patch("app.mcp_export_routes.require_export_access", return_value=_AUTH),
+            patch("app.mcp_export_routes.resolve_published_revision",
+                  return_value=PublishedRevision(source.artifact_id, source.version_record_id, "public")),
+            patch("app.mcp_export_routes.record_private_read")]
 
 
 class _Surfaces:
@@ -152,7 +159,7 @@ class _Surfaces:
             "ui+cli": self._ok(client.get(f"/v1/export/acme/targets?artifact={self.artifact}"))["targets"],
             "browse": self._ok(client.get(f"{self.browse}/targets"))["targets"],
             "mcp": self._ok(client.post("/v1/internal/mcp/export/targets",
-                                        json={"tenantId": TENANT_ID, "artifact": self.artifact},
+                                        json={"tenantId": TENANT_ID, "keyId": KEY_ID, "artifact": self.artifact},
                                         headers=mcp))["targets"],
         }
 
@@ -167,7 +174,7 @@ class _Surfaces:
     def mcp_run(self, target: str) -> Dict[str, Any]:
         """The ``version.export`` answer without ``allowLossy`` (``blocked`` when the export is lossy)."""
         return self._ok(client.post("/v1/internal/mcp/export/run",
-                                    json={"tenantId": TENANT_ID, "artifact": self.artifact, "target": target,
+                                    json={"tenantId": TENANT_ID, "keyId": KEY_ID, "artifact": self.artifact, "target": target,
                                           "confirm": True, "waitSeconds": 30},
                                     headers={"X-Internal-Service-Token": TOKEN}))
 

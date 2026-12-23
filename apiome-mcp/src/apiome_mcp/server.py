@@ -183,9 +183,12 @@ async def project_list(
         "List every registered export target for an artifact version (MFX-40.1): each target's descriptor "
         "(key, format, label), its fidelity tier and preserved share for this source, its options schema and "
         "defaults, and its format's maturity (stable, or beta: round-trip fidelity not tested in CI). "
-        "Requires an API key; exports within the key's tenant and scope. Pass a target key to "
-        "version.export. artifact: the artifact / project id; version: a revision id or label (latest when omitted)."
+        "Requires an API key whose creator holds versions:view; exports within the key's tenant and scope. Only "
+        "published, enabled revisions: a draft answers 'Unknown or non-public spec.'. Pass a target key to "
+        "version.export. artifact: the artifact / project id; version: a published revision id or label (latest "
+        "published when omitted)."
     ),
+    annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False),
 )
 async def export_targets(
     ctx: Context,
@@ -209,8 +212,11 @@ async def export_targets(
         "fails unless confirm=true. The result carries `maturity` (stable or beta) and `warnings`: a beta "
         "format adds a warning that its round-trip fidelity is not tested in CI, so check the output. "
         "When the job outlives the wait it answers state=running with jobId: call again "
-        "with job_id to collect it. Requires an API key."
+        "with job_id to collect it. Requires an API key whose creator holds versions:view. Only published, enabled "
+        "revisions are exported (version omitted: the latest published); a draft answers 'Unknown or non-public "
+        "spec.'. Starts an export job, which uses one of the workspace's export slots."
     ),
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
 )
 async def version_export(
     ctx: Context,

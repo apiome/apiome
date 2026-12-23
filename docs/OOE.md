@@ -129,7 +129,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 52 | ⬜ [#7785](https://github.com/apiome/apiome/issues/7785) | M | R20.2 · db · mcp · browse | N | "Public" has three definitions: disabled projects, versions and workspaces must be hidden on Browse and MCP (RDB-16). Decided 2026-12-05: `enabled` hides content. After #8088. |
 | 53 | ✅ [#7587](https://github.com/apiome/apiome/issues/7587) | S | R20.3 · browse | Y | Search trusts the summary table, so it can show a version that was made private (RCB-8). |
 | 54 | ✅ [#7825](https://github.com/apiome/apiome/issues/7825) | M | R19.7 · ui · rest | Y | Workspace "require two-factor" is enforced only by a page layout guard, which also fails open (RCU-21). |
-| 55 | ⬜ [#7639](https://github.com/apiome/apiome/issues/7639) | M | R19.8 · mcp · rest | Y | MCP `version.export` bypasses the role check, the audit and the published-only rule (RCM-8). |
+| 55 | ✅ [#7639](https://github.com/apiome/apiome/issues/7639) | M | R19.8 · mcp · rest | Y | MCP `version.export` bypasses the role check, the audit and the published-only rule (RCM-8). |
 | 56 | ⬜ [#7525](https://github.com/apiome/apiome/issues/7525) | M | R19.9 · rest | Y | Class-property routes accept `property_id`, `primitive_id` and `parent_id` from any tenant (RCH-2). |
 | 57 | ⬜ [#7841](https://github.com/apiome/apiome/issues/7841) | L | R19.10 · ui | Y | Proxy routes build REST URLs from unencoded request values, letting a caller reach any REST path (RCU-37). Split by route family before building. |
 | 58 | ⬜ [#7842](https://github.com/apiome/apiome/issues/7842) | S | R19.11 · ui | Y | Server-side request forgery in `POST /api/repositories/test-public-url` (RCU-38). |
