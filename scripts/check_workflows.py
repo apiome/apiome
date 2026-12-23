@@ -10,6 +10,8 @@ attack surface. This script fails when a workflow:
 * uses an action that is not pinned to a full commit SHA (``owner/repo@<40 hex>  # v1``);
 * puts untrusted event data (``github.event.*``, ``github.head_ref``, ``github.ref_name``,
   ``inputs.*``) inline in a ``run:`` script instead of passing it through ``env:``;
+* triggers on ``push`` or ``pull_request`` and has no top-level ``concurrency:`` rule (a reusable
+  workflow with no ``push`` / ``pull_request`` trigger is exempt: its caller has the rule);
 * triggers on ``pull_request_target``;
 * triggers on ``pull_request`` and has a job on a persistent self-hosted runner (a
   ``self-hosted`` label without ``ephemeral``), unless that job is listed in the baseline.
@@ -41,6 +43,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WORKFLOWS = ROOT / ".github" / "workflows"
 DEFAULT_BASELINE = ROOT / ".github" / "workflow-guard-baseline.json"
 
+# Events that start a build per commit: such a workflow needs a `concurrency:` rule (#8131).
+CONCURRENCY_TRIGGERS = {"push", "pull_request"}
 # `owner/repo[/path]@<40 hex>`: a tag or branch can be moved, a commit SHA cannot.
 PINNED_ACTION = re.compile(r"^[\w.-]+/[\w.-]+(/[^@]+)?@[0-9a-f]{40}$")
 # `docker://image@sha256:<64 hex>`: the same rule for a container action.
@@ -140,6 +144,31 @@ def _check_permissions(workflow: dict[Any, Any]) -> list[str]:
     ]
 
 
+def _check_concurrency(workflow: dict[Any, Any], triggers: set[str]) -> list[str]:
+    """Check that a ``push`` / ``pull_request`` workflow has a top-level ``concurrency:`` rule.
+
+    Args:
+        workflow: The parsed workflow document.
+        triggers: The workflow's event names.
+
+    Returns:
+        A finding when the workflow is started by ``push`` or ``pull_request`` and has no
+        ``concurrency:`` rule. A workflow that only another workflow calls (``workflow_call``,
+        no ``push`` or ``pull_request`` trigger of its own) is exempt: its caller has the rule
+        (#8131). One that also starts on a pull request needs its own, with a group that
+        differs from the caller's.
+    """
+    if not triggers & CONCURRENCY_TRIGGERS:
+        return []
+    if "concurrency" in workflow:
+        return []
+    return [
+        "no top-level `concurrency:` rule (outdated builds pile up; add "
+        "`group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` and "
+        "`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, or a different rule with a comment saying why)"
+    ]
+
+
 def _check_uses(where: str, uses: Any) -> list[str]:
     """Check that one ``uses:`` reference is pinned.
 
@@ -200,6 +229,7 @@ def check_workflow(name: str, workflow: Any, baseline: set[str]) -> tuple[list[s
     if "pull_request_target" in triggers:
         findings.append("triggers on `pull_request_target` (it runs with secrets and a write token)")
     runs_pr_code = bool(triggers & {"pull_request", "pull_request_target"})
+    findings += _check_concurrency(workflow, triggers)
 
     persistent: set[str] = set()
     jobs = workflow.get("jobs")

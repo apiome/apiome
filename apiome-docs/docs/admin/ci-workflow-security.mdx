@@ -31,7 +31,15 @@ approve the run.
 | No event data in shell text | Never write `${{ github.event.* }}`, `${{ github.head_ref }}`, `${{ github.ref_name }}` or `${{ inputs.* }}` inside `run:`. Put the value in `env:` and use the shell variable (`"$TITLE"`). |
 | No `pull_request_target` | It runs with secrets and a write token; use `pull_request`. |
 | Pull-request code stays off persistent runners | A job in a workflow that triggers on `pull_request` runs on a GitHub-hosted runner (`ubuntu-latest`) or on an ephemeral self-hosted runner (`runs-on: [self-hosted, ephemeral]`). A job whose `if:` requires another event (`github.event_name == 'push'`) is exempt. |
+| Outdated builds cancel themselves | A workflow started by `push` or `pull_request` has a top-level `concurrency:` rule. Use `group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` and `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`: a new commit cancels the older build of its pull request, while a build of `main` that has started always finishes. A workflow that needs a different rule says why in a comment. A reusable workflow (`workflow_call`) with no `push` or `pull_request` trigger of its own has no rule: its caller has it. One that also runs on pull requests has its own rule, with a group that differs from its caller's (a called run takes the caller's `github.workflow`, so with the same group it would cancel itself). |
 | Policy checks come from the base branch | A check that judges the pull request (the [changeset check](./release-the-cli.md#the-changeset-check)) runs its script from the base branch, so a pull request cannot edit the rule that judges it. |
+
+When a pull request is merged or closed, the **Cancel builds of a closed pull request** workflow
+(`.github/workflows/cancel-closed-pr-builds.yml`) cancels the builds still waiting or running for its
+branch. It runs on a GitHub-hosted runner, checks out no code, and has `actions: write` and nothing
+else. A cancelled build of a closed pull request is not a failure that blocks anything: the pull
+request has no reader left. When several versions reach `main` quickly, an image is published for
+the newest waiting one, not for each.
 
 Dependabot (`.github/dependabot.yml`) opens a weekly pull request that moves the pinned SHAs and
 their tag comments.

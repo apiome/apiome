@@ -1,0 +1,24 @@
+---
+slug: outdated-builds-cancel-themselves
+title: "Outdated builds cancel themselves"
+description: "A new commit cancels the older build of its pull request, and a merged or closed pull request cancels its waiting builds."
+authors: [apiome]
+---
+
+**For contributors.** Builds no longer pile up for commits and branches nobody is waiting on. (#8131)
+
+{/* truncate */}
+
+## Changed
+
+- **A new commit replaces the older build.** Every workflow started by `push` or `pull_request` has
+  a `concurrency` rule: on a pull request, a new commit cancels the older build at once.
+- **A build of `main` that has started always finishes.** Of the builds still waiting, GitHub keeps
+  only the newest, so when several versions reach `main` quickly an image is published for the
+  newest waiting one, not for each.
+- **A merged or closed pull request cancels its own builds.** The new **Cancel builds of a closed
+  pull request** workflow cancels what is waiting or running for the branch.
+- **The workflow guard keeps it that way.** `scripts/check_workflows.py` fails on a workflow with
+  one of these triggers and no `concurrency` rule.
+
+See [CI workflow security](/admin/ci-workflow-security).
