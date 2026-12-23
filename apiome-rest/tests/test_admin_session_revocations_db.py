@@ -17,6 +17,7 @@ import uuid
 from hashlib import sha256
 from typing import Iterator, List
 
+import psycopg2
 import pytest
 
 from app.admin_session import is_admin_session_revoked, verify_admin_session_token
@@ -43,9 +44,30 @@ def _mint(jti: str) -> str:
     return f"{encoded}.{sig}"
 
 
+def _skip_without_revocations_table() -> None:
+    """Skip the calling test when no database is reachable, or it is not migrated to V494.
+
+    The REST suite runs without PostgreSQL (``DATABASE_URL`` empty in CI), so a ``requires_db``
+    test must skip there rather than fail on the connection (REL-2, #8082).
+    """
+    try:
+        conn = psycopg2.connect(settings.effective_database_url, connect_timeout=3)
+    except psycopg2.OperationalError:
+        pytest.skip("no database reachable")
+    try:
+        with conn.cursor() as probe:
+            probe.execute("SELECT to_regclass('apiome.admin_session_revocations')")
+            migrated = probe.fetchone()[0] is not None
+    finally:
+        conn.close()
+    if not migrated:
+        pytest.skip("V494 not applied")
+
+
 @pytest.fixture
 def signed_out(monkeypatch) -> Iterator[List[str]]:
     """Configure the signing secret; yield a list of jtis to write as signed out, deleted afterwards."""
+    _skip_without_revocations_table()
     monkeypatch.setattr(settings, "admin_session_secret", _SECRET)
     monkeypatch.setattr(settings, "admin_password", None)
     jtis: List[str] = []

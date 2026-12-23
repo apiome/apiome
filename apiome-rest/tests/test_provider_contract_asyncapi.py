@@ -306,7 +306,7 @@ _TARGET = ContractTarget(
 
 
 def test_an_asyncapi_contract_is_compared_with_the_pacts_messages() -> None:
-    stored = store._compare(_corpus_pact("fail-06-body-schema"), _orders(), _TARGET)
+    stored = store.compare_with_target(_corpus_pact("fail-06-body-schema"), _orders(), _TARGET)
     assert stored.payload["contractType"] == "asyncapi"
     assert stored.payload["providerContractSha"] == "e" * 64
     assert stored.success is False
@@ -315,14 +315,14 @@ def test_an_asyncapi_contract_is_compared_with_the_pacts_messages() -> None:
 
 def test_an_openapi_contract_still_reports_messages_as_not_http() -> None:
     oas = {"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "paths": {}}
-    stored = store._compare(_corpus_pact("pass-01-v3-topic-with-template"), oas, _TARGET)
+    stored = store.compare_with_target(_corpus_pact("pass-01-v3-topic-with-template"), oas, _TARGET)
     assert "contractType" not in stored.payload
     (interaction,) = stored.payload["interactions"]
     assert [note["code"] for note in interaction["fidelity"]] == ["interaction-not-http"]
 
 
 def test_a_broken_asyncapi_contract_is_stored_as_not_comparable() -> None:
-    stored = store._compare(_corpus_pact("pass-01-v3-topic-with-template"), {"asyncapi": "9.0.0"}, _TARGET)
+    stored = store.compare_with_target(_corpus_pact("pass-01-v3-topic-with-template"), {"asyncapi": "9.0.0"}, _TARGET)
     assert stored.success is False
     assert "AsyncAPI 2.x or 3.x" in stored.payload["error"]["message"]
 
@@ -333,7 +333,7 @@ def test_every_message_failure_and_warning_belongs_to_a_message_check(code: str)
 
 
 def test_the_fidelity_report_lists_the_message_checks() -> None:
-    stored = store._compare(_corpus_pact("partial-06-mixed-pact"), _orders(), _TARGET)
+    stored = store.compare_with_target(_corpus_pact("partial-06-mixed-pact"), _orders(), _TARGET)
     report = build_fidelity_report(stored.payload)
     assert (report["contractType"], report["asyncapiVersion"]) == ("asyncapi", "3.0.0")
     assert "oasVersion" not in report
@@ -351,7 +351,7 @@ def test_the_fidelity_report_lists_the_message_checks() -> None:
 
 
 def test_message_notes_are_attributed_to_their_check() -> None:
-    stored = store._compare(_corpus_pact("partial-05-rules-and-generators"), _orders(), _TARGET)
+    stored = store.compare_with_target(_corpus_pact("partial-05-rules-and-generators"), _orders(), _TARGET)
     (interaction,) = build_fidelity_report(stored.payload)["interactions"]
     statuses = {check["check"]: check["status"] for check in interaction["checks"]}
     assert statuses["message.matching-rules"] == "partial"
@@ -360,7 +360,7 @@ def test_message_notes_are_attributed_to_their_check() -> None:
 
 def test_a_report_with_no_message_says_so() -> None:
     pact = {"interactions": [{"description": "x", "request": {"method": "GET", "path": "/"}, "response": {}}]}
-    stored = store._compare(pact, _orders(), _TARGET)
+    stored = store.compare_with_target(pact, _orders(), _TARGET)
     report = build_fidelity_report(stored.payload)
     assert report["strength"] == "none"
     assert report["statement"] == (
@@ -370,7 +370,7 @@ def test_a_report_with_no_message_says_so() -> None:
 
 def test_an_openapi_report_is_unchanged_by_message_support() -> None:
     oas = {"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "paths": {}}
-    report = build_fidelity_report(store._compare(_corpus_pact("pass-01-v3-topic-with-template"), oas, _TARGET).payload)
+    report = build_fidelity_report(store.compare_with_target(_corpus_pact("pass-01-v3-topic-with-template"), oas, _TARGET).payload)
     assert report["oasVersion"] == "3.1.0"
     assert "contractType" not in report
     (interaction,) = report["interactions"]

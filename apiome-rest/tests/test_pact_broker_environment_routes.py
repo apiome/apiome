@@ -99,10 +99,15 @@ def _auth() -> Iterator[None]:
 
 @pytest.fixture
 def allowed() -> Iterator[MagicMock]:
-    """Every permission granted, in both broker route modules."""
+    """Every permission granted, in both broker route modules.
+
+    The can-i-deploy verdict stored beside a recording (V455) is faked too: it reads the matrix,
+    and these tests fake the store (``test_pact_environment_board`` covers the verdict).
+    """
     with (
         patch(f"{_ROUTES}.enforce_permission", return_value="test-user-id") as enforce,
         patch("app.pact_broker_routes.enforce_permission", return_value="test-user-id"),
+        patch(f"{_ROUTES}.verdict_when_recorded", return_value=None),
     ):
         yield enforce
 

@@ -695,14 +695,23 @@ def create_contract(
     return db._guarded_tx(work)
 
 
+#: The columns of a locked contract that a change reads: its id and the settings
+#: :func:`_row_fields` turns into :class:`ContractFields` (DBP-1.13: no ``SELECT *``).
+_LOCKED_COLUMNS = (
+    "id, name, description, project_id, version_policy, profile, mode, ignore_rules, "
+    "owner_team_id, consumer_id, labels"
+)
+
+
 def _lock_live(cursor: Any, tenant_id: str, slug: str) -> Dict[str, Any]:
-    """Lock a live contract's row for a change, and return it.
+    """Lock a live contract's row for a change, and return the columns a change reads.
 
     Raises:
         ContractNotFoundError: Unknown, deleted or another workspace's.
     """
     cursor.execute(
-        "SELECT * FROM apiome.contract WHERE tenant_id = %s::uuid AND slug = %s AND deleted_at IS NULL FOR UPDATE",
+        f"SELECT {_LOCKED_COLUMNS} FROM apiome.contract"
+        " WHERE tenant_id = %s::uuid AND slug = %s AND deleted_at IS NULL FOR UPDATE",
         (tenant_id, slug),
     )
     row = cursor.fetchone()

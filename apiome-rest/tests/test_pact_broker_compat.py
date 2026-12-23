@@ -195,7 +195,9 @@ def test_each_catalogued_method_reaches_the_route_its_status_promises(endpoint: 
 
 
 def test_the_501_routes_stay_out_of_the_openapi_document() -> None:
-    paths = app.openapi()["paths"]
+    # Only the broker mount: other areas have real `…/badge` routes (Contracts, SCT-7).
+    paths = [path for path in app.openapi()["paths"] if path.startswith(BROKER_PREFIX)]
+    assert paths, "no Pact Broker route in the OpenAPI document"
     assert not any("{rest" in path or path.endswith("/badge") for path in paths)
 
 

@@ -2,7 +2,8 @@
  * Export controls × role — X4 (#6225).
  *
  * `docs/export-permission-matrix.json` tables every export action and the controls that offer it;
- * every row is a member action, so apiome-rest lets viewer, editor and owner perform each one
+ * a row with `permission: null` is a member action, which apiome-rest lets viewer, editor and owner
+ * perform, and a row with a `resource:action` permission is refused to the roles whose grants lack it
  * (`apiome-rest/tests/test_export_permission_matrix.py`). This suite renders each screen the table
  * names as every role, with the studio released (`NEXT_PUBLIC_APIOME_PREVIEW_FEATURES=export-studio`),
  * and checks each control is offered exactly when the role may perform its action — so no control is
@@ -80,7 +81,7 @@ import { RecentAsyncJobsPanel } from '../src/app/components/ade/dashboard/asyncJ
 import { __resetExportJobTrackerForTests } from '../src/app/components/ade/dashboard/export/exportJobTracker';
 import { __resetVerifyCacheForTests } from '../src/app/components/ade/dashboard/export/exportVerifyCache';
 import { EXPORT_DIALOG_PREVIEWS, mockExportDialogFetch } from './helpers/export-dialog-fixture';
-import { EXPORT_MATRIX, ROLES, controlsOn, screenMismatches } from './helpers/permission-matrix';
+import { EXPORT_MATRIX, MATRIX, ROLES, controlsOn, screenMismatches } from './helpers/permission-matrix';
 
 /** Every screen this suite renders; the table may name no other. */
 const SCREENS = ['catalog', 'studio-verify', 'studio-review', 'generate-progress', 'mock-test-drive', 'recent-jobs'];
@@ -254,8 +255,11 @@ afterEach(() => {
 });
 
 describe('the export table', () => {
-  it('makes every export action a member action', () => {
-    for (const action of EXPORT_MATRIX.actions) expect([action.id, action.permission]).toEqual([action.id, null]);
+  it('makes every export action a member action or one the role grants name', () => {
+    const vocabulary = new Set(Object.values(MATRIX.roles).flatMap((spec) => spec.grants));
+    for (const action of EXPORT_MATRIX.actions) {
+      expect([action.id, action.permission === null || vocabulary.has(action.permission)]).toEqual([action.id, true]);
+    }
   });
 
   it('puts every control on a screen this suite renders', () => {

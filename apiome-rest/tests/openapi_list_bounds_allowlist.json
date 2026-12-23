@@ -209,6 +209,10 @@
     "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/compliance": "bounded-by-parent",
     "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/versions/{number}": "single-resource",
     "/v1/tenants/{tenant_slug}/agreement-templates": "capped-in-sql",
-    "/v1/tenants/{tenant_slug}/agreement-templates/{template_id}": "single-resource"
+    "/v1/tenants/{tenant_slug}/agreement-templates/{template_id}": "single-resource",
+    "/v1/tenants/{tenant_slug}/projects/{project_ref}/consumers/{consumer_ref}": "single-resource",
+    "/v1/tenants/{tenant_slug}/pact-setup": "capped-in-sql",
+    "/v1/tenants/{tenant_slug}/pact-migration/runs/{run_id}": "single-resource",
+    "/v1/versions/{tenant_slug}/{project_id}/{version_record_id}/contract-tests-publish-gate": "single-resource"
   }
 }

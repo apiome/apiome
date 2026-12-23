@@ -1,19 +1,29 @@
 """The export permission matrix, proved route by route — X4 (#6225).
 
 ``docs/export-permission-matrix.json`` tables every export action: the REST calls that perform it,
-the permission it needs and the UI controls that offer it. Every row needs ``permission: null`` —
-membership of the tenant — so viewer, editor and owner may each perform every row, and another
-member's job is listed, polled, downloaded and cancelled like one's own. The roles and their grants
-are the RC6-H5 table's (``docs/catalog-projects-permission-matrix.json``, #6212). The UI suite
+the permission it needs and the UI controls that offer it. Every route needs membership of the
+tenant. A row with ``permission: null`` needs nothing more, so viewer, editor and owner may each
+perform it, and another member's job is listed, polled, downloaded and cancelled like one's own. A
+row with ``permission: "<resource>:<action>"`` is one whose route also asks the permission guard for
+that grant — the export settings (presets, delivery profiles, storage credentials, auto-export),
+delivery and registry push routes. The roles and their grants are the RC6-H5 table's
+(``docs/catalog-projects-permission-matrix.json``, #6212), and a row is proved the way that table's
+are (``tests/test_permission_matrix.py``). The UI suite
 (``apiome-ui/tests/permission-matrix-export.test.tsx``) reads the same file.
 
 This suite checks:
 
-* for viewer / editor / owner and every REST call in the table, the call gets past auth without
-  consulting a permission guard: each call's ``reach`` — the first thing the route does once auth
-  has passed — is stubbed to answer a sentinel 418, so the call never touches the database;
+* for viewer / editor / owner and every REST call of a member-only row, the call gets past auth
+  without consulting a permission guard: each call's ``reach`` — the first thing the route does once
+  auth has passed — is stubbed to answer a sentinel 418, so the call never touches the database;
+* for every REST call of a row with a permission, the guard asks for that permission (after any
+  earlier one the row's ``guards`` lists): a role the table allows passes it — the predicate answers
+  the row's permission with the sentinel 418 — and a role it refuses gets the guard's 403 naming the
+  permission it lacks;
 * every call refuses a caller outside the tenant (a signed-in user who is not a member, an API key
-  of another tenant) with 403 and an anonymous caller with 401, before the route runs;
+  of another tenant) with 403 and an anonymous caller with 401, before the route runs — except a
+  signed link (``auth: "signed-link"``), whose signature is the credential: it takes no sign-in, and a
+  bad signature is 403;
 * a job started by one member is polled, downloaded and cancelled by a viewer of the same tenant,
   while a job id of another tenant is 404 on every job route, even to a member of both tenants;
 * every export route the app mounts has a row, so a new route cannot skip the table.
@@ -35,14 +45,33 @@ from app.auth import validate_authentication
 from app.database import db
 from app.main import app
 from tests.test_export_job_routes import _source
-from tests.test_permission_matrix import ROLES, as_role, role_may  # noqa: F401 - `as_role` is a fixture
+from tests.test_permission_matrix import GRANTED, MATRIX as ROLE_MATRIX, ROLES, as_role, role_may  # noqa: F401 - `as_role` is a fixture
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 MATRIX_PATH = _REPO_ROOT / "docs" / "export-permission-matrix.json"
 MATRIX: Dict[str, Any] = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
 
+#: The id in a deferred-fidelity link (`/targets/fidelity/{token}`): an opaque job id, not a credential.
+FIDELITY_LINK_ID = "fidelity-link-1"
+
 #: Values substituted into the table's path, query and body templates.
-PATH_VALUES = {"tenant": "acme", "item": "cat-1", "job": "job-1", "mock": "mock-1"}
+PATH_VALUES = {
+    "tenant": "acme",
+    "item": "cat-1",
+    "job": "job-1",
+    "mock": "mock-1",
+    "token": FIDELITY_LINK_ID,
+    # The webhook delivery body's HMAC signing value (20+ characters); a test value, not a credential.
+    "signing": "signing-value-for-permission-tests",
+    "tool": "buf",
+    "delivery_id": "delivery-1",
+    "credential_id": "cred-1",
+    "profile_id": "profile-1",
+    "preset": "nightly-sync",
+    "preset_id": "preset-1",
+    "subscription_id": "sub-1",
+    "run_id": "run-1",
+}
 
 #: The status a stubbed ``reach`` answers with: the call got past auth and every guard.
 REACHED = 418
@@ -67,13 +96,27 @@ def _calls() -> Iterator[Any]:
             yield action, call
 
 
+def _body(call: Dict[str, Any]) -> Any:
+    """The call's filled-in body; a webhook delivery also gets its required signing value.
+
+    The table leaves that field out so the repository holds no secret-shaped literal; the value
+    here is a test value of the required length, not a credential.
+    """
+    if "body" not in call:
+        return None
+    body = _fill(call["body"])
+    if call["method"] == "POST" and call["path"].endswith("/deliveries/webhook"):
+        body = {**body, "secret": PATH_VALUES["signing"]}
+    return body
+
+
 def _send(call: Dict[str, Any], headers: Dict[str, str] | None = None):
     """Send one table call, filled in for tenant ``acme``."""
     return client.request(
         call["method"],
         _fill(call["path"]),
         params=_fill(call.get("query") or {}),
-        json=_fill(call["body"]) if "body" in call else None,
+        json=_body(call),
         headers=headers or {},
     )
 
@@ -82,18 +125,36 @@ def _reached(*_args: Any, **_kwargs: Any) -> None:
     raise HTTPException(status_code=REACHED, detail="reached the route")
 
 
+def _signed_link(call_or_action: Dict[str, Any]) -> bool:
+    """Whether the row is a signed link: its signature is the credential, so no sign-in is taken."""
+    return call_or_action.get("auth") == "signed-link"
+
+
+def _guards(action: Dict[str, Any]) -> list:
+    """The permissions the row's routes check, in order (just ``permission`` unless ``guards`` says)."""
+    return list(action.get("guards") or [action["permission"]])
+
+
 # ---------------------------------------------------------------------------
 # The table itself.
 # ---------------------------------------------------------------------------
 
 
 def test_every_action_is_a_member_action_with_a_rest_call() -> None:
-    """Each row names a REST call and needs membership only (``permission: null``)."""
+    """Each row names a REST call, and a permission (if any) the role grants use."""
+    vocabulary = {grant for spec in ROLE_MATRIX["roles"].values() for grant in spec["grants"]}
     ids = [action["id"] for action in MATRIX["actions"]]
     assert len(ids) == len(set(ids)), "duplicate action ids"
     for action in MATRIX["actions"]:
         assert action["rest"], f"{action['id']} has no REST call"
-        assert action["permission"] is None, f"{action['id']}: export routes check membership only"
+        permission = action["permission"]
+        if permission is not None:
+            assert permission in vocabulary, f"{action['id']}: {permission} is not a role grant"
+            assert permission in _guards(action), f"{action['id']}: guards omit {permission}"
+            assert set(_guards(action)) <= vocabulary, f"{action['id']}: a guard is not a role grant"
+            assert not _signed_link(action), f"{action['id']}: a signed link checks no permission"
+        else:
+            assert "guards" not in action, f"{action['id']}: a member-only row lists guards"
         assert action["ui"] or action.get("ui_note"), f"{action['id']}: no control and no note why"
         for call in action["rest"]:
             assert call.get("reach"), f"{action['id']} {call['path']} names no reach"
@@ -121,7 +182,7 @@ def test_every_export_route_has_a_row() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Every role of the tenant reaches every route.
+# Every role of the tenant reaches a member-only route, and meets a guarded one's guard.
 # ---------------------------------------------------------------------------
 
 
@@ -130,6 +191,7 @@ def test_every_export_route_has_a_row() -> None:
     [
         pytest.param(action, call, role, id=f"{action['id']}:{call['method']}:{call['path']}:{role}")
         for action, call in _calls()
+        if action["permission"] is None
         for role in ROLES
     ],
 )
@@ -143,6 +205,51 @@ def test_each_role_reaches_each_route(as_role, action, call, role) -> None:  # n
     assert response.status_code == REACHED, (
         f"{role} should reach {call['method']} {call['path']}: {response.status_code} {response.text[:200]}"
     )
+
+
+@pytest.mark.parametrize(
+    "action,call,role",
+    [
+        pytest.param(action, call, role, id=f"{action['id']}:{call['method']}:{call['path']}:{role}")
+        for action, call in _calls()
+        if action["permission"] is not None
+        for role in ROLES
+    ],
+)
+def test_each_role_meets_the_guard_as_the_table_says(as_role, action, call, role) -> None:  # noqa: F811
+    """A refused role gets the guard's 403; an allowed one passes it, having been asked the row's permission.
+
+    As in ``test_permission_matrix``, the predicate answers a granted permission with the sentinel
+    418 — but only the row's own; an earlier guard the role holds (``guards``) is simply passed, so
+    the call goes on to the row's permission.
+    """
+    asked = as_role(role)
+    permission = action["permission"]
+    guarded = db.user_has_permission  # as_role's predicate, which raises 418 for a granted permission
+
+    def predicate(tenant_id, user_id, resource, verb) -> bool:
+        try:
+            return guarded(tenant_id, user_id, resource, verb)
+        except HTTPException as exc:
+            if exc.status_code == GRANTED and f"{resource}:{verb}" != permission:
+                return True
+            raise
+
+    with patch.object(db, "user_has_permission", side_effect=predicate):
+        response = _send(call)
+
+    if role_may(role, permission):
+        assert asked == _guards(action), f"{action['id']}: the guard asked {asked}, not {_guards(action)}"
+        assert response.status_code == GRANTED, (
+            f"{role} should pass {call['method']} {call['path']}: {response.status_code} {response.text[:200]}"
+        )
+        return
+    lacking = next(guard for guard in _guards(action) if not role_may(role, guard))
+    assert asked == _guards(action)[: _guards(action).index(lacking) + 1], (
+        f"{action['id']}: the guard asked {asked} (status {response.status_code}: {response.text[:200]})"
+    )
+    assert response.status_code == 403, f"{role} should be refused: {response.status_code} {response.text[:200]}"
+    assert lacking in response.json()["detail"]
 
 
 # ---------------------------------------------------------------------------
@@ -159,7 +266,14 @@ def real_auth(monkeypatch):
 
 
 ALL_CALLS = [
-    pytest.param(call, id=f"{action['id']}:{call['method']}:{call['path']}") for action, call in _calls()
+    pytest.param(call, id=f"{action['id']}:{call['method']}:{call['path']}")
+    for action, call in _calls()
+    if not _signed_link(action)
+]
+SIGNED_LINK_CALLS = [
+    pytest.param(call, id=f"{action['id']}:{call['method']}:{call['path']}")
+    for action, call in _calls()
+    if _signed_link(action)
 ]
 
 
@@ -192,6 +306,16 @@ def test_an_anonymous_caller_is_refused(real_auth, call) -> None:
         response = _send(call)
     assert response.status_code == 401, response.text
     reach.assert_not_called()
+
+
+@pytest.mark.parametrize("call", SIGNED_LINK_CALLS)
+def test_a_signed_link_takes_no_sign_in_and_refuses_a_bad_signature(real_auth, call) -> None:
+    """A signed link is checked by its signature alone: anonymous reaches it, a bad signature is 403."""
+    with patch(call["reach"], side_effect=_reached) as reach:
+        assert _send(call).status_code == REACHED
+    reach.assert_called_once()
+    response = _send(call)
+    assert response.status_code == 403, response.text
 
 
 # ---------------------------------------------------------------------------

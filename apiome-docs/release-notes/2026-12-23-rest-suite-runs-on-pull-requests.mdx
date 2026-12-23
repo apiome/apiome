@@ -1,0 +1,27 @@
+---
+slug: rest-suite-runs-on-pull-requests
+title: "The REST test suite is green and runs on every pull request"
+description: "apiome-rest's full pytest suite and its generated-page checks now run, sharded, on pull requests, and the nightly run opens an issue when it fails."
+authors: [apiome]
+---
+
+**Reliability.** The full apiome-rest test suite had 37 failures and ran only at night, so REST changes
+merged untested. It is green again and now runs on every pull request that touches `apiome-rest/` or
+the files its tests read. (#8082)
+
+{/* truncate */}
+
+- **Sharded to answer in about 15 minutes.** The suite runs in eight parallel shards on GitHub-hosted
+  runners, beside the generated-page checks (supported formats, format counts, maturity, Pact Broker
+  compatibility, corpus parity). One check, **REST suite result**, reports them all.
+- **A stale page no longer hides the tests.** Each generated-page check runs even when another fails,
+  and pytest runs in its own job.
+- **Nightly failures open an issue.** The nightly run keeps coverage and opens, or comments on, one
+  issue titled *Nightly REST suite failed*.
+- **Fixes found on the way.** A schema-instance check no longer reads the database on the event loop;
+  `POST /pact-broker/pacts/generate` accepts a `pact:read` key, as the CLI page says; mock-capture field
+  usage can only name a capture session of its own workspace.
+- apiome-rest 1.983.4 (OpenAPI 1.795.4), apiome-db 0.334.3, apiome-cli 0.205.1, apiome-ui 0.793.2,
+  apiome-docs 0.738.17.
+
+See [The REST test suite](/admin/rest-test-suite).

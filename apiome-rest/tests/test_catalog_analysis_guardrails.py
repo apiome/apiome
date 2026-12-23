@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from time_budget import budget
 from test_catalog_analysis_routes import _CATALOG_ITEM, _analysis_row, _wire_store
 
 from app.analysis_telemetry import analysis_telemetry
@@ -142,9 +143,8 @@ def test_serving_a_maximally_sized_tree_fits_the_soft_budget() -> None:
     bounded = bound_document(document, max_nodes=MAX_TREE_NODES // 2, max_depth=32)
     apply_value_visibility(bounded, ValueVisibility.NONE, policy_source="request")
     elapsed = time.perf_counter() - started
-    assert elapsed < READ_BOUND_SOFT_BUDGET_SECONDS, (
-        f"read-time bounding took {elapsed:.3f}s (budget {READ_BOUND_SOFT_BUDGET_SECONDS}s)"
-    )
+    allowed = budget(READ_BOUND_SOFT_BUDGET_SECONDS)  # scaled on a shared CI runner (REL-2)
+    assert elapsed < allowed, f"read-time bounding took {elapsed:.3f}s (budget {allowed}s)"
 
 
 # ---------------------------------------------------------------------------

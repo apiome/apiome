@@ -53,6 +53,9 @@ uv run --no-project --with pyyaml python scripts/check_workflows.py
 uv run --no-project --with pyyaml python -m unittest scripts/tests/test_check_workflows.py
 ```
 
+The REST test suite follows these rules: its pull-request jobs run on GitHub-hosted runners only. See
+[The REST test suite](./rest-test-suite.mdx).
+
 ### The baseline
 
 When the guard was added, the pull-request workflows still ran on persistent self-hosted runners.

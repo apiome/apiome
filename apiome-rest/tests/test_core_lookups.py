@@ -83,7 +83,6 @@ FULL_ROW_CALLERS = frozenset(
         "database.py::create_version_branch_from_revision",
         "database.py::create_version_push_transaction",
         "database.py::freeze_version_schema",
-        "database.py::resolve_successor_revision_chain",
         "database.py::set_version_mock_enabled",
         "database.py::set_version_mock_scenarios",
         "database.py::update_project",

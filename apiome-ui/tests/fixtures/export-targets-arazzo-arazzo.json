@@ -64,7 +64,8 @@
         "dropped": 0,
         "approximated": 0,
         "synthesized": 0
-      }
+      },
+      "maturity": "stable"
     }
   ]
 }

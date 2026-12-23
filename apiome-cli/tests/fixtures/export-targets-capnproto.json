@@ -71,7 +71,8 @@
         "dropped": 4,
         "approximated": 9,
         "synthesized": 15
-      }
+      },
+      "maturity": "beta"
     }
   ]
 }

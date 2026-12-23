@@ -86,7 +86,7 @@ broker (`/v1/tenants/<workspace>/pact-broker`) and the hosted verifier
 
 | Scope | Allows | Commands |
 | --- | --- | --- |
-| `pact:read` | Every read of the broker, the hosted verifier and the pacticipants, fetching the pacts to verify, and checking a pact before publishing | `can-i-deploy`, `check`, `describe-version`, `list-pacticipants`, a verifier fetching its pacts |
+| `pact:read` | Every read of the broker, the hosted verifier and the pacticipants, fetching the pacts to verify, checking a pact before publishing, and generating one from a mock capture (which stores nothing) | `can-i-deploy`, `check`, `record` (without `--publish`), `describe-version`, `list-pacticipants`, a verifier fetching its pacts |
 | `pact:publish` | Publishing pacts and provider contracts, tagging a version or recording its branch, recording a deployment or release | `publish`, `publish-provider-contract`, `record-deployment`, `record-undeployment`, `record-release`, `record-support-ended` |
 | `pact:verify` | Publishing verification results, sending a verifier report, hosted verification, registering provider states, tagging the provider version | `verify`, `publish-verification-results`, a Pact verifier with `publishVerificationResults` |
 
