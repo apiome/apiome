@@ -98,7 +98,8 @@
         "dropped": 6,
         "approximated": 3,
         "synthesized": 0
-      }
+      },
+      "maturity": "stable"
     },
     {
       "descriptor": {
@@ -148,7 +149,8 @@
         "dropped": 5,
         "approximated": 4,
         "synthesized": 10
-      }
+      },
+      "maturity": "beta"
     }
   ]
 }

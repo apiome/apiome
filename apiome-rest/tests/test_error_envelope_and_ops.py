@@ -151,7 +151,8 @@ def test_health_backward_compatible_shape():
     # Bundled-toolchain verdict (FMT-1.3, #5414) — additive, and never a filesystem path.
     # The document store as a dependency (COA-5.9, #7085) — additive too.
     assert set(body) == {"status", "database", "toolchain", "document_store"}
-    assert set(body["document_store"]) == {"status", "backend", "fallback"}
+    # COA-5.15 added how many tenants' own buckets are down — additive as well.
+    assert set(body["document_store"]) == {"status", "backend", "fallback", "tenant_buckets_unavailable"}
     toolchain = body["toolchain"]
     assert set(toolchain) == {"status", "enforced", "required", "available", "missing"}
     assert toolchain["status"] in {"ok", "degraded", "failed"}

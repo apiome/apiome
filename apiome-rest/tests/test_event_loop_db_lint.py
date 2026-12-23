@@ -55,6 +55,10 @@ ALLOWLIST: Dict[str, str] = {
         "release_halted_run is a coroutine that makes each of its database calls through "
         "asyncio.to_thread."
     ),
+    "schema_validation_routes.py::validate_instance_against_schema::db-on-loop": (
+        "check_schema_instance is a coroutine that makes each of its database calls (the schema "
+        "lookup, the workspace's ignore rules, detection) through run_in_threadpool."
+    ),
 }
 
 

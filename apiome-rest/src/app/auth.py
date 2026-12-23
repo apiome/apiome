@@ -62,7 +62,7 @@ API_KEY_SCOPE_REGISTRY_WRITE = "registry:write"
 #: hosted verifier at ``/v1/tenants/{tenant}/pact-verifier``.
 #:
 #: * ``pact:read`` admits every GET of both mounts and their read-only POSTs (``for-verification``,
-#:   the pre-publish ``pacts/check``, the provider-state check) — what ``can-i-deploy`` and a
+#:   the pre-publish ``pacts/check``, ``pacts/generate``, the provider-state check) — what ``can-i-deploy`` and a
 #:   verifier fetching its pacts need — and the reads of the pacticipant registry at
 #:   ``/v1/tenants/{tenant}/pacticipants``.
 #: * ``pact:publish`` admits the consumer and deploy pipeline's writes: publishing pacts and provider
@@ -241,6 +241,9 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("POST", re.compile(_PACT_BROKER_PATH + r"/pacts/provider/[^/]+/for-verification/?$"), API_KEY_SCOPE_PACT_READ),
     # PFX-8.4 (#7301): the pre-publish check compares and stores nothing, so it is a read.
     ("POST", re.compile(_PACT_BROKER_PATH + r"/pacts/check/?$"), API_KEY_SCOPE_PACT_READ),
+    # PFX-9.2 (#7320): generating a pact from a mock capture stores nothing either (publishing it is
+    # `pacts/record`, a `pact:publish` write).
+    ("POST", re.compile(_PACT_BROKER_PATH + r"/pacts/generate/?$"), API_KEY_SCOPE_PACT_READ),
     # PFX-8.6 (#7303): so is the provider-contract check.
     (
         "POST",

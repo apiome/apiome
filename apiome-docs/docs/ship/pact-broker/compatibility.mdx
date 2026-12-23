@@ -76,7 +76,7 @@ that pact, version or pacticipant does not exist.
 
 {/* pact-broker-compat:begin — generated, do not edit by hand. Regenerate with: cd apiome-rest && uv run python scripts/generate_pact_broker_compat_doc.py */}
 
-Checked against Pact Broker **2.124.0**: 109 endpoints — **45** supported, **6** partial, **0** planned, **58** not planned.
+Checked against Pact Broker **2.124.0**: 110 endpoints — **46** supported, **6** partial, **0** planned, **58** not planned.
 
 ### Index
 
@@ -255,6 +255,7 @@ Checked against Pact Broker **2.124.0**: 109 endpoints — **45** supported, **6
 | `/pacts/record` — Publish, hold or skip a pact recorded in CI | `POST` | — | ✅ Supported | Used by `apiome pact record --publish`, the `record` command of the GitHub Action. Not a Pact Broker endpoint. Applies the mock's standing recording policy to a pact generated from a capture session: publish only when the tests passed (or always), and publish a pact that got looser while telling the owners, or hold it for review (PFX-9.6, #7324). |
 | `/pacts/generate/traffic` — Count the past traffic a pact can be generated from | `GET` | — | ✅ Supported | Used by The Pact from a mock page. Not a Pact Broker endpoint. How many captured calls one mock version holds for a consumer in a window and from a caller, and the callers in the window; stores nothing (PFX-9.5, #7323). |
 | `/pacts/generate/scenarios` — List the operation × scenario pairs a pact can be built from | `GET` | — | ✅ Supported | Used by The Pact from a mock page. Not a Pact Broker endpoint. Operations × the version's mock scenarios: what the mock answers to each pair, or why it cannot serve it; stores nothing (PFX-9.5, #7323). |
+| `/pacts/provider/{provider}/consumer/{consumer}/pact-version/{sha}/external-verification-results` — Upload a verification report produced elsewhere | `POST` | — | ✅ Supported | Used by The results upload of the Verify page, CI that runs the verifier itself. Not a Pact Broker endpoint. Reads a JSON or JUnit XML report from a verifier run outside Apiome and stores it as the pact version's verification result (PFX-8.9, #7306). |
 | `/contracts/provider/{provider}/version/{providerVersion}/check` — Check a provider contract before publishing it | `POST` | — | ✅ Supported | Used by The Publish a provider contract page. Not a Pact Broker endpoint. Takes the publish body (or `contentUrl`) and reports what the publish would record against each consumer's pact, the operations no pact uses, and a conflicting earlier contract; stores nothing (PFX-8.6, #7303). |
 
 {/* pact-broker-compat:end */}

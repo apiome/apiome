@@ -972,6 +972,18 @@ ENDPOINTS: Tuple[BrokerEndpoint, ...] = (
     ),
     _e(
         _G_APIOME,
+        _SHA + "/external-verification-results",
+        "Upload a verification report produced elsewhere",
+        "POST",
+        "POST",
+        used_by="The results upload of the Verify page, CI that runs the verifier itself",
+        note=(
+            "Not a Pact Broker endpoint. Reads a JSON or JUnit XML report from a verifier run outside "
+            "Apiome and stores it as the pact version's verification result (PFX-8.9, #7306)."
+        ),
+    ),
+    _e(
+        _G_APIOME,
         "/contracts/provider/{provider}/version/{providerVersion}/check",
         "Check a provider contract before publishing it",
         "POST",

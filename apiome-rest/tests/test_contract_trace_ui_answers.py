@@ -94,6 +94,8 @@ def database() -> Iterator[MagicMock]:
     fake.get_arazzo_source_context.return_value = {"source_descriptions": [], "report": None}
     fake.get_version_for_tenant.return_value = {"project_id": "p-flows"}
     fake.get_version_source_projection.return_value = {"project_slug": "shop", "id": "p-shop"}
+    # No contract settings row: the workspace's defaults, so no ignore rule (SCT-9).
+    fake.execute_query.return_value = []
     app.dependency_overrides[validate_authentication] = lambda: _AUTH
     reset_contract_check_state()
     with (

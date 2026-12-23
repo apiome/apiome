@@ -155,6 +155,29 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
         for item in items:
             if item.nodeid.split("::", 1)[0].endswith(module):
                 item.add_marker(skip)
+    _keep_this_shard(config, items)
+
+
+def _keep_this_shard(config: pytest.Config, items: list) -> None:
+    """Deselect every test outside the shard ``APIOME_TEST_SHARD`` names (REL-2, #8082).
+
+    CI splits the suite into shards that run side by side; see :mod:`shards`. Without the variable
+    every test runs.
+
+    Args:
+        config: The pytest config, whose hook reports the deselected tests.
+        items: The collected test items, mutated in place.
+    """
+    from shards import SHARD_ENV, parse_shard, select_shard
+
+    shard = parse_shard(os.environ.get(SHARD_ENV))
+    if shard is None:
+        return
+    keep = select_shard([item.nodeid for item in items], *shard)
+    deselected = [item for item, kept in zip(items, keep) if not kept]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+        items[:] = [item for item, kept in zip(items, keep) if kept]
 
 
 def _large_spec_enabled(config: pytest.Config) -> bool:

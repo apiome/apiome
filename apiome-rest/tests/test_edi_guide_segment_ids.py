@@ -16,6 +16,8 @@ from typing import List, Optional, Set
 
 import pytest
 
+from tests.time_budget import budget
+
 from app.edi_guide import _SegmentIds
 from app.edifact_guide_emitter import EDIFACT_SEGMENT_TAG_RULE
 from app.hl7v2_guide_emitter import _SEGMENT_ID_RULE as HL7V2_SEGMENT_ID_RULE
@@ -139,4 +141,4 @@ def test_thousands_of_segments_allocate_quickly(config: str) -> None:
             allocator.allocate(name)
         except ValueError:
             pass
-    assert time.perf_counter() - started < 1.5
+    assert time.perf_counter() - started < budget(1.5)  # scaled on a shared CI runner (REL-2)

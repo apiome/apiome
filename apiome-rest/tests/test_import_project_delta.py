@@ -101,7 +101,8 @@ def test_counts_and_overall_match_the_compatibility_engine():
     engine = CompatibilityCheckEngine.run(BASE, INCOMING)
 
     assert delta["overall"] == engine.overall == "breaking"
-    assert [f.model_dump() for f in delta["findings"]] == engine.finding_dicts
+    # exclude_unset: the model's optional fields (``rule_id``) the engine's dicts do not carry.
+    assert [f.model_dump(exclude_unset=True) for f in delta["findings"]] == engine.finding_dicts
     counts = delta["counts"]
     assert counts.breaking == sum(1 for f in engine.findings if f.category == "breaking") == 2
     assert (counts.added, counts.changed, counts.removed) == (2, 1, 1)

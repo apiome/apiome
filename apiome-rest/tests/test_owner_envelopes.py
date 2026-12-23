@@ -157,9 +157,10 @@ def test_the_consumer_summary_carries_owner_beside_the_free_text_owner() -> None
         "project_id": _PROJECT, "slug": "billing", "name": "Billing", "owner": "Squad B",
         "metadata": {}, "entity_owner": _OWNER,
     }
+    # The saved contracts naming a consumer are a third read since SCT-7.4; none here.
     with patch("app.consumer_contract_store.db.list_consumers", return_value=[row]), patch(
         "app.consumer_contract_store.db.list_current_consumer_contracts", return_value=[]
-    ):
+    ), patch("app.consumer_contract_store.db.list_saved_contract_surfaces", return_value=[]):
         summaries = list_consumer_summaries(_TENANT, _PROJECT)
     assert summaries[0].consumer.owner == "Squad B"
     assert summaries[0].owner is not None and summaries[0].owner.team.slug == "payments"

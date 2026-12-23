@@ -52,6 +52,20 @@ _EXCEPTIONS: Dict[Tuple[str, str], str] = {
         "versions carries no tenant_id (its tenant is its project's); the queued run's contract is a composite "
         "(…, tenant_id) reference and the publish hook joins the version to the contract's own project (SCT-3.4)"
     ),
+    ("pact_recording_setting", "version_id"): (
+        "versions carries no tenant_id (its tenant is its project's); the version is found by "
+        "pact_recording_store.mock_version within the caller's projects, and reads join the project on "
+        "the row's tenant (PFX-9.6)"
+    ),
+    ("pact_held_pact", "version_id"): (
+        "versions carries no tenant_id (its tenant is its project's); the version is the mock version the "
+        "recording resolved within the caller's projects (pact_recording_store.mock_version, PFX-9.6)"
+    ),
+    ("pact_stub", "fallback_version_id"): (
+        "versions carries no tenant_id (its tenant is its project's); the fallback is a MockVersion resolved "
+        "within the caller's projects, the stub's provider is a composite (…, tenant_id) reference, and "
+        "reads join the fallback's project on the stub's tenant (PFX-9.7)"
+    ),
 }
 
 
@@ -239,6 +253,17 @@ def test_v447_keeps_the_delete_behaviour_and_indexes_each_new_key() -> None:
         "ON pact_commit_status (repository_id, tenant_id) WHERE repository_id IS NOT NULL",
     ):
         assert index in sql
+    assert "UNIQUE (id, tenant_id)" in sql
+
+
+def test_v505_makes_field_usage_name_a_session_of_its_own_tenant() -> None:
+    """REL-2 (#8082): field usage (V465) reached its session through a single-column key."""
+    assert KEYS["mock_consumer_capture_field_usage_session_fk"].columns == ("session_id", "tenant_id")
+    assert "mock_consumer_capture_field_usage_session_id_fkey" not in KEYS
+    sql = _statements((_SCRIPTS / "V505__pact_capture_field_usage_tenant_key_8082.sql").read_text(encoding="utf-8"))
+    assert sql.strip().startswith("SET search_path TO apiome, public;")
+    assert "REFERENCES mock_consumer_capture_session (id, tenant_id) ON DELETE CASCADE" in sql
+    assert "ON mock_consumer_capture_field_usage (session_id, tenant_id)" in sql
     assert "UNIQUE (id, tenant_id)" in sql
 
 

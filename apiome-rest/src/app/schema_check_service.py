@@ -532,9 +532,8 @@ async def check_schema_instance(
     if request.spec_document is not None:
         # Reading a sent document costs what a check of one costs, so it counts as one (SCT-5.7).
         enforce_contract_check_budget(tenant_id, "check")
-        resolved = await run_in_threadpool(resolve_instance_schema, schema_ref, request, tenant_id=tenant_id)
-    else:
-        resolved = resolve_instance_schema(schema_ref, request, tenant_id=tenant_id)
+    # Off the event loop either way: a stored schema is a database read (DBP-1.4).
+    resolved = await run_in_threadpool(resolve_instance_schema, schema_ref, request, tenant_id=tenant_id)
     response = await validate_resolved_instance(schema_ref, request, resolved)
     if policy is None:
         return response, None

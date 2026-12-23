@@ -1,5 +1,5 @@
 {
-  "$comment": "X4 (#6225): every export action × role. Roles (viewer / editor / owner) and their grants are the ones in catalog-projects-permission-matrix.json (RC6-H5, #6212). `permission: null` means any member of the tenant: every export route is guarded by tenant membership alone (validate_authentication), so a member of the tenant may perform every row, and another member's job is listed, polled, downloaded and cancelled like one's own. A caller outside the tenant is refused every row (403 before the handler runs), and a job id from another tenant is 404 even to a member of both. `rest[].reach` is the first call a route makes once auth has passed; apiome-rest/tests/test_export_permission_matrix.py stubs it to prove each role reaches it. `ui[]` lists the controls that offer the action; apiome-ui/tests/permission-matrix-export.test.tsx renders each screen as every role. The version and catalog-item Export dialogs (catalog.export, version.export) stay in catalog-projects-permission-matrix.json.",
+  "$comment": "X4 (#6225): every export action × role. Roles (viewer / editor / owner) and their grants are the ones in catalog-projects-permission-matrix.json (RC6-H5, #6212). Every export route but a signed link (below) is guarded by tenant membership (validate_authentication): a caller outside the tenant is refused every row (403 before the handler runs), and a job id from another tenant is 404 even to a member of both. `permission: null` means membership is all the route checks, so any member may perform the row, and another member's job is listed, polled, downloaded and cancelled like one's own. A row with `permission: \"<resource>:<action>\"` is one whose route also calls the permission guard (enforce_permission) for that grant: a role the grants of catalog-projects-permission-matrix.json refuse gets 403 naming it. `guards` (optional) lists, in order, every permission the route checks before acting when there is more than one; `permission` is then the one that decides for the built-in roles. `auth: \"signed-link\"` marks a route whose signed query string is the credential: it takes no sign-in, so no membership check. `rest[].reach` is the first call a route makes once auth has passed (for a permissioned row, the module's enforce_permission); apiome-rest/tests/test_export_permission_matrix.py stubs it to prove an outsider never gets that far, and proves each role reaches a member-only route or is answered by the guard as the table says. `ui[]` lists the controls that offer the action; apiome-ui/tests/permission-matrix-export.test.tsx renders each screen as every role. A row with no control on those screens says why in `ui_note`. The version and catalog-item Export dialogs (catalog.export, version.export) stay in catalog-projects-permission-matrix.json.",
   "roles_from": "catalog-projects-permission-matrix.json",
   "actions": [
     {
@@ -131,6 +131,208 @@
       "ui": [
         { "screen": "mock-test-drive", "testid": "mock-start" }
       ]
+    },
+    {
+      "id": "export.targets.fidelity",
+      "label": "Poll a deferred targets list for its fidelity badges",
+      "permission": null,
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/targets/fidelity/{token}", "reach": "app.export_routes.fidelity_jobs" }
+      ],
+      "ui": [],
+      "ui_note": "No control of its own: the studio's target picker polls it after a deferred targets list (useExportTargets)."
+    },
+    {
+      "id": "export.studio-metrics",
+      "label": "Record a privacy-safe Export studio usage event",
+      "permission": null,
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/studio-metrics", "body": { "kind": "target_chosen" }, "reach": "app.export_routes.normalize_event" }
+      ],
+      "ui": [],
+      "ui_note": "No control of its own: the studio and the Export dialog send it as they are used (studioTelemetry)."
+    },
+    {
+      "id": "export.tool-check",
+      "label": "Run a target's toolchain check on the artifact under review",
+      "permission": null,
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/verify/tool-checks/{tool}", "body": { "artifact": "{item}", "target": "proto", "check": "lint" }, "reach": "app.export_tool_check_routes.enforce_tool_check_rate_limit" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the studio's Verify step for targets that declare a toolchain check (useExportToolChecks); the screens of the UI suite render no such target."
+    },
+    {
+      "id": "export.history",
+      "label": "Read the export history (every member's runs, their actors and one run's detail)",
+      "permission": "projects:view",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/runs", "reach": "app.export_run_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/runs/actors", "reach": "app.export_run_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/runs/{job}", "reach": "app.export_run_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the Export history page (ExportHistoryClient), which the UI suite does not render."
+    },
+    {
+      "id": "export.deliveries.list",
+      "label": "List a job's deliveries (git, webhook, object storage, by profile)",
+      "permission": "projects:view",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/jobs/{job}/deliveries", "reach": "app.export_delivery_profile_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/git", "reach": "app.export_git_delivery_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/webhook", "reach": "app.export_webhook_delivery_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/object-storage", "reach": "app.export_object_storage_delivery_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Listed by the job's delivery panel (ExportJobDeliveryPanel, DeliveryAttemptList), which the UI suite does not render."
+    },
+    {
+      "id": "export.deliver",
+      "label": "Deliver a completed job (with a profile, or to git, a webhook or object storage)",
+      "permission": "versions:publish",
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/jobs/{job}/deliveries", "body": { "profileId": "profile-1" }, "reach": "app.export_delivery_profile_routes.enforce_permission" },
+        { "method": "POST", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/git", "body": { "repositoryId": "repo-1" }, "reach": "app.export_git_delivery_routes.enforce_permission" },
+        { "method": "POST", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/webhook", "body": { "url": "https://receiver.example.com/hook" }, "reach": "app.export_webhook_delivery_routes.enforce_permission" },
+        { "method": "POST", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/object-storage", "body": { "credentialId": "cred-1", "bucket": "exports" }, "reach": "app.export_object_storage_delivery_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the job's delivery panel (ExportJobDeliveryPanel), which the UI suite does not render."
+    },
+    {
+      "id": "export.delivery.fetch-link",
+      "label": "Fetch a webhook delivery's bundle through its signed link",
+      "permission": null,
+      "auth": "signed-link",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/jobs/{job}/deliveries/webhook/{delivery_id}/bundle", "query": { "expires": "4102444800", "signature": "not-a-signature" }, "reach": "app.export_webhook_delivery_routes.verify_fetch_signature" }
+      ],
+      "ui": [],
+      "ui_note": "No control: the webhook receiver follows the link (`artifact.url`) a delivery hands it. The link's signature is the credential — no sign-in, so no membership check."
+    },
+    {
+      "id": "export.storage-credentials.view",
+      "label": "List object-storage credentials",
+      "permission": "projects:view",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/storage-credentials", "reach": "app.export_object_storage_delivery_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Listed by the delivery profiles page (DeliveryProfilesClient), which the UI suite does not render."
+    },
+    {
+      "id": "export.storage-credentials.manage",
+      "label": "Add or delete an object-storage credential",
+      "permission": "projects:edit",
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/storage-credentials", "body": { "name": "data-lake", "accessKeyId": "AKIAEXAMPLE", "secretAccessKey": "secret-example" }, "reach": "app.export_object_storage_delivery_routes.enforce_permission" },
+        { "method": "DELETE", "path": "/v1/export/{tenant}/storage-credentials/{credential_id}", "reach": "app.export_object_storage_delivery_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the delivery profiles page (DeliveryProfilesClient), which the UI suite does not render."
+    },
+    {
+      "id": "export.delivery-profiles.view",
+      "label": "List delivery profiles, read one, and list its deliveries",
+      "permission": "projects:view",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/delivery-profiles", "reach": "app.export_delivery_profile_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/delivery-profiles/{profile_id}", "reach": "app.export_delivery_profile_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/delivery-profiles/{profile_id}/deliveries", "reach": "app.export_delivery_profile_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the delivery profiles page (DeliveryProfilesClient), which the UI suite does not render."
+    },
+    {
+      "id": "export.delivery-profiles.manage",
+      "label": "Create, change or delete a delivery profile",
+      "permission": "projects:edit",
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/delivery-profiles", "body": { "name": "orders-to-data-lake", "channel": "webhook" }, "reach": "app.export_delivery_profile_routes.enforce_permission" },
+        { "method": "PATCH", "path": "/v1/export/{tenant}/delivery-profiles/{profile_id}", "body": {}, "reach": "app.export_delivery_profile_routes.enforce_permission" },
+        { "method": "DELETE", "path": "/v1/export/{tenant}/delivery-profiles/{profile_id}", "reach": "app.export_delivery_profile_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the delivery profiles page (DeliveryProfilesClient), which the UI suite does not render."
+    },
+    {
+      "id": "export.presets.view",
+      "label": "List export presets, or read one",
+      "permission": "projects:view",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/presets", "reach": "app.export_preset_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/presets/{preset}", "reach": "app.export_preset_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Loaded by the studio and the Export dialog's preset pickers as they draw; no control of its own."
+    },
+    {
+      "id": "export.presets.manage",
+      "label": "Save, change or delete an export preset",
+      "permission": "projects:edit",
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/presets", "body": { "name": "nightly-sync", "targets": [{ "target": "openapi" }] }, "reach": "app.export_preset_routes.enforce_permission" },
+        { "method": "PATCH", "path": "/v1/export/{tenant}/presets/{preset_id}", "body": {}, "reach": "app.export_preset_routes.enforce_permission" },
+        { "method": "DELETE", "path": "/v1/export/{tenant}/presets/{preset_id}", "reach": "app.export_preset_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the studio's presets controls (export-studio/presets), which the UI suite's screens do not include."
+    },
+    {
+      "id": "export.auto.view",
+      "label": "List auto-export subscriptions and their runs",
+      "permission": "projects:view",
+      "rest": [
+        { "method": "GET", "path": "/v1/export/{tenant}/auto-exports", "reach": "app.export_auto_routes.enforce_permission" },
+        { "method": "GET", "path": "/v1/export/{tenant}/auto-export-runs", "reach": "app.export_auto_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Listed by the auto-export panel (AutoExportPanel), which the UI suite does not render."
+    },
+    {
+      "id": "export.auto.subscribe",
+      "label": "Subscribe a project to auto-export on publish",
+      "permission": "versions:publish",
+      "guards": ["projects:edit", "versions:publish"],
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/auto-exports", "body": { "projectId": "proj-1", "preset": "nightly-sync" }, "reach": "app.export_auto_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the auto-export toggle (StudioAutoExportToggle, AutoExportPanel), which the UI suite does not render."
+    },
+    {
+      "id": "export.auto.manage",
+      "label": "Change or delete an auto-export subscription",
+      "permission": "projects:edit",
+      "note": "PATCH also needs versions:publish when it re-activates the subscription or turns approve_loss on; that second guard runs after the subscription is read, so this table proves the first.",
+      "rest": [
+        { "method": "PATCH", "path": "/v1/export/{tenant}/auto-exports/{subscription_id}", "body": {}, "reach": "app.export_auto_routes.enforce_permission" },
+        { "method": "DELETE", "path": "/v1/export/{tenant}/auto-exports/{subscription_id}", "reach": "app.export_auto_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the auto-export panel (AutoExportPanel), which the UI suite does not render."
+    },
+    {
+      "id": "export.auto.release",
+      "label": "Release a held auto-export run",
+      "permission": "versions:publish",
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/auto-export-runs/{run_id}/release", "reach": "app.export_auto_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the auto-export panel (AutoExportPanel), which the UI suite does not render."
+    },
+    {
+      "id": "export.registry-push",
+      "label": "Push an export's schemas to a schema-registry connector",
+      "permission": "imports:edit",
+      "rest": [
+        { "method": "POST", "path": "/v1/export/{tenant}/avro/push", "body": { "artifact": "{item}", "connector_id": "00000000-0000-4000-8000-000000000001" }, "reach": "app.avro_registry_push_routes.enforce_permission" },
+        { "method": "POST", "path": "/v1/export/{tenant}/schema-registry/push", "body": { "format": "avro", "artifact": "{item}", "connector_id": "00000000-0000-4000-8000-000000000001" }, "reach": "app.schema_registry_push_routes.enforce_permission" }
+      ],
+      "ui": [],
+      "ui_note": "Offered by the studio's registry push (export-studio/delivery/registryPushApi), which the UI suite does not render."
     }
   ]
 }
