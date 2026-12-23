@@ -269,12 +269,23 @@ Done when someone new, with nobody beside them, goes from importing an API to se
 
 > **Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
 
+## Epic 26: MCP only reads
+
+Done when nothing an agent can reach through Apiome's MCP server, in Apiome or in a customer's own API, can change anything. From [decision 2](decisions/0002-mcp-is-read-only.md), 2026-12-23.
+
+| # | Ticket | Size | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- | --- |
+| 138 | ⬜ [#8127](https://github.com/apiome/apiome/issues/8127) | M | R26.1 · mcp · rest · ui · db | N | The docs say MCP is read-only, but `contract_run_start` and `pact.record_deployment` write: remove both, and test that every tool only reads (REL-25). |
+| 139 | ⬜ [#8129](https://github.com/apiome/apiome/issues/8129) | M | R26.2 · rest · mcp · ui · db | N | Agent access lets someone switch on a write operation of a customer's API for agents: reads only, and no switch (REL-26). After #8127. |
+
+> **Checkpoint:** With an MCP API key and with an agent key, every tool the server lists is marked read-only, and the release's end-to-end check proves it.
+
 ## Epic 18: The release gate
 
 Done when the release passes its end-to-end check on a clean deploy, and 1.0 is cut.
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 138 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
+| 140 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.
