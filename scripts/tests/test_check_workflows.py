@@ -27,13 +27,18 @@ import check_workflows as guard  # noqa: E402  (path set up above)
 
 SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 
+CONCURRENCY = """concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+"""
+
 CLEAN = f"""
 on:
   push:
     branches: [ main ]
 permissions:
   contents: read
-jobs:
+{CONCURRENCY}jobs:
   build:
     runs-on: self-hosted
     timeout-minutes: 10
@@ -108,6 +113,7 @@ class RulesTest(unittest.TestCase):
     def test_reusable_workflow_must_be_pinned_and_needs_no_timeout(self) -> None:
         text = """
 on: push
+concurrency: {group: g}
 permissions: {}
 jobs:
   call:
@@ -134,6 +140,25 @@ jobs:
             "      - run: echo ok\n",
             '      - env:\n          TITLE: ${{ github.event.pull_request.title }}\n        run: echo "$TITLE ${{ github.sha }} ${{ steps.a.outputs.b }}"\n',
         )
+        self.assertEqual(check(text)[0], [])
+
+    def test_missing_concurrency_is_refused(self) -> None:
+        bare = CLEAN.replace(CONCURRENCY, "")
+        self.assertNotIn("concurrency", bare)
+        for on in ("on:\n  push:\n    branches: [ main ]\n", "on:\n  pull_request:\n", "on: [push, workflow_dispatch]\n"):
+            with self.subTest(on=on):
+                text = bare.replace("on:\n  push:\n    branches: [ main ]\n", on).replace("self-hosted", "ubuntu-latest")
+                self.assert_one(check(text)[0], "no top-level `concurrency:` rule")
+
+    def test_concurrency_rule_passes_and_other_triggers_need_none(self) -> None:
+        self.assertEqual(check(CLEAN)[0], [])
+        scheduled = CLEAN.replace("  push:\n    branches: [ main ]\n", "  schedule:\n    - cron: '0 6 * * 1'\n")
+        scheduled = scheduled.replace(CONCURRENCY, "")
+        self.assertEqual(check(scheduled)[0], [])
+
+    def test_reusable_workflow_needs_no_concurrency(self) -> None:
+        text = CLEAN.replace(CONCURRENCY, "")
+        text = text.replace("  push:\n    branches: [ main ]\n", "  pull_request:\n  workflow_call:\n").replace("self-hosted", "ubuntu-latest")
         self.assertEqual(check(text)[0], [])
 
     def test_pull_request_target_is_refused(self) -> None:

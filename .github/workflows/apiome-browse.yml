@@ -21,6 +21,12 @@ env:
 permissions:
   contents: read
 
+# A new commit to a pull request cancels the older build; a build of `main` that has started
+# always finishes (GitHub keeps only the newest of those still waiting).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # The same checks a pull request runs (REL-5, #8085): the image is not built or pushed when one fails.
   checks:

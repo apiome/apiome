@@ -30,6 +30,9 @@ on:
 permissions:
   contents: read
 
+# No `concurrency` rule here: apiome-browse.yml calls this workflow and has the rule; with both, a
+# run would cancel itself.
+
 jobs:
   checks:
     name: Lint, types, tests and build

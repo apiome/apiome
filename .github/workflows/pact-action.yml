@@ -28,6 +28,12 @@ on:
 permissions:
   contents: read
 
+# A new commit to a pull request cancels the older build; a build of `main` that has started
+# always finishes (GitHub keeps only the newest of those still waiting).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   shell-tests:
     name: Action shell tests

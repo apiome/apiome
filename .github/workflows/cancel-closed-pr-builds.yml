@@ -1,0 +1,50 @@
+name: Cancel builds of a closed pull request
+
+# When a pull request is merged or closed, its branch's waiting and running builds have no reader
+# left: cancel them (#8131). The job runs on a GitHub-hosted runner, checks out no code, and has
+# `actions: write` and nothing else. Builds of `main` are never touched.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+# Not the rule the other workflows have: this one only cancels, and two closes of the same pull
+# request (close, reopen, close) should not cancel each other half way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  cancel:
+    name: Cancel the branch's builds
+    # A fork's token cannot cancel anything, and a fork's branch name could match one of ours.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Cancel waiting and running builds
+        run: |
+          if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+            echo "The branch is the default branch: nothing to cancel."
+            exit 0
+          fi
+          for status in queued waiting pending in_progress; do
+            gh run list --branch "$BRANCH" --status "$status" --limit 100 --json databaseId \
+              --jq '.[].databaseId' |
+            while read -r run_id; do
+              # This run is on the same branch: never cancel itself.
+              if [ "$run_id" != "$GITHUB_RUN_ID" ]; then
+                gh run cancel "$run_id" || true
+              fi
+            done
+          done
