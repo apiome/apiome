@@ -13,10 +13,9 @@ Test with your own account and your own data only. If you come across somebody e
 
 ## What we promise
 
-This is the same for Pushrod and Apiome.
-
 - **A security problem goes first,** ahead of new features and ordinary bugs.
-- **You get an answer from a person within 3 working days.**
+- **You get an answer from a person within one day,** weekends included, because Apiome holds other people's data.
+- **If somebody's data can be seen by others, the service is closed first** and fixed second.
 - **You are told what was decided, and why:** accepted, not enough information, or not a security problem.
 - **You are told when the fix is out,** and you are credited unless you ask not to be.
 
