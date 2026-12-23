@@ -40610,7 +40610,7 @@ a.apx-name:focus-visible,
 }
 
 .agr-card[data-dragging='true'] {
-  z-index: 1;
+  z-index: var(--z-raised);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
 }

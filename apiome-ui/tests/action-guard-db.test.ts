@@ -25,6 +25,9 @@ const { url: DATABASE_URL, describeDb } = databaseSuite('ACTION_GUARD_TEST_DATAB
 
 jest.mock('next/headers', () => ({ cookies: jest.fn(), headers: jest.fn(() => null) }));
 jest.mock('../lib/auth/admin-session', () => ({ verifyAdminSessionToken: jest.fn() }));
+// The jest config no longer maps this module to a stub (RCU-67, #7871): mock it here, so each test
+// signs in as the user it names (REL-7, #8094).
+jest.mock('../lib/auth/server-session', () => ({ getAuthSession: jest.fn() }));
 jest.mock('../lib/rest-auth', () => ({ REST_API_BASE_URL: 'http://rest.test/v1', createRestAuthHeaders: jest.fn() }));
 
 type Guard = typeof import('../lib/auth/action-guard');
