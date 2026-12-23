@@ -204,6 +204,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 19.24 | [#8088](https://github.com/apiome/apiome/issues/8088) | REL-6 | One command starts a seeded test stack (app, database, account, API key), so a change can be tried unattended | M | N | scripts |
 | 19.25 | [#8094](https://github.com/apiome/apiome/issues/8094) | REL-7 | The UI checks fail on `main` (9 unit tests, 2 browser specs, the Catalog journey), so every UI pull request is red | M | Y | ui · ci |
 | 19.26 | [#8131](https://github.com/apiome/apiome/issues/8131) | REL-27 | Outdated builds cancel themselves | S | N | ci |
+| 19.27 | [#8133](https://github.com/apiome/apiome/issues/8133) | REL-28 | Every part of Apiome says Apache 2.0 | S | Y | rest · mcp · mock · docs |
 
 - **19.1 (#8082):** Built first: until it is done, REST changes merge untested. **Needs you:** making the check required on `main`.
 - **19.2 (#8085):** Before the Browse tickets below, so they are checked.
