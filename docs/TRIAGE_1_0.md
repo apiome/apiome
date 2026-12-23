@@ -4,8 +4,8 @@ On 2026-12-22 every open finding of the hardening reviews that was not in the [o
 
 | Decision | Findings | Meaning | Label |
 | --- | --- | --- | --- |
-| **Fix for 1.0** | 28 | A security problem, lost data, a leak between workspaces, or a broken documented flow. In the order, as Epic 23. | `release:1.0` |
-| **First after 1.0** | 29 | A real fault that has a workaround or a small reach. Taken into 1.1 first. | `triage:deferred` |
+| **Fix for 1.0** | 29 | A security problem, lost data, a leak between workspaces, or a broken documented flow. In the order, as Epic 23, and #7600 in Epic 20. | `release:1.0` |
+| **First after 1.0** | 28 | A real fault that has a workaround or a small reach. Taken into 1.1 first. | `triage:deferred` |
 | **After 1.0** | 157 | Speed, tidiness, tests, consistency. | `triage:deferred` |
 | **Closed** | 1 | No longer true, or replaced. | |
 
@@ -15,7 +15,9 @@ New findings after this date are sorted when they are filed.
 
 ## Fix for 1.0
 
-The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order.
+The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and one finding moved here later on 2026-12-22:
+
+- [#7600](https://github.com/apiome/apiome/issues/7600) Search paging: the pager offers pages that cannot be reached, and results repeat or go missing between pages (RCB-21) Finding an API is the first thing Apiome promises.
 
 ## First after 1.0
 
@@ -28,7 +30,6 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order.
 
 **Browse**
 
-- [#7600](https://github.com/apiome/apiome/issues/7600) Search paging: the pager offers pages that cannot be reached, and results repeat or go missing between pages (RCB-21)
 - [#7619](https://github.com/apiome/apiome/issues/7619) Crawlability: most pages have no metadata, version content is client-only, directory rows are not links, no sitemap or robots (RCB-40)
 
 **MCP**

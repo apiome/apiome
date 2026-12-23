@@ -228,6 +228,7 @@ Done when an anonymous visitor cannot see what is private, reach what is interna
 | 124 | ⬜ [#7596](https://github.com/apiome/apiome/issues/7596) | S | R20.17 · browse | Y | Landing on the feedback or changes tab never loads the spec (RCB-17). |
 | 125 | ⬜ [#7598](https://github.com/apiome/apiome/issues/7598) | S | R20.18 · browse | Y | A slow earlier response can show the wrong document (RCB-19). |
 | 126 | ⬜ [#7599](https://github.com/apiome/apiome/issues/7599) | S | R20.19 · browse | Y | Feedback buttons hang after a network error (RCB-20). |
+| 127 | ⬜ [#7600](https://github.com/apiome/apiome/issues/7600) | S | R20.20 · browse | N | Search results repeat or go missing between pages, and the pager offers pages that can't be reached (RCB-21). After #7615, in the same file. |
 
 > **Checkpoint:** Browse reads the database with a role that cannot write; nothing disabled or private is shown; one visitor cannot use up the site; the runbook's check passes on a clean deploy.
 
@@ -237,13 +238,23 @@ Done when tests prove every night that Apiome works as a whole, and the people w
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 127 | ⬜ [#8105](https://github.com/apiome/apiome/issues/8105) | M | R22.3 · rest · db · ci | Y | The three nightly speed checks are always red, so a slowdown would go unseen: set honest budgets, and fix what is really slow (REL-15). After #8082. |
-| 128 | ⬜ [#8107](https://github.com/apiome/apiome/issues/8107) | M | R22.5 · db · mcp · mock | N | MCP and the mock connect to the database as the superuser: give each its own role with only the rights it needs (REL-17). After #8096. The second slice of #7788. **Needs you:** the roles' passwords in production. |
-| 129 | ⬜ [#8108](https://github.com/apiome/apiome/issues/8108) | S | R22.6 · deploy · docs | Y | Nothing tells you when production is down or failing: outside checks and a few alerts, in the runbook (REL-18). After #8100. **Needs you:** where alerts should go. |
-| 130 | ⬜ [#8109](https://github.com/apiome/apiome/issues/8109) | S | R22.7 · docs · db | Y | The backup guide never says to keep the application's encryption keys, without which a restored database can't read its stored credentials (REL-19). |
-| 131 | ⬜ [#8110](https://github.com/apiome/apiome/issues/8110) | S | R22.8 · docs · browse · ui | Y | There is no way to report a security problem or a bad public API: `SECURITY.md`, a report link on Browse, and the legal pages set in production (REL-20). **Needs you:** the contact address, and turning on private vulnerability reporting. |
+| 128 | ⬜ [#8105](https://github.com/apiome/apiome/issues/8105) | M | R22.3 · rest · db · ci | Y | The three nightly speed checks are always red, so a slowdown would go unseen: set honest budgets, and fix what is really slow (REL-15). After #8082. |
+| 129 | ⬜ [#8107](https://github.com/apiome/apiome/issues/8107) | M | R22.5 · db · mcp · mock | N | MCP and the mock connect to the database as the superuser: give each its own role with only the rights it needs (REL-17). After #8096. The second slice of #7788. **Needs you:** the roles' passwords in production. |
+| 130 | ⬜ [#8108](https://github.com/apiome/apiome/issues/8108) | S | R22.6 · deploy · docs | Y | Nothing tells you when production is down or failing: outside checks and a few alerts, in the runbook (REL-18). After #8100. **Needs you:** where alerts should go. |
+| 131 | ⬜ [#8109](https://github.com/apiome/apiome/issues/8109) | S | R22.7 · docs · db | Y | The backup guide never says to keep the application's encryption keys, without which a restored database can't read its stored credentials (REL-19). |
+| 132 | ⬜ [#8110](https://github.com/apiome/apiome/issues/8110) | S | R22.8 · docs · browse · ui | Y | There is no way to report a security problem or a bad public API: `SECURITY.md`, a report link on Browse, and the legal pages set in production (REL-20). **Needs you:** the contact address, and turning on private vulnerability reporting. |
 
 > **Checkpoint:** The golden path, the sign-in journey and the speed checks pass every night; stopping a service raises an alert; a restore on a new host can read its stored credentials.
+
+## Epic 24: The same quality history for everyone
+
+Done when everyone in a workspace sees the same quality history for an API, and can tell whether it is getting better or worse. Added 2026-12-22: the first ticket of *Quality over time*; its other eight stay in 1.2 ([NEXT_ROADMAPS.md](NEXT_ROADMAPS.md)).
+
+| # | Ticket | Size | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- | --- |
+| 133 | ⬜ [#7923](https://github.com/apiome/apiome/issues/7923) | M | R24.1 · rest · db · ui | N | The quality chart's history lives in each person's browser, so two people see different trends for the same API: keep it on the server, with a snapshot every time an API is scored (QOT-1.1). |
+
+> **Checkpoint:** Two people open the same API and see the same quality line, including the versions imported before this change.
 
 ## Epic 18: The release gate
 
@@ -251,6 +262,6 @@ Done when the release passes its end-to-end check on a clean deploy, and 1.0 is 
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 132 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
+| 134 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.
