@@ -632,6 +632,14 @@ def validate_user_tenant_access(user_id: str, tenant_slug: str) -> Optional[Dict
     return ctx.tenant_row()
 
 
+#: The ``detail.code`` of the 403 a session past a workspace's two-factor deadline gets (RCU-21, #7825).
+TWO_FACTOR_REQUIRED_CODE = "two-factor-required"
+#: The ``detail.message`` of that 403.
+TWO_FACTOR_REQUIRED_MESSAGE = (
+    "Two-factor authentication is required. Turn it on to keep using this workspace."
+)
+
+
 def resolve_jwt_tenant_access(user_id: Any, tenant_slug: str) -> Dict[str, Any]:
     """Resolve a signed-in user's access to ``tenant_slug``, or raise the matching HTTP error.
 
@@ -646,9 +654,16 @@ def resolve_jwt_tenant_access(user_id: Any, tenant_slug: str) -> Dict[str, Any]:
     Returns:
         The tenant dict (``tenant_id``, ``tenant_slug``, ``tenant_name``).
 
+    **Two-factor requirement (RCU-21, #7825).** A signed-in user past their two-factor deadline in
+    any workspace they belong to is refused with 403 ``two-factor-required`` until they turn it on
+    — the same rule apiome-ui's blocking screen applies, enforced here so the web app's API routes
+    cannot route around it. API keys do not come through here and are unaffected, as the policy
+    says (:mod:`app.two_factor_policy`).
+
     Raises:
         HTTPException: 404 when no active tenant has the slug; 403 when the user is neither an
-            active member nor an administrator of it (or the claim is not a user id).
+            active member nor an administrator of it (or the claim is not a user id); 403
+            ``two-factor-required`` when the user is past a two-factor deadline.
     """
     uid = normalize_user_id(user_id)
     ctx = db.get_authorization_context(uid, tenant_slug=tenant_slug) if uid else None
@@ -659,6 +674,12 @@ def resolve_jwt_tenant_access(user_id: Any, tenant_slug: str) -> Dict[str, Any]:
         raise HTTPException(
             status_code=403,
             detail=f"User does not have access to tenant: {tenant_slug}",
+        )
+    if ctx.two_factor_overdue():
+        logger.warning("User %s is past a two-factor deadline; refusing tenant %s", uid, tenant_slug)
+        raise HTTPException(
+            status_code=403,
+            detail={"code": TWO_FACTOR_REQUIRED_CODE, "message": TWO_FACTOR_REQUIRED_MESSAGE},
         )
     return ctx.tenant_row()
 

@@ -114,6 +114,43 @@ describe('requireSelf', () => {
   });
 });
 
+// RCU-21 (#7825): a session past a workspace's two-factor deadline has no caller, so every guard
+// refuses it as signed out — before it reads anything.
+describe('a two-factor-overdue session', () => {
+  function signInOverdue() {
+    session.getAuthSession.mockResolvedValue({
+      user: { user_id: 'user-1', current_tenant_id: 'tenant-1' },
+      twoFactorOverdue: true,
+    } as never);
+  }
+
+  test('has no caller', async () => {
+    signInOverdue();
+    await expect(guard.getActionCaller()).resolves.toBeNull();
+  });
+
+  test('is refused by every guard without a query or a REST call', async () => {
+    signInOverdue();
+    stubDb({ adminOf: ['tenant-1'] });
+    grants({ is_admin: true });
+    await expect(guard.requireSignedIn()).resolves.toBe(guard.UNAUTHORIZED);
+    await expect(guard.requireSelf('user-1')).resolves.toBe(guard.UNAUTHORIZED);
+    await expect(guard.requireTenantMember('tenant-1')).resolves.toBe(guard.UNAUTHORIZED);
+    await expect(guard.requireTenantAdmin('tenant-1')).resolves.toBe(guard.UNAUTHORIZED);
+    await expect(guard.requireTenantPermission('tenant-1', 'projects:edit')).resolves.toBe(guard.UNAUTHORIZED);
+    expect(db.query).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('a session that owes nothing keeps its caller', async () => {
+    session.getAuthSession.mockResolvedValue({
+      user: { user_id: 'user-1', current_tenant_id: 'tenant-1' },
+      twoFactorOverdue: false,
+    } as never);
+    await expect(guard.getActionCaller()).resolves.toMatchObject({ userId: 'user-1', tenantId: 'tenant-1' });
+  });
+});
+
 describe('requireTenantMember', () => {
   test('refuses a signed-out caller without querying', async () => {
     await expect(guard.requireTenantMember('tenant-1')).resolves.toBe(guard.UNAUTHORIZED);

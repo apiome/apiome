@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.983.1] - 2026-12-23
+
+### Fixed
+- **A workspace's two-factor requirement is enforced in tenant authorization (RCU-21, #7825).**
+  OpenAPI 1.795.1 (no schema change). A signed-in user past their two-factor deadline in any
+  workspace they belong to — as an active member or as an administrator without a member row — is
+  refused on every tenant route with `403` and `detail.code` `two-factor-required` until they turn
+  two-factor on (`app.auth.resolve_jwt_tenant_access`). The deadline comes from the same
+  authorization statement as membership (`AuthorizationContext.two_factor_due_at`), so it costs no
+  extra read. API keys are unaffected, as the policy has always said.
+
 ## [1.983.0] - 2026-12-21
 
 ### Added

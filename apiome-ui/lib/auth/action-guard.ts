@@ -12,6 +12,8 @@
  *
  * - **Who the caller is comes from the session**, never from an argument. An action that takes a
  *   user id only accepts the caller's own ({@link requireSelf}).
+ * - **A member past a workspace's two-factor deadline is refused** like a signed-out caller
+ *   (RCU-21, #7825; {@link getActionCaller}).
  * - **A resource outside the caller's workspaces is "not found"** — the same answer as a missing one,
  *   so a refusal does not confirm that an id exists ({@link requireTenantMember}).
  * - **Role grants come from apiome-rest** (`GET /v1/access/{tenant}/permissions/me`), the same
@@ -68,10 +70,17 @@ export interface ActionCaller {
 /**
  * Read the signed-in caller from the session.
  *
- * @returns The caller, or `null` when nobody is signed in (or the session cannot be read).
+ * A session past a workspace's two-factor deadline (`twoFactorOverdue`, RCU-21 #7825) has no
+ * caller: every guarded action refuses it as signed out until the user turns two-factor on. The
+ * enrolment itself runs through Better Auth's `/api/auth/two-factor/*` routes, never through a
+ * guarded action, so it stays open.
+ *
+ * @returns The caller, or `null` when nobody is signed in, the session cannot be read, or the
+ *   session is two-factor overdue.
  */
 export async function getActionCaller(): Promise<ActionCaller | null> {
   const session = await getAuthSession().catch(() => null);
+  if (session?.twoFactorOverdue === true) return null;
   const user = session?.user as
     | { user_id?: string; current_tenant_id?: string; email?: string | null; name?: string | null }
     | undefined;

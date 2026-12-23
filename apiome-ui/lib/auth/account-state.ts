@@ -15,6 +15,12 @@ const connectionPool = require('../db/db');
 export interface AccountState {
   enabled: boolean;
   deleted: boolean;
+  /**
+   * Whether the account has two-factor on, read fresh from the row (not the session's cookie
+   * cache), so the two-factor requirement check can skip its own read for an enrolled user
+   * (RCU-21, #7825). Absent reads as off.
+   */
+  twoFactorEnabled?: boolean;
 }
 
 /**
@@ -25,12 +31,16 @@ export interface AccountState {
  */
 export async function readAccountState(userId: string): Promise<AccountState | null> {
   const result = await connectionPool.query(
-    'SELECT enabled, deleted_at FROM apiome.users WHERE id = $1',
+    'SELECT enabled, deleted_at, "twoFactorEnabled" FROM apiome.users WHERE id = $1',
     [userId]
   );
   if (!result?.rowCount) return null;
   const row = result.rows[0];
-  return { enabled: Boolean(row.enabled), deleted: row.deleted_at != null };
+  return {
+    enabled: Boolean(row.enabled),
+    deleted: row.deleted_at != null,
+    twoFactorEnabled: row.twoFactorEnabled === true,
+  };
 }
 
 /**

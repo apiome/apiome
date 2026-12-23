@@ -88,10 +88,13 @@ describe('updateUser', () => {
 });
 
 describe('readAccountState / isAccountUsable', () => {
-  it('reads enabled and deleted_at for the user', async () => {
-    mockQuery.mockResolvedValue({ rowCount: 1, rows: [{ enabled: false, deleted_at: null }] });
-    expect(await readAccountState('u-1')).toEqual({ enabled: false, deleted: false });
-    expect(mockQuery).toHaveBeenCalledWith('SELECT enabled, deleted_at FROM apiome.users WHERE id = $1', ['u-1']);
+  it('reads enabled, deleted_at and twoFactorEnabled for the user', async () => {
+    mockQuery.mockResolvedValue({ rowCount: 1, rows: [{ enabled: false, deleted_at: null, twoFactorEnabled: true }] });
+    expect(await readAccountState('u-1')).toEqual({ enabled: false, deleted: false, twoFactorEnabled: true });
+    expect(mockQuery).toHaveBeenCalledWith(
+      'SELECT enabled, deleted_at, "twoFactorEnabled" FROM apiome.users WHERE id = $1',
+      ['u-1']
+    );
   });
 
   it('answers null for an unknown user', async () => {

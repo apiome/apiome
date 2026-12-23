@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { getAuthSession } from '@lib/auth/server-session';
 import { readTwoFactorRequirement } from '@lib/auth/two-factor-requirement';
-import { NO_TWO_FACTOR_REQUIREMENT, type TwoFactorRequirement } from '@lib/two-factor-policy';
+import type { TwoFactorRequirement } from '@lib/two-factor-policy';
 import { TwoFactorRequiredScreen } from './TwoFactorRequiredScreen';
 
 /**
@@ -13,23 +13,30 @@ import { TwoFactorRequiredScreen } from './TwoFactorRequiredScreen';
  * than redirecting, so no deep link can route around it. Two-factor is per account, so the
  * earliest deadline across workspaces decides, and enrolling once satisfies them all.
  *
- * Renders `children` unchanged when there is no session, nothing is owed, the grace period is
- * still running (the grace notice in the layout reminds them), or the lookup fails (fail open —
- * a database blip must not lock everyone out; the next sign-in checks again).
+ * Renders `children` unchanged when there is no session, nothing is owed, or the grace period is
+ * still running (the grace notice in the layout reminds them).
+ *
+ * **Fails closed (RCU-21, #7825).** When the lookup fails the error is thrown, so the route's error
+ * boundary renders instead of the route: a database error must never show an overdue member their
+ * workspace. This guard is the screen, not the enforcement — the session read marks the session
+ * `twoFactorOverdue` and the server-action guard, the BFF tenant-context helper and apiome-rest
+ * refuse it.
  *
  * @param children The protected route content.
  * @returns The route, or the blocking enrolment screen.
+ * @throws When the requirement cannot be read.
  */
 export default async function TwoFactorRequirementGuard({ children }: { children: ReactNode }) {
   const session = await getAuthSession();
   const user = session?.user as { user_id?: string; email?: string | null } | undefined;
   if (!user?.user_id) return <>{children}</>;
 
-  let requirement: TwoFactorRequirement = NO_TWO_FACTOR_REQUIREMENT;
+  let requirement: TwoFactorRequirement;
   try {
     requirement = await readTwoFactorRequirement(user.user_id);
   } catch (error) {
-    console.error('[TwoFactorRequirementGuard] requirement lookup failed; rendering route:', error);
+    console.error('[TwoFactorRequirementGuard] requirement lookup failed; refusing the route:', error);
+    throw error;
   }
   if (requirement.overdue) {
     return <TwoFactorRequiredScreen tenants={requirement.tenants} email={user.email ?? null} />;
