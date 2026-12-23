@@ -386,8 +386,10 @@ Found on 2026-12-22 by reading what a newcomer meets. Apiome's promise is findin
 | --- | --- | --- | --- | --- | --- | --- |
 | 25.1 | [#8113](https://github.com/apiome/apiome/issues/8113) | REL-21 | Getting started tells a new workspace it is finished | S | N | ui · docs |
 | 25.2 | [#8114](https://github.com/apiome/apiome/issues/8114) | REL-22 | The import's last screen leads away from the findings | S | Y | ui · docs |
+| 25.3 | [#8116](https://github.com/apiome/apiome/issues/8116) | REL-23 | A new person on the Free plan can't import: the sample project uses up their only project | M | N | ui · rest · db |
 
-- **25.1 (#8113):** After #7923: "Fix the top finding" is ticked from the recorded scores.
+- **25.1 (#8113):** After #7923 and #8116: "Fix the top finding" is ticked from the recorded scores.
+- **25.3 (#8116):** Built first in this epic, after #7809. From [decision 1](../decisions/0001-one-spec-is-one-project.md). **Needs you:** how many versions per project Free allows.
 
 **Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
 
@@ -407,7 +409,7 @@ Done when the hardening epics are triaged, the release passes its end-to-end che
 
 ## Work in order
 
-The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Epic 24 (one ticket) and Epic 25 (two), added the same day, come last before the gate. Within an epic the `Y` tickets can be built side by side. The gate is last.
+The order of [`docs/OOE.md`](../OOE.md): agreements off first (it changes what the rest is tested against), the finished job handling, then security, data integrity, import fidelity, the CLI, and performance and availability. Epic 19 was added on 2026-12-21: four of its tickets (the REST suite, the UI checks, the test stack and the Browse checks) come before what is left of Epic 17, and the rest after it, in the order dependencies, security, data and upgrades. Epic 21 (security and network) follows it, then Epic 20 (Browse), except Browse's first three tickets, which come right after the dependencies. Epics 22 and 23 were added on 2026-12-22: three of Epic 22's tickets come first, with the other checks; Epic 23 follows Epic 21; the rest of Epic 22 comes after Browse. Epic 24 (one ticket) and Epic 25 (three), added the same day, come last before the gate. Within an epic the `Y` tickets can be built side by side. The gate is last.
 
 ```mermaid
 flowchart LR
