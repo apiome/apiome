@@ -44,7 +44,7 @@ and to delete any copy. Thank them.
 
 1. **Find when it started.** `git log` of the code at fault, and the day that it was deployed.
 2. **Find whose data.** The REST API's log has the time, the path, the status and the client's address of each request. It
-   has **no account and no workspace**, so it can't tell you who read what. Assume every workspace that could have been
+   has **no account and no workspace**, so it can't tell you who read what ([#8150](https://github.com/apiome/apiome/issues/8150), 1.1). Assume every workspace that could have been
    read was read, unless you can show otherwise.
 3. **Fix it with a test** that signs in to one workspace and asks for another's data. Look for the same mistake elsewhere before you
    reopen.
