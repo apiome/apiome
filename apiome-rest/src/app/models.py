@@ -1,5 +1,6 @@
 import ipaddress
 import re
+import uuid
 from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Sequence, Union
 from urllib.parse import urlsplit, urlunsplit
@@ -693,6 +694,69 @@ class ClassUpdateRequest(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+def _class_property_id(value: Optional[str]) -> Optional[str]:
+    """Check that an id sent for a class property is a UUID (RCH-2, #7525).
+
+    Args:
+        value: The id as the client sent it, or ``None``.
+
+    Returns:
+        The id in canonical lower-case form, or ``None``.
+
+    Raises:
+        ValueError: The id is not a UUID (the route answers ``422``).
+    """
+    if value is None:
+        return None
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise ValueError("must be a UUID") from None
+
+
+class ClassPropertyCreateRequest(BaseModel):
+    """Body of ``POST /v1/classes/{tenant_slug}/{class_id}/properties`` (RCH-2, #7525).
+
+    Each id must be a UUID; whether it may be used on this class (a library property of the
+    class's project, a property of the same class, a primitive of the tenant or the system) is
+    checked by the database layer, which answers ``404`` otherwise.
+    """
+
+    property_id: Optional[str] = Field(
+        default=None, description="Library property of the class's project this property uses."
+    )
+    name: str = Field(description="Property name; must not be blank.")
+    description: Optional[str] = None
+    data: Dict[str, Any] = Field(description="The property's JSON Schema; must not be empty.")
+    parent_id: Optional[str] = Field(
+        default=None, description="Parent property of the same class, for a nested property."
+    )
+    primitive_id: Optional[str] = Field(
+        default=None, description="Primitive (registry type) of the tenant or the system it is bound to."
+    )
+    primitive_ref: Optional[str] = Field(default=None, description="The registry `$ref` of the binding.")
+
+    _check_ids = field_validator("property_id", "parent_id", "primitive_id")(_class_property_id)
+
+
+class ClassPropertyUpdateRequest(BaseModel):
+    """Body of ``PUT /v1/classes/{tenant_slug}/{class_id}/properties/{class_property_id}`` (#7525).
+
+    Only the fields sent are changed. ``primitive_id`` / ``primitive_ref`` sent as ``null`` clear
+    the binding (#3448).
+    """
+
+    name: Optional[str] = Field(default=None, description="New name; must not be blank.")
+    description: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+    primitive_id: Optional[str] = Field(
+        default=None, description="Primitive of the tenant or the system to bind; null clears it."
+    )
+    primitive_ref: Optional[str] = None
+
+    _check_ids = field_validator("primitive_id")(_class_property_id)
 
 
 class PropertySchema(BaseModel):

@@ -37,7 +37,12 @@ def _copy(class_count: int, levels: int) -> _FakeCursor:
     classes = [{"source_id": f"src-class-{i}", "target_id": f"new-class-{i}"} for i in range(class_count)]
     level_rows = [
         [
-            {"old_id": f"old-{depth}-{i}", "new_id": f"new-{depth}-{i}", "target_class_id": f"new-class-{i}"}
+            {
+                "old_id": f"old-{depth}-{i}",
+                "new_id": f"new-{depth}-{i}",
+                "target_class_id": f"new-class-{i}",
+                "source_class_id": f"src-class-{i}",
+            }
             for i in range(class_count)
         ]
         for depth in range(levels)
@@ -56,8 +61,18 @@ def test_the_copy_binds_ids_only_never_property_data() -> None:
             assert isinstance(bound, list) and all(isinstance(value, str) for value in bound)
     # The top-level copy pairs each source class with its copy.
     assert property_inserts[0] == (["src-class-0"], ["new-class-0"])
-    # The next level is addressed by the old id -> new id map of the level above.
-    assert property_inserts[1] == (["old-0-0"], ["new-0-0"], ["new-class-0"])
+    # The next level is addressed by the old id -> new id map of the level above, with the source
+    # class of each parent so a child is copied only from its parent's own class (RCH-2, #7525).
+    assert property_inserts[1] == (["old-0-0"], ["new-0-0"], ["new-class-0"], ["src-class-0"])
+
+
+def test_a_nested_level_joins_children_of_the_parents_own_class_only() -> None:
+    """A row of another class whose ``parent_id`` points at a copied property is not carried (#7525)."""
+    cursor = _copy(class_count=1, levels=1)
+    nested = [query for query, _ in cursor.executed if "WITH parents AS" in query]
+    assert nested, "expected a nested-level copy statement"
+    for query in nested:
+        assert "JOIN parents ON parents.old_id = cp.parent_id AND cp.class_id = parents.source_class_id" in query
 
 
 def test_the_statement_count_follows_nesting_depth_not_class_count() -> None:

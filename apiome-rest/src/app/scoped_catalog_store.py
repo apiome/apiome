@@ -289,6 +289,9 @@ def _hydrate_classes(cursor: Any, classes: List[Dict[str, Any]]) -> List[Dict[st
                p.data AS property_source_data
           FROM apiome.class_properties cp
           LEFT JOIN apiome.properties p ON cp.property_id = p.id
+               AND p.project_id = (SELECT v.project_id FROM apiome.classes c
+                                   JOIN apiome.versions v ON v.id = c.version_id
+                                   WHERE c.id = cp.class_id)
          WHERE cp.class_id = ANY(%s::uuid[])
          ORDER BY cp.class_id, cp.parent_id NULLS FIRST, cp.name ASC
         """,
