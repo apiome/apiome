@@ -31,6 +31,9 @@ const SCRIPTS_DIR = new URL("../scripts", import.meta.url).pathname;
 const MIGRATION = "V495__drop_unused_tables_7880.sql";
 const PREVIOUS = "V494__admin_session_revocations_7812.sql";
 
+/** The limit of the database hooks: a busy runner took more than vitest's default 10 s. */
+const HOOK_TIMEOUT_MS = 120_000;
+
 /** The tables V495 removes, children before parents. */
 const DROPPED = [
   "group_classes",
@@ -133,18 +136,20 @@ describe.skipIf(!SCHEMA_TEST_URL)("V495 on a database", () => {
   let scriptsBefore = "";
   const databases: ScratchDatabase[] = [];
 
+  // Copying the ~500 scripts before V495 and dropping the scratch databases each passed vitest's
+  // default 10 s hook limit on a busy runner (REL-7, #8094), so both hooks get HOOK_TIMEOUT_MS.
   beforeAll(async () => {
     scriptsBefore = await fs.mkdtemp(path.join(os.tmpdir(), "apiome-v494-"));
     const files = await listMigrationFiles(SCRIPTS_DIR);
     for (const file of files.slice(0, files.indexOf(MIGRATION))) {
       await fs.copyFile(path.join(SCRIPTS_DIR, file), path.join(scriptsBefore, file));
     }
-  });
+  }, HOOK_TIMEOUT_MS);
 
   afterAll(async () => {
     for (const database of databases) await database.drop();
     if (scriptsBefore) await fs.rm(scriptsBefore, { recursive: true, force: true });
-  });
+  }, HOOK_TIMEOUT_MS);
 
   it("leaves no tables behind where there is nothing to keep", async () => {
     const database = await databaseBeforeDrop("drop_empty", scriptsBefore);
