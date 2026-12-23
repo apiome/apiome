@@ -15,6 +15,12 @@ Agents reach Apiome through MCP. Should they only read, or also act: start a tes
 - **The owner of a key answers for what is done with it.** An agent that holds a REST key can write. So give an agent an MCP key and no other.
 - **A reference resolves, or it is unresolved.** Apiome doesn't call an API "missing" or "not found" when it can't match one: a typing mistake or a changed name looks the same. OpenAPI and Arazzo work by resolving references, and Apiome uses their word.
 
+## Why
+
+Someone connects Apiome's MCP server to a chat bot. Someone else talks the bot into doing harm. The request arrives with a valid key, so Apiome has no way to tell it from an honest one, and has to obey. If MCP can only read, there is nothing harmful to obey: nobody can be talked into a change that no tool can make.
+
+This is not expected to change, even when a customer asks for it.
+
 ## Options not chosen
 
 - **Writes that are off until a workspace allows them,** as two tools had. They were well guarded. But everyone who reviews Apiome's security would have to read the exceptions, and each new one would be easier to add than the last.
@@ -22,6 +28,7 @@ Agents reach Apiome through MCP. Should they only read, or also act: start a tes
 ## What it costs
 
 - Two working tools go. An agent can still check a request against a contract; it can't store a run or record a deployment.
+- Reading isn't harmless either: a bot can be talked into repeating what its key can see. A key should see no more than its bot's users may.
 - Someone who wants an agent to act has to give it a REST key, and answer for it.
 
 ## How hard it is to undo
