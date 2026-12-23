@@ -88,6 +88,13 @@ Decide these before 2.0 is planned:
   [decision 1](decisions/0001-one-spec-is-one-project.md) it becomes one when Apiome can edit, version, publish, lint and
   grade it as fully as OpenAPI. Decide first who can see it, its rules and grades, and how the library
   items people already have move.
+- **What isn't in Apiome yet, asked through MCP.** An agent sees the person's code; MCP tells it what
+  Apiome holds; the answer is a table of the APIs that are missing. Try it with today's tools
+  (`spec.list_my_specs`) before building anything. Two things must be right first: library items and
+  unpublished projects have to be visible, or they are reported as missing, and a match needs more
+  than a name. Shadow APIs [#6900](https://github.com/apiome/apiome/issues/6900) (1.4) answers the same question from a gateway.
+- **OpenAPI 4 ("Moonwalk").** Watch it; build nothing until a draft can be implemented. When one can,
+  start by recognising the version and saying plainly that it isn't supported yet.
 - **API Library items through MCP.** MCP tells an agent which APIs there are, where they are and what is
   in them, but it reads published projects only, so an API in any other format is missing from the answer.
 - **A simpler import, in baby steps** (noted 2026-12-22). The import wizard shows a lot in a short
