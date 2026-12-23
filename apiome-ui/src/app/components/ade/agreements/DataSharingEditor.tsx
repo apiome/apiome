@@ -447,6 +447,7 @@ export function DataSharingEditor({ agreement, update }: AgreementFrameApi) {
               variant="outline"
               onClick={() => setPicking(true)}
               disabled={busy || elements.length >= MAX_ELEMENTS}
+              title={busy ? 'Wait for the current change to finish' : elements.length >= MAX_ELEMENTS ? `An agreement shares at most ${MAX_ELEMENTS} schemas` : undefined}
               data-testid="agr-ds-add"
             >
               <Plus aria-hidden />
@@ -516,6 +517,7 @@ export function DataSharingEditor({ agreement, update }: AgreementFrameApi) {
               variant="ghost"
               onClick={() => setElements(definition.elements)}
               disabled={busy || !dirty}
+              title={busy ? 'Wait for the current change to finish' : !dirty ? 'There are no changes to discard' : undefined}
               data-testid="agr-ds-discard"
             >
               <RotateCcw aria-hidden />
@@ -524,6 +526,15 @@ export function DataSharingEditor({ agreement, update }: AgreementFrameApi) {
             <Button
               onClick={() => void onSave()}
               disabled={busy || !dirty || !canSave(elements)}
+              title={
+                busy
+                  ? 'Wait for the current change to finish'
+                  : !dirty
+                    ? 'There are no changes to save'
+                    : !canSave(elements)
+                      ? 'Fix the highlighted schemas first'
+                      : undefined
+              }
               data-testid="agr-ds-save"
             >
               <Save aria-hidden />

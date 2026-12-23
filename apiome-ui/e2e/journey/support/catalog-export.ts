@@ -3,7 +3,7 @@
  * through the import dialog, and reading a downloaded export archive.
  */
 import { readFile } from 'node:fs/promises';
-import { expect, type Download, type Page } from '@playwright/test';
+import { expect, type Download, type Locator, type Page } from '@playwright/test';
 import { readZip, type ReadZipFile } from '../../../src/app/components/ade/dashboard/export/zipBundle';
 
 /**
@@ -43,15 +43,25 @@ export async function importIntoCatalog(page: Page, source: string): Promise<voi
  * placeholder) for a near-empty result, else the "Export anyway" checkbox. A clean conversion asks
  * for neither.
  *
+ * The fidelity report loads after the step appears, and until it has, ``proceed`` is disabled and
+ * no acknowledgement is drawn. So this first waits for the screen to settle: an acknowledgement to
+ * give, or ``proceed`` enabled without one. Checking at once found neither, skipped the
+ * acknowledgement, and left ``proceed`` disabled for good (REL-7, #8094).
+ *
  * @param page The page showing a fidelity panel.
+ * @param proceed The button the acknowledgement unlocks (Export anyway, Continue to review).
+ * @param timeout How long the fidelity report may take, in milliseconds.
  */
-export async function acknowledgeLossIfAsked(page: Page): Promise<void> {
+export async function acknowledgeLossIfAsked(page: Page, proceed: Locator, timeout = 60_000): Promise<void> {
   const typed = page.getByTestId('export-ack-typed-input');
+  const ack = page.getByTestId('export-ack');
+  const enabled = proceed.and(page.locator(':enabled'));
+  await expect(typed.or(ack).or(enabled).first()).toBeVisible({ timeout });
+
   if (await typed.isVisible()) {
     await typed.fill((await typed.getAttribute('placeholder')) ?? '');
     return;
   }
-  const ack = page.getByTestId('export-ack');
   if (await ack.isVisible()) await ack.click();
 }
 

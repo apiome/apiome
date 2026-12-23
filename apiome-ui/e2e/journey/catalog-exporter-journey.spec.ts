@@ -89,6 +89,23 @@ async function gotoItem(page: Page): Promise<void> {
   await expect(page.getByTestId('catalog-detail-export')).toBeVisible({ timeout: 60_000 });
 }
 
+/**
+ * Press the Export studio's **Continue** and wait until ``step`` is the current one.
+ *
+ * The studio's steps are Source, Target, Options, Overlays, Verify and Review
+ * (`STUDIO_STEPS` in `ExportStudioSteps.tsx`), and the Continue button stays where it is while
+ * the step swaps under it, so the next click must wait for the swap.
+ *
+ * @param page The page showing the studio.
+ * @param step The step Continue leads to.
+ */
+async function continueTo(page: Page, step: 'options' | 'overlays' | 'verify'): Promise<void> {
+  await page.getByRole('button', { name: /^continue$/i }).click({ timeout: 60_000 });
+  await expect(page.getByTestId(`export-studio-step-${step}`)).toHaveAttribute('aria-current', 'step', {
+    timeout: 60_000,
+  });
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
@@ -129,9 +146,10 @@ test.describe('X2 — Catalog Exporter journey', () => {
     await page.getByTestId('export-dialog-choose-target').click({ timeout: 60_000 });
     await page.getByTestId(`export-target-${DIALOG_TARGET}`).click();
     await page.getByTestId('export-dialog-continue').click();
-    await expect(page.getByTestId('export-dialog-export')).toBeVisible({ timeout: 60_000 });
-    await acknowledgeLossIfAsked(page);
-    await page.getByTestId('export-dialog-export').click();
+    const exportButton = page.getByTestId('export-dialog-export');
+    await expect(exportButton).toBeVisible({ timeout: 60_000 });
+    await acknowledgeLossIfAsked(page, exportButton);
+    await exportButton.click();
     await expect(page.getByTestId('export-dialog-emitted')).toBeVisible({ timeout: 120_000 });
 
     // A multi-file target downloads the job's bundle: every file plus the manifest (E1-4).
@@ -155,14 +173,17 @@ test.describe('X2 — Catalog Exporter journey', () => {
 
     await page.getByRole('button', { name: /choose target/i }).click({ timeout: 60_000 });
     await page.getByTestId(`export-target-${STUDIO_TARGET}`).click();
-    await page.getByRole('button', { name: /^continue$/i }).click(); // Target → Options
-    await page.getByRole('button', { name: /^continue$/i }).click(); // Options → Verify
+    // Target → Options → Overlays → Verify. Each Continue waits for its step to be current, so the
+    // next click never lands on the step it is leaving (REL-7, #8094: two clicks stopped at Overlays).
+    await continueTo(page, 'options');
+    await continueTo(page, 'overlays');
+    await continueTo(page, 'verify');
 
     await page.getByTestId('verify-run').click();
     const toReview = page.getByRole('button', { name: /continue to review/i });
     await expect(page.getByTestId('verify-workbench')).toBeVisible({ timeout: 120_000 });
     await expect(page.getByTestId('verify-progress-region')).toBeHidden({ timeout: 120_000 });
-    await acknowledgeLossIfAsked(page);
+    await acknowledgeLossIfAsked(page, toReview);
     await expect(toReview).toBeEnabled({ timeout: 30_000 });
     await toReview.click();
 

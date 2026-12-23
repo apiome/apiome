@@ -129,6 +129,7 @@ function TermCard({
             className="agr-card__handle"
             aria-label={`Move ${heading}`}
             disabled={busy}
+            title={busy ? 'Wait for the current change to finish' : undefined}
             {...attributes}
             {...listeners}
             data-testid={`agr-term-${index}-handle`}
@@ -163,6 +164,7 @@ function TermCard({
               variant="soft"
               onClick={onEdit}
               disabled={busy}
+              title={busy ? 'Wait for the current change to finish' : undefined}
               data-testid={`agr-term-${index}-edit`}
             >
               <Pencil aria-hidden />
@@ -173,6 +175,7 @@ function TermCard({
               variant="danger-soft"
               onClick={onRemove}
               disabled={busy}
+              title={busy ? 'Wait for the current change to finish' : undefined}
               data-testid={`agr-term-${index}-remove`}
             >
               <Trash2 aria-hidden />
@@ -315,6 +318,7 @@ export function TermsEditor({ agreement, update }: AgreementFrameApi) {
           <Button
             onClick={() => setEditing({ index: null })}
             disabled={busy || items.length >= MAX_TERMS}
+            title={busy ? 'Wait for the current change to finish' : items.length >= MAX_TERMS ? `An agreement holds at most ${MAX_TERMS} clauses` : undefined}
             data-testid="agr-add-clause"
           >
             <Plus aria-hidden />

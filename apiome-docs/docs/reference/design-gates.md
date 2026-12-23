@@ -59,7 +59,9 @@ as its reason.
 
 ## If a gate fails your change
 
-1. Read the failure. Each gate names the page, file or rule and how far it is over.
+1. Read the failure. Each gate names the page, file or rule and how far it is over. The
+   **Apiome UI** workflow ends with a **Name the failed tests** step that lists every failed test
+   by file and name, in the log and in the job summary, so you need not search the whole log.
 2. Fix the page rather than the gate: move an extra header action into the ⋯ menu, fold a second
    banner into the `StatusStrip`, give a disabled button its reason, or move a toolbar or a stat
    strip out from above the data.
