@@ -1,0 +1,30 @@
+---
+slug: ui-checks-green-again
+title: "The UI checks are green again, and a red one names its failed tests"
+description: "The four apiome-ui unit suites that failed on main pass, two browser specs and the Export journey wait for the screen, and the UI workflow ends with a list of failed tests."
+authors: [apiome]
+---
+
+**Reliability.** *Run Apiome UI Test and Build* failed on `main` (9 tests in 4 suites), so every
+pull request that touched the UI showed a red check, whatever it changed. Each cause is fixed, and
+no test was deleted or skipped. (#8094)
+
+{/* truncate */}
+
+- **A red check names its failures.** The **Apiome UI** workflow ends with **Name the failed
+  tests**, which lists each failed test by file and name in the log and in the job summary.
+- **The Help search.** The Contract Agreements guides, held back for 1.0, sit with the other
+  unreleased guides. Five admin pages that had no entry are now searchable: *Deploy the API, worker
+  and scheduler*, *Watch and run the job queue*, *Upgrade notes: job handling (RC10)*, *CI workflow
+  security* and *The REST test suite in CI*.
+- **The design gates.** The agreement screens' disabled buttons say why they are disabled, so the
+  disabled-button count drops to 276. One empty-state description is shorter. An agreement clause
+  being dragged uses the `raised` stacking step, not a literal `z-index`.
+- **The browser checks.** The API Sources fixtures show the renamed labels. The import wizard spec
+  waits for the dialog's opening animation before it measures. The Catalog Exporter journey goes
+  through the studio's Overlays step and waits for the fidelity report before it acknowledges a loss.
+- **Database tests.** The membership-guard suite signs each user in through its own session mock,
+  and the V495 migration test's setup and teardown have 120 seconds, not 10.
+- apiome-ui 0.793.3, apiome-db 0.334.4, apiome-docs 0.738.18.
+
+See [Design gates](/reference/design-gates).

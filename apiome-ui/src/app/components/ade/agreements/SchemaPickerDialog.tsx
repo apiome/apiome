@@ -156,6 +156,7 @@ export function SchemaPickerDialog({
                             size="sm"
                             variant="soft"
                             disabled={shared}
+                            title={shared ? 'This schema is already shared' : undefined}
                             onClick={() => onPick(schema)}
                             data-testid={`agr-schema-pick-${schema.class_name}`}
                           >

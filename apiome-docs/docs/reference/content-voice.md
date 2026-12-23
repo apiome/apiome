@@ -161,7 +161,7 @@ TypeScript compiler and fails when:
 - a `DismissibleCallout` has no literal `reopenFrom`;
 - "Coming soon" is the text of a `button` or `Button`;
 - the number of disabled buttons with no `title` or `aria-describedby` changes. This is a ratchet
-  (HIVE-13.2): 470 older buttons are pinned, a new one fails, and a change that gives older
+  (HIVE-13.2): 276 older buttons are pinned, a new one fails, and a change that gives older
   buttons their reasons lowers the number to match.
 
 The runtime behaviour is pinned in `tests/copy-voice-surfaces.test.tsx`.

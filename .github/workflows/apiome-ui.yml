@@ -211,7 +211,8 @@ jobs:
           # each a jsdom + coverage process) lets two jobs on a node starve each other: tests time
           # out at random and the OOM killer takes workers. Half the cores per job, and recycling a
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
-          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB
+          # --json --outputFile: the results "Name the failed tests" reads at the end (REL-7, #8094).
+          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --json --outputFile=jest-results.json
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
           # "Start PostgreSQL" step. Jest sets NODE_ENV=test itself.
@@ -264,6 +265,15 @@ jobs:
           # bounded in next.config.ts via experimental.cpus / memoryBasedWorkersCount).
           NODE_OPTIONS: --max-old-space-size=4096
           NEXT_TELEMETRY_DISABLED: "1"
+
+      # REL-7 (#8094): end the job with the names of the failed tests, in the log and the job
+      # summary, so a red check can be read without the full log. Always exits 0: the test step has
+      # already failed the job, and no results file (the step was skipped or killed) is reported.
+      - name: Name the failed tests
+        if: always()
+        run: |
+          cd apiome-ui
+          node scripts/report-failed-tests.js jest-results.json
 
       - name: Stop PostgreSQL
         if: always()

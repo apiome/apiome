@@ -243,6 +243,7 @@ function SettingsForm({
                 variant="ghost"
                 size="sm"
                 disabled={locked || form.noticeDays.length <= 1}
+                title={locked ? 'You cannot change the renewal settings' : form.noticeDays.length <= 1 ? 'Keep at least one notice' : undefined}
                 aria-label={`Remove notice ${index + 1}`}
                 onClick={() =>
                   set(
@@ -268,6 +269,7 @@ function SettingsForm({
             variant="outline"
             size="sm"
             disabled={locked || form.noticeDays.length >= MAX_NOTICES}
+            title={locked ? 'You cannot change the renewal settings' : form.noticeDays.length >= MAX_NOTICES ? `At most ${MAX_NOTICES} notices` : undefined}
             onClick={() => set('noticeDays', [...form.noticeDays, ''])}
             data-testid="agr-renewal-notice-add"
           >

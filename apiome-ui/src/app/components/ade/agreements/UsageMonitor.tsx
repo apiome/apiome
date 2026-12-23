@@ -439,6 +439,7 @@ function AccessLog({
             variant="outline"
             onClick={() => void load(next)}
             disabled={busy}
+            title={busy ? 'Wait for the log to load' : undefined}
             data-testid="agr-usage-log-more"
           >
             Load more
@@ -523,6 +524,17 @@ function Retention({ agreementId }: { agreementId: string }) {
       <Button
         type="submit"
         disabled={settings === null || busy || Boolean(problem) || unchanged}
+        title={
+          settings === null
+            ? 'Wait for the settings to load'
+            : busy
+              ? 'Wait for the current change to finish'
+              : problem
+                ? 'Fix the retention period first'
+                : unchanged
+                  ? 'Change the retention period first'
+                  : undefined
+        }
         data-testid="agr-usage-retention-save"
       >
         <Save aria-hidden />
@@ -677,7 +689,7 @@ export function UsageMonitor({ agreement }: AgreementFrameApi) {
           <EmptyState
             variant="compact"
             title="This agreement shares no schema class"
-            description="Usage is measured per shared class. Name the classes and their daily limits on the Data sharing tab."
+            description="Usage is measured per shared class. Set classes and daily limits under Data sharing."
             action={
               <Button asChild variant="soft">
                 <Link href={agreementTabHref(agreement.id, 'data-sharing')}>Open Data sharing</Link>

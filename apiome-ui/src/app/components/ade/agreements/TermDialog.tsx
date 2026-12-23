@@ -386,7 +386,12 @@ export function TermDialog({
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy} data-testid="agr-term-save">
+            <Button
+              type="submit"
+              disabled={busy}
+              title={busy ? 'Wait for the current change to finish' : undefined}
+              data-testid="agr-term-save"
+            >
               {saveLabel ?? (term ? 'Save clause' : 'Add clause')}
             </Button>
           </DialogFooter>
