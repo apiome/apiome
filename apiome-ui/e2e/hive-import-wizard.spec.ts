@@ -99,6 +99,18 @@ async function mount(page: Page, name: Fixture): Promise<void> {
     { html: fixture(name), dialog: DIALOG_FIXTURES.includes(name) }
   );
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
+  // The dialog fixtures carry `data-state="open"`, so the dialog plays `hive-dialog-rise`
+  // (260 ms, from 0.5rem lower) as it lands. Measured one frame in, it was still rising and the
+  // footer "moved" about 2 px while the body scrolled (REL-7, #8094): let it finish first. A
+  // looping animation (a spinner) never finishes, so only the finite ones are awaited.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished)
+    )
+  );
 }
 
 /**

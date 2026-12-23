@@ -25,6 +25,7 @@ import {
   guideHref,
   releasedGuides,
   searchGuides,
+  UNRELEASED_GUIDE_ENTRIES,
   type GuideEntry,
 } from '@/app/components/ade/help/helpCatalog';
 
@@ -259,29 +260,38 @@ describe('guides of a held-back feature (SCP-7, #8042)', () => {
     else process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = ORIGINAL;
   });
 
-  /** Every catalogued guide about Contract Agreements. */
-  const AGREEMENT_GUIDES = GUIDE_ENTRIES.filter((guide) => guide.page.includes('/ship/agreements/'));
+  /**
+   * Every catalogued guide about Contract Agreements. SCP-8 (#8043) moved their pages to
+   * `apiome-docs/unreleased/`, so they sit with the other held-back guides (REL-7, #8094).
+   */
+  const AGREEMENT_GUIDES = UNRELEASED_GUIDE_ENTRIES.filter((guide) =>
+    guide.page.includes('/ship/agreements/')
+  );
 
-  it('tags every agreements page with its feature', () => {
+  it('tags every agreements page with its feature, and keeps them all off the site catalog', () => {
     expect(AGREEMENT_GUIDES.length).toBeGreaterThan(0);
-    for (const guide of AGREEMENT_GUIDES) expect(guide.feature).toBe('agreements');
-    expect(GUIDE_ENTRIES.filter((guide) => guide.feature === 'agreements')).toEqual(AGREEMENT_GUIDES);
+    for (const guide of AGREEMENT_GUIDES) {
+      expect(guide.feature).toBe('agreements');
+      expect(guide.page.startsWith('apiome-docs/unreleased/docs/ship/agreements/')).toBe(true);
+      expect(existsSync(join(REPO_ROOT, guide.page))).toBe(true);
+    }
+    expect(UNRELEASED_GUIDE_ENTRIES.filter((guide) => guide.feature === 'agreements')).toEqual(AGREEMENT_GUIDES);
+    expect(GUIDE_ENTRIES.filter((guide) => guide.feature === 'agreements' || guide.page.includes('/agreements/'))).toEqual([]);
   });
 
   it('leaves the agreement guides out of the search while Contract Agreements are held back', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
-    const released = releasedGuides();
-    expect(released.filter((guide) => guide.feature === 'agreements')).toEqual([]);
-    expect(released.length).toBe(GUIDE_ENTRIES.length - AGREEMENT_GUIDES.length);
+    expect(releasedGuides()).toEqual(GUIDE_ENTRIES);
+    expect(releasedGuides(AGREEMENT_GUIDES)).toEqual([]);
     for (const query of ['agreements', 'agreement templates', 'sign an agreement', 'consent tracking']) {
       expect(searchGuides(query).filter((guide) => guide.feature === 'agreements')).toEqual([]);
     }
   });
 
-  it('offers them again with the preview variable set', () => {
+  it('releases a set that holds them once the preview variable names the feature', () => {
     process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'agreements';
-    expect(releasedGuides()).toEqual(GUIDE_ENTRIES);
-    expect(searchGuides('agreement templates')[0]?.id).toBe('agreement-templates');
-    expect(releasedGuides(GUIDE_ENTRIES, '')).toHaveLength(GUIDE_ENTRIES.length - AGREEMENT_GUIDES.length);
+    expect(releasedGuides(AGREEMENT_GUIDES)).toEqual(AGREEMENT_GUIDES);
+    expect(searchGuides('agreement templates', releasedGuides(AGREEMENT_GUIDES))[0]?.id).toBe('agreement-templates');
+    expect(releasedGuides(AGREEMENT_GUIDES, '')).toEqual([]);
   });
 });
