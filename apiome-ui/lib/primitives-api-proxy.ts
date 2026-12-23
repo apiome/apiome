@@ -10,6 +10,10 @@ import { restErrorMessage } from './rest-error-message';
 // Re-exported so proxy callers keep one import site for the error-rendering contract.
 export { restErrorMessage };
 
+/** The refusal for a session past a workspace's two-factor deadline (RCU-21, #7825). */
+export const TWO_FACTOR_REQUIRED_ERROR =
+  'Two-factor authentication is required. Turn it on to keep using this workspace.';
+
 export interface SessionUser {
   user_id?: string;
   email?: string | null;
@@ -24,8 +28,12 @@ export interface SessionUser {
  * A workspace disabled in the admin console is refused like a missing one (#7806), so "Disable
  * tenant" stops the proxy routes as well as the server actions.
  *
+ * A member past a workspace's two-factor deadline (`session.twoFactorOverdue`, RCU-21 #7825) is
+ * refused with 403 until they turn two-factor on.
+ *
  * @returns `{ ok: true, user, tenantSlug }`, or `{ ok: false, status, error }`: 401 when signed out,
- *   400 when no workspace is selected, 404 for a missing, deleted or disabled workspace.
+ *   403 when two-factor is overdue, 400 when no workspace is selected, 404 for a missing, deleted
+ *   or disabled workspace.
  */
 export async function getAuthenticatedTenantContext(): Promise<
   | { ok: true; user: SessionUser; tenantSlug: string }
@@ -36,6 +44,9 @@ export async function getAuthenticatedTenantContext(): Promise<
 
   if (!user?.user_id) {
     return { ok: false, status: 401, error: 'Unauthorized' };
+  }
+  if (session?.twoFactorOverdue === true) {
+    return { ok: false, status: 403, error: TWO_FACTOR_REQUIRED_ERROR };
   }
   if (!user.current_tenant_id) {
     return { ok: false, status: 400, error: 'No tenant selected' };

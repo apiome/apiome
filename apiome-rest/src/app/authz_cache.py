@@ -28,6 +28,7 @@ import hashlib
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, FrozenSet, Hashable, Optional, Tuple
 
 from .config import settings
@@ -51,6 +52,10 @@ class AuthorizationContext:
         permissions: The ``resource:action`` keys the user's role grants — their assigned roles,
             or the built-in Editor grid for an active member with no role. Administrators are
             handled by ``is_admin`` and do not need entries here.
+        two_factor_due_at: The user's earliest two-factor deadline across **every** workspace they
+            belong to (as an active member or an administrator) that requires two-factor, while
+            their account has it off; ``None`` when nothing is owed (RCU-21, #7825). Kept as a
+            deadline rather than a flag so a cached context still turns overdue on time.
     """
 
     tenant_id: str
@@ -61,6 +66,28 @@ class AuthorizationContext:
     is_admin: bool
     is_active_member: bool
     permissions: FrozenSet[str] = field(default_factory=frozenset)
+    two_factor_due_at: Optional[datetime] = None
+
+    def two_factor_overdue(self, now: Optional[datetime] = None) -> bool:
+        """True when the user's two-factor deadline has passed (RCU-21, #7825).
+
+        Two-factor is per account, so the earliest deadline in any workspace decides — the same
+        rule apiome-ui's blocking screen applies.
+
+        Args:
+            now: The current time (injectable for tests); defaults to ``datetime.now(timezone.utc)``.
+
+        Returns:
+            True once ``two_factor_due_at`` is at or before ``now``.
+        """
+        due: Any = self.two_factor_due_at
+        if due is None:
+            return False
+        if isinstance(due, str):
+            due = datetime.fromisoformat(due.replace("Z", "+00:00"))
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=timezone.utc)
+        return due <= (now or datetime.now(timezone.utc))
 
     @property
     def has_tenant_access(self) -> bool:

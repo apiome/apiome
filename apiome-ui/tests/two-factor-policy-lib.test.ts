@@ -109,7 +109,7 @@ describe('requiringWorkspacesPhrase', () => {
 describe('the enforcement read', () => {
   beforeEach(() => pool.query.mockReset());
 
-  it('asks only about active memberships of live workspaces that require it, for a user without two-factor', async () => {
+  it('asks about active memberships and administrator seats of live workspaces that require it, for a user without two-factor', async () => {
     pool.query.mockResolvedValue({
       rows: [{ tenant_name: 'Acme', due_at: new Date('2026-10-25T12:00:00Z') }],
     });
@@ -122,7 +122,9 @@ describe('the enforcement read', () => {
     expect(params).toEqual(['u-1', 1000]);
     expect(String(sql)).toMatch(/ORDER BY due_at ASC\s+LIMIT \$2$/);
     for (const clause of [
-      "tu.status = 'active'",
+      "mu.status = 'active'",
+      // RCU-21 (#7825): an administrator without a member row is asked to comply too.
+      'apiome.tenant_administrators ma',
       'tn.deleted_at IS NULL',
       'tn.enabled',
       'tn.require_two_factor',
