@@ -35,7 +35,8 @@ on:
 
 concurrency:
   group: contract-action-${{ github.ref }}
-  cancel-in-progress: true
+  # A build of `main` that has started is not cancelled by the next merge (#8131).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

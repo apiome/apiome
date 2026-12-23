@@ -11,7 +11,7 @@ attack surface. This script fails when a workflow:
 * puts untrusted event data (``github.event.*``, ``github.head_ref``, ``github.ref_name``,
   ``inputs.*``) inline in a ``run:`` script instead of passing it through ``env:``;
 * triggers on ``push`` or ``pull_request`` and has no top-level ``concurrency:`` rule (a reusable
-  workflow is exempt: its caller has the rule);
+  workflow with no ``push`` / ``pull_request`` trigger is exempt: its caller has the rule);
 * triggers on ``pull_request_target``;
 * triggers on ``pull_request`` and has a job on a persistent self-hosted runner (a
   ``self-hosted`` label without ``ephemeral``), unless that job is listed in the baseline.
@@ -153,10 +153,12 @@ def _check_concurrency(workflow: dict[Any, Any], triggers: set[str]) -> list[str
 
     Returns:
         A finding when the workflow is started by ``push`` or ``pull_request`` and has no
-        ``concurrency:`` rule. A reusable workflow (``workflow_call``) is exempt: its caller
-        has the rule, and with both a run can cancel itself (#8131).
+        ``concurrency:`` rule. A workflow that only another workflow calls (``workflow_call``,
+        no ``push`` or ``pull_request`` trigger of its own) is exempt: its caller has the rule
+        (#8131). One that also starts on a pull request needs its own, with a group that
+        differs from the caller's.
     """
-    if not triggers & CONCURRENCY_TRIGGERS or "workflow_call" in triggers:
+    if not triggers & CONCURRENCY_TRIGGERS:
         return []
     if "concurrency" in workflow:
         return []

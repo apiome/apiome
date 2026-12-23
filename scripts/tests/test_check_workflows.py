@@ -156,10 +156,15 @@ jobs:
         scheduled = scheduled.replace(CONCURRENCY, "")
         self.assertEqual(check(scheduled)[0], [])
 
-    def test_reusable_workflow_needs_no_concurrency(self) -> None:
+    def test_called_only_workflow_needs_no_concurrency(self) -> None:
+        text = CLEAN.replace(CONCURRENCY, "")
+        text = text.replace("  push:\n    branches: [ main ]\n", "  workflow_call:\n  workflow_dispatch:\n").replace("self-hosted", "ubuntu-latest")
+        self.assertEqual(check(text)[0], [])
+
+    def test_reusable_workflow_that_runs_on_pull_requests_needs_concurrency(self) -> None:
         text = CLEAN.replace(CONCURRENCY, "")
         text = text.replace("  push:\n    branches: [ main ]\n", "  pull_request:\n  workflow_call:\n").replace("self-hosted", "ubuntu-latest")
-        self.assertEqual(check(text)[0], [])
+        self.assert_one(check(text)[0], "no top-level `concurrency:` rule")
 
     def test_pull_request_target_is_refused(self) -> None:
         findings, _ = check(CLEAN.replace("  push:\n    branches: [ main ]\n", "  pull_request_target:\n").replace("self-hosted", "ubuntu-latest"))
