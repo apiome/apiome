@@ -22,8 +22,14 @@ permissions:
   contents: read
 
 jobs:
+  # The same checks a pull request runs (REL-5, #8085): the image is not built or pushed when one fails.
+  checks:
+    name: Browse checks
+    uses: ./.github/workflows/apiome-browse-checks.yml
+
   build-and-push:
     name: Build and push apiome-browse image
+    needs: checks
     runs-on: self-hosted
     timeout-minutes: 30
     env:
