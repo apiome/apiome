@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.795.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.795.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `internal-mcp-export` · 2 operations
 
@@ -17,7 +17,7 @@ Tag: `internal-mcp-export` · 2 operations
 
 **Run an export for the MCP `version.export` tool**
 
-Internal (`X-Internal-Service-Token`). Starts an export job for any registered `target` (the pipeline of `POST /v1/export/{tenant}/jobs`) and waits up to `waitSeconds`; or, with `jobId`, collects a job a previous call left running. A conversion that loses fidelity (tier other than `lossless`) without `allowLossy` answers `state: blocked` with the report and the canonical `advisory` and emits nothing. A completed job answers with the fidelity envelope (including the structured `LossinessReport`), the guard and the files — inline up to `APIOME_MCP_EXPORT_INLINE_MAX_BYTES`, otherwise with `downloadPath`. `400` / `422` for an unknown target or invalid options; `429` when the tenant's export slots are full; `404` for an unknown job.
+Internal (`X-Internal-Service-Token`). Starts an export job for any registered `target` (the pipeline of `POST /v1/export/{tenant}/jobs`) and waits up to `waitSeconds`; or, with `jobId`, collects a job a previous call left running. A conversion that loses fidelity (tier other than `lossless`) without `allowLossy` answers `state: blocked` with the report and the canonical `advisory` and emits nothing. A completed job answers with the fidelity envelope (including the structured `LossinessReport`), the guard and the files — inline up to `APIOME_MCP_EXPORT_INLINE_MAX_BYTES`, otherwise with `downloadPath`. `400` / `422` for an unknown target or invalid options; `429` when the tenant's export slots are full; `404` for an unknown job. The key's owner (`keyId`) needs `versions:view` (`403`); only a published, enabled revision is exported (the latest published when `version` is omitted) — a draft, unpublished or disabled revision answers `404 mcp-export-unknown-spec`, and a `jobId` not tied to one published revision `404 mcp-export-job-unknown`. Every answer names the job's `artifact`. An export of a private revision is audited.
 
 Operation id: `mcp_export_run_v1_internal_mcp_export_run_post`
 
@@ -44,7 +44,7 @@ Request body for run an export for the mcp `version.export` tool.
 
 **Export targets for the MCP `export.targets` tool**
 
-Internal (`X-Internal-Service-Token`). The same answer as `GET /v1/export/{tenant}/targets` for the given tenant: every registered target with its per-source fidelity tier.
+Internal (`X-Internal-Service-Token`). The same answer as `GET /v1/export/{tenant}/targets` for the given tenant: every registered target with its per-source fidelity tier. The key's owner (`keyId`) needs `versions:view`; only a published, enabled revision is read (the latest published when `version` is omitted) — anything else answers `404 mcp-export-unknown-spec`. A private revision's read is audited.
 
 Operation id: `mcp_export_targets_v1_internal_mcp_export_targets_post`
 
@@ -98,8 +98,9 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `tenantId` | string | yes | The MCP key's tenant (trusted: internal route). |
+| `keyId` | string | yes | The MCP key; its owner needs `versions:view` (RCM-8). |
 | `artifact` | string or null | no | The artifact id (required to start a job). |
-| `version` | string or null | no | Revision id or label; the latest when omitted. |
+| `version` | string or null | no | Published revision id or label; the latest published when omitted. |
 | `target` | string or null | no | Any registered target key (`export.targets`). |
 | `options` | object or null | no | The target's emit options (MFX-1.4). |
 | `confirm` | boolean | no | Proceed with a severe conversion (MFX-3.3). |
@@ -152,5 +153,6 @@ Attributes:
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `tenantId` | string | yes | The MCP key's tenant (trusted: internal route). |
+| `keyId` | string | yes | The MCP key; its owner needs `versions:view` (RCM-8). |
 | `artifact` | string | yes | The artifact (project or library item) id. |
-| `version` | string or null | no | Revision id or label; the latest when omitted. |
+| `version` | string or null | no | Published revision id or label; the latest published when omitted. |

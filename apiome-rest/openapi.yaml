@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.795.0
+  version: 1.795.1
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -14422,7 +14422,10 @@ paths:
       summary: Export targets for the MCP `export.targets` tool
       description: 'Internal (`X-Internal-Service-Token`). The same answer as `GET
         /v1/export/{tenant}/targets` for the given tenant: every registered target
-        with its per-source fidelity tier.'
+        with its per-source fidelity tier. The key''s owner (`keyId`) needs `versions:view`;
+        only a published, enabled revision is read (the latest published when `version`
+        is omitted) — anything else answers `404 mcp-export-unknown-spec`. A private
+        revision''s read is audited.'
       operationId: mcp_export_targets_v1_internal_mcp_export_targets_post
       parameters:
       - name: X-Internal-Service-Token
@@ -14478,7 +14481,12 @@ paths:
         (including the structured `LossinessReport`), the guard and the files — inline
         up to `APIOME_MCP_EXPORT_INLINE_MAX_BYTES`, otherwise with `downloadPath`.
         `400` / `422` for an unknown target or invalid options; `429` when the tenant''s
-        export slots are full; `404` for an unknown job.'
+        export slots are full; `404` for an unknown job. The key''s owner (`keyId`)
+        needs `versions:view` (`403`); only a published, enabled revision is exported
+        (the latest published when `version` is omitted) — a draft, unpublished or
+        disabled revision answers `404 mcp-export-unknown-spec`, and a `jobId` not
+        tied to one published revision `404 mcp-export-job-unknown`. Every answer
+        names the job''s `artifact`. An export of a private revision is audited.'
       operationId: mcp_export_run_v1_internal_mcp_export_run_post
       parameters:
       - name: X-Internal-Service-Token
@@ -177380,6 +177388,11 @@ components:
           title: Tenantid
           description: 'The MCP key''s tenant (trusted: internal route).'
           example: example
+        keyId:
+          type: string
+          title: Keyid
+          description: The MCP key; its owner needs `versions:view` (RCM-8).
+          example: example
         artifact:
           anyOf:
           - type: string
@@ -177395,7 +177408,7 @@ components:
           - type: 'null'
             description: Request body for mcp export run.
           title: Version
-          description: Revision id or label; the latest when omitted.
+          description: Published revision id or label; the latest published when omitted.
         target:
           anyOf:
           - type: string
@@ -177448,6 +177461,7 @@ components:
       type: object
       required:
       - tenantId
+      - keyId
       title: McpExportRunRequest
       description: '``version.export``: start an export (``target``) or collect one
         (``jobId``).'
@@ -177629,6 +177643,11 @@ components:
           title: Tenantid
           description: 'The MCP key''s tenant (trusted: internal route).'
           example: example
+        keyId:
+          type: string
+          title: Keyid
+          description: The MCP key; its owner needs `versions:view` (RCM-8).
+          example: example
         artifact:
           type: string
           title: Artifact
@@ -177641,11 +177660,12 @@ components:
           - type: 'null'
             description: Request body for mcp export targets.
           title: Version
-          description: Revision id or label; the latest when omitted.
+          description: Published revision id or label; the latest published when omitted.
       additionalProperties: false
       type: object
       required:
       - tenantId
+      - keyId
       - artifact
       title: McpExportTargetsRequest
       description: '``export.targets``: which source''s targets.'

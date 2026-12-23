@@ -15,7 +15,21 @@ every format, so a new export format is available to agents as soon as Apiome su
 | `version.export` | Exports the version to one target and returns the files and the fidelity report. |
 
 Both need an MCP API key. They export within the key's own workspace, and only artifacts the key's
-scope includes.
+scope includes. See [Who may export, and which versions](#who-may-export-and-which-versions).
+
+## Who may export, and which versions
+
+The export tools follow the same rules as every other MCP tool:
+
+| Rule | What it means |
+| --- | --- |
+| **The key's role** | The key acts as the person who created it. That person needs the **View** permission on **Versions** (`versions:view`) in the workspace. Without it, both tools are refused. A key whose creator was removed from the workspace is refused too: create a new key. |
+| **Published versions only** | Only a **published**, **enabled** version can be exported. A draft, an unpublished or a disabled version answers *Unknown or non-public spec.*, the same answer the `spec.*` tools give. Without `version`, the tools use the **latest published** version, even when a newer draft exists. To export a draft, use the [Export dialog](./export-dialog.mdx) or [`apiome export`](./export-from-the-cli.md). |
+| **Private reads are audited** | Exporting a private version writes an entry to the MCP access audit, as reading it with a `spec.*` tool does. |
+| **Scope, in every state** | `job_id` returns a job only when the key's scope includes the job's artifact, whatever the job's state (queued, running, failed or completed). A job that was not started for one published version (for example a draft exported from the app) cannot be collected over MCP. |
+
+`version.export` starts an export job, which uses one of the workspace's export slots. Its tool hints say
+so: it is not read-only. `export.targets` is read-only.
 
 ## When to use it
 
@@ -29,7 +43,8 @@ scope includes.
 
 - **One pipeline.** The tools run the same export job as the app and the CLI. The MCP server checks the
   key and its scope, then asks apiome-rest to run the export over its internal routes
-  (`POST /v1/internal/mcp/export/targets` and `…/run`, guarded by the internal service token).
+  (`POST /v1/internal/mcp/export/targets` and `…/run`, guarded by the internal service token). It sends
+  the key's id, so apiome-rest applies the key creator's role and resolves only published versions.
 - **The same warnings.** The fidelity report and its `advisory` are the ones a person sees. An export
   that loses anything waits for `allow_lossy: true`, as the CLI waits for `--force`.
 - **No drift.** A parity check keeps the targets, options, report and advisory identical across the
@@ -37,8 +52,8 @@ scope includes.
 
 ## Pick a target
 
-Call `export.targets` with the artifact's id, and a `version` (a revision id or label) unless you want
-the latest:
+Call `export.targets` with the artifact's id, and a `version` (a published revision id or label) unless
+you want the latest published version:
 
 ```json
 { "artifact": "0b7c2a4e-5d1f-4e8a-9c3b-2f6d8e1a7b90", "version": "1.4.0" }

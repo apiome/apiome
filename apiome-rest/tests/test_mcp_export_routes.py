@@ -10,6 +10,8 @@ engine (the source loader faked as in ``test_export_job_engine.py``):
   download reference past the inline cap; a running job is collected with ``jobId``; unknown targets,
   invalid options, severe conversions without ``confirm`` and unknown tenants are refused or failed with
   their reasons;
+* RCM-8 (#7639): the key's role, published-only resolution and the private-read audit are stubbed here
+  (``test_mcp_export_access.py`` covers them);
 * MFX-40.2 (#4340): a lossy conversion without ``allowLossy`` answers ``blocked`` with the report and the
   canonical advisory and emits nothing; every answer's ``advisory`` is ``ExportAdvisory.message`` verbatim.
 """
@@ -42,12 +44,17 @@ from app.export_routes import build_target_fidelity_entries
 from app.export_service import resolve_emit_format
 from app.export_source import ExportSource, ExportSourceError
 from app.main import app
+from app.mcp_export_access import PublishedRevision
 
 client = TestClient(app)
 
 TENANT = "550e8400-e29b-41d4-a716-446655440000"
 TOKEN = "internal-token-0123456789"
 HEADERS = {"X-Internal-Service-Token": TOKEN}
+KEY = "6f1c2b9e-0a4d-4e3b-9c1d-2a7e5f8b3c40"
+ARTIFACT = "0b6f3c1e-5d2a-4f8e-9a7b-1c3d5e7f9a20"
+REVISION = "7d2e4f60-1a3b-4c5d-8e9f-0a1b2c3d4e5f"
+AUTH = {"tenant_id": TENANT, "user_id": "11111111-2222-3333-4444-555555555555", "auth_method": "api_key"}
 
 
 def _source() -> ExportSource:
@@ -56,7 +63,7 @@ def _source() -> ExportSource:
     op = Operation(key="GET /widgets", name="listWidgets", kind=OperationKind.QUERY)
     api = CanonicalApi(paradigm=ApiParadigm.REST, format="openapi-3.1", identity=ApiIdentity(name="widgets"),
                        services=[Service(key="widgets", name="widgets", operations=[op])], types=[widget])
-    return ExportSource(api=api, artifact_id="artifact-1", version_record_id="rev-uuid-1", version_label="1.0.0")
+    return ExportSource(api=api, artifact_id=ARTIFACT, version_record_id=REVISION, version_label="1.0.0")
 
 
 @pytest.fixture(autouse=True)
@@ -65,18 +72,22 @@ def _env(monkeypatch):
     _jobs.clear()
     with patch("app.mcp_export_routes.db.get_tenant_slug_by_id", return_value="acme"), \
             patch("app.export_job_engine.load_export_source", return_value=_source()), \
-            patch("app.mcp_export_routes.load_export_source", return_value=_source()):
+            patch("app.mcp_export_routes.load_export_source", return_value=_source()), \
+            patch("app.mcp_export_routes.require_export_access", return_value=AUTH), \
+            patch("app.mcp_export_routes.resolve_published_revision",
+                  return_value=PublishedRevision(ARTIFACT, REVISION, "public")), \
+            patch("app.mcp_export_routes.record_private_read"):
         yield
     _jobs.clear()
 
 
 def _run(body: Dict[str, Any]) -> Any:
-    return client.post("/v1/internal/mcp/export/run", json={"tenantId": TENANT, "waitSeconds": 30, **body},
-                       headers=HEADERS)
+    return client.post("/v1/internal/mcp/export/run",
+                       json={"tenantId": TENANT, "keyId": KEY, "waitSeconds": 30, **body}, headers=HEADERS)
 
 
 def test_both_routes_are_fail_closed_behind_the_internal_token(monkeypatch) -> None:
-    body = {"tenantId": TENANT, "artifact": "artifact-1"}
+    body = {"tenantId": TENANT, "keyId": KEY, "artifact": ARTIFACT}
     assert client.post("/v1/internal/mcp/export/targets", json=body).status_code == 401
     assert client.post("/v1/internal/mcp/export/targets", json=body,
                        headers={"X-Internal-Service-Token": "wrong"}).status_code == 403
@@ -86,7 +97,7 @@ def test_both_routes_are_fail_closed_behind_the_internal_token(monkeypatch) -> N
 
 def test_targets_lists_what_the_public_targets_route_lists() -> None:
     response = client.post("/v1/internal/mcp/export/targets",
-                           json={"tenantId": TENANT, "artifact": "artifact-1"}, headers=HEADERS)
+                           json={"tenantId": TENANT, "keyId": KEY, "artifact": ARTIFACT}, headers=HEADERS)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["version_label"] == "1.0.0"
@@ -102,18 +113,18 @@ def test_targets_lists_what_the_public_targets_route_lists() -> None:
 def test_targets_refuses_an_unknown_source_or_tenant() -> None:
     with patch("app.mcp_export_routes.load_export_source", side_effect=ExportSourceError("no such artifact",
                                                                                          status_code=404)):
-        response = client.post("/v1/internal/mcp/export/targets", json={"tenantId": TENANT, "artifact": "x"},
-                               headers=HEADERS)
+        response = client.post("/v1/internal/mcp/export/targets",
+                               json={"tenantId": TENANT, "keyId": KEY, "artifact": "x"}, headers=HEADERS)
     assert response.status_code == 404
     with patch("app.mcp_export_routes.db.get_tenant_slug_by_id", return_value=None):
-        response = client.post("/v1/internal/mcp/export/targets", json={"tenantId": TENANT, "artifact": "x"},
-                               headers=HEADERS)
+        response = client.post("/v1/internal/mcp/export/targets",
+                               json={"tenantId": TENANT, "keyId": KEY, "artifact": "x"}, headers=HEADERS)
     assert response.status_code == 404 and response.json()["detail"]["code"] == "mcp-export-tenant-unknown"
 
 
 @pytest.mark.parametrize("target", ["openapi", "graphql", "json-schema", "asyncapi"])
 def test_any_registered_target_exports_with_its_fidelity_report(target: str) -> None:
-    response = _run({"artifact": "artifact-1", "target": target, "confirm": True, "allowLossy": True})
+    response = _run({"artifact": ARTIFACT, "target": target, "confirm": True, "allowLossy": True})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["state"] == "completed", body
@@ -131,31 +142,32 @@ def test_any_registered_target_exports_with_its_fidelity_report(target: str) -> 
 
 def test_large_output_is_a_download_reference(monkeypatch) -> None:
     monkeypatch.setattr(settings, "mcp_export_inline_max_bytes", 1)
-    body = _run({"artifact": "artifact-1", "target": "openapi"}).json()
+    body = _run({"artifact": ARTIFACT, "target": "openapi"}).json()
     assert body["state"] == "completed" and body["contentInline"] is False
     assert all(f["content"] is None and f["sizeBytes"] > 0 for f in body["files"])
     assert body["downloadPath"]
 
 
 def test_a_running_job_is_collected_by_job_id() -> None:
-    first = _run({"artifact": "artifact-1", "target": "openapi", "waitSeconds": 0}).json()
+    first = _run({"artifact": ARTIFACT, "target": "openapi", "waitSeconds": 0}).json()
     assert first["state"] in ("queued", "running", "completed")
     collected = _run({"jobId": first["jobId"]})
     assert collected.status_code == 200 and collected.json()["state"] == "completed"
+    assert collected.json()["artifact"] == ARTIFACT  # RCM-8: every answer names the artifact
     assert _run({"jobId": "no-such-job"}).status_code == 404
 
 
 def test_refusals() -> None:
-    assert _run({"artifact": "artifact-1"}).status_code == 400
-    unknown = _run({"artifact": "artifact-1", "target": "no-such-format"})
+    assert _run({"artifact": ARTIFACT}).status_code == 400
+    unknown = _run({"artifact": ARTIFACT, "target": "no-such-format"})
     assert unknown.status_code == 400 and "no-such-format" in unknown.json()["detail"]["message"]
-    bad_options = _run({"artifact": "artifact-1", "target": "openapi", "options": {"bogus": 1}})
+    bad_options = _run({"artifact": ARTIFACT, "target": "openapi", "options": {"bogus": 1}})
     assert bad_options.status_code == 422
 
 
 def test_a_failed_source_answers_with_the_structured_error() -> None:
     with patch("app.export_job_engine.load_export_source", side_effect=ExportSourceError("gone", status_code=404)):
-        body = _run({"artifact": "artifact-1", "target": "openapi"}).json()
+        body = _run({"artifact": ARTIFACT, "target": "openapi"}).json()
     assert body["state"] == "failed"
     assert body["error"]["code"]
 
@@ -171,7 +183,7 @@ def _canonical_message(target: str) -> str:
 
 def test_a_lossy_conversion_without_allow_lossy_is_blocked_with_the_report_and_advisory() -> None:
     assert _tier("asyncapi") != "lossless"
-    response = _run({"artifact": "artifact-1", "target": "asyncapi", "confirm": True})
+    response = _run({"artifact": ARTIFACT, "target": "asyncapi", "confirm": True})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["state"] == "blocked"
@@ -187,19 +199,19 @@ def test_a_lossy_conversion_without_allow_lossy_is_blocked_with_the_report_and_a
 
 
 def test_allow_lossy_exports_with_the_same_advisory() -> None:
-    body = _run({"artifact": "artifact-1", "target": "asyncapi", "confirm": True, "allowLossy": True}).json()
+    body = _run({"artifact": ARTIFACT, "target": "asyncapi", "confirm": True, "allowLossy": True}).json()
     assert body["state"] == "completed" and body["files"]
     assert body["advisory"] == _canonical_message("asyncapi")
 
 
 def test_a_lossless_conversion_needs_no_allow_lossy() -> None:
     assert _tier("openapi") == "lossless"
-    body = _run({"artifact": "artifact-1", "target": "openapi"}).json()
+    body = _run({"artifact": ARTIFACT, "target": "openapi"}).json()
     assert body["state"] == "completed" and body["files"]
     assert body["advisory"] == _canonical_message("openapi")
 
 
 def test_the_preflight_refuses_an_unknown_source() -> None:
     with patch("app.mcp_export_routes.load_export_source", side_effect=ExportSourceError("gone", status_code=404)):
-        response = _run({"artifact": "artifact-1", "target": "asyncapi"})
+        response = _run({"artifact": ARTIFACT, "target": "asyncapi"})
     assert response.status_code == 404

@@ -4,9 +4,11 @@ The tools against a mocked apiome-rest (``httpx.MockTransport``): they call the 
 the key's tenant and the internal service token; any target key passes straight through (no per-format
 code); ``allow_lossy`` passes through as ``allowLossy`` and a ``blocked`` lossy answer comes back as a
 result, not an error (MFX-40.2); the fidelity report comes back as REST sent it; a running job is
-collected with ``job_id``; an artifact outside the key's scope, a missing argument, export not configured
-and a REST refusal are ``ToolError``s that name the problem. Last, the tools are live on the server and in the
-shared registry.
+collected with ``job_id``; every request carries the key's ``keyId`` so REST applies its owner's role
+(RCM-8, #7639); a collected job outside the key's scope is refused in every state, and an answer naming no
+artifact is refused too; the tools carry ``ToolAnnotations``; an artifact outside the key's scope, a missing
+argument, export not configured and a REST refusal are ``ToolError``s that name the problem. Last, the tools
+are live on the server and in the shared registry.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ TENANT = str(uuid.uuid4())
 PROJECT = str(uuid.uuid4())
 OTHER = str(uuid.uuid4())
 TOKEN = "internal-token-0123456789"
+KEY = str(uuid.uuid4())
 
 REPORT = {
     "summary": {"tier": "lossy", "preserved_percent": 72},
@@ -63,7 +66,7 @@ def _settings(**overrides: Any) -> Settings:
 
 
 def _auth(projects: tuple[str, ...] = ()) -> McpAuthContext:
-    return McpAuthContext(key_id="k1", tenant_id=TENANT, label="test", scope=Scope(projects=list(projects)))
+    return McpAuthContext(key_id=KEY, tenant_id=TENANT, label="test", scope=Scope(projects=list(projects)))
 
 
 class _Rest:
@@ -121,7 +124,7 @@ async def test_export_targets_calls_rest_with_the_key_s_tenant_and_token() -> No
     request = rest.requests[0]
     assert str(request.url) == "http://rest:8000/v1/internal/mcp/export/targets"
     assert request.headers["X-Internal-Service-Token"] == TOKEN
-    assert rest.body() == {"tenantId": TENANT, "artifact": PROJECT, "version": "1.0.0"}
+    assert rest.body() == {"tenantId": TENANT, "keyId": KEY, "artifact": PROJECT, "version": "1.0.0"}
 
 
 @_sync
@@ -138,6 +141,7 @@ async def test_version_export_passes_any_target_through_and_returns_the_fidelity
     )
     assert rest.body() == {
         "tenantId": TENANT,
+        "keyId": KEY,
         "artifact": PROJECT,
         "version": None,
         "target": "brand-new-format",
@@ -187,7 +191,7 @@ async def test_a_running_job_is_collected_by_job_id() -> None:
     result = await build_version_export_response(
         auth_ctx=_auth(), job_id="job-7", settings=_settings(), transport=httpx.MockTransport(rest)
     )
-    assert rest.body() == {"tenantId": TENANT, "jobId": "job-7", "waitSeconds": 5}
+    assert rest.body() == {"tenantId": TENANT, "keyId": KEY, "jobId": "job-7", "waitSeconds": 5}
     assert result["jobId"] == "job-7"
 
 
@@ -306,3 +310,53 @@ async def test_the_tool_descriptions_say_beta() -> None:
     assert "maturity" in (tools["export.targets"].description or "")
     description = tools["version.export"].description or ""
     assert "beta" in description and "`maturity`" in description and "`warnings`" in description
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "failed", "canceled"])
+@_sync
+async def test_a_project_limited_key_cannot_read_another_project_s_job_in_any_state(state: str) -> None:
+    """RCM-8 (#7639): before, the scope was checked only when the answer named an artifact (a completed job)."""
+    payload = {"jobId": "job-1", "state": state, "artifact": PROJECT, "error": {"code": "boom", "message": "x"}}
+    with pytest.raises(ToolError, match="scope does not include that export's artifact"):
+        await build_version_export_response(
+            auth_ctx=_auth(projects=(OTHER,)),
+            job_id="job-1",
+            settings=_settings(),
+            transport=httpx.MockTransport(_Rest(payload=payload)),
+        )
+    result = await build_version_export_response(
+        auth_ctx=_auth(projects=(PROJECT,)),
+        job_id="job-1",
+        settings=_settings(),
+        transport=httpx.MockTransport(_Rest(payload=payload)),
+    )
+    assert result["state"] == state
+
+
+@_sync
+async def test_a_collected_job_naming_no_artifact_is_refused() -> None:
+    """RCM-8 (#7639): fail closed — an answer that does not name the job's artifact cannot be scope-checked."""
+    payload = {"jobId": "job-1", "state": "running", "error": None}
+    for auth in (_auth(), _auth(projects=(PROJECT,))):
+        with pytest.raises(ToolError, match="scope does not include that export's artifact"):
+            await build_version_export_response(
+                auth_ctx=auth,
+                job_id="job-1",
+                settings=_settings(),
+                transport=httpx.MockTransport(_Rest(payload=payload)),
+            )
+
+
+@_sync
+async def test_the_tools_carry_annotations_and_say_who_may_export() -> None:
+    """RCM-8 (#7639): export.targets is a read; version.export starts jobs (not read-only, not idempotent)."""
+    from apiome_mcp.server import mcp
+
+    tools = {tool.name: tool for tool in await mcp.list_tools()}
+    targets, export = tools["export.targets"].annotations, tools["version.export"].annotations
+    assert targets is not None and targets.readOnlyHint is True and targets.idempotentHint is True
+    assert export is not None and export.readOnlyHint is False and export.idempotentHint is False
+    assert export.destructiveHint is False and export.openWorldHint is False
+    for name in ("export.targets", "version.export"):
+        description = tools[name].description or ""
+        assert "versions:view" in description and "published" in description
