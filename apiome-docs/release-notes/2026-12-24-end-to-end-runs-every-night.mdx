@@ -23,6 +23,10 @@ started them. (#8103)
   without anyone opening the Actions page. The weekly docs-screenshot run reports the same way.
 - **The Catalog Journey's two jobs can share a machine.** Each picks every host port it publishes,
   MinIO's included, and the export step uses the acknowledgement that is on screen.
-- apiome-rest 1.983.6 (OpenAPI 1.795.6), apiome-db 0.335.1, apiome-ui 0.793.5, apiome-docs 0.739.1.
+- **The Export studio opens a finished Protobuf export.** It stayed on "preparing your download…"
+  because the finished job names the resolved format, `proto3`, and not the target chosen.
+- **"Download all files (.zip)" is always a `.zip`.** When a target that can write several files
+  wrote only one, the Export dialog saved that bare file instead.
+- apiome-rest 1.984.1 (OpenAPI 1.796.1), apiome-db 0.336.1, apiome-ui 0.794.1, apiome-docs 0.740.1.
 
 See [The end-to-end runs in CI](/admin/end-to-end-tests).
