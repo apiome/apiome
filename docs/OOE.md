@@ -148,7 +148,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 69 | ⬜ [#7672](https://github.com/apiome/apiome/issues/7672) | S | R19.14 · cli | Y | HAR intake uploads credentials: `Authorization` and `Cookie` values, unredacted (RCC-7). |
 | 70 | ⬜ [#7674](https://github.com/apiome/apiome/issues/7674) | S | R19.15 · cli | Y | `mcp policy set --file` fails open: missing fields allow anonymous MCP and empty the tool ceiling (RCC-9). |
 | 71 | ⬜ [#7759](https://github.com/apiome/apiome/issues/7759) | S | R19.16 · mock | Y | Remove on-demand Kafka publish from the mock: caller-supplied payloads must never reach a broker (RMK-35). |
-| 72 | ⬜ [#7824](https://github.com/apiome/apiome/issues/7824) | S | R19.17 · ui | Y | Open redirect: the callback-path check accepts `/<TAB>/evil.com` (RCU-20). |
+| 72 | ✅ [#7824](https://github.com/apiome/apiome/issues/7824) | S | R19.17 · ui | Y | Open redirect: the callback-path check accepts `/<TAB>/evil.com` (RCU-20). |
 | 73 | ⬜ [#7589](https://github.com/apiome/apiome/issues/7589) | M | R19.18 · browse | Y | No security headers or CSP in Browse; Monaco is loaded from a third-party CDN at runtime (RCB-10). |
 | 74 | ⬜ [#7777](https://github.com/apiome/apiome/issues/7777) | M | R19.19 · db | N | Migrator: no lock against concurrent runs, no `lock_timeout`, no way to run outside a transaction (RDB-8). |
 | 75 | ⬜ [#7799](https://github.com/apiome/apiome/issues/7799) | S | R19.20 · db · docs | Y | Upgrade notes for V400–V490: a maintenance window for self-hosted installs; check table and index bloat on production's `versions` (RDB-30). Rescoped: production has run V400–V490, so the scripts stay as released. The migrator's safeguards are #7777. **Needs you:** running the bloat check on production. |

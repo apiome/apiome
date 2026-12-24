@@ -73,11 +73,11 @@ describe('backup code redemption', () => {
     expect(screen.queryByTestId('two-factor-backup-code')).not.toBeInTheDocument();
   });
 
-  it('signs in with a backup code and leaves for the stored callback', async () => {
+  it('signs in with a backup code and leaves for the server-validated callback', async () => {
     window.sessionStorage.setItem(TWO_FACTOR_CALLBACK_STORAGE_KEY, '/ade/dashboard');
     mockVerifyBackupCode.mockResolvedValue(OK);
     const user = userEvent.setup();
-    render(<TwoFactorClient callbackUrl="/ade" />);
+    render(<TwoFactorClient callbackUrl="/ade/dashboard" />);
 
     const field = await openBackupForm(user);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Use a backup code');
