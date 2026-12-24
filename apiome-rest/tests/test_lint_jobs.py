@@ -19,6 +19,7 @@ from app.job_contract import JobState
 from app.job_handlers import MODE_PROCESS, ON_LIMIT_FAIL, NonRetryableJobError, default_registry
 from app.job_submit import JobDocumentMissingError, job_queue, submit_job
 from app.lint_jobs import (
+    LINT_CAPTURE,
     LINT_REVISION,
     lint_handlers,
     lint_report_from_job,
@@ -121,21 +122,24 @@ def _finish(job_id: str, result=None, result_ref=None, *, error: str = ""):
 # -------------------------------------------------------------------------------------------------
 
 
-def test_the_kind_runs_in_a_child_process_with_the_configured_caps(monkeypatch):
+def test_the_kinds_run_in_a_child_process_with_the_configured_caps(monkeypatch):
     monkeypatch.setattr(settings, "lint_time_limit_seconds", 120.0)
     monkeypatch.setattr(settings, "lint_max_concurrent_workers", 3)
-    (handler,) = lint_handlers()
-    assert handler.name == "lint.revision"
-    assert handler.mode == MODE_PROCESS
-    assert handler.handler == "app.lint_jobs:run_lint_revision_job"
-    assert (handler.time_limit_seconds, handler.on_limit, handler.max_running) == (120.0, ON_LIMIT_FAIL, 3)
-    assert LINT_REVISION.max_attempts > 1  # safe to run twice, so a crash is retried
-    assert "lint.revision" in default_registry()
+    handlers = {handler.name: handler for handler in lint_handlers()}
+    assert {name: handler.handler for name, handler in handlers.items()} == {
+        "lint.revision": "app.lint_jobs:run_lint_revision_job",
+        "lint.capture": "app.lint_jobs:run_lint_capture_job",
+    }
+    for handler in handlers.values():
+        assert handler.mode == MODE_PROCESS
+        assert (handler.time_limit_seconds, handler.on_limit, handler.max_running) == (120.0, ON_LIMIT_FAIL, 3)
+        assert handler.name in default_registry()
+    assert LINT_REVISION.max_attempts > 1 and LINT_CAPTURE.max_attempts > 1  # safe to run twice
 
 
 def test_a_time_limit_of_zero_means_no_limit(monkeypatch):
     monkeypatch.setattr(settings, "lint_time_limit_seconds", 0.0)
-    assert lint_handlers()[0].time_limit_seconds is None
+    assert [handler.time_limit_seconds for handler in lint_handlers()] == [None, None]
 
 
 def test_a_small_report_is_kept_in_the_row():

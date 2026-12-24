@@ -144,7 +144,7 @@ export default function PortfolioTrendCard({ series, className }: PortfolioTrend
             tone="neutral"
             icon={<TrendingUp />}
             title="No quality history yet"
-            description="Import or edit a specification in a project and its score is recorded here, for everyone in the workspace."
+            description="Import or edit a specification to record its score here for the whole workspace."
           />
         ) : (
           <>
