@@ -161,6 +161,14 @@ def test_wait_for_job_timeout_says_how_to_keep_waiting(
     assert format_job_timeout(2, _JOB_ID, "running") in capsys.readouterr().err
 
 
+def test_format_job_timeout_queued_names_the_worker() -> None:
+    message = format_job_timeout(120, "j", "queued")
+    assert "still queued after 120 seconds" in message
+    assert "apiome-worker" in message
+    assert "APIOME_REST_ROLE=all" in message
+    assert "apiome-worker" not in format_job_timeout(120, "j", "running")
+
+
 def test_format_job_timeout() -> None:
     assert format_job_timeout(1, "j", None) == (
         "Job j is still unknown after 1 second. Keep waiting with: apiome jobs show j --wait"
