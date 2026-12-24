@@ -1,0 +1,32 @@
+---
+slug: mock-never-publishes-what-you-send
+title: "Mock: nothing you send the mock reaches your Kafka broker"
+description: "The on-demand publish route is gone. A bound version's broker receives only the records the mock synthesises on its interval."
+authors: [apiome]
+---
+
+**Security fix.** Anyone could send a JSON body of up to 1 MiB to
+`POST …/__channels__/{channel}/publish` on a public version bound to Kafka, with no key, and the mock
+produced it to the workspace's own topic. Those calls spent the workspace's mock quota and the rate
+bucket the periodic producer uses, so one caller could stop the regular messages. The mock exists to
+make up data, never to forward a caller's data. So the route is removed rather than put behind a
+key. (#7759)
+
+{/* truncate */}
+
+- **The route is gone.** `POST …/__channels__/{channel}/publish` now answers `404`, like any other
+  path the mock doesn't serve, and nothing reaches the broker. `GET …/__channels__` still lists each
+  channel's topic, encoding and status.
+- **Only the mock publishes.** A bound version still gets one synthesised message per channel every
+  interval while its mock is on. Payloads come from the active scenario, the declared example, a
+  fixture pack or the schema, never from a request.
+- **To send a particular payload,** set it as the channel's scenario override (`PUBLISH /<channel>`)
+  or as its declared example. To test a consumer against an exact message, produce it to your own
+  cluster yourself.
+- **Consumer capture** of an on-demand publish goes with it. Subscriptions over WebSocket or SSE
+  are still recorded.
+- Daily publish counts are now always `periodic`. Rows from before this change may still show
+  `on-demand`.
+- apiome-mock 0.26.14.
+
+See [Who may publish](/reference/mock-runtime/event-mock-brokers#who-may-publish).
