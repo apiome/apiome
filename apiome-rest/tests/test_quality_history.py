@@ -359,6 +359,22 @@ def test_as_of_reads_each_project_s_newest_snapshot_by_then():
     assert params == (when, TENANT, PROJECT, 3)
 
 
+def test_history_reads_leave_out_soft_deleted_projects_and_versions():
+    database, calls = _database(rows=[])
+    when = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    database.list_project_quality_snapshots(TENANT, PROJECT, limit=5)
+    database.list_tenant_quality_snapshots(TENANT, limit=5)
+    database.get_latest_version_quality_snapshot(TENANT, VERSION)
+    for query, _ in calls:
+        assert "v.deleted_at IS NULL" in query
+        assert "p.deleted_at IS NULL" in query
+    database.list_quality_as_of(TENANT, when, limit=3)
+    query = calls[-1][0]
+    # A deleted version's snapshot is skipped inside the lateral, so the project keeps its
+    # newest live one rather than vanishing from the as-of view.
+    assert "qv.deleted_at IS NULL" in query and "p.deleted_at IS NULL" in query
+
+
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────
 
 client = TestClient(app)

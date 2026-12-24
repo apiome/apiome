@@ -78,6 +78,9 @@ curl -H "Authorization: Bearer $TOKEN" "$APIOME/v1/tenants/acme-corp/quality/his
 curl -H "Authorization: Bearer $TOKEN" "$APIOME/v1/tenants/acme-corp/quality/as-of?at=2026-12-01"
 ```
 
+None of them returns the snapshots of a deleted project or a deleted version. When a version is
+deleted, the as-of view shows the project's newest snapshot of a version still there.
+
 `POST /v1/tenants/{tenant_slug}/projects/{project_ref}/versions/{version_ref}/quality/snapshots`
 scores a version on the server and records an `import` (or `repository`) snapshot; the import
 wizard calls it when an import finishes. It needs `imports:create`. See the

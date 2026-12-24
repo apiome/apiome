@@ -5549,7 +5549,8 @@ class Database:
             f"""
             SELECT {self._QUALITY_SNAPSHOT_COLUMNS}
             FROM apiome.quality_snapshot s
-            JOIN apiome.versions v ON v.id = s.version_id
+            JOIN apiome.versions v ON v.id = s.version_id AND v.deleted_at IS NULL
+            JOIN apiome.projects p ON p.id = s.project_id AND p.deleted_at IS NULL
             WHERE {scope_sql}{bounds_sql}{after_sql}
             ORDER BY s.taken_at DESC, s.id DESC
             LIMIT %s
@@ -5575,7 +5576,8 @@ class Database:
             f"""
             SELECT {self._QUALITY_SNAPSHOT_COLUMNS}
             FROM apiome.quality_snapshot s
-            JOIN apiome.versions v ON v.id = s.version_id
+            JOIN apiome.versions v ON v.id = s.version_id AND v.deleted_at IS NULL
+            JOIN apiome.projects p ON p.id = s.project_id AND p.deleted_at IS NULL
             WHERE s.version_id = %s::uuid AND s.tenant_id = %s::uuid
             ORDER BY s.taken_at DESC, s.id DESC
             LIMIT 1
@@ -5628,6 +5630,7 @@ class Database:
             CROSS JOIN LATERAL (
                 SELECT q.*
                 FROM apiome.quality_snapshot q
+                JOIN apiome.versions qv ON qv.id = q.version_id AND qv.deleted_at IS NULL
                 WHERE q.project_id = p.id AND q.taken_at <= %s
                 ORDER BY q.taken_at DESC, q.id DESC
                 LIMIT 1
