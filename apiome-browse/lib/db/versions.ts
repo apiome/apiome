@@ -215,6 +215,7 @@ export async function getPublicVersionPage(
                       WHERE sv.project_id = p.id
                         AND sv.published = true
                         AND sv.visibility = 'public'
+                        AND sv.enabled IS TRUE
                         AND sv.deleted_at IS NULL
                       ORDER BY sv.created_at DESC
                       LIMIT ${VERSION_LIST_LIMIT}) s) AS sidebar_versions

@@ -102,7 +102,7 @@ wheels = [
 
 [[package]]
 name = "apiome-mcp"
-version = "0.23.3"
+version = "0.23.4"
 source = { editable = "../apiome-mcp" }
 dependencies = [
     { name = "apiome-rest" },
@@ -150,7 +150,7 @@ dev = [
 
 [[package]]
 name = "apiome-mock"
-version = "0.26.14"
+version = "0.26.15"
 source = { editable = "." }
 dependencies = [
     { name = "aiokafka" },

@@ -91,13 +91,7 @@ FROM (
   INNER JOIN apiome.projects p ON p.id = v.project_id
   INNER JOIN apiome.tenants tn ON tn.id = p.tenant_id
   WHERE v.id = %s::uuid
-    AND v.deleted_at IS NULL
-    AND p.deleted_at IS NULL
-    AND v.enabled IS TRUE
-    AND p.enabled IS TRUE
-    AND tn.deleted_at IS NULL
-    AND tn.enabled IS TRUE
-    AND v.published IS TRUE
+    AND apiome.is_listed(v, p, tn)
     AND v.visibility = 'private'::apiome.visibility_type
     AND ({private_auth})
 ) AS merged

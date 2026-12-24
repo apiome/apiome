@@ -108,6 +108,7 @@ function latestVersionIdSql(projectPkExpr: string): string {
             WHERE l_v.project_id = ${projectPkExpr}
               AND l_v.published = true
               AND l_v.visibility = 'public'
+              AND l_v.enabled IS TRUE
               AND l_v.deleted_at IS NULL
             ORDER BY l_v.published_at DESC NULLS LAST, l_v.created_at DESC
             LIMIT 1)`;
@@ -208,9 +209,10 @@ function tenantInScopeSql(build: Build, versionFiltersApply: boolean): string {
   const { request, params } = build;
   const clauses = [
     'p.tenant_id = t.id',
-    'p.deleted_at IS NULL',
+    'p.deleted_at IS NULL AND p.enabled IS TRUE',
     'v.published = true',
     `v.visibility = 'public'`,
+    'v.enabled IS TRUE',
     'v.deleted_at IS NULL',
   ];
   if (versionFiltersApply) {
@@ -301,7 +303,7 @@ const projectMember: Member = (build, tier) => {
           FROM ${candidatesSql(
             build,
             'p.id, p.tenant_id, p.name, p.slug, p.description',
-            'FROM apiome.projects p WHERE p.deleted_at IS NULL AND',
+            'FROM apiome.projects p WHERE p.deleted_at IS NULL AND p.enabled IS TRUE AND',
             exact,
             containsSql(PROJECT_NAME_EXPR, build)
           )} p
@@ -491,7 +493,7 @@ function recentScopeSql(build: Build): string {
         FROM (SELECT p.id
                 FROM apiome.projects p
                 JOIN apiome.tenants t ON t.id = p.tenant_id
-               WHERE p.deleted_at IS NULL
+               WHERE p.deleted_at IS NULL AND p.enabled IS TRUE
                  AND ${LIVE_TENANT_GATES}${ownerFilters.map((f) => `\n                 AND ${f}`).join('')}
                ORDER BY p.created_at DESC, p.id DESC
                LIMIT ${params.add(SUGGEST_RECENT_SCAN_CAP)}) rp
@@ -509,6 +511,7 @@ function recentScopeSql(build: Build): string {
                 FROM apiome.versions r_v
                WHERE r_v.published = true
                  AND r_v.visibility = 'public'
+                 AND r_v.enabled IS TRUE
                  AND r_v.deleted_at IS NULL
                ORDER BY r_v.published_at DESC NULLS LAST, r_v.created_at DESC
                LIMIT ${params.add(SUGGEST_RECENT_SCAN_CAP)}) r
