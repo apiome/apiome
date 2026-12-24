@@ -49,7 +49,7 @@ import { useTryItAccess } from './TryItAccess';
 import { CodeSnippetPanel } from './CodeSnippetPanel';
 import { ResponseViewer } from './ResponseViewer';
 
-const Editor = dynamic(() => import('@monaco-editor/react'), {
+const Editor = dynamic(() => import('../monaco/SelfHostedMonacoEditor'), {
   ssr: false,
   loading: () => (
     <div className="flex h-[180px] items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-[12px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
