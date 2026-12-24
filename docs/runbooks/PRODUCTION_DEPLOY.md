@@ -80,7 +80,8 @@ CI fails until it does. `deploy/Caddyfile.pact-broker` carries the same REST lis
 
 **A host that runs nginx** (in front of the UI and Browse, or of everything): `deploy/nginx/apiome.conf`
 has the same rules. Replace the hostnames, certificate paths and upstream addresses, delete the sites
-that host does not serve, then:
+that host does not serve. Remove the stock default site (`/etc/nginx/sites-enabled/default` or
+`/etc/nginx/conf.d/default.conf`), because the file has its own default server. Then:
 
 ```bash
 sudo mkdir -p /etc/nginx/snippets
