@@ -388,16 +388,9 @@ Use tools like:
 
 ### Docker
 
-Create `Dockerfile`:
-
-```dockerfile
-FROM python:3.11-slim
-WORKDIR /app
-COPY ../requirements.txt .
-RUN pip install -r requirements.txt
-COPY ../src .
-CMD ["python", "run.py"]
-```
+Build `apiome-rest/Dockerfile` from the repository root (`docker build -f apiome-rest/Dockerfile .`).
+It installs the Python dependencies from `uv.lock` (`uv sync --locked --no-dev`), so the image holds
+the versions the tests ran against.
 
 ### Docker Compose
 

@@ -1,0 +1,33 @@
+---
+slug: browse-security-headers
+title: "Browse: security headers, and the editor no longer comes from a CDN"
+description: "The browse site can no longer be framed, sends HSTS, nosniff, referrer and permissions policies and a report-only content security policy, and serves the Monaco editor itself."
+authors: [apiome]
+---
+
+**Fixed.** The browse site sent no security headers, so any site could frame its Try It
+authorization fields and portal sign-in. Its code view, Try It body editor and response viewer
+loaded the Monaco editor from `cdn.jsdelivr.net`: readers' addresses went to a third party, the
+editor did not load on a site with no internet access, and a compromised CDN could have run script
+on the page where readers type API credentials. (#7589)
+
+{/* truncate */}
+
+- **No framing.** Every response sends `Content-Security-Policy: frame-ancestors 'none'` and
+  `X-Frame-Options: DENY`.
+- **Transport and content.** `Strict-Transport-Security` (two years, subdomains included),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a
+  `Permissions-Policy` that turns off the browser features the site does not use.
+- **Content security policy, report-only first.** The full policy is sent as
+  `Content-Security-Policy-Report-Only`: the browser console lists anything it would block, and
+  nothing is blocked yet. Connections are allowed to the site, the REST API and the mock server; add
+  other origins with `BROWSE_CSP_CONNECT_SRC`. See
+  [Browse site security headers](/admin/operating-apiome#browse-site-security-headers).
+- **The editor comes from the browse site**, at `/monaco-editor/<version>/vs/…`, out of the
+  `monaco-editor` package installed with it, and still loads only when a page shows an editor.
+- **`X-Powered-By: Next.js` is no longer sent.**
+
+**Upgrading.** The policy is fixed when the image is built: set `NEXT_PUBLIC_REST_API_BASE_URL`,
+`APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC` in `apiome-browse/.env.production`
+before you build. If a proxy in front of the browse site sets any of these headers, remove them
+there. apiome-browse 0.71.0.

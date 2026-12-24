@@ -73,6 +73,7 @@ describe('the gates', () => {
     expect(LIVE_TENANT_GATES.replace(/\s+/g, ' ')).toBe('t.deleted_at IS NULL AND t.enabled IS TRUE');
     expect(LIVE_OWNER_GATES).toContain(LIVE_TENANT_GATES);
     expect(LIVE_OWNER_GATES).toContain('p.deleted_at IS NULL');
+    expect(LIVE_OWNER_GATES).toContain('p.enabled IS TRUE');
   });
 });
 

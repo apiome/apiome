@@ -40,8 +40,8 @@ MockAccessStatus = Literal["ok", "disabled", "missing"]
 
 #: The access decision's inputs, and nothing else (#7207, DBP-1.24): the mode is read out of
 #: ``mock_settings`` in SQL instead of shipping the whole JSONB (scenarios, fixtures, callbacks, …),
-#: and "is a public spec" is the ``mcp_v_public_specs`` predicate written inline rather than a join
-#: of the view (``v.deleted_at`` / ``p.deleted_at`` are already filtered by the joins below).
+#: and "is a public spec" is ``apiome.is_publicly_listed`` (V507, #7785) — the predicate of
+#: ``mcp_v_public_specs`` — on the rows already joined rather than a join of the view.
 _RESOLVE_MOCK_ACCESS = """
     SELECT
       v.id AS version_id,
@@ -49,12 +49,7 @@ _RESOLVE_MOCK_ACCESS = """
       v.published,
       v.mock_settings->>'mode' AS mock_mode,
       v.source_format,
-      (
-        v.published IS TRUE
-        AND v.enabled IS TRUE
-        AND p.enabled IS TRUE
-        AND v.visibility = 'public'::apiome.visibility_type
-      ) AS is_public_spec
+      apiome.is_publicly_listed(v, p, t) AS is_public_spec
     FROM apiome.versions v
     INNER JOIN apiome.projects p ON p.id = v.project_id AND p.deleted_at IS NULL
     INNER JOIN apiome.tenants t ON t.id = p.tenant_id AND t.deleted_at IS NULL AND t.enabled IS TRUE

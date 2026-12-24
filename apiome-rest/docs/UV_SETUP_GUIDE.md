@@ -132,7 +132,6 @@ uv pip list --outdated
 apiome-rest/
 ├── pyproject.toml          # Project configuration
 ├── uv.lock                 # Locked dependencies
-├── requirements.txt        # Legacy pip requirements (kept for compatibility)
 ├── .venv/                  # Virtual environment (created by uv sync)
 ├── run.sh                  # Convenience run script
 ├── src/
@@ -210,15 +209,11 @@ RELOAD=True
 
 ## Migration from pip
 
-The project supports both workflows:
+`requirements.txt` is gone (REL-3, #8083): `uv.lock` is the one list of versions, and the Docker
+image installs it with `uv sync --locked --no-dev`. A pip-only environment can still install the
+locked versions with `uv export --frozen --no-dev --no-emit-project -o requirements.txt` and
+`pip install -r requirements.txt`.
 
-**Legacy pip workflow** (still works):
-```bash
-pip install -r requirements.txt
-cd src && python run.py
-```
-
-**Modern uv workflow** (recommended):
 ```bash
 uv sync
 uv run -m app
