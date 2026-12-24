@@ -126,7 +126,10 @@ Operator-depth ADRs: `LIST_ALWAYS.md`,
 
 Call `ping` from your host — it returns the service version and confirms Postgres reachability. Then
 `spec.list` should return the published specs (including the seeded `petstore-sample` if you loaded
-the dev seed). This is the same query the [Golden Path](../getting-started/index.mdx) runs as its final step.
+the dev seed). This is the same query the [Golden Path](../getting-started/index.mdx) runs at its MCP step.
+On a stack with the dev seed, the MCP API key is
+`sk_devseed00000000000000000000000000000000000000000000000000000000`, the same secret as the seeded
+REST key.
 
 If a later tool call fails with `capability_disabled`, use
 [Governed keys: list vs call](#governed-keys-list-vs-call) and **Tenants → MCP Settings** to enable it.

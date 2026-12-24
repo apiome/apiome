@@ -35,41 +35,89 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedTenantContext, type SessionUser } from '@lib/primitives-api-proxy';
 import { restErrorMessage } from '@lib/rest-error-message';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
-
-/** The marker segment that addresses the picker's catalogue instead of a consumer. */
-const SURFACE_MARKER = ':surface';
-
-/** The marker segment that addresses the Pact import instead of a consumer. */
-const PACT_IMPORT_MARKER = ':pact-imports';
-
-/** The marker segment that addresses the suggested consumers (CDG-3.5) instead of a consumer. */
-const SUGGESTIONS_MARKER = ':suggestions';
+import { matchRestRoute, type RestRouteRule } from '@lib/rest-allowlist';
+import { restCall } from '@lib/rest-call';
 
 /**
- * Build the upstream URL for a request.
+ * The REST routes this proxy serves (RCU-37, #7841), below `/v1/tenants/{slug}/projects`.
  *
- * @param tenantSlug The session's tenant slug.
- * @param segments The path segments after `/api/consumers`, the first being the project ref.
- * @returns The absolute REST URL, or `null` when no project was named.
+ * The colon-prefixed markers (`:surface`, `:pact-imports`, `:suggestions`) come first: they
+ * address the sibling resources instead of a consumer, and a colon is a character a consumer
+ * slug cannot hold.
  */
-function upstreamPath(tenantSlug: string, segments: string[]): string | null {
-  const [projectRef, ...rest] = segments;
-  if (!projectRef) return null;
-
-  const base = `${REST_API_BASE_URL}/tenants/${encodeURIComponent(
-    tenantSlug,
-  )}/projects/${encodeURIComponent(projectRef)}`;
-
-  if (rest[0] === SURFACE_MARKER) return `${base}/consumer-surface`;
-  if (rest[0] === PACT_IMPORT_MARKER) return `${base}/consumer-pact-imports`;
-  if (rest[0] === SUGGESTIONS_MARKER) {
-    const tail = rest.slice(1).map(encodeURIComponent).join('/');
-    return `${base}/consumer-suggestions${tail ? `/${tail}` : ''}`;
-  }
-
-  const subPath = rest.map(encodeURIComponent).join('/');
-  return `${base}/consumers${subPath ? `/${subPath}` : ''}`;
-}
+const ROUTES: readonly RestRouteRule[] = [
+  { method: 'GET', path: '{project}/:surface', to: '{project}/consumer-surface', query: ['version'] },
+  { method: 'POST', path: '{project}/:pact-imports', to: '{project}/consumer-pact-imports' },
+  { method: 'GET', path: '{project}/:suggestions', to: '{project}/consumer-suggestions', query: ['days', 'limit'] },
+  {
+    method: 'POST',
+    path: '{project}/:suggestions/{suggestion}/register',
+    to: '{project}/consumer-suggestions/{suggestion}/register',
+  },
+  {
+    method: 'GET',
+    path: '{project}',
+    to: '{project}/consumers',
+    query: ['team', 'runtime_days', 'limit', 'cursor'],
+  },
+  { method: 'POST', path: '{project}', to: '{project}/consumers' },
+  { method: 'GET', path: '{project}/{consumer}', to: '{project}/consumers/{consumer}' },
+  { method: 'PATCH', path: '{project}/{consumer}', to: '{project}/consumers/{consumer}' },
+  { method: 'DELETE', path: '{project}/{consumer}', to: '{project}/consumers/{consumer}' },
+  {
+    method: 'GET',
+    path: '{project}/{consumer}/contract',
+    to: '{project}/consumers/{consumer}/contract',
+    query: ['revision'],
+  },
+  {
+    method: 'PUT',
+    path: '{project}/{consumer}/contract',
+    to: '{project}/consumers/{consumer}/contract',
+    query: ['version'],
+  },
+  {
+    method: 'GET',
+    path: '{project}/{consumer}/contract-revisions',
+    to: '{project}/consumers/{consumer}/contract-revisions',
+    query: ['limit'],
+  },
+  {
+    method: 'GET',
+    path: '{project}/{consumer}/bindings',
+    to: '{project}/consumers/{consumer}/bindings',
+    query: ['include_deleted', 'limit', 'cursor'],
+  },
+  { method: 'POST', path: '{project}/{consumer}/bindings', to: '{project}/consumers/{consumer}/bindings' },
+  {
+    method: 'DELETE',
+    path: '{project}/{consumer}/bindings',
+    to: '{project}/consumers/{consumer}/bindings',
+    query: ['erase'],
+  },
+  {
+    method: 'DELETE',
+    path: '{project}/{consumer}/bindings/{binding}',
+    to: '{project}/consumers/{consumer}/bindings/{binding}',
+  },
+  {
+    method: 'GET',
+    path: '{project}/{consumer}/runtime',
+    to: '{project}/consumers/{consumer}/runtime',
+    query: ['days'],
+  },
+  {
+    method: 'GET',
+    path: '{project}/{consumer}/pact',
+    to: '{project}/consumers/{consumer}/pact',
+    query: ['revision', 'provider'],
+  },
+  {
+    method: 'POST',
+    path: '{project}/{consumer}/pact/publish',
+    to: '{project}/consumers/{consumer}/pact/publish',
+  },
+];
 
 /**
  * Forward the request to the REST API and translate the response back to the browser.
@@ -95,25 +143,27 @@ async function forward(
       );
     }
 
-    const path = upstreamPath(context.tenantSlug, segments);
-    if (!path) {
+    if (!segments[0]) {
       return NextResponse.json(
         { success: false, error: 'A project is required' },
         { status: 400 },
       );
     }
+    const match = matchRestRoute(ROUTES, method, segments ?? [], request.nextUrl.searchParams);
+    if (!match.ok) {
+      return NextResponse.json({ success: false, error: match.error }, { status: match.status });
+    }
 
-    const init: RequestInit = {
+    const body = withBody ? await request.text() : '';
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['tenants', context.tenantSlug, 'projects', ...match.path],
+      query: match.query,
       method,
       headers: createRestAuthHeaders(context.user as SessionUser),
       cache: 'no-store',
-    };
-    if (withBody) {
-      const body = await request.text();
-      if (body) init.body = body;
-    }
-
-    const response = await fetch(`${path}${request.nextUrl.search || ''}`, init);
+      body: body || undefined,
+    });
 
     // 204 No Content (retiring a consumer) carries no body.
     if (response.status === 204) {

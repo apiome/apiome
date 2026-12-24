@@ -10,6 +10,7 @@ import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
 import { fetchAllPages } from '@lib/rest-paged-list';
+import { restCall, uuid, safeRestUrl, UNSAFE_REST_PATH_MESSAGE } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -101,7 +102,11 @@ export async function GET(
     });
 
     // The REST list is paged (#7196); this route still answers with the whole list.
-    const response = await fetchAllPages(`${REST_API_BASE_URL}/paths/${tenant.slug}/${versionId}`, {
+    const listUrl = safeRestUrl(['paths', tenant.slug, uuid(versionId)], null, REST_API_BASE_URL);
+    if (!listUrl) {
+      return NextResponse.json({ success: false, error: UNSAFE_REST_PATH_MESSAGE }, { status: 400 });
+    }
+    const response = await fetchAllPages(listUrl, {
       method: 'GET',
       headers,
     });
@@ -156,7 +161,9 @@ export async function POST(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(`${REST_API_BASE_URL}/paths/${tenant.slug}/${versionId}`, {
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['paths', tenant.slug, uuid(versionId)],
       method: 'POST',
       headers,
       body: JSON.stringify(body),

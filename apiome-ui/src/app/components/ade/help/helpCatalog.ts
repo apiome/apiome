@@ -996,6 +996,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['new project', 'cards', 'table', 'delete', 'undelete'],
   },
   {
+    id: 'quality-history',
+    title: 'Quality history',
+    summary: 'Every score an API was given, kept on the server for the whole workspace.',
+    page: 'apiome-docs/docs/build/quality-history.mdx',
+    section: 'reference',
+    keywords: ['trend', 'snapshot', 'score over time', 'portfolio', 'lint'],
+  },
+  {
     id: 'versions',
     title: 'Versions',
     summary: "A project's version timeline, the mock switch, and the Changes, Test bench, Discussion and Repository tabs.",
@@ -2739,6 +2747,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     page: 'apiome-docs/docs/admin/rest-test-suite.mdx',
     section: 'reference',
     keywords: ['pytest', 'apiome-rest', 'pull request', 'nightly', 'github actions'],
+  },
+  {
+    id: 'end-to-end-tests',
+    title: 'The end-to-end runs in CI',
+    summary: 'The golden path and the sign-in journeys, when they run, and their failures.',
+    page: 'apiome-docs/docs/admin/end-to-end-tests.mdx',
+    section: 'reference',
+    keywords: ['golden path', 'journey', 'playwright', 'nightly', 'github actions', 'smoke test'],
   },
   {
     id: 'test-a-change',

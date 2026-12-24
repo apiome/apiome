@@ -811,7 +811,11 @@ function isIpLiteral(hostname: string): boolean {
   return parseIpv4(hostname) !== null || parseIpv6(hostname) !== null;
 }
 
-type HostGuardVerdict =
+/**
+ * The verdict of {@link guardTargetHost}: `ok`, or a refusal (`refused`: the host is not public)
+ * or a gateway failure (`gateway`: the host could not be resolved).
+ */
+export type HostGuardVerdict =
   | { ok: true }
   | { ok: false; refused?: string; gateway?: string };
 
@@ -819,8 +823,15 @@ type HostGuardVerdict =
  * Pre-flight SSRF check for one hop: resolve the hostname and refuse when *any* resolved
  * address (or the literal address itself) is blocked. Checking every resolved address defeats
  * DNS answers that mix a public and a private record.
+ *
+ * Exported so every server-side fetch of a user-supplied URL applies the same guard (RCU-38,
+ * #7842: `lib/outbound-https-probe.ts`).
+ *
+ * @param hostname The URL's hostname (IPv6 literals may keep their brackets).
+ * @param resolve Resolves a hostname to all of its addresses.
+ * @returns The verdict.
  */
-async function guardTargetHost(
+export async function guardTargetHost(
   hostname: string,
   resolve: (hostname: string) => Promise<string[]>
 ): Promise<HostGuardVerdict> {

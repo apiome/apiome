@@ -18,8 +18,9 @@ name: Catalog Journey (RC6-H1)
 # A second job, `exporter`, runs the Catalog Exporter journey (X2, #6223) — import → Export dialog
 # → Export studio → bulk export — on a build with the Export studio opened early (see that job).
 #
-# The runner is self-hosted and shared, so every host port is picked free per run and the compose
-# project is named per run: two runs (or local dev) on one node never collide.
+# The runner is self-hosted and shared, so every host port (MinIO's too) is picked free per job by
+# scripts/pick_free_ports.py and the compose project is named per job: the two jobs, two runs, or
+# local dev on one node never collide (REL-13, #8103).
 
 on:
   pull_request:
@@ -60,23 +61,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Every port the stack publishes, MinIO's two included: both jobs of this workflow can run
+      # on one machine at once, and a port the other job holds stops a container (REL-13, #8103).
       - name: Pick free host ports
         run: |
           set -euo pipefail
-          # Ask the OS for a currently-free port (python3 binding to port 0).
-          pick_free_port() {
-            python3 -c 'import socket; s=socket.socket(); s.bind(("", 0)); print(s.getsockname()[1]); s.close()'
-          }
-          pg_port="$(pick_free_port)"
-          rest_port="$(pick_free_port)"
-          ui_port="$(pick_free_port)"
-          mock_port="$(pick_free_port)"
-          echo "postgres -> ${pg_port}, rest -> ${rest_port}, ui -> ${ui_port}, mock oauth -> ${mock_port}"
+          python3 scripts/pick_free_ports.py POSTGRES_PUBLISH_PORT APIOME_REST_HTTP_PORT \
+            JOURNEY_UI_PORT MOCK_OAUTH_PORT MINIO_API_PUBLISH_PORT MINIO_CONSOLE_PUBLISH_PORT \
+            > "$RUNNER_TEMP/ports.env"
+          cat "$RUNNER_TEMP/ports.env"
+          # shellcheck disable=SC1091
+          . "$RUNNER_TEMP/ports.env"
+          pg_port="${POSTGRES_PUBLISH_PORT}"
+          rest_port="${APIOME_REST_HTTP_PORT}"
           {
-            echo "POSTGRES_PUBLISH_PORT=${pg_port}"
-            echo "APIOME_REST_HTTP_PORT=${rest_port}"
-            echo "JOURNEY_UI_PORT=${ui_port}"
-            echo "MOCK_OAUTH_PORT=${mock_port}"
+            cat "$RUNNER_TEMP/ports.env"
             echo "DATABASE_URL=postgresql://postgres:apiome_local_dev@localhost:${pg_port}/apiome"
             echo "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:${rest_port}/v1"
           } >> "$GITHUB_ENV"
@@ -161,23 +160,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Every port the stack publishes, MinIO's two included: both jobs of this workflow can run
+      # on one machine at once, and a port the other job holds stops a container (REL-13, #8103).
       - name: Pick free host ports
         run: |
           set -euo pipefail
-          # Ask the OS for a currently-free port (python3 binding to port 0).
-          pick_free_port() {
-            python3 -c 'import socket; s=socket.socket(); s.bind(("", 0)); print(s.getsockname()[1]); s.close()'
-          }
-          pg_port="$(pick_free_port)"
-          rest_port="$(pick_free_port)"
-          ui_port="$(pick_free_port)"
-          mock_port="$(pick_free_port)"
-          echo "postgres -> ${pg_port}, rest -> ${rest_port}, ui -> ${ui_port}, mock oauth -> ${mock_port}"
+          python3 scripts/pick_free_ports.py POSTGRES_PUBLISH_PORT APIOME_REST_HTTP_PORT \
+            JOURNEY_UI_PORT MOCK_OAUTH_PORT MINIO_API_PUBLISH_PORT MINIO_CONSOLE_PUBLISH_PORT \
+            > "$RUNNER_TEMP/ports.env"
+          cat "$RUNNER_TEMP/ports.env"
+          # shellcheck disable=SC1091
+          . "$RUNNER_TEMP/ports.env"
+          pg_port="${POSTGRES_PUBLISH_PORT}"
+          rest_port="${APIOME_REST_HTTP_PORT}"
           {
-            echo "POSTGRES_PUBLISH_PORT=${pg_port}"
-            echo "APIOME_REST_HTTP_PORT=${rest_port}"
-            echo "JOURNEY_UI_PORT=${ui_port}"
-            echo "MOCK_OAUTH_PORT=${mock_port}"
+            cat "$RUNNER_TEMP/ports.env"
             echo "DATABASE_URL=postgresql://postgres:apiome_local_dev@localhost:${pg_port}/apiome"
             echo "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:${rest_port}/v1"
           } >> "$GITHUB_ENV"

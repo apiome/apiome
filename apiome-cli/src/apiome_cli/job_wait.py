@@ -185,15 +185,22 @@ def format_job_timeout(timeout: float, job_id: str, last_state: str | None) -> s
 
     Returns:
         For example ``Job 3f2a… is still running after 900 seconds. Keep waiting with: apiome jobs
-        show 3f2a… --wait``.
+        show 3f2a… --wait``. A job still ``queued`` adds a sentence naming the missing worker
+        (``apiome-worker``, or ``APIOME_REST_ROLE=all``).
     """
     seconds = int(timeout)
     unit = "second" if seconds == 1 else "seconds"
     state = last_state or "unknown"
-    return (
+    message = (
         f"Job {job_id} is still {state} after {seconds} {unit}. "
         f"Keep waiting with: apiome jobs show {job_id} --wait"
     )
+    if state == "queued":
+        message += (
+            " A job that stays queued is waiting for a worker: check that `apiome-worker` is "
+            "running (or that the REST service runs with APIOME_REST_ROLE=all)."
+        )
+    return message
 
 
 def wait_for_job(

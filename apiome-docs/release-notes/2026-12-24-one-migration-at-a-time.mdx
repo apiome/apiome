@@ -1,0 +1,29 @@
+---
+slug: one-migration-at-a-time
+title: "Database migrations run one at a time and give up on a busy table"
+description: "apiome-db migrate waits for another migrate, gives up on a table lock after 5 seconds, and can build indexes without blocking writes."
+authors: [apiome]
+---
+
+**Self-hosted fix.** Two `apiome-db migrate` runs at once no longer apply the same migrations twice,
+and a migration no longer stalls every query on a busy table while it waits for a lock. (#7777)
+
+{/* truncate */}
+
+## Fixed
+
+- **Two migrations at once ran the scripts twice.** Two replicas' init containers, or a manual
+  `migrate` during a deploy, could both apply the same migrations, run their backfills and seed
+  rows again, and record them twice. Now the second waits for the first, then finds nothing to do.
+  `--lock-wait <seconds>` makes it give up instead. A version recorded twice by an earlier double
+  run is reported; `apiome-db repair` removes the extra record.
+- **A migration could stall a busy table.** A migration that changes a table waited for every long
+  query on it, and every query after it waited too. Each migration now gives up on a lock after
+  5 seconds, is rolled back and tried again, up to 3 more times (`--lock-timeout`,
+  `--lock-retries`). See
+  [When migrate waits, or gives up on a lock](/admin/operating-apiome#when-migrate-waits-or-gives-up-on-a-lock).
+- **Migrations could not build an index without blocking writes.** A migration marked
+  `-- apiome:no-transaction` runs one statement at a time, so it can use
+  `CREATE INDEX CONCURRENTLY`.
+- **A migration could depend on the one before it.** Settings a migration makes, such as its search
+  path, are reset after it, so a fresh install runs each migration the way an upgrade does.

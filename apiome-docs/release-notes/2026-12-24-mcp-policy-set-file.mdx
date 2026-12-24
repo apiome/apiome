@@ -1,0 +1,17 @@
+---
+slug: mcp-policy-set-file
+title: "apiome mcp policy set --file no longer fails open"
+description: A policy file that leaves out a key now keeps the current value, and the change is shown and confirmed before it is written.
+authors: [apiome]
+---
+
+`apiome mcp policy set` now reads the current tenant MCP policy first and shows what will change
+before it writes anything.
+
+{/* truncate */}
+
+- **Fixed.** A policy file without `allow_anonymous_mcp` used to switch anonymous MCP back on, and a
+  file without `tools` emptied the whole tool ceiling. A key the file leaves out now keeps its
+  current value.
+- **Changed.** `policy set` prints a `Before:` and `After:` summary and asks you to confirm. Pass
+  `--yes` to skip the question; without a terminal and without `--yes`, nothing is written.

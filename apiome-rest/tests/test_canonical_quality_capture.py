@@ -50,6 +50,7 @@ def test_capture_persists_the_rolled_up_report_onto_the_revision():
         "C",
         "fp-xyz",
         quality_report=_report().to_persisted_dict(),
+        source="import",  # QOT-1.1 (#7923): the snapshot is an import
     )
 
 

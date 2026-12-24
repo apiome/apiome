@@ -22,6 +22,11 @@ Test with your own account and your own data only. If you come across somebody e
 There is no promised date for a fix, because that depends on the problem. If it takes long, ask, and you will be told
 where it stands. Please keep the details private until the fix is out.
 
+## Known advisories in dependencies
+
+Every critical or high advisory in a production dependency is either fixed by an upgrade or listed,
+with the reason Apiome cannot reach it, in [docs/security/DEPENDENCY_ADVISORIES.md](docs/security/DEPENDENCY_ADVISORIES.md).
+
 ## Which versions are fixed
 
 The service that we host, and the latest release. If you host Apiome yourself, upgrade to the latest release to get a fix.

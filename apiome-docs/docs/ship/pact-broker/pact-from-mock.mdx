@@ -249,13 +249,11 @@ matching kind of pact interaction:
 | Calls `…/graphql` (POST or GET) | The `X-Mock-Capture` header, or `…/~capture/{token}/graphql` | A GraphQL-over-HTTP interaction per operation, such as `graphql query GetInvoice returns 200`. Verified as [GraphQL over HTTP](./verification.mdx#graphql-over-http). |
 | Makes a unary gRPC call | The `x-mock-capture` metadata entry | A protobuf-plugin `Synchronous/Messages` interaction, with the version's descriptors in the pact. Verified as a [gRPC plugin call](./verification.mdx#grpc-calls-from-the-protobuf-plugin). |
 | Subscribes over WebSocket or SSE (`…/events/ws/…`, `…/events/sse/…`) | The header, or `…/~capture/{token}/events/…` | An `Asynchronous/Messages` interaction per channel. The first 20 messages of each subscription are recorded. See [Message pacts](./message-pacts.mdx). |
-| Publishes on demand (`…/__channels__/{channel}/publish`) | The `X-Mock-Capture` header | The record that was published, as a message interaction. |
 
 The mock says what it did on each answer: the `X-Mock-Capture` header on HTTP, WebSocket and SSE
 answers, and the `x-mock-capture` trailing metadata on a gRPC reply (`queued`, or `not-recorded` with
 `x-mock-capture-reason`). A record a consumer reads straight from Kafka cannot be told apart from any
-other reader's, so it is not recorded: subscribe through the mock, or publish on demand with the
-header.
+other reader's, so it is not recorded: subscribe through the mock.
 
 Some calls cannot become an interaction and are listed in `report.excluded` with the reason: a
 streaming gRPC method (a plugin pact replays one unary call), a GraphQL document the mock refused, or

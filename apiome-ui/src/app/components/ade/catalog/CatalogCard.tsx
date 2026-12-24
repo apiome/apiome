@@ -59,7 +59,7 @@ import {
   CATALOG_EXPORT_VS_CONVERT_COPY,
   convertActionLabel,
 } from '@/app/utils/catalog-conversion';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 import { cn } from '@lib/utils';
 
 import { CatalogFormatRow, ConvertedBadge, DriftBadge, RegistryBadge } from './CatalogBadges';

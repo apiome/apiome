@@ -2,7 +2,8 @@
 
 **Payload, first source that has one wins** — the same order as the REST and GraphQL mocks:
 
-1. an explicit payload (the on-demand ``publish`` request body);
+1. an explicit payload (only the validation and encoding tests pass one: the broker producer never
+   does, so a caller's data never becomes a record, #7759);
 2. the active scenario's override for the channel (key ``PUBLISH /<channel key>``, or ``*``);
 3. the message's first declared example (AsyncAPI ``examples[].payload``);
 4. a fixture-pack ``data`` value keyed by the channel key or the message name;
@@ -401,7 +402,8 @@ def build_event(
         message: The outbound event message.
         scenario: The active (or ``X-Mock-Scenario``-selected) scenario, if any.
         fixtures: Merged fixture-pack data.
-        payload: An explicit payload (on-demand publish body); omit to resolve one.
+        payload: An explicit payload, for tests of validation and encoding; omit to resolve one.
+            The broker producer never passes one (#7759).
         seed: Synthesis seed.
 
     Returns:

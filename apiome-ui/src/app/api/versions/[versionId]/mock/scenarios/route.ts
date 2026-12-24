@@ -12,6 +12,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { restCall, uuid } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -119,10 +120,7 @@ export async function GET(
     const context = await resolveContext();
     if (!context.ok) return context.response;
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/versions/${context.tenantSlug}/${projectId}/${versionId}/mock/scenarios`,
-      { method: 'GET', headers: context.headers }
-    );
+    const response = await restCall({ baseUrl: REST_API_BASE_URL, path: ['versions', context.tenantSlug, uuid(projectId), uuid(versionId), 'mock', 'scenarios'], method: 'GET', headers: context.headers });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const error =
@@ -185,9 +183,9 @@ export async function PUT(
     const context = await resolveContext();
     if (!context.ok) return context.response;
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/versions/${context.tenantSlug}/${projectId}/${versionId}/mock/scenarios`,
-      {
+    const response = await restCall({
+        baseUrl: REST_API_BASE_URL,
+        path: ['versions', context.tenantSlug, uuid(projectId), uuid(versionId), 'mock', 'scenarios'],
         method: 'PUT',
         headers: context.headers,
         body: JSON.stringify({ scenarios, ...(chaos !== undefined ? { chaos } : {}) }),

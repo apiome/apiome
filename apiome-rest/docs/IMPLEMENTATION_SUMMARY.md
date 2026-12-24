@@ -37,7 +37,7 @@ A FastAPI-based REST service that exposes OpenAPI specifications stored in the A
 
 ### Supporting Files
 7. **`src/run.py`** - Server entry point (executable)
-8. **`requirements.txt`** - Python dependencies
+8. **`uv.lock`** - Python dependencies, locked (the Docker image installs it)
 9. **`.env.example`** - Environment variables template
 10. **`.gitignore`** - Git ignore patterns
 11. **`README.md`** - User documentation
@@ -258,7 +258,7 @@ components:
 ### 1. Install Dependencies
 ```bash
 cd /home/kenji/Development/apiome/apiome-rest
-pip install -r requirements.txt
+uv sync
 ```
 
 ### 2. Configure Environment
@@ -386,7 +386,7 @@ apiome-rest/
 │   │   ├── models.py             # Pydantic models (52 lines)
 │   │   └── openapi_generator.py  # Spec generation (114 lines)
 │   └── run.py                    # Entry point (11 lines)
-├── requirements.txt              # Python dependencies
+├── uv.lock                       # Python dependencies (locked)
 ├── .env.example                  # Environment template
 ├── .gitignore                    # Git ignore patterns
 ├── README.md                     # User documentation

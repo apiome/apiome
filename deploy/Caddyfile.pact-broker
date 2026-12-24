@@ -2,9 +2,33 @@
 # One site: the broker API. Certificates are issued and renewed automatically.
 {
 	email {$ACME_EMAIL}
+
+	# Slow clients (#8100). A request's headers must arrive within 10 s and its whole body within
+	# 5 minutes, enough for the largest pact on a slow line. Neither limits the response, so event
+	# streams, WebSockets and MCP sessions stay open.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 5m
+		}
+	}
+}
+
+# Service-to-service paths (#8100): the same list as deploy/Caddyfile, held equal by
+# deploy/tests/test_caddy_rules.py.
+(rest_internal) {
+	@internal path /v1/internal /v1/internal/* /v1/tenants/*/sso/providers/*/provision
+	respond @internal 404
 }
 
 {$BROKER_DOMAIN} {
+	import rest_internal
+
+	# The same API limit as deploy/Caddyfile.
+	request_body {
+		max_size 48MiB
+	}
+
 	encode gzip zstd
 
 	header {

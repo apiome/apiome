@@ -111,8 +111,8 @@ services:
       # local stack works out of the box; production must not inherit it, so it is overridden to
       # empty here. Preview then fails closed with 503 until an operator sets
       # APIOME_MOCK_INTERNAL_TOKEN in .env (the same value reaches the `mock` service below). The
-      # address stays internal Docker DNS — this endpoint is server-to-server and is deliberately
-      # not published through Caddy.
+      # address stays internal Docker DNS — this endpoint is server-to-server, and Caddy answers 404
+      # for it on the public mock hostname (`mock_internal` in deploy/Caddyfile, #8100).
       APIOME_MOCK_INTERNAL_BASE_URL: http://mock:8775
       APIOME_MOCK_INTERNAL_TOKEN: ${APIOME_MOCK_INTERNAL_TOKEN:-}
       # Slate custom documentation domains (Slate 10.1, private-suite#119). The DNS target is

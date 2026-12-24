@@ -12,7 +12,9 @@ only
 * prints the report the server returned (:func:`render_report_text`) and picks the exit code
   (:func:`exit_code_for_report`).
 
-**Credentials.** Nothing read from an input is printed: the human output repeats only the report,
+**Credentials.** The readers keep headers as they were sent (they are the server's own code); the
+command masks credential header values with :func:`apiome_cli.credential_mask.mask_exchanges`
+before the batch is sent, unless ``--keep-credentials`` is given. Nothing read from an input is printed: the human output repeats only the report,
 whose request targets the server masks (SCT-3.7), and a refusal names the file, the entry and the
 reason — never a header or a body.
 """
