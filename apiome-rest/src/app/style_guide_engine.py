@@ -189,9 +189,13 @@ class CompiledStyleGuide:
             else:
                 findings.append(replace(finding, severity=severity))
 
+        rule_errors: Dict[str, str] = dict(getattr(result, "rule_errors", None) or {})
         if document is not None and self.custom_rules.rules:
             evaluation = evaluate_custom_rules(self.custom_rules, document, scope=scope)
             findings.extend(evaluation.findings)
+            # QOT-1.1 (#7923): an aborted rule found nothing, so it is carried on the result for
+            # the snapshot's coverage instead of silently scoring as clean.
+            rule_errors.update(evaluation.rule_errors)
             for rule_id, reason in evaluation.rule_errors.items():
                 logger.warning(
                     "Custom rule %r of style guide %s aborted: %s",
@@ -209,7 +213,9 @@ class CompiledStyleGuide:
         base_categories = tuple(
             c.name for c in result.categories if not self.withdraws_category_bar(c.name)
         )
-        return assemble_lint_result(findings, base_categories=base_categories)
+        return assemble_lint_result(
+            findings, base_categories=base_categories, rule_errors=rule_errors
+        )
 
     def withdraws_category_bar(self, category: str) -> bool:
         """Return whether this guide disables every registered rule of an axis-gating category.

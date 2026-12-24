@@ -16,6 +16,37 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { matchRestRoute, type RestRouteRule } from '@lib/rest-allowlist';
+import { restCall, uuid } from '@lib/rest-call';
+
+/**
+ * The nested REST routes this catch-all serves (RCU-37, #7841), below
+ * `/v1/paths/{slug}/{versionId}/{pathId}`. Every id is a UUID; `{media}` is a media type's
+ * name. Anything else is refused before a call.
+ */
+const ROUTES: readonly RestRouteRule[] = [
+  { method: 'GET', path: 'operations/{operation:uuid}/description' },
+  { method: 'PUT', path: 'operations/{operation:uuid}/description' },
+  { method: 'GET', path: 'parameters' },
+  { method: 'POST', path: 'parameters' },
+  { method: 'DELETE', path: 'parameters/{parameter:uuid}' },
+  { method: 'POST', path: 'operations/{operation:uuid}/parameters/{parameter:uuid}/link' },
+  { method: 'DELETE', path: 'operations/{operation:uuid}/parameters/{parameter:uuid}/link' },
+  { method: 'GET', path: 'request-bodies' },
+  { method: 'POST', path: 'request-bodies' },
+  { method: 'DELETE', path: 'request-bodies/{body:uuid}' },
+  { method: 'POST', path: 'request-bodies/{body:uuid}/content-types' },
+  { method: 'POST', path: 'request-bodies/{body:uuid}/content-types/{media}/copy-from-class' },
+  { method: 'POST', path: 'operations/{operation:uuid}/request-body/{body:uuid}/link' },
+  { method: 'DELETE', path: 'operations/{operation:uuid}/request-body/link' },
+  { method: 'GET', path: 'responses' },
+  { method: 'POST', path: 'responses' },
+  { method: 'DELETE', path: 'responses/{response:uuid}' },
+  { method: 'POST', path: 'responses/{response:uuid}/content-types' },
+  { method: 'POST', path: 'responses/{response:uuid}/content-types/{media}/copy-from-class' },
+  { method: 'POST', path: 'operations/{operation:uuid}/responses/{response:uuid}/link' },
+  { method: 'DELETE', path: 'operations/{operation:uuid}/responses/{response:uuid}/link' },
+];
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -94,18 +125,34 @@ async function getAuthContext(session: any) {
   return { tenant, headers, error: null };
 }
 
+/**
+ * Forward one allowed nested path request to apiome-rest.
+ *
+ * @param method The HTTP method.
+ * @param target The tenant slug, the version and path ids, and the sub-path segments.
+ * @param headers The REST auth headers.
+ * @param body The JSON body for a write, or none.
+ * @returns REST's answer in the `{ success, data }` envelope; a 404, 405 or 400 when no allowed
+ *   route matches or an id is not a UUID, without a call to apiome-rest.
+ */
 async function proxyRequest(
   method: string,
-  url: string,
+  target: { tenantSlug: string; versionId: string; pathId: string; slug: string[] },
   headers: Record<string, string>,
   body?: any
 ): Promise<NextResponse> {
-  const fetchOptions: RequestInit = { method, headers };
-  if (body && ['POST', 'PUT', 'PATCH'].includes(method)) {
-    fetchOptions.body = JSON.stringify(body);
+  const match = matchRestRoute(ROUTES, method, target.slug, new URLSearchParams());
+  if (!match.ok) {
+    return NextResponse.json({ success: false, error: match.error }, { status: match.status });
   }
 
-  const response = await fetch(url, fetchOptions);
+  const response = await restCall({
+    baseUrl: REST_API_BASE_URL,
+    path: ['paths', target.tenantSlug, uuid(target.versionId), uuid(target.pathId), ...match.path],
+    method,
+    headers,
+    body: body && ['POST', 'PUT', 'PATCH'].includes(method) ? JSON.stringify(body) : undefined,
+  });
   const { data, error, status } = await handleRestResponse(response, `Failed ${method} request`);
 
   if (error) {
@@ -135,10 +182,9 @@ export async function GET(
       return NextResponse.json({ success: false, error: context.error }, { status: context.status! });
     }
 
-    const subPath = slug.join('/');
-    const url = `${REST_API_BASE_URL}/paths/${context.tenant!.slug}/${versionId}/${pathId}/${subPath}`;
+    const target = { tenantSlug: context.tenant!.slug, versionId, pathId, slug };
 
-    return proxyRequest('GET', url, context.headers!);
+    return proxyRequest('GET', target, context.headers!);
   } catch (error) {
     console.error('Error in catch-all GET:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
@@ -173,10 +219,9 @@ export async function POST(
       // Empty body is okay for some POST requests (like link operations)
     }
 
-    const subPath = slug.join('/');
-    const url = `${REST_API_BASE_URL}/paths/${context.tenant!.slug}/${versionId}/${pathId}/${subPath}`;
+    const target = { tenantSlug: context.tenant!.slug, versionId, pathId, slug };
 
-    return proxyRequest('POST', url, context.headers!, body);
+    return proxyRequest('POST', target, context.headers!, body);
   } catch (error) {
     console.error('Error in catch-all POST:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
@@ -205,10 +250,9 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const subPath = slug.join('/');
-    const url = `${REST_API_BASE_URL}/paths/${context.tenant!.slug}/${versionId}/${pathId}/${subPath}`;
+    const target = { tenantSlug: context.tenant!.slug, versionId, pathId, slug };
 
-    return proxyRequest('PUT', url, context.headers!, body);
+    return proxyRequest('PUT', target, context.headers!, body);
   } catch (error) {
     console.error('Error in catch-all PUT:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
@@ -236,10 +280,9 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: context.error }, { status: context.status! });
     }
 
-    const subPath = slug.join('/');
-    const url = `${REST_API_BASE_URL}/paths/${context.tenant!.slug}/${versionId}/${pathId}/${subPath}`;
+    const target = { tenantSlug: context.tenant!.slug, versionId, pathId, slug };
 
-    return proxyRequest('DELETE', url, context.headers!);
+    return proxyRequest('DELETE', target, context.headers!);
   } catch (error) {
     console.error('Error in catch-all DELETE:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';

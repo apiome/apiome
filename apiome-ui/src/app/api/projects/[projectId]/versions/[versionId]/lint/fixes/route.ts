@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createRestAuthHeaders, getRestApiBaseUrl } from '@lib/rest-auth';
 import { requireSessionUser } from '@/app/api/lint/workspace/proxy';
+import { safeRestUrl, UNSAFE_REST_PATH_MESSAGE } from '@lib/rest-call';
 
 export async function GET(
   _request: NextRequest,
@@ -21,9 +22,10 @@ export async function GET(
   if ('error' in auth) return auth.error;
   try {
     const { projectId, versionId } = await params;
-    const base =
-      `${getRestApiBaseUrl()}/versions/${encodeURIComponent(auth.tenantSlug)}` +
-      `/${encodeURIComponent(projectId)}/${encodeURIComponent(versionId)}`;
+    const base = safeRestUrl(['versions', auth.tenantSlug, projectId, versionId], null, getRestApiBaseUrl());
+    if (!base) {
+      return NextResponse.json({ success: false, error: UNSAFE_REST_PATH_MESSAGE }, { status: 400 });
+    }
     const headers = createRestAuthHeaders(auth.user);
     const [planResponse, versionResponse] = await Promise.all([
       fetch(`${base}/lint/fixes?format=json`, { method: 'GET', headers }),

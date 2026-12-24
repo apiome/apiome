@@ -24,8 +24,9 @@ WebSocket/SSE*.
 <Screenshot id="mock-broker-binding" alt="Two AsyncAPI versions on Published: 1.1.0's Mock cell says a Kafka broker is bound, 1.0.0's says WebSocket/SSE only, no broker bound." />
 
 Once a version is bound, the hosted mock **publishes** to Kafka: one message per channel every
-interval, and one more whenever you ask (see [What the mock publishes](#what-the-mock-publishes)).
-WebSocket/SSE keep working beside it.
+interval (see [What the mock publishes](#what-the-mock-publishes)). Only the mock publishes, and
+only data it makes itself: nothing you send the mock is ever published (see
+[Who may publish](#who-may-publish)). WebSocket/SSE keep working beside it.
 
 ## The dev broker
 
@@ -170,45 +171,36 @@ curl -s https://mock.apiome.dev/acme-corp/user-events/1.1.0/__channels__ -H "X-A
   publishes one message per outbound message of every publishable channel every
   `intervalSeconds` (2 seconds). Turn the mock off and publishing stops within one interval.
   Delete the binding and it stops at the next refresh (`APIOME_MOCK_BROKER_REFRESH_SECONDS`,
-  30 seconds by default). A private draft mock isn't published on a timer, because there is no
-  caller's key to serve it with. Publish it on demand instead.
-- **On demand.** Send one message now:
+  30 seconds by default). A private draft mock isn't published, because there is no caller's key
+  to serve it with.
 
-  ```bash
-  curl -X POST https://mock.apiome.dev/acme-corp/user-events/1.1.0/__channels__/user/signedup/publish \
-    -H "X-Api-Key: $KEY"
-  # {"status": "published", "channel": "user/signedup", "topic": "user.signedup", "partition": 1,
-  #  "offset": 42, "encoding": "json", "source": "example", "message": "…UserSignedUp"}
-  ```
+That is the only time the mock publishes. There is no way to make it publish now.
 
-  The JSON body is optional. When you send one, it is the payload. `?message=<name>` picks one of
-  several messages, `?__seed=` makes a generated payload repeatable, and `X-Mock-Scenario` picks
-  the scenario.
+### Who may publish
 
-| Answer | When |
-| --- | --- |
-| `200 published` | The broker acknowledged the record. |
-| `404` | No such channel (or the mock is off). |
-| `409 no-broker-bound` | The version has no broker binding. |
-| `422 unpublishable` | The channel can't be published. `reason` gives its status, such as `unresolved-address-parameter`. |
-| `422 rejected` | The payload fails its schema. **Nothing is sent.** `detail` says which field. |
-| `429 rate-limited` | The workspace's mock rate or monthly quota is used up. |
-| `502 unreachable` | The broker couldn't be reached. `reason` is `auth`, `tls`, `timeout`, `connect`, `address-disallowed` or `credential-unavailable`. |
+Nobody. The mock makes up mocked data; it never sends what a caller sends it to a broker, however
+the request is made. A record on your topic is always one the mock built from the version's own
+spec, scenarios and fixtures, never a request body.
+
+There used to be an on-demand publish route, `POST …/__channels__/{channel}/publish`. It is gone:
+a request to it answers `404`, like any other path the mock doesn't serve, and nothing reaches
+the broker. To make the mock send a particular payload, set it as the channel's scenario override
+or declared example (see [The payload](#the-payload)). To test a consumer against an exact
+message, produce it to your own cluster yourself.
 
 ### The payload
 
 The first of these that exists is used. This is the same order as REST and GraphQL mocks:
 
-1. The body of an on-demand publish.
-2. The scenario's override for the channel. Key it `PUBLISH /user/signedup` (or `*` for every
-   channel) in the version's scenarios. Its canned body becomes the payload.
-3. The message's first declared `examples[].payload`.
-4. A fixture-pack `data` value keyed by the channel key (`user/signedup`) or the message name.
-5. Data generated from the message schema.
+1. The active scenario's override for the channel. Key it `PUBLISH /user/signedup` (or `*` for
+   every channel) in the version's scenarios. Its canned body becomes the payload.
+2. The message's first declared `examples[].payload`.
+3. A fixture-pack `data` value keyed by the channel key (`user/signedup`) or the message name.
+4. Data generated from the message schema.
 
 Whatever its source, the payload is checked against the message schema first. **A payload that
-fails is never sent.** The publish is answered `422 rejected`, and the periodic producer logs it and
-moves on.
+fails is never sent.** The producer logs it as `rejected`, with the field that failed, and moves
+on.
 
 ### Key, headers and encoding
 
@@ -229,8 +221,9 @@ moves on.
 
 Each record sent counts as one mock request toward the workspace's monthly quota and the
 **Mock** sparkline. Publishing has its own rate bucket at the workspace's mock requests-per-second
-limit. The mock also keeps a daily count per channel, encoding and trigger (`periodic` or
-`on-demand`) of records sent and of records refused for failing their schema.
+limit. The mock also keeps a daily count per channel, encoding and trigger of records sent and of
+records refused for failing their schema. The trigger is always `periodic`; counts from before
+on-demand publish was removed may still show `on-demand`.
 
 ### Brokers stay public
 
@@ -262,7 +255,7 @@ It never records the credential.
 | `APIOME_MOCK_DEV_BROKER_BOOTSTRAP` | rest, mock | `redpanda:9092` in compose; unset elsewhere | The dev broker's `host:port` list. REST exempts exactly these entries from the address check, and the mock reports them on `/health`. |
 | `APIOME_MOCK_BROKER_ALLOW_PRIVATE` | rest, mock | `false` | Lifts the private-address check for broker bindings only. Use it for local development against a broker on your own network, never on a shared deployment. |
 | `APIOME_DEV_BROKER_HOST_PORT` | compose | `19092` | The host port the dev broker's Kafka API is published on. |
-| `APIOME_MOCK_BROKER_PRODUCER_ENABLED` | mock | `true` | Runs the periodic producer. On a deployment with several mock replicas, leave it on for one replica only, or every replica publishes each interval. On-demand publishing works either way. |
+| `APIOME_MOCK_BROKER_PRODUCER_ENABLED` | mock | `true` | Runs the periodic producer. On a deployment with several mock replicas, leave it on for one replica only, or every replica publishes each interval. |
 | `APIOME_MOCK_BROKER_REFRESH_SECONDS` | mock | `30` | How often the producer re-reads which versions have a binding. |
 
 Generate a master key with:

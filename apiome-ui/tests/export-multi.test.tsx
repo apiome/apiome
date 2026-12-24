@@ -125,7 +125,7 @@ function installFetch(status: Record<string, unknown>): Call[] {
       return Promise.resolve({
         ok: true,
         headers: new Headers({ 'content-disposition': 'attachment; filename="export-batch.zip"' }),
-        blob: () => Promise.resolve(new Blob(['PK'])),
+        blob: () => Promise.resolve(new Blob(['PK'], { type: 'application/zip' })),
       });
     }
     if (url.includes('/api/export/jobs/job-1')) return json({ success: true, job_id: 'job-1', percent: 100, events: [], ...status });

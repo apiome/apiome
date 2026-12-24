@@ -11,8 +11,7 @@
  * ### Kept 1:1, re-skinned entirely
  *
  * Every sentence, empty state and derivation is the one this screen already had — the ticket
- * asks for "their existing copy and empty states", and the copy is what tells a reader that
- * this history is browser-local and unsynced. What changed is that none of it names a colour
+ * asks for "their existing copy and empty states". What changed is that none of it names a colour
  * any more. It carried eleven palettes: `bg-red-100 / text-red-800`, `bg-amber-100`,
  * `bg-blue-100`, `border-red-200 bg-red-50`, `text-emerald-500`, `stroke-gray-200`,
  * `fill-gray-500`, `text-indigo-500 dark:text-indigo-400` for the chart, and three
@@ -25,6 +24,13 @@
  * Projects (the card's Quality and Lint orbs, and the table's trend cell), the Catalog list
  * and a catalog item's detail. Its props are unchanged for exactly that reason: this ticket
  * re-skins a dialog three screens share rather than forking a fourth copy of it.
+ *
+ * ### The history is the server's (QOT-1.1, #7923)
+ *
+ * `history` is what apiome-rest recorded each time a version was scored, so everyone in the
+ * workspace sees the same trend. A snapshot keeps the score, the grade, the per-axis scores and
+ * the finding counts by severity and by rule — not the findings themselves, which the lint
+ * report of the version shows. A snapshot whose rules errored is marked incomplete.
  */
 
 import * as React from 'react';
@@ -50,14 +56,14 @@ import {
 import { SVG_TEXT_SIZE } from '@/app/components/ui/svgTypography';
 import { TAB_LIST_CLASS, tabTriggerClass } from '@/app/components/ui/tabStyles';
 import {
-  getLatestProjectQualitySnapshotWithReport,
+  latestSnapshot,
+  QUALITY_HISTORY_NOTE,
   snapshotHasLintReport,
   snapshotHasQualityReport,
   type ProjectQualityReportSection,
   type ProjectQualitySnapshot,
-  type StoredLintFinding,
-  type StoredQualityIssue,
-} from '@/app/utils/project-quality-score-history';
+  type QualitySnapshotSource,
+} from '@/app/utils/quality-history';
 import { cn } from '@lib/utils';
 import { useReturnFocus } from '@/app/components/dialogs/useReturnFocus';
 
@@ -97,64 +103,36 @@ function formatShortDate(iso: string): string {
   });
 }
 
+/** What scored a snapshot, as the table and headline print it. */
+const SOURCE_LABEL: Record<QualitySnapshotSource, string> = {
+  import: 'Import',
+  edit: 'Edit',
+  publish: 'Publish',
+  scheduled: 'Scheduled',
+  ci: 'CI',
+  repository: 'Repository',
+  backfill: 'Before history',
+};
+
 /**
- * A stored severity as a badge tone.
+ * A snapshot's source, as printed.
  *
- * `high` is not in the shared vocabulary — it is this analyser's word for what the rest of the
- * app calls `error` — so it is mapped here rather than added to a vocabulary the other
- * severities of the product do not use.
- *
- * @param severity The stored severity string.
- * @returns The badge's `status`, which the vocabulary turns into a tone.
+ * @param source The recorded source, when there is one.
+ * @returns Its label, or an empty string.
  */
-function severityStatus(severity: string): string {
-  const normalised = severity.trim().toLowerCase();
-  if (normalised === 'critical' || normalised === 'high') return 'error';
-  if (normalised === 'medium') return 'warning';
-  return 'info';
+function sourceLabel(source: QualitySnapshotSource | undefined): string {
+  return source ? (SOURCE_LABEL[source] ?? source) : '';
 }
 
-/** The improvement suggestions of the Quality tab. */
-function QualityIssueList({ issues }: { issues: StoredQualityIssue[] }) {
-  if (issues.length === 0) {
-    return (
-      <EmptyState
-        variant="compact"
-        surface={false}
-        tone="neutral"
-        icon={<CheckCircle2 />}
-        title="No quality issues recorded"
-        description="The analyzed specification met all tracked quality checks."
-      />
-    );
-  }
+/** The severities of the Lint tab's banner and their badge statuses, most severe first. */
+const SEVERITIES = ['error', 'warning', 'info'] as const;
 
-  return (
-    <div className="pqh-list">
-      {issues.map((issue, index) => (
-        <Card
-          variant="flat"
-          key={`${issue.path}-${issue.message}-${index}`}
-          className="pqh-finding"
-        >
-          <div className="pqh-finding__head">
-            <Badge status={severityStatus(issue.severity)}>{issue.severity}</Badge>
-            <Badge variant="outline">{issue.category}</Badge>
-            <span className="pqh-finding__title">{issue.message}</span>
-          </div>
-          {issue.suggestion ? (
-            <p className="pqh-finding__note">Suggestion: {issue.suggestion}</p>
-          ) : null}
-          {issue.path ? <p className="pqh-finding__path mono">{issue.path}</p> : null}
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-/** The structural errors and warnings of the Lint tab. */
-function LintFindingList({ findings }: { findings: StoredLintFinding[] }) {
-  if (findings.length === 0) {
+/** The rules a snapshot counted findings for, most findings first. */
+function RuleCountList({ counts }: { counts: Record<string, number> }) {
+  const rows = Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (rows.length === 0) {
     return (
       <EmptyState
         variant="compact"
@@ -162,28 +140,38 @@ function LintFindingList({ findings }: { findings: StoredLintFinding[] }) {
         tone="neutral"
         icon={<CheckCircle2 />}
         title="No lint findings recorded"
-        description="No structural errors or warnings were stored for this import."
+        description="No rule reported a finding when this score was taken."
       />
     );
   }
 
   return (
     <div className="pqh-list">
-      {findings.map((finding, index) => (
-        <Card
-          variant="flat"
-          key={`${finding.type}-${finding.message}-${finding.path ?? ''}-${index}`}
-          className="pqh-finding"
-        >
+      {rows.map(([rule, count]) => (
+        <Card variant="flat" key={rule} className="pqh-finding">
           <div className="pqh-finding__head">
-            <Badge status={finding.type === 'error' ? 'error' : 'warning'}>{finding.type}</Badge>
-            <Badge variant="outline">{finding.severity}</Badge>
-            <span className="pqh-finding__title">{finding.message}</span>
+            <Badge variant="outline">{count}</Badge>
+            <span className="pqh-finding__title mono">{rule}</span>
           </div>
-          {finding.path ? <p className="pqh-finding__path mono">{finding.path}</p> : null}
         </Card>
       ))}
     </div>
+  );
+}
+
+/**
+ * One line saying how much the snapshot's rules checked, or nothing when it was not recorded.
+ *
+ * @param props The snapshot.
+ * @returns The coverage line.
+ */
+function CoverageNote({ snapshot }: { snapshot: ProjectQualitySnapshot }) {
+  const rules = snapshot.coverage?.rules;
+  if (!rules) return null;
+  return (
+    <p className="pqh-headline__note" data-testid="project-scores-coverage">
+      {rules.ran} of {rules.applicable} rules ran · {rules.skipped} skipped · {rules.errored} errored
+    </p>
   );
 }
 
@@ -196,7 +184,7 @@ const SECTIONS: { id: ProjectQualityReportSection; label: string }[] = [
 /**
  * Render the scores dialog.
  *
- * @param props The project it is about, its browser-local history, and which tab to open on.
+ * @param props The project it is about, its recorded history, and which tab to open on.
  * @returns The dialog.
  */
 export function ProjectQualityHistoryDialog({
@@ -212,22 +200,10 @@ export function ProjectQualityHistoryDialog({
   const returnFocus = useReturnFocus(open);
   const [section, setSection] = React.useState<ProjectQualityReportSection>(initialSection);
 
-  const reportSnapshot = React.useMemo(() => {
-    if (history.length === 0) return null;
-    const fromHistory = [...history]
-      .reverse()
-      .find(
-        (snap) =>
-          snap.categories !== undefined ||
-          snap.issues !== undefined ||
-          snap.lintFindings !== undefined
-      );
-    return (
-      fromHistory ??
-      getLatestProjectQualitySnapshotWithReport(projectId) ??
-      history[history.length - 1]
-    );
-  }, [history, projectId]);
+  // The newest snapshot: what the Quality and Lint tabs describe. `projectId` names the project
+  // for the tab ids' callers; the history is already this project's.
+  void projectId;
+  const reportSnapshot = React.useMemo(() => latestSnapshot(history), [history]);
 
   const plotWidth = CHART_W - CHART_PAD_LEFT - CHART_PAD_RIGHT;
   const plotHeight = CHART_H - CHART_PAD_Y * 2;
@@ -252,9 +228,7 @@ export function ProjectQualityHistoryDialog({
   const first = history[0];
   const last = history[history.length - 1];
   const trendTone = ringTier(last?.overall ?? null).tone;
-  const lintFindings = reportSnapshot?.lintFindings ?? [];
-  const lintErrors = lintFindings.filter((finding) => finding.type === 'error').length;
-  const lintWarnings = lintFindings.filter((finding) => finding.type === 'warning').length;
+  const severityCounts = reportSnapshot?.severityCounts ?? {};
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -291,8 +265,11 @@ export function ProjectQualityHistoryDialog({
               className="pqh-panel"
             >
               <p className="pqh-lede">
-                OpenAPI quality scores (0–100) recorded in this browser when an import finishes
-                successfully. History is stored locally and is not synced across devices.
+                Quality scores (0–100) recorded each time a version is scored: on import, edit,
+                publish and repository import. Everyone in the workspace sees the same history.
+              </p>
+              <p className="pqh-lede" data-testid="project-scores-note">
+                {QUALITY_HISTORY_NOTE}
               </p>
 
               {history.length === 0 ? (
@@ -301,7 +278,7 @@ export function ProjectQualityHistoryDialog({
                   surface={false}
                   tone="neutral"
                   title="No snapshots yet"
-                  description="Import a specification to record the first score."
+                  description="Import or edit a specification to record the first score."
                 />
               ) : (
                 <>
@@ -359,14 +336,18 @@ export function ProjectQualityHistoryDialog({
                       <thead>
                         <tr>
                           <th scope="col">Recorded</th>
+                          <th scope="col">Version</th>
+                          <th scope="col">Source</th>
                           <th scope="col">Overall</th>
                           <th scope="col">Grade</th>
                         </tr>
                       </thead>
                       <tbody>
                         {[...history].reverse().map((row, index) => (
-                          <tr key={`${row.recordedAt}-${row.overall}-${index}`}>
+                          <tr key={row.id ?? `${row.recordedAt}-${row.overall}-${index}`}>
                             <td className="mono">{formatShortDate(row.recordedAt)}</td>
+                            <td className="mono">{row.versionLabel ?? ''}</td>
+                            <td>{sourceLabel(row.source)}</td>
                             <td>
                               <span
                                 className={cn(
@@ -376,6 +357,11 @@ export function ProjectQualityHistoryDialog({
                               >
                                 {row.overall}
                               </span>
+                              {row.incomplete ? (
+                                <Badge status="warning" className="pqh-table__flag">
+                                  Incomplete
+                                </Badge>
+                              ) : null}
                             </td>
                             <td>{row.grade}</td>
                           </tr>
@@ -396,16 +382,16 @@ export function ProjectQualityHistoryDialog({
               className="pqh-panel"
             >
               <p className="pqh-lede">
-                Weighted quality breakdown and improvement suggestions from the most recent
-                import that stored a detailed report.
+                Per-axis scores of the most recent score on record, and how much its rules
+                checked.
               </p>
               {!reportSnapshot ? (
                 <EmptyState
                   variant="compact"
                   surface={false}
                   tone="neutral"
-                  title="No import scores recorded yet"
-                  description="Import a specification to record the first score."
+                  title="No scores recorded yet"
+                  description="Import or edit a specification to record the first score."
                 />
               ) : !snapshotHasQualityReport(reportSnapshot) ? (
                 <EmptyState
@@ -413,17 +399,27 @@ export function ProjectQualityHistoryDialog({
                   surface={false}
                   tone="neutral"
                   title={`This snapshot only records the overall score (${reportSnapshot.overall})`}
-                  description="Import again to capture the category breakdown and quality reasons."
+                  description="The next time this API is scored, its per-axis scores are recorded too."
                 />
               ) : (
                 <>
+                  {reportSnapshot.incomplete ? (
+                    <Alert variant="warning" data-testid="project-scores-incomplete">
+                      <span>
+                        Some rules failed to run when this score was taken, so it is not a complete
+                        score.
+                      </span>
+                    </Alert>
+                  ) : null}
                   <div className="pqh-headline">
                     <Ring score={reportSnapshot.overall} label="Overall quality score" size="lg" />
                     <div>
                       <p className="pqh-headline__grade">Grade {reportSnapshot.grade}</p>
                       <p className="pqh-headline__note">
-                        From import on {formatShortDate(reportSnapshot.recordedAt)}
+                        {sourceLabel(reportSnapshot.source) || 'Scored'} on{' '}
+                        {formatShortDate(reportSnapshot.recordedAt)}
                       </p>
+                      <CoverageNote snapshot={reportSnapshot} />
                     </div>
                   </div>
                   {(reportSnapshot.categories?.length ?? 0) > 0 ? (
@@ -431,9 +427,7 @@ export function ProjectQualityHistoryDialog({
                       {reportSnapshot.categories!.map((category) => (
                         <Card variant="flat" key={category.id} className="pqh-category">
                           <p className="pqh-category__label">{category.label}</p>
-                          <p className="pqh-category__value">
-                            {category.points} / {category.maxPoints}
-                          </p>
+                          <p className="pqh-category__value">{category.percent} / 100</p>
                           <Meter
                             label={`${category.label} score`}
                             value={category.percent}
@@ -444,7 +438,6 @@ export function ProjectQualityHistoryDialog({
                       ))}
                     </div>
                   ) : null}
-                  <QualityIssueList issues={reportSnapshot.issues ?? []} />
                 </>
               )}
             </div>
@@ -458,17 +451,16 @@ export function ProjectQualityHistoryDialog({
               className="pqh-panel"
             >
               <p className="pqh-lede">
-                Structural validation errors and warnings from the most recent import that
-                stored lint findings. The lint letter grade on the project card is derived from
-                the overall quality score.
+                Finding counts by severity and by rule from the most recent score on record. The
+                lint letter grade on the project card is derived from the overall quality score.
               </p>
               {!reportSnapshot ? (
                 <EmptyState
                   variant="compact"
                   surface={false}
                   tone="neutral"
-                  title="No import scores recorded yet"
-                  description="Import a specification to record the first score."
+                  title="No scores recorded yet"
+                  description="Import or edit a specification to record the first score."
                 />
               ) : !snapshotHasLintReport(reportSnapshot) ? (
                 <EmptyState
@@ -476,7 +468,7 @@ export function ProjectQualityHistoryDialog({
                   surface={false}
                   tone="neutral"
                   title={`This snapshot only records the overall score (${reportSnapshot.overall})`}
-                  description="Import again to capture lint findings."
+                  description="The next time this API is scored, its finding counts are recorded too."
                 />
               ) : (
                 <>
@@ -485,13 +477,21 @@ export function ProjectQualityHistoryDialog({
                       Solarized — under AA. `info` is a designed soft/ink pair. */}
                   <Alert variant="info">
                     <span>
-                      From import on {formatShortDate(reportSnapshot.recordedAt)} ·{' '}
-                      <strong>{lintErrors}</strong> {lintErrors === 1 ? 'error' : 'errors'},{' '}
-                      <strong>{lintWarnings}</strong>{' '}
-                      {lintWarnings === 1 ? 'warning' : 'warnings'}.
+                      {sourceLabel(reportSnapshot.source) || 'Scored'} on{' '}
+                      {formatShortDate(reportSnapshot.recordedAt)} ·{' '}
+                      {SEVERITIES.map((severity, index) => {
+                        const count = severityCounts[severity] ?? 0;
+                        return (
+                          <React.Fragment key={severity}>
+                            {index > 0 ? ', ' : ''}
+                            <strong>{count}</strong> {count === 1 ? severity : `${severity}s`}
+                          </React.Fragment>
+                        );
+                      })}
+                      .
                     </span>
                   </Alert>
-                  <LintFindingList findings={lintFindings} />
+                  <RuleCountList counts={reportSnapshot.ruleCounts ?? {}} />
                 </>
               )}
             </div>

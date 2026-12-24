@@ -40,7 +40,7 @@ import {
   isConvertedLinkLive,
   type CatalogConversion,
 } from '@/app/utils/catalog-conversion';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 import { resolveCatalogFormat } from '@/app/utils/catalog-format-registry';
 import { isFormatSupported } from '@/app/utils/catalog-item-format-supported';
 

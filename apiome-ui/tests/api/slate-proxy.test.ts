@@ -53,7 +53,7 @@ describe('verbs', () => {
 
 describe('upstream targeting', () => {
   it('forwards to the /slate REST prefix', () => {
-    expect(src).toMatch(/`\/slate\$\{/);
+    expect(src).toContain("restPath(['slate', ...match.path], match.query)");
   });
 
   it('does not put a tenant slug in the upstream path', () => {
@@ -62,12 +62,15 @@ describe('upstream targeting', () => {
     expect(src).not.toMatch(/\/slate\/\$\{.*slug/i);
   });
 
-  it('preserves the query string so environment filters reach the control plane', () => {
-    expect(src).toMatch(/nextUrl\.search/);
+  it('keeps the allowed query so environment filters reach the control plane', () => {
+    expect(src).toMatch(/query: \['environmentId', 'limit'\]/);
+    // The raw query string is never forwarded (RCU-37, #7841).
+    expect(src).not.toMatch(/nextUrl\.search\b(?!Params)/);
   });
 
-  it('encodes path segments rather than interpolating them raw', () => {
-    expect(src).toMatch(/encodeURIComponent/);
+  it('forwards only the routes its allowlist names, as encoded segments', () => {
+    expect(src).toContain('matchRestRoute(ROUTES');
+    expect(src).toMatch(/from\s+'@lib\/rest-call'/);
   });
 });
 

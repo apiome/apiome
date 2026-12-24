@@ -123,7 +123,7 @@ class UsageRecorder:
             version_label: Version label.
             channel_key: The AsyncAPI channel key.
             encoding: ``json``, ``avro`` or ``protobuf``.
-            trigger: ``periodic`` or ``on-demand``.
+            trigger: ``periodic`` (``on-demand`` only on rows from before #7759).
             published: ``True`` when the record was sent, ``False`` when it was refused.
         """
         key: EventKey = (tenant_id, project_slug, version_label, channel_key, encoding, trigger, self.today())

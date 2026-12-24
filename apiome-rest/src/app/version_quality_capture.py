@@ -20,6 +20,9 @@ This module owns the three seams every capture site shares:
   capture only leaves the report for the next explicit lint to fill.
 * :func:`capture_version_quality_score` — reconstruct + lint + persist (+ external evidence)
   for a revision id. Used after spec imports and after revision-creating pushes/forks.
+
+Every persisted score also appends a quality snapshot (QOT-1.1, #7923): the callers name the
+``source`` (import, edit, publish, repository, …) and, when one is known, the ``actor_id``.
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ import hashlib
 import json
 import logging
 from typing import Any, Dict, Mapping, Optional
+
+from .quality_snapshots import COVERAGE_KEY, SOURCE_EDIT, SOURCE_IMPORT, openapi_lint_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +84,8 @@ def persistable_lint_report(
 
     Returns:
         A JSON-ready dict suitable for ``db.set_version_quality_score(..., quality_report=...)``.
+        It carries the run's ``coverage`` (QOT-1.1): which rules applied, ran, were skipped or
+        errored, and the share of the document's objects the rules examined.
     """
     report: Dict[str, Any] = dict(result.report_dict())
     if spec is not None:
@@ -87,6 +94,10 @@ def persistable_lint_report(
         report["guide_id"] = getattr(guide, "guide_id", None)
         report["guide_name"] = getattr(guide, "name", None)
         report["guide_source"] = getattr(guide, "source", None)
+    try:
+        report[COVERAGE_KEY] = openapi_lint_coverage(result, spec, guide)
+    except Exception:  # noqa: BLE001 - a report without coverage is still a report
+        logger.warning("Failed to compute lint coverage", exc_info=True)
     return report
 
 
@@ -123,6 +134,8 @@ def persist_version_lint_report(
     *,
     guide: Any = None,
     guide_revision_id: Optional[str] = None,
+    source: str = SOURCE_EDIT,
+    actor_id: Optional[str] = None,
 ) -> bool:
     """Best-effort: store a scored lint result (and its content fingerprint) on a revision.
 
@@ -134,6 +147,9 @@ def persist_version_lint_report(
         guide: The style guide the report was scored under (stored for guide context).
         guide_revision_id: The immutable guide revision to pin (GOV-1.6); resolved by the DB
             layer when omitted.
+        source: What scored it, for the quality snapshot (QOT-1.1): ``edit`` by default,
+            ``publish`` from the publish pre-check.
+        actor_id: The user who caused the score, when known.
 
     Returns:
         True when the revision row was updated; False when nothing was written (unknown
@@ -151,6 +167,8 @@ def persist_version_lint_report(
                 result.report_fingerprint,
                 quality_report=persistable_lint_report(result, spec, guide=guide),
                 guide_revision_id=guide_revision_id,
+                source=source,
+                actor_id=actor_id,
             )
         )
     except Exception:  # noqa: BLE001 - persistence is strictly best-effort
@@ -161,8 +179,13 @@ def persist_version_lint_report(
 
 
 def capture_version_quality_score(
-    tenant_slug: str, tenant_id: str, version_record_id: str
-) -> None:
+    tenant_slug: str,
+    tenant_id: str,
+    version_record_id: str,
+    *,
+    source: str = SOURCE_IMPORT,
+    actor_id: Optional[str] = None,
+) -> bool:
     """Best-effort: compute and persist the lint/quality score for a revision.
 
     Runs after a completed spec import (#3609 follow-up) and after a revision-creating push
@@ -175,6 +198,12 @@ def capture_version_quality_score(
         tenant_slug: The tenant slug (used to reconstruct the OpenAPI document).
         tenant_id: The tenant owning the revision.
         version_record_id: The ``versions.id`` to score.
+        source: What scored it, for the quality snapshot (QOT-1.1): ``import`` by default,
+            ``repository`` for a repository-file import, ``edit`` after a push or fork.
+        actor_id: The user who caused the score, when known.
+
+    Returns:
+        True when the score was stored; False when nothing was (unknown revision, any failure).
     """
     try:
         from .compatibility_engine import openapi_for_revision
@@ -183,19 +212,21 @@ def capture_version_quality_score(
 
         version = db.get_version_by_id(version_record_id, tenant_id)
         if not version:
-            return
+            return False
         spec = openapi_for_revision(version, tenant_slug, tenant_id)
         # GOV-1.4: score under the revision's resolved style guide (project → tenant →
         # default), so the captured score matches what the lint route reports.
         project_id = str(version.get("project_id") or "") or None
         result, guide = guided_lint_openapi_spec(spec, tenant_id, project_id=project_id)
-        db.set_version_quality_score(
+        stored = db.set_version_quality_score(
             version_record_id,
             tenant_id,
             result.score,
             result.grade,
             result.report_fingerprint,
             quality_report=persistable_lint_report(result, spec, guide=guide),
+            source=source,
+            actor_id=actor_id,
         )
         try:
             from .openapi_validation_evidence import (
@@ -214,9 +245,11 @@ def capture_version_quality_score(
                 version_record_id,
                 exc_info=True,
             )
+        return bool(stored)
     except Exception:  # noqa: BLE001 - capture is strictly best-effort
         logger.warning(
             "Failed to capture quality score for revision %s",
             version_record_id,
             exc_info=True,
         )
+        return False

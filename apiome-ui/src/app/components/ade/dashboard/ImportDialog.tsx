@@ -49,7 +49,7 @@ import { startImport, getImportStatus, rollbackImport } from '../../../../../lib
 import { fetchProjectDelta, type ProjectDeltaState } from '../../../utils/import-project-delta';
 import { planImportVersion } from '../../../utils/import-version-label';
 import { generateSlug } from '../../../utils/slug';
-import { appendProjectQualitySnapshot, buildQualitySnapshotReportExtras } from '../../../utils/project-quality-score-history';
+import { captureImportQualitySnapshot } from '../../../utils/quality-history';
 import { buildUrlImportRecord, recordUrlImport, type UrlImportSource } from '../../../utils/url-import-record';
 import { buildImportOriginalRecord, recordImportOriginal } from '../../../utils/import-original-record';
 import {
@@ -213,14 +213,11 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
       try {
         const status = await getImportStatus(jobId);
         if (cancelled) return;
-        const projectId = (status as { result?: { projectId?: string } }).result?.projectId;
-        if (!projectId) return;
-        appendProjectQualitySnapshot(projectId, {
-          overall: analysisResult.qualityScore.overall,
-          grade: analysisResult.qualityScore.grade,
-          importJobId: jobId,
-          ...buildQualitySnapshotReportExtras(analysisResult),
-        });
+        const result = (status as { result?: { projectId?: string; versionId?: string } }).result;
+        if (!result?.projectId || !result.versionId) return;
+        // QOT-1.1 (#7923): the server scores the imported version and records the snapshot
+        // everyone in the workspace sees; a repeat for the same version records nothing new.
+        await captureImportQualitySnapshot(result.projectId, result.versionId, 'import');
       } catch {
         // ignore
       }

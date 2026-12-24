@@ -1,0 +1,74 @@
+---
+title: The end-to-end runs in CI
+description: The golden path and the sign-in journeys, when they run, and their failures.
+sidebar_position: 15.6
+tags: [ci, testing]
+---
+
+Two runs prove that Apiome works as a whole, on a real stack brought up with `docker compose`:
+
+| Workflow | What it walks |
+| --- | --- |
+| **Golden Path** (`.github/workflows/golden-path.yml`) | `scripts/golden_path/smoke.py`: import an OpenAPI document, edit a class and a path, cut a version, publish, mock `GET /pets`, lint, view in Browse, export with the CLI, then MCP. After that, two 1.0 promises against the dev seed: a read-only member is refused a write, and Browse hides a private version. |
+| **OLO Journey** (`.github/workflows/e2e-journey.yml`) | Sign-in with each provider, the first workspace, licenses, the workspace switcher and two-factor, in a real browser (`apiome-ui/e2e/journey`), then the REST twin (`apiome-rest/tests/test_journey_olo.py`). |
+
+A third, the **Catalog Journey** (`.github/workflows/e2e-catalog-journey.yml`), runs on every pull
+request that touches `apiome-ui`, `apiome-rest` or `apiome-db`: importing into the API Library, and
+exporting an item to another format.
+
+## When they run
+
+- **Every night on `main`**: the golden path at 04:30 UTC, the OLO journey at 05:00 UTC.
+- **By hand** on any branch or tag, a release candidate included: **Actions › Golden Path › Run
+  workflow** (or **OLO Journey**), or `gh workflow run golden-path.yml --ref <tag>`.
+
+They run on a self-hosted runner and are not wired to pull requests, so neither is a required check.
+The 1.0 release gate points at their nightly runs.
+
+## When a night fails
+
+A failed night opens an issue titled *Nightly golden path failed* or *Nightly OLO journey failed*,
+or comments on the one already open, with a link to the run. Nobody has to look at the Actions page.
+Close the issue once a night is green; the next failure opens a new one. The weekly docs-screenshot
+run reports the same way, as *Weekly docs screenshots failed*.
+
+The run's summary names the step that failed. Each failed run uploads the stack's logs
+(`docker-compose.logs.txt`), and the journeys their Playwright report.
+
+## What the golden path checks
+
+Each step prints `▶` and its name, then `✓` for what passed. The first failure stops the run with
+`✗ GOLDEN PATH FAILED` and the HTTP request that failed.
+
+| Step | Passes when |
+| --- | --- |
+| MCP refuses a call without an API key | `project.list` with no key gets the key-required error |
+| Query via MCP | `ping`, `spec.list` and `project.list` answer with the seeded MCP API key, and list the project just published |
+| A read-only member is refused a write | `ada@example.com`, only a Viewer of `globex`, can read the class `StockLevel` of Inventory API, and editing it gets `403` and changes nothing |
+| Browse shows a published version and hides a private one | Signed out, Orders API lists `1.0.0` and `1.1.0` but not the private draft `2.0.0`, and Legacy Billing, with nothing published, is not found |
+
+The dev seed issues the MCP API key with the same secret as the REST key
+(`apiome-db/seed/dev/011_mcp_api_key.sql`). The read-only check signs in as Ada with the session
+token apiome-ui would send, signed with the stack's `BETTER_AUTH_SECRET` (REST's development
+fallback when it is unset).
+
+## Run the golden path locally
+
+```bash
+scripts/golden_path/run.sh
+```
+
+It brings the stack up, loads the seed, runs every step and tears the stack down (`--keep` leaves it
+running). `smoke.py` lists the settings it reads (`APIOME_REST_URL`, `APIOME_MCP_URL`,
+`APIOME_MCP_API_KEY` and the rest) at the top of the file.
+
+## Ports on a shared runner
+
+The runner is shared, and the two Catalog Journey jobs can run on one machine at once. Each job
+picks every host port its stack publishes, MinIO's two included, with `scripts/pick_free_ports.py`,
+and names its compose project after the run. The OLO journey does the same. The golden path and
+the docs-screenshot run publish the compose default ports, so they share one concurrency group and
+never overlap.
+
+See also [The REST test suite in CI](./rest-test-suite.mdx) and
+[Try a change on a seeded stack](./test-a-change.mdx).

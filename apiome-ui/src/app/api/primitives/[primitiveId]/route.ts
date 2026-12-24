@@ -10,6 +10,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { restCall, uuid } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -117,10 +118,7 @@ export async function GET(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/primitives/${tenantSlug}/${primitiveId}`,
-      { method: 'GET', headers }
-    );
+    const response = await restCall({ baseUrl: REST_API_BASE_URL, path: ['primitives', tenantSlug, uuid(primitiveId)], method: 'GET', headers });
 
     const { data, error, status } = await handleRestResponse(response, 'Failed to fetch primitive');
 
@@ -185,9 +183,9 @@ export async function PUT(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/primitives/${tenantSlug}/${primitiveId}`,
-      {
+    const response = await restCall({
+        baseUrl: REST_API_BASE_URL,
+        path: ['primitives', tenantSlug, uuid(primitiveId)],
         method: 'PUT',
         headers,
         body: JSON.stringify(body),
@@ -256,10 +254,7 @@ export async function DELETE(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/primitives/${tenantSlug}/${primitiveId}`,
-      { method: 'DELETE', headers }
-    );
+    const response = await restCall({ baseUrl: REST_API_BASE_URL, path: ['primitives', tenantSlug, uuid(primitiveId)], method: 'DELETE', headers });
 
     const { data, error, status } = await handleRestResponse(response, 'Failed to delete primitive');
 

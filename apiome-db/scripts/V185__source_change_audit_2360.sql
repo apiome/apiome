@@ -9,6 +9,8 @@
 -- was reviewed against; replaying an applied change set matches on it and
 -- returns the recorded result instead of mutating again (idempotent replay).
 
+SET search_path TO apiome, public;
+
 CREATE TABLE IF NOT EXISTS apiome.source_change_audit (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES apiome.tenants(id),

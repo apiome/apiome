@@ -107,7 +107,7 @@ describe('import Done: undo into an existing project (#7832)', () => {
     getImportStatus.mockResolvedValue(completed(false, { skippedDuplicateVersion: true }));
     render(<ImportCompletePanel jobId="job-1" />);
 
-    await screen.findByRole('button', { name: /download error report/i });
+    await screen.findByText(/import complete/i);
     expect(screen.queryByRole('button', { name: /remove imported version|undo import/i })).not.toBeInTheDocument();
   });
 });

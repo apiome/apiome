@@ -1,0 +1,22 @@
+---
+slug: import-scores-in-the-background
+title: "Imports are scored in the background"
+description: "A worker scores an imported API for the quality history, so a large one no longer holds up the API service."
+authors: [apiome]
+---
+
+**Fixed.** The quality score recorded after an import is now worked out by a worker, not inside the
+request. (#7923)
+
+{/* truncate */}
+
+## Fixed
+
+- **Scoring after an import.** Scoring a large API could keep the API service busy for as long as it
+  took. It now runs as a `lint.capture` job with the same limits as other lints. The snapshot of a
+  large API can appear a little after the import finishes.
+- **REST.** `POST …/quality/snapshots` answers `201` with the snapshot, or `202` with `job_id` and
+  `status_path` when the scoring outlasts the wait.
+- apiome-rest 1.984.2 (OpenAPI 1.796.2), apiome-ui 0.794.2, apiome-docs 0.740.2.
+
+See [Quality history](/build/quality-history) and [Background jobs](/admin/background-jobs).
