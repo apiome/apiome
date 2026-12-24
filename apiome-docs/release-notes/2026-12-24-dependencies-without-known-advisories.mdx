@@ -1,0 +1,59 @@
+---
+slug: dependencies-without-known-advisories
+title: "Dependencies upgraded past their advisories, and images that ship what was tested"
+description: "Next.js 16.5.3, handlebars, PyJWT, Starlette and the other flagged packages are upgraded; the REST and UI images install their lockfiles; the advisories left open are written down with the reason Apiome cannot reach them."
+authors: [apiome]
+---
+
+**Security.** An audit on 2026-12-21 found published advisories in the locked dependencies, critical
+ones among them: remote code execution in Next.js's image optimizer and `next/og`, which the app uses,
+and JavaScript injection in `handlebars`. The REST image also installed a second list of Python
+versions (`requirements.txt`), so it shipped PyJWT 2.8.0 while the tests ran 2.10.1, and the UI image
+resolved fresh npm versions on every build. (#8083)
+
+{/* truncate */}
+
+## Upgraded
+
+- **apiome-ui and apiome-browse:** Next.js 16.2.4 → **16.5.3** (and with it `sharp` 0.35.6 and
+  `postcss` 8.5), `handlebars` 4.7.10, `mermaid` 11.17.2, `undici` 8.14.1, `dompurify` 3.5.2 (the
+  copy Monaco uses), `hast-util-raw` 9.2.2 (and so `parse5` 8.1.1 for Markdown), `zod` 4.6.7,
+  `fast-xml-parser` 5.12.2, `axios` 1.23.0, `follow-redirects` 1.16.3, `cross-spawn` 7.1.2,
+  `fast-uri` 3.1.9, `ws` 8.23.4, `nanoid` 3.3.20, `lodash-es` 4.18.1, `picomatch` 2.3.2, `qs` 6.16.3,
+  `body-parser` 1.20.9 and `fflate` 0.8.4.
+- **apiome-rest:** FastAPI 0.121.1 → **0.136.3**, which allows Starlette **1.11.2**; PyJWT 2.15.1,
+  `python-dotenv` 1.2.4, `python-multipart` 0.0.37, `cryptography` 51.0.1, `anyio` 4.14.2, `certifi`
+  2026.11.20, `dnspython` 2.9.2, `graphql-core` 3.2.14, `pyasn1` 0.6.5, `urllib3` 2.8.1 and
+  `pydantic-settings` 2.16.4. The floors in `pyproject.toml` rose to match, so a fresh resolve cannot
+  go back.
+- **apiome-mcp and apiome-mock:** the same Python packages, plus FastMCP **3.4.17** (still 3.x), `mcp`
+  1.30.0, `authlib` 1.10.0, `joserfc` 1.8.0, `idna` 3.22 and `docutils` 0.23.2.
+- **apiome-cli:** `anyio`, `certifi` and `pydantic-settings`.
+
+## The images ship what was tested
+
+- **REST** installs its Python dependencies from `uv.lock` with `uv sync --locked --no-dev`, as the MCP
+  and mock images already did. `requirements.txt` is gone, and the build fails when `uv.lock` is out
+  of date with `pyproject.toml`.
+- **UI** is built from the repository root and installs `apiome-ui` with Yarn 4 at the versions in
+  `yarn.lock`, as the Browse image does. The build fails when `yarn.lock` would change, and CI checks
+  the packages in the image against `yarn.lock` before it pushes it. Build it with
+  `docker build -f apiome-ui/Dockerfile .`.
+
+## Left open, with a reason
+
+No critical or high advisory is left in what the Python services install. In the Node workspaces, the
+ones left are written down in `docs/security/DEPENDENCY_ADVISORIES.md`, each with the reason Apiome
+cannot reach it:
+
+- **Better Auth** stays on 1.6.25. Its fixes are in 1.7, which changes the sign-in callback URL that is
+  registered with every provider, so it gets its own change. The advisories need the Magic Link, OAuth
+  Proxy or device-login plugins, which Apiome does not enable, or sign-in by phone, which Apiome turns
+  off.
+- **The documentation site's build tools** (`tinypool`, `websocket-driver`, `domutils`, `parse5`,
+  `serialize-javascript`) run only while the site builds or in the local preview server. The docs
+  image serves static HTML.
+- **`tar`** runs only inside `node-gyp` while `bcrypt` compiles during install.
+
+Versions: apiome-ui 0.794.3, apiome-browse 0.70.16, apiome-rest 1.984.3 (OpenAPI 1.796.3), apiome-mcp
+0.23.3, apiome-mock 0.26.14, apiome-cli 0.205.3, apiome-docs 0.740.3.
