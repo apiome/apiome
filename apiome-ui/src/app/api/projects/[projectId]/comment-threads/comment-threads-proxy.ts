@@ -19,6 +19,7 @@ import {
   type DiscussionThread,
   type DiscussionThreadPage,
 } from '@lib/comment-discussion';
+import { restUrl as buildRestUrl } from '@lib/rest-call';
 
 /** Who is asking, resolved from the session. */
 export interface CommentThreadsAuth {
@@ -91,11 +92,7 @@ export function restCommentThreadsUrl(
   projectRef: string,
   params: URLSearchParams
 ): string {
-  const query = params.toString();
-  return (
-    `${REST_API_BASE_URL}/tenants/${encodeURIComponent(tenantSlug)}` +
-    `/projects/${encodeURIComponent(projectRef)}/comment-threads${query ? `?${query}` : ''}`
-  );
+  return buildRestUrl(['tenants', tenantSlug, 'projects', projectRef, 'comment-threads'], params, REST_API_BASE_URL);
 }
 
 /**

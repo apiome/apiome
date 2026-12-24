@@ -1,22 +1,26 @@
-"""The broker publisher, the periodic producer and the channel routes — XPC-2.2 (#5736).
+"""The broker publisher, the periodic producer and the channel listing — XPC-2.2 (#5736).
 
 The database reads, limits and usage writes are patched, and the adapter is a fake, so these assert
 the producer's contract: what is published where, what is refused and never sent, what is counted
 with which encoding, that rate caps apply, and that turning the mock off stops the producer within
 one interval.
+
+The mock never sends what a caller sends it to a broker (#7759): these also assert that no route
+the server registers can carry a request's bytes to a broker client.
 """
 
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from starlette.requests import Request
 
 from apiome_mock import broker_producer as producer_module
 from apiome_mock import channel_routes, event_transport
@@ -29,8 +33,6 @@ from apiome_mock.broker_producer import (
     STATUS_REJECTED,
     STATUS_UNPUBLISHABLE,
     STATUS_UNREACHABLE,
-    TRIGGER_ON_DEMAND,
-    TRIGGER_PERIODIC,
     BrokerPublisher,
     PeriodicBrokerProducer,
 )
@@ -140,36 +142,46 @@ def env(monkeypatch, mock_pool):
 def _publish(env, prefix, **kwargs):
     compiled = compiled_kafka_spec()
     channel = route(compiled, prefix)
-    kwargs.setdefault("trigger", TRIGGER_ON_DEMAND)
     return asyncio.run(env["publisher"].publish_channel(compiled, channel, **kwargs))
+
+
+def _scenario_settings(body):
+    """Mock settings whose vip scenario overrides the user/signedup payload with body."""
+    return {
+        "scenarios": {"vip": {"operations": {"PUBLISH /user/signedup": {"responses": [{"status": 200, "body": body}]}}}}
+    }
 
 
 # ============================================================================
 # publish_channel
 # ============================================================================
-def test_an_on_demand_publish_sends_a_schema_valid_record_to_the_topic(env):
+def test_a_publish_sends_a_schema_valid_record_to_the_topic(env):
     (outcome,) = _publish(env, "user/signedup")
     assert outcome.status == STATUS_PUBLISHED
     assert (outcome.topic, outcome.encoding, outcome.source) == ("user.signedup", "json", "example")
     (record,) = FakeAdapter.instances[0].records
     assert record.topic == "user.signedup" and record.key == b"user-42"
     assert json.loads(record.value) == {"userId": "u-1", "email": "ada@example.com"}
-    assert env["counts"] == [("user/signedup", "json", "on-demand", True)]
+    assert env["counts"] == [("user/signedup", "json", "periodic", True)]
     assert env["events"][0]["transport"] == "kafka"
     assert env["limit_calls"] == ["broker"]
 
 
 def test_an_avro_publish_is_counted_as_avro(env):
-    (outcome,) = _publish(env, "user/{region}", trigger=TRIGGER_PERIODIC)
+    (outcome,) = _publish(env, "user/{region}")
     assert (outcome.status, outcome.topic, outcome.encoding) == (STATUS_PUBLISHED, "user.eu.updated", "avro")
     assert env["counts"] == [("user/{region}/updated", "avro", "periodic", True)]
 
 
 def test_an_invalid_payload_is_never_sent_and_is_counted_as_rejected(env):
-    (outcome,) = _publish(env, "user/signedup", payload={"userId": "only"})
+    settings = _scenario_settings({"userId": "only"})
+    compiled = compiled_kafka_spec(mock_settings=settings)
+    channel = route(compiled, "user/signedup")
+    scenario = producer_module.scenario_for(compiled, "vip")
+    (outcome,) = asyncio.run(env["publisher"].publish_channel(compiled, channel, scenario=scenario))
     assert (outcome.status, outcome.reason) == (STATUS_REJECTED, "invalid-payload")
     assert FakeAdapter.instances[0].records == []
-    assert env["counts"] == [("user/signedup", "json", "on-demand", False)]
+    assert env["counts"] == [("user/signedup", "json", "periodic", False)]
     assert env["events"] == []
 
 
@@ -197,7 +209,7 @@ def test_an_unreachable_broker_reports_its_category(env):
     channel = route(compiled, "user/signedup")
     asyncio.run(env["publisher"].adapter_for(compiled.loaded.revision_id))
     FakeAdapter.instances[0].error = BrokerError("auth")
-    (outcome,) = asyncio.run(env["publisher"].publish_channel(compiled, channel, trigger=TRIGGER_ON_DEMAND))
+    (outcome,) = asyncio.run(env["publisher"].publish_channel(compiled, channel))
     assert (outcome.status, outcome.reason) == (STATUS_UNREACHABLE, "auth")
 
 
@@ -291,17 +303,18 @@ def test_refresh_starts_and_stops_version_loops(env, monkeypatch):
     assert len(started) == 1 and stopped == set()
 
 
+def test_the_scenario_shapes_a_published_payload(env):
+    compiled = compiled_kafka_spec(mock_settings=_scenario_settings({"userId": "vip", "email": "vip@example.com"}))
+    channel = route(compiled, "user/signedup")
+    scenario = producer_module.scenario_for(compiled, "vip")
+    (outcome,) = asyncio.run(env["publisher"].publish_channel(compiled, channel, scenario=scenario))
+    assert outcome.source == "scenario"
+    assert json.loads(FakeAdapter.instances[0].records[0].value)["userId"] == "vip"
+
+
 # ============================================================================
-# Channel routes
+# The channel listing
 # ============================================================================
-def _request(path, body=b"", headers=()):
-    async def receive():
-        return {"type": "http.request", "body": body, "more_body": False}
-
-    scope = {"type": "http", "method": "POST", "path": path, "headers": list(headers), "query_string": b""}
-    return Request(scope, receive)
-
-
 def _cache(compiled):
     cache = CanonicalSpecCache(max_entries=8, ttl_seconds=60.0)
     cache.put(compiled)
@@ -325,80 +338,112 @@ def test_the_channel_listing_reports_each_channels_support(env, mock_pool):
     assert avro["messages"][0]["encoding"] == "avro"
 
 
-@pytest.mark.parametrize(
-    ("channel", "body", "status"),
-    [
-        ("user/signedup", b"", 200),
-        ("user/signedup", json.dumps({"userId": "r", "email": "r@example.com"}).encode(), 200),
-        ("user/signedup", b'{"userId": 1}', 422),
-        ("user/signedup", b"not json", 422),
-        ("orders/{orderId}/placed", b"", 422),
-        ("no/such/channel", b"", 404),
-    ],
-)
-def test_on_demand_publish_maps_outcomes_to_status_codes(env, mock_pool, channel, body, status):
-    compiled = compiled_kafka_spec()
-    response = asyncio.run(
-        channel_routes.handle_channel_publish(
-            _request(f"/demo/events/1.0.0/__channels__/{channel}/publish", body),
-            tenant="demo",
-            project="events",
-            version="1.0.0",
-            channel_key=channel,
-            pool=mock_pool,
-            cache=_cache(compiled),
-            publisher=env["publisher"],
-            api_key=None,
-        )
-    )
-    assert response.status_code == status, response.body
+# ============================================================================
+# No caller-supplied bytes reach a broker (#7759)
+# ============================================================================
+_SRC = Path(producer_module.__file__).parent
 
 
-def test_on_demand_publish_without_a_broker_is_409(env, mock_pool):
-    env["binding"] = None
-    compiled = compiled_kafka_spec()
-    response = asyncio.run(
-        channel_routes.handle_channel_publish(
-            _request("/demo/events/1.0.0/__channels__/user/signedup/publish"),
-            tenant="demo",
-            project="events",
-            version="1.0.0",
-            channel_key="user/signedup",
-            pool=mock_pool,
-            cache=_cache(compiled),
-            publisher=env["publisher"],
-            api_key=None,
-        )
-    )
-    assert response.status_code == 409
-    assert json.loads(response.body)["status"] == "no-broker-bound"
+def _rest_spec():
+    """A served version's compiled REST spec with one unrelated operation."""
+    from datetime import datetime, timezone
 
+    from app.mock_routing import extract_operations
 
-def test_the_scenario_header_shapes_an_on_demand_publish(env, mock_pool):
-    settings = {
-        "scenarios": {
-            "vip": {
-                "operations": {
-                    "PUBLISH /user/signedup": {
-                        "responses": [{"status": 200, "body": {"userId": "vip", "email": "vip@example.com"}}]
-                    }
-                }
-            }
-        }
+    from apiome_mock.spec_loader import CompiledSpec
+
+    spec = {
+        "openapi": "3.1.0",
+        "info": {"title": "T", "version": "1"},
+        "paths": {"/pets": {"get": {"responses": {"200": {"description": "ok"}}}}},
     }
-    compiled = compiled_kafka_spec(mock_settings=settings)
-    response = asyncio.run(
-        channel_routes.handle_channel_publish(
-            _request("/demo/events/1.0.0/__channels__/user/signedup/publish", headers=[(b"x-mock-scenario", b"vip")]),
-            tenant="demo",
-            project="events",
-            version="1.0.0",
-            channel_key="user/signedup",
-            pool=mock_pool,
-            cache=_cache(compiled),
-            publisher=env["publisher"],
-            api_key=None,
-        )
+    return CompiledSpec(
+        revision_id=uuid4(),
+        tenant_slug="demo",
+        project_slug="events",
+        version_label="1.0.0",
+        updated_at=datetime.now(timezone.utc),
+        spec=spec,
+        operations=tuple(extract_operations(spec)),
     )
-    assert json.loads(response.body)["source"] == "scenario"
-    assert json.loads(FakeAdapter.instances[0].records[0].value)["userId"] == "vip"
+
+
+@pytest.fixture
+def mock_app(monkeypatch, mock_pool):
+    """The hosted mock app on a fake pool, with the periodic producer off."""
+    from fastapi.testclient import TestClient
+
+    from apiome_mock.settings import get_settings
+    from apiome_mock.spec_cache import SpecCache
+
+    monkeypatch.setenv("APIOME_MOCK_DATABASE_URL", "postgresql://localhost/db")
+    monkeypatch.setenv("APIOME_MOCK_BROKER_PRODUCER_ENABLED", "false")
+    monkeypatch.setenv("APIOME_MOCK_RATE_LIMIT_ENABLED", "false")
+    get_settings.cache_clear()
+    from apiome_mock.server import create_app
+
+    limits = SimpleNamespace(tenant_id=_TENANT_ID)
+    with (
+        patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
+        patch("apiome_mock.server.resolve_limits_for_tenant", new=AsyncMock(return_value=limits)),
+        patch("apiome_mock.server.record_mock_request", new=MagicMock()),
+    ):
+        app = create_app()
+        app.state.db_pool = mock_pool
+        app.state.spec_cache = SpecCache(max_entries=8, ttl_seconds=60.0)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            yield app, client
+    get_settings.cache_clear()
+
+
+def test_the_publisher_takes_no_payload():
+    """``publish_channel`` has no argument a caller's data could travel through."""
+    params = set(inspect.signature(BrokerPublisher.publish_channel).parameters)
+    assert params == {"self", "compiled", "route", "scenario", "binding_state"}
+
+
+def test_only_the_periodic_producer_calls_the_publisher():
+    """No module but the broker producer itself (its periodic loop) calls ``publish_channel``."""
+    callers = sorted(
+        path.name for path in _SRC.rglob("*.py") if ".publish_channel(" in path.read_text(encoding="utf-8")
+    )
+    assert callers == ["broker_producer.py"]
+
+
+def test_only_the_broker_producer_sends_records_to_a_broker_adapter():
+    """A ``PublishRecord`` is built and sent in the broker producer only (the adapters define it)."""
+    builders = sorted(path.name for path in _SRC.rglob("*.py") if "PublishRecord(" in path.read_text(encoding="utf-8"))
+    assert builders == ["broker_producer.py"]
+
+
+def test_no_registered_route_publishes_on_demand(mock_app):
+    """No route of the server writes to ``__channels__``; the listing is ``GET`` only."""
+    app, _client = mock_app
+    for registered in app.routes:
+        path = getattr(registered, "path", "")
+        methods = getattr(registered, "methods", None) or set()
+        assert not path.endswith("/publish"), path
+        if channel_routes.CHANNELS_SEGMENT in path:
+            assert methods <= {"GET", "HEAD"}, (path, methods)
+
+
+def test_a_post_to_the_old_publish_path_is_404_and_reaches_no_broker(mock_app, monkeypatch):
+    """The removed route answers 404 and never touches the publisher or an adapter."""
+    app, client = mock_app
+
+    async def forbidden(*_args, **_kwargs):
+        raise AssertionError("a request reached the broker publisher")
+
+    monkeypatch.setattr(BrokerPublisher, "publish_channel", forbidden)
+    monkeypatch.setattr(BrokerPublisher, "adapter_for", forbidden)
+    # The version exists and its mock is on: the old path falls to the REST mock, which has no
+    # such operation, exactly like any other unknown path.
+    with (
+        patch("apiome_mock.handler.get_mock_access_status", new=AsyncMock(return_value="ok")),
+        patch("apiome_mock.handler.load_compiled_spec", new=AsyncMock(return_value=_rest_spec())),
+    ):
+        response = client.post(
+            "/demo/events/1.0.0/__channels__/user/signedup/publish",
+            json={"userId": "caller", "email": "caller@example.com"},
+        )
+    assert response.status_code == 404, response.text

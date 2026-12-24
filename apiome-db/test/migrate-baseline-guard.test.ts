@@ -80,9 +80,16 @@ class FakeClient {
 
   async query(sql: string, params: unknown[] = []): Promise<{ rows: unknown[] }> {
     const text = sql.trim();
-    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || text.startsWith("CREATE SCHEMA IF NOT EXISTS")) {
+    if (
+      /^(BEGIN|COMMIT|ROLLBACK|RESET ALL)$/.test(text) ||
+      /^SET (LOCAL )?lock_timeout/.test(text) ||
+      text.startsWith("CREATE SCHEMA IF NOT EXISTS") ||
+      text.startsWith("CREATE UNIQUE INDEX IF NOT EXISTS") ||
+      text.includes("pg_advisory_unlock")
+    ) {
       return { rows: [] };
     }
+    if (text.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
     if (text.startsWith("SELECT version, description")) {
       return {
         rows: this.history.map((h) => ({

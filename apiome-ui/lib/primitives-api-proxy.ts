@@ -5,6 +5,7 @@
 import { getAuthSession } from '@lib/auth/server-session';
 import { getTenantById } from '@lib/db/helper';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
+import { hasDotSegment, UNSAFE_REST_PATH_MESSAGE } from './rest-call';
 import { restErrorMessage } from './rest-error-message';
 
 // Re-exported so proxy callers keep one import site for the error-rendering contract.
@@ -65,6 +66,9 @@ export async function proxyRestGet(
   user: SessionUser,
   path: string
 ): Promise<{ data: unknown; error: string | null; status: number; detail?: unknown }> {
+  if (hasDotSegment(path)) {
+    return { data: null, error: UNSAFE_REST_PATH_MESSAGE, status: 400 };
+  }
   const response = await fetch(`${REST_API_BASE_URL}${path}`, {
     method: 'GET',
     headers: createRestAuthHeaders(user),
@@ -100,6 +104,9 @@ async function proxyRestWrite(
   path: string,
   body?: unknown
 ): Promise<{ data: unknown; error: string | null; status: number; detail?: unknown }> {
+  if (hasDotSegment(path)) {
+    return { data: null, error: UNSAFE_REST_PATH_MESSAGE, status: 400 };
+  }
   const response = await fetch(`${REST_API_BASE_URL}${path}`, {
     method,
     headers: createRestAuthHeaders(user),
@@ -157,6 +164,9 @@ export async function proxyRestDelete(
   user: SessionUser,
   path: string
 ): Promise<{ data: unknown; error: string | null; status: number; detail?: unknown }> {
+  if (hasDotSegment(path)) {
+    return { data: null, error: UNSAFE_REST_PATH_MESSAGE, status: 400 };
+  }
   const response = await fetch(`${REST_API_BASE_URL}${path}`, {
     method: 'DELETE',
     headers: createRestAuthHeaders(user),

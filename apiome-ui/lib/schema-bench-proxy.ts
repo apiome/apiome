@@ -17,9 +17,19 @@
 
 import { NextResponse } from 'next/server';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
+import { encodeRestSegment, isSafeRestSegment, restCall } from '@lib/rest-call';
 import type { SessionUser } from '@lib/primitives-api-proxy';
 
-/** A validated, non-empty schema reference, or an error message when it is unusable. */
+/**
+ * A validated, non-empty schema reference, or an error message when it is unusable.
+ *
+ * A reference whose segments include `.`, `..`, an empty segment or a backslash is refused
+ * (RCU-37, #7841): `encodeURIComponent('..')` is still `..`, so URL parsing would collapse it
+ * and send the call to another REST path.
+ *
+ * @param raw The reference as the browser sent it.
+ * @returns `{ ref }` without leading or trailing slashes, or `{ error }`.
+ */
 export function normalizeSchemaRef(raw: unknown): { ref: string } | { error: string } {
   if (typeof raw !== 'string' || raw.trim() === '') {
     return { error: 'A schema reference is required.' };
@@ -28,15 +38,21 @@ export function normalizeSchemaRef(raw: unknown): { ref: string } | { error: str
   if (ref === '') {
     return { error: 'A schema reference is required.' };
   }
+  if (!ref.split('/').every(isSafeRestSegment)) {
+    return { error: 'The schema reference is not valid.' };
+  }
   return { ref };
 }
 
-/** Encode a path-shaped reference segment-by-segment so its `/` structure survives. */
+/**
+ * Encode a path-shaped reference segment-by-segment so its `/` structure survives.
+ *
+ * @param ref The reference, already normalized by {@link normalizeSchemaRef}.
+ * @returns The encoded reference.
+ * @throws UnsafeRestPathError when a segment is `.`, `..` or empty.
+ */
 export function encodeSchemaRef(ref: string): string {
-  return ref
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/');
+  return ref.split('/').map(encodeRestSegment).join('/');
 }
 
 /**
@@ -62,10 +78,9 @@ export async function forwardSchemaRequest(
   body?: unknown,
   extra?: Record<string, unknown>
 ): Promise<NextResponse> {
-  const url =
-    `${REST_API_BASE_URL}/tenants/${encodeURIComponent(tenantSlug)}` +
-    `/schemas/${encodeSchemaRef(ref)}/${action}`;
-  const response = await fetch(url, {
+  const response = await restCall({
+    baseUrl: REST_API_BASE_URL,
+    path: ['tenants', tenantSlug, 'schemas', ...ref.split('/'), action],
     method: action === 'targets' ? 'GET' : 'POST',
     headers: createRestAuthHeaders(user),
     cache: 'no-store',

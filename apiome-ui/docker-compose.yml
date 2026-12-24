@@ -3,8 +3,9 @@ version: '3.8'
 services:
   apiome-ui:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # Repository root: the image installs the workspace's yarn.lock (REL-3, #8083).
+      context: ..
+      dockerfile: apiome-ui/Dockerfile
     container_name: apiome-ui
     ports:
       - "3000:3000"

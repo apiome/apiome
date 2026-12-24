@@ -54,16 +54,17 @@ describe('session and tenant gating', () => {
 
 describe('upstream URL shape', () => {
   it('sends the workspace scope to the tenant governance path', () => {
-    expect(src).toContain('/governance/sdk-generation-settings');
+    expect(src).toContain("['tenants', tenantSlug, 'governance', 'sdk-generation-settings']");
   });
 
   it('sends a named project to the project-scoped path', () => {
-    expect(src).toMatch(/\/projects\/\$\{tenant\}\/\$\{encodeURIComponent\(segments\[0\]\)\}\/sdk-settings/);
+    expect(src).toContain("['projects', tenantSlug, segments[0], 'sdk-settings']");
   });
 
-  it('encodes both the tenant and the project reference', () => {
-    expect(src).toContain('encodeURIComponent(tenantSlug)');
-    expect(src).toContain('encodeURIComponent(segments[0])');
+  it('gives the tenant and the project reference as path segments, never as a URL string', () => {
+    // restCall encodes each segment and refuses `.`, `..` and a slash (RCU-37, #7841).
+    expect(src).toContain('restCall({');
+    expect(src).not.toMatch(/fetch\(/);
   });
 
   it('refuses a path deeper than one project, rather than forwarding it', () => {
@@ -71,8 +72,10 @@ describe('upstream URL shape', () => {
     expect(src).toMatch(/segments\.length > 1/);
   });
 
-  it('forwards the query string', () => {
-    expect(src).toContain('request.nextUrl.search');
+  it('refuses a query parameter, since neither scope takes one', () => {
+    // The raw query string used to be forwarded as it was (RCU-37, #7841).
+    expect(src).toContain('Unknown query parameter');
+    expect(src).not.toMatch(/nextUrl\.search\b(?!Params)/);
   });
 });
 

@@ -92,17 +92,11 @@ the REST API; see [Event mock brokers](../reference/mock-runtime/event-mock-brok
    bound, plus WebSocket/SSE*.
 2. **Point a Kafka consumer** at the broker and the channel's topic. `user/signedup` publishes to
    `user.signedup`.
-3. To send one message right away, **post** to the channel's `publish` route. Add a JSON body to
-   choose the payload:
 
-```bash
-curl -X POST https://mock.apiome.dev/acme/user-events/1.1.0/__channels__/user/signedup/publish \
-  -H 'Content-Type: application/json' \
-  -d '{"userId": "u-1", "email": "ada@example.com"}'
-```
-
-A payload that doesn't match the message schema is refused (`422`) and never sent. `GET …/__channels__`
-lists each channel's topic, encoding and whether it can be published.
+The mock publishes only messages it makes itself, from the version's scenarios, examples, fixtures
+or schema. Nothing you send the mock is ever published, and there is no route to publish now. A
+message that doesn't match its schema is never sent. `GET …/__channels__` lists each channel's topic,
+encoding and whether it can be published.
 
 ## Test-drive an export
 

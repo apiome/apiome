@@ -989,6 +989,14 @@
       ]
     },
     {
+      "name": "mcp.spec_describe_public",
+      "source": "apiome-mcp/src/apiome_mcp/spec_describe_tool.py _DESCRIBE_QUERY_ANONYMOUS (spec.describe: one revision through apiome.mcp_v_public_specs, whose tenant join and apiome.is_publicly_listed the planner must inline into a primary-key lookup; RDB-16 #7785)",
+      "sql": "SELECT s.id, s.title, s.version, s.description, t.slug AS owner, s.tags, s.updated_at FROM apiome.mcp_v_public_specs s INNER JOIN apiome.tenants t ON t.id = s.tenant_id WHERE s.id = $1::uuid AND t.deleted_at IS NULL AND t.enabled IS TRUE LIMIT 1",
+      "params": [
+        "scale:version:1"
+      ]
+    },
+    {
       "name": "mcp.openapi_class_properties",
       "source": "apiome-mcp/src/apiome_mcp/spec_openapi_loaders.py load_classes_and_properties, statement 2 of 2: every property of a revision's classes, keyed by the revision instead of an IN list of class ids (DBP-1.22 #7205)",
       "sql": "SELECT cp.id, cp.class_id, cp.property_id, cp.name, cp.description, cp.data, cp.parent_id, p.id as property_source_id, p.name as property_source_name, p.data as property_source_data FROM apiome.class_properties cp INNER JOIN apiome.classes c ON c.id = cp.class_id LEFT JOIN apiome.properties p ON cp.property_id = p.id WHERE c.version_id = $1 AND c.deleted_at IS NULL ORDER BY cp.class_id, cp.parent_id NULLS FIRST, cp.name ASC",
@@ -1480,6 +1488,30 @@
       "source": "apiome.purge_usage usage_sample batch selection (idx_usage_sample_captured, RDB-23 #7792)",
       "sql": "SELECT s.id FROM apiome.usage_sample s WHERE s.captured_at < $1::timestamptz ORDER BY s.captured_at LIMIT $2",
       "params": ["2026-06-08T00:00:00Z", 10000]
+    },
+    {
+      "name": "rest.quality_history_project",
+      "source": "apiome-rest/src/app/database.py Database.list_project_quality_snapshots (GET /v1/tenants/{tenant}/projects/{project}/quality/history, QOT-1.1 #7923)",
+      "sql": "SELECT s.id, s.project_id, s.version_id, v.version_id AS version_label, s.taken_at, s.source, s.actor_id, s.score, s.grade, s.axis_scores, s.severity_counts, s.rule_counts, s.report_fingerprint, s.style_guide_id, s.style_guide_revision_id, s.policy_version_id, s.rules_versions_known, s.coverage, s.incomplete FROM apiome.quality_snapshot s JOIN apiome.versions v ON v.id = s.version_id AND v.deleted_at IS NULL JOIN apiome.projects p ON p.id = s.project_id AND p.deleted_at IS NULL WHERE s.project_id = $1::uuid AND s.tenant_id = $2::uuid ORDER BY s.taken_at DESC, s.id DESC LIMIT 201",
+      "params": ["scale:project:0", "scale:tenant:0"]
+    },
+    {
+      "name": "rest.quality_history_tenant",
+      "source": "apiome-rest/src/app/database.py Database.list_tenant_quality_snapshots (GET /v1/tenants/{tenant}/quality/history, QOT-1.1 #7923)",
+      "sql": "SELECT s.id, s.project_id, s.version_id, v.version_id AS version_label, s.taken_at, s.source, s.actor_id, s.score, s.grade, s.axis_scores, s.severity_counts, s.rule_counts, s.report_fingerprint, s.style_guide_id, s.style_guide_revision_id, s.policy_version_id, s.rules_versions_known, s.coverage, s.incomplete FROM apiome.quality_snapshot s JOIN apiome.versions v ON v.id = s.version_id AND v.deleted_at IS NULL JOIN apiome.projects p ON p.id = s.project_id AND p.deleted_at IS NULL WHERE s.tenant_id = $1::uuid ORDER BY s.taken_at DESC, s.id DESC LIMIT 201",
+      "params": ["scale:tenant:0"]
+    },
+    {
+      "name": "rest.quality_as_of",
+      "source": "apiome-rest/src/app/database.py Database.list_quality_as_of (GET /v1/tenants/{tenant}/quality/as-of, QOT-1.1 #7923)",
+      "sql": "SELECT s.id, s.project_id, s.version_id, v.version_id AS version_label, s.taken_at, s.source, s.actor_id, s.score, s.grade, s.axis_scores, s.severity_counts, s.rule_counts, s.report_fingerprint, s.style_guide_id, s.style_guide_revision_id, s.policy_version_id, s.rules_versions_known, s.coverage, s.incomplete FROM apiome.projects p CROSS JOIN LATERAL ( SELECT q.* FROM apiome.quality_snapshot q JOIN apiome.versions qv ON qv.id = q.version_id AND qv.deleted_at IS NULL WHERE q.project_id = p.id AND q.taken_at <= $1::timestamptz ORDER BY q.taken_at DESC, q.id DESC LIMIT 1 ) s JOIN apiome.versions v ON v.id = s.version_id WHERE p.tenant_id = $2::uuid AND p.deleted_at IS NULL ORDER BY p.id LIMIT 201",
+      "params": ["2026-12-01T00:00:00Z", "scale:tenant:0"]
+    },
+    {
+      "name": "quality.purge_snapshots_batch",
+      "source": "apiome.purge_quality_snapshots batch selection (idx_quality_snapshot_taken_at, QOT-1.1 #7923)",
+      "sql": "SELECT s.id FROM apiome.quality_snapshot s WHERE s.taken_at < $1::timestamptz AND EXISTS ( SELECT 1 FROM apiome.quality_snapshot newer WHERE newer.version_id = s.version_id AND (newer.taken_at, newer.id) > (s.taken_at, s.id) ) ORDER BY s.taken_at LIMIT $2",
+      "params": ["2025-01-01T00:00:00Z", 10000]
     }
   ]
 }

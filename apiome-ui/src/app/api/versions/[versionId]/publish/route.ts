@@ -10,6 +10,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { restCall, uuid } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -181,7 +182,9 @@ export async function POST(
     if (skipPublishChecks) payload.skipPublishChecks = true;
     if (forcePublishReason !== undefined) payload.forcePublishReason = forcePublishReason;
 
-    const response = await fetch(`${REST_API_BASE_URL}/versions/${tenantSlug}/${projectId}/${versionId}/publish`, {
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['versions', tenantSlug, uuid(projectId), uuid(versionId), 'publish'],
       method: 'POST',
       headers,
       body: JSON.stringify(payload),

@@ -14077,6 +14077,11 @@ button.tfa-reset-notice__close > svg {
   font-variant-numeric: tabular-nums;
 }
 
+/* QOT-1.1 (#7923): "Incomplete" beside a score whose rules errored. */
+.pqh-table__flag {
+  margin-inline-start: var(--space-2);
+}
+
 .pqh-headline {
   display: flex;
   flex-wrap: wrap;

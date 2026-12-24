@@ -117,8 +117,7 @@ same session:
   Streaming calls are not recorded.
 - **Events**: open a WebSocket or SSE subscription with the header, or through
   `…/~capture/{token}/events/ws/{channel}` (`…/events/sse/…`). The first 20 messages of each
-  subscription are recorded; the opening answer's `X-Mock-Capture` header says whether they are. An
-  on-demand `POST …/__channels__/{channel}/publish` with the header records the published record.
+  subscription are recorded; the opening answer's `X-Mock-Capture` header says whether they are.
   Records read straight from Kafka are not recorded.
 
 ## Report which fields were read

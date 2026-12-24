@@ -23,6 +23,17 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { matchRestRoute, type RestRouteRule } from '@lib/rest-allowlist';
+import { restCall } from '@lib/rest-call';
+
+/** The REST routes this proxy serves (RCU-37, #7841), below `governance/verification-policy`. */
+const ROUTES: readonly RestRouteRule[] = [
+  { method: 'GET', path: '' },
+  { method: 'PUT', path: '' },
+  { method: 'GET', path: 'versions', query: ['limit'] },
+  { method: 'POST', path: 'evaluate' },
+  { method: 'GET', path: 'evaluations', query: ['versionRecordId', 'limit'] },
+];
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -91,12 +102,6 @@ async function resolveContext(): Promise<
   };
 }
 
-/** Map browser sub-path onto REST governance/verification-policy path. */
-function restPath(segments: string[] | undefined): string {
-  const parts = segments ?? [];
-  return ['verification-policy', ...parts].map(encodeURIComponent).join('/');
-}
-
 async function forward(
   request: NextRequest,
   segments: string[] | undefined,
@@ -107,16 +112,20 @@ async function forward(
     const ctx = await resolveContext();
     if (!ctx.ok) return ctx.response;
 
-    const search = request.nextUrl.search || '';
-    const url = `${REST_API_BASE_URL}/tenants/${encodeURIComponent(ctx.tenantSlug)}/governance/${restPath(segments)}${search}`;
-
-    const init: RequestInit = { method, headers: ctx.headers };
-    if (withBody) {
-      const body = await request.text();
-      if (body) init.body = body;
+    const match = matchRestRoute(ROUTES, method, segments ?? [], request.nextUrl.searchParams);
+    if (!match.ok) {
+      return NextResponse.json({ success: false, error: match.error }, { status: match.status });
     }
 
-    const response = await fetch(url, init);
+    const body = withBody ? await request.text() : '';
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['tenants', ctx.tenantSlug, 'governance', 'verification-policy', ...match.path],
+      query: match.query,
+      method,
+      headers: ctx.headers,
+      body: body || undefined,
+    });
     if (response.status === 204) {
       return new NextResponse(null, { status: 204 });
     }

@@ -53,8 +53,11 @@ export async function importIntoCatalog(page: Page, source: string): Promise<voi
  * @param timeout How long the fidelity report may take, in milliseconds.
  */
 export async function acknowledgeLossIfAsked(page: Page, proceed: Locator, timeout = 60_000): Promise<void> {
-  const typed = page.getByTestId('export-ack-typed-input');
-  const ack = page.getByTestId('export-ack');
+  // The fidelity report can be drawn twice, in the panel and in its accordion, so each test id may
+  // match two elements, one of them hidden. Use the one on screen; Playwright refuses to pick
+  // between two (REL-13, #8103).
+  const typed = page.getByTestId('export-ack-typed-input').filter({ visible: true }).first();
+  const ack = page.getByTestId('export-ack').filter({ visible: true }).first();
   const enabled = proceed.and(page.locator(':enabled'));
   await expect(typed.or(ack).or(enabled).first()).toBeVisible({ timeout });
 

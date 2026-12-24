@@ -13,7 +13,7 @@ import { CheckPayloadPanel } from './contracts/CheckPayloadPanel';
 import { createSpecTextCache, type SpecText, type SpecTextFormat } from '../../../lib/spec/specText';
 import { OperationSnippetTabs } from './sdk/OperationSnippetTabs';
 
-const Editor = dynamic(() => import('@monaco-editor/react'), {
+const Editor = dynamic(() => import('./monaco/SelfHostedMonacoEditor'), {
   ssr: false,
   loading: () => (
     <div className="flex h-[600px] items-center justify-center bg-zinc-50 dark:bg-zinc-900">

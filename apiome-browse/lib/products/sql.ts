@@ -73,7 +73,7 @@ export const PORTAL_PRODUCT_MEMBERS_SQL = `
        FROM apiome.api_product_members m
        LEFT JOIN apiome.projects p
               ON m.member_kind <> 'mcp_server' AND p.id = m.member_ref AND p.tenant_id = m.tenant_id
-             AND p.deleted_at IS NULL
+             AND p.deleted_at IS NULL AND p.enabled IS TRUE
        LEFT JOIN apiome.mcp_endpoints e
               ON m.member_kind = 'mcp_server' AND e.id = m.member_ref AND e.tenant_id = m.tenant_id
              AND e.deleted_at IS NULL
@@ -102,6 +102,7 @@ export const MEMBER_PUBLIC_VERSIONS_SQL = `
          WHERE mv.project_id = m.project_id
            AND mv.published = true
            AND mv.visibility = 'public'
+           AND mv.enabled IS TRUE
            AND mv.deleted_at IS NULL
          ORDER BY mv.published_at DESC NULLS LAST, mv.created_at DESC
          LIMIT m.wanted

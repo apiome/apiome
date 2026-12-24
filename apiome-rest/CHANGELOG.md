@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.984.3] - 2026-12-24
+
+### Security
+- **Dependencies upgraded past their advisories; the image installs `uv.lock` (REL-3, #8083).** OpenAPI 1.796.3.
+  - FastAPI 0.136.3 with Starlette 1.11.2 (0.137+ nests included routers in `app.routes`; kept below it), PyJWT 2.15.1, python-dotenv 1.2.4, python-multipart 0.0.37,
+    cryptography 51.0.1, anyio, certifi, dnspython, graphql-core, pyasn1, urllib3 and pydantic-settings; the
+    `pyproject.toml` floors rose to match.
+  - The Dockerfile installs with `uv sync --locked --no-dev` into `/app/.venv`; `requirements.txt` is gone.
+  - Pillow 13.0.0 (moderate, no fix released) is recorded in `docs/security/DEPENDENCY_ADVISORIES.md`.
+
+## [1.984.2] - 2026-12-24
+
+### Fixed
+- **A worker scores an import for the quality history (QOT-1.1, #7923).** OpenAPI 1.796.2.
+  - `POST /v1/tenants/{tenant}/projects/{project}/versions/{version}/quality/snapshots` ran the whole-document
+    lint and the external validator in the request. It now submits a `lint.capture` job and answers `201` with
+    the snapshot, or `202` with `job_id` and `status_path` when the scoring outlasts the wait
+    (`Prefer: wait=N`). `tests/test_job_request_boundary.py` passes again.
+
+## [1.984.1] - 2026-12-24
+
+### Fixed
+- **The end-to-end runs pass again and run every night (REL-13, #8103).** OpenAPI 1.796.1.
+  - The golden path sends the seeded MCP API key (new dev seed `011_mcp_api_key.sql`, same secret as the
+    REST key) and checks that MCP refuses a call without one; it stopped at MCP since 2026-07-31.
+  - It also checks that a Viewer is refused a write (403) and that Browse shows published versions and
+    hides a private draft. `tests/test_golden_path_auth.py` pins the session token it signs to REST.
+  - The golden path and the OLO journey run nightly on `main`; a failed night opens or updates one issue.
+  - The Catalog Journey's two jobs pick every host port free, MinIO's included, and use the visible
+    export acknowledgement.
+
+## [1.984.0] - 2026-12-24
+
+### Added
+- Quality snapshots at every scoring, with history APIs (#7923).
+
 ## [1.983.5] - 2026-12-24
 
 ### Fixed

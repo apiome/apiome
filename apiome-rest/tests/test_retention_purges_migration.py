@@ -18,14 +18,18 @@ from app import scheduled_jobs
 from app.database import Database
 from app.scheduled_jobs import RETENTION_LANE, SCHEDULED_JOBS
 
-_MIGRATION = Path(__file__).resolve().parents[2] / "apiome-db/scripts/V502__retention_purges_7787.sql"
+_SCRIPTS = Path(__file__).resolve().parents[2] / "apiome-db/scripts"
+_MIGRATION = _SCRIPTS / "V502__retention_purges_7787.sql"
+#: Later scripts that add a scheduled purge in the V502 shape (V506: quality history, #7923).
+_LATER_PURGES = (_SCRIPTS / "V506__quality_snapshots_7923.sql",)
 
 _RUN = "11111111-1111-4111-8111-111111111111"
 
 
 def _code() -> str:
-    """The migration without ``--`` comments, whitespace collapsed, lower-cased."""
-    lines = [line.split("--")[0] for line in _MIGRATION.read_text(encoding="utf-8").splitlines()]
+    """V502 and the later purge scripts without ``--`` comments, whitespace collapsed, lower-cased."""
+    text = "\n".join(path.read_text(encoding="utf-8") for path in (_MIGRATION, *_LATER_PURGES))
+    lines = [line.split("--")[0] for line in text.splitlines()]
     return re.sub(r"\s+", " ", "\n".join(lines)).lower()
 
 
@@ -63,7 +67,7 @@ def _purge_calls() -> Dict[str, Tuple[str, Any]]:
 def test_every_purge_the_worker_calls_is_a_batched_v500_function():
     code = _code()
     calls = _purge_calls()
-    assert len(calls) == 17
+    assert len(calls) == 17 + 1  # V502's seventeen and V506's purge_quality_snapshots (#7923)
     for name, (query, params) in calls.items():
         match = re.fullmatch(r"SELECT apiome\.([a-z_]+)\((%s(?:, %s)*)\) AS purged", query)
         assert match, f"{name}: {query}"
@@ -105,6 +109,7 @@ def test_a_negative_retention_never_reaches_the_database_and_the_function_clamps
             "portal_magic_link_retention_days",
             "portal_reader_session_retention_days",
             "email_verification_token_retention_days",
+            "quality_snapshot_retention_days",
         ):
             monkeypatch.setattr(scheduled_jobs.settings, setting, days)
         db = _RecordingDb()
