@@ -4,11 +4,14 @@ Three kinds of delivery share this worker:
 
 * **Subscription deliveries** (#2588) are signed with the subscription's secret.
 * **Direct-URL deliveries** (CDG-2.3, #5962) carry a ``target_url`` instead of a subscription — a
-  team's chat channel. They are sent unsigned (a chat incoming-webhook has no shared secret) through
-  :func:`app.ssrf_guard.build_guarded_client`, because the URL is user-supplied.
+  team's chat channel. They are sent unsigned (a chat incoming-webhook has no shared secret).
 * **Contract-webhook firings** (PFX-1.9, #6922) name a ``pact_webhook_id``. They are handed to
   :func:`app.pact_webhook_delivery.deliver_pact_webhook_event`, which sends the webhook's own
   templated request and records the attempt here, so retries and dead-lettering are shared.
+
+**Every destination is SSRF-guarded** (#7530): subscription and direct-URL deliveries both go through
+:func:`app.ssrf_guard.build_guarded_client`, redirects not followed, because both URLs are
+user-supplied and the answer is kept as the attempt's preview.
 
 **Rate limits are honoured** (CDG-2.3): a ``429`` or ``503`` carrying ``Retry-After`` (seconds or an
 HTTP date) schedules the next attempt no sooner than the receiver asked, capped at
@@ -98,17 +101,18 @@ def _deliver_one_http(
     event_type: str,
     body: bytes,
     signature: Optional[str],
-    *,
-    guarded: bool = False,
 ) -> tuple[Optional[int], Optional[str], Optional[str], int, Optional[int]]:
-    """POST one delivery.
+    """POST one delivery through the SSRF-guarded client, redirects not followed.
+
+    Every destination here is user-supplied — a subscription's URL as much as a direct-URL row's — and
+    the answer is kept as the attempt's preview, so an internal host must never be reached (#7530). A
+    refused destination becomes a failed attempt whose error names the refusal, with no preview.
 
     Args:
         url: The destination.
         event_type: Sent as ``X-Apiome-Event``.
         body: The JSON body.
         signature: ``X-Apiome-Signature``, or ``None`` for an unsigned direct-URL delivery.
-        guarded: Send through the SSRF-guarded client (direct, user-supplied URLs).
 
     Returns:
         ``(status, response preview, error, latency ms, retry-after seconds)``; the last is set only
@@ -123,8 +127,7 @@ def _deliver_one_http(
         headers["X-Apiome-Signature"] = signature
     try:
         timeout = delivery_timeout()
-        client_cm = build_guarded_client(timeout=timeout) if guarded else httpx.Client(timeout=timeout)
-        with client_cm as client:
+        with build_guarded_client(timeout=timeout, follow_redirects=False) as client:
             # Streamed, at most 16 KiB kept, under one total deadline (#7544).
             r = send_bounded(client, "POST", url, content=body, headers=headers)
             preview = _truncate(r.text, _RESPONSE_PREVIEW_LEN)
@@ -227,9 +230,7 @@ def deliver_one_due_event(database: Database, row: Dict[str, Any]) -> None:
 
     body = _stable_body(payload)
     signature = _sign_payload(secret, body) if secret else None
-    http_status, preview, err, latency_ms, retry_after = _deliver_one_http(
-        url, event_type, body, signature, guarded=direct
-    )
+    http_status, preview, err, latency_ms, retry_after = _deliver_one_http(url, event_type, body, signature)
 
     if http_status is not None and 200 <= http_status < 300:
         database.finalize_push_webhook_delivery_attempt(

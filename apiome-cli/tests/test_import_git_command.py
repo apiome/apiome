@@ -77,12 +77,15 @@ _GIT_SOURCE = {
 
 
 def _packed_selection() -> bytes:
+    # A fixed member timestamp: with the clock's, two calls a 2-second DOS-time tick
+    # apart pack different bytes, and the forwarded-verbatim assertion flakes.
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("common/types.proto", 'syntax = "proto3";\n')
-        archive.writestr(
-            "user/user_service.proto", 'syntax = "proto3";\nservice Users {}\n'
-        )
+        for name, text in (
+            ("common/types.proto", 'syntax = "proto3";\n'),
+            ("user/user_service.proto", 'syntax = "proto3";\nservice Users {}\n'),
+        ):
+            archive.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), text)
     return buffer.getvalue()
 
 

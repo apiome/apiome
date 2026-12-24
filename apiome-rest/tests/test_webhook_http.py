@@ -213,7 +213,7 @@ def _settings(monkeypatch: pytest.MonkeyPatch, **values: Any) -> None:
 def test_the_push_sender_returns_from_a_dripping_receiver(drip: _DripServer, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.push_webhook_delivery import deliver_one_due_event
 
-    _settings(monkeypatch, webhook_delivery_timeout_seconds=1)
+    _settings(monkeypatch, webhook_delivery_timeout_seconds=1, ssrf_allow_private=True)  # a local receiver (#7530)
     database = MagicMock()
     row = {
         "event_id": "11111111-1111-1111-1111-111111111111",
@@ -239,7 +239,7 @@ def test_the_push_sender_records_a_silent_200_as_delivered(
 ) -> None:
     from app.push_webhook_delivery import deliver_one_due_event
 
-    _settings(monkeypatch, webhook_delivery_timeout_seconds=1)
+    _settings(monkeypatch, webhook_delivery_timeout_seconds=1, ssrf_allow_private=True)  # a local receiver (#7530)
     database = MagicMock()
     row = {
         "event_id": "11111111-1111-1111-1111-111111111111",

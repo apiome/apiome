@@ -9,11 +9,12 @@
    same fields as the server's ``app.inferred_spec.HttpObservation`` (the MFI-32.1 engine) plus
    what a usage event needs from a HAR: when it started, how long it took and the body sizes.
 3. :func:`event_from_observation` builds the event: method, path (query **values** dropped here,
-   names kept), status, latency, sizes, scheme and host, ``auth_present`` (whether a credential
+   names of ``name=value`` pairs kept, a piece with no ``=`` dropped), status, latency, sizes, scheme and host, ``auth_present`` (whether a credential
    header was present — never its value), the raw user agent (the server scrubs and truncates it)
    and ``fields`` — the JSON Pointers present in the request and response bodies. The bodies are
    then discarded; only an explicit ``--sample-bodies`` against a source whose body window is open
-   adds a ``sample`` (the server reduces and re-scans it, and refuses it otherwise).
+   adds a ``sample``: its credential header values are masked here (:mod:`apiome_cli.credential_mask`),
+   and the server reduces and re-scans it, and refuses it otherwise.
 4. :func:`batches` groups events into ingest batches of at most 5,000 events and 2 MiB — the
    RDG-1.2 door's limits — so an upload is ledgered as one ``usage_ingest_batch`` per 5,000 entries.
 
@@ -34,6 +35,8 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from apiome_cli.credential_mask import mask_header_pairs
+
 __all__ = [
     "CREDENTIAL_HEADERS",
     "MAX_BATCH_BYTES",
@@ -49,6 +52,7 @@ __all__ = [
     "field_pointers",
     "iter_har_entries",
     "observation_from_entry",
+    "query_names",
     "read_har",
 ]
 
@@ -481,6 +485,24 @@ def field_pointers(body: str | None) -> list[str]:
     return sorted(found)[:MAX_FIELD_POINTERS]
 
 
+def query_names(query: str) -> list[str]:
+    """The parameter names of a query string, for the event's path; values never leave the machine.
+
+    Only ``name=value`` pairs count. A piece with no ``=`` (``/reset?<token>``) is dropped: it is
+    as likely a bare value, such as a token, as a name.
+
+    Args:
+        query: The raw query string, without ``?``.
+
+    Returns:
+        The distinct names, in first-seen order.
+    """
+    pairs = "&".join(piece for piece in query.split("&") if "=" in piece)
+    return list(
+        dict.fromkeys(name for name, _ in parse_qsl(pairs, keep_blank_values=True))
+    )
+
+
 def _header(headers: Iterable[tuple[str, str]], name: str) -> str | None:
     """The first value of header ``name`` (case-insensitive)."""
     for key, value in headers:
@@ -500,15 +522,26 @@ def _parsed_body(text: str | None) -> Any:
 
 
 def _sample(observation: HarObservation) -> dict[str, Any] | None:
-    """The opt-in exchange for ``--sample-bodies``, or ``None`` when it exceeds 16 KiB."""
+    """The opt-in exchange for ``--sample-bodies``, or ``None`` when it exceeds 16 KiB.
+
+    Credential header values (``Authorization``, ``Cookie``, ``Set-Cookie``, ``X-API-Key`` and the
+    rest of :data:`apiome_cli.credential_mask.CREDENTIAL_HEADERS`) are masked here, before the
+    sample leaves the machine; the server's reduction and re-scan come on top of that.
+
+    Args:
+        observation: The entry.
+
+    Returns:
+        ``{"request": …, "response": …}`` with headers, parsed bodies and media types, or ``None``.
+    """
     sample = {
         "request": {
-            "headers": dict(observation.headers),
+            "headers": dict(mask_header_pairs(observation.headers)),
             "body": _parsed_body(observation.request_body),
             "mediaType": observation.request_media_type,
         },
         "response": {
-            "headers": dict(observation.response_headers),
+            "headers": dict(mask_header_pairs(observation.response_headers)),
             "body": _parsed_body(observation.response_body),
             "mediaType": observation.response_media_type,
         },
@@ -555,12 +588,7 @@ def event_from_observation(
         or any(ch.isspace() for ch in path)
     ):
         return None, "unsupported-url"
-    # Query values never leave the machine: only the names are sent.
-    names = list(
-        dict.fromkeys(
-            name for name, _ in parse_qsl(parts.query, keep_blank_values=True)
-        )
-    )
+    names = query_names(parts.query)
     if names:
         path = f"{path}?{urlencode([(name, '') for name in names])}"
     if len(path) > _MAX_PATH_LENGTH:

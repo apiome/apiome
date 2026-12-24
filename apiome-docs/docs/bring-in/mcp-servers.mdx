@@ -458,6 +458,12 @@ there is nothing extra to turn on. Add a subscription with `POST /v1/push-webhoo
 giving the receiver's `url` and a `signingSecret` you keep (see the
 [Webhooks reference](../reference/rest/webhooks.md)). Apiome never returns the secret again.
 
+The `url` must be `https` and its host must resolve only to public addresses. A host on a private
+network, `localhost` or the cloud metadata address is refused with `400`, when the subscription is
+created and when its `url` is changed. Each delivery is checked the same way before it is sent, and
+redirects are not followed. On a deployment you run yourself, `APIOME_SSRF_ALLOW_PRIVATE=true` lets a
+receiver on your own network through; use it only for local development.
+
 Each delivery is a `POST` to the subscription's URL:
 
 | Part | Holds |

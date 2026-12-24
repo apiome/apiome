@@ -247,7 +247,8 @@ def _send(row, status_code):
     database = MagicMock()
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="whsec"),
-        patch("app.push_webhook_delivery.httpx.Client") as client,
+        # Every delivery goes through the SSRF-guarded client (#7530).
+        patch("app.push_webhook_delivery.build_guarded_client") as client,
     ):
         # The sender streams the answer (#7544): ``client.stream(...)`` is a context manager.
         stream = client.return_value.__enter__.return_value.stream

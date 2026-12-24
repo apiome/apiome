@@ -1,0 +1,34 @@
+---
+slug: public-proxy-rules
+title: "The public proxy hides internal paths and limits requests"
+description: "Internal paths answer 404 from outside, large and slow requests stop at the proxy, and HSTS on a custom domain covers that hostname only."
+authors: [apiome]
+---
+
+The production proxy forwarded every path, set no limits, and told browsers to use HTTPS on every
+subdomain of a customer's own domain. All three are fixed. (#8100)
+
+{/* truncate */}
+
+## Before you upgrade
+
+If apiome-ui is hosted apart from the API, set its `REST_API_BASE_URL` to a private address of the
+REST API. Through the public hostname, the internal calls it makes at sign-in now answer `404`.
+
+## Fixed
+
+- **Internal paths are hidden.** `/v1/internal/*`, the single sign-on `provision` route, and
+  `/__sandbox__` and `/__preview__` on the mock answer `404` from outside, with or without a token.
+- **Large and slow requests stop at the proxy.** A body over the limit gets `413`; the largest
+  supported import still passes. Event streams and MCP sessions stay open.
+- **Custom domains.** `Strict-Transport-Security` is now one day, for the attached hostname only. It
+  named `includeSubDomains` and `preload` for a year, so browsers refused plain HTTP on the customer's
+  other subdomains too. A browser replaces the old rule the next time it visits the custom domain.
+- **Self-hosted Pact Broker.** Its proxy hides the same paths and has the same limits.
+
+## New
+
+- **nginx.** `deploy/nginx/` has the same rules for a host that runs nginx, for the UI and Browse too.
+- apiome-rest 1.984.4 (OpenAPI 1.796.4), apiome-docs 0.740.11.
+
+See [What the public proxy blocks](/admin/operating-apiome#what-the-public-proxy-blocks).

@@ -90,8 +90,10 @@ RENEWAL_WINDOW_DAYS = 30
 #: Minimum TLS version the edge negotiates (``deploy/Caddyfile``). Reported, not enforced here.
 TLS_MIN_VERSION = "TLS 1.3"
 
-#: ``Strict-Transport-Security`` max-age the edge sends, in seconds (one year, preload-eligible).
-HSTS_MAX_AGE_SECONDS = 31_536_000
+#: ``Strict-Transport-Security`` max-age the edge sends for a custom domain, in seconds (one day).
+#: Without ``includeSubDomains`` or ``preload``, so it binds that hostname only (#8100). Equal to the
+#: custom-domain site in ``deploy/Caddyfile``; ``deploy/tests/test_caddy_rules.py`` holds the two together.
+HSTS_MAX_AGE_SECONDS = 86_400
 
 #: Record types a provider may offer for pointing a zone apex, in the order worth trying.
 APEX_ALIAS_RECORD_TYPES = ("ALIAS", "ANAME", "A")

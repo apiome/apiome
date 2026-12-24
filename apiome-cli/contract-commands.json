@@ -23,6 +23,7 @@
         "--ignore",
         "--base-path",
         "--har-filter",
+        "--keep-credentials",
         "--format",
         "--out",
         "--json",

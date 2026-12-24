@@ -26,6 +26,8 @@ Check recorded exchanges against a version (POST /v1/tenants/{tenant}/contracts/
 
 Reads each file — exchange JSON, a HAR capture, raw HTTP messages or a curl command — sends them as one batch, and prints one block per exchange with its findings. Nothing is stored.
 
+What is uploaded: every exchange kept — its method, URL (query values included), headers and bodies. Credential header values are masked on this machine unless --keep-credentials is given; bodies and URLs are sent as recorded. A whole-browser HAR holds every site's traffic: keep only yours with --har-filter url=PATTERN.
+
 A payload on its own, with no request or response around it, is checked against a schema: apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict
 
 Exit codes: 0 passed, 9 an exchange failed its contract, 8 an exchange was unchecked (with --fail-on-unchecked), 1 the check could not run, 2 usage, input or credential problems.
@@ -58,6 +60,7 @@ apiome contract check [OPTIONS] [FILE]...
 | `--ignore` | text (repeatable) |  |  | Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable. |
 | `--base-path` | text |  |  | Remove this base path from every request path instead of the spec's servers (/api). |
 | `--har-filter` | text (repeatable) |  |  | Keep only matching HAR entries: url=PATTERN, method=GET or status=2xx. Repeatable. |
+| `--keep-credentials` | flag |  |  | Send credential header values (Authorization, Cookie, Set-Cookie, X-API-Key, ...) as recorded. By default they are masked on this machine (the Authorization scheme word and cookie names are kept). |
 | `--format` | text |  |  | Also render the report as junit, md or sarif (to --out, or stdout instead of the table). |
 | `--out` | path |  |  | Write the --format rendering to this file. |
 | `--json` | flag |  |  | Print the report as JSON (same as the global --json). |
