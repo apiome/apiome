@@ -1214,9 +1214,9 @@ running worker, every submit waits the full time and then answers `202`.
 
 #### Retention jobs
 
-Eighteen of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
+Nineteen of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
 `apiome.job` into `apiome.job_history` and prunes old history, with `APIOME_JOB_RETENTION_HOURS`
-(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other seventeen,
+(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other eighteen,
 `retention_<name>`, each call one of the database's purge functions once a day, in batches.
 [Data retention](./data-retention.mdx#what-is-kept-for-how-long) lists every one of them: the rows
 it deletes, how long they are kept and the setting.
@@ -1226,7 +1226,7 @@ A day after the scheduler first starts on this release, each purge starts deleti
 than its retention — everything those tables have kept since they were created. To keep more, raise
 the setting **before** you upgrade. To hold a purge back, turn its schedule off
 (`UPDATE apiome.job_schedule SET enabled = false WHERE name = 'retention_verification_evidence'`),
-or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all seventeen
+or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all eighteen
 turned off.
 :::
 
@@ -1381,9 +1381,16 @@ an organization's project list and the scope of a search read this table. Before
 passed over every published public version.
 
 The database keeps the table current in the same transaction as the write: when a version is
-published, unpublished, made public or private, deleted or restored, when its content or grade
-changes, and when its project or organization is deleted or restored. Nothing needs to be
-scheduled. If rows were ever written with triggers off (a restore with
+published, unpublished, made public or private, deleted, restored, disabled or enabled, when its
+content or grade changes, and when its project or organization is deleted, restored, disabled or
+enabled. Nothing needs to be scheduled.
+
+**What counts as public.** One database function decides it for Browse, the MCP API Library and
+the mock server: `apiome.is_publicly_listed(v, p, t)` (migration `V507`). A version is public when
+it is published, `visibility = 'public'`, enabled and not deleted, and its project and organization
+are both enabled and not deleted. A disabled version, project or organization is hidden, the same as
+a deleted one. `apiome.is_listed(v, p, t)` is the same test without the visibility: it is what an
+MCP API key may list from its own workspace. If rows were ever written with triggers off (a restore with
 `session_replication_role = replica`), rebuild the table with this statement, which is always safe
 to run:
 

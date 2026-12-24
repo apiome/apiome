@@ -153,6 +153,12 @@ describeDb('staged imports against PostgreSQL (DBP-1.9)', () => {
       `staging-${RUN}`,
     ]);
     await pool.query(`INSERT INTO apiome.tenant_users (tenant_id, user_id) VALUES ($1, $2)`, [TENANT, USER]);
+    // The suite imports several projects; a user without a row is on the Free plan (#7809).
+    await pool.query(
+      `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions)
+       VALUES ($1, 'staging-test', -1, -1, -1)`,
+      [USER],
+    );
   });
 
   afterAll(async () => {

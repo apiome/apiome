@@ -3,18 +3,34 @@ name: Golden Path
 # End-to-end spine smoke test (RC1-0.1, #3608). Brings up the full spine via the root
 # docker-compose (postgres -> migrate -> seed -> rest -> mcp) and runs the golden path:
 #   import OpenAPI -> edit a class & a path -> lint -> cut a version -> publish
-#                 -> enable mock -> GET /pets via mock -> view in browse -> export via CLI -> query via MCP
-# Run **on demand only** — start it from the Actions tab (or `gh workflow run golden-path.yml`).
-# It brings up the whole spine on a self-hosted runner, so it is deliberately not wired to
-# push/pull_request. Because it no longer runs automatically it cannot serve as a required
-# status check; run it before a release, or after a change to the spine, docker-compose, or
-# scripts/golden_path/.
+#                 -> enable mock -> GET /pets via mock -> view in browse -> export via CLI
+#                 -> MCP refuses a call without a key -> query via MCP with the seeded MCP key
+#                 -> a read-only member is refused a write -> Browse hides a private version
+#
+# When it runs (REL-13, #8103):
+# - every night on main. A failed night opens one issue, or comments on the one already open
+#   (report-nightly-failure.yml), so a failure is seen without anyone opening the Actions page;
+# - by hand on any branch or tag, a release candidate included: the Actions tab, or
+#   `gh workflow run golden-path.yml --ref <tag>`. Run it after a change to the spine,
+#   docker-compose, or scripts/golden_path/.
+# It brings up the whole spine on a self-hosted runner, so it is not wired to push/pull_request
+# and is not a required status check. The release gate (#8039) points at its nightly runs.
+#
+# The stack publishes the compose default ports, as the weekly docs-screenshot run
+# (apiome-docs-screenshots.yml) does too, so both share one concurrency group and never overlap.
+# Contributor documentation: apiome-docs/docs/admin/end-to-end-tests.mdx
 
 on:
+  schedule:
+    - cron: '30 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: golden-path-stack
+  cancel-in-progress: false
 
 jobs:
   golden-path:
@@ -75,3 +91,15 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [golden-path]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Nightly golden path failed
+      workflow: golden-path.yml

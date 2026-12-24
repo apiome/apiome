@@ -36,6 +36,7 @@ from .models import (
 )
 from .schema_lint import merge_compatibility_findings
 from .style_guide_engine import guided_lint_openapi_spec
+from .quality_snapshots import SOURCE_EDIT
 from .style_guide_revisions import pin_guide_revision_id
 from .version_quality_capture import (
     SOURCE_FINGERPRINT_KEY,
@@ -219,6 +220,7 @@ def _persist_canonical_report(
                 str(report.get("grade") or "F"),
                 str(report.get("report_fingerprint") or "") or None,
                 quality_report=report,
+                source=SOURCE_EDIT,
             )
         )
     except Exception:  # noqa: BLE001 - persistence is best-effort

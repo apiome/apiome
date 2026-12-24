@@ -75,6 +75,91 @@ describe('the OLO sign-in journey (e2e-journey.yml)', () => {
   });
 });
 
+/** A whole workflow, as far as the end-to-end checks below read it. */
+interface Workflow {
+  on: Record<string, unknown>;
+  concurrency?: { group: string };
+  jobs: Record<
+    string,
+    { if?: string; needs?: string[]; uses?: string; with?: Record<string, string>; env?: Record<string, string>; steps?: Step[] }
+  >;
+}
+
+/**
+ * Parse a whole workflow file.
+ *
+ * @param file The workflow file under `.github/workflows/`.
+ * @returns The parsed workflow.
+ */
+function parsedWorkflow(file: string): Workflow {
+  return parseYaml(readFileSync(join(WORKFLOWS, file), 'utf8')) as Workflow;
+}
+
+/** Every host port `docker compose up rest` publishes: postgres, REST and MinIO's two. */
+const STACK_PORTS = [
+  'POSTGRES_PUBLISH_PORT',
+  'APIOME_REST_HTTP_PORT',
+  'MINIO_API_PUBLISH_PORT',
+  'MINIO_CONSOLE_PUBLISH_PORT',
+];
+
+// The end-to-end runs (REL-13, #8103): the golden path and the OLO journey run every night on main
+// and by hand, and a failed night opens or updates one issue; a stack on the shared runner
+// publishes only ports it picked free.
+describe.each([
+  ['golden-path.yml', 'golden-path'],
+  ['e2e-journey.yml', 'journey'],
+])('the nightly end-to-end run %s', (file, job) => {
+  const parsed = parsedWorkflow(file);
+
+  test('runs every night and by hand', () => {
+    expect(parsed.on).toHaveProperty('schedule');
+    expect(parsed.on).toHaveProperty('workflow_dispatch');
+  });
+
+  test('reports a failed night as an issue', () => {
+    const report = parsed.jobs['report-nightly-failure'];
+    expect(report).toBeDefined();
+    expect(report.uses).toBe('./.github/workflows/report-nightly-failure.yml');
+    expect(report.needs).toEqual([job]);
+    expect(report.if).toBe("failure() && github.event_name == 'schedule'");
+    expect(report.with?.workflow).toBe(file);
+    expect(report.with?.title).toMatch(/^Nightly .+ failed$/);
+  });
+});
+
+describe('the OLO journey stack (e2e-journey.yml)', () => {
+  const { steps } = workflow('e2e-journey.yml', 'journey');
+
+  test('picks every published port free, MinIO included, and names its compose project per run', () => {
+    const pick = stepRunning(steps, 'scripts/pick_free_ports.py');
+    for (const port of STACK_PORTS) expect(pick?.run).toContain(port);
+    expect(parsedWorkflow('e2e-journey.yml').jobs.journey.env?.COMPOSE_PROJECT_NAME).toContain('github.run_id');
+  });
+});
+
+describe('the golden path (golden-path.yml)', () => {
+  test('shares one concurrency group with the docs screenshots, which publish the same ports', () => {
+    const golden = parsedWorkflow('golden-path.yml').concurrency?.group;
+    expect(golden).toBeTruthy();
+    expect(parsedWorkflow('apiome-docs-screenshots.yml').concurrency?.group).toBe(golden);
+  });
+});
+
+describe('the Catalog Journey (e2e-catalog-journey.yml)', () => {
+  const parsed = parsedWorkflow('e2e-catalog-journey.yml');
+
+  test.each(['journey', 'exporter'])('job %s picks its own ports, so both can run on one machine', (job) => {
+    const pick = stepRunning(parsed.jobs[job].steps ?? [], 'scripts/pick_free_ports.py');
+    for (const port of [...STACK_PORTS, 'JOURNEY_UI_PORT', 'MOCK_OAUTH_PORT']) expect(pick?.run).toContain(port);
+    expect(parsed.jobs[job].env?.COMPOSE_PROJECT_NAME).toContain('github.run_id');
+  });
+
+  test('the two jobs name different compose projects', () => {
+    expect(parsed.jobs.journey.env?.COMPOSE_PROJECT_NAME).not.toBe(parsed.jobs.exporter.env?.COMPOSE_PROJECT_NAME);
+  });
+});
+
 describe('the Jest workflow (apiome-ui.yml)', () => {
   const { steps } = workflow('apiome-ui.yml', 'test');
   const index = (command: string) => steps.findIndex((step) => step.run?.includes(command));

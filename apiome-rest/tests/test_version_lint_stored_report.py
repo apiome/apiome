@@ -656,7 +656,8 @@ def test_publish_precheck_persists_the_report_it_computes():
             request=VersionPublishRequest(),
         )
     assert outcome.lint_error_count == 0
-    m_persist.assert_called_once_with(VID, "t1", result, HEAD_SPEC, guide=guide)
+    # QOT-1.1 (#7923): the publish pre-check's snapshot is a publish.
+    m_persist.assert_called_once_with(VID, "t1", result, HEAD_SPEC, guide=guide, source="publish")
 
 
 def test_capture_helper_persists_fingerprinted_report():

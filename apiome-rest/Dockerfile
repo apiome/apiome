@@ -427,6 +427,20 @@ RUN curl -fsSL "https://github.com/google/flatbuffers/archive/refs/tags/v${FLATC
     && ${TOOLS_PREFIX}/bin/flatc --binary --schema -o /tmp /tmp/smoke.fbs \
     && rm -f /tmp/smoke.fbs /tmp/smoke.bfbs
 
+# ── Stage 1c: Python dependencies, at the versions uv.lock names (REL-3, #8083) ──────────
+# The image installs exactly what the tests ran against: `uv sync --locked` installs uv.lock and fails
+# when uv.lock is out of date with pyproject.toml, and there is no second list of versions (requirements.txt is gone).
+# The project itself is not installed (`--no-install-project`): the runtime runs it from /app/src.
+# The virtualenv is built at the path it has in the runtime stage (/app/.venv), on the same Python
+# and Debian as that stage, so the interpreter link and any compiled module stay valid.
+FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS pydeps
+WORKDIR /build
+COPY apiome-rest/pyproject.toml apiome-rest/uv.lock ./
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_PYTHON_DOWNLOADS=never
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project --compile-bytecode
+
 # ── Stage 2: runtime — Python REST API + a Node runtime to execute the TS import worker ──
 FROM python:3.12-slim
 
@@ -461,11 +475,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=uideps /usr/local/bin/node /usr/local/bin/node
 RUN node --version
 
-# Python dependencies (requirements.txt + extras from pyproject.toml)
-COPY apiome-rest/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    bcrypt==4.2.0 \
-    email-validator==2.2.0
+# Python dependencies: the virtualenv built from uv.lock in the pydeps stage (on PATH below).
+COPY --from=pydeps /app/.venv /app/.venv
 
 # Lay the apiome-ui workspace out at "/" so it matches what spec_import_engine resolves:
 # _REPO_ROOT = parents[3] of /app/src/app/spec_import_engine.py == "/", so ui_root == /apiome-ui.
@@ -494,7 +505,9 @@ ENV PYTHONPATH=/app/src \
     # spectral/vacuum/redocly/kubeconform by bare name. A deployment can still point any
     # APIOME_<TOOL>_BIN at a custom binary; an absent tool degrades that format to
     # "unavailable" (surfaced by GET /v1/ops/toolchain) rather than failing the service.
-    PATH=/opt/apiome-tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    # The locked virtualenv (/app/.venv/bin: python, uvicorn) comes before the system Python.
+    VIRTUAL_ENV=/app/.venv \
+    PATH=/app/.venv/bin:/opt/apiome-tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     # The worker runs with cwd "/", so tsx can't auto-discover apiome-ui/tsconfig.json;
     # point it there explicitly so the workspace path aliases (@/* -> ./src/*, @lib/* -> ./lib/*)
     # used by the import lib chain resolve.

@@ -12,9 +12,10 @@ import {
   XCircle,
   Palette,
   FileText,
-  Download,
   Plus,
-  Clock,
+  ListChecks,
+  FolderOpen,
+  Download,
   ShieldCheck,
   ShieldX,
   Undo2
@@ -114,8 +115,15 @@ interface ImportSummary {
 }
 
 
-/** The reason on the placeholder actions the panel marks as coming soon (DESIGN.md §10, #6263). */
-const NOT_AVAILABLE_YET = 'Not available yet';
+/** The project's lint findings, worst first: the lint workspace filtered to the project, sorted by severity. */
+export function buildImportFindingsHref(projectId: string): string {
+  return `/ade/dashboard/lint-workspace?projectId=${encodeURIComponent(projectId)}&sort=severity`;
+}
+
+/** The project's versions page. */
+export function buildImportProjectHref(projectId: string): string {
+  return `/ade/dashboard/versions?projectId=${encodeURIComponent(projectId)}`;
+}
 
 export default function ImportCompletePanel({ jobId, sourceFormat = null }: ImportCompletePanelProps) {
   const router = useRouter();
@@ -209,13 +217,20 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
     };
   }, [jobId, statusAttempt]);
 
-  const handleViewInCanvas = () => {
-    if (summary?.projectId && summary?.versionId) {
-      const href = buildDesignerEditorHref(summary.projectId, summary.versionId);
-      if (href) {
-        router.push(href);
-      }
-    }
+  /** Where the new project's lint findings are, errors before warnings. */
+  const handleSeeWhatToFix = () => {
+    if (!summary?.projectId) return;
+    router.push(buildImportFindingsHref(summary.projectId));
+  };
+
+  /** Where the new project's versions are. */
+  const handleOpenProject = () => {
+    if (!summary?.projectId) return;
+    router.push(buildImportProjectHref(summary.projectId));
+  };
+
+  const handleViewInDesigner = () => {
+    if (designerHref) router.push(designerHref);
   };
 
   const handleRollbackCompleted = async () => {
@@ -291,6 +306,20 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
     projectName: summary?.projectName,
     versionLabel: summary?.versionLabel,
   });
+  const canOpenProject =
+    isSuccess && !isDryRun && Boolean(summary?.projectId) && !isRolledBack;
+  // The Designer button shows only when a Designer is configured (the link is null otherwise).
+  const designerHref =
+    canOpenProject && summary?.projectId && summary?.versionId
+      ? buildDesignerEditorHref(summary.projectId, summary.versionId)
+      : null;
+  // Nothing to report: no error report button.
+  const hasFindingsToReport =
+    (summary?.warnings ?? 0) > 0 ||
+    (summary?.failed ?? 0) > 0 ||
+    (report?.errorsAndWarnings.length ?? 0) > 0 ||
+    (report?.failedClasses.length ?? 0) > 0 ||
+    (report?.verificationMismatches.length ?? 0) > 0;
   const canUndo =
     isSuccess && !isDryRun && Boolean(summary?.projectId) && !summary?.skippedDuplicateVersion && !isRolledBack;
 
@@ -635,29 +664,39 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
         <div className="text-center py-8 text-fg-muted">
           {isDryRun && (
             <p className="text-sm text-accent mb-4">
-              This was a preview only. No project was created — View on Canvas and Undo are not available.
+              This was a preview only. No project was created, so there is nothing to open and Undo is not available.
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-4 mb-4">
-            {isSuccess && !isDryRun && summary?.projectId && summary?.versionId && !isRolledBack ? (
-              <Button
-                variant="outline"
-                className="flex items-center gap-2"
-                onClick={handleViewInCanvas}
-              >
-                <Palette className="h-4 w-4" />
-                View on Canvas
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                disabled
-                title={isDryRun ? 'A preview creates no project to open' : 'No project was created to open'}
-                className="flex items-center gap-2"
-              >
-                <Palette className="h-4 w-4" />
-                View on Canvas
-              </Button>
+            {canOpenProject && (
+              <>
+                <Button
+                  variant="primary"
+                  className="flex items-center gap-2"
+                  onClick={handleSeeWhatToFix}
+                >
+                  <ListChecks className="h-4 w-4" />
+                  See what to fix
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex items-center gap-2"
+                  onClick={handleOpenProject}
+                >
+                  <FolderOpen className="h-4 w-4" />
+                  Open project
+                </Button>
+                {designerHref && (
+                  <Button
+                    variant="outline"
+                    className="flex items-center gap-2"
+                    onClick={handleViewInDesigner}
+                  >
+                    <Palette className="h-4 w-4" />
+                    View in Designer
+                  </Button>
+                )}
+              </>
             )}
             {canUndo && (
               <Button
@@ -674,30 +713,17 @@ export default function ImportCompletePanel({ jobId, sourceFormat = null }: Impo
                 {isRollingBack ? 'Rolling back...' : undoCopy.buttonLabel}
               </Button>
             )}
-            <Button variant="outline" disabled title={NOT_AVAILABLE_YET} className="flex items-center gap-2 opacity-50">
-              <FileText className="h-4 w-4" />
-              Generate Docs
-            </Button>
-            <Button
-              variant="outline"
-              className="flex items-center gap-2"
-              onClick={handleDownloadErrorReport}
-            >
-              <Download className="h-4 w-4" />
-              Download error report
-            </Button>
+            {hasFindingsToReport && (
+              <Button
+                variant="outline"
+                className="flex items-center gap-2"
+                onClick={handleDownloadErrorReport}
+              >
+                <Download className="h-4 w-4" />
+                Download error report
+              </Button>
+            )}
           </div>
-          <div className="flex flex-wrap justify-center gap-4 opacity-50">
-            <Button variant="outline" disabled title={NOT_AVAILABLE_YET} className="flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Import Another
-            </Button>
-            <Button variant="outline" disabled title={NOT_AVAILABLE_YET} className="flex items-center gap-2">
-              <Clock className="h-4 w-4" />
-              Schedule Re-import
-            </Button>
-          </div>
-          <p className="mt-6 text-sm italic">Coming soon</p>
         </div>
       </div>
 

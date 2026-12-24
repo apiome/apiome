@@ -53,7 +53,7 @@ import {
   type CatalogDetailItem,
   type CatalogSourceDescriptor,
 } from '@/app/components/ade/catalog/detail/catalogItemView';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 
 /** A live, scored, converted item — the state the mockup draws. */
 const ITEM: CatalogDetailItem = {

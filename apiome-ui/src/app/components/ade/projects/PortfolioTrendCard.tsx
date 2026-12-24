@@ -34,7 +34,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/app/components/ui/Card'
 import { EmptyState } from '@/app/components/ui/EmptyState';
 import { METRIC_TONE_MARK_CLASS, ringTier } from '@/app/components/ui/metrics';
 import { SVG_TEXT_SIZE } from '@/app/components/ui/svgTypography';
-import type { PortfolioQualityPoint } from '@/app/utils/project-quality-score-history';
+import type { PortfolioQualityPoint } from '@/app/utils/quality-history';
 import { cn } from '@lib/utils';
 
 /** The plotting box, in user units. */
@@ -129,7 +129,7 @@ export default function PortfolioTrendCard({ series, className }: PortfolioTrend
           <TrendingUp aria-hidden />
           Portfolio API quality trend
           <span className="prj-portfolio__note">
-            Average API quality across projects after each import (this browser)
+            Average API quality across projects each time one is scored
           </span>
         </CardTitle>
         {latest != null ? (
@@ -143,8 +143,8 @@ export default function PortfolioTrendCard({ series, className }: PortfolioTrend
             surface={false}
             tone="neutral"
             icon={<TrendingUp />}
-            title="No quality history in this browser yet"
-            description="Import a specification into a project and its score is recorded here."
+            title="No quality history yet"
+            description="Import or edit a specification to record its score here for the whole workspace."
           />
         ) : (
           <>

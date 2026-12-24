@@ -110,8 +110,9 @@ Returns the health status of the service and database connection.
 
 ### Option 2: Using pip
 
-1. **Install Python dependencies:**
+1. **Install Python dependencies** at the versions `uv.lock` names:
    ```bash
+   uv export --frozen --no-dev --no-emit-project -o requirements.txt
    pip install -r requirements.txt
    ```
 
@@ -158,7 +159,6 @@ apiome-rest/
 │   │   ├── models.py            # Pydantic models
 │   │   └── openapi_generator.py # OpenAPI spec generation logic
 │   └── run.py                   # Server entry point
-├── requirements.txt             # Python dependencies
 ├── .env.example                 # Environment variables template
 └── README.md                    # This file
 ```
