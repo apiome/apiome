@@ -98,6 +98,9 @@ export function getSharedCookieDomain(): string | undefined {
   return inferred;
 }
 
+/** Placeholder origin a relative callback is resolved against to prove it stays same-origin. */
+const RELATIVE_PATH_PROBE_ORIGIN = 'https://callback.invalid';
+
 /**
  * True when a callback value is a same-origin relative path that a browser
  * cannot reinterpret as an absolute URL.
@@ -108,11 +111,39 @@ export function getSharedCookieDomain(): string | undefined {
  * Backslashes are rejected anywhere in the value; no legitimate app path
  * contains one.
  *
+ * Also rejects any control character or space ({@link hasUnsafeUrlCharacter}):
+ * browsers strip tab, CR and LF while parsing, so `/\t/evil.com` lands on
+ * `//evil.com` (RCU-20, #7824). As a last guard the value is parsed against a
+ * placeholder origin and must stay on it.
+ *
  * @param url The raw callback value to test.
  * @returns Whether the value is safe to use as a same-origin redirect path.
  */
 export function isSafeRelativeCallbackPath(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//') && !url.includes('\\');
+  if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return false;
+  if (hasUnsafeUrlCharacter(url)) return false;
+  try {
+    return new URL(url, RELATIVE_PATH_PROBE_ORIGIN).origin === RELATIVE_PATH_PROBE_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a callback value holds a character a browser may drop or rewrite while parsing it.
+ *
+ * Every character at or below U+0020 (C0 controls and space) and U+007F (DEL) counts. A legitimate
+ * callback carries these percent-encoded, never raw.
+ *
+ * @param url The raw callback value to test.
+ * @returns `true` when the value contains such a character.
+ */
+export function hasUnsafeUrlCharacter(url: string): boolean {
+  for (let i = 0; i < url.length; i += 1) {
+    const code = url.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return true;
+  }
+  return false;
 }
 
 function hostnameMatchesCookieDomain(hostname: string, cookieDomain: string): boolean {
@@ -194,6 +225,7 @@ export function canonicalizeCrossAppCallback(url: string): string {
  */
 export function isAllowedCallbackUrl(url: string, baseUrl?: string): boolean {
   if (url.startsWith('/')) return isSafeRelativeCallbackPath(url);
+  if (hasUnsafeUrlCharacter(url)) return false;
 
   let target: URL;
   try {
