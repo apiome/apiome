@@ -423,6 +423,9 @@ export const UNCOVERED_MOCKUPS: readonly UncoveredMockup[] = [
   { mockup: 'govern/style-guides.html', reason: 'no-page-fixture' },
   { mockup: 'home/launcher.html', reason: 'other-shell' },
   { mockup: 'home/overview.html', reason: 'no-page-fixture' },
+  // The Operations and Adoption dashboards of 1.1 (OPS-EPIC-1, #8171): drawn before the page is built.
+  // The entry moves into PARITY_ROUTES when the Operations page lands (#8179).
+  { mockup: 'ops-dashboard/index.html', reason: 'awaiting-redesign' },
   // Round-2 proposals (docs/mockups/PROPOSALS.md, 2026-10-07) were adopted in the quiet pass and
   // folded into their page mockups by HIVE-13.4 (#5617); the proposals stay as records.
   // Round-3 facelift proposals (docs/mockups/PROPOSALS_FACELIFT.md): each screen renders both the
