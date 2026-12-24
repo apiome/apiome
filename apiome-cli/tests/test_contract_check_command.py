@@ -30,6 +30,7 @@ from typer.testing import CliRunner
 from apiome_cli.contract_exchange import FORMAT
 from apiome_cli.contract_exchange_har import HarFilters
 from apiome_cli.contract_exchange_sources import parse_exchange_input
+from apiome_cli.credential_mask import mask_exchanges
 from apiome_cli.exit_codes import (
     EXIT_CONTRACT_FAILED,
     EXIT_CONTRACT_UNCHECKED,
@@ -86,6 +87,11 @@ def _sent(httpx_mock: Any, index: int = 0) -> dict[str, Any]:
     return json.loads(httpx_mock.get_requests()[index].content)
 
 
+def _masked(document: dict[str, Any]) -> dict[str, Any]:
+    """A parsed document as the CLI sends it: credential header values masked (RCC-7)."""
+    return {**document, "exchanges": mask_exchanges(document["exchanges"])[0]}
+
+
 def _check_golden(name: str, actual: str) -> None:
     """Compare output with ``tests/fixtures/contract_check/golden/<name>``; write it when updating."""
     path = _GOLDEN / name
@@ -126,7 +132,7 @@ def test_each_source_is_read_and_sent_as_one_document(httpx_mock: Any, input_nam
     assert result.exit_code == EXIT_SUCCESS, result.output
     sent = _sent(httpx_mock)
     assert sent["spec"] == "project/petstore/1.0.0"
-    assert sent["exchanges"] == parse_exchange_input(path.read_bytes(), source=source)
+    assert sent["exchanges"] == _masked(parse_exchange_input(path.read_bytes(), source=source))
     assert sent["profile"] == "balanced"
     assert sent["mode"] == "provider"
     assert "ignore" not in sent and "base_path" not in sent and "input" not in sent
@@ -221,10 +227,10 @@ def test_several_files_and_stdin_make_one_batch(httpx_mock: Any) -> None:
 
     assert result.exit_code == EXIT_SUCCESS, result.output
     exchanges = _sent(httpx_mock)["exchanges"]["exchanges"]
-    expected = (
+    expected = mask_exchanges(
         parse_exchange_input((_INPUTS / "json-single.json").read_bytes())["exchanges"]
         + parse_exchange_input(curl)["exchanges"]
-    )
+    )[0]
     assert exchanges == expected
 
 
@@ -236,7 +242,7 @@ def test_no_file_reads_piped_stdin(httpx_mock: Any) -> None:
     result = runner.invoke(app, _BASE, input=data)
 
     assert result.exit_code == EXIT_SUCCESS, result.output
-    assert _sent(httpx_mock)["exchanges"] == parse_exchange_input(data)
+    assert _sent(httpx_mock)["exchanges"] == _masked(parse_exchange_input(data))
 
 
 def test_har_filters_keep_matching_entries(httpx_mock: Any) -> None:
@@ -252,7 +258,7 @@ def test_har_filters_keep_matching_entries(httpx_mock: Any) -> None:
 
     assert result.exit_code == EXIT_SUCCESS, result.output
     filters = HarFilters(urls=("*/api/pets*",), methods=("GET", "POST"), statuses=("2xx",))
-    assert _sent(httpx_mock)["exchanges"] == parse_exchange_input(path.read_bytes(), har_filters=filters)
+    assert _sent(httpx_mock)["exchanges"] == _masked(parse_exchange_input(path.read_bytes(), har_filters=filters))
 
 
 def test_har_filters_that_keep_nothing_are_refused(httpx_mock: Any) -> None:
@@ -547,15 +553,13 @@ def test_an_unreadable_input_exits_2_with_where(httpx_mock: Any) -> None:
 
 @pytest.mark.parametrize("extra", [[], ["--json"]])
 def test_credentials_in_a_har_are_never_printed(httpx_mock: Any, extra: list[str]) -> None:
-    """The HAR's credentials go to the server (it needs them to check security) but never to the
-    terminal: the CLI prints only the report, whose targets the server masks."""
+    """The HAR's credentials never reach the terminal: the CLI prints only the report, whose
+    targets the server masks."""
     httpx_mock.add_response(url=_URL, method="POST", json=_report("credentials"))
 
     result = runner.invoke(app, [*_BASE, str(_FIXTURES / "credentials.har"), *extra])
 
     assert result.exit_code == EXIT_CONTRACT_FAILED
-    sent = httpx_mock.get_requests()[0].content.decode("utf-8")
-    assert "FIXTURE-BEARER-7396" in sent
     for secret in _SECRETS:
         assert secret not in result.stdout
         assert secret not in result.stderr
@@ -594,3 +598,62 @@ def test_credentials_are_not_printed_when_the_server_refuses(httpx_mock: Any) ->
     for secret in _SECRETS:
         assert secret not in result.stdout
         assert secret not in result.stderr
+
+
+#: The fixture's header credentials, masked on this machine unless --keep-credentials (RCC-7, #7672).
+_HEADER_SECRETS = ("FIXTURE-BEARER-7396", "FIXTURE-COOKIE-7396", "FIXTURE-HEADER-KEY-7396", "FIXTURE-SET-COOKIE-7396")
+
+
+def test_credential_headers_are_masked_before_they_are_sent(httpx_mock: Any) -> None:
+    """A HAR's Authorization, Cookie, X-API-Key and Set-Cookie values never leave the machine;
+    the scheme word and the cookie names do, so the server's security checks still read them."""
+    httpx_mock.add_response(url=_URL, method="POST", json=_report("credentials"))
+
+    result = runner.invoke(app, [*_BASE, str(_FIXTURES / "credentials.har")])
+
+    assert result.exit_code == EXIT_CONTRACT_FAILED, result.output
+    sent = httpx_mock.get_requests()[0].content.decode("utf-8")
+    for secret in _HEADER_SECRETS:
+        assert secret not in sent
+    exchange = json.loads(sent)["exchanges"]["exchanges"][0]
+    request = {h["name"]: h["value"] for h in exchange["request"]["headers"]}
+    assert request["Authorization"] == "Bearer redacted-token"
+    assert request["Cookie"] == "session=redacted"
+    assert request["X-API-Key"] == "redacted-credential"
+    response = {h["name"]: h["value"] for h in exchange["response"]["headers"]}
+    assert response["Set-Cookie"] == "session=redacted"
+    assert response["Content-Type"] == "application/json"
+
+
+def test_curl_credential_headers_are_masked_before_they_are_sent(httpx_mock: Any) -> None:
+    httpx_mock.add_response(url=_URL, method="POST", json=_report("passed"))
+
+    result = runner.invoke(
+        app,
+        [*_BASE, "-"],
+        input="curl -H 'Authorization: Bearer CURL-SECRET-7672' -H 'X-Api-Key: CURL-KEY-7672' https://api.example.com/v1/pets\n",
+    )
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    sent = httpx_mock.get_requests()[0].content.decode("utf-8")
+    assert "CURL-SECRET-7672" not in sent and "CURL-KEY-7672" not in sent
+    assert "Bearer redacted-token" in sent
+
+
+def test_keep_credentials_sends_the_headers_as_recorded(httpx_mock: Any) -> None:
+    httpx_mock.add_response(url=_URL, method="POST", json=_report("credentials"))
+    path = _FIXTURES / "credentials.har"
+
+    result = runner.invoke(app, [*_BASE, str(path), "--keep-credentials"])
+
+    assert result.exit_code == EXIT_CONTRACT_FAILED, result.output
+    assert _sent(httpx_mock)["exchanges"] == parse_exchange_input(path.read_bytes())
+    for secret in _SECRETS:
+        assert secret not in result.stdout
+
+
+def test_help_says_what_is_uploaded() -> None:
+    result = runner.invoke(app, ["contract", "check", "--help"], env={"COLUMNS": "200"})
+    assert result.exit_code == 0
+    assert "--keep-credentials" in result.stdout
+    assert "What is uploaded" in result.stdout
