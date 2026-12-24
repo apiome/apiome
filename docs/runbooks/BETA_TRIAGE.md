@@ -129,6 +129,8 @@ Daily, by the release lead or whoever holds the triage rota:
 
 1. **Open** the queue:
    `gh issue list --label beta --label triage:new --state open`
+   Bugs from everybody else come in through the [bug form](../../.github/ISSUE_TEMPLATE/bug.yml), with
+   `bug` and `triage:new` but no `beta`: leave out `--label beta` to see them too. They get no `wf:*` label.
 2. **For each** issue:
    - reproduce it on the RC stack;
    - set one `wf:*` label and one `sev:*` label;
