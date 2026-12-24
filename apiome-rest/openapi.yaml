@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.796.0
+  version: 1.796.2
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -62893,6 +62893,12 @@ paths:
         the newest snapshot.
 
 
+        A worker scores the version. The request waits briefly (`Prefer: wait=N`)
+        and answers `201` with the snapshot, or `202` with the job''s `job_id` and
+        `status_path` when the scoring takes longer; the snapshot is then recorded
+        when the job finishes.
+
+
         Requires `imports:create`.'
       operationId: capture_quality_snapshot_v1_tenants__tenant_slug__projects__project_ref__versions__version_ref__quality_snapshots_post
       parameters:
@@ -62920,6 +62926,24 @@ paths:
           title: Version Ref
           description: Version Ref schema.
         description: Path parameter identifying the version ref segment.
+      - name: Prefer
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Scoreaversionafteranimportandrecordthesn Prefer schema.
+          - type: 'null'
+            description: Scoreaversionafteranimportandrecordthesn Prefer schema.
+          description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+            `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+            `respond-async` alone answers 202 at once. Without it the server waits
+            `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default).
+          title: Prefer
+        description: RFC 7240 preferences. `wait=N` waits up to N seconds (at most
+          `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish;
+          `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS`
+          (2 by default).
       - name: authorization
         in: header
         required: false
@@ -62962,6 +62986,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/QualitySnapshotOut'
                 description: Response payload for scoreaversionafteranimportandrecordthesnresponse201.
+        '202':
+          description: The job is still queued or running. Poll `Location` (the job
+            resource) or the operation's own status path, waiting `Retry-After` seconds
+            between reads.
+          headers:
+            Location:
+              description: The job resource, `/v1/jobs/{id}`, to poll.
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before polling again.
+              schema:
+                type: integer
+            Preference-Applied:
+              description: '`wait=N`: the wait the server applied, when the request
+                sent `Prefer: wait`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityCaptureAccepted'
+                description: Response payload for scoreaversionafteranimportandrecordthesnresponse202.
         '422':
           description: Validation Error
           content:
@@ -204735,6 +204782,35 @@ components:
       title: PushWebhookSubscriptionUpdateRequest
       description: 'Update URL, active flag, severity filter, and/or rotate signing
         secret (#2587, #4477).'
+    QualityCaptureAccepted:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+          description: The scoring job's id.
+          example: job_01h2xcejqtf3fz5y5j0v8k9m2p
+        state:
+          $ref: '#/components/schemas/JobState'
+          description: The job's state when the answer was made.
+        status_path:
+          type: string
+          title: Status Path
+          description: '`GET` this path for the job''s state.'
+          example: active
+        version_record_id:
+          type: string
+          title: Version Record Id
+          description: The version being scored.
+          example: version_01h2xcejqtf3fz5y5j0v8k9m2p
+      type: object
+      required:
+      - job_id
+      - state
+      - status_path
+      - version_record_id
+      title: QualityCaptureAccepted
+      description: A quality capture that is still queued or running (the ``202``
+        body).
     QualityPolicyOut:
       properties:
         policyVersionId:

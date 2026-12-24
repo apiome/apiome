@@ -15,8 +15,10 @@ on:
 permissions:
   contents: read
 
+# The golden-path stack publishes the compose default ports, so this shares golden-path.yml's
+# group: the two never run at once on one machine (REL-13, #8103).
 concurrency:
-  group: apiome-docs-screenshots
+  group: golden-path-stack
   cancel-in-progress: false
 
 jobs:
@@ -142,3 +144,16 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  # A failed weekly run opens one issue, or comments on the one already open (REL-13, #8103).
+  report-scheduled-failure:
+    name: Report a failed weekly run
+    if: failure() && github.event_name == 'schedule'
+    needs: [refresh]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Weekly docs screenshots failed
+      workflow: apiome-docs-screenshots.yml

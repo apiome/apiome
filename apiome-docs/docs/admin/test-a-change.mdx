@@ -71,7 +71,10 @@ scripts/test-stack.sh up --with browse,mock,mcp
 ```
 
 Browse is then on `http://localhost:3001`, the mock on `http://localhost:8775` and the MCP server
-on `http://localhost:8765/mcp`.
+on `http://localhost:8765/mcp`. The MCP server takes the same key as the REST API, sent as
+`Authorization: Bearer sk_devseed00000000000000000000000000000000000000000000000000000000`: the seed
+issues it as an MCP API key of `acme-corp` too. Without a key, every call but the handshake is
+refused.
 
 ## Two at once
 

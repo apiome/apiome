@@ -99,6 +99,7 @@ jest.mock('next/navigation', () => ({
 }));
 
 import { ExportDialog } from '../src/app/components/ade/dashboard/export/ExportDialog';
+import { readZip } from '../src/app/components/ade/dashboard/export/zipBundle';
 import {
   EXPORT_DIALOG_COLLECTION_TARGETS as COLLECTION_TARGETS,
   EXPORT_DIALOG_TARGETS as TARGETS,
@@ -615,10 +616,16 @@ describe('ExportDialog — emitted-artifact preview + download (MFX-6.3)', () =>
    * A multi-file target (E1-4): the document endpoint returns only the primary file, so the zip
    * is the export job's MFX-4.2 bundle — every emitted file plus `manifest.json`.
    */
-  function mockMultiFileFetch(jobState: 'completed' | 'failed' = 'completed') {
+  function mockMultiFileFetch(
+    jobState: 'completed' | 'failed' = 'completed',
+    served: { blob: Blob; filename: string } = {
+      blob: new Blob(['PK-bundle'], { type: 'application/zip' }),
+      filename: 'petstore-proto.zip',
+    },
+  ) {
     const base = mockFetch();
     const posted: Record<string, unknown>[] = [];
-    const bundle = new Blob(['PK-bundle'], { type: 'application/zip' });
+    const bundle = served.blob;
     const fetchMock = jest.fn(((input: unknown, init?: { method?: string; body?: string }) => {
       const url = typeof input === 'string' ? input : String(input);
       const json = (payload: unknown) =>
@@ -636,7 +643,7 @@ describe('ExportDialog — emitted-artifact preview + download (MFX-6.3)', () =>
       if (url.endsWith('/api/export/jobs/job-b/download')) {
         return Promise.resolve({
           ok: true,
-          headers: new Headers({ 'content-disposition': 'attachment; filename="petstore-proto.zip"' }),
+          headers: new Headers({ 'content-disposition': `attachment; filename="${served.filename}"` }),
           blob: () => Promise.resolve(bundle),
         });
       }
@@ -668,6 +675,28 @@ describe('ExportDialog — emitted-artifact preview + download (MFX-6.3)', () =>
       expect.objectContaining({ artifact: 'proj-petstore', target: 'proto', confirm: true }),
     ]);
     expect(posted[0]).not.toHaveProperty('targets');
+  });
+
+  it('zips the bare file REST serves when a multi-file target emitted only one (#8103)', async () => {
+    const proto = 'syntax = "proto3";';
+    const { fetchMock } = mockMultiFileFetch('completed', {
+      // jsdom's Blob has no `arrayBuffer`, which browsers have.
+      blob: Object.assign(new Blob([proto], { type: 'text/x-protobuf' }), {
+        arrayBuffer: () => Promise.resolve(new TextEncoder().encode(proto).buffer),
+      }),
+      filename: 'api.proto',
+    });
+    await renderAtPreview(fetchMock, 'proto');
+
+    fireEvent.click(screen.getByRole('button', { name: /download all files \(\.zip\)/i }));
+    await waitFor(() => expect(downloads).toEqual(['petstore.zip']));
+    expect(blobs[0].type).toBe('application/zip');
+    const archive = await new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(blobs[0]);
+    });
+    expect(await readZip(new Uint8Array(archive))).toEqual([{ path: 'api.proto', text: proto }]);
   });
 
   it('reports a failed bundle export instead of downloading (E1-4)', async () => {

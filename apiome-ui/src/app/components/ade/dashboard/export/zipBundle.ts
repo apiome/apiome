@@ -19,8 +19,8 @@
 export interface ZipEntry {
   /** The path inside the archive (e.g. `petstore.proto` or `com/example/User.avsc`). */
   path: string;
-  /** The file's text content (encoded as UTF-8 in the archive). */
-  content: string;
+  /** The file's content: text (encoded as UTF-8 in the archive), or bytes stored unchanged. */
+  content: string | Uint8Array;
 }
 
 /** CRC-32 lookup table (IEEE 802.3 polynomial, reflected: 0xEDB88320), built once. */
@@ -82,7 +82,7 @@ interface PreparedEntry {
 }
 
 /**
- * Build a stored ZIP archive from the given text files.
+ * Build a stored ZIP archive from the given files.
  *
  * @param entries The files to include. Paths must be unique — duplicate paths would
  *   produce an archive whose members silently shadow each other, so they are rejected.
@@ -105,7 +105,7 @@ export function buildZip(entries: ZipEntry[]): Uint8Array<ArrayBuffer> {
   let localSize = 0;
   for (const entry of entries) {
     const nameBytes = encoder.encode(entry.path);
-    const dataBytes = encoder.encode(entry.content);
+    const dataBytes = typeof entry.content === 'string' ? encoder.encode(entry.content) : entry.content;
     prepared.push({
       nameBytes,
       dataBytes,
