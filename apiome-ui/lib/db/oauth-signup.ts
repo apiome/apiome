@@ -1,4 +1,5 @@
 import { sealTokenOrNull, unsealToken } from '../auth/linked-account-token-crypto';
+import { insertFreeTierEntitlements as insertSharedFreeTierEntitlements } from './plan-entitlements';
 
 const crypto = require('crypto');
 const connectionPool = require('./db');
@@ -125,14 +126,12 @@ export async function consumeAuthOneTimeCode(code: string): Promise<ConsumedOneT
   return { userId: result.rows[0].user_id, tenantId: result.rows[0].tenant_id };
 }
 
+/**
+ * Give a self-signed-up account the Free plan; see `insertFreeTierEntitlements` in
+ * `plan-entitlements.ts`, which the admin console's `createUser` shares.
+ *
+ * @param userId The new account's id.
+ */
 export async function insertFreeTierEntitlements(userId: string): Promise<void> {
-  await connectionPool.query(
-    `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-     SELECT $1, l.license_type, 1, 1, 3, l.id
-     FROM apiome.licenses l
-     WHERE l.name = 'Free' AND l.license_type = 'free'
-     LIMIT 1
-     ON CONFLICT (user_id) DO NOTHING`,
-    [userId]
-  );
+  await insertSharedFreeTierEntitlements(userId);
 }

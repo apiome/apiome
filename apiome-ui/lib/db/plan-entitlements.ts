@@ -1,6 +1,10 @@
 const connectionPool = require('./db');
-import { entitlementLimitsFromLicenseSeats } from './entitlement-limits-from-license-seats';
-import { DEFAULT_FREE_MAX_TENANTS } from '../auth/tenant-membership-context-mapping';
+import {
+  entitlementLimitsFromLicenseSeats,
+  FREE_ENTITLEMENT_LIMITS,
+  FREE_PLAN_CODE,
+  isUnlimitedLimit,
+} from './entitlement-limits-from-license-seats';
 
 export type UserEntitlementRow = {
   plan_code: string;
@@ -12,70 +16,114 @@ export type UserEntitlementRow = {
 /** Minimal query interface satisfied by both the global pool and a transaction client. */
 type Queryable = { query: (text: string, params?: any[]) => Promise<any> };
 
-async function getEntitlements(userId: string, client?: Queryable): Promise<UserEntitlementRow | null> {
-  const db = client ?? connectionPool;
-  const result = await db.query(
-    `SELECT
+/**
+ * The user's entitlement row joined to their license, when that license is enabled. Selecting
+ * `l.id` tells an assigned-but-disabled license (`license_id` set, `live_license_id` null) apart
+ * from no license at all.
+ */
+export const ENTITLEMENTS_SQL = `SELECT
        ue.plan_code,
        ue.max_tenants,
        ue.max_projects,
        ue.max_versions,
        ue.license_id,
+       l.id AS live_license_id,
        l.seats AS license_seats
      FROM apiome.user_entitlements ue
-     LEFT JOIN apiome.licenses l ON l.id = ue.license_id
-     WHERE ue.user_id = $1`,
-    [userId]
-  );
-  if (result.rowCount === 0) return null;
-  const row = result.rows[0] as {
-    plan_code: string;
-    max_tenants: number;
-    max_projects: number;
-    max_versions: number;
-    license_id: string | null;
-    license_seats: unknown;
-  };
+     LEFT JOIN apiome.licenses l ON l.id = ue.license_id AND l.enabled
+     WHERE ue.user_id = $1`;
 
-  // When a catalog license is assigned, quotas live on `licenses.seats` (JSONB). The mirrored
-  // columns on `user_entitlements` can lag; always prefer the joined license row for enforcement.
-  if (row.license_id != null && row.license_seats != null) {
-    const lim = entitlementLimitsFromLicenseSeats(row.license_seats);
-    return {
-      plan_code: row.plan_code,
-      max_tenants: lim.max_tenants,
-      max_projects: lim.max_projects,
-      max_versions: lim.max_versions,
-    };
+/** The Free plan, as an entitlement. */
+function freeEntitlements(): UserEntitlementRow {
+  return { plan_code: FREE_PLAN_CODE, ...FREE_ENTITLEMENT_LIMITS };
+}
+
+/**
+ * The one source of a user's plan limits (RCU-5, #7809), read by every limit check: projects,
+ * versions and tenants.
+ *
+ * - No `user_entitlements` row: the Free plan (never "no limit").
+ * - An assigned license that is disabled (`licenses.enabled = false`): the Free plan; a disabled
+ *   license grants nothing.
+ * - An assigned, enabled license with `seats`: the limits in `seats`. The mirrored columns on
+ *   `user_entitlements` can lag, so the license row wins.
+ * - Otherwise (no license): the row's own columns, which removing a license resets to Free.
+ *
+ * A negative limit is unlimited ({@link isUnlimitedLimit}).
+ *
+ * @param userId The `apiome.users.id`.
+ * @param client The transaction client, or the pool when omitted.
+ * @returns The plan code and the three limits, never null.
+ */
+export async function getEntitlements(userId: string, client?: Queryable): Promise<UserEntitlementRow> {
+  const db = client ?? connectionPool;
+  const result = await db.query(ENTITLEMENTS_SQL, [userId]);
+  const row = result.rows?.[0] as
+    | {
+        plan_code: string;
+        max_tenants: number;
+        max_projects: number;
+        max_versions: number;
+        license_id?: string | null;
+        live_license_id?: string | null;
+        license_seats?: unknown;
+      }
+    | undefined;
+  if (!row) return freeEntitlements();
+
+  if (row.license_id != null) {
+    if (row.live_license_id == null) return freeEntitlements();
+    if (row.license_seats != null) {
+      return { plan_code: row.plan_code, ...entitlementLimitsFromLicenseSeats(row.license_seats) };
+    }
   }
 
   return {
     plan_code: row.plan_code,
-    max_tenants: row.max_tenants,
-    max_projects: row.max_projects,
-    max_versions: row.max_versions,
+    max_tenants: Number(row.max_tenants),
+    max_projects: Number(row.max_projects),
+    max_versions: Number(row.max_versions),
   };
 }
 
 /**
  * The user's `max_tenants` entitlement for the tenant-cap gate (OLO-6.1, #4218).
  *
- * Deliberately mirrors the OLO-5.3 REST enforcement guard (apiome-rest
- * `provision_first_tenant`) rather than {@link getEntitlements}: the guard reads
- * the raw `user_entitlements.max_tenants` column (Free default when no row) and
- * ignores the license-seats JSONB, so the UI gate must do the same — otherwise
- * the header could invite a "Create tenant" click the transaction would 403.
+ * Read through {@link getEntitlements}, the same source as the project and version limits; the
+ * apiome-rest guard (`provision_first_tenant`) resolves the limit by the same rules, so the
+ * header never invites a "Create tenant" click the transaction would 403.
  *
  * @param userId The `apiome.users.id` of the authenticated user.
- * @returns The maximum tenants the user may belong to/create.
+ * @returns The maximum tenants the user may belong to/create; negative is unlimited.
  */
 export async function getMaxTenantsForUser(userId: string): Promise<number> {
-  const result = await connectionPool.query(
-    `SELECT max_tenants FROM apiome.user_entitlements WHERE user_id = $1`,
-    [userId]
+  return (await getEntitlements(userId)).max_tenants;
+}
+
+/**
+ * Give a new account the Free plan: a `user_entitlements` row on the catalog's Free license with
+ * the Free limits. Does nothing when the account already has a row, or when the catalog has no
+ * Free license (the account then has no row, which {@link getEntitlements} also reads as Free).
+ *
+ * @param userId The new account's `apiome.users.id`.
+ * @param client The transaction client, or the pool when omitted.
+ */
+export async function insertFreeTierEntitlements(userId: string, client?: Queryable): Promise<void> {
+  const db = client ?? connectionPool;
+  await db.query(
+    `INSERT INTO apiome.user_entitlements (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
+     SELECT $1, l.license_type, $2, $3, $4, l.id
+     FROM apiome.licenses l
+     WHERE l.name = 'Free' AND l.license_type = 'free'
+     LIMIT 1
+     ON CONFLICT (user_id) DO NOTHING`,
+    [
+      userId,
+      FREE_ENTITLEMENT_LIMITS.max_tenants,
+      FREE_ENTITLEMENT_LIMITS.max_projects,
+      FREE_ENTITLEMENT_LIMITS.max_versions,
+    ]
   );
-  const value = result.rows[0]?.max_tenants;
-  return value === null || value === undefined ? DEFAULT_FREE_MAX_TENANTS : Number(value);
 }
 
 /**
@@ -119,8 +167,7 @@ async function atLimit(sql: string, userId: string, max: number, client?: Querya
 /** Returns an error message if another project would exceed the plan, otherwise null. */
 export async function getPlanBlockMessageForNewProject(userId: string, client?: Queryable): Promise<string | null> {
   const ent = await getEntitlements(userId, client);
-  if (!ent) return null;
-  if (ent.max_projects < 0) return null;
+  if (isUnlimitedLimit(ent.max_projects)) return null;
   if (await atLimit(PROJECTS_AT_LIMIT_SQL, userId, ent.max_projects, client)) {
     return `Your ${ent.plan_code} plan allows up to ${ent.max_projects} project(s). Upgrade or remove a project to add another.`;
   }
@@ -130,8 +177,7 @@ export async function getPlanBlockMessageForNewProject(userId: string, client?: 
 /** Returns an error message if another version would exceed the plan, otherwise null. */
 export async function getPlanBlockMessageForNewVersion(userId: string, client?: Queryable): Promise<string | null> {
   const ent = await getEntitlements(userId, client);
-  if (!ent) return null;
-  if (ent.max_versions < 0) return null;
+  if (isUnlimitedLimit(ent.max_versions)) return null;
   if (await atLimit(VERSIONS_AT_LIMIT_SQL, userId, ent.max_versions, client)) {
     return `Your ${ent.plan_code} plan allows up to ${ent.max_versions} version(s). Upgrade or remove a version to add another.`;
   }

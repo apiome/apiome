@@ -15,9 +15,12 @@ from fastapi.testclient import TestClient
 
 from app.auth import validate_session_credentials
 from app.database import (
+    DEFAULT_FREE_MAX_TENANTS,
+    TENANT_CAP_ENTITLEMENT_SQL,
     Database,
     TenantCapReachedError,
     TenantSlugConflictError,
+    resolve_max_tenants,
 )
 from app.main import app
 
@@ -302,6 +305,93 @@ def test_tx_missing_entitlements_falls_back_to_free_default():
 
     with pytest.raises(TenantCapReachedError):
         dbi.provision_first_tenant(_USER_ID, "Second Org", "second-org")
+
+
+_LICENSE_ID = "770e8400-e29b-41d4-a716-446655440007"
+
+
+def test_tx_reads_the_cap_through_the_enabled_license():
+    """RCU-5 (#7809): the guard joins only an enabled license, as apiome-ui does."""
+    conn, cursor = _mock_connection()
+    cursor.fetchone.side_effect = [None, {"c": 1}]
+    dbi = _database_with(conn)
+
+    with pytest.raises(TenantCapReachedError):
+        dbi.provision_first_tenant(_USER_ID, "Second Org", "second-org")
+
+    first_sql, first_params = cursor.execute.call_args_list[0].args
+    assert first_sql == TENANT_CAP_ENTITLEMENT_SQL
+    assert first_params == (_USER_ID,)
+    assert "ON l.id = ue.license_id AND l.enabled" in TENANT_CAP_ENTITLEMENT_SQL
+
+
+def test_tx_unlimited_cap_allows_another_tenant():
+    """RCU-5 (#7809): -1 is unlimited for tenants, as for projects and versions."""
+    conn, cursor = _mock_connection()
+    cursor.fetchone.side_effect = [
+        {"max_tenants": -1, "license_id": None},
+        {"c": 40},
+        None,
+        dict(_TENANT_ROW),
+        {"id": "880e8400-e29b-41d4-a716-446655440008"},
+    ]
+    dbi = _database_with(conn)
+
+    tenant = dbi.provision_first_tenant(_USER_ID, "Acme Corp", "acme-corp")
+
+    assert tenant["slug"] == "acme-corp"
+    conn.commit.assert_called_once()
+
+
+def test_tx_disabled_license_falls_back_to_free_cap():
+    """RCU-5 (#7809): a disabled license grants nothing, not its mirrored limit."""
+    conn, cursor = _mock_connection()
+    cursor.fetchone.side_effect = [
+        {"max_tenants": 5, "license_id": _LICENSE_ID, "live_license_id": None, "license_seats": None},
+        {"c": 1},
+    ]
+    dbi = _database_with(conn)
+
+    with pytest.raises(TenantCapReachedError):
+        dbi.provision_first_tenant(_USER_ID, "Second Org", "second-org")
+
+
+@pytest.mark.parametrize(
+    "row, expected",
+    [
+        (None, DEFAULT_FREE_MAX_TENANTS),
+        ({"max_tenants": None, "license_id": None}, DEFAULT_FREE_MAX_TENANTS),
+        ({"max_tenants": 3, "license_id": None}, 3),
+        ({"max_tenants": -1, "license_id": None}, -1),
+        ({"max_tenants": -4, "license_id": None}, -1),
+        ({"max_tenants": 0, "license_id": None}, 0),
+        # An enabled license's seats win over the mirrored column.
+        (
+            {"max_tenants": 1, "license_id": _LICENSE_ID, "live_license_id": _LICENSE_ID,
+             "license_seats": {"max_tenants": 5}},
+            5,
+        ),
+        (
+            {"max_tenants": 1, "license_id": _LICENSE_ID, "live_license_id": _LICENSE_ID,
+             "license_seats": '{"max_tenants": -1}'},
+            -1,
+        ),
+        # Seats that omit the key fall back to Free, as apiome-ui does.
+        (
+            {"max_tenants": 9, "license_id": _LICENSE_ID, "live_license_id": _LICENSE_ID,
+             "license_seats": {"max_users_per_tenant": 25}},
+            DEFAULT_FREE_MAX_TENANTS,
+        ),
+        # A disabled license: Free, whatever the row and seats say.
+        (
+            {"max_tenants": 9, "license_id": _LICENSE_ID, "live_license_id": None,
+             "license_seats": None},
+            DEFAULT_FREE_MAX_TENANTS,
+        ),
+    ],
+)
+def test_resolve_max_tenants(row, expected):
+    assert resolve_max_tenants(row) == expected
 
 
 def test_tx_rolls_back_on_slug_conflict_precheck():

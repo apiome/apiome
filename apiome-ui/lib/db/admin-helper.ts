@@ -1,6 +1,11 @@
 const connectionPool = require('./db');
 const bcrypt = require('bcrypt');
-import { entitlementLimitsFromLicenseSeats } from './entitlement-limits-from-license-seats';
+import {
+  entitlementLimitsFromLicenseSeats,
+  FREE_ENTITLEMENT_LIMITS,
+  FREE_PLAN_CODE,
+} from './entitlement-limits-from-license-seats';
+import { insertFreeTierEntitlements } from './plan-entitlements';
 import {
   upsertCredentialAccountPassword,
   clearCredentialAccountPassword,
@@ -251,6 +256,14 @@ export async function createUser(
     // Mirror the credential password into the Better Auth account model (OLO-10.5). An empty hash
     // (OAuth-provisioned user) clears the row rather than creating a credential login. Best-effort.
     await upsertCredentialAccountPassword(result.rows[0].id, hashedPassword);
+
+    // The Free plan, as self-signup gives it (RCU-5, #7809). Best-effort: the account exists, and
+    // an account with no entitlement row is held to the Free limits anyway.
+    try {
+      await insertFreeTierEntitlements(result.rows[0].id);
+    } catch (entitlementError) {
+      console.error('Error giving a new user the Free plan:', entitlementError);
+    }
 
     return successResponse({ user: result.rows[0] });
   } catch (error: any) {
@@ -1732,12 +1745,26 @@ export async function assignLicenseToUser(userId: string, licenseId: string) {
 }
 
 /**
- * Remove the license assignment from a user
+ * Remove the license assignment from a user. The user drops to the unlicensed feature set and to
+ * the Free plan's limits: assignment copied the license's `plan_code` and `max_*` into the row, so
+ * they are reset here too (RCU-5, #7809).
+ *
+ * @param userId The user's id.
+ * @returns The JSON action response.
  */
 export async function removeUserLicense(userId: string) {
   try {
     await connectionPool.query(
-      `UPDATE apiome.user_entitlements SET license_id = NULL WHERE user_id = $1`, [userId]
+      `UPDATE apiome.user_entitlements
+       SET license_id = NULL, plan_code = $2, max_tenants = $3, max_projects = $4, max_versions = $5
+       WHERE user_id = $1`,
+      [
+        userId,
+        FREE_PLAN_CODE,
+        FREE_ENTITLEMENT_LIMITS.max_tenants,
+        FREE_ENTITLEMENT_LIMITS.max_projects,
+        FREE_ENTITLEMENT_LIMITS.max_versions,
+      ]
     );
     return successResponse({ message: 'License removed' });
   } catch (error: any) {

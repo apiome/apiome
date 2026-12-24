@@ -10,9 +10,9 @@
     "loadPathsForOpenAPIExport (1,000 operations)": 6
   },
   "importBudgets": {
-    "stage (1,000 operations, 2,000 classes)": 30,
-    "stage (10 operations, 20 classes)": 29,
-    "accept": 7,
+    "stage (1,000 operations, 2,000 classes)": 32,
+    "stage (10 operations, 20 classes)": 31,
+    "accept": 9,
     "reject": 8
   }
 }
