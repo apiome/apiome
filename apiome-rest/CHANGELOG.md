@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.983.6] - 2026-12-24
+
+### Fixed
+- **A WSDL import no longer sends the stored credential to other hosts (RCH-10, #7533).** OpenAPI 1.795.6.
+  - `fetch_wsdl_service` sends the `Authorization` / API-key headers only to documents on the description's origin
+    (scheme, host, port); a `wsdl:import`, `xs:import` or `xs:include` on another origin is fetched without them.
+
 ## [1.983.5] - 2026-12-24
 
 ### Fixed

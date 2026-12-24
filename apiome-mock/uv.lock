@@ -210,7 +210,7 @@ dev = [
 
 [[package]]
 name = "apiome-rest"
-version = "1.983.5"
+version = "1.983.6"
 source = { editable = "../apiome-rest" }
 dependencies = [
     { name = "aiokafka" },
