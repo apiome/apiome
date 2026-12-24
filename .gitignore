@@ -11,3 +11,5 @@ private-suite/
 apiome-web/
 api-db/
 .claude
+# scripts/test-stack.sh state and logs (#8088)
+.test-stack/

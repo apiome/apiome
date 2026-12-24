@@ -1,0 +1,22 @@
+---
+slug: test-stack
+title: "One command starts a seeded stack to try a change"
+description: "scripts/test-stack.sh starts the database, the REST API and the app, signed in and seeded, with or without Docker."
+authors: [apiome]
+---
+
+**For contributors.** `scripts/test-stack.sh up` starts PostgreSQL, migrates, seeds, and starts the
+REST API and the app. It waits until each answers, checks the seeded sign-in and API key, and prints
+the addresses. `down` stops everything and removes its data. (#8088)
+
+{/* truncate */}
+
+- **Without Docker:** set `APIOME_TEST_STACK_PG_URL` to a PostgreSQL 16 with pgvector. The stack
+  works in a scratch database it creates and drops, and never touches one it did not create.
+- **Two at once:** `APIOME_TEST_STACK_NAME` and `APIOME_TEST_STACK_PORT_OFFSET`, from two clones.
+- **Optional services:** `up --with browse,mock,mcp`.
+- **More seed data:** a workspace where Ada is only a Viewer (`globex`), a project with three
+  versions (`orders-api`) and a project in RAML, a beta format (`legacy-billing`).
+- `AGENTS.md` asks every pull request's **How to test** steps to use it.
+
+See [Try a change on a seeded stack](/admin/test-a-change).

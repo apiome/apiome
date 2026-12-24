@@ -66,6 +66,7 @@ with `--dir` or `APIOME_DB_SEED_DIR`), creating a runnable local fixture:
 | API key | prefix `sk_devseed00...` (raw key in [`seed/dev/005_api_key.sql`](./seed/dev/005_api_key.sql)) |
 | Credential accounts | Better Auth `providerId='credential'` rows for the seed users, so the documented passwords sign in ([`seed/dev/008_credential_accounts.sql`](./seed/dev/008_credential_accounts.sql)) |
 | Entitlements | `Paid` for both seed users and for `acme-corp` — the lowest catalog tier bundling the Authoring products, so a fresh stack reaches the commercial surfaces without manual SQL ([`seed/dev/009_entitlements.sql`](./seed/dev/009_entitlements.sql)) |
+| Test-stack data | `globex`, where Ada is only a Viewer (Inventory API); in `acme-corp`, `orders-api` (1.0.0 and 1.1.0 published and public, 2.0.0 draft) and `legacy-billing` (RAML, a beta format) — what pull requests' *How to test* steps ask for ([`seed/dev/010_test_stack.sql`](./seed/dev/010_test_stack.sql), `scripts/test-stack.sh`) |
 
 The seed installs **published credentials** (the passwords above, the API key with every scope),
 so it is guarded against being aimed at a real database (#7774). It is not wired into the Docker
