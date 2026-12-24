@@ -263,6 +263,7 @@ export async function getChangelogPair(
         AND bl.version_id = $2
         AND bl.published = true
         AND bl.visibility = 'public'
+        AND bl.enabled IS TRUE
         AND bl.deleted_at IS NULL
         AND ${PUBLIC_VERSION_ROW_GATES}
       LIMIT 1`,

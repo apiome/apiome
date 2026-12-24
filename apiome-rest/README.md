@@ -28,10 +28,7 @@ The Apiome REST API provides HTTP endpoints to retrieve schema specifications in
 git clone <repo-url>
 cd apiome-rest
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Or use uv (recommended)
+# Install dependencies, at the versions uv.lock names (the Docker image installs the same lockfile)
 uv sync
 ```
 
@@ -422,7 +419,6 @@ apiome-rest/
 ├── docs/
 │   └── ARAZZO_ENDPOINTS.md      # Arazzo endpoint documentation
 ├── tests/                   # pytest suite
-├── requirements.txt
 ├── pyproject.toml
 ├── uv.lock
 ├── .env.example
