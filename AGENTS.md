@@ -17,3 +17,15 @@ Read the guide before you diagnose or change a running installation. When a guid
 - Somebody can see another customer's data: `docs/runbooks/DATA_LEAK.md`. Close first, then look.
 - Settings, health checks, limits and what to look at when something is slow or failing: `apiome-docs/docs/admin/operating-apiome.mdx`. Workers and queues: `apiome-docs/docs/admin/background-jobs.mdx`. Sign-in: `apiome-docs/docs/admin/troubleshoot-sign-in.mdx`.
 - Not in this repository, on purpose: which machine runs it, who has access, and the keys. Ask the owner. Never write them down here.
+
+## Testing a change
+
+One command starts a seeded stack: `scripts/test-stack.sh up` (Docker, or set `APIOME_TEST_STACK_PG_URL` to a PostgreSQL 16 with pgvector). It prints the addresses when everything answers; `scripts/test-stack.sh status` says what runs, `scripts/test-stack.sh down` removes it all. Guide: `apiome-docs/docs/admin/test-a-change.mdx`.
+
+- **App:** `http://localhost:3000`, sign in as `ada@example.com` / `apiome-dev`. **REST API:** `http://localhost:8000/v1`.
+- **API key:** `sk_devseed00000000000000000000000000000000000000000000000000000000`, workspace `acme-corp` (id `00000000-0000-4000-8000-000000000002`).
+- **CLI:** `APIOME_BASE_URL=http://localhost:8000 APIOME_API_KEY=sk_devseed00000000000000000000000000000000000000000000000000000000 APIOME_TENANT_ID=00000000-0000-4000-8000-000000000002 uv run --python 3.12 --project apiome-cli apiome projects list`
+- **Seeded data:** Acme Corp (`acme-corp`, Ada is Owner): Pet Store (sample, published), Orders API (`orders-api`: 1.0.0 and 1.1.0 published, 2.0.0 draft), Legacy Billing (`legacy-billing`: RAML, a beta format). Globex Inc (`globex`): Ada is only a Viewer; Inventory API. `grace@example.com` / `apiome-dev` is Owner, Editor and Viewer of three more workspaces.
+- **Browse, mock, MCP:** `scripts/test-stack.sh up --with browse,mock,mcp` (ports 3001, 8775, 8765).
+- **Two at once:** from a second clone, `APIOME_TEST_STACK_NAME=b APIOME_TEST_STACK_PORT_OFFSET=100 scripts/test-stack.sh up` (app 3100, REST 8100).
+- **How to test** steps in a pull request use this stack: its command, these URLs, this account and this data, never a placeholder. Data a step needs that the seed lacks goes into `apiome-db/seed/dev/`, in the same pull request.
