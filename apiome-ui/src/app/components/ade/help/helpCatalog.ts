@@ -2741,6 +2741,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['pytest', 'apiome-rest', 'pull request', 'nightly', 'github actions'],
   },
   {
+    id: 'test-a-change',
+    title: 'Try a change on a seeded stack',
+    summary: 'One command starts Apiome with a database, a signed-in account and data.',
+    page: 'apiome-docs/docs/admin/test-a-change.mdx',
+    section: 'reference',
+    keywords: ['test-stack.sh', 'how to test', 'fixtures', 'dev environment', 'postgresql', 'docker', 'api key'],
+  },
+  {
     id: 'data-retention',
     title: 'Data retention',
     summary: 'What Apiome deletes on a schedule, how long rows are kept, and the settings.',
