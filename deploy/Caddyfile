@@ -41,10 +41,48 @@
 		interval 2m
 		burst 10
 	}
+
+	# Slow clients (#8100). A request's headers must arrive within 10 s and its whole body within
+	# 5 minutes, enough for the largest upload on a slow line. Neither limits the response, so event
+	# streams, WebSockets and MCP sessions stay open.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 5m
+		}
+	}
+}
+
+# ─────────────────────────── Service-to-service paths ───────────────────────────
+# The one list of paths the public must never reach (#8100). They rest on a shared token and are
+# called by the stack's own services over the internal network (rest:8000, mock:8775), so they
+# answer 404 here, token or not. deploy/tests/test_caddy_rules.py reads the REST and mock sources
+# and fails when an internal route is missing from this list.
+#
+# /v1/ops/* is public on purpose: every route checks for a platform administrator, and
+# administrators open /v1/ops/dashboard in a browser. To keep it to an office or VPN address, add
+# to the API site:  @ops { path /v1/ops/*
+#                          not remote_ip 203.0.113.0/24 }
+#                   respond @ops 404
+(rest_internal) {
+	@internal path /v1/internal /v1/internal/* /v1/tenants/*/sso/providers/*/provision
+	respond @internal 404
+}
+
+(mock_internal) {
+	@internal path /__sandbox__ /__sandbox__/* /__preview__ /__preview__/*
+	respond @internal 404
 }
 
 # ─────────────────────────────── REST API ───────────────────────────────
 {$DEPLOY_API_DOMAIN} {
+	import rest_internal
+
+	# A 32 MiB archive, the largest import, is about 43 MiB sent as base64.
+	request_body {
+		max_size 48MiB
+	}
+
 	encode gzip zstd
 
 	# Security headers. HSTS opts the domain into HTTPS-only for a year (preload-eligible).
@@ -69,6 +107,11 @@
 
 # ─────────────────────────────── MCP server ──────────────────────────────
 {$DEPLOY_MCP_DOMAIN} {
+	# Tool arguments: an agent call sends at most 1 MiB.
+	request_body {
+		max_size 4MiB
+	}
+
 	encode gzip zstd
 
 	header {
@@ -89,6 +132,13 @@
 
 # ───────────────────────────── Mock runtime ────────────────────────────────
 {$DEPLOY_MOCK_DOMAIN} {
+	import mock_internal
+
+	# The mock itself refuses more than 1 MiB.
+	request_body {
+		max_size 2MiB
+	}
+
 	encode gzip zstd
 
 	header {
@@ -109,6 +159,11 @@
 
 # ─────────────────────────────── Studio (designer) ─────────────────────────
 {$DEPLOY_STUDIO_DOMAIN} {
+	# Studio saves and imports whole documents.
+	request_body {
+		max_size 48MiB
+	}
+
 	encode gzip zstd
 
 	header {
@@ -148,10 +203,19 @@ https:// {
 		protocols tls1.3
 	}
 
+	# Published sites are read, not written to.
+	request_body {
+		max_size 1MiB
+	}
+
 	encode gzip zstd
 
+	# HSTS for the tenant's hostname only (#8100). Never `includeSubDomains` or `preload`: a tenant
+	# who attaches example.com would have browsers refuse plain HTTP on every subdomain, sites we do
+	# not serve included. One day, so a tenant who leaves is not held to it for long. Keep it equal
+	# to HSTS_MAX_AGE_SECONDS in apiome-rest/src/app/slate_domains.py.
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Strict-Transport-Security "max-age=86400"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"

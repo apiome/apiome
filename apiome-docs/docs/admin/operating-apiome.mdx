@@ -1264,6 +1264,23 @@ The database already holds the shared job table (`apiome.job`), the scheduler's 
 `V496`. The scheduler writes the schedules and queues the scheduled jobs; the worker runs them.
 Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel.
 
+## What the public proxy blocks
+
+In production the proxy in front of Apiome is the only public door. It answers `404` for the paths the
+services use between themselves (`/v1/internal/*`, the single sign-on `provision` route, and
+`/__sandbox__` and `/__preview__` on the mock), with or without a token. It answers `413` for a body
+over its limit (48 MiB on the API) and drops a request whose headers or body arrive too slowly. Event
+streams and MCP sessions stay open.
+
+:::warning
+apiome-ui calls internal paths when someone signs in. Set its `REST_API_BASE_URL` to a private address
+of the REST API, not to the public hostname, or provider buttons and single sign-on stop working.
+:::
+
+The rules are in `deploy/Caddyfile`, and in `deploy/nginx/apiome.conf` for a host that runs nginx. The
+limits and the reason for each are in the production runbook,
+[`docs/runbooks/PRODUCTION_DEPLOY.md`](https://github.com/apiome/apiome/blob/main/docs/runbooks/PRODUCTION_DEPLOY.md).
+
 ## Runbooks
 
 | Runbook | Use it to |

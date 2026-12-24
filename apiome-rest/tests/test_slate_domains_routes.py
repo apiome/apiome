@@ -184,7 +184,7 @@ class TestListDomains:
         body = response.json()
         assert body["domains"] == []
         assert body["tlsPolicy"]["minVersion"] == "TLS 1.3"
-        assert body["tlsPolicy"]["hstsMaxAgeSeconds"] == 31_536_000
+        assert body["tlsPolicy"]["hstsMaxAgeSeconds"] == 86_400
         assert body["tlsPolicy"]["issuer"] == "Let's Encrypt"
         assert body["dnsTarget"]
 
