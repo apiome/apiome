@@ -23,8 +23,6 @@ from .keyset_pagination import (
     limit_query,
     set_page_headers,
 )
-from .tenant_list_orders import PUSH_WEBHOOK_DEAD_LETTER_ORDER, PUSH_WEBHOOK_SUBSCRIPTIONS_ORDER
-from .permissions import enforce_permission, Resource, Action
 from .models import (
     PushWebhookDeadLetterItem,
     PushWebhookDeliveryAttemptItem,
@@ -33,6 +31,9 @@ from .models import (
     PushWebhookSubscriptionResponse,
     PushWebhookSubscriptionUpdateRequest,
 )
+from .permissions import Action, Resource, enforce_permission
+from .ssrf_guard import SSRFError, validate_url
+from .tenant_list_orders import PUSH_WEBHOOK_DEAD_LETTER_ORDER, PUSH_WEBHOOK_SUBSCRIPTIONS_ORDER
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +43,22 @@ _https_url_adapter = TypeAdapter(HttpUrl)
 
 
 def normalize_push_webhook_url(raw: str) -> str:
-    """
-    Canonical form for duplicate detection: https, lower host, trim trailing slash on path,
-    strip fragment, disallow userinfo.
+    """Vet a subscription URL and return its canonical form for duplicate detection.
+
+    The canonical form is https, lower-case host, no trailing slash on the path and no fragment.
+    The URL must not embed credentials, and its host must resolve only to public addresses
+    (:func:`app.ssrf_guard.validate_url`), so an internal destination is refused with a 400 when the
+    subscription is created or its URL changed, not only when a delivery is attempted (#7530).
+
+    Args:
+        raw: The URL as the caller sent it.
+
+    Returns:
+        The canonical URL.
+
+    Raises:
+        ValueError: The URL is not https, has no host, embeds credentials, cannot be resolved or
+            resolves to a non-public address (:class:`app.ssrf_guard.SSRFError` is a ``ValueError``).
     """
     raw = raw.strip()
     try:
@@ -59,6 +73,10 @@ def normalize_push_webhook_url(raw: str) -> str:
         raise ValueError("Webhook URL must include a host")
     if p.username is not None or p.password is not None:
         raise ValueError("Webhook URL must not embed credentials")
+    try:
+        validate_url(raw)
+    except SSRFError as e:
+        raise ValueError(f"Webhook URL is not allowed: {e}") from None
 
     netloc = p.netloc.lower()
     path = p.path or "/"

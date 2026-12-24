@@ -71,7 +71,7 @@ def test_deliver_success_records_delivered():
     client = _Client(_answer(200, "ok"))
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
-        patch("app.push_webhook_delivery.httpx.Client", return_value=client),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client),
     ):
         deliver_one_due_event(db, row)
     db.finalize_push_webhook_delivery_attempt.assert_called_once()
@@ -96,7 +96,7 @@ def test_http_failure_schedules_retry():
     client = _Client(_answer(500, "err"))
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
-        patch("app.push_webhook_delivery.httpx.Client", return_value=client),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client),
     ):
         deliver_one_due_event(db, row)
     kw = db.finalize_push_webhook_delivery_attempt.call_args[1]
@@ -111,7 +111,7 @@ def test_four_failures_dead_letter():
     client = _Client(_answer(503, "no"))
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
-        patch("app.push_webhook_delivery.httpx.Client", return_value=client),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client),
     ):
         deliver_one_due_event(db, row)
     kw = db.finalize_push_webhook_delivery_attempt.call_args[1]
@@ -124,7 +124,7 @@ def test_process_due_calls_until_empty():
     db.claim_due_push_webhook_deliveries.side_effect = [[_row()], []]
     with (
         patch("app.push_webhook_delivery.deliver_one_due_event") as d,
-        patch("app.push_webhook_delivery.httpx.Client"),
+        patch("app.push_webhook_delivery.build_guarded_client"),
     ):
         n = process_due_push_webhook_deliveries(db, max_events=10)
     assert n == 1
@@ -176,6 +176,46 @@ def test_a_refused_destination_is_a_failed_attempt_not_a_crash():
     assert kw["new_status"] == "retrying" and "private address" in kw["error_message"]
 
 
+# ---------------------------------------------------------------------------------------------
+# RCH-7 (#7530): subscription deliveries go through the SSRF guard too
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_subscription_delivery_is_sent_through_the_ssrf_guard_without_redirects():
+    db = MagicMock()
+    client = _Client(_answer(200, "ok"))
+    with (
+        patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client) as guarded,
+        patch("app.push_webhook_delivery.httpx.Client") as plain,
+    ):
+        deliver_one_due_event(db, _row())
+    plain.assert_not_called()
+    guarded.assert_called_once()
+    assert guarded.call_args.kwargs["follow_redirects"] is False
+    sent = client.requests[0]
+    assert sent["url"] == "https://hooks.example.com/r"
+    assert sent["headers"]["X-Apiome-Signature"].startswith("sha256=")
+
+
+def test_a_subscription_to_an_internal_host_is_never_sent_and_keeps_no_preview():
+    """The real guard: a subscription URL resolving to a private address is refused before connect."""
+    db = MagicMock()
+    with (
+        patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
+        patch("app.ssrf_guard._resolve_host_ips", return_value=["10.0.0.5"]),
+        patch("app.ssrf_guard.settings.ssrf_allow_private", False),
+        patch("httpx.HTTPTransport.handle_request") as transport,
+    ):
+        deliver_one_due_event(db, _row(subscription_url="https://internal-host.corp/hook"))
+    transport.assert_not_called()
+    kw = db.finalize_push_webhook_delivery_attempt.call_args[1]
+    assert kw["http_status"] is None
+    assert kw["response_body_preview"] is None
+    assert "non-public address 10.0.0.5" in kw["error_message"]
+    assert kw["new_status"] == "retrying"
+
+
 def test_retry_after_seconds_parses_both_forms():
     from app.push_webhook_delivery import RETRY_AFTER_MAX_SEC, retry_after_seconds
 
@@ -193,7 +233,7 @@ def test_a_rate_limited_delivery_waits_as_long_as_the_receiver_asked():
     client = _Client(_answer(429, "slow down", headers={"Retry-After": "900"}))
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
-        patch("app.push_webhook_delivery.httpx.Client", return_value=client),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client),
     ):
         before = datetime.now(timezone.utc)
         deliver_one_due_event(db, _row(attempt_count=0))
@@ -208,7 +248,7 @@ def test_retry_after_on_a_server_error_is_ignored():
     client = _Client(_answer(500, "err", headers={"Retry-After": "900"}))
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
-        patch("app.push_webhook_delivery.httpx.Client", return_value=client),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client),
     ):
         before = datetime.now(timezone.utc)
         deliver_one_due_event(db, _row(attempt_count=0))
@@ -279,7 +319,7 @@ def test_only_the_start_of_a_long_answer_is_read_and_kept():
     client = _Client(_answer(500, "x" * 100_000))
     with (
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
-        patch("app.push_webhook_delivery.httpx.Client", return_value=client),
+        patch("app.push_webhook_delivery.build_guarded_client", return_value=client),
     ):
         deliver_one_due_event(db, _row(attempt_count=0))
     kw = db.finalize_push_webhook_delivery_attempt.call_args[1]

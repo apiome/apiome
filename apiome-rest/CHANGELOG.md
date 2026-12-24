@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.983.6] - 2026-12-24
+
+### Security
+- **Push-webhook subscriptions never reach an internal host (RCH-7, #7530).** OpenAPI 1.795.6.
+  - `_deliver_one_http` always sends through `build_guarded_client(follow_redirects=False)`; before,
+    only direct-URL rows did, so a subscription's answer or connect error was read back as the preview.
+  - Create and `PATCH` with a `url` call `ssrf_guard.validate_url`: a non-public or unresolvable host is a `400`.
+
 ## [1.983.5] - 2026-12-24
 
 ### Fixed
