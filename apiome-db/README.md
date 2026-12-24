@@ -30,7 +30,37 @@ Migrations follow Flyway conventions (a self-contained TypeScript engine — no 
   `BASELINE`) without running them, then runs the rest. No script may drop a schema or a database,
   or truncate a table, outside the allowlist in `test/migration-destructive-statements.test.ts`.
 - **Transactions** — each migration runs in its own transaction (the history insert included),
-  so a failure rolls back cleanly with no orphan row.
+  so a failure rolls back cleanly with no orphan row. Session settings a script makes (`SET
+  search_path`, …) are reset with `RESET ALL` after it, so every script must set its own search
+  path; a fresh install and an upgrade run each script the same way.
+- **One migrator at a time** — `migrate` and `repair` take a session advisory lock
+  (`pg_advisory_lock(hashtext('apiome-db:migrate'))`) before they read the history. A second
+  migrator (another replica's init container, a manual run during a deploy) waits for the first
+  and then finds its scripts applied; `--lock-wait <seconds>` makes it give up (exit 1) instead of
+  waiting without limit. The history table holds one successful row per version (unique index
+  `flyway_schema_history_version_success_uidx`); if an earlier double run left two, `migrate`
+  says so and `repair` keeps the first.
+- **Lock timeout** — each script runs with `lock_timeout` 5 s (`--lock-timeout <seconds>`, 0 for
+  no limit), so an `ALTER TABLE` stuck behind a long query gives up instead of stalling every
+  query on that table behind it. The script is then rolled back and run again, up to 3 more times
+  (`--lock-retries <n>`), waiting 2 s, 4 s, 6 s between tries.
+- **Outside a transaction** — a script whose opening comments include the line
+  `-- apiome:no-transaction` runs one statement at a time in autocommit, so it can use
+  `CREATE INDEX CONCURRENTLY`. Its history row is written first with `success = false` and set
+  to `true` at the end; a run that stops half-way leaves the script pending, and the next run
+  starts it again from the top. So every statement in it must be safe to run twice:
+  `test/migration-no-transaction.test.ts` accepts `SET`, `DROP … IF EXISTS`, `CREATE … IF NOT
+  EXISTS`, `REINDEX … CONCURRENTLY`, `ANALYZE` and the like, rejects `BEGIN` / `COMMIT`, and wants
+  `DROP INDEX CONCURRENTLY IF EXISTS` before every `CREATE INDEX CONCURRENTLY IF NOT EXISTS` of the
+  same index (an interrupted build leaves an INVALID index that `IF NOT EXISTS` would keep):
+
+  ```sql
+  -- Index versions by x without blocking writes (#1234).
+  -- apiome:no-transaction
+  SET search_path TO apiome, public;
+  DROP INDEX CONCURRENTLY IF EXISTS apiome.idx_versions_x;
+  CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_versions_x ON apiome.versions (x);
+  ```
 
 ```bash
 apiome-db migrate                 # apply pending migrations
@@ -208,11 +238,15 @@ required for destructive operations when there is no TTY).
 apiome-db ping                         Verify the database connection
 
 migrate [--dry-run] [--scripts-dir <path>] [--baseline <version>]
+        [--lock-wait <seconds>] [--lock-timeout <seconds>] [--lock-retries <n>]
                                             Apply pending Flyway migrations (V*__*.sql); --baseline
                                             records scripts up to <version> without running them
-                                            (only when the history is empty and the schema is not)
+                                            (only when the history is empty and the schema is not).
+                                            Waits for another migrate (--lock-wait bounds it); each
+                                            script gets lock_timeout 5 s and 3 retries by default
 migrate status [--scripts-dir <path>]       List applied / pending migrations
-repair [--scripts-dir <path>]               Realign flyway_schema_history checksums; drop failed rows
+repair [--scripts-dir <path>]               Realign flyway_schema_history checksums; drop failed and
+                                            duplicate successful rows
 clean [--force]                             Drop the apiome schema + history (destructive; guarded)
 seed [--dir <path>] [--dry-run] [--force] [--yes] [--i-know-this-is-a-scratch-database]
                                             Load dev seed data (development only; asks first)

@@ -13,6 +13,13 @@
  * - Each script's content is checksummed (CRC32 over newline-normalized bytes). On a re-run the
  *   stored checksum is validated against the current file so accidental edits to an already
  *   applied migration are surfaced (resolve with `repair`).
+ * - Migrators are serialised (#7777): `migrate` takes a session advisory lock before it reads the
+ *   history, so a second one waits and then finds nothing pending; the history table allows one
+ *   successful row per version. Each script runs with a `lock_timeout` (5 s by default) and is
+ *   tried again a few times when it hits it. Session settings are reset (`RESET ALL`) after every
+ *   script, so each one starts from the defaults on a fresh install and an upgrade alike.
+ * - A script whose leading comments hold `-- apiome:no-transaction` runs statement by statement in
+ *   autocommit (for `CREATE INDEX CONCURRENTLY`); see `migration-script.ts`.
  */
 
 import fs from "node:fs/promises";
@@ -22,6 +29,7 @@ import { fileURLToPath } from "node:url";
 import type pg from "pg";
 
 import { CliError } from "./errors.js";
+import { isNoTransactionScript, splitStatements } from "./migration-script.js";
 
 /** Flyway versioned-migration filename: `V<version>__<description>.sql`. */
 const MIGRATION_FILE_PATTERN = /^V(\d+(?:[._]\d+)*)__(.+)\.sql$/;
@@ -209,8 +217,46 @@ CREATE INDEX IF NOT EXISTS ${quoteIdent(`${historyTable()}_s_idx`)}
 `;
 }
 
-export async function ensureHistoryTable(client: pg.Client): Promise<void> {
+/**
+ * One successful row per version (#7777). Two migrators that both applied a script used to leave
+ * two success rows for it; with this index the second one's history insert fails, and with it the
+ * transaction that ran the script.
+ */
+function ensureSuccessIndexSql(): string {
+  return `
+CREATE UNIQUE INDEX IF NOT EXISTS ${quoteIdent(`${historyTable()}_version_success_uidx`)}
+  ON ${historyRef()} (version) WHERE success;
+`;
+}
+
+/**
+ * Create the history table and its indexes when missing.
+ *
+ * @param client - Open connection.
+ * @param opts.uniqueIndex - Also create the one-success-row-per-version index (default true).
+ *   `repair` skips it until it has removed duplicate rows the index would reject.
+ * @throws CliError (exit 1) when the history already holds two successful rows for one version.
+ */
+export async function ensureHistoryTable(
+  client: pg.Client,
+  opts: { uniqueIndex?: boolean } = {},
+): Promise<void> {
   await client.query(ensureHistoryTableSql());
+  if (!(opts.uniqueIndex ?? true)) return;
+  try {
+    await client.query(ensureSuccessIndexSql());
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    throw new CliError(
+      `${historySchema()}.${historyTable()} records some migration version as applied more than once.`,
+      {
+        hint:
+          "Two migrators ran at the same time before the migration lock existed. Run " +
+          "`apiome-db repair`: it keeps the first successful row of each version and removes the rest.",
+        exitCode: 1,
+      },
+    );
+  }
 }
 
 export type AppliedMigration = {
@@ -255,8 +301,23 @@ export async function fetchAppliedMigrations(
   }
 }
 
+/** SQLSTATE of a PostgreSQL error, or undefined for anything else. */
+function sqlState(err: unknown): string | undefined {
+  return typeof err === "object" && err !== null ? (err as { code?: string }).code : undefined;
+}
+
 function isUndefinedRelation(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: string }).code === "42P01";
+  return sqlState(err) === "42P01";
+}
+
+/** `unique_violation`. */
+function isUniqueViolation(err: unknown): boolean {
+  return sqlState(err) === "23505";
+}
+
+/** `lock_not_available`: what a statement raises when `lock_timeout` runs out. */
+export function isLockTimeout(err: unknown): boolean {
+  return sqlState(err) === "55P03";
 }
 
 // ──────────────────────────────── status ────────────────────────────────
@@ -276,6 +337,9 @@ export const SUPERSEDED_CHECKSUMS: Readonly<Record<string, readonly number[]>> =
   // Began with `DROP SCHEMA IF EXISTS apiome CASCADE` (#7770). On the empty database V001 runs
   // against, dropping a missing schema and `CREATE SCHEMA IF NOT EXISTS` leave the same state.
   "V001__database_schema_for_multi_tenant_system.sql": [508674931],
+  // Missing `SET search_path TO apiome, public`: `uuid_generate_v4()` resolved through V184's path,
+  // which the migrator now resets after every script (#7777). Where it ran, it ran with that path.
+  "V185__source_change_audit_2360.sql": [-1971569973],
 };
 
 /**
@@ -511,9 +575,113 @@ async function checkBaseline(
   return splitAtBaseline(status.pending, baseline);
 }
 
+// ───────────────────────────── migration lock ─────────────────────────────
+
+/** Text whose `hashtext` is the session advisory lock key every migrator takes (#7777). */
+export const MIGRATION_LOCK_NAME = "apiome-db:migrate";
+
+/** How often a bounded `--lock-wait` asks for the lock again. */
+const LOCK_POLL_MS = 250;
+
+export type MigrationLockOptions = {
+  /**
+   * Seconds to wait for another migrator to finish (`--lock-wait`). Undefined waits as long as it
+   * takes; 0 gives up at once when the lock is held.
+   */
+  lockWaitSeconds?: number;
+  /** Called once when the lock is held by another session and this one starts waiting. */
+  onLockWait?: () => void;
+};
+
+/** Resolve after `ms` milliseconds. */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Try once for the migration lock; true when this session now holds it. */
+async function tryMigrationLock(client: pg.Client): Promise<boolean> {
+  const res = await client.query<{ locked: boolean }>(
+    "SELECT pg_try_advisory_lock(hashtext($1)) AS locked",
+    [MIGRATION_LOCK_NAME],
+  );
+  return res.rows[0]?.locked === true;
+}
+
+/**
+ * Take the session advisory lock that serialises migrators: two replicas' init containers, or a
+ * manual run during a deploy. The second waits for the first and then finds nothing pending.
+ *
+ * @param client - Open connection, outside a transaction (the lock lasts until released or the
+ *   session ends).
+ * @param opts - How long to wait, and what to call when waiting starts.
+ * @throws CliError (exit 1) when `lockWaitSeconds` runs out first.
+ */
+export async function acquireMigrationLock(client: pg.Client, opts: MigrationLockOptions = {}): Promise<void> {
+  if (await tryMigrationLock(client)) return;
+  opts.onLockWait?.();
+  if (opts.lockWaitSeconds === undefined) {
+    await client.query("SELECT pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_NAME]);
+    return;
+  }
+  const deadline = Date.now() + opts.lockWaitSeconds * 1000;
+  while (Date.now() < deadline) {
+    await sleep(Math.min(LOCK_POLL_MS, Math.max(0, deadline - Date.now())));
+    if (await tryMigrationLock(client)) return;
+  }
+  throw new CliError(
+    `Another apiome-db migrate is running against this database (waited ${opts.lockWaitSeconds} s for it).`,
+    {
+      hint:
+        "Let it finish and run again, or raise --lock-wait (leave it out to wait as long as it takes). " +
+        "The session holding it: SELECT pid, application_name, backend_start FROM pg_locks l " +
+        `JOIN pg_stat_activity USING (pid) WHERE l.locktype = 'advisory' AND l.objid = hashtext('${MIGRATION_LOCK_NAME}')::oid;`,
+      exitCode: 1,
+    },
+  );
+}
+
+/**
+ * Release the migration lock. A failure is ignored: the lock goes with the session anyway.
+ *
+ * @param client - The connection that took it.
+ */
+export async function releaseMigrationLock(client: pg.Client): Promise<void> {
+  await client.query("SELECT pg_advisory_unlock(hashtext($1))", [MIGRATION_LOCK_NAME]).catch(() => undefined);
+}
+
+/**
+ * Run `fn` holding the migration lock.
+ *
+ * @param client - Open connection, outside a transaction.
+ * @param opts - Lock wait options.
+ * @param fn - The work to do under the lock.
+ * @returns What `fn` returns.
+ */
+export async function withMigrationLock<T>(
+  client: pg.Client,
+  opts: MigrationLockOptions,
+  fn: () => Promise<T>,
+): Promise<T> {
+  await acquireMigrationLock(client, opts);
+  try {
+    return await fn();
+  } finally {
+    await releaseMigrationLock(client);
+  }
+}
+
 // ──────────────────────────────── apply ─────────────────────────────────
 
-export type ApplyOptions = {
+/** Default `lock_timeout` for each script, in milliseconds (`--lock-timeout 5`). */
+export const DEFAULT_LOCK_TIMEOUT_MS = 5000;
+
+/** Default number of times a script (or statement) that hit `lock_timeout` is tried again. */
+export const DEFAULT_LOCK_RETRIES = 3;
+
+/** Default wait before the first retry; the n-th retry waits n times this. */
+export const DEFAULT_RETRY_DELAY_MS = 2000;
+
+export type ApplyOptions = MigrationLockOptions & {
   scriptsDir: string;
   dryRun?: boolean;
   /**
@@ -522,6 +690,18 @@ export type ApplyOptions = {
    * is empty and the `apiome` schema is populated.
    */
   baseline?: string;
+  /**
+   * `lock_timeout` for every script, in milliseconds (default {@link DEFAULT_LOCK_TIMEOUT_MS}; 0
+   * waits for locks without limit). An `ALTER TABLE` that cannot get its lock in time gives up
+   * instead of queueing all traffic on the table behind it.
+   */
+  lockTimeoutMs?: number;
+  /** Retries of a script that hit `lock_timeout` (default {@link DEFAULT_LOCK_RETRIES}). */
+  lockRetries?: number;
+  /** Wait before the first retry, in milliseconds (default {@link DEFAULT_RETRY_DELAY_MS}). */
+  retryDelayMs?: number;
+  /** Called before each retry, with the script and the attempt about to start (2, 3, …). */
+  onRetry?: (filename: string, attempt: number) => void;
 };
 
 export type ApplyResult = {
@@ -532,6 +712,14 @@ export type ApplyResult = {
   dryRun: boolean;
 };
 
+/** The lock_timeout / retry policy one run applies to every script. */
+type LockPolicy = {
+  lockTimeoutMs: number;
+  lockRetries: number;
+  retryDelayMs: number;
+  onRetry?: (filename: string, attempt: number) => void;
+};
+
 async function nextInstalledRank(client: pg.Client): Promise<number> {
   const res = await client.query<{ max: number | null }>(
     `SELECT max(installed_rank) AS max FROM ${historyRef()}`,
@@ -539,39 +727,171 @@ async function nextInstalledRank(client: pg.Client): Promise<number> {
   return (res.rows[0]?.max ?? 0) + 1;
 }
 
-async function applyOneFile(
+/**
+ * Run `attempt` and try it again when it fails on `lock_timeout`, waiting a little longer each
+ * time; any other error, or the last lock timeout, is thrown.
+ *
+ * @param policy - Retry count and delay.
+ * @param filename - Script name, for `onRetry`.
+ * @param attempt - One try; must leave no transaction open when it throws.
+ */
+async function withLockRetry(policy: LockPolicy, filename: string, attempt: () => Promise<void>): Promise<void> {
+  for (let n = 1; ; n++) {
+    try {
+      await attempt();
+      return;
+    } catch (err) {
+      if (!isLockTimeout(err) || n > policy.lockRetries) throw err;
+      policy.onRetry?.(filename, n + 1);
+      await sleep(policy.retryDelayMs * n);
+    }
+  }
+}
+
+/**
+ * Apply one script in its own transaction, its history row included, retrying the whole script
+ * when it hits `lock_timeout`. Session state the script set (`SET search_path`, …) is reset after
+ * it, so the next script starts from the defaults on a fresh install and an upgrade alike.
+ */
+async function applyTransactionalFile(
   client: pg.Client,
-  scriptsDir: string,
+  sql: string,
   filename: string,
+  policy: LockPolicy,
 ): Promise<void> {
-  const sql = await fs.readFile(path.join(scriptsDir, filename), "utf8");
   const { version, description } = parseMigrationName(filename);
   const checksum = computeChecksum(sql);
+  await withLockRetry(policy, filename, async () => {
+    await client.query("BEGIN");
+    try {
+      await client.query(`SET LOCAL lock_timeout = ${policy.lockTimeoutMs}`);
+      const startedAt = process.hrtime.bigint();
+      await client.query(sql);
+      const executionMs = Number((process.hrtime.bigint() - startedAt) / 1_000_000n);
+      const rank = await nextInstalledRank(client);
+      await client.query(
+        `INSERT INTO ${historyRef()}
+           (installed_rank, version, description, type, script, checksum,
+            installed_by, execution_time, success)
+         VALUES ($1, $2, $3, 'SQL', $4, $5, current_user, $6, true)`,
+        [rank, version, description, filename, checksum, executionMs],
+      );
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      await client.query("RESET ALL");
+    }
+  });
+}
 
-  await client.query("BEGIN");
-  try {
-    const startedAt = process.hrtime.bigint();
-    await client.query(sql);
-    const executionMs = Number((process.hrtime.bigint() - startedAt) / 1_000_000n);
-    const rank = await nextInstalledRank(client);
+/**
+ * Apply a `-- apiome:no-transaction` script: each statement on its own, in autocommit, so `CREATE
+ * INDEX CONCURRENTLY` can run. A history row with `success = false` is written first and turned to
+ * `success = true` at the end; a run that stops half-way leaves it at false, the script stays
+ * pending, and the next run starts it again from the top (reusing that row), which is why such a
+ * script must be idempotent. A statement that hits `lock_timeout` is retried on its own.
+ */
+async function applyNoTransactionFile(
+  client: pg.Client,
+  sql: string,
+  filename: string,
+  policy: LockPolicy,
+): Promise<void> {
+  const { version, description } = parseMigrationName(filename);
+  const checksum = computeChecksum(sql);
+  const statements = splitStatements(sql);
+
+  const earlier = await client.query<{ installed_rank: number }>(
+    `SELECT installed_rank FROM ${historyRef()} WHERE version = $1 AND NOT success
+      ORDER BY installed_rank DESC LIMIT 1`,
+    [version],
+  );
+  let rank = earlier.rows[0]?.installed_rank;
+  if (rank === undefined) {
+    rank = await nextInstalledRank(client);
     await client.query(
       `INSERT INTO ${historyRef()}
          (installed_rank, version, description, type, script, checksum,
           installed_by, execution_time, success)
-       VALUES ($1, $2, $3, 'SQL', $4, $5, current_user, $6, true)`,
-      [rank, version, description, filename, checksum, executionMs],
+       VALUES ($1, $2, $3, 'SQL', $4, $5, current_user, 0, false)`,
+      [rank, version, description, filename, checksum],
     );
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
+  }
+
+  try {
+    await client.query(`SET lock_timeout = ${policy.lockTimeoutMs}`);
+    const startedAt = process.hrtime.bigint();
+    for (const statement of statements) {
+      await withLockRetry(policy, filename, async () => {
+        await client.query(statement);
+      });
+    }
+    const executionMs = Number((process.hrtime.bigint() - startedAt) / 1_000_000n);
+    await client.query(
+      `UPDATE ${historyRef()}
+          SET success = true, checksum = $2, execution_time = $3, installed_on = now()
+        WHERE installed_rank = $1`,
+      [rank, checksum, executionMs],
+    );
+  } finally {
+    await client.query("RESET ALL");
   }
 }
 
+/** Apply one pending script, in a transaction or, when its header asks, statement by statement. */
+async function applyOneFile(
+  client: pg.Client,
+  scriptsDir: string,
+  filename: string,
+  policy: LockPolicy,
+): Promise<void> {
+  const sql = await fs.readFile(path.join(scriptsDir, filename), "utf8");
+  if (isNoTransactionScript(sql)) await applyNoTransactionFile(client, sql, filename, policy);
+  else await applyTransactionalFile(client, sql, filename, policy);
+}
+
+/**
+ * Check a lock policy number from the options.
+ *
+ * @throws CliError (exit 2) when it is negative or not a finite number.
+ */
+function nonNegative(value: number | undefined, fallback: number, label: string): number {
+  const n = value ?? fallback;
+  if (!Number.isFinite(n) || n < 0) {
+    throw new CliError(`${label} must be a non-negative number (got ${String(value)}).`, { exitCode: 2 });
+  }
+  return n;
+}
+
+/**
+ * Apply every pending migration.
+ *
+ * Outside a dry run the migration lock is taken first and the pending list computed under it, so
+ * a second migrator waits and then finds the scripts applied instead of running them again.
+ *
+ * @param client - Open connection, outside a transaction.
+ * @param opts - Scripts directory, dry run, baseline, lock and retry policy.
+ * @returns The scripts applied, skipped and baselined.
+ */
 export async function applyPendingMigrations(
   client: pg.Client,
   opts: ApplyOptions,
 ): Promise<ApplyResult> {
+  const policy: LockPolicy = {
+    lockTimeoutMs: Math.round(nonNegative(opts.lockTimeoutMs, DEFAULT_LOCK_TIMEOUT_MS, "--lock-timeout")),
+    lockRetries: Math.floor(nonNegative(opts.lockRetries, DEFAULT_LOCK_RETRIES, "--lock-retries")),
+    retryDelayMs: nonNegative(opts.retryDelayMs, DEFAULT_RETRY_DELAY_MS, "retry delay"),
+    onRetry: opts.onRetry,
+  };
+  if (opts.lockWaitSeconds !== undefined) nonNegative(opts.lockWaitSeconds, 0, "--lock-wait");
+  if (opts.dryRun) return applyUnlocked(client, opts, policy);
+  return withMigrationLock(client, opts, () => applyUnlocked(client, opts, policy));
+}
+
+/** The body of {@link applyPendingMigrations}, run under the lock (or as a dry run). */
+async function applyUnlocked(client: pg.Client, opts: ApplyOptions, policy: LockPolicy): Promise<ApplyResult> {
   const { scriptsDir, dryRun = false } = opts;
   const status = await getMigrationStatus(client, scriptsDir, { createTable: !dryRun });
   const { baselined, remaining } = await checkBaseline(client, status, opts.baseline);
@@ -583,29 +903,58 @@ export async function applyPendingMigrations(
     return { applied: remaining, skipped: status.applied, baselined, dryRun: true };
   }
 
-  await ensureHistoryTable(client);
   if (baselined.length > 0) await recordBaseline(client, scriptsDir, baselined);
 
   const applied: string[] = [];
   for (const filename of remaining) {
     try {
-      await applyOneFile(client, scriptsDir, filename);
+      await applyOneFile(client, scriptsDir, filename, policy);
       applied.push(filename);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      const { version } = parseMigrationName(filename);
-      throw new CliError(`Failed applying migration ${filename}: ${message}`, {
-        hint:
-          "Fix the script or, if it was applied manually, record it:\n" +
-          `  INSERT INTO ${historyRef()} (installed_rank, version, description, type, ` +
-          `script, checksum, installed_by, execution_time, success)\n` +
-          `  VALUES ((SELECT coalesce(max(installed_rank),0)+1 FROM ${historyRef()}), ` +
-          `'${version}', '<desc>', 'SQL', '${filename}', 0, current_user, 0, true);`,
-        exitCode: 1,
-      });
+      throw applyError(filename, err, policy);
     }
   }
   return { applied, skipped: status.applied, baselined, dryRun };
+}
+
+/**
+ * The error to report for a script that failed.
+ *
+ * @param filename - The script.
+ * @param err - What it threw.
+ * @param policy - The lock policy, for the lock timeout message.
+ * @returns A CliError (exit 1) with a hint fitting the cause.
+ */
+function applyError(filename: string, err: unknown, policy: LockPolicy): CliError {
+  const message = err instanceof Error ? err.message : String(err);
+  const { version } = parseMigrationName(filename);
+  if (isLockTimeout(err)) {
+    return new CliError(
+      `Failed applying migration ${filename}: it could not get its locks within ` +
+        `${policy.lockTimeoutMs} ms, ${policy.lockRetries + 1} time(s): ${message}`,
+      {
+        hint:
+          "A long query or open transaction holds a lock the script needs. Find it in " +
+          "pg_stat_activity, let it finish, and run again; or raise --lock-timeout / --lock-retries.",
+        exitCode: 1,
+      },
+    );
+  }
+  if (isUniqueViolation(err) && (err as { table?: string }).table === historyTable()) {
+    return new CliError(`Failed applying migration ${filename}: another migrator recorded it first.`, {
+      hint: "Its changes were rolled back. Run `apiome-db migrate status` to see what is applied.",
+      exitCode: 1,
+    });
+  }
+  return new CliError(`Failed applying migration ${filename}: ${message}`, {
+    hint:
+      "Fix the script or, if it was applied manually, record it:\n" +
+      `  INSERT INTO ${historyRef()} (installed_rank, version, description, type, ` +
+      `script, checksum, installed_by, execution_time, success)\n` +
+      `  VALUES ((SELECT coalesce(max(installed_rank),0)+1 FROM ${historyRef()}), ` +
+      `'${version}', '<desc>', 'SQL', '${filename}', 0, current_user, 0, true);`,
+    exitCode: 1,
+  });
 }
 
 // ──────────────────────────────── repair ────────────────────────────────
@@ -615,52 +964,70 @@ export type RepairResult = {
   realigned: string[];
   /** installed_rank values of failed (success=false) rows that were removed. */
   removedFailed: number[];
+  /**
+   * installed_rank values of second and later successful rows for one version that were removed
+   * (left by two migrators running at once before the migration lock, #7777).
+   */
+  removedDuplicates: number[];
 };
 
 /**
- * Flyway-style repair: realign recorded checksums to the current migration files and remove any
- * failed (`success = false`) history rows so they can be retried.
+ * Flyway-style repair: realign recorded checksums to the current migration files, remove any
+ * failed (`success = false`) history rows so they can be retried, and keep only the first
+ * successful row of each version. Runs under the migration lock, so never beside a migrate.
+ *
+ * @param client - Open connection, outside a transaction.
+ * @param scriptsDir - Directory holding the scripts.
+ * @returns What was realigned and removed.
  */
 export async function repairHistory(
   client: pg.Client,
   scriptsDir: string,
 ): Promise<RepairResult> {
-  const applied = await fetchAppliedMigrations(client);
-  const files = await listMigrationFiles(scriptsDir);
-  const fileByVersion = new Map<string, string>();
-  for (const file of files) fileByVersion.set(parseMigrationName(file).version, file);
+  return withMigrationLock(client, {}, async () => {
+    // The unique index waits until the duplicates it would reject are gone.
+    await ensureHistoryTable(client, { uniqueIndex: false });
+    const applied = await fetchAppliedMigrations(client, { createTable: false });
+    const files = await listMigrationFiles(scriptsDir);
+    const fileByVersion = new Map<string, string>();
+    for (const file of files) fileByVersion.set(parseMigrationName(file).version, file);
 
-  const realigned: string[] = [];
-  const removedFailed: number[] = [];
+    const realigned: string[] = [];
+    const removedFailed: number[] = [];
+    const removedDuplicates: number[] = [];
+    const seenVersions = new Set<string>();
 
-  await client.query("BEGIN");
-  try {
-    for (const row of applied) {
-      if (!row.success) {
-        await client.query(`DELETE FROM ${historyRef()} WHERE installed_rank = $1`, [
-          row.installedRank,
-        ]);
-        removedFailed.push(row.installedRank);
-        continue;
+    await client.query("BEGIN");
+    try {
+      for (const row of applied) {
+        if (!row.success || (row.version !== null && seenVersions.has(row.version))) {
+          await client.query(`DELETE FROM ${historyRef()} WHERE installed_rank = $1`, [
+            row.installedRank,
+          ]);
+          (row.success ? removedDuplicates : removedFailed).push(row.installedRank);
+          continue;
+        }
+        if (row.version === null) continue;
+        seenVersions.add(row.version);
+        const file = fileByVersion.get(row.version);
+        if (!file) continue;
+        const checksum = computeChecksum(await fs.readFile(path.join(scriptsDir, file), "utf8"));
+        if (row.checksum !== checksum) {
+          await client.query(
+            `UPDATE ${historyRef()} SET checksum = $1 WHERE installed_rank = $2`,
+            [checksum, row.installedRank],
+          );
+          realigned.push(file);
+        }
       }
-      if (row.version === null) continue;
-      const file = fileByVersion.get(row.version);
-      if (!file) continue;
-      const checksum = computeChecksum(await fs.readFile(path.join(scriptsDir, file), "utf8"));
-      if (row.checksum !== checksum) {
-        await client.query(
-          `UPDATE ${historyRef()} SET checksum = $1 WHERE installed_rank = $2`,
-          [checksum, row.installedRank],
-        );
-        realigned.push(file);
-      }
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
     }
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
-  return { realigned, removedFailed };
+    await ensureHistoryTable(client);
+    return { realigned, removedFailed, removedDuplicates };
+  });
 }
 
 // ──────────────────────────────── clean ─────────────────────────────────

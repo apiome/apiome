@@ -79,6 +79,23 @@ function parseCount(value: string | undefined, label: string): number | undefine
   return n;
 }
 
+/**
+ * Parse a duration option given in seconds (decimals allowed).
+ *
+ * @param value - The option's text, or undefined when it was not given.
+ * @param label - The option name, for the error.
+ * @returns The seconds, or undefined when not given.
+ * @throws CliError (exit 2) for anything but a non-negative number.
+ */
+function parseSeconds(value: string | undefined, label: string): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (value.trim() === "" || !Number.isFinite(n) || n < 0) {
+    throw new CliError(`${label} must be a non-negative number of seconds (got "${value}").`, { exitCode: 2 });
+  }
+  return n;
+}
+
 function parseExpiresDays(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
   const n = Number(value);
@@ -133,14 +150,27 @@ const migrateCmd = program
     "--baseline <version>",
     "History is missing but the schema is populated: record scripts up to <version> as applied without running them",
   )
+  .option(
+    "--lock-wait <seconds>",
+    "Give up when another migrate still holds the migration lock after <seconds> (default: wait until it finishes)",
+  )
+  .option(
+    "--lock-timeout <seconds>",
+    "lock_timeout for each script: give up waiting for a table lock after <seconds> (default 5; 0 = no limit)",
+  )
+  .option("--lock-retries <n>", "Run a script again up to <n> times after it hit --lock-timeout (default 3)")
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
+    const migrateOpts = {
+      scriptsDir: opts.scriptsDir,
+      dryRun: Boolean(opts.dryRun),
+      baseline: opts.baseline,
+      lockWaitSeconds: parseSeconds(opts.lockWait, "--lock-wait"),
+      lockTimeoutSeconds: parseSeconds(opts.lockTimeout, "--lock-timeout"),
+      lockRetries: parseCount(opts.lockRetries, "--lock-retries"),
+    };
     await withClient(connectionOf(g), (client) =>
-      migrate.runMigrateApply(
-        client,
-        { scriptsDir: opts.scriptsDir, dryRun: Boolean(opts.dryRun), baseline: opts.baseline },
-        modeOf(g),
-      ),
+      migrate.runMigrateApply(client, migrateOpts, modeOf(g)),
     );
   });
 
