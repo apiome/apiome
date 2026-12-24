@@ -80,10 +80,9 @@ import {
 import { isProjectPublishable } from '@/app/utils/catalog-publishable';
 import {
   buildPortfolioQualitySeries,
-  getProjectQualityHistory,
   type ProjectQualityReportSection,
-  type ProjectQualitySnapshot,
-} from '@/app/utils/project-quality-score-history';
+} from '@/app/utils/quality-history';
+import { useWorkspaceQualityHistory } from '@/app/hooks/useQualityHistory';
 import { PROJECT_DOMAIN_CATEGORY_NONE } from '@/app/utils/project-domain-categories';
 import type { ProjectOpenApiMetadata } from '@/app/utils/project-templates';
 import { useProjectPins } from '@/app/hooks/useProjectPins';
@@ -174,9 +173,8 @@ export default function ProjectsClient() {
   const searchRef = React.useRef<HTMLInputElement | null>(null);
 
   /**
-   * Bumped whenever something may have written new quality snapshots, which is the only way
-   * this screen learns that `localStorage` changed — an import finishing inside a dialog does
-   * not re-render anything out here.
+   * Bumped whenever something may have recorded new quality snapshots on the server (an import
+   * finishing inside a dialog), so the history is read again (QOT-1.1, #7923).
    */
   const [historyEpoch, setHistoryEpoch] = React.useState(0);
 
@@ -262,13 +260,9 @@ export default function ProjectsClient() {
 
   // ---- quality history --------------------------------------------------------------------
 
-  const historyById = React.useMemo<Record<string, ProjectQualitySnapshot[]>>(() => {
-    const map: Record<string, ProjectQualitySnapshot[]> = {};
-    for (const project of projects) map[project.id] = getProjectQualityHistory(project.id);
-    return map;
-    // `historyEpoch` is a real dependency: it is what says the store has been written to.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projects, historyEpoch]);
+  // The server's history (QOT-1.1, #7923): the same for everyone in the workspace. One bounded
+  // read for the whole list, again whenever an import may have recorded a snapshot.
+  const historyById = useWorkspaceQualityHistory(historyEpoch, Boolean(currentTenantId));
 
   const latestQuality = React.useMemo(
     () => latestQualityByProject(projects, historyById),
@@ -642,10 +636,10 @@ export default function ProjectsClient() {
   }, [loadProjects]);
 
   /*
-   * Re-read the score store whenever the import wizard closes, not only when it reports
-   * success. The wizard writes a snapshot the moment its analysis finishes, which is before
-   * — and independently of — the success callback; a reader who imported and then dismissed
-   * the wizard should still see the ring move.
+   * Re-read the history whenever the import wizard closes, not only when it reports success.
+   * The wizard asks the server to score the import the moment it finishes, which is before —
+   * and independently of — the success callback; a reader who imported and then dismissed the
+   * wizard should still see the ring move.
    */
   const importWasOpen = React.useRef(false);
   React.useEffect(() => {

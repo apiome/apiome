@@ -70,6 +70,12 @@ def receiver() -> Iterator[str]:
         server.server_close()
 
 
+@pytest.fixture(autouse=True)
+def _local_receiver_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Push deliveries are SSRF-guarded (#7530); the stub receiver is on 127.0.0.1."""
+    monkeypatch.setattr(settings, "ssrf_allow_private", True)
+
+
 class PushQueue:
     """The push delivery queue in memory: the batch claim and the attempt write the pipeline calls."""
 

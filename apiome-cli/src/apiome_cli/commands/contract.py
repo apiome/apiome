@@ -78,6 +78,7 @@ from apiome_cli.contract_trace import (
 )
 from apiome_cli.contract_file import ContractFileError
 from apiome_cli.contract_local_spec import is_local_path, read_local_document
+from apiome_cli.credential_mask import mask_exchanges
 from apiome_cli.contract_test import (
     SuiteResult,
     detect_build_url,
@@ -440,6 +441,12 @@ def check_exchanges(
         "--har-filter",
         help="Keep only matching HAR entries: url=PATTERN, method=GET or status=2xx. Repeatable.",
     ),
+    keep_credentials: bool = typer.Option(
+        False,
+        "--keep-credentials",
+        help="Send credential header values (Authorization, Cookie, Set-Cookie, X-API-Key, ...) as recorded. "
+        "By default they are masked on this machine (the Authorization scheme word and cookie names are kept).",
+    ),
     output_format: Optional[str] = typer.Option(
         None, "--format", help="Also render the report as junit, md or sarif (to --out, or stdout instead of the table)."
     ),
@@ -453,6 +460,11 @@ def check_exchanges(
 
     Reads each file — exchange JSON, a HAR capture, raw HTTP messages or a curl command — sends
     them as one batch, and prints one block per exchange with its findings. Nothing is stored.
+
+    What is uploaded: every exchange kept — its method, URL (query values included), headers and
+    bodies. Credential header values are masked on this machine unless --keep-credentials is given;
+    bodies and URLs are sent as recorded. A whole-browser HAR holds every site's traffic: keep only
+    yours with --har-filter url=PATTERN.
 
     A payload on its own, with no request or response around it, is checked against a schema:
     apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict
@@ -500,6 +512,8 @@ def check_exchanges(
             exchanges = read_inputs(
                 [_read_input(path) for path in paths], source=source, har_filters=filters, operation=hint
             ).exchanges
+            if not keep_credentials:
+                exchanges, _ = mask_exchanges(exchanges)
         body = build_request_body(
             spec=spec,
             exchanges=exchanges,

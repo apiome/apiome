@@ -20,7 +20,14 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from apiome_mcp import project_list_tool, spec_list_tags_tool, spec_list_tool, spec_openapi_loaders, spec_search_tool
+from apiome_mcp import (
+    project_list_tool,
+    spec_describe_tool,
+    spec_list_tags_tool,
+    spec_list_tool,
+    spec_openapi_loaders,
+    spec_search_tool,
+)
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.scope import Scope
 
@@ -155,6 +162,17 @@ def mcp_plan_check_entries() -> list[dict[str, Any]]:
                     "reason": "joined to every tag row: reading the public revisions once is the cheapest plan",
                 },
             ],
+        )
+    )
+
+    entries.append(
+        _entry(
+            "mcp.spec_describe_public",
+            f"{src}spec_describe_tool.py _DESCRIBE_QUERY_ANONYMOUS (spec.describe: one revision through "
+            "apiome.mcp_v_public_specs, whose tenant join and apiome.is_publicly_listed the planner must "
+            "inline into a primary-key lookup; RDB-16 #7785)",
+            spec_describe_tool._DESCRIBE_QUERY_ANONYMOUS,
+            {"spec_id": _VERSION},
         )
     )
 

@@ -29,7 +29,7 @@ import {
 } from '@/app/components/dialogs/destructiveConfirm';
 import { letterGradeFromOverallPercent } from '@/app/utils/numeric-score-tier';
 import { getProjectDomainCategoryLabel } from '@/app/utils/project-domain-categories';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 import {
   sortProjectsDashboardRows,
   type ProjectsDashboardSortColumn,
@@ -257,7 +257,7 @@ export interface ProjectScores {
   quality: number | null;
   /** The A–F letter the Lint orb prints, or `null` when there is no score behind it. */
   grade: string | null;
-  /** The browser-local trend, oldest first — empty when this browser has never imported. */
+  /** The recorded trend, oldest first — empty when nothing has scored the project yet. */
   history: readonly ProjectQualitySnapshot[];
 }
 
@@ -267,19 +267,20 @@ export interface ProjectScores {
  * Three rules, in this order, and the reason each exists:
  *
  * 1. **An empty project has no score at all.** A project with no versions cannot have a
- *    mean quality across them, and stale browser-local history from before its last version
- *    was deleted would otherwise light the orbs for a project that has nothing in it.
- * 2. **Browser-local history wins.** It is the newest measurement — it is written the moment
- *    an import finishes — and it is the series the trend and the sparkline are drawn from.
- *    Preferring the server's mean would make the number disagree with the shape beside it.
- * 3. **The server's version-summary score is the fallback.** An import made from the CLI, or
- *    in another browser, still has a score; it just is not in `localStorage` here.
+ *    mean quality across them, and history from before its last version was deleted would
+ *    otherwise light the orbs for a project that has nothing in it.
+ * 2. **The recorded history wins.** Its newest snapshot is the newest measurement — the
+ *    server records one each time a version is scored (QOT-1.1, #7923) — and it is the series
+ *    the trend and the sparkline are drawn from. Preferring the version-summary mean would make
+ *    the number disagree with the shape beside it.
+ * 3. **The server's version-summary score is the fallback**, while the history has not loaded
+ *    or holds nothing for the project.
  *
  * The letter follows the same ladder, and is derived from the score when the snapshot did
  * not keep one — so the Lint orb and the Quality orb can never describe different numbers.
  *
  * @param project The row.
- * @param history This project's browser-local snapshots, oldest first.
+ * @param history This project's recorded snapshots, oldest first.
  * @returns The figures both views print. See {@link ProjectScores}.
  */
 export function projectScores(
@@ -309,7 +310,7 @@ export function projectScores(
  * The latest quality score of every project, for sorting and for the header average.
  *
  * @param projects The rows.
- * @param historyById Every project's browser-local snapshots.
+ * @param historyById Every project's recorded snapshots.
  * @returns One score (or `null`) per project id.
  */
 export function latestQualityByProject(

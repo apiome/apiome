@@ -1,0 +1,28 @@
+---
+slug: push-webhooks-stay-on-the-public-internet
+title: "Push webhooks are never sent to an internal address"
+description: "A push-webhook subscription to a private, loopback or metadata address is refused with 400, and every delivery is SSRF-checked before it is sent, with redirects not followed."
+authors: [apiome]
+---
+
+**Fixed.** A push-webhook subscription could name a host inside Apiome's own network. Every event
+was then sent there, and the start of the answer, or the connection error, was shown in the
+delivery attempts. That let a workspace member probe and read internal services. (#7530)
+
+{/* truncate */}
+
+## Fixed
+
+- **Internal destinations are refused when you subscribe.** `POST` and `PATCH
+  /v1/push-webhook-subscriptions/{tenant}` answer `400` when the `url`'s host resolves to a private,
+  loopback, link-local (including the cloud metadata address) or other non-public address, or does
+  not resolve at all.
+- **Every delivery is checked before it is sent.** Subscription deliveries now go through the same
+  SSRF guard as direct-URL, contract and export webhooks, and redirects are not followed. A
+  subscription that already points inside the network gets a failed attempt that names the refusal,
+  with no response preview, and is dead-lettered after the fourth.
+- `APIOME_SSRF_ALLOW_PRIVATE=true` still lets a receiver on your own network through, for local
+  development only.
+- apiome-rest 1.984.5 (OpenAPI 1.796.5), apiome-docs 0.740.12.
+
+See [Get the change event as a webhook](/bring-in/mcp-servers#get-the-change-event-as-a-webhook).

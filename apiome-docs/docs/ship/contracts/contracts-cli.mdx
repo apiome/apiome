@@ -132,9 +132,26 @@ Each finding reads *expected … but got … at …*, where **at** is the place 
 that states no expectation shows its message. An unchecked exchange shows why — see
 [What you see](check-a-payload.mdx#what-you-see) for every reason.
 
-**Your credentials stay out of the output.** A HAR or a curl command often carries an
-`Authorization` header, a cookie or an `api_key` in the URL. They are sent to Apiome, which needs
-them to check the operation's security, but the CLI never prints them: a request's address is shown
+**What is uploaded.** Every exchange the check keeps is sent to Apiome: its method, its URL (query
+values included), its headers and its bodies. A HAR saved from a browser holds every site the browser
+talked to, signed-in sessions included; keep only your API's calls with `--har-filter url=PATTERN`.
+
+**Credential headers are masked on your machine.** A HAR, a curl command or a raw HTTP message often
+carries an `Authorization` header or a cookie. Before anything is sent, the CLI replaces their values
+with the placeholders Apiome uses when it stores a case, which still pass the security checks:
+
+| Header | Sent as |
+| --- | --- |
+| `Authorization`, `Proxy-Authorization` | The scheme word and a placeholder: `Bearer redacted-token`, `Basic cmVkYWN0ZWQ6cmVkYWN0ZWQ=` |
+| `Cookie` | Each cookie name with the value `redacted`: `session=redacted` |
+| `Set-Cookie` | The cookie name and its attributes, value `redacted`: `session=redacted; Path=/` |
+| `X-API-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `X-CSRF-Token` and the other credential headers | `redacted-credential` |
+
+Bodies and URLs are not masked: a password in the URL or a token in a body is sent as recorded.
+A check that needs the real values, such as a cookie with a `pattern` the placeholder does not
+match, takes `--keep-credentials`, which sends the headers as recorded.
+
+**Your credentials stay out of the output.** The CLI never prints them: a request's address is shown
 with its password and credential query values replaced by `redacted-credential`, and an error names
 the file and the entry, never the values in it.
 

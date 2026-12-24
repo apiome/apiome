@@ -1,19 +1,20 @@
 """The hosted mock's broker producer — XPC-2.2 (#5736).
 
-Two ways a mock event reaches a version's bound Kafka broker:
+One way a mock event reaches a version's bound Kafka broker: the periodic producer.
+:class:`PeriodicBrokerProducer` runs in the server's lifespan. Every
+``APIOME_MOCK_BROKER_REFRESH_SECONDS`` it lists the mock-enabled versions with a Kafka binding,
+starts one loop per version, and stops loops whose version lost its mock or its binding. Each loop
+publishes one record per outbound message of every publishable channel, then waits the channel
+interval (``periodic_interval_seconds``). Before every round it re-checks that the version's mock
+is still on, so turning the mock off stops the producer within one interval.
 
-* **Periodic.** :class:`PeriodicBrokerProducer` runs in the server's lifespan. Every
-  ``APIOME_MOCK_BROKER_REFRESH_SECONDS`` it lists the mock-enabled versions with a Kafka binding,
-  starts one loop per version, and stops loops whose version lost its mock or its binding. Each
-  loop publishes one record per outbound message of every publishable channel, then waits the
-  channel interval (``periodic_interval_seconds``). Before every round it re-checks that the
-  version's mock is still on, so turning the mock off stops the producer within one interval.
-* **On demand.** ``POST /{tenant}/{project}/{version}/__channels__/{channel}/publish`` calls
-  :meth:`BrokerPublisher.publish_channel` once (:mod:`apiome_mock.channel_routes`).
+The mock never sends what a caller sends it to a broker (#7759): every record is synthesised from
+the version's own spec, scenarios and fixtures, and nothing a request carries can reach
+:meth:`BrokerPublisher.publish_channel`, which takes no payload. There is no on-demand publish.
 
-Both go through :meth:`BrokerPublisher.publish_channel`, which enforces, in order: the tenant's rate
-caps (:mod:`apiome_mock.tenant_limits`, a ``broker`` bucket at the tenant's ``mock_rps`` and the
-shared monthly quota); a publishable channel; a payload that builds and validates
+:meth:`BrokerPublisher.publish_channel` enforces, in order: the tenant's rate caps
+(:mod:`apiome_mock.tenant_limits`, a ``broker`` bucket at the tenant's ``mock_rps`` and the shared
+monthly quota); a publishable channel; a payload that builds and validates
 (:func:`apiome_mock.event_payloads.build_event` — a refused record is never sent); then the send.
 Every outcome is counted in ``mock_event_publish_usage`` (V373) with the encoding used, and a sent
 record also counts as one mock request in ``mock_usage``.
@@ -40,7 +41,7 @@ from apiome_mock.broker_bindings import (
     load_tick_state,
 )
 from apiome_mock.canonical_compiler import CompiledCanonicalSpec, EventChannelRoute
-from apiome_mock.event_payloads import NO_PAYLOAD, EncodedEvent, EventRejectedError, build_event, encoding_for
+from apiome_mock.event_payloads import EncodedEvent, EventRejectedError, build_event, encoding_for
 from apiome_mock.fixture_packs import merged_template_data, parse_fixture_packs
 from apiome_mock.guard import enforce_mock_limits_for_context, record_mock_transport_event, resolve_limits_for_tenant
 from apiome_mock.kafka_adapter import KafkaAdapter
@@ -55,7 +56,6 @@ __all__ = [
     "STATUS_REJECTED",
     "STATUS_UNPUBLISHABLE",
     "STATUS_UNREACHABLE",
-    "TRIGGER_ON_DEMAND",
     "TRIGGER_PERIODIC",
     "BrokerPublisher",
     "PeriodicBrokerProducer",
@@ -66,7 +66,6 @@ __all__ = [
 _log = structlog.get_logger(__name__)
 
 TRIGGER_PERIODIC = "periodic"
-TRIGGER_ON_DEMAND = "on-demand"
 
 STATUS_PUBLISHED = "published"
 STATUS_REJECTED = "rejected"
@@ -94,8 +93,6 @@ class PublishOutcome:
         message: The canonical message key.
         reason: Why it was not published, as a category.
         detail: A field-level explanation for a rejected payload (never the payload itself).
-        payload: The published payload before encoding, for a consumer capture (PFX-9.8); never
-            part of :meth:`as_json`.
     """
 
     status: str
@@ -108,11 +105,10 @@ class PublishOutcome:
     message: str | None = None
     reason: str | None = None
     detail: str | None = None
-    payload: Any = field(default=None, compare=False, repr=False)
 
     def as_json(self) -> dict[str, Any]:
-        """The outcome as a JSON object (``None`` fields and the payload omitted)."""
-        return {key: value for key, value in self.__dict__.items() if value is not None and key != "payload"}
+        """The outcome as a JSON object (``None`` fields omitted)."""
+        return {key: value for key, value in self.__dict__.items() if value is not None}
 
 
 def scenario_for(compiled: CompiledCanonicalSpec, requested: str | None) -> Scenario | None:
@@ -161,8 +157,8 @@ class BrokerPublisher:
             version_id: The version record id.
             binding_state: The binding's current :func:`binding_state_key`, when the caller has
                 already read it (the periodic producer, once per tick). When it matches the cached
-                adapter's state the adapter is reused with no query; otherwise (or when omitted, as
-                on demand) the binding row is read.
+                adapter's state the adapter is reused with no query; otherwise (or when omitted) the
+                binding row is read.
 
         Returns:
             The adapter, or ``None`` when the version has no binding.
@@ -229,28 +225,20 @@ class BrokerPublisher:
         compiled: CompiledCanonicalSpec,
         route: EventChannelRoute,
         *,
-        trigger: str,
         scenario: Scenario | None = None,
-        payload: Any = NO_PAYLOAD,
-        message_name: str | None = None,
-        seed: int = 0,
-        api_key_id: UUID | None = None,
         binding_state: tuple[Any, ...] | None = None,
     ) -> list[PublishOutcome]:
-        """Publish the channel's outbound message(s) once.
+        """Publish one synthesised record per outbound message of the channel, once.
+
+        There is deliberately no payload argument (#7759): every record is built from the version's
+        spec, scenario and fixtures, never from anything a caller sent.
 
         Args:
             compiled: The version's compiled canonical spec.
             route: The channel.
-            trigger: ``periodic`` or ``on-demand``.
             scenario: The scenario shaping payloads.
-            payload: An explicit payload (on demand); omit to resolve one.
-            message_name: Publish only this message (on demand); default every outbound message
-                (periodic) or the first (on demand).
-            seed: Synthesis seed.
-            api_key_id: The calling key, for the audit sample (on demand).
-            binding_state: The binding state the caller read this tick (periodic), so a current
-                adapter is reused without re-reading the binding.
+            binding_state: The binding state the caller read this tick, so a current adapter is
+                reused without re-reading the binding.
 
         Returns:
             One outcome per message attempted.
@@ -262,10 +250,6 @@ class BrokerPublisher:
             return [PublishOutcome(status=STATUS_UNPUBLISHABLE, channel=channel, reason=reason)]
 
         messages = route.outbound_messages()
-        if message_name is not None:
-            messages = tuple(m for m in messages if message_name in {m.name, m.key})
-        elif trigger == TRIGGER_ON_DEMAND:
-            messages = messages[:1]
         if not messages:
             return [
                 PublishOutcome(
@@ -312,11 +296,9 @@ class BrokerPublisher:
                     message,
                     scenario=scenario,
                     fixtures=fixtures,
-                    payload=payload,
-                    seed=seed,
                 )
             except EventRejectedError as exc:
-                self._count(compiled, tenant_id, channel, encoding_for(message), trigger, published=False)
+                self._count(compiled, tenant_id, channel, encoding_for(message), TRIGGER_PERIODIC, published=False)
                 _log.info("mock_event_rejected", channel=channel, message=message.key, reason=exc.reason)
                 outcomes.append(
                     PublishOutcome(
@@ -347,7 +329,7 @@ class BrokerPublisher:
                     )
                 )
                 break
-            self._count(compiled, tenant_id, channel, event.encoding, trigger, published=True)
+            self._count(compiled, tenant_id, channel, event.encoding, TRIGGER_PERIODIC, published=True)
             record_mock_transport_event(
                 pool=self.pool,
                 tenant=tenant,
@@ -357,7 +339,6 @@ class BrokerPublisher:
                 channel=channel,
                 direction="outbound",
                 tenant_id=tenant_id,
-                api_key_id=api_key_id,
                 settings=self.settings,
             )
             outcomes.append(
@@ -370,7 +351,6 @@ class BrokerPublisher:
                     encoding=event.encoding,
                     source=event.source,
                     message=message.key,
-                    payload=event.payload,
                 )
             )
         return outcomes
@@ -435,7 +415,7 @@ class PeriodicBrokerProducer:
             scenario = scenario_for(compiled, None)
             for route in routes:
                 outcomes = await self.publisher.publish_channel(
-                    compiled, route, trigger=TRIGGER_PERIODIC, scenario=scenario, binding_state=binding_state
+                    compiled, route, scenario=scenario, binding_state=binding_state
                 )
                 for outcome in outcomes:
                     if outcome.status != STATUS_PUBLISHED:

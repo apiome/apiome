@@ -204,6 +204,7 @@ from .probe_consent_routes import router as probe_consent_router
 from .process_role import apply_role_connection_budget, reset_started_tasks
 from .project_references_routes import router as project_references_router
 from .project_repository_sources_routes import router as project_repository_sources_router
+from .quality_history_routes import router as quality_history_router
 from .project_tags_routes import router as project_tags_router
 from .project_timeline_routes import router as project_timeline_router
 from .projects_routes import router as projects_router
@@ -327,7 +328,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.650.0",
+    version="1.796.6",
 )
 
 
@@ -718,6 +719,7 @@ app.include_router(merge_request_router)
 app.include_router(review_router)
 app.include_router(draft_binding_router)
 app.include_router(project_repository_sources_router)
+app.include_router(quality_history_router)
 app.include_router(pr_back_router)
 app.include_router(repository_federation_router)
 app.include_router(provider_check_router)

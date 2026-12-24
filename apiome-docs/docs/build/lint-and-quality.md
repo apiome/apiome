@@ -86,6 +86,10 @@ re-lint. Linting runs only on *version changes* and *imports*:
   reads the version's document, sees the fingerprint no longer matches, re-lints **once**, and
   stores the new report. Opening it again is a plain read.
 
+Each stored score also records a snapshot in the project's
+[quality history](./quality-history.mdx), with what scored it (import, edit, publish,
+repository) and how much its rules checked.
+
 The server does not generate the document for this check. It reads the version's
 [stored document](../admin/document-store.mdx#rendered-documents), which is rendered once per
 change of the version. Lint fixes, a `baseRevisionId` comparison and the publish precheck read
@@ -248,6 +252,7 @@ consistency is the point of server-side scoring.
 ## Related
 
 - [How linting works](./how-linting-works.md) — rule packs, the score formula and the stored score
+- [Quality history](./quality-history.mdx) — every score a project was given, the same for everyone
 - [Built-in lint rules](./lint-rules.md) — reference for every built-in lint rule (ids, severities, rationales)
 - [Auto-fix](./auto-fix.md) — which findings Apiome can repair by itself, and which it never touches
 - [Custom lint rules](./custom-rules.md) — author your own rules in the Spectral-compatible DSL

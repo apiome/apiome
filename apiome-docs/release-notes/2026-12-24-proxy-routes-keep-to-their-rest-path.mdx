@@ -1,0 +1,33 @@
+---
+slug: proxy-routes-keep-to-their-rest-path
+title: "App API routes keep to their own REST path"
+description: "An id sent to one of the app's API routes can no longer walk out of that route's REST path, and the catch-all routes forward only the paths, methods and query parameters they name."
+authors: [apiome]
+---
+
+**Fixed.** Some of the app's API routes wrote an id from the request straight into the address of
+their apiome-rest call. An id such as `x/../../tenants/acme/repositories` made the call reach
+another REST path, under the caller's own sign-in. apiome-rest still checked what that person
+may do, so no other workspace was readable, but the call reached REST routes that were not meant
+for a browser session. (#7841)
+
+{/* truncate */}
+
+## Fixed
+
+- **Ids are checked before the call.** The catalog, project, version, class, property, path and
+  primitive routes refuse an id that is not a UUID with `400 Invalid request path`, whether it
+  came in the path, the query string or the body. Nothing is sent to apiome-rest.
+- **No `.`, `..` or slash in a path segment.** Every value that goes into a REST path is now
+  encoded as one segment, and a segment that is `.` or `..`, or that holds a slash, is refused. A
+  schema reference with such a segment is refused with `400 The schema reference is not valid.`
+- **Catch-all routes name what they forward.** `/api/style-guides`, `/api/quality-policy`,
+  `/api/verification-policy`, `/api/verification-targets`, `/api/consumers`, `/api/sdk-settings`,
+  `/api/slate` and the nested `/api/paths` routes used to forward every sub-path, the whole query
+  string and every method. They now answer `404` for a path they do not serve, `405` for a method
+  the path does not have, and `400 Unknown query parameter: <name>` for a query parameter the
+  route does not take.
+- **`/api/slate` serves the release routes only**: sites, releases, environments, promote, roll
+  back and retention. The other Slate REST routes have no screen in the app and are not reachable
+  through it.
+- apiome-ui 0.794.5, apiome-docs 0.740.8.

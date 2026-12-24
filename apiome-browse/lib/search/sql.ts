@@ -54,7 +54,8 @@ export const SEARCH_KIND_CAP = 1000;
 export const PUBLIC_VERSION_GATES = `v.published = true
       AND v.visibility = 'public'
       AND ${LIVE_TENANT_GATES}
-      AND p.deleted_at IS NULL
+      AND p.deleted_at IS NULL AND p.enabled IS TRUE
+      AND v.enabled IS TRUE
       AND v.deleted_at IS NULL`;
 
 /** Escape `%`, `_` and `\` so a value is matched literally inside an ILIKE pattern. */
@@ -652,6 +653,7 @@ function scopeSql(request: SearchRequest, params: Params): string {
     ? `JOIN apiome.versions v ON v.project_id = b.project_id
                              AND v.published = true
                              AND v.visibility = 'public'
+                             AND v.enabled IS TRUE
                              AND v.deleted_at IS NULL`
     : `JOIN apiome.versions v ON v.id = b.latest_version_id
                              AND ${PUBLIC_VERSION_ROW_GATES}`;
@@ -673,7 +675,7 @@ function scopeSql(request: SearchRequest, params: Params): string {
       JOIN apiome.projects p ON p.id = b.project_id
       ${versionJoin}
       WHERE ${LIVE_TENANT_GATES}
-        AND p.deleted_at IS NULL${owner.map((clause) => `\n        AND ${clause}`).join('')}`;
+        AND p.deleted_at IS NULL AND p.enabled IS TRUE${owner.map((clause) => `\n        AND ${clause}`).join('')}`;
 }
 
 /** The `sv` filter of the search statement: the scope filters that depend on the version. */

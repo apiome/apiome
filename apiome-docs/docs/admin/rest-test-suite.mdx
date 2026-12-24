@@ -35,7 +35,8 @@ runner ([CI workflow security](./ci-workflow-security.mdx)).
 The suite runs without a database: the workflow sets `DATABASE_URL` empty. A test marked
 `requires_db` skips itself when no database is reachable, with the reason (`no database reachable`,
 or the migration it needs, such as `V494 not applied`). The suites that need a migrated database run
-in their own workflows: **Apiome REST Job Handling (database)** and the golden path.
+in their own workflows: **Apiome REST Job Handling (database)** and the golden path
+([The end-to-end runs in CI](./end-to-end-tests.mdx)).
 
 To run them locally, point `DATABASE_URL` at a database migrated with `apiome-db migrate`.
 `scripts/test-stack.sh up` makes one, migrated and seeded, and prints its URL

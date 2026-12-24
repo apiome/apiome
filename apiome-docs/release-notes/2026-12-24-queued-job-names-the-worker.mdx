@@ -1,0 +1,15 @@
+---
+slug: queued-job-names-the-worker
+title: "A job that stays queued now says a worker is missing"
+description: "When the CLI gives up waiting for a job that is still queued, its message names apiome-worker."
+authors: [apiome]
+---
+
+When `apiome import` or `apiome jobs show --wait` times out on a job still `queued`, the message now
+adds that the job is waiting for a worker: start `apiome-worker`, or run the REST service with
+`APIOME_REST_ROLE=all`. (#8106)
+
+{/* truncate */}
+
+The contract action's fixture stack now starts `apiome-worker` and `apiome-scheduler` beside `rest`,
+so its import no longer waits forever. No other script, workflow or page starts `rest` alone.

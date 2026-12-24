@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Apiome operations prototype</title>
+<meta name="claude:search" content="A dense, graph-first operations dashboard prototype for a web platform, with sample data. Shows latency heatmap, request, job queue, database, container, storage and backup charts with a shared crosshair, drag to zoom, comparison with the previous period and incident markers. Like Grafana or Datadog, but opinionated.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e4e5e8,#0c0d0e);--panel:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--dim:light-dark(#5f5f5f,#a3a3a3);--grid:light-dark(#e7e7e7,#303030);--axis:light-dark(#c2c2c2,#474747);--hot:light-dark(#d94300,#ff6a26);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
+--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Geist,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{padding-inline:max(16px,1.4vw)}
+header{padding-top:18px}h1{font-size:30px;line-height:1.05;margin:0;font-weight:600;letter-spacing:-.02em}
+header p{margin:6px 0 0;color:var(--dim);max-width:80ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px max(16px,1.4vw);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.seg{display:flex;background:var(--panel);border-radius:7px;padding:2px}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;min-height:36px}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel)}button:focus-visible,a:focus-visible,svg:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+#when{font-variant-numeric:tabular-nums;color:var(--dim)}#reset{background:var(--hot);color:#fff}[hidden]{display:none!important}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin-bottom:2px}
+.kpi>div{background:var(--panel);padding:12px 14px}.kpi span{color:var(--dim);font-size:13px}.kpi b{display:block;font-size:25px;font-weight:600;line-height:1.2}
+h2{font-size:19px;font-weight:600;margin:26px 0 8px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}h2 small{font-size:14px;font-weight:400;color:var(--dim)}
+.g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.p{background:var(--panel);padding:11px 13px 9px;grid-column:span 4;display:flex;flex-direction:column}
+.w12{grid-column:span 12}.w8{grid-column:span 8}.w6{grid-column:span 6}.w3{grid-column:span 3}
+.p header{padding:0;display:flex;gap:8px;align-items:baseline}.p h3{margin:0;font-size:14px;font-weight:600;flex:1}
+.src{font-size:13px;color:var(--dim);white-space:nowrap}.src.new::before{content:"+ ";color:var(--hot);font-weight:600}
+.p header button{min-height:24px;padding:1px 7px;font-size:13px;color:var(--dim)}.p header button:hover{color:var(--ink)}
+.lg{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--dim);margin-top:2px}.lg button{min-height:24px;padding:2px 0;font-size:13px;display:flex;align-items:center;gap:5px}.lg button.off{opacity:.35}
+.lg i{width:12px;height:3px;border-radius:2px;background:var(--c)}
+.lg i.box{height:10px;width:10px}
+svg{display:block;width:100%;touch-action:pan-y;user-select:none}svg text{font:12px Geist,system-ui,sans-serif;fill:var(--dim);font-variant-numeric:tabular-nums}
+canvas{display:block}.plot{position:relative}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--panel);box-shadow:0 0 0 1px var(--axis),0 6px 22px #0004;border-radius:7px;padding:8px 10px;font-size:13px;min-width:150px;max-width:290px}
+#tip p{margin:0;display:flex;gap:7px;align-items:center}#tip i{width:11px;height:3px;background:var(--c)}#tip b{font-variant-numeric:tabular-nums;font-weight:600}#tip span{color:var(--dim)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--dim);text-align:right;padding:4px 8px;white-space:nowrap}td{text-align:right;padding:4px 8px;border-top:1px solid var(--grid);white-space:nowrap}th:first-child,td:first-child{text-align:left}td svg{width:110px;display:inline-block;vertical-align:middle}
+.ev{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:4px 0 0}.ev dt{font-variant-numeric:tabular-nums;color:var(--dim)}.ev dd{margin:0}
+.row{display:grid;grid-template-columns:120px 1fr 64px;gap:10px;align-items:center;padding:4px 0;font-size:13px}.bar{height:12px;background:var(--grid);border-radius:0 4px 4px 0;position:relative}.bar i{position:absolute;inset:0 auto 0 0;border-radius:0 4px 4px 0;background:var(--c,var(--s1))}.row b{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+dialog{background:var(--panel);color:var(--ink);border:0;border-radius:10px;max-width:min(900px,94vw);width:100%;max-height:80vh;padding:18px}dialog::backdrop{background:#0008}
+footer{padding-block:24px;color:var(--dim);max-width:90ch}
+@media(max-width:1000px){.p,.w3{grid-column:span 6}.w12,.w8,.w6{grid-column:span 12}}
+@media(max-width:620px){.g>.p{grid-column:span 12}}
+</style></head><body>
+<header><h1>Apiome operations</h1><p>Prototype with simulated data: one incident, from the export that started it to the database it filled. Hover any chart to read every chart at that moment. Drag across one to zoom.</p></header>
+<nav><div class="seg" id="ranges" role="group" aria-label="Time range"></div><button id="reset" hidden>Reset zoom</button><div class="seg"><button id="cmp" aria-pressed="false">Compare with previous period</button></div><span id="when"></span></nav>
+<main><div class="kpi" id="kpi"></div><div id="out"></div></main>
+<footer>“Today” marks numbers Apiome already measures, but keeps only in memory or as a live reading. “+” marks numbers that need a new collector. No history is stored for either yet. Names, limits and values here are examples, not your production.</footer>
+<div id="tip" hidden></div><dialog id="dlg" aria-label="Chart data"></dialog>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),H=3600e3,M=60e3,NOW=Math.floor(Date.now()/M)*M,N=150;
+const RANGES={'1h':H,'6h':6*H,'24h':24*H,'7d':168*H,'30d':720*H};
+let range='6h',zoom=null,cmp=false,hover=null;const off={};
+const hash=(a,b)=>{let x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x)};
+const noise=(s,t,p)=>{const u=t/p,i=Math.floor(u),f=u-i,k=f*f*(3-2*f);return (hash(s,i%99991)*(1-k)+hash(s,(i+1)%99991)*k)*2-1};
+const nz=(s,t)=>.5*noise(s,t,5*H)+.3*noise(s+1,t,40*M)+.2*noise(s+2,t,4*M);
+const day=t=>.62+.38*Math.sin((new Date(t).getHours()+new Date(t).getMinutes()/60-8.5)/24*2*Math.PI);
+const T0=NOW-160*M; // incident starts
+const bump=(t,a,b,r=9*M,d=16*M)=>{const x=t-T0-a*M,y=t-T0-b*M;return x<0?0:x<r?x/r:y<0?1:Math.exp(-y/d)};
+const inc=t=>bump(t,14,58)*(1+.22*nz(700,t)+.1*noise(703,t,7*M)),jobs=t=>bump(t,2,62)*(1+.2*nz(705,t)+.08*noise(708,t,9*M)),spike=t=>Math.max(0,noise(77,t,50*M)-.72)*2.2;
+const S=(name,c,f)=>({name,c:`var(--s${c})`,f});
+const rps=t=>210*day(t)*(1+.18*nz(1,t));
+const lat=q=>t=>({p50:34,p95:170,p99:410}[q])*(1+.16*nz(q.length+q.charCodeAt(1),t)+spike(t)*.5+inc(t)*({p50:.9,p95:3.1,p99:5.6}[q]));
+const err=t=>Math.max(.01,.06+.05*nz(9,t)+spike(t)*.1+inc(t)*2.3);
+const pos=(b,s,a=.2)=>t=>Math.max(0,b*(1+a*nz(s,t)));
+const saw=(per,lo,hi,s)=>t=>lo+(hi-lo)*((t/per+hash(s,1))%1);
+const conn=t=>Math.min(97,15+21*day(t)+4*nz(20,t)+44*inc(t));
+const EVENTS=[[NOW-26*H,'Deploy','REST 1.984.0'],[T0-7*M,'Deploy','REST 1.984.1'],[T0+22*M,'Alert','Oldest export waiting over 5 min'],[T0+58*M,'Change','Export pool raised from 2 to 4']];
+const span=()=>zoom||[NOW-RANGES[range],NOW];
+const fmt={ms:v=>v>=1000?(v/1000).toFixed(v<1e4?1:0)+' s':Math.round(v)+' ms',pct:v=>+v.toFixed(v<10?2:0)+'%',n:v=>v>=1e4?(v/1e3).toFixed(0)+'K':v>=100?Math.round(v).toLocaleString():(+v.toFixed(1)).toString(),s:v=>v>=5400?(v/3600).toFixed(1)+' h':v>=90?+(v/60).toFixed(v<600?1:0)+' min':Math.round(v)+' s',gb:v=>+v.toFixed(v<10?1:0)+' GB',mb:v=>v>=1024?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB',mbs:v=>+v.toFixed(1)+' MB/s'};
+const clock=(t,l)=>new Date(t).toLocaleString([],l>30*H?{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}:{hour:'2-digit',minute:'2-digit'});
+const P=(title,o)=>({title,h:150,u:'n',w:'',...o});
+const SVC=[['UI',1],['Browse',2],['REST',3],['MCP',4],['Mock',5],['Worker',6],['Scheduler',7]];
+const KINDS=[['Import',1,9,.25],['Export',2,14,1],['Auto-export',3,20,.55],['Lint',4,5,.12],['MCP discovery',5,30,.2],['Repository poll',6,24,.3]];
+const SECT=[
+['Traffic','what users feel',[
+ P('Response time distribution, REST',{type:'heat',w:'w8',h:270,u:'ms',src:1}),
+ P('Latency percentiles',{u:'ms',h:248,src:1,s:[S('p50',1,lat('p50')),S('p95',2,lat('p95')),S('p99',3,lat('p99'))],lim:[1000,'Target p99']}),
+ P('Requests per second by result',{type:'stack',src:1,s:[S('2xx and 3xx',1,t=>rps(t)*(.955-inc(t)*.03)),S('4xx',4,t=>rps(t)*.042*(1+.4*nz(4,t))),S('5xx',8,t=>rps(t)*err(t)/100)]}),
+ P('Error rate (5xx)',{u:'pct',src:1,s:[S('5xx',8,err)],lim:[1,'Alert']}),
+ P('Error budget left, 30 days at 99.9%',{u:'pct',src:0,s:[S('Budget',1,t=>{let v=88-((t-(NOW-720*H))/(720*H))*22;const x=(t-T0-14*M)/(60*M);return v-(x<0?0:Math.min(1,x)*19)})],max:100}),
+ P('Requests in flight by service',{src:0,s:SVC.slice(0,5).map(([n,c],i)=>S(n,c,t=>[9,5,14,6,4][i]*day(t)*(1+.3*nz(30+i*5,t))+inc(t)*[8,1,46,5,0][i]))}),
+ P('SQL statements per request, p95',{src:0,s:[S('Statements',1,t=>19+3*nz(61,t)+inc(t)*6)],lim:[50,'Warn']}),
+ P('Open streams',{src:0,s:[S('MCP sessions',4,t=>64*day(t)*(1+.12*nz(64,t))),S('Mock event streams',5,t=>31*day(t)*(1+.2*nz(67,t))),S('Export progress',3,t=>7*day(t)*(1+.3*nz(70,t))+jobs(t)*21)]}),
+ P('Slowest routes in this range',{type:'routes',w:'w12',src:0})]],
+['Jobs','worker, scheduler and queue',[
+ P('Waiting jobs by type',{type:'stack',w:'w6',h:190,src:1,s:KINDS.map(([n,c,b,k],i)=>S(n,c,t=>Math.max(0,b*.22*(1+.6*nz(100+i*7,t))+jobs(t)*k*150)))}),
+ P('Oldest waiting job by type',{w:'w6',h:190,u:'s',src:1,s:KINDS.slice(0,4).map(([n,c,b,k],i)=>S(n,c,t=>Math.max(0,b*(1+.5*nz(140+i*7,t))+jobs(t)*k*820))),lim:[300,'Alert']}),
+ P('Worker slots in use',{u:'pct',src:1,s:[S('Export pool',2,t=>Math.min(100,34*day(t)+9*nz(170,t)+jobs(t)*78)),S('Import pool',1,t=>Math.min(100,Math.max(0,24*day(t)+10*nz(173,t)+jobs(t)*24))),S('Scheduled pool',7,t=>18+8*nz(176,t))],max:100}),
+ P('Run time by type, p95',{u:'s',src:1,s:KINDS.slice(0,4).map(([n,c,b],i)=>S(n,c,t=>[11,26,31,4][i]*(1+.25*nz(180+i*7,t)+inc(t)*[.5,2.2,1.7,.3][i])))}),
+ P('Finished per minute by outcome',{type:'stack',src:1,s:[S('Succeeded',1,t=>22*day(t)*(1+.25*nz(210,t))*(1-inc(t)*.45)),S('Retried',4,t=>1.1*(1+.6*nz(213,t))+inc(t)*5),S('Failed',8,t=>Math.max(0,.35*(1+nz(216,t))+inc(t)*2.4))]}),
+ P('Scheduler lag',{h:225,u:'s',src:1,s:[S('Lag',7,t=>Math.max(0,2.2+1.6*nz(220,t)+spike(t)*8+inc(t)*17))],lim:[60,'Alert']}),
+ P('Failures by format and stage',{type:'matrix',w:'w8',src:1})]],
+['Database','PostgreSQL',[
+ P('Connections by service',{type:'stack',w:'w6',h:190,src:0,s:[['REST',3,.52],['Worker',6,.2],['MCP',4,.13],['Mock',5,.08],['UI',1,.07]].map(([n,c,k],i)=>S(n,c,t=>conn(t)*k*(1+.1*nz(240+i*5,t)))),lim:[100,'max_connections']}),
+ P('Time spent by statement',{type:'stack',w:'w6',h:190,u:'ms',src:0,s:[['Read version document',1,210],['Claim next job',2,120],['Insert classes',3,160],['Access check',4,85],['Search catalog',5,70]].map(([n,c,b],i)=>S(n,c,t=>b*day(t)*(1+.2*nz(260+i*5,t))+inc(t)*[520,790,240,60,30][i]))}),
+ P('Sessions waiting on a lock',{src:0,s:[S('Waiting',8,t=>Math.max(0,.4+.8*nz(290,t)+inc(t)*13))]}),
+ P('Cache hit ratio',{u:'pct',src:0,s:[S('Hit ratio',1,t=>Math.min(99.95,99.4+.3*nz(293,t)-inc(t)*4.6))],min:90,max:100}),
+ P('Longest open transaction',{u:'s',src:0,s:[S('Longest',2,t=>Math.max(.2,3+3*nz(296,t)+spike(t)*20+inc(t)*88))],lim:[120,'Warn']}),
+ P('Write-ahead log',{u:'mbs',src:0,s:[S('WAL',3,t=>1.9*day(t)*(1+.4*nz(299,t))+jobs(t)*7.5)]}),
+ P('Dead rows by table',{u:'pct',src:0,s:[S('job',2,t=>saw(3.1*H,2,17,1)(t)),S('agent_invocations',4,saw(9*H,3,19,2)),S('versions',1,saw(19*H,1,9,3))],lim:[20,'Vacuum']}),
+ P('Size by table',{type:'stack',u:'gb',src:0,s:[['Documents',1,24],['agent_invocations',4,11],['Quality snapshots',3,4],['Other',7,9]].map(([n,c,b])=>S(n,c,t=>b*(1-(NOW-t)/(720*H)*.19)))})]],
+['Machines and storage','each container against its limit',[
+ P('Processor by container, % of its limit',{type:'multi',w:'w12',u:'pct',src:0,k:'cpu'}),
+ P('Memory by container, % of its limit',{type:'multi',w:'w12',u:'pct',src:0,k:'mem'}),
+ P('Disk used, with 30-day forecast',{type:'forecast',w:'w8',h:190,u:'pct',src:0}),
+ P('Network at the proxy',{h:168,u:'mbs',src:0,s:[S('Out',1,t=>14*day(t)*(1+.2*nz(330,t))+jobs(t)*9),S('In',2,t=>3*day(t)*(1+.3*nz(333,t))+jobs(t)*5)]})]],
+['Safety net','backups, certificates and the public edge',[
+ P('Backups, last 30 nights',{type:'backups',w:'w6',src:1}),
+ P('Certificate days left',{type:'certs',w:'w6',src:0}),
+ P('Refused at the proxy, per minute',{type:'stack',w:'w6',src:0,s:[S('404 internal path',7,t=>Math.max(0,1.6+2*nz(350,t)+spike(t)*30)),S('413 body too large',2,t=>Math.max(0,.3+.4*nz(353,t))),S('429 rate limited',4,t=>Math.max(0,4*day(t)*(1+.5*nz(356,t))))]}),
+ P('Sign-ins per minute',{type:'stack',w:'w6',src:0,s:[S('Succeeded',1,t=>3.4*day(t)*(1+.4*nz(360,t))),S('Failed',8,t=>Math.max(0,.5+.4*nz(363,t)+spike(t)*7))]})]]];
+$('#ranges').innerHTML=Object.keys(RANGES).map(k=>`<button data-r="${k}">${k}</button>`).join('');
+const L=[];
+$('#out').innerHTML=SECT.map(([h,sub,ps],i)=>`<h2>${h} <small>${sub}</small></h2><div class="g">${(i?'':'<section class="p w12" id="health"><header><h3>Service health</h3><span class="src">Today</span></header><div class="plot"></div></section>')+ps.map(p=>{p.id=L.push(p)-1;const d=p.s||['heat','multi','forecast'].includes(p.type);return `<section class="p ${p.w}" id="p${p.id}"><header><h3>${p.title}</h3><span class="src ${p.src?'':'new'}">${p.src?'Today':'New'}</span>${d&&p.s?`<button data-d="${p.id}" aria-label="Data for ${p.title}">Data</button>`:''}</header>${p.s&&p.s.length>1?`<div class="lg">${p.s.map((s,j)=>`<button data-l="${p.id}:${j}" style="--c:${s.c}"><i class="${p.type=='stack'?'box':''}"></i>${s.name}</button>`).join('')}</div>`:''}<div class="plot"></div></section>`}).join('')}</div>`).join('');
+const nice=m=>{const e=10**Math.floor(Math.log10(m||1)),f=m/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=3?3:f<=4?4:f<=5?5:10)*e};
+const PADL=62;
+function frame(W,Ht,y0,y1,u,ticks=4){const [a,b]=span(),x=t=>PADL+(t-a)/(b-a)*(W-PADL-8),y=v=>Ht-20-(v-y0)/(y1-y0)*(Ht-30);let g='';
+ for(let i=0;i<=ticks;i++){const v=y0+(y1-y0)*i/ticks;g+=`<path d="M${PADL} ${y(v)}H${W-8}" stroke="var(--${i?'grid':'axis'})"/><text x="${PADL-6}" y="${y(v)+4}" text-anchor="end">${fmt[u](v)}</text>`}
+ return {x,y,g:g+xticks(W,Ht,x)}}
+function xticks(W,Ht,x){const [a,b]=span(),n=Math.max(2,Math.floor((W-PADL)/(b-a>30*H?125:85)));let g='';for(let i=0;i<n;i++){const t=a+(b-a)*(i+.5)/n;g+=`<text x="${x(t)}" y="${Ht-4}" text-anchor="middle">${b-a>3*24*H?new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}):clock(t,b-a>30*H?b-a:0)}</text>`}return g}
+const marks=(x,Ht)=>EVENTS.filter(e=>e[0]>span()[0]&&e[0]<span()[1]).map(e=>`<path d="M${x(e[0])} 6V${Ht-20}" stroke="${e[1]=='Alert'?'var(--crit)':'var(--dim)'}" stroke-dasharray="2 3"/>`).join('');
+const xs=()=>{const [a,b]=span();return Array.from({length:N},(_,i)=>a+(b-a)*i/(N-1))};
+const line=(ts,f,x,y)=>'M'+ts.map(t=>x(t).toFixed(1)+' '+y(f(t)).toFixed(1)).join('L');
+const cross=(Ht)=>`<path class="cx" d="M0 6V${Ht-20}" stroke="var(--hot)" stroke-width="1.5" visibility="hidden"/>`;
+function chart(p,el){const W=el.clientWidth,Ht=p.h,ts=xs(),ss=p.s.map((s,j)=>({...s,j})).filter(s=>!off[p.id+':'+s.j]),sh=span()[1]-span()[0],st=p.type=='stack';
+ let top=0;ts.forEach(t=>{const v=ss.map(s=>s.f(t));top=Math.max(top,st?v.reduce((a,b)=>a+b,0):Math.max(0,...v));if(cmp)top=Math.max(top,st?ss.reduce((a,s)=>a+s.f(t-sh),0):Math.max(0,...ss.map(s=>s.f(t-sh))))});
+ if(p.lim&&top>p.lim[0]*.35)top=Math.max(top,p.lim[0]*1.08);const q=top/4*1.02,y1=p.max||(p.u=='s'&&q>30?nice(q/60)*60:nice(q))*4,y0=p.min||0,F=frame(W,Ht,y0,y1,p.u);let g=F.g+marks(F.x,Ht);
+ if(st){const base=ts.map(()=>0);ss.forEach(s=>{const lo=[...base];ts.forEach((t,i)=>base[i]+=s.f(t));g+=`<path d="M${ts.map((t,i)=>F.x(t).toFixed(1)+' '+F.y(base[i]).toFixed(1)).join('L')}L${ts.map((t,i)=>F.x(t).toFixed(1)+' '+F.y(lo[i]).toFixed(1)).reverse().join('L')}Z" fill="${s.c}" stroke="var(--panel)" stroke-width="1"/>`});
+  if(cmp)g+=`<path d="${line(ts,t=>ss.reduce((a,s)=>a+s.f(t-sh),0),F.x,F.y)}" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/>`}
+ else ss.forEach(s=>{if(ss.length==1)g+=`<path d="${line(ts,s.f,F.x,F.y)}L${F.x(ts[N-1])} ${F.y(y0)}L${F.x(ts[0])} ${F.y(y0)}Z" fill="${s.c}" opacity=".1"/>`;if(cmp)g+=`<path d="${line(ts,t=>s.f(t-sh),F.x,F.y)}" fill="none" stroke="${s.c}" stroke-dasharray="3 3" opacity=".6"/>`;g+=`<path d="${line(ts,s.f,F.x,F.y)}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round"/>`});
+ if(p.lim&&p.lim[0]<=y1)g+=`<path d="M${PADL} ${F.y(p.lim[0])}H${W-8}" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${PADL+5}" y="${F.y(p.lim[0])-5}" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">${p.lim[1]} ${fmt[p.u](p.lim[0])}</text>`;
+ el.innerHTML=`<svg height="${Ht}" role="img" aria-label="${p.title}">${g}${cross(Ht)}</svg>`}
+const BK=[5,10,20,40,80,160,320,640,1280,2560,5120,10240];
+const share=(t,i)=>{const mu=Math.log2(lat('p50')(t)/5),z=i+.5-mu,w=1.15+inc(t)*.5;return Math.exp(-z*z/(2*w*w))+inc(t)*.34*Math.exp(-((i-8.6)**2)/1.6)+.012*Math.exp(-((i-6.5)**2)/3)};
+const RAMP=()=>matchMedia('(prefers-color-scheme:dark)').matches&&document.documentElement.dataset.theme!='light'||document.documentElement.dataset.theme=='dark'?['#191919','#0e3d7e','#1757ac','#2370cd','#338ced','#6aabf1','#b6d5f8']:['#ffffff','#cce3fd','#9dc8f7','#6aabf1','#338ced','#1b64be','#0e3d7e'];
+function heat(p,el){const W=el.clientWidth,Ht=p.h,c=Math.floor((W-PADL-8)/7),[a,b]=span(),bh=(Ht-30)/12,R=RAMP();let g='';const cw=(W-PADL-8)/c;
+ for(let k=0;k<c;k++){const t=a+(b-a)*(k+.5)/c,v=BK.map((_,i)=>share(t,i)*(.82+.36*hash(i*7+3,Math.floor(t/M)))),sum=v.reduce((x,y)=>x+y);v.forEach((q,i)=>{const z=Math.min(6,Math.ceil(Math.sqrt(q/sum/.34)*6-.55));if(z>0)g+=`<rect x="${(PADL+k*cw).toFixed(1)}" y="${(Ht-20-(i+1)*bh).toFixed(1)}" width="${(cw-1).toFixed(1)}" height="${(bh-1).toFixed(1)}" fill="${R[z]}"/>`})}
+ const x=t=>PADL+(t-a)/(b-a)*(W-PADL-8),y=v=>Ht-20-Math.log2(Math.max(5,v)/5)*bh;BK.forEach((v,i)=>{if(i%2==0)g+=`<text x="${PADL-6}" y="${Ht-20-i*bh+4}" text-anchor="end">${fmt.ms(v)}</text>`});
+ const q=lat('p99'),ts=xs(),pd=line(ts,q,x,y);g+=marks(x,Ht)+`<path d="${pd}" fill="none" stroke="var(--panel)" stroke-width="5"/><path d="${pd}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;const e=y(q(ts[N-1]));g+=`<text x="${W-12}" y="${e-9}" text-anchor="end" style="fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px">p99 ${fmt.ms(q(ts[N-1]))}</text>`;
+ p.tip=t=>{const v=BK.map((_,i)=>share(t,i)),s=v.reduce((a,b)=>a+b);return [['p50',fmt.ms(lat('p50')(t))],['p95',fmt.ms(lat('p95')(t))],['p99',fmt.ms(q(t)),'var(--hot)'],['of requests over 1.3 s',fmt.pct(v.slice(8).reduce((a,b)=>a+b)/s*100)]]};
+ el.innerHTML=`<svg height="${Ht}" role="img" aria-label="${p.title}">${g}${xticks(W,Ht,x)}${cross(Ht)}</svg>`}
+const ROUTES=[['POST /v1/export',2.6,410,1],['POST /v1/import',3.1,380,.7],['GET /v1/versions/{id}/document',24,96,.9],['GET /v1/catalog/search',18,120,.35],['GET /v1/projects/{tenant}',41,44,.4],['PUT /v1/classes/{id}',9,61,.5],['POST /v1/quality/score',5,230,.3],['GET /v1/ops/jobs',.4,75,.5]];
+const spark=(f,c='var(--s1)')=>{const ts=xs().filter((_,i)=>i%4==0),v=ts.map(f),m=Math.max(...v);return `<svg viewBox="0 0 110 22" height="22" aria-hidden="true"><path d="M${v.map((q,i)=>(i/(v.length-1)*108+1).toFixed(1)+' '+(20-q/m*18).toFixed(1)).join('L')}" fill="none" stroke="${c}" stroke-width="1.5"/></svg>`};
+const avg=f=>xs().reduce((a,t)=>a+f(t),0)/N;
+function routes(p,el){const sh=span()[1]-span()[0];const R=ROUTES.map(([n,r,b,k],i)=>{const f=t=>b*4*(1+.2*nz(400+i*5,t)+inc(t)*k*6);return {n,r:avg(t=>r*day(t)*(1+.2*nz(440+i*5,t))),b:b*(1+avg(inc)*k),f,p99:avg(f),prev:avg(t=>f(t-sh)),e:avg(t=>err(t)*k*1.2),q:Math.round(8+i*3.1+b/30)}}).sort((a,b)=>b.p99-a.p99);
+ el.innerHTML=`<div class="scroll"><table><tr><th>Route<th>Per second<th>p50<th>p99<th>p99 trend<th>Against previous<th>5xx<th>Statements</tr>${R.map(r=>{const d=(r.p99/r.prev-1)*100;return `<tr><td>${r.n}<td>${r.r.toFixed(1)}<td>${fmt.ms(r.b)}<td>${fmt.ms(r.p99)}<td>${spark(r.f)}<td>${d>0?'▲':'▼'} ${Math.abs(d).toFixed(0)}%<td>${fmt.pct(r.e)}<td>${r.q}`}).join('')}</table></div>`}
+function matrix(p,el){const F=['OpenAPI','AsyncAPI','GraphQL','Protobuf','Avro','RAML','WSDL','Postman'],T=['Fetch','Parse','Convert','Validate','Write','Deliver'],R=RAMP(),k=Math.max(1,(span()[1]-span()[0])/(6*H))**.8;
+ el.innerHTML=`<div class="scroll"><table><tr><th>Format${T.map(t=>'<th>'+t).join('')}</tr>${F.map((f,i)=>`<tr><td>${f}${T.map((t,j)=>{const v=Math.round((hash(i+3,j+9)**4*11+(i==0&&j>3?19:0)+(i==5&&j==1?13:0))*k),z=v?Math.min(6,1+Math.floor(Math.log2(v+1))):0;return `<td style="background:${R[z]};color:${z>3!=(R[0]=='#191919')?'#fff':z?'#0b0b0b':'var(--dim)'};border:1px solid var(--panel)">${v}`}).join('')}`).join('')}</table></div>`}
+const CONT=[['caddy',12,22],['ui',24,48],['browse',14,36],['rest',38,57],['mcp',16,41],['mock',9,28],['worker',31,52],['scheduler',5,19],['postgres',34,71],['minio',7,30]];
+const cf=(k,i)=>t=>{const [n,c,m]=CONT[i],b=inc(t)*({rest:38,worker:0,postgres:49,ui:12}[n]||2)+(n=='worker'?jobs(t)*61:0);return k=='cpu'?Math.min(100,Math.max(1,c*day(t)*1.2*(1+.35*nz(500+i*5,t))+b)):Math.min(98,m*(1+.05*nz(560+i*5,t))+b*.36+(n=='mcp'?((t/(31*H))%1)*24:0))};
+function multi(p,el){const W=el.clientWidth,cols=Math.max(2,Math.floor(W/210)),w=Math.floor((W-(cols-1)*12)/cols),h=74,ts=xs().filter((_,i)=>i%2==0),[a,b]=span();
+ el.innerHTML=`<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:10px 12px">${CONT.map(([n],i)=>{const f=cf(p.k,i),x=t=>(t-a)/(b-a)*w,y=v=>h-2-v/100*(h-6),pk=Math.max(...ts.map(f)),d=line(ts,f,x,y);return `<div><div style="display:flex;font-size:13px"><span style="flex:1">${n}</span><span style="color:var(--dim)">now ${Math.round(f(b))}%, peak ${pk>=85?'▲ ':''}${Math.round(pk)}%</span></div><svg height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="M0 ${y(100)}H${w}M0 ${y(50)}H${w}" stroke="var(--grid)"/><path d="M0 ${y(0)}H${w}" stroke="var(--axis)"/><path d="${d}L${w} ${y(0)}L0 ${y(0)}Z" fill="var(--s1)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="2"/><path class="cx" data-m="1" d="M0 0V${h}" stroke="var(--hot)" stroke-width="1.5" visibility="hidden"/></svg></div>`}).join('')}</div>`;
+ p.tip=t=>CONT.map(([n],i)=>[n,Math.round(cf(p.k,i)(t))+'%'])}
+function forecast(p,el){const W=el.clientWidth,Ht=p.h,D=24*H,a=NOW-30*D,b=NOW+30*D,x=t=>PADL+(t-a)/(b-a)*(W-PADL-8),y=v=>Ht-20-v/100*(Ht-30),f=t=>58+(t-a)/(30*D)*13+.8*nz(600,t)+(t>T0?1.6:0),e=f(NOW),r=13/30,ts=Array.from({length:90},(_,i)=>a+(NOW-a)*i/89);let g='';[0,25,50,75,100].forEach(v=>g+=`<path d="M${PADL} ${y(v)}H${W-8}" stroke="var(--grid)"/><text x="${PADL-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`);
+ [-28,-14,0,14,28].forEach(d=>g+=`<text x="${x(NOW+d*D)}" y="${Ht-4}" text-anchor="middle">${d?new Date(NOW+d*D).toLocaleDateString([],{month:'short',day:'numeric'}):'Today'}</text>`);
+ g+=`<path d="M${x(NOW)} ${y(e)}L${x(b)} ${y(Math.min(100,e+30*r*1.45))}L${x(b)} ${y(e+30*r*.6)}Z" fill="var(--s1)" opacity=".18"/><path d="M${x(NOW)} ${y(e)}L${x(b)} ${y(e+30*r)}" stroke="var(--s1)" stroke-width="2" stroke-dasharray="4 4"/><path d="${line(ts,f,x,y)}" fill="none" stroke="var(--s1)" stroke-width="2"/><path d="M${PADL} ${y(90)}H${W-8}" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${PADL+5}" y="${y(90)-4}">Act by 90%</text><text x="${x(NOW)+8}" y="${y(e)+24}" style="fill:var(--ink)">${Math.round(e)}% now, 90% in about ${Math.round((90-e)/r)} days</text>`;
+ el.innerHTML=`<svg height="${Ht}" role="img" aria-label="${p.title}">${g}</svg>`}
+function backups(p,el){const W=el.clientWidth,Ht=150,w=(W-PADL-8)/30;let g='';[0,10,20,30].forEach(v=>g+=`<path d="M${PADL} ${125-v*3.6}H${W-8}" stroke="var(--grid)"/><text x="${PADL-6}" y="${129-v*3.6}" text-anchor="end">${v} GB</text>`);
+ for(let i=0;i<30;i++){const miss=i==17,v=20+i*.21+hash(i,4),t=NOW-(29-i)*24*H,X=PADL+i*w,d=new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});g+=miss?`<text x="${X+w/2}" y="121" text-anchor="middle" style="fill:var(--crit);font-weight:600">✕<title>${d}: no backup</title></text>`:`<rect x="${X+1}" y="${125-v*3.6}" width="${w-2}" height="${v*3.6}" rx="2" fill="var(--s1)"><title>${d}: ${v.toFixed(1)} GB, ${Math.round(6+v/4)} min</title></rect>`}
+ el.innerHTML=`<svg height="${Ht}" role="img" aria-label="${p.title}">${g}<text x="${PADL}" y="145">One night missed. Last restore practised 19 days ago.</text></svg>`}
+function certs(p,el){el.innerHTML=[['app',71],['browse',71],['api',64],['mcp',64],['mock',22],['studio',58],['customer domains',41]].map(([n,d])=>`<div class="row"><span>${n}</span><div class="bar"><i style="width:${d/90*100}%;--c:${d<30?'var(--warn)':'var(--s1)'}"></i></div><b>${d<30?'⚠ ':''}${d} days</b></div>`).join('')}
+function health(){const el=$('#health .plot'),W=el.clientWidth,n=Math.floor((W-88)/7),[a,b]=span(),cw=(W-88)/n;let g='';SVC.forEach(([s],r)=>{g+=`<text x="0" y="${r*20+15}" style="fill:var(--ink)">${s}</text>`;for(let k=0;k<n;k++){const t=a+(b-a)*(k+.5)/n,v=s=='REST'?inc(t):s=='Worker'?jobs(t):s=='UI'?inc(t)*.6:s=='MCP'?inc(t)*.45:0,c=v>.75?2:v>.35?1:0,h=[14,9,15][c];g+=`<rect x="${80+k*cw}" y="${r*20+3+(15-h)/2}" width="${cw-1.5}" height="${h}" fill="var(--${['good','warn','crit'][c]})" ${c?'':'opacity=".55"'}/>`}});
+ const x=t=>80+(t-a)/(b-a)*(W-88);let last=-99;EVENTS.filter(e=>e[0]>a&&e[0]<b).forEach(e=>{const X=x(e[0]);g+=`<path d="M${X} 0V146" stroke="var(--ink)" stroke-dasharray="2 3"/>`});
+ el.innerHTML=`<svg height="150" role="img" aria-label="Health of each service over time">${g}<path class="cx" d="M0 0V146" stroke="var(--hot)" stroke-width="1.5" visibility="hidden"/></svg><div class="lg"><span style="--c:var(--good)">Short green: healthy</span><span>Thin yellow: slow</span><span>Tall red: failing its target</span></div><dl class="ev">${EVENTS.filter(e=>e[0]>a&&e[0]<b).map(e=>`<dt>${clock(e[0],b-a)}</dt><dd>${e[1]}: ${e[2]}</dd>`).join('')}</dl>`;el.firstChild.dataset.l=80}
+const DR={heat,routes,matrix,multi,forecast,backups,certs};
+function kpi(){const ts=xs(),mx=f=>Math.max(...ts.map(f)),sh=span()[1]-span()[0];const old=t=>4+jobs(t)*820;
+ $('#kpi').innerHTML=[['Availability',(100-avg(err)).toFixed(3)+'%'],['Requests per second',fmt.n(avg(rps))],['Worst p99',fmt.ms(mx(lat('p99')))],['Longest wait in the queue',fmt.s(mx(old))],['Peak connections',Math.round(mx(conn))+' of 100'],['Last backup','7.2 h ago']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}
+function draw(){const [a,b]=span();document.querySelectorAll('#ranges button').forEach(x=>x.setAttribute('aria-pressed',!zoom&&x.dataset.r==range));$('#reset').hidden=!zoom;$('#when').textContent=clock(a,99*H)+' to '+clock(b,99*H);kpi();health();L.forEach(p=>{const el=$(`#p${p.id} .plot`);(DR[p.type]||chart)(p,el)})}
+const live=e=>{const v=e.target.closest?.('.plot svg');if(!v||!$('.cx',v))return;const r=v.getBoundingClientRect(),m=$('.cx',v).dataset.m,l=m?0:+(v.dataset.l||PADL),f=(e.clientX-r.left-l)/(r.width-l-(m?0:8)),[a,b]=span();return {v,t:a+(b-a)*Math.max(0,Math.min(1,f))}};
+function show(t){const [a,b]=span(),f=(t-a)/(b-a);document.querySelectorAll('.cx').forEach(c=>{if(t==null)return c.setAttribute('visibility','hidden');const v=c.ownerSVGElement,m=c.dataset.m,l=m?0:+(v.dataset.l||PADL),W=m?v.viewBox.baseVal.width:v.clientWidth;c.setAttribute('visibility','visible');c.setAttribute('transform',`translate(${l+f*(W-l-(m?0:8))} 0)`)})}
+const tip=$('#tip');let drag=null;
+addEventListener('pointermove',e=>{const q=live(e);if(!q){if(hover!=null){hover=null;show(null);tip.hidden=true}return}hover=q.t;show(q.t);const sec=q.v.closest('section'),p=L[+sec.id.slice(1)];let rows=[];if(p?.tip)rows=p.tip(q.t);else if(p?.s){rows=p.s.map((s,j)=>off[p.id+':'+j]?null:[s.name,fmt[p.u](s.f(q.t)),s.c]).filter(Boolean);if(p.type=='stack')rows.push(['Total',fmt[p.u](p.s.reduce((a,s,j)=>a+(off[p.id+':'+j]?0:s.f(q.t)),0))])}else if(sec.id=='health')rows=[['5xx',fmt.pct(err(q.t))],['REST p99',fmt.ms(lat('p99')(q.t))]];
+ tip.innerHTML=`<span>${clock(q.t,99*H)}${drag?', release to zoom':''}</span>`+rows.map(r=>`<p style="--c:${r[2]||'transparent'}"><i></i><b>${r[1]}</b><span>${r[0]}</span></p>`).join('');tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(4,e.clientX+16+w>innerWidth?e.clientX-w-16:e.clientX+16)+'px';tip.style.top=Math.max(4,Math.min(innerHeight-h-8,e.clientY+14))+'px'});
+addEventListener('pointerdown',e=>{if(e.pointerType=='touch')return;const q=live(e);drag=q&&q.t});
+addEventListener('pointerup',e=>{const q=live(e);if(drag&&q&&Math.abs(q.t-drag)>(span()[1]-span()[0])*.03&&Math.abs(q.t-drag)>4*M){zoom=[Math.min(q.t,drag),Math.max(q.t,drag)];draw()}drag=null});
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r){range=b.dataset.r;zoom=null;draw()}else if(b.id=='reset'){zoom=null;draw()}else if(b.id=='cmp'){cmp=!cmp;b.setAttribute('aria-pressed',cmp);draw()}else if(b.dataset.l){const k=b.dataset.l,p=L[+k.split(':')[0]];off[k]=!off[k];if(p.s.every((_,j)=>off[p.id+':'+j]))p.s.forEach((_,j)=>off[p.id+':'+j]=false);p.s.forEach((_,j)=>$(`[data-l="${p.id}:${j}"]`).classList.toggle('off',!!off[p.id+':'+j]));draw()}
+ else if(b.dataset.d){const p=L[+b.dataset.d],ts=xs().filter((_,i)=>i%6==0);$('#dlg').innerHTML=`<header style="display:flex;padding:0"><h3 style="flex:1;margin:0">${p.title}${p.lim?` (${p.lim[1]}: ${fmt[p.u](p.lim[0])})`:''}</h3><button id="shut">Close</button></header><div class="scroll"><table><tr><th>Time${p.s.map(s=>'<th>'+s.name).join('')}</tr>${ts.map(t=>`<tr><td>${clock(t,99*H)}${p.s.map(s=>'<td>'+fmt[p.u](s.f(t))).join('')}`).join('')}</table></div>`;$('#dlg').showModal()}else if(b.id=='shut')$('#dlg').close()});
+let w0=0;const ro=new ResizeObserver(()=>{if(innerWidth!=w0){w0=innerWidth;draw()}});ro.observe(document.body);
+const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+draw();
+}
+</script></body></html>

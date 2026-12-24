@@ -6,12 +6,65 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.983.6] - 2026-12-24
+## [1.984.6] - 2026-12-24
 
 ### Fixed
-- **A WSDL import no longer sends the stored credential to other hosts (RCH-10, #7533).** OpenAPI 1.795.6.
+- **A WSDL import no longer sends the stored credential to other hosts (RCH-10, #7533).** OpenAPI 1.796.6.
   - `fetch_wsdl_service` sends the `Authorization` / API-key headers only to documents on the description's origin
     (scheme, host, port); a `wsdl:import`, `xs:import` or `xs:include` on another origin is fetched without them.
+
+## [1.984.5] - 2026-12-24
+
+### Security
+- **Push-webhook subscriptions never reach an internal host (RCH-7, #7530).** OpenAPI 1.796.5.
+  - `_deliver_one_http` always sends through `build_guarded_client(follow_redirects=False)`; before,
+    only direct-URL rows did, so a subscription's answer or connect error was read back as the preview.
+  - Create and `PATCH` with a `url` call `ssrf_guard.validate_url`: a non-public or unresolvable host is a `400`.
+
+## [1.984.4] - 2026-12-24
+
+### Fixed
+- **HSTS on a Slate custom domain covers that hostname only (REL-11, #8100).** OpenAPI 1.796.4.
+  - The edge sends `max-age=86400`, without `includeSubDomains` or `preload`; `tlsPolicy.hstsMaxAgeSeconds`
+    and the domain checklist report it.
+  - The public proxy answers `404` for `/v1/internal/*` and the SSO `provision` route. Callers outside the
+    Compose network must use a private REST address.
+
+## [1.984.3] - 2026-12-24
+
+### Security
+- **Dependencies upgraded past their advisories; the image installs `uv.lock` (REL-3, #8083).** OpenAPI 1.796.3.
+  - FastAPI 0.136.3 with Starlette 1.11.2 (0.137+ nests included routers in `app.routes`; kept below it), PyJWT 2.15.1, python-dotenv 1.2.4, python-multipart 0.0.37,
+    cryptography 51.0.1, anyio, certifi, dnspython, graphql-core, pyasn1, urllib3 and pydantic-settings; the
+    `pyproject.toml` floors rose to match.
+  - The Dockerfile installs with `uv sync --locked --no-dev` into `/app/.venv`; `requirements.txt` is gone.
+  - Pillow 13.0.0 (moderate, no fix released) is recorded in `docs/security/DEPENDENCY_ADVISORIES.md`.
+
+## [1.984.2] - 2026-12-24
+
+### Fixed
+- **A worker scores an import for the quality history (QOT-1.1, #7923).** OpenAPI 1.796.2.
+  - `POST /v1/tenants/{tenant}/projects/{project}/versions/{version}/quality/snapshots` ran the whole-document
+    lint and the external validator in the request. It now submits a `lint.capture` job and answers `201` with
+    the snapshot, or `202` with `job_id` and `status_path` when the scoring outlasts the wait
+    (`Prefer: wait=N`). `tests/test_job_request_boundary.py` passes again.
+
+## [1.984.1] - 2026-12-24
+
+### Fixed
+- **The end-to-end runs pass again and run every night (REL-13, #8103).** OpenAPI 1.796.1.
+  - The golden path sends the seeded MCP API key (new dev seed `011_mcp_api_key.sql`, same secret as the
+    REST key) and checks that MCP refuses a call without one; it stopped at MCP since 2026-07-31.
+  - It also checks that a Viewer is refused a write (403) and that Browse shows published versions and
+    hides a private draft. `tests/test_golden_path_auth.py` pins the session token it signs to REST.
+  - The golden path and the OLO journey run nightly on `main`; a failed night opens or updates one issue.
+  - The Catalog Journey's two jobs pick every host port free, MinIO's included, and use the visible
+    export acknowledgement.
+
+## [1.984.0] - 2026-12-24
+
+### Added
+- Quality snapshots at every scoring, with history APIs (#7923).
 
 ## [1.983.5] - 2026-12-24
 

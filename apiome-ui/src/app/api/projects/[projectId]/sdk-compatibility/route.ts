@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedTenantContext, type SessionUser } from '@lib/primitives-api-proxy';
 import { restErrorMessage } from '@lib/rest-error-message';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
+import { restCall } from '@lib/rest-call';
 
 type RouteCtx = { params: Promise<{ projectId: string }> };
 
@@ -23,11 +24,10 @@ export async function GET(request: NextRequest, ctx: RouteCtx): Promise<NextResp
     }
     const { projectId } = await ctx.params;
     const version = request.nextUrl.searchParams.get('version');
-    const query = version ? `?${new URLSearchParams({ version }).toString()}` : '';
-    const url = `${REST_API_BASE_URL}/tenants/${encodeURIComponent(context.tenantSlug)}/projects/${encodeURIComponent(
-      projectId,
-    )}/sdk-compatibility${query}`;
-    const response = await fetch(url, {
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['tenants', context.tenantSlug, 'projects', projectId, 'sdk-compatibility'],
+      query: { version: version || undefined },
       headers: createRestAuthHeaders(context.user as SessionUser),
       cache: 'no-store',
     });

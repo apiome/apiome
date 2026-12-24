@@ -1,0 +1,92 @@
+name: Deploy Proxy
+
+# The public proxy's rules (REL-11, #8100): which paths answer 404, body limits, timeouts and HSTS.
+# `deploy/tests/test_caddy_rules.py` runs the real Caddyfiles in the Caddy version production uses,
+# with stub services behind it. It reads the REST and mock sources for internal routes, so it also
+# runs when those change: a new internal route the proxy does not hide fails here.
+#
+# Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
+
+on:
+  push:
+    branches: [ main ]
+    paths: &paths
+      - 'deploy/**'
+      - 'docker-compose.prod.yml'
+      - 'docker-compose.pact-broker.yml'
+      - 'apiome-rest/openapi.json'
+      - 'apiome-rest/src/app/*routes.py'
+      - 'apiome-rest/src/app/slate_domains.py'
+      - 'apiome-mock/src/**'
+      - '.github/workflows/deploy-proxy.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit to a pull request cancels the older build; a build of `main` that has started
+# always finishes (GitHub keeps only the newest of those still waiting).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rules:
+    name: Proxy rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The newest 2.8, which `caddy:2.8-alpine` in the Compose files is.
+      CADDY_VERSION: 2.8.4
+      # sha512 of caddy_2.8.4_linux_amd64.tar.gz, from the release's checksums file.
+      CADDY_SHA512: b8bec15d14fb033562af9f207850027bcbaa1f891edc9efe00d38bf39e1bf9944f8b6b8eba041ddd4c171cd70c905174c704d705be2f23bc678fe1eaf37a2485
+      CADDY_REQUIRED: '1'
+      ACME_EMAIL: ops@example.test
+      DEPLOY_API_DOMAIN: api.example.test
+      DEPLOY_MCP_DOMAIN: mcp.example.test
+      DEPLOY_MOCK_DOMAIN: mock.example.test
+      DEPLOY_STUDIO_DOMAIN: studio.example.test
+      BROKER_DOMAIN: broker.example.test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # A pinned release, verified against its checksum before it runs.
+      - name: Install Caddy
+        run: |
+          set -euo pipefail
+          archive="caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/$archive"
+          echo "${CADDY_SHA512}  $RUNNER_TEMP/$archive" | sha512sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" caddy
+          echo "CADDY_BIN=$RUNNER_TEMP/caddy" >> "$GITHUB_ENV"
+
+      - name: caddy validate
+        run: |
+          set -euo pipefail
+          for file in deploy/Caddyfile deploy/Caddyfile.pact-broker; do
+            "$CADDY_BIN" validate --adapter caddyfile --config "$file"
+          done
+
+      - name: Proxy rule tests
+        run: python3 -m unittest -v deploy/tests/test_caddy_rules.py
+
+      # The nginx version of the rules, with a throwaway certificate where the file names one.
+      - name: nginx -t
+        run: |
+          set -euo pipefail
+          command -v nginx >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq nginx; }
+          live=/etc/letsencrypt/live/example.com
+          sudo mkdir -p "$live" /etc/nginx/snippets
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.com \
+            -keyout "$live/privkey.pem" -out "$live/fullchain.pem" 2>/dev/null
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo cp deploy/nginx/apiome-proxy.conf /etc/nginx/snippets/
+          sudo cp deploy/nginx/apiome.conf /etc/nginx/conf.d/
+          sudo nginx -t

@@ -33,7 +33,9 @@
     "ansi-regex": "5.0.1",
     "string-width": "4.2.3",
     "strip-ansi": "6.0.1",
-    "lru-cache@npm:^10.4.3": "npm:10.4.3"
+    "lru-cache@npm:^10.4.3": "npm:10.4.3",
+    "mermaid@npm:>=11.6.0": "npm:12.3.0",
+    "dompurify@npm:3.2.7": "npm:3.5.2"
   },
   "devDependencies": {
     "turbo": "^2.9.6"

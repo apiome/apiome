@@ -55,6 +55,44 @@ Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8
 Caddy over the internal compose network; Postgres is internal-only. The overlay's header comment
 enumerates every change versus the dev base.
 
+### 1.1 What the proxy blocks, and why
+
+`deploy/Caddyfile` is the only public door. The rules below are tested in CI
+(`.github/workflows/deploy-proxy.yml`) on the Caddy version this stack runs.
+
+| Rule | Why |
+|------|-----|
+| `404` for `/v1/internal/*` and `/v1/tenants/*/sso/providers/*/provision` on the API hostname | Service-to-service routes that rest on one shared token. The services call them at `http://rest:8000`, inside the network. |
+| `404` for `/__sandbox__` and `/__preview__` on the mock hostname | The same; REST calls them at `http://mock:8775`. |
+| `/v1/ops/*` stays **public** | Every route checks for a platform administrator, who opens `/v1/ops/dashboard` in a browser. The Caddyfile shows how to limit it to an address. |
+| `413` for a body over 48 MiB (API, Studio), 4 MiB (MCP), 2 MiB (mock), 1 MiB (customers' domains) | A large request stops at the proxy. The largest import, a 32 MiB archive, is about 43 MiB sent as base64. If you raise `APIOME_ARCHIVE_MAX_TOTAL_BYTES`, raise `max_size` too. |
+| 10 s for a request's headers, 5 min for its body | A slow sender cannot hold a connection. Responses have no limit, so event streams and MCP sessions stay open. |
+| `Strict-Transport-Security: max-age=86400` on customers' domains, without `includeSubDomains` or `preload` | It must bind only the hostname the customer attached, not their other subdomains. |
+
+A new internal route goes in the `(rest_internal)` or `(mock_internal)` list at the top of the file;
+CI fails until it does. `deploy/Caddyfile.pact-broker` carries the same REST list.
+
+> **Before upgrading to this version:** a service outside this Compose network, such as a separately
+> hosted **apiome-ui**, must reach REST at a private address (`REST_API_BASE_URL`), not at
+> `https://$DEPLOY_API_DOMAIN`. Through the public hostname its internal calls now get `404`: provider
+> buttons saved on the admin screen disappear, single sign-on stops adding members, and sign-in
+> events are not recorded.
+
+**A host that runs nginx** (in front of the UI and Browse, or of everything): `deploy/nginx/apiome.conf`
+has the same rules. Replace the hostnames, certificate paths and upstream addresses, delete the sites
+that host does not serve. Remove the stock default site (`/etc/nginx/sites-enabled/default` or
+`/etc/nginx/conf.d/default.conf`), because the file has its own default server. Then:
+
+```bash
+sudo mkdir -p /etc/nginx/snippets
+sudo cp deploy/nginx/apiome-proxy.conf /etc/nginx/snippets/
+sudo cp deploy/nginx/apiome.conf /etc/nginx/conf.d/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+It replaces `X-Forwarded-For` rather than appending to it, because Browse counts requests by the first
+entry. Customers' own domains stay on Caddy, which issues their certificates on demand.
+
 ---
 
 ## 2. Prerequisites (fresh host)
@@ -189,6 +227,13 @@ curl -fsS -o /dev/null -w "%{http_code}\n" https://$DEPLOY_STUDIO_DOMAIN/  # Stu
 `/readyz` returns 200 only once REST can reach a **migrated** database; a 503 means migrations
 have not been applied (re-check §4.4). The deploy is "working" when REST, MCP, and Studio respond over HTTPS.
 
+The internal paths must answer `404` from outside, token or not (§1.1):
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://$DEPLOY_API_DOMAIN/v1/internal/auth-providers/resolved
+curl -s -o /dev/null -w "%{http_code}\n" https://$DEPLOY_MOCK_DOMAIN/__preview__
+```
+
 If you configured sign-in providers from the admin screen (§3.1), verify that path explicitly —
 it is the one part of the stack whose failure mode is silence:
 
@@ -294,6 +339,14 @@ dc ps                         # verify healthy
 
 Because the migration is a separate gated step, schema and code roll forward together but are
 reviewed independently. Always take the pre-migration backup — it is the §8 rollback point.
+
+Only one `migrate` runs at a time: a second one (another replica's init container, a manual run)
+waits for the first and then finds nothing pending; it prints that it is waiting. Each script gives
+up on a table lock after 5 s and is tried again 3 times, so a busy table fails the migration with
+"could not get its locks" instead of stalling traffic. Then find the long query or open transaction
+in `pg_stat_activity`, let it finish, and run the step again (or pass `--lock-timeout <seconds>` /
+`--lock-retries <n>` to `migrate`). If `migrate` reports a version recorded as applied more than
+once, run `dc --profile migrate run --rm migrate repair` first (#7777).
 
 ### 7.1 Upgrading across the linked-account token encryption change (#4960, migration V275)
 

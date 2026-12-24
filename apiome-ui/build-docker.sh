@@ -109,7 +109,8 @@ build_image() {
     fi
 
     # Execute build
-    docker build --platform linux/amd64 "${build_args[@]}" .
+    # Repository root context: the image installs the workspace's yarn.lock (REL-3, #8083).
+    docker build --platform linux/amd64 "${build_args[@]}" -f Dockerfile ..
 
     if [ $? -eq 0 ]; then
         print_success "Docker image built successfully"

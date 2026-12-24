@@ -87,8 +87,8 @@ ENGINE_ENTRY_POINTS: Dict[str, FrozenSet[str]] = {
     "lint_report_engine": frozenset({"build_lint_report", "_lint_revision", "_score_revision"}),
     # Lint: rebuild, lint and store a revision's score (import, push, fork).
     "version_quality_capture": frozenset({"capture_version_quality_score"}),
-    # Lint: the ``lint.revision`` job handler.
-    "lint_jobs": frozenset({"run_lint_revision_job", "lint_revision_outcome"}),
+    # Lint: the ``lint.revision`` and ``lint.capture`` job handlers.
+    "lint_jobs": frozenset({"run_lint_revision_job", "lint_revision_outcome", "run_lint_capture_job"}),
     # Conversion (JOB-1.16, #7999): emit, analyze and (for a commit) mint a Project from a catalog
     # item; a conversion pack may run an external converter.
     "conversion_job": frozenset({"preview_conversion", "run_conversion"}),

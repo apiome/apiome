@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The fixture stack the contract-action workflow runs the action against (SCT-5.5 / #7400).
 #
-#   stack.sh up    Postgres → migrate → seed → MinIO → REST (the compose `rest` image, which carries
-#                  the spec-import worker), then imports openapi.yaml as the project
+#   stack.sh up    Postgres → migrate → seed → MinIO → REST (role `api`) → apiome-worker and
+#                  apiome-scheduler (imports run as jobs in the worker; `rest` alone would leave
+#                  the import `queued (0%)` until it timed out), then imports openapi.yaml as the project
 #                  `contract-action-fixture`, version 1.0.0 (a draft), with the dev seed's key.
 #                  Writes APIOME_BASE_URL, FIXTURE_TENANT and FIXTURE_API_KEY to GITHUB_ENV.
 #   stack.sh down  Saves the stack's logs to $STACK_LOG_DIR (when set) and removes the stack.
@@ -29,8 +30,8 @@ PROJECT=contract-action-fixture
 
 case "${1:-}" in
   up)
-    echo "==> Fixture stack ${COMPOSE_PROJECT_NAME}: postgres, migrate, seed, minio, rest"
-    docker compose up --build --wait rest
+    echo "==> Fixture stack ${COMPOSE_PROJECT_NAME}: postgres, migrate, seed, minio, rest, worker, scheduler"
+    docker compose up --build --wait rest apiome-worker apiome-scheduler
     base_url="http://127.0.0.1:${APIOME_REST_HTTP_PORT:-8000}"
 
     echo "==> Import tests/stack/openapi.yaml as ${PROJECT} 1.0.0"

@@ -1,5 +1,6 @@
 """Push webhook subscription API (#2587)."""
 
+import ipaddress
 from unittest.mock import patch
 
 import psycopg2.errors
@@ -23,6 +24,37 @@ def _auth():
     app.dependency_overrides[validate_authentication] = lambda: _MOCK_JWT
     yield
     app.dependency_overrides.pop(validate_authentication, None)
+
+
+#: Hosts the fake resolver answers with a private address; everything else is public.
+_INTERNAL_HOSTS = {"internal-host.corp": ["10.0.0.5"], "metadata.corp": ["169.254.169.254"]}
+
+
+def _fake_resolve(host):
+    """Resolve without the network.
+
+    An IP literal is itself, a host in :data:`_INTERNAL_HOSTS` private, a ``.invalid`` host does
+    not resolve (as the real resolver reports it), anything else is public.
+    """
+    from app.ssrf_guard import SSRFError
+
+    try:
+        ipaddress.ip_address(host)
+        return [host]
+    except ValueError:
+        pass
+    if host.endswith(".invalid"):
+        raise SSRFError(f"could not resolve host '{host}'")
+    return _INTERNAL_HOSTS.get(host, ["93.184.216.34"])
+
+
+@pytest.fixture(autouse=True)
+def _dns(monkeypatch):
+    """Subscription URLs are SSRF-checked at create and update (#7530): resolve them offline."""
+    from app.config import settings
+
+    monkeypatch.setattr("app.ssrf_guard._resolve_host_ips", _fake_resolve)
+    monkeypatch.setattr(settings, "ssrf_allow_private", False)
 
 
 def test_create_rejects_non_https_url():
@@ -122,6 +154,91 @@ def test_normalize_rejects_userinfo():
         )
         assert r.status_code == 400
         mdb.create_push_webhook_subscription.assert_not_called()
+
+
+# ---------------------------------------------------------------------------------------------
+# RCH-7 (#7530): an internal destination is refused up front
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url, address",
+    [
+        ("https://internal-host.corp/hook", "10.0.0.5"),
+        ("https://metadata.corp/latest", "169.254.169.254"),
+        ("https://127.0.0.1:8443/hook", "127.0.0.1"),
+        ("https://[::ffff:10.1.2.3]/hook", "::ffff:10.1.2.3"),
+    ],
+)
+def test_create_refuses_an_internal_destination(url, address):
+    with patch("app.push_webhook_subscriptions_routes.db") as mdb:
+        r = client.post(
+            "/v1/push-webhook-subscriptions/tn",
+            json={"url": url, "signingSecret": "x" * 16},
+        )
+    assert r.status_code == 400
+    assert f"non-public address {address}" in r.json()["detail"]
+    mdb.create_push_webhook_subscription.assert_not_called()
+
+
+def test_create_refuses_a_host_that_does_not_resolve():
+    with patch("app.push_webhook_subscriptions_routes.db") as mdb:
+        r = client.post(
+            "/v1/push-webhook-subscriptions/tn",
+            json={"url": "https://nowhere.invalid/hook", "signingSecret": "x" * 16},
+        )
+    assert r.status_code == 400
+    assert "could not resolve host" in r.json()["detail"]
+    mdb.create_push_webhook_subscription.assert_not_called()
+
+
+def test_update_refuses_an_internal_destination():
+    with patch("app.push_webhook_subscriptions_routes.db") as mdb:
+        r = client.patch(
+            "/v1/push-webhook-subscriptions/tn/11111111-1111-1111-1111-111111111111",
+            json={"url": "https://internal-host.corp/hook"},
+        )
+    assert r.status_code == 400
+    assert "non-public address 10.0.0.5" in r.json()["detail"]
+    mdb.update_push_webhook_subscription.assert_not_called()
+
+
+def test_update_without_a_url_does_not_resolve_anything(monkeypatch):
+    def _must_not_resolve(_host):
+        raise AssertionError("no URL was sent, so nothing should be resolved")
+
+    monkeypatch.setattr("app.ssrf_guard._resolve_host_ips", _must_not_resolve)
+    with patch("app.push_webhook_subscriptions_routes.db") as mdb:
+        mdb.update_push_webhook_subscription.return_value = {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "url": "https://example.com/hook",
+            "active": False,
+            "signing_secret_ref": "ref",
+        }
+        r = client.patch(
+            "/v1/push-webhook-subscriptions/tn/11111111-1111-1111-1111-111111111111",
+            json={"active": False},
+        )
+    assert r.status_code == 200
+
+
+def test_ssrf_allow_private_lets_a_development_receiver_on_localhost(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ssrf_allow_private", True)
+    with patch("app.push_webhook_subscriptions_routes.db") as mdb:
+        mdb.create_push_webhook_subscription.return_value = {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "url": "https://127.0.0.1:8443/hook",
+            "active": True,
+            "signing_secret_ref": "ref",
+        }
+        r = client.post(
+            "/v1/push-webhook-subscriptions/tn",
+            json={"url": "https://127.0.0.1:8443/hook", "signingSecret": "x" * 16},
+        )
+    assert r.status_code == 200
+    mdb.create_push_webhook_subscription.assert_called_once()
 
 
 def test_get_single_ok():

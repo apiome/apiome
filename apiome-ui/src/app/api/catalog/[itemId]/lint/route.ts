@@ -16,6 +16,7 @@ import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
 import { fetchLintReport } from '@lib/lint-run';
+import { safeRestUrl, UNSAFE_REST_PATH_MESSAGE } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -70,9 +71,10 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Tenant not found' }, { status: 404 });
     }
     const { itemId } = await params;
-    const url =
-      `${REST_API_BASE_URL}/catalog/${encodeURIComponent(tenant.slug)}` +
-      `/${encodeURIComponent(itemId)}/lint`;
+    const url = safeRestUrl(['catalog', tenant.slug, itemId, 'lint'], null, REST_API_BASE_URL);
+    if (!url) {
+      return NextResponse.json({ success: false, error: UNSAFE_REST_PATH_MESSAGE }, { status: 400 });
+    }
     // JOB-1.15: a report that is not stored yet is linted by a worker; follow the run to its end.
     const response = await fetchLintReport(url, {
       headers: createAuthHeaders(user),

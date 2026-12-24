@@ -22,7 +22,7 @@ from apiome_mock.broker_producer import BrokerPublisher, PeriodicBrokerProducer
 from apiome_mock.callback_dispatch import build_dispatcher
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.capture import build_capture_proxy
-from apiome_mock.channel_routes import CHANNELS_SEGMENT, handle_channel_publish, handle_list_channels
+from apiome_mock.channel_routes import CHANNELS_SEGMENT, handle_list_channels
 from apiome_mock.consumer_capture import (
     CaptureLink,
     close_capture_recorder,
@@ -173,8 +173,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
         retention_hours=settings.capture_retention_hours,
     )
 
-    # Kafka broker producer (#5736, XPC-2.2): on-demand publishes always go through the publisher;
-    # the periodic producer runs only when enabled (turn it off on all but one replica).
+    # Kafka broker producer (#5736, XPC-2.2): only the periodic producer publishes, and only the
+    # mock's own synthesised records (#7759); it runs only when enabled (turn it off on all but one
+    # replica).
     broker_publisher = BrokerPublisher(pool=pool, settings=settings)
     periodic_producer: PeriodicBrokerProducer | None = None
     producer_task: asyncio.Task[None] | None = None
@@ -513,8 +514,9 @@ def create_app() -> FastAPI:
             )
         return response
 
-    # Event channel control routes (#5736, XPC-2.2): the channel listing and on-demand Kafka
-    # publish. Declared before the REST catch-all; `__channels__` is a reserved segment.
+    # Event channel control route (#5736, XPC-2.2): the channel listing. Declared before the REST
+    # catch-all; `__channels__` is a reserved segment. There is no on-demand publish (#7759): the
+    # mock never sends what a caller sends to a broker.
     @app.get(f"/{{tenant}}/{{project}}/{{version}}/{CHANNELS_SEGMENT}")
     async def list_channels_route(request: Request, tenant: str, project: str, version: str) -> Response:
         pool: AsyncConnectionPool = app.state.db_pool
@@ -527,27 +529,6 @@ def create_app() -> FastAPI:
             pool=pool,
             cache=app.state.canonical_spec_cache,
             api_key=validated_key,
-        )
-
-    @app.post(f"/{{tenant}}/{{project}}/{{version}}/{CHANNELS_SEGMENT}/{{channel_key:path}}/publish")
-    async def publish_channel_route(
-        request: Request, tenant: str, project: str, version: str, channel_key: str
-    ) -> Response:
-        pool: AsyncConnectionPool = app.state.db_pool
-        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(pool, api_key=raw_api_key, tenant_slug=tenant)
-        return await handle_channel_publish(
-            request,
-            tenant=tenant,
-            project=project,
-            version=version,
-            channel_key=channel_key,
-            pool=pool,
-            cache=app.state.canonical_spec_cache,
-            publisher=app.state.broker_publisher,
-            api_key=validated_key,
-            capture=consumer_for(request.headers.get(CAPTURE_HEADER)),
-            capture_recorder=getattr(app.state, "capture_recorder", None),
         )
 
     # Field usage and the browser recorder (#7326, PFX-9.8). Declared before the REST catch-all and
