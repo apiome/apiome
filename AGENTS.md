@@ -14,5 +14,6 @@ Read the guide before you diagnose or change a running installation. When a guid
 
 - Deploy, upgrade, roll back, first setup and secrets: `docs/runbooks/PRODUCTION_DEPLOY.md`.
 - Back up, restore and practise a restore: `docs/runbooks/BACKUP_AND_DR.md`.
+- Somebody can see another customer's data: `docs/runbooks/DATA_LEAK.md`. Close first, then look.
 - Settings, health checks, limits and what to look at when something is slow or failing: `apiome-docs/docs/admin/operating-apiome.mdx`. Workers and queues: `apiome-docs/docs/admin/background-jobs.mdx`. Sign-in: `apiome-docs/docs/admin/troubleshoot-sign-in.mdx`.
 - Not in this repository, on purpose: which machine runs it, who has access, and the keys. Ask the owner. Never write them down here.
