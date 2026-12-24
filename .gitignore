@@ -10,3 +10,4 @@ apiome-ui/package-lock.json
 private-suite/
 apiome-web/
 api-db/
+.claude
