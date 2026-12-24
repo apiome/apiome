@@ -55,11 +55,11 @@ describe('TwoFactorClient', () => {
     expect(mockVerifyTotp).not.toHaveBeenCalled();
   });
 
-  it('verifies a valid TOTP code and navigates to the stored callback', async () => {
+  it('verifies a valid TOTP code and navigates to the server-validated callback', async () => {
     window.sessionStorage.setItem(TWO_FACTOR_CALLBACK_STORAGE_KEY, '/ade/dashboard');
     mockVerifyTotp.mockResolvedValue({ data: { token: 'ok' }, error: null });
 
-    render(<TwoFactorClient callbackUrl="/ade" />);
+    render(<TwoFactorClient callbackUrl="/ade/dashboard" />);
 
     fireEvent.change(screen.getByLabelText(/authentication code/i), {
       target: { value: '123456' },
@@ -70,6 +70,27 @@ describe('TwoFactorClient', () => {
       expect(mockVerifyTotp).toHaveBeenCalledWith({ code: '123456', trustDevice: false });
       expect(mockBrowserNavigate).toHaveBeenCalledWith('/ade/dashboard');
     });
+    expect(window.sessionStorage.getItem(TWO_FACTOR_CALLBACK_STORAGE_KEY)).toBeNull();
+  });
+
+  // RCU-20 (#7824): a callback an abandoned password sign-in left in sessionStorage must not
+  // override the destination the server validated for this challenge.
+  it('ignores a stale stored callback and lands on the server-provided destination', async () => {
+    window.sessionStorage.setItem(TWO_FACTOR_CALLBACK_STORAGE_KEY, '/\t/evil.example');
+    mockVerifyTotp.mockResolvedValue({ data: { token: 'ok' }, error: null });
+
+    render(<TwoFactorClient callbackUrl="/ade/projects" />);
+
+    fireEvent.change(screen.getByLabelText(/authentication code/i), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByTestId('two-factor-submit'));
+
+    await waitFor(() => {
+      expect(mockBrowserNavigate).toHaveBeenCalledWith('/ade/projects');
+    });
+    expect(mockBrowserNavigate).not.toHaveBeenCalledWith('/\t/evil.example');
+    expect(window.sessionStorage.getItem(TWO_FACTOR_CALLBACK_STORAGE_KEY)).toBeNull();
   });
 
   it('shows an error when verifyTotp fails', async () => {

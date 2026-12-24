@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import { getTenantById } from '@lib/db/helper';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
+import { restCall, uuid } from '@lib/rest-call';
 
 async function handleRestResponse(
   response: Response,
@@ -62,10 +63,7 @@ export async function GET(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/paths/${tenant.slug}/${versionId}/${pathId}/canvas`,
-      { method: 'GET', headers }
-    );
+    const response = await restCall({ baseUrl: REST_API_BASE_URL, path: ['paths', tenant.slug, uuid(versionId), uuid(pathId), 'canvas'], method: 'GET', headers });
 
     const { data, error, status } = await handleRestResponse(response, 'Failed to load canvas');
 
@@ -116,9 +114,9 @@ export async function PUT(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/paths/${tenant.slug}/${versionId}/${pathId}/canvas`,
-      {
+    const response = await restCall({
+        baseUrl: REST_API_BASE_URL,
+        path: ['paths', tenant.slug, uuid(versionId), uuid(pathId), 'canvas'],
         method: 'PUT',
         headers,
         body: JSON.stringify(body),

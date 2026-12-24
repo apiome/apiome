@@ -1,12 +1,13 @@
 /**
  * Every migration that names an extension object without a schema sets its own search path.
  *
- * `pg_trgm` and `uuid-ossp` live in the `apiome` schema. The migrator runs all pending scripts on
- * one connection, so on a fresh database a `SET search_path TO apiome, public` from an earlier
- * script is still in effect, and a script that leans on it passes. On a database upgraded later,
- * the run starts on a new connection with the default path and the same script fails
- * (V424: `operator class "gin_trgm_ops" does not exist for access method "gin"`). This test reads
- * the scripts, so it catches that without a database.
+ * `pg_trgm` and `uuid-ossp` live in the `apiome` schema. The migrator used to run all pending
+ * scripts on one connection without resetting it, so on a fresh database a `SET search_path TO
+ * apiome, public` from an earlier script was still in effect, and a script that leant on it passed;
+ * on a database upgraded later the same script failed (V424: `operator class "gin_trgm_ops" does
+ * not exist for access method "gin"`). Since #7777 the migrator runs `RESET ALL` after every
+ * script, so a script that leans on an earlier one fails everywhere, fresh installs included. This
+ * test reads the scripts, so it catches that without a database.
  */
 
 import fs from "node:fs";
@@ -26,13 +27,11 @@ const EXTENSION_OBJECT = /\b(?:gin|gist)_trgm_ops\b|\buuid_generate_v[14]\s*\(|\
 const SETS_SEARCH_PATH = /\bset\s+(?:local\s+)?search_path\b|set_config\s*\(\s*'search_path'/i;
 
 /**
- * Scripts applied everywhere before this test existed that rely on an earlier script's path.
- * They are never run on an upgraded database any more, so they are left as they are.
+ * Scripts that may rely on an earlier script's path. None may: the migrator resets the session
+ * after every script (#7777), so such a script would fail on a fresh install. V185 was here until
+ * it was corrected (see `SUPERSEDED_CHECKSUMS`).
  */
-const ALLOWED = new Set<string>([
-  // uuid_generate_v4() with V184's path; every supported database is past V185.
-  "V185__source_change_audit_2360.sql",
-]);
+const ALLOWED = new Set<string>([]);
 
 /**
  * Remove `--` line comments, so that comments naming an object do not count as uses of it.

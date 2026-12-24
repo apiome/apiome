@@ -11,6 +11,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { restCall } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -103,8 +104,8 @@ export async function GET(
       name: session.user.name,
       current_tenant_id: tenantId,
     });
-    const url = `${REST_API_BASE_URL}/versions/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(projectId)}/${encodeURIComponent(versionId)}/changelog`;
-    const response = await fetch(url, { method: 'GET', headers });
+    const restSegments = ['versions', tenant.slug, projectId, versionId, 'changelog'];
+    const response = await restCall({ baseUrl: REST_API_BASE_URL, path: restSegments, method: 'GET', headers });
     const { data, error, status } = await handleRestResponse(response, 'Failed to load changelog');
     if (error) {
       return NextResponse.json({ success: false, error }, { status });

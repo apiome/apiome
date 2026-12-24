@@ -22,6 +22,22 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { matchRestRoute, type RestRouteRule } from '@lib/rest-allowlist';
+import { restCall } from '@lib/rest-call';
+
+/**
+ * The REST routes this proxy serves (RCU-37, #7841), with the governance path each maps onto.
+ *
+ * The UI talks about "the quality policy" and "its waivers"; REST models them as two sibling
+ * governance resources. The `to` of the waiver rules is that translation.
+ */
+const ROUTES: readonly RestRouteRule[] = [
+  { method: 'GET', path: '', to: 'quality-policy' },
+  { method: 'PUT', path: '', to: 'quality-policy' },
+  { method: 'GET', path: 'versions', to: 'quality-policy/versions', query: ['limit'] },
+  { method: 'GET', path: 'waivers', to: 'quality-waivers', query: ['scope', 'activeOnly', 'limit'] },
+  { method: 'POST', path: 'waivers', to: 'quality-waivers' },
+];
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -92,20 +108,6 @@ async function resolveContext(): Promise<
   };
 }
 
-/**
- * Map the browser-facing sub-path onto the REST governance path.
- *
- * The UI talks about "the quality policy" and "its waivers"; REST models them as two sibling
- * governance resources. Translating here keeps the client from having to know that.
- */
-function restPath(segments: string[] | undefined): string {
-  const parts = segments ?? [];
-  if (parts[0] === 'waivers') {
-    return ['quality-waivers', ...parts.slice(1)].map(encodeURIComponent).join('/');
-  }
-  return ['quality-policy', ...parts].map(encodeURIComponent).join('/');
-}
-
 /** Forward the request to the REST API and translate the response back to the browser. */
 async function forward(
   request: NextRequest,
@@ -117,16 +119,20 @@ async function forward(
     const ctx = await resolveContext();
     if (!ctx.ok) return ctx.response;
 
-    const search = request.nextUrl.search || '';
-    const url = `${REST_API_BASE_URL}/tenants/${encodeURIComponent(ctx.tenantSlug)}/governance/${restPath(segments)}${search}`;
-
-    const init: RequestInit = { method, headers: ctx.headers };
-    if (withBody) {
-      const body = await request.text();
-      if (body) init.body = body;
+    const match = matchRestRoute(ROUTES, method, segments ?? [], request.nextUrl.searchParams);
+    if (!match.ok) {
+      return NextResponse.json({ success: false, error: match.error }, { status: match.status });
     }
 
-    const response = await fetch(url, init);
+    const body = withBody ? await request.text() : '';
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['tenants', ctx.tenantSlug, 'governance', ...match.path],
+      query: match.query,
+      method,
+      headers: ctx.headers,
+      body: body || undefined,
+    });
     if (response.status === 204) {
       return new NextResponse(null, { status: 204 });
     }

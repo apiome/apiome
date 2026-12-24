@@ -7,6 +7,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { safeRestUrl, UNSAFE_REST_PATH_MESSAGE } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -61,8 +62,14 @@ export async function GET(
     }
     const { projectId, branchId } = await params;
     const against = request.nextUrl.searchParams.get('against');
-    const path = `${REST_API_BASE_URL}/versions/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(projectId)}/version-branches/${encodeURIComponent(branchId)}/divergence`;
-    const url = against?.trim() ? `${path}?against=${encodeURIComponent(against.trim())}` : path;
+    const url = safeRestUrl(
+      ['versions', tenant.slug, projectId, 'version-branches', branchId, 'divergence'],
+      { against: against?.trim() || undefined },
+      REST_API_BASE_URL
+    );
+    if (!url) {
+      return NextResponse.json({ success: false, error: UNSAFE_REST_PATH_MESSAGE }, { status: 400 });
+    }
 
     const headers: Record<string, string> = {
       ...createAuthHeaders(user),

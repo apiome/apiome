@@ -44,7 +44,7 @@ _LOAD_BINDING = f"""
 
 #: Published versions whose hosted mock is on and that have a Kafka binding: what the periodic
 #: producer serves. A private draft mock is key-gated, so with no caller there is no key to serve
-#: it with; it publishes on demand only (``POST …/__channels__/{channel}/publish`` with its key).
+#: it with, so it is not published at all.
 _LIST_BOUND_VERSIONS = """
     SELECT v.id AS version_id, t.slug AS tenant_slug, p.slug AS project_slug,
            v.version_id AS version_label, b.id::text AS binding_id, b.rotated_at, b.key_version

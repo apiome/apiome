@@ -22,6 +22,12 @@ export type MigrateOptions = {
   dryRun?: boolean;
   /** `--baseline <version>`: record scripts up to this version without running them. */
   baseline?: string;
+  /** `--lock-wait <seconds>`: how long to wait for another migrator; unset waits without limit. */
+  lockWaitSeconds?: number;
+  /** `--lock-timeout <seconds>`: `lock_timeout` for each script (default 5; 0 = no limit). */
+  lockTimeoutSeconds?: number;
+  /** `--lock-retries <n>`: retries of a script that hit `lock_timeout` (default 3). */
+  lockRetries?: number;
 };
 
 export async function runMigrateStatus(
@@ -62,6 +68,15 @@ export async function runMigrateApply(
     scriptsDir,
     dryRun: opts.dryRun,
     baseline: opts.baseline,
+    lockWaitSeconds: opts.lockWaitSeconds,
+    lockTimeoutMs: opts.lockTimeoutSeconds === undefined ? undefined : opts.lockTimeoutSeconds * 1000,
+    lockRetries: opts.lockRetries,
+    onLockWait: () => {
+      if (!mode.json) note("Another apiome-db migrate holds the migration lock; waiting for it to finish.");
+    },
+    onRetry: (filename, attempt) => {
+      if (!mode.json) note(`${filename} could not get its locks in time; trying again (attempt ${attempt}).`);
+    },
   });
   // Resumable backfills run after the migrations, one batch per transaction (src/backfill.ts).
   // They run on every migrate, not only when a migration was applied, so an interrupted backfill
@@ -113,7 +128,11 @@ export async function runRepair(
     return;
   }
 
-  if (result.realigned.length === 0 && result.removedFailed.length === 0) {
+  if (
+    result.realigned.length === 0 &&
+    result.removedFailed.length === 0 &&
+    result.removedDuplicates.length === 0
+  ) {
     note("Repair: history already consistent — nothing to do.");
     return;
   }
@@ -123,6 +142,9 @@ export async function runRepair(
   }
   if (result.removedFailed.length > 0) {
     note(`Removed ${result.removedFailed.length} failed migration row(s).`);
+  }
+  if (result.removedDuplicates.length > 0) {
+    note(`Removed ${result.removedDuplicates.length} duplicate successful migration row(s).`);
   }
 }
 

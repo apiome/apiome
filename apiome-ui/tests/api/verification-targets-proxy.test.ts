@@ -65,26 +65,26 @@ describe('session and tenant gating', () => {
 
 describe('upstream URL shape', () => {
   it('targets the tenant-scoped verification-targets collection', () => {
-    expect(src).toMatch(
-      /\$\{REST_API_BASE_URL\}\/tenants\/\$\{tenantSlug\}\/verification-targets\$\{suffix\}/,
-    );
+    expect(src).toContain("path: ['tenants', ctx.tenantSlug, ...match.path]");
+    expect(src).toContain("{ method: 'GET', path: '', to: 'verification-targets' }");
   });
 
   it('rewrites the audit sub-path onto the REST sibling resource', () => {
     // REST keeps the ledger on `verification-targets-audit` so `audit` can never be mistaken for
     // a target named "audit"; the proxy is where that rewrite lives.
-    expect(src).toMatch(
-      /\$\{REST_API_BASE_URL\}\/tenants\/\$\{tenantSlug\}\/verification-targets-audit/,
-    );
-    expect(src).toContain("segments[0] === 'audit'");
+    expect(src).toContain("path: 'audit', to: 'verification-targets-audit'");
   });
 
-  it('encodes every path segment so a slug cannot inject a path', () => {
-    expect(src).toContain('segments.map(encodeURIComponent)');
+  it('gives the path as segments, which restCall encodes, so a slug cannot inject a path', () => {
+    expect(src).toContain('restCall({');
+    expect(src).not.toMatch(/fetch\(/);
   });
 
-  it('forwards the query string (audit filters and include_deleted)', () => {
-    expect(src).toContain('request.nextUrl.search');
+  it('forwards only the allowed query parameters (audit filters and include_deleted)', () => {
+    // The raw query string is never forwarded (RCU-37, #7841).
+    expect(src).toContain("query: ['target_id', 'limit']");
+    expect(src).toContain("query: ['include_deleted']");
+    expect(src).not.toMatch(/nextUrl\.search\b(?!Params)/);
   });
 
   it('never caches a registry read', () => {

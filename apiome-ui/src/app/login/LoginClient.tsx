@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Mail, Lock, ShieldCheck, Zap, CreditCard, ArrowRight, RotateCcw } from 'lucide-react';
 import { signIn } from '@lib/auth/session-client';
 import { signInWithSso } from '@lib/auth/better-auth-client-compat';
+import { clearTwoFactorCallbackUrl } from '@lib/auth/two-factor-callback';
 import { BrandMark } from '../components/brand';
 import type { ProviderSummary } from '../../../lib/auth/provider-registry';
 import { getProviderBrand } from '../components/auth/provider-brand';
@@ -87,6 +88,13 @@ const LoginClient: React.FC<LoginClientProps> = ({
   enterpriseSso = false,
   legalLinks = NO_LEGAL_LINKS,
 }) => {
+  // A post-2FA callback an abandoned password sign-in left in sessionStorage must not steer a
+  // later challenge (RCU-20, #7824): drop it whenever the login page mounts. A new password
+  // sign-in stores a fresh one just before it submits.
+  useEffect(() => {
+    clearTwoFactorCallbackUrl();
+  }, []);
+
   // Any non-credentials path — provider buttons or enterprise SSO — is the primary path (OLO-3.1).
   const hasPrimaryPath = ssoProviders.length > 0 || enterpriseSso;
   const [payload, setPayload] = useState<Record<string, string>>({

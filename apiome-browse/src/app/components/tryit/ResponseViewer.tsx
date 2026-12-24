@@ -15,7 +15,7 @@ import {
 } from '../../../../lib/tryit/response';
 import type { TryItResult } from '../../../../lib/tryit/send';
 
-const Editor = dynamic(() => import('@monaco-editor/react'), {
+const Editor = dynamic(() => import('../monaco/SelfHostedMonacoEditor'), {
   ssr: false,
   loading: () => (
     <div className="flex h-[120px] items-center justify-center bg-zinc-50 text-[12px] text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">

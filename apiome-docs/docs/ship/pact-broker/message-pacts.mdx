@@ -158,9 +158,7 @@ curl -N -H "X-Mock-Capture: Orders UI@3.4.0" \
 ```
 
 A WebSocket client that cannot send headers uses a private capture URL instead,
-`…/1.2.0/~capture/{token}/events/ws/invoice-created`. An on-demand publish
-(`POST …/__channels__/invoice-created/publish`) with the header records the record it published. A
-record a consumer reads straight from Kafka is not recorded, because the mock cannot tell which
+`…/1.2.0/~capture/{token}/events/ws/invoice-created`. A record a consumer reads straight from Kafka is not recorded, because the mock cannot tell which
 consumer read it.
 
 Then generate the pact as for HTTP calls, on **Pacts** → **Generate a pact from a mock** or with

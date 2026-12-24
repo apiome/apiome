@@ -29,6 +29,27 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { matchRestRoute, type RestRouteRule } from '@lib/rest-allowlist';
+import { restCall } from '@lib/rest-call';
+
+/**
+ * The REST routes this proxy serves (RCU-37, #7841), below `/v1/tenants/{slug}`.
+ *
+ * `audit` comes first: it is the one rewrite, onto the REST sibling resource
+ * (`verification-targets-audit`), so `audit` can never be read as a target named "audit".
+ */
+const ROUTES: readonly RestRouteRule[] = [
+  { method: 'GET', path: 'audit', to: 'verification-targets-audit', query: ['target_id', 'limit'] },
+  { method: 'GET', path: '', to: 'verification-targets' },
+  { method: 'POST', path: '', to: 'verification-targets' },
+  { method: 'GET', path: '{target}', to: 'verification-targets/{target}', query: ['include_deleted'] },
+  { method: 'PATCH', path: '{target}', to: 'verification-targets/{target}' },
+  { method: 'DELETE', path: '{target}', to: 'verification-targets/{target}' },
+  { method: 'POST', path: '{target}/resolve', to: 'verification-targets/{target}/resolve' },
+  { method: 'GET', path: '{target}/probe-consent', to: 'verification-targets/{target}/probe-consent' },
+  { method: 'POST', path: '{target}/probe-consent', to: 'verification-targets/{target}/probe-consent' },
+  { method: 'DELETE', path: '{target}/probe-consent', to: 'verification-targets/{target}/probe-consent' },
+];
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -85,21 +106,6 @@ async function resolveContext(): Promise<
   return { ok: true, headers, tenantSlug: tenant.slug };
 }
 
-/**
- * Build the upstream URL for a request.
- *
- * A bare `audit` sub-path maps onto the REST sibling resource; everything else is appended to the
- * collection path segment by segment (each encoded, so a slug can never inject a path).
- */
-function upstreamPath(tenantSlug: string, segments: string[]): string {
-  if (segments.length === 1 && segments[0] === 'audit') {
-    return `${REST_API_BASE_URL}/tenants/${tenantSlug}/verification-targets-audit`;
-  }
-  const subPath = segments.map(encodeURIComponent).join('/');
-  const suffix = subPath ? `/${subPath}` : '';
-  return `${REST_API_BASE_URL}/tenants/${tenantSlug}/verification-targets${suffix}`;
-}
-
 /** Forward the request to the REST API and translate the response back to the browser. */
 async function forward(
   request: NextRequest,
@@ -111,16 +117,21 @@ async function forward(
     const ctx = await resolveContext();
     if (!ctx.ok) return ctx.response;
 
-    const search = request.nextUrl.search || '';
-    const url = `${upstreamPath(ctx.tenantSlug, segments)}${search}`;
-
-    const init: RequestInit = { method, headers: ctx.headers, cache: 'no-store' };
-    if (withBody) {
-      const body = await request.text();
-      if (body) init.body = body;
+    const match = matchRestRoute(ROUTES, method, segments ?? [], request.nextUrl.searchParams);
+    if (!match.ok) {
+      return NextResponse.json({ success: false, error: match.error }, { status: match.status });
     }
 
-    const response = await fetch(url, init);
+    const body = withBody ? await request.text() : '';
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['tenants', ctx.tenantSlug, ...match.path],
+      query: match.query,
+      method,
+      headers: ctx.headers,
+      cache: 'no-store',
+      body: body || undefined,
+    });
 
     // 204 No Content (retire a target) carries no body.
     if (response.status === 204) {

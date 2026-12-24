@@ -34,6 +34,7 @@ from apiome_cli.client.tenant_scope import require_tenant_slug
 from apiome_cli.config import require_session_token
 from apiome_cli.exit_codes import EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
+from apiome_cli.terminal import confirm_action
 from apiome_cli.output import (
     ListColumn,
     RecordField,
@@ -189,14 +190,18 @@ def _validate_policy_put_body(body: dict[str, Any]) -> dict[str, Any]:
         msg = "--default-mode / default_mode must be all, inherit_registry, or explicit."
         raise typer.BadParameter(msg)
 
-    allow_anonymous = body.get("allow_anonymous_mcp", True)
+    if "allow_anonymous_mcp" not in body:
+        msg = "allow_anonymous_mcp is required."
+        raise typer.BadParameter(msg)
+    allow_anonymous = body["allow_anonymous_mcp"]
     if not isinstance(allow_anonymous, bool):
         msg = "allow_anonymous_mcp must be a boolean."
         raise typer.BadParameter(msg)
 
-    tools_raw = body.get("tools", [])
-    if tools_raw is None:
-        tools_raw = []
+    if "tools" not in body:
+        msg = "tools is required."
+        raise typer.BadParameter(msg)
+    tools_raw = body["tools"]
     if not isinstance(tools_raw, list):
         msg = "tools must be an array."
         raise typer.BadParameter(msg)
@@ -260,17 +265,28 @@ def _merge_policy_flags(
     default_mode: str | None,
     allow_anonymous_mcp: bool | None,
 ) -> dict[str, Any]:
-    """Overlay CLI policy flags onto a base policy document."""
+    """Overlay CLI policy flags onto a base policy document.
+
+    Nothing is defaulted here: a key the base lacks stays missing and is rejected by
+    ``_validate_policy_put_body`` rather than silently becoming permissive.
+    """
     merged = dict(base)
     if default_mode is not None:
         merged["default_mode"] = default_mode
     if allow_anonymous_mcp is not None:
         merged["allow_anonymous_mcp"] = allow_anonymous_mcp
-    if "tools" not in merged:
-        merged["tools"] = []
-    if "allow_anonymous_mcp" not in merged:
-        merged["allow_anonymous_mcp"] = True
     return merged
+
+
+def _policy_summary(policy: dict[str, Any]) -> str:
+    """One-line summary of a policy's mode, anonymous switch and tool ceiling."""
+    tools = policy.get("tools") or []
+    in_ceiling = sum(1 for tool in tools if isinstance(tool, dict) and tool.get("in_ceiling"))
+    return (
+        f"default_mode={policy.get('default_mode')} "
+        f"allow_anonymous_mcp={policy.get('allow_anonymous_mcp')} "
+        f"tools={len(tools)} (in ceiling: {in_ceiling})"
+    )
 
 
 def _validate_capabilities_put_body(body: dict[str, Any]) -> dict[str, Any]:
@@ -442,11 +458,19 @@ def set_policy(
         "--output",
         help="Output format: table (default) or json.",
     ),
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        "-y",
+        help="Apply without asking for confirmation.",
+    ),
 ) -> None:
     """Replace the tenant MCP policy (PUT /v1/tenants/{slug}/mcp-policy).
 
     Supply ``--file`` / stdin and/or ``--default-mode`` / ``--allow-anonymous``.
-    With only flags, the current policy is fetched and merged before PUT.
+    The current policy is always fetched first; keys the file (or flags) leave out
+    keep their current value. The before → after change is shown and confirmed
+    (``--yes`` skips the question).
     """
     if default_mode is not None and default_mode.strip() not in _DEFAULT_MODES:
         msg = "--default-mode must be all, inherit_registry, or explicit."
@@ -463,21 +487,27 @@ def set_policy(
     client, tenant_slug = _session_scoped_client(ctx)
     path = api_paths.tenant_mcp_policy(tenant_slug)
 
-    if file_path is not None:
-        base = _strip_policy_write_body(_load_json_document(file_path))
-    else:
-        current = client.get(path).json()
-        if not isinstance(current, dict):
-            typer.echo("Unexpected response from GET mcp-policy.", err=True)
-            raise typer.Exit(EXIT_USAGE)
-        base = _strip_policy_write_body(current)
+    from_file = (
+        _strip_policy_write_body(_load_json_document(file_path))
+        if file_path is not None
+        else {}
+    )
+    current = client.get(path).json()
+    if not isinstance(current, dict):
+        typer.echo("Unexpected response from GET mcp-policy.", err=True)
+        raise typer.Exit(EXIT_USAGE)
+    before = _strip_policy_write_body(current)
 
     merged = _merge_policy_flags(
-        base,
+        {**before, **from_file},
         default_mode=default_mode.strip() if default_mode is not None else None,
         allow_anonymous_mcp=allow_anon_flag,
     )
     body = _validate_policy_put_body(merged)
+
+    typer.echo(f"Before: {_policy_summary(before)}", err=True)
+    typer.echo(f"After:  {_policy_summary(body)}", err=True)
+    confirm_action("Apply this MCP policy?", skip=yes)
 
     response = client.put(path, json=body)
     payload = response.json()

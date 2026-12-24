@@ -150,7 +150,7 @@ dev = [
 
 [[package]]
 name = "apiome-mock"
-version = "0.26.15"
+version = "0.26.16"
 source = { editable = "." }
 dependencies = [
     { name = "aiokafka" },

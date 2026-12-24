@@ -16,6 +16,7 @@ import {
 } from '@lib/version-lineage';
 import { getJwtSigningSecret } from '@lib/rest-auth';
 import { fetchAllPages } from '@lib/rest-paged-list';
+import { restCall, uuid, safeRestUrl, UNSAFE_REST_PATH_MESSAGE } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -199,8 +200,10 @@ export async function GET(request: NextRequest) {
       if (createdAfter) restParams.set('createdAfter', createdAfter);
       if (createdBefore) restParams.set('createdBefore', createdBefore);
     }
-    const qs = restParams.toString();
-    const url = `${REST_API_BASE_URL}/versions/${tenantSlug}/${projectId}${qs ? `?${qs}` : ''}`;
+    const url = safeRestUrl(['versions', tenantSlug, uuid(projectId)], restParams, REST_API_BASE_URL);
+    if (!url) {
+      return NextResponse.json({ success: false, error: UNSAFE_REST_PATH_MESSAGE }, { status: 400 });
+    }
 
     // Create auth headers with JWT token from session
     const headers = createAuthHeaders({
@@ -327,7 +330,9 @@ export async function POST(request: NextRequest) {
     });
 
     // Forward request to REST API
-    const response = await fetch(`${REST_API_BASE_URL}/versions/${tenantSlug}/${projectId}`, {
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['versions', tenantSlug, uuid(projectId)],
       method: 'POST',
       headers,
       body: JSON.stringify(versionData),

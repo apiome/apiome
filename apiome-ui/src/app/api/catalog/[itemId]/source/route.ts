@@ -20,6 +20,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { restCall, uuid } from '@lib/rest-call';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -84,10 +85,7 @@ export async function GET(
       current_tenant_id: tenantId,
     });
 
-    const response = await fetch(
-      `${REST_API_BASE_URL}/catalog/${tenant.slug}/${itemId}/source`,
-      { method: 'GET', headers, redirect: 'manual' },
-    );
+    const response = await restCall({ baseUrl: REST_API_BASE_URL, path: ['catalog', tenant.slug, uuid(itemId), 'source'], method: 'GET', headers, redirect: 'manual' });
 
     // URL-sourced item: hand the redirect to the browser rather than following it here.
     if (response.status >= 300 && response.status < 400) {
