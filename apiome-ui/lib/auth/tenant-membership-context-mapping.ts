@@ -127,12 +127,23 @@ export function mapRestMembershipToRow(item: RestTenantMembership): TenantMember
  *
  * Mirrors the OLO-5.3 REST guard (`current >= max_tenants` blocks), so the
  * header entry never invites a click that the provisioning transaction would
- * 403. A negative or zero `max` therefore reads as "may not create".
+ * 403. `0` reads as "may not create"; a negative `max` is unlimited, as it is
+ * for projects and versions (RCU-5, #7809).
  *
  * @param used Tenants the user already belongs to.
  * @param max The user's `max_tenants` entitlement.
  * @returns The gate with its inputs, for cap-aware UI copy.
  */
 export function resolveCreateTenantGate(used: number, max: number): CreateTenantGate {
-  return { allowed: used < max, used, max };
+  return { allowed: max < 0 || used < max, used, max };
+}
+
+/**
+ * The "used/max" label on the Create workspace entry; an unlimited (negative) `max` shows as `∞`.
+ *
+ * @param gate The create-tenant gate.
+ * @returns For example `1/3`, or `2/∞` when the plan has no tenant limit.
+ */
+export function formatCreateTenantGateUsage(gate: Pick<CreateTenantGate, 'used' | 'max'>): string {
+  return `${gate.used}/${gate.max < 0 ? '∞' : gate.max}`;
 }

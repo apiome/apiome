@@ -5,6 +5,7 @@
  */
 import {
   DEFAULT_FREE_MAX_TENANTS,
+  formatCreateTenantGateUsage,
   mapRestMembershipToRow,
   resolveCreateTenantGate,
   type RestTenantMembership,
@@ -57,9 +58,18 @@ describe('resolveCreateTenantGate', () => {
     expect(resolveCreateTenantGate(6, 5).allowed).toBe(false);
   });
 
-  it('treats a non-positive max as blocked, like the REST guard would', () => {
+  it('treats a max of 0 as blocked, like the REST guard', () => {
     expect(resolveCreateTenantGate(0, 0).allowed).toBe(false);
-    expect(resolveCreateTenantGate(0, -1).allowed).toBe(false);
+  });
+
+  it('treats -1 as unlimited, as for projects and versions (RCU-5, #7809)', () => {
+    expect(resolveCreateTenantGate(0, -1).allowed).toBe(true);
+    expect(resolveCreateTenantGate(40, -1)).toEqual({ allowed: true, used: 40, max: -1 });
+  });
+
+  it('labels the usage, with an unlimited cap as ∞', () => {
+    expect(formatCreateTenantGateUsage({ used: 1, max: 3 })).toBe('1/3');
+    expect(formatCreateTenantGateUsage({ used: 2, max: -1 })).toBe('2/∞');
   });
 
   it('exposes the Free default used when a user has no entitlement row', () => {
