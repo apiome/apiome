@@ -78,7 +78,26 @@ APIOME_REST_INTERNAL_BASE_URL=
 # Base path for sub-path hosting (optional)
 # Example: NEXT_PUBLIC_BASE_PATH=/browse
 NEXT_PUBLIC_BASE_PATH=
+
+# Extra origins the browser may connect to, besides this site and the REST and mock origins
+# (optional; the content security policy's connect-src). Read at build time.
+BROWSE_CSP_CONNECT_SRC=
 ```
+
+### Security headers and the editor
+
+Every response carries security headers (`lib/security-headers.ts`, set from `next.config.ts`):
+`Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, HSTS,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a
+`Permissions-Policy`, and the full policy as `Content-Security-Policy-Report-Only`. `X-Powered-By` is
+not sent. Next stores the headers in the build, so `NEXT_PUBLIC_REST_API_BASE_URL`,
+`APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC` must be set when you build.
+
+The Monaco editor (Code view, Try It, response viewer) is served by Browse itself from
+`/monaco-editor/<version>/vs/…`, out of the installed `monaco-editor` package
+(`lib/monaco/selfHostedMonaco.ts`). Nothing is loaded from a CDN, so it works air-gapped. Load the
+editor with `dynamic(() => import('./monaco/SelfHostedMonacoEditor'), { ssr: false })`, never from
+`@monaco-editor/react` directly; a test fails otherwise.
 
 ### Sub-Path Hosting
 
