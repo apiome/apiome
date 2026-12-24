@@ -6,10 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.983.6] - 2026-12-24
+## [1.984.1] - 2026-12-24
 
 ### Fixed
-- **The end-to-end runs pass again and run every night (REL-13, #8103).** OpenAPI 1.795.6.
+- **The end-to-end runs pass again and run every night (REL-13, #8103).** OpenAPI 1.796.1.
   - The golden path sends the seeded MCP API key (new dev seed `011_mcp_api_key.sql`, same secret as the
     REST key) and checks that MCP refuses a call without one; it stopped at MCP since 2026-07-31.
   - It also checks that a Viewer is refused a write (403) and that Browse shows published versions and
@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The golden path and the OLO journey run nightly on `main`; a failed night opens or updates one issue.
   - The Catalog Journey's two jobs pick every host port free, MinIO's included, and use the visible
     export acknowledgement.
+
+## [1.984.0] - 2026-12-24
+
+### Added
+- Quality snapshots at every scoring, with history APIs (#7923).
 
 ## [1.983.5] - 2026-12-24
 

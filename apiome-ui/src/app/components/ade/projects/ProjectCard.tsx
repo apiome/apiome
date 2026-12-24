@@ -63,7 +63,7 @@ import {
   projectRowActions,
   type Project,
 } from './projectsModel';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 
 /** The row-menu item class, shared with the tenants and projects tables. */
 const MENU_ITEM_CLASS = 'tnt-menu__item';

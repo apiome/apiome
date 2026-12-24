@@ -886,6 +886,7 @@ class DbLintScorer:
             from .compatibility_engine import openapi_for_revision
             from .database import db
             from .style_guide_engine import guided_lint_openapi_spec
+            from .quality_snapshots import SOURCE_IMPORT
             from .version_quality_capture import persistable_lint_report
 
             version = db.get_version_by_id(version_record_id, tenant_id)
@@ -906,6 +907,7 @@ class DbLintScorer:
                 result.grade,
                 result.report_fingerprint,
                 quality_report=persistable_lint_report(result, spec, guide=guide),
+                source=SOURCE_IMPORT,
             )
             return LintScore(
                 score=result.score, grade=result.grade, report_fingerprint=result.report_fingerprint

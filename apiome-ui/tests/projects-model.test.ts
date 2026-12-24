@@ -51,7 +51,7 @@ import {
   undeleteProjectConfirm,
   type Project,
 } from '../src/app/components/ade/projects/projectsModel';
-import type { ProjectQualitySnapshot } from '../src/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '../src/app/utils/quality-history';
 
 /**
  * A project, with only the fields a test cares about spelled out.
