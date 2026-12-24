@@ -1,4 +1,8 @@
-"""The ``lint.revision`` job kind: a whole-document lint, run by the worker (JOB-1.15, #7998).
+"""The ``lint.revision`` and ``lint.capture`` job kinds: whole-document lints, run by the worker.
+
+``lint.revision`` (JOB-1.15, #7998) produces a revision's lint report. ``lint.capture`` (QOT-1.1,
+#7923) scores a version whose import just finished and records its quality snapshot; it is described
+at :func:`submit_quality_capture`. The rest of this text is about ``lint.revision``.
 
 Linting a revision — rebuilding its OpenAPI document, scoring it under the resolved style guide and
 running the external validation pack — grows with the document, so it no longer runs in a request.
@@ -44,10 +48,10 @@ import asyncio
 import hashlib
 import json
 import logging
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
 
 from fastapi import HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from .config import settings
@@ -58,9 +62,11 @@ from .models import LintReportResponse
 
 __all__ = [
     "INLINE_REPORT_BYTES",
+    "LINT_CAPTURE",
     "LINT_REVISION",
     "LintRunAccepted",
     "LintRunStatus",
+    "QualityCaptureAccepted",
     "lint_handlers",
     "lint_report_from_job",
     "lint_revision_outcome",
@@ -69,9 +75,12 @@ __all__ = [
     "lint_run_status_path",
     "parse_result_ref",
     "read_or_submit_lint_report",
+    "finish_quality_capture",
     "report_outcome",
+    "run_lint_capture_job",
     "run_lint_revision_job",
     "submit_lint_run",
+    "submit_quality_capture",
     "submit_revision_lint",
 ]
 
@@ -79,6 +88,10 @@ log = logging.getLogger(__name__)
 
 #: A whole-document lint of one revision. Safe to run twice (see the module docstring).
 LINT_REVISION = JobKind("lint.revision", max_attempts=3)
+
+#: Score a version after an import and record its quality snapshot. Safe to run twice: an unchanged
+#: score records no second snapshot.
+LINT_CAPTURE = JobKind("lint.capture", max_attempts=3)
 
 #: The largest report kept in the job row; a larger one goes to the document store. Leaves room
 #: under :data:`app.job_contract.MAX_RESULT_BYTES` for the summary next to it.
@@ -103,6 +116,15 @@ class LintRunAccepted(BaseModel):
     job_id: str = Field(description="The lint run's id; the job resource is `/v1/jobs/{job_id}`.")
     state: JobState = Field(description="The run's state when the answer was made, usually `queued` or `running`.")
     status_path: str = Field(description="`GET` this path for the run's state and, once done, its report.")
+
+
+class QualityCaptureAccepted(BaseModel):
+    """A quality capture that is still queued or running (the ``202`` body)."""
+
+    job_id: str = Field(description="The scoring job's id.")
+    state: JobState = Field(description="The job's state when the answer was made.")
+    status_path: str = Field(description="`GET` this path for the job's state.")
+    version_record_id: str = Field(description="The version being scored.")
 
 
 class LintRunStatus(BaseModel):
@@ -160,7 +182,7 @@ def _payload_text(payload: Mapping[str, Any], key: str, *, required: bool = True
     """A string field of the payload; a missing required one fails the job for good."""
     value = str(payload.get(key) or "").strip()
     if not value and required:
-        raise NonRetryableJobError(f"lint.revision payload has no {key}")
+        raise NonRetryableJobError(f"lint payload has no {key}")
     return value or None
 
 
@@ -227,21 +249,53 @@ def run_lint_revision_job(payload: Mapping[str, Any], info: Mapping[str, Any]) -
     return asyncio.run(lint_revision_outcome(payload))
 
 
+def run_lint_capture_job(payload: Mapping[str, Any], info: Mapping[str, Any]) -> Dict[str, Any]:
+    """Run one ``lint.capture`` job to its end (a ``process`` handler).
+
+    Args:
+        payload: ``{"tenant_slug", "tenant_id", "version_record_id", "source", "actor_id"}``.
+        info: The job's identity (unused: the payload names the version).
+
+    Returns:
+        ``{"stored": bool}``: whether the score was stored. The capture is best-effort, so a version
+        that cannot be scored is an answer, not a failed job.
+
+    Raises:
+        NonRetryableJobError: The payload is incomplete.
+    """
+    from .version_quality_capture import capture_version_quality_score
+
+    _ = info
+    stored = capture_version_quality_score(
+        str(_payload_text(payload, "tenant_slug")),
+        str(_payload_text(payload, "tenant_id")),
+        str(_payload_text(payload, "version_record_id")),
+        source=str(_payload_text(payload, "source")),
+        actor_id=_payload_text(payload, "actor_id", required=False),
+    )
+    return {"stored": bool(stored)}
+
+
 def lint_handlers() -> list[JobHandler]:
     """The lint family's handlers, for :func:`app.job_handlers.default_registry`.
 
     Returns:
-        ``lint.revision`` in a child process, at most ``LINT_MAX_CONCURRENT_WORKERS`` at once per
-        worker, stopped and failed at ``LINT_TIME_LIMIT_SECONDS`` (``0``: no limit).
+        ``lint.revision`` and ``lint.capture``, each in a child process, at most
+        ``LINT_MAX_CONCURRENT_WORKERS`` of each at once per worker, stopped and failed at
+        ``LINT_TIME_LIMIT_SECONDS`` (``0``: no limit).
     """
     limit = float(settings.lint_time_limit_seconds)
     return [
         JobHandler(
-            LINT_REVISION,
-            "app.lint_jobs:run_lint_revision_job",
+            kind,
+            target,
             time_limit_seconds=limit if limit > 0 else None,
             on_limit=ON_LIMIT_FAIL,
             max_running=int(settings.lint_max_concurrent_workers),
+        )
+        for kind, target in (
+            (LINT_REVISION, "app.lint_jobs:run_lint_revision_job"),
+            (LINT_CAPTURE, "app.lint_jobs:run_lint_capture_job"),
         )
     ]
 
@@ -482,10 +536,13 @@ async def _run_inline_now() -> None:
     from .job_submit import job_queue
 
     queue = job_queue()
-    claimed_jobs = await asyncio.to_thread(queue.claim, "inline", [LINT_REVISION], limit=100, per_tenant=100)
+    claimed_jobs = await asyncio.to_thread(
+        queue.claim, "inline", [LINT_REVISION, LINT_CAPTURE], limit=100, per_tenant=100
+    )
     for claimed in claimed_jobs:
+        run = run_lint_capture_job if claimed.job.kind == LINT_CAPTURE.name else run_lint_revision_job
         try:
-            value = await asyncio.to_thread(run_lint_revision_job, claimed.job.payload, {"job_id": claimed.id})
+            value = await asyncio.to_thread(run, claimed.job.payload, {"job_id": claimed.id})
         except Exception as exc:  # noqa: BLE001 - recorded as the job's failure, as the runner does
             await asyncio.to_thread(queue.fail, claimed, truncate_error(exc), retryable=False)
             continue
@@ -578,3 +635,82 @@ async def read_or_submit_lint_report(
         job.id, prefer=prefer, accepted=accepted, finished=_finished_report, by_alias=True
     )
     return response
+
+
+# -------------------------------------------------------------------------------------------------
+# Quality capture after an import (QOT-1.1, #7923)
+# -------------------------------------------------------------------------------------------------
+
+
+def submit_quality_capture(
+    *, tenant_slug: str, tenant_id: str, version_record_id: str, source: str, actor_id: Optional[str]
+) -> Job:
+    """Submit the scoring of a just-imported version. Blocks on the queue: call from a thread.
+
+    Not keyed: a repeat for an unchanged version is harmless, and a style guide may have changed
+    since the last one, which a key on the version would miss.
+
+    Args:
+        tenant_slug: The tenant slug (used to rebuild the version's document).
+        tenant_id: The tenant id.
+        version_record_id: The ``versions.id`` to score.
+        source: The snapshot's source, ``import`` or ``repository``.
+        actor_id: The user who imported it, when known.
+
+    Returns:
+        The queued job.
+    """
+    from .job_submit import submit_job
+
+    payload = {
+        "tenant_slug": tenant_slug,
+        "tenant_id": tenant_id,
+        "version_record_id": version_record_id,
+        "source": source,
+        "actor_id": actor_id,
+    }
+    return submit_job(LINT_CAPTURE, payload, tenant_id=tenant_id)
+
+
+async def finish_quality_capture(
+    job: Job,
+    *,
+    prefer: Optional[str],
+    version_record_id: str,
+    recorded: Callable[[], Awaitable[Optional[BaseModel]]],
+) -> Response:
+    """Answer the capture route from its job.
+
+    Args:
+        job: The submitted job.
+        prefer: The request's ``Prefer`` header.
+        version_record_id: The version being scored.
+        recorded: Reads the version's newest snapshot; ``None`` when it has none.
+
+    Returns:
+        ``201`` with the snapshot when the job finished within the wait, else ``202``.
+
+    Raises:
+        HTTPException: ``422`` when the version could not be scored, ``409`` when the job was
+            cancelled, ``500`` when it failed.
+    """
+    if _run_inline:
+        await _run_inline_now()
+
+    async def finished(done: Job) -> Optional[Response]:
+        if done.state is JobState.CANCELLED:
+            raise HTTPException(status_code=409, detail=f"Scoring job {done.id} was cancelled")
+        if done.state is JobState.FAILED:
+            raise HTTPException(status_code=500, detail=f"Scoring job {done.id} failed")
+        snapshot = await recorded() if (done.result or {}).get("stored") else None
+        if snapshot is None:
+            raise HTTPException(status_code=422, detail="This version could not be scored.")
+        return JSONResponse(snapshot.model_dump(mode="json"), status_code=201)
+
+    accepted = QualityCaptureAccepted(
+        job_id=job.id,
+        state=job.state,
+        status_path=f"/v1/jobs/{job.id}",
+        version_record_id=version_record_id,
+    )
+    return await respond_after_wait(job.id, prefer=prefer, accepted=accepted, finished=finished)

@@ -444,8 +444,8 @@ def _inline_import_jobs(monkeypatch):
       :func:`~app.export_job_engine.run_export_job` on a thread of the test process;
     * ``catalog_import_jobs._run_inline`` is on, so a catalog import (JOB-1.13) is claimed and run
       in the calling thread before it is waited on;
-    * ``lint_jobs._run_inline`` is on, so a submitted ``lint.revision`` job is claimed and run
-      before the lint route answers (JOB-1.15);
+    * ``lint_jobs._run_inline`` is on, so a submitted ``lint.revision`` or ``lint.capture`` job is
+      claimed and run before the route answers (JOB-1.15);
     * ``conversion_jobs._run_inline`` is on, so a ``convert.*`` job (JOB-1.16) is claimed and run
       by its handler as it is submitted, and the route answers with its result;
     * ``pact_commit_status_jobs._run_inline`` is on, so a ``pact.commit_status`` send (JOB-1.18)

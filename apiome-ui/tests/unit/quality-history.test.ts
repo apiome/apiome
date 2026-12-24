@@ -168,6 +168,11 @@ describe('scoring an import on the server', () => {
     expect(await captureImportQualitySnapshot('p1', 'v1', 'import', fetcher)).toBeNull();
     expect(await captureImportQualitySnapshot('p1', '', 'import', fetcher)).toBeNull();
   });
+
+  it('returns null while a worker is still scoring it', async () => {
+    const { fetcher } = fetchReplying({ status: 202, body: { success: true, data: { job_id: 'j1', state: 'queued' } } });
+    expect(await captureImportQualitySnapshot('p1', 'v1', 'import', fetcher)).toBeNull();
+  });
 });
 
 describe('the chart helpers', () => {
