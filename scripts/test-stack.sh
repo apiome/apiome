@@ -54,6 +54,8 @@ OPTIONAL_SERVICES="browse mock mcp"
 # The Python services run on the interpreter their Docker images use. Left to itself, uv may pick a
 # newer one that their binary dependencies (psycopg2-binary, rpds-py) have no wheels for yet.
 export UV_PYTHON="${UV_PYTHON:-3.12}"
+# Every `uv run` here is `--frozen`: it installs what the lockfiles say and never rewrites them, so
+# starting the stack leaves the checkout under test unchanged.
 
 log() { printf '%s\n' "$*"; }
 warn() { printf 'test-stack: %s\n' "$*" >&2; }
@@ -331,7 +333,7 @@ start_rest() {
     "APIOME_MOCK_INTERNAL_BASE_URL=http://127.0.0.1:$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_TOKEN=$MOCK_TOKEN" \
     APIOME_DOCUMENT_STORE=db \
-    uv run python -m app
+    uv run --frozen python -m app
   wait_for rest "http://127.0.0.1:$REST_PORT/readyz"
 }
 
@@ -371,7 +373,7 @@ start_mock() {
   start_service mock "$ROOT/apiome-mock" env \
     "APIOME_MOCK_DATABASE_URL=$DATABASE_URL" APIOME_MOCK_HTTP_HOST=127.0.0.1 "APIOME_MOCK_HTTP_PORT=$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_TOKEN=$MOCK_TOKEN" \
-    uv run apiome-mock serve
+    uv run --frozen apiome-mock serve
   wait_for mock "http://127.0.0.1:$MOCK_PORT/health"
 }
 
@@ -381,7 +383,7 @@ start_mcp() {
     "APIOME_MCP_INTERNAL_SECRET=$MCP_SECRET" \
     "APIOME_MCP_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
     "APIOME_MCP_REST_INTERNAL_URL=http://127.0.0.1:$REST_PORT" \
-    uv run apiome-mcp serve --transport http
+    uv run --frozen apiome-mcp serve --transport http
   wait_for mcp "http://127.0.0.1:$MCP_PORT/health"
 }
 
