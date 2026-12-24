@@ -22,22 +22,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedTenantContext, type SessionUser } from '@lib/primitives-api-proxy';
 import { restErrorMessage } from '@lib/rest-error-message';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
+import { restCall } from '@lib/rest-call';
 
 /**
- * Build the upstream URL for a request.
+ * The REST path segments for a request.
  *
  * @param tenantSlug The session's tenant slug.
  * @param segments The path segments after `/api/sdk-settings` — none for the workspace scope, one
  *   project reference for a project's.
- * @returns The absolute REST URL, or `null` when more than one segment was supplied.
+ * @returns The segments below the REST base URL, or `null` when more than one segment was
+ *   supplied.
  */
-function upstreamPath(tenantSlug: string, segments: string[]): string | null {
-  const tenant = encodeURIComponent(tenantSlug);
+function upstreamPath(tenantSlug: string, segments: string[]): string[] | null {
   if (segments.length === 0) {
-    return `${REST_API_BASE_URL}/tenants/${tenant}/governance/sdk-generation-settings`;
+    return ['tenants', tenantSlug, 'governance', 'sdk-generation-settings'];
   }
   if (segments.length > 1) return null;
-  return `${REST_API_BASE_URL}/projects/${tenant}/${encodeURIComponent(segments[0])}/sdk-settings`;
+  return ['projects', tenantSlug, segments[0], 'sdk-settings'];
 }
 
 /**
@@ -88,17 +89,24 @@ async function forward(
       );
     }
 
-    const init: RequestInit = {
+    // Neither scope takes a query parameter (RCU-37, #7841): one that is sent is refused, by name.
+    const [unknown] = [...request.nextUrl.searchParams.keys()];
+    if (unknown !== undefined) {
+      return NextResponse.json(
+        { success: false, error: `Unknown query parameter: ${unknown}` },
+        { status: 400 },
+      );
+    }
+
+    const body = withBody ? await request.text() : '';
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path,
       method,
       headers: createRestAuthHeaders(context.user as SessionUser),
       cache: 'no-store',
-    };
-    if (withBody) {
-      const body = await request.text();
-      if (body) init.body = body;
-    }
-
-    const response = await fetch(`${path}${request.nextUrl.search || ''}`, init);
+      body: body || undefined,
+    });
     const data = await response.json();
     if (!response.ok) {
       return NextResponse.json(

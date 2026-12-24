@@ -70,7 +70,8 @@ describe('catalog detail proxy (GET /api/catalog/[itemId])', () => {
   });
 
   it('targets the REST /catalog/{tenantSlug}/{itemId} upstream', () => {
-    expect(src).toMatch(/\$\{REST_API_BASE_URL\}\/catalog\/\$\{tenantSlug\}\/\$\{itemId\}/);
+    // Given as path segments, with the item id checked as a UUID (RCU-37, #7841).
+    expect(src).toContain("path: ['catalog', tenantSlug, uuid(itemId)]");
   });
 
   it('requires a session and a selected tenant', () => {
@@ -93,7 +94,8 @@ describe('catalog source proxy (GET /api/catalog/[itemId]/source)', () => {
   });
 
   it('targets the REST /catalog/{tenantSlug}/{itemId}/source upstream', () => {
-    expect(src).toMatch(/\$\{REST_API_BASE_URL\}\/catalog\/\$\{tenant\.slug\}\/\$\{itemId\}\/source/);
+    // Given as path segments, with the item id checked as a UUID (RCU-37, #7841).
+    expect(src).toContain("path: ['catalog', tenant.slug, uuid(itemId), 'source']");
   });
 
   it('requires a session and a selected tenant', () => {
