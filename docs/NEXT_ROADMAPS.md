@@ -37,7 +37,7 @@ agents), and last what an enterprise buys as one package (2.0).
 | Done | Order | Release | Theme | Built from (open issues) | Why here |
 | --- | --- | --- | --- | --- | --- |
 | ⬜ | 01 | **1.0** | Harden what exists | [Roadmap 01](roadmaps/ROADMAP_01_RELEASE_1_0.md), in [`OOE.md`](OOE.md) now: agreements off, the job system finished, the high-severity findings, tests on every pull request, patched dependencies, security and network, Browse ready for the public, the end-to-end tests and monitoring, one quality history for everyone, the first ten minutes, MCP only reads, the release gate (142 tickets) | Nothing new until the code that shipped is trustworthy. |
-| ⬜ | 02 | **1.1** | Operate it | The 28 findings marked *first after 1.0* in [TRIAGE_1_0.md](TRIAGE_1_0.md); the jobs admin console, JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911) (#7912–#7921) with named operator accounts [#8004](https://github.com/apiome/apiome/issues/8004); one REST client for the BFF [#7845](https://github.com/apiome/apiome/issues/7845); forced refresh on a new UI version [#7876](https://github.com/apiome/apiome/issues/7876); an API's score through MCP, read-only (no ticket yet); **take your workspace with you**, export and restore, [Roadmap 12](roadmaps/ROADMAP_12_TAKE_YOUR_WORKSPACE_WITH_YOU.md) (8, written, not yet ticketed); a weekly load test with real specifications [#8137](https://github.com/apiome/apiome/issues/8137); the account and workspace of each request in the log [#8150](https://github.com/apiome/apiome/issues/8150) (~24 + triage) | 1.0 moves all background work to a worker and a scheduler; running that in production needs operators who can see, retry and cancel jobs, with a name on every action. The BFF client removes the class of bug the UI review kept finding. |
+| ⬜ | 02 | **1.1** | Operate it | The 28 findings marked *first after 1.0* in [TRIAGE_1_0.md](TRIAGE_1_0.md); the jobs admin console, JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911) (#7912–#7921) with named operator accounts [#8004](https://github.com/apiome/apiome/issues/8004); the **Operations dashboard**, OPS-EPIC-1 [#8171](https://github.com/apiome/apiome/issues/8171) (#8172–#8182), built like [its design](mockups/ops-dashboard/index.html); one REST client for the BFF [#7845](https://github.com/apiome/apiome/issues/7845); forced refresh on a new UI version [#7876](https://github.com/apiome/apiome/issues/7876); an API's score through MCP, read-only (no ticket yet); **take your workspace with you**, export and restore, [Roadmap 12](roadmaps/ROADMAP_12_TAKE_YOUR_WORKSPACE_WITH_YOU.md) (8, written, not yet ticketed); a weekly load test with real specifications [#8137](https://github.com/apiome/apiome/issues/8137); the account and workspace of each request in the log [#8150](https://github.com/apiome/apiome/issues/8150) (~35 + triage). One row for each: [What is in 1.1](#what-is-in-11) | 1.0 moves all background work to a worker and a scheduler; running that in production needs operators who can see, retry and cancel jobs, with a name on every action. The BFF client removes the class of bug the UI review kept finding. |
 | ⬜ | 03 | **1.2** | Quality over time | QOT-EPIC-1 [#7922](https://github.com/apiome/apiome/issues/7922) (#7924–#7931; #7923, the history itself, moved into 1.0); the seven contract-testing demo videos #7163–#7169 (15) | The headline: score an API, see what got worse, gate it in CI, get told. It needs 1.0's import fixes (#7930 is gated on them) and 1.1's job system for scheduled re-checks. The videos are the launch's content. |
 | ⬜ | 04 | **1.3** | How it all connects | Enable Dependency graph [#6902](https://github.com/apiome/apiome/issues/6902), then Schema registry [#6904](https://github.com/apiome/apiome/issues/6904) (2 umbrellas, split into S/M tickets) | Built and held back: the cheapest features to ship. The enablement plan's order puts these two first; each is turned on by itself. |
 | ⬜ | 05 | **1.4** | Bring in what runs | Rename Connectors to API Sources [#7989](https://github.com/apiome/apiome/issues/7989); Enable API Sources [#6896](https://github.com/apiome/apiome/issues/6896), then Shadow APIs [#6900](https://github.com/apiome/apiome/issues/6900); the credential vault's core, CVT-EPIC-1 [#6130](https://github.com/apiome/apiome/issues/6130) and connectors on vault references [#6138](https://github.com/apiome/apiome/issues/6138) (~10) | API Sources hold gateway credentials, so the vault's core comes with them, not after. Shadow APIs are built from API Sources' inventories. |
@@ -47,6 +47,43 @@ agents), and last what an enterprise buys as one package (2.0).
 | ⬜ | 09 | **1.8** | Security posture and governance | API Security Posture [#5917](https://github.com/apiome/apiome/issues/5917), ASP-EPIC-1…5; Governance Maturity [#5852](https://github.com/apiome/apiome/issues/5852), GVM-EPIC-1, 2, 5; cross-format governance GOV-EPIC-3 [#4426](https://github.com/apiome/apiome/issues/4426) (~45) | An OWASP API Top 10 score, SARIF in code scanning, secret and PII scanning, waivers with an owner: what a security team asks for before it adopts a tool. |
 | ⬜ | 10 | **1.9** | Agents | Agent Tool Quality [#5823](https://github.com/apiome/apiome/issues/5823), ATQ-EPIC-1…5; Agent Authorization's protocol and registry epics AAU-EPIC-4, 5 [#5713](https://github.com/apiome/apiome/issues/5713), [#5721](https://github.com/apiome/apiome/issues/5721); AGX-EPIC-3 [#4506](https://github.com/apiome/apiome/issues/4506) (~30) | The MCP surface exists; this makes the tools an API exposes good for agents, and current with the protocol. Agent readiness (QOT-2.2) is its score. |
 | ⬜ | 11 | **2.0** | Enterprise | Enterprise Identity [#5660](https://github.com/apiome/apiome/issues/5660), EID-EPIC-1…5 (SSO, SCIM, audit streaming, policy, reader SSO); Agent Authorization AAU-EPIC-1…3; Portal Consumer Experience [#5887](https://github.com/apiome/apiome/issues/5887), PCX-EPIC-1…5; Browse search, BDX-EPIC-1…5; API access, APX-EPIC-2…5; the vault's external backends and lifecycle, CVT-EPIC-3…5; the admin console, HIVE-EPIC-9 [#5272](https://github.com/apiome/apiome/issues/5272) (~140, built as several roadmaps, one OOE each) | What an enterprise buys together: its own sign-in and provisioning, private portals for its consumers, applications and keys, its own secret store, an audit trail it can stream. Each piece needs the one before it (PCX-5 needs EID-5; AAU-2 needs EID-1), so 2.0 is released once they are all done. |
+
+## What is in 1.1
+
+The features of *Operate it*, one row each. This is the list to plan from, not the order of work:
+that is set when the release's roadmap and OOE are written.
+
+| Feature | What you get | Tickets |
+| --- | --- | --- |
+| **Operations dashboard** | One dense page of graphs in the admin console: traffic, jobs, database, machines and backups over time, read together. Built like [its design](mockups/ops-dashboard/index.html) | OPS-EPIC-1 [#8171](https://github.com/apiome/apiome/issues/8171): #8172–#8182, listed below |
+| **Jobs admin console** | What every background job did, on which worker, with its logs; retry, cancel and pause | JOB-EPIC-2 [#7911](https://github.com/apiome/apiome/issues/7911): #7912–#7921 |
+| **Named operator accounts** | Every admin action has a person's name on it, behind two-factor sign-in | [#8004](https://github.com/apiome/apiome/issues/8004) |
+| **Take your workspace with you** | Export a workspace and restore it | [Roadmap 12](roadmaps/ROADMAP_12_TAKE_YOUR_WORKSPACE_WITH_YOU.md): 8, not yet ticketed |
+| **An API's score through MCP** | An agent can read a score, and not change it | No ticket yet |
+| **Refresh on a new version** | An open session notices a newer UI and reloads | [#7876](https://github.com/apiome/apiome/issues/7876) |
+| **Who made each request** | The log names the account and workspace | [#8150](https://github.com/apiome/apiome/issues/8150) |
+| **Weekly load test** | Real specifications and several users, every week | [#8137](https://github.com/apiome/apiome/issues/8137) |
+| **One REST client for the BFF** | No new screen: removes a class of bug from about 66 route files | [#7845](https://github.com/apiome/apiome/issues/7845) |
+| **Faults left from 1.0** | The 28 marked *first after 1.0* | [TRIAGE_1_0.md](TRIAGE_1_0.md) |
+
+### The Operations dashboard, ticket by ticket
+
+| Ticket | What it builds | Size | After |
+| --- | --- | --- | --- |
+| [#8172](https://github.com/apiome/apiome/issues/8172) | Keep a history of metrics: a private metrics database in the production stack | M | — |
+| [#8173](https://github.com/apiome/apiome/issues/8173) | REST, worker and scheduler publish their metrics | M | #8172 |
+| [#8174](https://github.com/apiome/apiome/issues/8174) | UI, Browse, MCP and the mock publish their metrics | M | #8172 |
+| [#8175](https://github.com/apiome/apiome/issues/8175) | Collect PostgreSQL, container, disk and proxy metrics | M | #8172 |
+| [#8176](https://github.com/apiome/apiome/issues/8176) | Record deploys, setting changes and backups on the timeline | S | #8172 |
+| [#8177](https://github.com/apiome/apiome/issues/8177) | Admin API that answers the dashboard's questions | M | #8173, #8176 |
+| [#8178](https://github.com/apiome/apiome/issues/8178) | Chart kit: lines, stacks, heatmap and one shared time cursor | M | — |
+| [#8179](https://github.com/apiome/apiome/issues/8179) | Operations page: service health, key figures and Traffic (**the first usable page**) | M | #8174, #8177, #8178 |
+| [#8180](https://github.com/apiome/apiome/issues/8180) | Operations page: Jobs and Database | M | #8175, #8179 |
+| [#8181](https://github.com/apiome/apiome/issues/8181) | Operations page: Machines and storage, and Safety net | M | #8175, #8176, #8179 |
+| [#8182](https://github.com/apiome/apiome/issues/8182) | Sample data, tests and docs; retire the old ops page | S | #8180, #8181 |
+
+It shows a problem to someone who is looking; it sends no alerts. How production is watched is still
+undecided ([#8108](https://github.com/apiome/apiome/issues/8108), closed as not planned).
 
 ## Structural work, when it is felt
 

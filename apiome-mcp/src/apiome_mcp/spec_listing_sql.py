@@ -27,7 +27,7 @@ from typing import Any, Literal
 __all__ = ["LISTED_PROJECT", "PAGE_COLUMNS", "Where", "listed_version", "page_with_tags"]
 
 #: The project half of the listable predicate (alias ``p``), including its workspace's state (#7637).
-#: It restates ``apiome.is_live_owner(p, t)`` (V506, #7785) as plain columns so the planner can use
+#: It restates ``apiome.is_live_owner(p, t)`` (V507, #7785) as plain columns so the planner can use
 #: the listing indexes; apiome-db's ``public-listing-predicate`` test checks the two agree.
 LISTED_PROJECT = (
     "p.deleted_at IS NULL AND p.enabled IS TRUE AND EXISTS ("
@@ -46,7 +46,7 @@ def listed_version(visibility: Literal["public", "private"]) -> str:
 
     ``mcp_listed_at IS NOT NULL AND visibility = 'public'`` is the predicate of
     ``idx_versions_mcp_public_listed``; the remaining terms restate what the column encodes, the
-    revision half of ``apiome.is_listed(v, p, t)`` (V506, #7785). apiome-db's
+    revision half of ``apiome.is_listed(v, p, t)`` (V507, #7785). apiome-db's
     ``public-listing-predicate`` test checks the two agree.
 
     Args:

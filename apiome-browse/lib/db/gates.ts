@@ -3,7 +3,7 @@
  *
  * A version is public when it is published, `visibility = 'public'`, enabled and not deleted, in a
  * project and a tenant that are enabled and not deleted: `apiome.is_publicly_listed(v, p, t)` in the
- * database (V506, RDB-16 #7785), written out here as plain columns so the planner keeps its
+ * database (V507, RDB-16 #7785), written out here as plain columns so the planner keeps its
  * indexes. apiome-db's `public-listing-predicate` test checks the fragments below agree with that
  * function for every combination of the flags. `apiome.browse_public_projects` (V431) holds one row per
  * project that has such a version, so a statement that joins it needs no version probe to know the

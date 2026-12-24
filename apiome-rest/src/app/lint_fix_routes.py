@@ -67,6 +67,7 @@ from .openapi_version_import import (
 )
 from .permissions import Action, Resource, enforce_permission
 from .style_guide_engine import guided_lint_openapi_spec, resolve_style_guide
+from .quality_snapshots import SOURCE_EDIT
 from .style_guide_revisions import pin_guide_revision_id
 from .version_quality_capture import (
     persist_version_lint_report,
@@ -614,6 +615,8 @@ async def apply_lint_fixes(
                 spec,
                 guide=new_guide,
                 guide_revision_id=pin_guide_revision_id(new_guide, tenant_id),
+                source=SOURCE_EDIT,
+                actor_id=str(actor_id or "") or None,
             )
             score, grade, report_fingerprint = result.score, result.grade, result.report_fingerprint
         except Exception:  # noqa: BLE001 - an on-demand lint fills a report that failed here

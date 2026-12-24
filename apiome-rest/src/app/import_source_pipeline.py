@@ -936,6 +936,7 @@ def capture_canonical_quality_score(
         return
     try:
         from .database import db
+        from .quality_snapshots import SOURCE_IMPORT
 
         db.set_version_quality_score(
             version_record_id,
@@ -944,6 +945,7 @@ def capture_canonical_quality_score(
             report.grade,
             report.report_fingerprint,
             quality_report=report.to_persisted_dict(),
+            source=SOURCE_IMPORT,
         )
         # CLX-2.4: Buf / GraphQL ESLint → CLX-1.1 evidence (best-effort; never fails import).
         try:

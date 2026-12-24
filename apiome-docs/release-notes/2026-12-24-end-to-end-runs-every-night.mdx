@@ -1,0 +1,32 @@
+---
+slug: end-to-end-runs-every-night
+title: "The end-to-end runs pass again, every night"
+description: "The golden path signs in to MCP with the seeded key, checks two 1.0 promises, and runs nightly with the sign-in journey; a failed night opens an issue."
+authors: [apiome]
+---
+
+**Fixed.** The golden path had stopped at its last step since July: it called the MCP server
+without an API key, which MCP now requires. It, and the sign-in journey, ran only when someone
+started them. (#8103)
+
+{/* truncate */}
+
+## Fixed
+
+- **The golden path signs in to MCP.** The dev seed now issues an MCP API key with the same secret
+  as the REST key, and the golden path sends it. It first checks that a call without a key is
+  refused.
+- **Two 1.0 promises are checked.** A Viewer is refused a write, and changes nothing. Browse shows
+  a project's published versions and hides its private draft.
+- **Every night on `main`.** The golden path and the OLO sign-in journey run nightly and by hand on
+  a release candidate. A failed night opens an issue, or comments on the open one, so it is seen
+  without anyone opening the Actions page. The weekly docs-screenshot run reports the same way.
+- **The Catalog Journey's two jobs can share a machine.** Each picks every host port it publishes,
+  MinIO's included, and the export step uses the acknowledgement that is on screen.
+- **The Export studio opens a finished Protobuf export.** It stayed on "preparing your download…"
+  because the finished job names the resolved format, `proto3`, and not the target chosen.
+- **"Download all files (.zip)" is always a `.zip`.** When a target that can write several files
+  wrote only one, the Export dialog saved that bare file instead.
+- apiome-rest 1.984.1 (OpenAPI 1.796.1), apiome-db 0.336.1, apiome-ui 0.794.1, apiome-docs 0.740.1.
+
+See [The end-to-end runs in CI](/admin/end-to-end-tests).

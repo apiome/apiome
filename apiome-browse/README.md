@@ -259,7 +259,7 @@ All reads filter to only return:
 - `visibility = 'public'`
 - `deleted_at IS NULL` and `enabled IS TRUE` (version, project and tenant)
 
-These are the database's `apiome.is_publicly_listed(v, p, t)` (migration V506), written out as
+These are the database's `apiome.is_publicly_listed(v, p, t)` (migration V507), written out as
 plain columns in `lib/db/gates.ts` so the planner keeps its indexes. apiome-db's
 `public-listing-predicate` test checks that the two agree.
 

@@ -127,6 +127,8 @@ def test_the_default_registry_has_every_scheduled_job_and_the_on_demand_kinds():
         "sdk.publish",
         "export.run",
         "lint.revision",
+        # QOT-1.1 (#7923).
+        "lint.capture",
         "convert.preview",
         "convert.commit",
         "convert.roundtrip",

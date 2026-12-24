@@ -45,10 +45,9 @@ jest.mock('next/dynamic', () => ({
   default: () => jest.requireMock<{ default: React.ComponentType }>('@monaco-editor/react').default,
 }));
 
-jest.mock('@/app/utils/project-quality-score-history', () => ({
+jest.mock('@/app/utils/quality-history', () => ({
   __esModule: true,
-  appendProjectQualitySnapshot: jest.fn(),
-  buildQualitySnapshotReportExtras: () => ({}),
+  captureImportQualitySnapshot: jest.fn(async () => null),
 }));
 
 const fetchSpecificationFromUrl = jest.fn<(options: { url: string }) => Promise<unknown>>();

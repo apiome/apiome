@@ -9,6 +9,10 @@ first failed step so it works as a CI regression net and an executable definitio
                   -> enable mock -> GET /pets via mock -> view in browse
                   -> export OpenAPI + download via CLI -> query via MCP
 
+and then checks two 1.0 promises against the dev seed (REL-13, #8103): a read-only member is
+refused a write, and Browse shows a published version and hides a private one. It also checks
+that MCP refuses a call without a key before it queries MCP with one.
+
 The steps hit the same REST endpoints the UI calls (so the "edit in the UI" step is
 exercised through the API), invoke the real ``apiome`` CLI for the export/download
 step, and speak the MCP streamable-HTTP protocol for the final query. See
@@ -21,6 +25,9 @@ Configuration (all optional; defaults match ``docker compose up`` + dev seed):
     APIOME_MOCK_URL   Mock runtime base URL        (default http://localhost:8775)
     APIOME_TENANT     Seeded tenant slug           (default acme-corp)
     APIOME_API_KEY    Seeded dev API key           (default sk_devseed0000...0000)
+    APIOME_MCP_API_KEY  Seeded dev MCP API key     (default APIOME_API_KEY: the seed gives both
+                                                    the same secret, 011_mcp_api_key.sql)
+    BETTER_AUTH_SECRET  The stack's JWT secret     (default REST's dev fallback)
     APIOME_CLI_CMD    Command to run the CLI       (default "apiome"; shlex-split)
     GOLDEN_PATH_FIXTURE    OpenAPI document to import    (default fixtures/petstore.openapi.yaml)
     GOLDEN_PATH_TIMEOUT    Per-request timeout seconds   (default 60)
@@ -43,6 +50,13 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+# Run as a script, this file's directory is on sys.path, so the sibling module imports directly.
+from golden_path_auth import (
+    DEV_JWT_SECRET_FALLBACK,
+    is_mcp_key_refusal,
+    mint_session_jwt,
+)
+
 # openapi-spec-validator backs the "lint" step; it ships with apiome-cli's deps.
 from openapi_spec_validator import validate as validate_openapi  # type: ignore
 
@@ -54,6 +68,8 @@ API_KEY = os.environ.get(
     "APIOME_API_KEY",
     "sk_devseed00000000000000000000000000000000000000000000000000000000",
 )
+MCP_API_KEY = os.environ.get("APIOME_MCP_API_KEY") or API_KEY
+JWT_SECRET = os.environ.get("BETTER_AUTH_SECRET") or DEV_JWT_SECRET_FALLBACK
 CLI_CMD = shlex.split(os.environ.get("APIOME_CLI_CMD", "apiome"))
 FIXTURE = Path(
     os.environ.get(
@@ -71,6 +87,17 @@ PROJECT_SLUG = os.environ.get("GOLDEN_PATH_PROJECT_SLUG", f"golden-path-petstore
 PROJECT_NAME = f"Golden Path Petstore {_RUN_ID}"
 IMPORT_VERSION = "1.0.0"
 EDIT_MARKER = "Edited by the golden-path smoke test."
+
+# Dev seed fixtures the 1.0 checks read (apiome-db/seed/dev/001_user.sql, 010_test_stack.sql).
+SEED_USER_ID = "00000000-0000-4000-8000-000000000001"  # Ada
+SEED_USER_EMAIL = "ada@example.com"
+VIEWER_TENANT = "globex"  # Ada is only a Viewer here
+VIEWER_VERSION_RECORD_ID = "00000000-0000-4000-8000-000000000051"  # Inventory API 1.0.0
+VIEWER_CLASS = "StockLevel"
+BROWSE_PROJECT = "orders-api"  # 1.0.0 and 1.1.0 published and public, 2.0.0 a private draft
+BROWSE_PUBLISHED = ("1.0.0", "1.1.0")
+BROWSE_PRIVATE = "2.0.0"
+PRIVATE_PROJECT = "legacy-billing"  # no published version at all
 
 
 class SmokeError(RuntimeError):
@@ -129,9 +156,16 @@ class Rest:
 
 
 class McpClient:
-    """Minimal MCP streamable-HTTP client: initialize handshake then tools/call."""
+    """Minimal MCP streamable-HTTP client: initialize handshake then tools/call.
 
-    def __init__(self, client: httpx.Client, url: str) -> None:
+    Args:
+        client: The HTTP client.
+        url: The MCP endpoint.
+        api_key: The MCP API key, sent as ``Authorization: Bearer`` on every request; ``None``
+            sends none (to check that the server refuses such a caller).
+    """
+
+    def __init__(self, client: httpx.Client, url: str, api_key: Optional[str]) -> None:
         self.c = client
         self.url = url
         self.session_id: Optional[str] = None
@@ -140,6 +174,8 @@ class McpClient:
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
         }
+        if api_key:
+            self.headers["Authorization"] = f"Bearer {api_key}"
 
     @staticmethod
     def _parse(resp: httpx.Response) -> Optional[Dict[str, Any]]:
@@ -178,9 +214,10 @@ class McpClient:
         if notified.status_code not in (200, 202):
             raise SmokeError(_detail(notified))
 
-    def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def call_tool_raw(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> httpx.Response:
+        """Send ``tools/call`` and return the HTTP answer as it came."""
         self._next_id += 1
-        resp = self._post(
+        return self._post(
             {
                 "jsonrpc": "2.0",
                 "id": self._next_id,
@@ -188,6 +225,10 @@ class McpClient:
                 "params": {"name": name, "arguments": arguments or {}},
             }
         )
+
+    def call_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Call a tool and return its structured result; raise :class:`SmokeError` on any error."""
+        resp = self.call_tool_raw(name, arguments)
         if resp.status_code != 200:
             raise SmokeError(_detail(resp))
         body = self._parse(resp) or {}
@@ -430,9 +471,26 @@ def get_pets_via_mock(project_slug: str, version_id: str) -> None:
     ok(f"GET /pets returned Pet id={body.get('id')!r} name={body.get('name')!r}")
 
 
+def mcp_refuses_without_key(client: httpx.Client) -> None:
+    step("MCP refuses a call without an API key")
+    mcp = McpClient(client, MCP_URL, api_key=None)
+    mcp.initialize()  # the handshake needs no key; a tool call does
+    resp = mcp.call_tool_raw("project.list", {"limit": 1})
+    body: Optional[Dict[str, Any]] = None
+    try:
+        body = McpClient._parse(resp)
+    except ValueError:
+        pass
+    require(
+        is_mcp_key_refusal(resp.status_code, body),
+        f"MCP answered project.list without a key instead of refusing it:\n    {_detail(resp)}",
+    )
+    ok("project.list without a key is refused")
+
+
 def query_via_mcp(client: httpx.Client, project_id: str) -> None:
-    step("Query via MCP")
-    mcp = McpClient(client, MCP_URL)
+    step("Query via MCP (with the seeded MCP API key)")
+    mcp = McpClient(client, MCP_URL, api_key=MCP_API_KEY)
     mcp.initialize()
     ping = mcp.call_tool("ping")
     require(ping.get("db_ok") is True, f"MCP ping reports db not ok: {ping}")
@@ -450,6 +508,47 @@ def query_via_mcp(client: httpx.Client, project_id: str) -> None:
     listed = {str(i.get("project_id")) for i in projects.get("items", [])}
     require(project_id in listed, f"project {project_id} not visible via MCP project.list: {listed}")
     ok("MCP project.list surfaces the project")
+
+
+def viewer_cannot_write(client: httpx.Client) -> None:
+    step(f"A read-only member is refused a write ({SEED_USER_EMAIL}, Viewer of {VIEWER_TENANT})")
+    token = mint_session_jwt(JWT_SECRET, SEED_USER_ID, SEED_USER_EMAIL)
+    headers = {"Authorization": f"Bearer {token}"}
+    url = f"{REST_URL}/v1/classes/{VIEWER_TENANT}"
+
+    def read_classes() -> Dict[str, Any]:
+        resp = client.get(url, headers=headers, params={"version_id": VIEWER_VERSION_RECORD_ID})
+        if resp.status_code != 200:
+            raise SmokeError(_detail(resp))
+        found = {c["name"]: c for c in resp.json()}
+        require(VIEWER_CLASS in found, f"seeded class {VIEWER_CLASS} not in {VIEWER_TENANT}: {sorted(found)}")
+        return found[VIEWER_CLASS]
+
+    before = read_classes()
+    ok(f"the viewer reads {VIEWER_CLASS}")
+    attempt = client.put(f"{url}/{before['id']}", headers=headers, json={"description": EDIT_MARKER})
+    require(attempt.status_code == 403, f"a viewer's edit was not refused with 403:\n    {_detail(attempt)}")
+    after = read_classes()
+    require(after.get("description") == before.get("description"), f"the refused edit changed {VIEWER_CLASS}")
+    ok("the viewer's edit is refused with 403 and changes nothing")
+
+
+def browse_hides_private(client: httpx.Client) -> None:
+    step("Browse shows a published version and hides a private one (anonymous)")
+    listing = client.get(f"{REST_URL}/v1/browse/tenants/{TENANT}/projects/{BROWSE_PROJECT}/versions")
+    if listing.status_code != 200:
+        raise SmokeError(_detail(listing))
+    body = listing.json()
+    versions = body.get("versions") if isinstance(body, dict) else body
+    labels = {str(v.get("version") or v.get("version_id")) for v in versions or []}
+    for published in BROWSE_PUBLISHED:
+        require(published in labels, f"published {BROWSE_PROJECT} {published} missing from Browse: {labels}")
+    require(BROWSE_PRIVATE not in labels, f"private draft {BROWSE_PROJECT} {BROWSE_PRIVATE} shown in Browse")
+    ok(f"{BROWSE_PROJECT}: {', '.join(BROWSE_PUBLISHED)} shown, {BROWSE_PRIVATE} (private draft) hidden")
+
+    hidden = client.get(f"{REST_URL}/v1/browse/tenants/{TENANT}/projects/{PRIVATE_PROJECT}/versions")
+    require(hidden.status_code == 404, f"a project with nothing published is browsable:\n    {_detail(hidden)}")
+    ok(f"{PRIVATE_PROJECT} (nothing published) is not found")
 
 
 def main() -> int:
@@ -474,7 +573,10 @@ def main() -> int:
             lint_published_spec(rest, PROJECT_SLUG, IMPORT_VERSION, edited_class)
             view_in_browse(rest, PROJECT_SLUG, IMPORT_VERSION)
             export_via_cli(PROJECT_SLUG, IMPORT_VERSION, edited_class)
+            mcp_refuses_without_key(client)
             query_via_mcp(client, imported["project_id"])
+            viewer_cannot_write(client)
+            browse_hides_private(client)
     except SmokeError as exc:
         print(f"\n✗ GOLDEN PATH FAILED: {exc}", file=sys.stderr, flush=True)
         return 1

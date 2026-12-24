@@ -369,7 +369,7 @@ def test_spec_get_openapi_tool_registered_on_mcp() -> None:
 
 
 def test_private_branch_uses_the_shared_listing_predicate() -> None:
-    """The private branch calls ``apiome.is_listed`` (V506, #7785) instead of restating it."""
+    """The private branch calls ``apiome.is_listed`` (V507, #7785) instead of restating it."""
     from apiome_mcp.spec_get_openapi_tool import _GET_OPENAPI_QUERY_AUTHENTICATED
 
     private = _GET_OPENAPI_QUERY_AUTHENTICATED.split("UNION ALL", 1)[1]

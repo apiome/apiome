@@ -1,7 +1,7 @@
 /**
- * RDB-16 (#7785), migration V506: one definition of "publicly listed".
+ * RDB-16 (#7785), migration V507: one definition of "publicly listed".
  *
- * Before V506 the database had three: the MCP read model (mcp_v_public_specs, versions.mcp_listed_at,
+ * Before V507 the database had three: the MCP read model (mcp_v_public_specs, versions.mcp_listed_at,
  * mcp_project_listing, mcp_v_public_endpoints) ignored the workspace's state, and the Browse summary
  * (browse_public_projects) ignored versions.enabled and projects.enabled. The applications restated
  * their own copies.
@@ -15,8 +15,8 @@
  *      not, public or private, enabled or not, deleted or not; its project and its tenant enabled or
  *      not, deleted or not), apiome.is_listed / apiome.is_publicly_listed, the two MCP views, the two
  *      MCP derived columns, the MCP project rollup, the Browse summary and the applications' copies
- *      say the same thing. Before V506 a disabled tenant's revisions stayed in mcp_v_public_specs and
- *      a disabled project stayed in browse_public_projects, so this layer fails on V505.
+ *      say the same thing. Before V507 a disabled tenant's revisions stayed in mcp_v_public_specs and
+ *      a disabled project stayed in browse_public_projects, so this layer fails on V506.
  *
  * Layer 3 needs `APIOME_DB_SCHEMA_TEST_URL` pointing at a database migrated to the current head;
  * without it the block is skipped. Each test runs in a transaction that is rolled back. Locally:
@@ -36,8 +36,8 @@ import { listMigrationFiles } from "../src/migrate.js";
 
 const SCRIPTS_DIR = new URL("../scripts", import.meta.url).pathname;
 const REPO_ROOT = new URL("../..", import.meta.url).pathname;
-const MIGRATION = "V506__public_listing_predicate_7785.sql";
-const PREVIOUS = "V505__pact_capture_field_usage_tenant_key_8082.sql";
+const MIGRATION = "V507__public_listing_predicate_7785.sql";
+const PREVIOUS = "V506__quality_snapshots_7923.sql";
 const SCHEMA_TEST_URL = process.env.APIOME_DB_SCHEMA_TEST_URL?.trim() ?? "";
 
 /** A migration's SQL with `--` comments stripped and whitespace collapsed, lower-cased. */
@@ -82,13 +82,13 @@ async function mcpListingFragments(): Promise<{ listedProject: string; listedVer
   };
 }
 
-describe("V506: one definition of a publicly listed revision", () => {
+describe("V507: one definition of a publicly listed revision", () => {
   let code = "";
   beforeAll(async () => {
     code = await codeOf(MIGRATION);
   });
 
-  it("follows V505 in order", async () => {
+  it("follows V506 in order", async () => {
     const files = await listMigrationFiles(SCRIPTS_DIR);
     expect(files.indexOf(MIGRATION)).toBe(files.indexOf(PREVIOUS) + 1);
   });
@@ -231,7 +231,7 @@ function expected(f: Flags): { listed: boolean; public: boolean } {
   return { listed, public: listed && f.visibility === "public" };
 }
 
-describe.skipIf(!SCHEMA_TEST_URL)("V506 on a migrated database: every surface agrees for every flag combination", () => {
+describe.skipIf(!SCHEMA_TEST_URL)("V507 on a migrated database: every surface agrees for every flag combination", () => {
   let client: pg.Client;
   let userId = "";
   let tag = "";

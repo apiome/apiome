@@ -6,7 +6,7 @@ from apiome_mock import spec_loader
 
 
 def test_access_decision_calls_is_publicly_listed() -> None:
-    """``is_public_spec`` comes from ``apiome.is_publicly_listed`` on the joined rows (V506)."""
+    """``is_public_spec`` comes from ``apiome.is_publicly_listed`` on the joined rows (V507)."""
     sql = spec_loader._RESOLVE_MOCK_ACCESS
     assert "apiome.is_publicly_listed(v, p, t) AS is_public_spec" in sql
     # The joins still bind the tenant row the predicate reads.

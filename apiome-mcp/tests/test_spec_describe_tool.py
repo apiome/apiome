@@ -205,7 +205,7 @@ def test_spec_describe_tool_registered_on_mcp() -> None:
 
 
 def test_private_branch_uses_the_shared_listing_predicate() -> None:
-    """The private branch calls ``apiome.is_listed`` (V506, #7785) instead of restating it."""
+    """The private branch calls ``apiome.is_listed`` (V507, #7785) instead of restating it."""
     from apiome_mcp.spec_describe_tool import _DESCRIBE_QUERY_AUTHENTICATED
 
     private = _DESCRIBE_QUERY_AUTHENTICATED.split("UNION ALL", 1)[1]

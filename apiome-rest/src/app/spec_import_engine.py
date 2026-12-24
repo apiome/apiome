@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import functools
 import json
 import logging
 import os
@@ -66,6 +67,7 @@ from .models import (
     SpecImportStartMetadata,
 )
 from .spec_import_jobs import IMPORT_SPEC
+from .quality_snapshots import SOURCE_IMPORT
 from .version_quality_capture import capture_version_quality_score
 
 logger = logging.getLogger(__name__)
@@ -1039,8 +1041,17 @@ async def _drive_job_inner(job_id: str, payload: Dict[str, Any]) -> None:
     if status.state == "completed" and version_record_id:
         tenant_id = str(payload.get("tenant_id") or "")
         if tenant_id:
+            # QOT-1.1 (#7923): the score also lands in the quality history, as an import by the
+            # user who started the job.
             await asyncio.to_thread(
-                _capture_version_quality_score, tenant_slug, tenant_id, version_record_id
+                functools.partial(
+                    _capture_version_quality_score,
+                    tenant_slug,
+                    tenant_id,
+                    version_record_id,
+                    source=SOURCE_IMPORT,
+                    actor_id=str(payload.get("user_id") or "") or None,
+                )
             )
     project_id = getattr(result, "project_id", None) if result else None
     if status.state == "completed" and project_id and payload.get("tenant_id"):

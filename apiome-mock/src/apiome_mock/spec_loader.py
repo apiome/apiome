@@ -40,7 +40,7 @@ MockAccessStatus = Literal["ok", "disabled", "missing"]
 
 #: The access decision's inputs, and nothing else (#7207, DBP-1.24): the mode is read out of
 #: ``mock_settings`` in SQL instead of shipping the whole JSONB (scenarios, fixtures, callbacks, …),
-#: and "is a public spec" is ``apiome.is_publicly_listed`` (V506, #7785) — the predicate of
+#: and "is a public spec" is ``apiome.is_publicly_listed`` (V507, #7785) — the predicate of
 #: ``mcp_v_public_specs`` — on the rows already joined rather than a join of the view.
 _RESOLVE_MOCK_ACCESS = """
     SELECT

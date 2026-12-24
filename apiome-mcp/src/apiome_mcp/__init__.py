@@ -1,3 +1,3 @@
 """Apiome MCP server package."""
 
-__version__ = "0.23.3"
+__version__ = "0.23.4"
