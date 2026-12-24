@@ -447,14 +447,18 @@ describe("scripts outside a transaction", () => {
     expect(server.history).toEqual([expect.objectContaining({ rank: 1, version: "001", success: true })]);
   });
 
-  it("retries only the statement that hit lock_timeout", async () => {
+  it("runs the whole script again after a lock timeout, so the DROP removes an INVALID index first", async () => {
     const dir = await scriptsDirWith({ "V001__index.sql": NO_TX });
     const server = new FakeServer();
     server.lockTimeoutsLeft.set(create, 1);
     const client = new FakeClient(server);
-    await apply(client, dir);
-    expect(client.ran).toEqual([drop, create, create]);
+    const retries: number[] = [];
+    await apply(client, dir, { onRetry: (_file, attempt) => retries.push(attempt) });
+    // A lone retry of the CREATE would be a no-op against the INVALID index the first try left.
+    expect(client.ran).toEqual([drop, create, drop, create]);
+    expect(retries).toEqual([2]);
     expect(client.log).not.toContain("BEGIN");
+    expect(server.history).toEqual([expect.objectContaining({ rank: 1, version: "001", success: true })]);
   });
 });
 

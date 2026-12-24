@@ -48,7 +48,8 @@ Migrations follow Flyway conventions (a self-contained TypeScript engine — no 
   `-- apiome:no-transaction` runs one statement at a time in autocommit, so it can use
   `CREATE INDEX CONCURRENTLY`. Its history row is written first with `success = false` and set
   to `true` at the end; a run that stops half-way leaves the script pending, and the next run
-  starts it again from the top. So every statement in it must be safe to run twice:
+  starts it again from the top. A statement that hits the lock timeout also starts the script
+  again from its first statement, not that statement alone. So every statement in it must be safe to run twice:
   `test/migration-no-transaction.test.ts` accepts `SET`, `DROP … IF EXISTS`, `CREATE … IF NOT
   EXISTS`, `REINDEX … CONCURRENTLY`, `ANALYZE` and the like, rejects `BEGIN` / `COMMIT`, and wants
   `DROP INDEX CONCURRENTLY IF EXISTS` before every `CREATE INDEX CONCURRENTLY IF NOT EXISTS` of the

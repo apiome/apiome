@@ -221,6 +221,12 @@ CREATE INDEX IF NOT EXISTS ${quoteIdent(`${historyTable()}_s_idx`)}
  * One successful row per version (#7777). Two migrators that both applied a script used to leave
  * two success rows for it; with this index the second one's history insert fails, and with it the
  * transaction that ran the script.
+ *
+ * Lock impact: a plain `CREATE UNIQUE INDEX` takes a SHARE lock on the history table only, which
+ * no application query reads or writes, for the instant a few hundred rows take to index;
+ * `migrate` and `repair` create it under the migration lock, so no other migrator is writing the
+ * table. Rollback: `DROP INDEX IF EXISTS <schema>.<table>_version_success_uidx`; a migrator of
+ * this version or later creates it again on its next run.
  */
 function ensureSuccessIndexSql(): string {
   return `
@@ -791,7 +797,9 @@ async function applyTransactionalFile(
  * INDEX CONCURRENTLY` can run. A history row with `success = false` is written first and turned to
  * `success = true` at the end; a run that stops half-way leaves it at false, the script stays
  * pending, and the next run starts it again from the top (reusing that row), which is why such a
- * script must be idempotent. A statement that hits `lock_timeout` is retried on its own.
+ * script must be idempotent. A statement that hits `lock_timeout` runs the whole script again from
+ * its first statement, so an index a cancelled `CREATE INDEX CONCURRENTLY` left INVALID is dropped
+ * and built again rather than kept.
  */
 async function applyNoTransactionFile(
   client: pg.Client,
@@ -823,11 +831,13 @@ async function applyNoTransactionFile(
   try {
     await client.query(`SET lock_timeout = ${policy.lockTimeoutMs}`);
     const startedAt = process.hrtime.bigint();
-    for (const statement of statements) {
-      await withLockRetry(policy, filename, async () => {
-        await client.query(statement);
-      });
-    }
+    // A lock timeout runs the whole script again from the top, not only the statement that hit
+    // it: a `CREATE INDEX CONCURRENTLY` cancelled part-way leaves an INVALID index behind, which
+    // a lone retry of `CREATE INDEX CONCURRENTLY IF NOT EXISTS` would keep. The script's
+    // `DROP INDEX CONCURRENTLY IF EXISTS` before it (the convention test requires one) removes it.
+    await withLockRetry(policy, filename, async () => {
+      for (const statement of statements) await client.query(statement);
+    });
     const executionMs = Number((process.hrtime.bigint() - startedAt) / 1_000_000n);
     await client.query(
       `UPDATE ${historyRef()}
