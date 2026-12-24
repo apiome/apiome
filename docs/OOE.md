@@ -142,7 +142,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 63 | ✅ [#7639](https://github.com/apiome/apiome/issues/7639) | M | R19.8 · mcp · rest | Y | MCP `version.export` bypasses the role check, the audit and the published-only rule (RCM-8). |
 | 64 | ✅ [#7525](https://github.com/apiome/apiome/issues/7525) | M | R19.9 · rest | Y | Class-property routes accept `property_id`, `primitive_id` and `parent_id` from any tenant (RCH-2). |
 | 65 | ✅ [#7841](https://github.com/apiome/apiome/issues/7841) | L | R19.10 · ui | Y | Proxy routes build REST URLs from unencoded request values, letting a caller reach any REST path (RCU-37). Split by route family before building. |
-| 66 | ⬜ [#7842](https://github.com/apiome/apiome/issues/7842) | S | R19.11 · ui | Y | Server-side request forgery in `POST /api/repositories/test-public-url` (RCU-38). |
+| 66 | ✅ [#7842](https://github.com/apiome/apiome/issues/7842) | S | R19.11 · ui | Y | Server-side request forgery in `POST /api/repositories/test-public-url` (RCU-38). |
 | 67 | ⬜ [#7530](https://github.com/apiome/apiome/issues/7530) | S | R19.12 · rest | Y | Push-webhook deliveries skip the SSRF guard and return response previews (RCH-7). |
 | 68 | ⬜ [#7533](https://github.com/apiome/apiome/issues/7533) | S | R19.13 · rest | Y | WSDL fetch sends the user's credential headers to every host the WSDL references (RCH-10). |
 | 69 | ⬜ [#7672](https://github.com/apiome/apiome/issues/7672) | S | R19.14 · cli | Y | HAR intake uploads credentials: `Authorization` and `Cookie` values, unredacted (RCC-7). |

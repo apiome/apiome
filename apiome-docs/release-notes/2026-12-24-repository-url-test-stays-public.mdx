@@ -1,0 +1,28 @@
+---
+slug: repository-url-test-stays-public
+title: "The repository URL Test no longer reaches private addresses"
+description: "Test on Add repository refuses private and cloud-metadata hosts on every redirect, times out, and needs a role that can register repositories."
+authors: [apiome]
+---
+
+**Security fix.** The **Test** button on **Add repository → Public Git URL** could be used to make
+the Apiome server contact addresses on its own network. (#7842)
+
+{/* truncate */}
+
+## Fixed
+
+- **Private addresses are refused.** A URL whose host is, or resolves to, a private, loopback,
+  link-local (such as the cloud-metadata address `169.254.169.254`) or other non-public address is
+  refused before anything is sent. The check runs again on every redirect and when the connection
+  opens, and a redirect to a plain `http://` address is not followed.
+- **No more partial reads.** Any host with "gitlab" in its name used to be asked for its project
+  JSON, and three of its fields were shown back. Only `gitlab.com` is asked now; a self-hosted
+  GitLab gets the same reachability check as any other URL.
+- **Every call times out.** The GitHub, Bitbucket and GitLab API calls are cut off after 12 seconds,
+  like the reachability check.
+- **Role check.** Test needs the `imports:create` permission in the current workspace, the one
+  registering a repository needs. A Viewer gets a message naming it.
+- apiome-ui 0.794.6, apiome-docs 0.740.9.
+
+See [Repositories](/bring-in/repositories#add-a-repository).
