@@ -146,10 +146,7 @@ import { exportStudioHref } from '@/app/components/ade/dashboard/export/exportSt
 import { normalizeCatalogListItem } from '@/app/utils/catalog-list-item';
 import { catalogQualityOpensServerLintReport } from '@/app/utils/catalog-lint-panel';
 import { groupCatalogItemsByParadigm } from '@/app/utils/catalog-paradigm-grouping';
-import {
-  getProjectQualityHistory,
-  type ProjectQualitySnapshot,
-} from '@/app/utils/project-quality-score-history';
+import { useWorkspaceQualityHistory } from '@/app/hooks/useQualityHistory';
 import {
   loadCatalogViewPreferences,
   persistCatalogViewPreferences,
@@ -285,9 +282,8 @@ export default function CatalogClient() {
   const searchRef = React.useRef<HTMLInputElement | null>(null);
 
   /**
-   * Bumped whenever something may have written new quality snapshots, which is the only way
-   * this screen learns that `localStorage` changed — an import finishing inside a dialog does
-   * not re-render anything out here.
+   * Bumped whenever something may have recorded new quality snapshots on the server (an import
+   * finishing inside a dialog), so the history is read again (QOT-1.1, #7923).
    */
   const [historyEpoch, setHistoryEpoch] = React.useState(0);
 
@@ -409,13 +405,8 @@ export default function CatalogClient() {
 
   // ---- quality history --------------------------------------------------------------------
 
-  const historyById = React.useMemo<Record<string, ProjectQualitySnapshot[]>>(() => {
-    const map: Record<string, ProjectQualitySnapshot[]> = {};
-    for (const item of items) map[item.id] = getProjectQualityHistory(item.id);
-    return map;
-    // `historyEpoch` is a real dependency: it is what says the store has been written to.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, historyEpoch]);
+  // The server's history (QOT-1.1, #7923): one bounded read for the whole workspace.
+  const historyById = useWorkspaceQualityHistory(historyEpoch, Boolean(currentTenantId));
 
   // ---- narrowing --------------------------------------------------------------------------
 
@@ -792,8 +783,8 @@ export default function CatalogClient() {
   }, [loadCatalog]);
 
   /*
-   * Re-read the score store whenever the import wizard closes, not only when it reports
-   * success: the wizard writes a snapshot the moment its analysis finishes, which is before —
+   * Re-read the history whenever the import wizard closes, not only when it reports success:
+   * the wizard asks the server to score the import the moment it finishes, which is before —
    * and independently of — the success callback.
    */
   const importWasOpen = React.useRef(false);

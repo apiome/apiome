@@ -459,6 +459,13 @@ class Settings(BaseSettings):
             "APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS", "email_verification_token_retention_days"
         ),
     )
+    # QOT-1.1 (#7923): quality history. Each version's newest snapshot is always kept.
+    quality_snapshot_retention_days: int = Field(
+        default=730,
+        validation_alias=AliasChoices(
+            "APIOME_QUALITY_SNAPSHOT_RETENTION_DAYS", "quality_snapshot_retention_days"
+        ),
+    )
     verification_evidence_retention_days: int = Field(
         default=365,
         validation_alias=AliasChoices(

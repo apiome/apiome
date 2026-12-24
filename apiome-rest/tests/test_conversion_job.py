@@ -816,8 +816,8 @@ async def test_db_lint_scorer_success(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(
         database.db, "set_version_quality_score",
-        lambda vid, tid, score, grade, fp, quality_report=None: saved.update(
-            score=score, grade=grade, fp=fp, quality_report=quality_report
+        lambda vid, tid, score, grade, fp, quality_report=None, source=None: saved.update(
+            score=score, grade=grade, fp=fp, quality_report=quality_report, source=source
         )
         or True,
     )
@@ -826,6 +826,7 @@ async def test_db_lint_scorer_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert lint == LintScore(score=82, grade="B", report_fingerprint="fp")
     assert saved["score"] == 82
     assert saved["quality_report"]["score"] == 82
+    assert saved["source"] == "import"  # QOT-1.1 (#7923): a conversion's snapshot is an import
 
 
 async def test_db_lint_scorer_missing_version_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -817,6 +817,13 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         7,
         "Delete e-mail verification links that expired longer ago than the retention",
     ),
+    _purge_job(
+        "quality_snapshots",
+        "purge_quality_snapshots",
+        "quality_snapshot_retention_days",
+        730,
+        "Delete quality snapshots older than the retention, keeping each version's newest",
+    ),
 ]
 
 _BY_NAME: Dict[str, ScheduledJob] = {job.name: job for job in SCHEDULED_JOBS}
