@@ -47,6 +47,7 @@ from app.export_source import ExportSource
 from app.main import app
 from app.openapi_import_source import OpenApiImportSource
 from app.openapi_overlay import MAX_PROVENANCE_RECORDS
+from tests.export_job_wait import wait_until_saved
 
 TENANT_SLUG = "acme"
 TENANT_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -110,12 +111,7 @@ def _overlay(name: str, document: dict) -> ExportOverlay:
 
 async def _wait_terminal(job_id: str) -> dict:
     """Poll the engine until the job is terminal; every scheduled job must drain through here."""
-    for _ in range(500):
-        status = await get_export_job_status(TENANT_SLUG, job_id)
-        if status.state in ("completed", "failed", "canceled"):
-            return status.model_dump()
-        await asyncio.sleep(0.01)
-    raise AssertionError("export job did not reach a terminal state")
+    return (await wait_until_saved(TENANT_SLUG, job_id)).model_dump()
 
 
 # ---------------------------------------------------------------------------
