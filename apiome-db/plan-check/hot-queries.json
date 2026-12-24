@@ -989,6 +989,14 @@
       ]
     },
     {
+      "name": "mcp.spec_describe_public",
+      "source": "apiome-mcp/src/apiome_mcp/spec_describe_tool.py _DESCRIBE_QUERY_ANONYMOUS (spec.describe: one revision through apiome.mcp_v_public_specs, whose tenant join and apiome.is_publicly_listed the planner must inline into a primary-key lookup; RDB-16 #7785)",
+      "sql": "SELECT s.id, s.title, s.version, s.description, t.slug AS owner, s.tags, s.updated_at FROM apiome.mcp_v_public_specs s INNER JOIN apiome.tenants t ON t.id = s.tenant_id WHERE s.id = $1::uuid AND t.deleted_at IS NULL AND t.enabled IS TRUE LIMIT 1",
+      "params": [
+        "scale:version:1"
+      ]
+    },
+    {
       "name": "mcp.openapi_class_properties",
       "source": "apiome-mcp/src/apiome_mcp/spec_openapi_loaders.py load_classes_and_properties, statement 2 of 2: every property of a revision's classes, keyed by the revision instead of an IN list of class ids (DBP-1.22 #7205)",
       "sql": "SELECT cp.id, cp.class_id, cp.property_id, cp.name, cp.description, cp.data, cp.parent_id, p.id as property_source_id, p.name as property_source_name, p.data as property_source_data FROM apiome.class_properties cp INNER JOIN apiome.classes c ON c.id = cp.class_id LEFT JOIN apiome.properties p ON cp.property_id = p.id WHERE c.version_id = $1 AND c.deleted_at IS NULL ORDER BY cp.class_id, cp.parent_id NULLS FIRST, cp.name ASC",

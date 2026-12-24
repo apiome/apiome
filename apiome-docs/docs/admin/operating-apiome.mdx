@@ -1381,9 +1381,16 @@ an organization's project list and the scope of a search read this table. Before
 passed over every published public version.
 
 The database keeps the table current in the same transaction as the write: when a version is
-published, unpublished, made public or private, deleted or restored, when its content or grade
-changes, and when its project or organization is deleted or restored. Nothing needs to be
-scheduled. If rows were ever written with triggers off (a restore with
+published, unpublished, made public or private, deleted, restored, disabled or enabled, when its
+content or grade changes, and when its project or organization is deleted, restored, disabled or
+enabled. Nothing needs to be scheduled.
+
+**What counts as public.** One database function decides it for Browse, the MCP API Library and
+the mock server: `apiome.is_publicly_listed(v, p, t)` (migration `V506`). A version is public when
+it is published, `visibility = 'public'`, enabled and not deleted, and its project and organization
+are both enabled and not deleted. A disabled version, project or organization is hidden, the same as
+a deleted one. `apiome.is_listed(v, p, t)` is the same test without the visibility: it is what an
+MCP API key may list from its own workspace. If rows were ever written with triggers off (a restore with
 `session_replication_role = replica`), rebuild the table with this statement, which is always safe
 to run:
 

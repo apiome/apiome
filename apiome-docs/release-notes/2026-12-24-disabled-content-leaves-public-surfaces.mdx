@@ -1,0 +1,34 @@
+---
+slug: disabled-content-leaves-public-surfaces
+title: "Disabled workspaces, projects and versions leave every public surface"
+description: "The MCP API Library and Browse now hide disabled content, the same as deleted content."
+authors: [apiome]
+---
+
+**Security fix.** A disabled project or version is no longer shown on Browse. Apiome now treats a
+disabled workspace, project or version the same as a deleted one on every public surface.
+
+{/* truncate */}
+
+## Fixed
+
+- **The MCP catalog in the database ignored the workspace.** The database's MCP views and list
+  order (`mcp_v_public_specs`, `mcp_v_public_endpoints`, the `spec.list` order and the
+  `project.list` summary) still counted the public specs and endpoints of a disabled or deleted
+  workspace. The MCP server already left them out of `spec.list`, `spec.search` and `project.list`,
+  so only the database was wrong. The views and summaries now leave the workspace out as well, so the
+  database and the MCP server give the same answer.
+- **A disabled project or version stayed on Browse.** Browse checked whether a project or version was
+  deleted, but not whether it was disabled. A disabled project or version now leaves Browse: its
+  pages answer *Not found*, and it leaves search, the home page and the directory counts.
+- **One definition.** The database now decides in one place whether an API is public: it must be
+  published, public, enabled and not deleted, in a project and a workspace that are enabled and not
+  deleted. The MCP server, the mock server and Browse all use that definition.
+
+## What changes for you
+
+- Enabling the workspace, project or version again brings its public APIs back. On Browse this can
+  take up to the cache interval (two minutes by default, `BROWSE_CACHE_TTL_SECONDS`).
+- If you run Apiome yourself, migration `V506` takes content that is disabled today out of the MCP
+  API Library and Browse when you upgrade. You don't need to do anything else.
+- apiome-db 0.335.1, apiome-mcp 0.23.3, apiome-mock 0.26.14, apiome-browse 0.70.16.

@@ -251,13 +251,17 @@ when a route runs the same statement twice. A page and its `generateMetadata` sh
 React's `cache()`.
 
 The library-wide reads use `apiome.browse_public_projects` (migration V431): one row per public
-project, kept current by the database when a version is published, unpublished, changed or
-deleted.
+project, kept current by the database when a version is published, unpublished, changed,
+deleted or disabled.
 
 All reads filter to only return:
 - `published = true`
 - `visibility = 'public'`
-- `deleted_at IS NULL` (version, project and tenant)
+- `deleted_at IS NULL` and `enabled IS TRUE` (version, project and tenant)
+
+These are the database's `apiome.is_publicly_listed(v, p, t)` (migration V506), written out as
+plain columns in `lib/db/gates.ts` so the planner keeps its indexes. apiome-db's
+`public-listing-predicate` test checks that the two agree.
 
 ### When the database cannot answer
 
