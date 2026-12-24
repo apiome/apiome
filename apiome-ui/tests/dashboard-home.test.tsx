@@ -305,8 +305,10 @@ describe('Home — the widgets the redesign preserves', () => {
 
   it('keeps the first-run checklist, and its documented dismiss key', async () => {
     await renderLoaded();
-    // Every step is complete for this payload, so the checklist shows its finished heading.
-    expect(screen.getByText("You're all set")).toBeInTheDocument();
+    // The payload has no project of the reader's own (the sample is not counted), so the
+    // checklist opens at its first step rather than on a finished heading.
+    expect(screen.getByText('Get to your first published spec')).toBeInTheDocument();
+    expect(screen.queryByText("You're all set")).not.toBeInTheDocument();
     expect(screen.getByLabelText('Dismiss getting-started checklist')).toBeInTheDocument();
   });
 

@@ -97,7 +97,8 @@ export const getUserById = async (userId: string) =>
 const emptyStats = {
   total_tenants: 0, admin_tenants: 0, total_projects: 0, created_projects: 0,
   total_versions: 0, created_versions: 0, published_versions: 0, total_classes: 0,
-  total_properties: 0, total_class_properties: 0, last_activity: null
+  total_properties: 0, total_class_properties: 0, last_activity: null,
+  own_project_ids: [] as string[], own_published_projects: 0, own_improved_projects: 0, own_clean_projects: 0
 };
 
 /**

@@ -66,6 +66,7 @@ import {
 } from '@/app/utils/quality-history';
 import { cn } from '@lib/utils';
 import { useReturnFocus } from '@/app/components/dialogs/useReturnFocus';
+import { recordReportOpened } from '@/app/components/ade/dashboard/firstRunChecklist';
 
 interface ProjectQualityHistoryDialogProps {
   open: boolean;
@@ -200,9 +201,13 @@ export function ProjectQualityHistoryDialog({
   const returnFocus = useReturnFocus(open);
   const [section, setSection] = React.useState<ProjectQualityReportSection>(initialSection);
 
-  // The newest snapshot: what the Quality and Lint tabs describe. `projectId` names the project
-  // for the tab ids' callers; the history is already this project's.
-  void projectId;
+  // Opening the report is what ticks "See its score" on Home's getting-started card (#8113).
+  React.useEffect(() => {
+    if (open) recordReportOpened(projectId);
+  }, [open, projectId]);
+
+  // The newest snapshot: what the Quality and Lint tabs describe. The history is already this
+  // project's.
   const reportSnapshot = React.useMemo(() => latestSnapshot(history), [history]);
 
   const plotWidth = CHART_W - CHART_PAD_LEFT - CHART_PAD_RIGHT;
