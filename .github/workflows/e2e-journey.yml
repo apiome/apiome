@@ -10,13 +10,23 @@ name: OLO Journey (MVP gate)
 #      Free-license issue + seat limit, tenant switcher, credentials sign-in, and 2FA
 #      (TOTP enroll + login + backup code);
 #   2. the REST-side journey pytest twin (apiome-rest/tests/test_journey_olo.py).
-# Run **on demand only** — start it from the Actions tab (or `gh workflow run e2e-journey.yml`).
-# It brings up the spine and drives a real browser on a self-hosted runner, so it is deliberately
-# not wired to push/pull_request. Because it no longer runs automatically it cannot serve as a
-# required status check; run it before a release, or after a change to auth, onboarding, or the
-# journey specs.
+#
+# When it runs (REL-13, #8103):
+# - every night on main. A failed night opens one issue, or comments on the one already open
+#   (report-nightly-failure.yml), so a failure is seen without anyone opening the Actions page;
+# - by hand on any branch or tag, a release candidate included: the Actions tab, or
+#   `gh workflow run e2e-journey.yml --ref <tag>`. Run it after a change to auth, onboarding, or
+#   the journey specs.
+# It drives a real browser on a self-hosted runner, so it is not wired to push/pull_request and is
+# not a required status check. The release gate (#8039) points at its nightly runs.
+#
+# The runner is shared, so every host port the stack publishes (MinIO's too) is picked free per
+# run by scripts/pick_free_ports.py, and the compose project is named per run.
+# Contributor documentation: apiome-docs/docs/admin/end-to-end-tests.mdx
 
 on:
+  schedule:
+    - cron: '0 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,9 +39,10 @@ jobs:
     timeout-minutes: 60
 
     env:
+      COMPOSE_PROJECT_NAME: olo-journey-${{ github.run_id }}-${{ github.run_attempt }}
       # DATABASE_URL and NEXT_PUBLIC_REST_API_BASE_URL are computed at runtime
       # from free host ports (see "Pick free host ports"); the runner is shared
-      # with local dev, so the compose defaults (5432/8000) are often taken.
+      # with local dev, so the compose defaults (5432/8000/9000) are often taken.
       BETTER_AUTH_SECRET: olo-journey-ci-secret
       NEXT_TELEMETRY_DISABLED: "1"
       # OLO-8.9 (#4975): the database provider-config source. compose passes all three into REST
@@ -54,34 +65,18 @@ jobs:
       - name: Pick free host ports
         run: |
           set -euo pipefail
-
-          # Ask the OS for a currently-free port. python3 binding to port 0 is the
-          # most reliable ("check ahead of time"); fall back to a random high port
-          # verified as not-listening if python3 is unavailable.
-          pick_free_port() {
-            if command -v python3 >/dev/null 2>&1; then
-              python3 -c 'import socket; s=socket.socket(); s.bind(("", 0)); print(s.getsockname()[1]); s.close()'
-            else
-              while :; do
-                p=$(( (RANDOM % 20000) + 20000 ))
-                if ! (exec 3<>/dev/tcp/127.0.0.1/"$p") 2>/dev/null; then
-                  echo "$p"; return
-                fi
-              done
-            fi
-          }
-
-          # Published host ports for the compose stack. Service-to-service traffic
-          # stays on the compose network (postgres:5432), so only the host-facing
-          # ports need to dodge whatever local dev already has bound.
-          pg_port="$(pick_free_port)"
-          rest_port="$(pick_free_port)"
-          while [ "$rest_port" = "$pg_port" ]; do rest_port="$(pick_free_port)"; done
-          echo "postgres -> ${pg_port}, rest -> ${rest_port}"
-
+          # Published host ports for the compose stack. Service-to-service traffic stays on the
+          # compose network (postgres:5432), so only the host-facing ports need to dodge whatever
+          # else the runner has bound. REST needs MinIO, which publishes two ports of its own.
+          python3 scripts/pick_free_ports.py POSTGRES_PUBLISH_PORT APIOME_REST_HTTP_PORT \
+            MINIO_API_PUBLISH_PORT MINIO_CONSOLE_PUBLISH_PORT > "$RUNNER_TEMP/ports.env"
+          cat "$RUNNER_TEMP/ports.env"
+          # shellcheck disable=SC1091
+          . "$RUNNER_TEMP/ports.env"
+          pg_port="${POSTGRES_PUBLISH_PORT}"
+          rest_port="${APIOME_REST_HTTP_PORT}"
           {
-            echo "POSTGRES_PUBLISH_PORT=${pg_port}"
-            echo "APIOME_REST_HTTP_PORT=${rest_port}"
+            cat "$RUNNER_TEMP/ports.env"
             echo "DATABASE_URL=postgresql://postgres:apiome_local_dev@localhost:${pg_port}/apiome"
             echo "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:${rest_port}/v1"
           } >> "$GITHUB_ENV"
@@ -156,3 +151,15 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [journey]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Nightly OLO journey failed
+      workflow: e2e-journey.yml
