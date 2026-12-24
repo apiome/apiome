@@ -1366,7 +1366,7 @@ question; without a terminal nothing is written unless `--yes` is passed):
 apiome mcp policy get
 apiome --json mcp policy get
 apiome mcp policy set --file policy.json --yes
-apiome mcp policy get --output json | apiome mcp policy set --file - --allow-anonymous false
+apiome mcp policy get --output json | apiome mcp policy set --file - --allow-anonymous false --yes
 apiome mcp policy set --default-mode explicit --allow-anonymous false
 ```
 
