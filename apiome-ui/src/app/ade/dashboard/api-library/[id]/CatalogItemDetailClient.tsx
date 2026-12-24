@@ -162,7 +162,7 @@ import {
   isFormatSupported,
 } from '@/app/utils/catalog-item-format-supported';
 import type { CatalogProvenanceSummary } from '@/app/utils/catalog-provenance';
-import { getProjectQualityHistory } from '@/app/utils/project-quality-score-history';
+import { useProjectQualityHistory } from '@/app/hooks/useQualityHistory';
 import type { AnalysisSummary } from '@/app/utils/catalog-payload-analysis';
 import type { RelatedArtifact } from '@/app/utils/catalog-related-artifacts';
 import { cn } from '@lib/utils';
@@ -577,7 +577,8 @@ export function CatalogItemDetailClient({
   }, [item, router]);
 
   // The orbs reuse the project quality machinery — a catalog item's id *is* a project id.
-  const qualityHistory = useMemo(() => (item ? getProjectQualityHistory(item.id) : []), [item]);
+  // The server's history (QOT-1.1, #7923), the same for everyone in the workspace.
+  const qualityHistory = useProjectQualityHistory(item?.id);
   const orbs = useMemo(
     () => (item ? catalogDetailOrbs(item, qualityHistory) : null),
     [item, qualityHistory],

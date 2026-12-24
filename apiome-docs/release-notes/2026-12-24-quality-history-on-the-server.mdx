@@ -1,0 +1,35 @@
+---
+slug: quality-history-on-the-server
+title: "Quality history is kept on the server"
+description: "Every scoring is recorded as a snapshot, so the quality trend is the same in every browser and for everyone in the workspace."
+authors: [apiome]
+---
+
+Apiome now records an API's quality score each time it is scored, on the server, instead of in your
+browser. Everyone in the workspace sees the same history, on any device. (#7923)
+
+{/* truncate */}
+
+## New
+
+- **A snapshot at every scoring.** An import, an edit or lint fix, a publish and a repository import
+  each record the score, grade, axis scores, severity and rule counts, and the style guide and policy
+  pack versions that produced them.
+- **History from before this release.** Each version that already had a score gets one snapshot,
+  shown as **Before history**.
+- **Coverage.** Each snapshot says how many rules ran and how many operations, schemas and
+  parameters were checked. If a rule failed with an error, the snapshot is marked **Incomplete**.
+- **Scores are shown as recorded.** Changing your style guide never re-scores or changes old
+  snapshots. A change to your style guide can move the line even when the API didn't change.
+- **REST.** Read a project's history, the workspace's history, or each project's score as of a
+  given time. See [Quality history](/reference/rest/quality-history).
+- **Retention.** Snapshots are kept for 730 days (`APIOME_QUALITY_SNAPSHOT_RETENTION_DAYS`); the
+  newest snapshot of each version is always kept.
+
+## Changed
+
+- The portfolio trend on **Projects** and the history dialog read from the server. History saved in
+  a browser by earlier releases is no longer shown.
+- apiome-rest 1.984.0 (OpenAPI 1.796.0), apiome-ui 0.794.0, apiome-db 0.335.0, apiome-docs 0.739.0.
+
+See [Quality history](/build/quality-history).

@@ -5211,6 +5211,9 @@ class Database:
         report_fingerprint: Optional[str] = None,
         quality_report: Optional[Dict[str, Any]] = None,
         guide_revision_id: Optional[str] = None,
+        *,
+        source: str = "edit",
+        actor_id: Optional[str] = None,
     ) -> bool:
         """Persist the captured quality/lint score onto a revision (#3609 follow-up).
 
@@ -5230,6 +5233,10 @@ class Database:
             guide_revision_id: The immutable style-guide revision that scored the report
                 (GOV-1.6). When omitted, it is resolved from the revision's project so every
                 capture seam pins its evidence without having to thread the guide through.
+            source: What scored it (QOT-1.1, #7923): ``import``, ``edit``, ``publish``,
+                ``scheduled``, ``ci`` or ``repository``. Every stored score also appends a
+                quality snapshot carrying it; an unknown value is recorded as ``edit``.
+            actor_id: The user who caused the score, when one did.
         """
         report_json = Json(quality_report if quality_report is not None else {})
         query = """
@@ -5294,7 +5301,344 @@ class Database:
                     version_record_id,
                     exc_info=True,
                 )
+        if rows:
+            # QOT-1.1 (#7923): the quality history. Best-effort: history must never break scoring.
+            try:
+                self.record_quality_snapshot(
+                    tenant_id=tenant_id,
+                    project_id=str(rows[0].get("project_id") or ""),
+                    version_id=version_record_id,
+                    score=score,
+                    grade=grade,
+                    report_fingerprint=report_fingerprint,
+                    quality_report=quality_report,
+                    source=source,
+                    actor_id=actor_id,
+                    guide_revision_id=guide_revision_id,
+                )
+            except Exception:  # noqa: BLE001 - history capture is strictly additive
+                _logger.warning(
+                    "Failed to record quality snapshot for revision %s",
+                    version_record_id,
+                    exc_info=True,
+                )
         return bool(rows)
+
+    # ---- Quality history (QOT-1.1, #7923) -----------------------------------------------------
+
+    _QUALITY_SNAPSHOT_COLUMNS = """
+        s.id, s.project_id, s.version_id, v.version_id AS version_label, s.taken_at, s.source,
+        s.actor_id, s.score, s.grade, s.axis_scores, s.severity_counts, s.rule_counts,
+        s.report_fingerprint, s.style_guide_id, s.style_guide_revision_id, s.policy_version_id,
+        s.rules_versions_known, s.coverage, s.incomplete
+    """
+
+    def record_quality_snapshot(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        version_id: str,
+        score: int,
+        grade: str,
+        report_fingerprint: Optional[str],
+        quality_report: Optional[Dict[str, Any]],
+        source: str,
+        actor_id: Optional[str] = None,
+        guide_revision_id: Optional[str] = None,
+    ) -> Optional[str]:
+        """Append one write-once quality snapshot for a scored version (QOT-1.1, #7923).
+
+        The snapshot copies the score and grade and derives the per-axis scores, the finding
+        counts, the coverage and the style guide from ``quality_report``
+        (:func:`app.quality_snapshots.snapshot_fields_from_report`). The policy pack recorded is
+        the guide's newest one at this moment, when the guide has any. A repeat of the version's
+        newest snapshot from the same source with the same report fingerprint (a report opened
+        twice, a duplicated job) is not written again.
+
+        Args:
+            tenant_id: The owning tenant.
+            project_id: The version's project.
+            version_id: The scored ``versions.id``.
+            score: The 0-100 score.
+            grade: The A-F grade.
+            report_fingerprint: The report's fingerprint.
+            quality_report: The persisted report (may be empty).
+            source: What scored it; an unknown value is recorded as ``edit``.
+            actor_id: The user who caused it, or ``None``.
+            guide_revision_id: The style-guide revision that scored it, when resolved.
+
+        Returns:
+            The new snapshot's id, or ``None`` when nothing was written.
+        """
+        from .quality_snapshots import normalize_source, snapshot_fields_from_report
+
+        if not (
+            is_uuid_string(str(tenant_id or ""))
+            and is_uuid_string(str(project_id or ""))
+            and is_uuid_string(str(version_id or ""))
+        ):
+            return None
+        fields = snapshot_fields_from_report(quality_report)
+        actor = str(actor_id) if actor_id and is_uuid_string(str(actor_id)) else None
+        revision = (
+            str(guide_revision_id)
+            if guide_revision_id and is_uuid_string(str(guide_revision_id))
+            else None
+        )
+        clamped = max(0, min(100, int(score)))
+        letter = str(grade or "").strip().upper()
+        if letter not in {"A", "B", "C", "D", "F"}:
+            letter = (
+                "A" if clamped >= 90 else "B" if clamped >= 80 else "C" if clamped >= 70
+                else "D" if clamped >= 60 else "F"
+            )
+        rows = self.execute_query(
+            """
+            INSERT INTO apiome.quality_snapshot (
+                tenant_id, project_id, version_id, source, actor_id, score, grade,
+                axis_scores, severity_counts, rule_counts, report_fingerprint,
+                source_fingerprint, style_guide_id, style_guide_revision_id, policy_version_id,
+                rules_versions_known, coverage, incomplete
+            )
+            SELECT %s::uuid, %s::uuid, %s::uuid, %s, %s::uuid, %s, %s,
+                   %s::jsonb, %s::jsonb, %s::jsonb, %s,
+                   %s, %s::uuid, %s::uuid,
+                   (SELECT pv.id FROM apiome.style_guide_policy_versions pv
+                    WHERE pv.guide_id = %s::uuid AND pv.tenant_id = %s::uuid
+                    ORDER BY pv.version_number DESC LIMIT 1),
+                   true, %s::jsonb, %s
+            WHERE NOT EXISTS (
+                SELECT 1 FROM (
+                    SELECT last.source, last.report_fingerprint
+                    FROM apiome.quality_snapshot last
+                    WHERE last.version_id = %s::uuid
+                    ORDER BY last.taken_at DESC, last.id DESC
+                    LIMIT 1
+                ) newest
+                WHERE newest.source = %s
+                  AND newest.report_fingerprint IS NOT DISTINCT FROM %s
+            )
+            RETURNING id
+            """,
+            (
+                tenant_id,
+                project_id,
+                version_id,
+                normalize_source(source),
+                actor,
+                clamped,
+                letter,
+                Json(fields["axis_scores"]),
+                Json(fields["severity_counts"]),
+                Json(fields["rule_counts"]),
+                report_fingerprint,
+                fields["source_fingerprint"],
+                fields["style_guide_id"],
+                revision,
+                fields["style_guide_id"],
+                tenant_id,
+                Json(fields["coverage"]) if fields["coverage"] is not None else None,
+                bool(fields["incomplete"]),
+                version_id,
+                normalize_source(source),
+                report_fingerprint,
+            ),
+        )
+        return str(rows[0]["id"]) if rows else None
+
+    def list_project_quality_snapshots(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        limit: int,
+        cursor: Optional[Tuple[Any, str]] = None,
+        since: Optional[Any] = None,
+        until: Optional[Any] = None,
+    ) -> List[Dict[str, Any]]:
+        """One project's quality snapshots, newest first (QOT-1.1, #7923).
+
+        Args:
+            tenant_id: Tenant scope.
+            project_id: The project.
+            limit: Rows to read (the page size plus its look-ahead row), clamped to 1..201.
+            cursor: ``(taken_at, id)`` of the last snapshot already seen.
+            since: Only snapshots taken at or after this instant.
+            until: Only snapshots taken at or before this instant.
+
+        Returns:
+            Snapshot rows joined with their version label.
+        """
+        if not (is_uuid_string(str(tenant_id or "")) and is_uuid_string(str(project_id or ""))):
+            return []
+        return self._list_quality_snapshots(
+            "s.project_id = %s::uuid AND s.tenant_id = %s::uuid",
+            [project_id, tenant_id],
+            limit=limit,
+            cursor=cursor,
+            since=since,
+            until=until,
+        )
+
+    def list_tenant_quality_snapshots(
+        self,
+        tenant_id: str,
+        *,
+        limit: int,
+        cursor: Optional[Tuple[Any, str]] = None,
+        since: Optional[Any] = None,
+        until: Optional[Any] = None,
+    ) -> List[Dict[str, Any]]:
+        """Every project's quality snapshots in a workspace, newest first (QOT-1.1, #7923).
+
+        Args:
+            tenant_id: Tenant scope.
+            limit: Rows to read (the page size plus its look-ahead row), clamped to 1..201.
+            cursor: ``(taken_at, id)`` of the last snapshot already seen.
+            since: Only snapshots taken at or after this instant.
+            until: Only snapshots taken at or before this instant.
+
+        Returns:
+            Snapshot rows joined with their version label.
+        """
+        if not is_uuid_string(str(tenant_id or "")):
+            return []
+        return self._list_quality_snapshots(
+            "s.tenant_id = %s::uuid",
+            [tenant_id],
+            limit=limit,
+            cursor=cursor,
+            since=since,
+            until=until,
+        )
+
+    def _list_quality_snapshots(
+        self,
+        scope_sql: str,
+        scope_params: List[Any],
+        *,
+        limit: int,
+        cursor: Optional[Tuple[Any, str]],
+        since: Optional[Any],
+        until: Optional[Any],
+    ) -> List[Dict[str, Any]]:
+        """The shared ``(taken_at DESC, id DESC)`` keyset read of the two history lists.
+
+        Args:
+            scope_sql: Trusted ``WHERE`` predicate naming the project or tenant (alias ``s``).
+            scope_params: Its parameters.
+            limit: Rows to read, clamped to 1..201.
+            cursor: ``(taken_at, id)`` to continue after, or ``None``.
+            since: Lower bound on ``taken_at`` (inclusive), or ``None``.
+            until: Upper bound on ``taken_at`` (inclusive), or ``None``.
+
+        Returns:
+            Snapshot rows.
+        """
+        after_sql, after_params = keyset_before("s.taken_at", "s.id", cursor)
+        bounds_sql = ""
+        bounds_params: List[Any] = []
+        if since is not None:
+            bounds_sql += " AND s.taken_at >= %s"
+            bounds_params.append(since)
+        if until is not None:
+            bounds_sql += " AND s.taken_at <= %s"
+            bounds_params.append(until)
+        return self.execute_query(
+            f"""
+            SELECT {self._QUALITY_SNAPSHOT_COLUMNS}
+            FROM apiome.quality_snapshot s
+            JOIN apiome.versions v ON v.id = s.version_id
+            WHERE {scope_sql}{bounds_sql}{after_sql}
+            ORDER BY s.taken_at DESC, s.id DESC
+            LIMIT %s
+            """,
+            (*scope_params, *bounds_params, *after_params, max(1, min(int(limit), 201))),
+        )
+
+    def get_latest_version_quality_snapshot(
+        self, tenant_id: str, version_id: str
+    ) -> Optional[Dict[str, Any]]:
+        """A version's newest quality snapshot, or ``None`` (QOT-1.1, #7923).
+
+        Args:
+            tenant_id: Tenant scope.
+            version_id: The ``versions.id``.
+
+        Returns:
+            The snapshot row joined with its version label.
+        """
+        if not (is_uuid_string(str(tenant_id or "")) and is_uuid_string(str(version_id or ""))):
+            return None
+        rows = self.execute_query(
+            f"""
+            SELECT {self._QUALITY_SNAPSHOT_COLUMNS}
+            FROM apiome.quality_snapshot s
+            JOIN apiome.versions v ON v.id = s.version_id
+            WHERE s.version_id = %s::uuid AND s.tenant_id = %s::uuid
+            ORDER BY s.taken_at DESC, s.id DESC
+            LIMIT 1
+            """,
+            (version_id, tenant_id),
+        )
+        return rows[0] if rows else None
+
+    def list_quality_as_of(
+        self,
+        tenant_id: str,
+        as_of: Any,
+        *,
+        limit: int,
+        after_project_id: Optional[str] = None,
+        project_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Each project's newest snapshot taken at or before ``as_of`` (QOT-1.1, #7923).
+
+        A project with no snapshot by then is left out. Paged by project id.
+
+        Args:
+            tenant_id: Tenant scope.
+            as_of: The instant.
+            limit: Rows to read (the page size plus its look-ahead row), clamped to 1..201.
+            after_project_id: Continue after this project id (the cursor), or ``None``.
+            project_id: Only this project, or ``None`` for every project of the workspace.
+
+        Returns:
+            Snapshot rows ordered by project id.
+        """
+        if not is_uuid_string(str(tenant_id or "")):
+            return []
+        filters = ""
+        params: List[Any] = [tenant_id]
+        if project_id is not None:
+            if not is_uuid_string(str(project_id)):
+                return []
+            filters += " AND p.id = %s::uuid"
+            params.append(project_id)
+        if after_project_id is not None:
+            if not is_uuid_string(str(after_project_id)):
+                return []
+            filters += " AND p.id > %s::uuid"
+            params.append(after_project_id)
+        return self.execute_query(
+            f"""
+            SELECT {self._QUALITY_SNAPSHOT_COLUMNS}
+            FROM apiome.projects p
+            CROSS JOIN LATERAL (
+                SELECT q.*
+                FROM apiome.quality_snapshot q
+                WHERE q.project_id = p.id AND q.taken_at <= %s
+                ORDER BY q.taken_at DESC, q.id DESC
+                LIMIT 1
+            ) s
+            JOIN apiome.versions v ON v.id = s.version_id
+            WHERE p.tenant_id = %s::uuid AND p.deleted_at IS NULL{filters}
+            ORDER BY p.id
+            LIMIT %s
+            """,
+            (as_of, *params, max(1, min(int(limit), 201))),
+        )
 
     def record_lint_evidence_run(self, run: Dict[str, Any]) -> Optional[str]:
         """Insert one write-once lint evidence run (CLX-1.1, #4848).

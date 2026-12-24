@@ -34,10 +34,9 @@ jest.mock('@monaco-editor/react', () => ({
   default: () => null,
 }));
 
-jest.mock('@/app/utils/project-quality-score-history', () => ({
+jest.mock('@/app/utils/quality-history', () => ({
   __esModule: true,
-  appendProjectQualitySnapshot: jest.fn(),
-  buildQualitySnapshotReportExtras: () => ({}),
+  captureImportQualitySnapshot: jest.fn(async () => null),
 }));
 
 const analyzeSpecification = jest.fn<(content: string, filename: string) => Promise<unknown>>();

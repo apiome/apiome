@@ -1,0 +1,96 @@
+---
+title: Quality history
+description: "Every score an API was given, kept on the server for the whole workspace."
+sidebar_position: 4.1
+tags: [quality, lint, projects]
+---
+
+Every time a version of an API is scored, Apiome records a **snapshot** of that score on the
+server. The trend on a project card, the **Quality trend** column, the **Portfolio API quality
+trend** and the **Trend** tab of a project's scores all draw from these snapshots, so everyone in
+the workspace sees the same history for the same API.
+
+## When a score is recorded
+
+A snapshot is recorded each time a version is scored, with what scored it:
+
+| Source | When |
+| --- | --- |
+| **Import** | An import finishes: the import wizard, a URL import, a REST or CLI import job, an API Library conversion |
+| **Repository** | A file from a registered repository is imported |
+| **Edit** | A version's content changed and its report was scored again: a lint fix, or opening the report after an edit |
+| **Publish** | The publish check scored the version |
+| **Before history** | The score a version already had when quality history was added. One per version |
+
+Scheduled and CI scoring will record snapshots too, with the sources `scheduled` and `ci`.
+
+Opening a report again without a change records nothing new: a snapshot is only added when the
+score's report or its source differs from the version's newest snapshot.
+
+## Scores are shown as recorded
+
+When you change a style guide or a policy, the versions already scored are **not** scored again,
+and no snapshot changes. The new rules apply to what is scored from then on. A drop caused by
+stricter rules is drawn like any other drop:
+
+> Scores are shown as recorded. A change to your style guide can move the line even when the API
+> didn't change.
+
+Each snapshot keeps the style guide, its revision and the policy pack it was scored against.
+Snapshots marked **Before history** say that these were not recorded.
+
+## What a snapshot keeps
+
+- the score (0–100) and its grade (A–F);
+- the per-axis scores (naming, documentation, structure, …);
+- the number of findings by severity and by rule — not the findings themselves, which the
+  version's [lint report](./lint-and-quality.md) lists;
+- its **coverage**: how many rules applied, ran, were skipped (turned off in the style guide) and
+  errored, and the share of the API's operations, schemas and parameters the rules examined.
+
+A rule that fails to run finds nothing, so it can never raise a score. It lowers the coverage
+instead, and the snapshot is marked **Incomplete**.
+
+## See the history
+
+1. **Go to Build → Projects.**
+2. **Click a project's Quality or Lint score** (or its **Quality trend** in the table).
+3. The **Trend** tab lists every snapshot, newest first, with its version, source, score and grade.
+   **Quality** shows the newest snapshot's per-axis scores and coverage; **Lint** its finding
+   counts by severity and by rule.
+
+The same dialog opens from an item in the **API Library**.
+
+## Read it with the REST API
+
+All three reads need `projects:view` and return pages of at most 200 snapshots, newest first
+(`limit`, `cursor`, `has_more`, `next_cursor`):
+
+```bash
+# One project's history; since / until bound the window.
+curl -H "Authorization: Bearer $TOKEN" \
+  "$APIOME/v1/tenants/acme-corp/projects/payments-api/quality/history?since=2026-12-01"
+
+# Every project in the workspace.
+curl -H "Authorization: Bearer $TOKEN" "$APIOME/v1/tenants/acme-corp/quality/history"
+
+# Each project's newest snapshot on a date.
+curl -H "Authorization: Bearer $TOKEN" "$APIOME/v1/tenants/acme-corp/quality/as-of?at=2026-12-01"
+```
+
+`POST /v1/tenants/{tenant_slug}/projects/{project_ref}/versions/{version_ref}/quality/snapshots`
+scores a version on the server and records an `import` (or `repository`) snapshot; the import
+wizard calls it when an import finishes. It needs `imports:create`. See the
+[REST reference](/reference/rest/quality-history).
+
+## How long it is kept
+
+Snapshots older than two years are deleted, except the newest snapshot of each version. An
+operator changes the period with `APIOME_QUALITY_SNAPSHOT_RETENTION_DAYS` — see
+[Data retention](../admin/data-retention.mdx).
+
+## Related
+
+- [Lint and check quality](./lint-and-quality.md) — the score and the findings of one version
+- [Projects](./projects.mdx) — the cards, the table and the portfolio trend
+- [Style guides](../govern/style-guides.mdx) — the rules a score is taken against

@@ -55,7 +55,7 @@ import { toast } from '../../../ui/toast';
 import { createProject } from '@lib/db/helper-actions';
 import { startImport, getImportStatus } from '@lib/db/import-actions';
 import { buildImportOriginalRecord, recordImportOriginal } from '@/app/utils/import-original-record';
-import { appendProjectQualitySnapshot, buildQualitySnapshotReportExtras } from '@/app/utils/project-quality-score-history';
+import { captureImportQualitySnapshot } from '@/app/utils/quality-history';
 import type { AnalysisResult } from '@/app/utils/openapi-analyzer';
 import { analyzeSpecificationInWorker } from '@/app/utils/spec-analysis-client';
 import { generateSlug } from '@/app/utils/slug';
@@ -586,14 +586,11 @@ export function RepositoryFileImportMapping({
       try {
         const status = await getImportStatus(catalogImportJobId);
         if (cancelled) return;
-        const projectId = (status as { result?: { projectId?: string } }).result?.projectId;
-        if (!projectId) return;
-        appendProjectQualitySnapshot(projectId, {
-          overall: catalogImportAnalysis.qualityScore.overall,
-          grade: catalogImportAnalysis.qualityScore.grade,
-          importJobId: catalogImportJobId,
-          ...buildQualitySnapshotReportExtras(catalogImportAnalysis),
-        });
+        const result = (status as { result?: { projectId?: string; versionId?: string } }).result;
+        if (!result?.projectId || !result.versionId) return;
+        // QOT-1.1 (#7923): the server scores the imported version and records the snapshot,
+        // as a repository import.
+        await captureImportQualitySnapshot(result.projectId, result.versionId, 'repository');
       } catch {
         // ignore
       }
