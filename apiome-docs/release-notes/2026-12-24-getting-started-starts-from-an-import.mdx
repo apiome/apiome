@@ -1,0 +1,24 @@
+---
+slug: getting-started-starts-from-an-import
+title: "Getting started starts from importing an API"
+description: "A new workspace no longer opens on \"You're all set\": the checklist counts only your own projects, and its steps are import, score, fix, publish and view in Browse."
+authors: [apiome]
+---
+
+A new workspace holds a sample project that is already published, and the getting-started card on
+Home used to count it, so it opened on "You're all set". It no longer does. (#8113)
+
+{/* truncate */}
+
+## Changed
+
+- **Five steps, with or without a Designer:** **Import an API**, **See its score**, **Fix the top
+  finding**, **Publish it** and **View it in Browse**. A new workspace shows 0 of 5 with **Import
+  an API** next, which opens the import wizard.
+- **The sample project counts for nothing.** It is marked in the database (`projects.is_sample`),
+  not recognised by a name you can change.
+- **An API with no findings** has nothing to fix, so that step counts as done.
+- Dismissing the card, and reopening it from **Help**, work as before.
+- apiome-ui 0.794.8, apiome-db 0.337.1, apiome-docs 0.740.13.
+
+See [Home](/getting-started/launcher-and-home).

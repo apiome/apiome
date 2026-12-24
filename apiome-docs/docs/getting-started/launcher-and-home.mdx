@@ -47,9 +47,22 @@ From top to bottom:
 
 1. **The header** greets you and sums up the workspace. **“Import a spec”** and **“New project”**
    start the two ways to add an API.
-2. **Get to your first published spec** — a checklist that follows the rest of this guide: **Cut a
-   version**, **Publish it**, **View it in Browse** (with two Designer steps first when your plan
-   includes the Designer). The button on the next step takes you there. Dismiss it with **×**.
+2. **Get to your first published spec** — a checklist of five steps: **Import an API**, **See its
+   score**, **Fix the top finding**, **Publish it** and **View it in Browse**. The sample project
+   counts for nothing here, so a new workspace shows **0 / 5 done** with **Import an API** next.
+   Each step is ticked by one thing only:
+
+   | Step | Done when |
+   | --- | --- |
+   | Import an API | the workspace has a project other than the sample |
+   | See its score | you have opened that project's lint and quality report |
+   | Fix the top finding | a later score of that project is higher than its first, or its newest score has no findings |
+   | Publish it | a version of that project is published |
+   | View it in Browse | you opened Browse from this card, after publishing |
+
+   The button on the next step takes you there; **Import an API** opens the import wizard, as
+   **Import a spec** does. The card is the same with or without a Designer. What you opened (the
+   report, Browse) is remembered in this browser. Dismiss the card with **×**.
 3. **Statistics** — tenants, projects, versions, published versions, classes and properties, one
    tile each. The figures count up when the page opens (not with **Reduce motion**), a ring beside
    **Published** shows the share of versions that are published, and the sparkline under

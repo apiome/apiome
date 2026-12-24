@@ -25,50 +25,84 @@ jest.mock('next/link', () => ({
 }));
 
 import { FirstRunChecklist } from '@/app/components/ade/dashboard/FirstRunChecklist';
-import { FIRST_RUN_DISMISS_KEY, TOTAL_STEPS } from '@/app/components/ade/dashboard/firstRunChecklist';
+import {
+  BROWSE_OPENED_KEY,
+  FIRST_RUN_DISMISS_KEY,
+  REPORT_OPENED_KEY,
+  TOTAL_STEPS,
+  type ChecklistSignal,
+} from '@/app/components/ade/dashboard/firstRunChecklist';
 
-const EMPTY = { total_projects: 0, total_classes: 0, total_versions: 0, published_versions: 0 };
-const SEEDED = { total_projects: 1, total_classes: 3, total_versions: 1, published_versions: 1 };
-/** Everything but the publish: the state in which "Publish it" is the next step. */
-const UNPUBLISHED = { total_projects: 1, total_classes: 3, total_versions: 1, published_versions: 0 };
+/** A workspace holding only the sample: the stats leave the sample out. */
+const EMPTY: ChecklistSignal = { own_project_ids: [], own_published_projects: 0, own_improved_projects: 0, own_clean_projects: 0 };
+/** Imported and published, score improved; the reader has opened nothing yet. */
+const PUBLISHED: ChecklistSignal = { own_project_ids: ['p1'], own_published_projects: 1, own_improved_projects: 1, own_clean_projects: 0 };
+/** Imported, scored better, not published: "Publish it" is the next step once the report was seen. */
+const UNPUBLISHED: ChecklistSignal = { own_project_ids: ['p1'], own_published_projects: 0, own_improved_projects: 1, own_clean_projects: 0 };
 
 /** The heading the unfinished card shows — the handle the dismissal assertions use. */
 const OPEN_HEADING = 'Get to your first published spec';
+
+const step = (id: string) => document.querySelector(`[data-step="${id}"]`);
 
 beforeEach(() => {
   window.localStorage.clear();
 });
 
-describe('FirstRunChecklist — the contract the redesign keeps', () => {
-  it('renders all guided steps including the Designer steps', () => {
+describe('FirstRunChecklist — the five steps', () => {
+  it('shows the same five steps, in order', () => {
     render(<FirstRunChecklist stats={EMPTY} />);
-    expect(screen.getByText(/Create your first project/)).toBeInTheDocument();
-    expect(screen.getByText(/Add a class from a starter template/)).toBeInTheDocument();
-    expect(screen.getByText(/Cut a version/)).toBeInTheDocument();
-    expect(screen.getByText(/Publish it/)).toBeInTheDocument();
-    expect(screen.getByText(/View it in Browse/)).toBeInTheDocument();
+    const ids = Array.from(document.querySelectorAll('[data-step]')).map((el) => el.getAttribute('data-step'));
+    expect(ids).toEqual(['import', 'score', 'fix', 'publish', 'browse']);
+    expect(screen.getByText('Import an API')).toBeInTheDocument();
+    expect(screen.getByText('See its score')).toBeInTheDocument();
+    expect(screen.getByText('Fix the top finding')).toBeInTheDocument();
+    expect(screen.getByText('Publish it')).toBeInTheDocument();
+    expect(screen.getByText('View it in Browse')).toBeInTheDocument();
+    expect(screen.queryByText(/Cut a version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Create your first project/)).not.toBeInTheDocument();
   });
 
-  it('shows 0/N progress for an empty tenant', () => {
+  it('shows 0 of 5 done, with "Import an API" next, for a workspace holding only the sample', () => {
     render(<FirstRunChecklist stats={EMPTY} />);
     expect(screen.getByText(`0 / ${TOTAL_STEPS} done`)).toBeInTheDocument();
     expect(screen.getByText(OPEN_HEADING)).toBeInTheDocument();
+    expect(screen.queryByText("You're all set")).not.toBeInTheDocument();
+    const next = document.querySelectorAll('.home-step--next');
+    expect(next).toHaveLength(1);
+    expect(next[0]).toHaveAttribute('data-step', 'import');
   });
 
-  it('shows N/N and the completed header for a seeded tenant', () => {
-    render(<FirstRunChecklist stats={SEEDED} />);
-    expect(screen.getByText(`${TOTAL_STEPS} / ${TOTAL_STEPS} done`)).toBeInTheDocument();
-    expect(screen.getByText("You're all set")).toBeInTheDocument();
+  it('opens the import wizard from "Import an API", as Import a spec on Home does', () => {
+    render(<FirstRunChecklist stats={EMPTY} />);
+    const link = screen.getByRole('link', { name: /Import a spec/ });
+    expect(link.getAttribute('href')).toMatch(/^\/ade\/dashboard\/projects\?/);
+    expect(link.getAttribute('href')).toContain('import');
   });
 
-  it('derives each step from the stats it is about', () => {
+  it('ticks "See its score" once the reader has opened the report of their project', () => {
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
     render(<FirstRunChecklist stats={UNPUBLISHED} />);
-    const step = (id: string) => document.querySelector(`[data-step="${id}"]`);
-    expect(step('project')).toHaveClass('home-step--done');
-    expect(step('class')).toHaveClass('home-step--done');
-    expect(step('version')).toHaveClass('home-step--done');
+    expect(step('import')).toHaveClass('home-step--done');
+    expect(step('score')).toHaveClass('home-step--done');
+    expect(step('fix')).toHaveClass('home-step--done');
     expect(step('publish')).not.toHaveClass('home-step--done');
     expect(step('browse')).not.toHaveClass('home-step--done');
+  });
+
+  it('does not tick "See its score" for a report opened on another project', () => {
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['the-sample']));
+    render(<FirstRunChecklist stats={UNPUBLISHED} />);
+    expect(step('score')).not.toHaveClass('home-step--done');
+  });
+
+  it('records Browse as opened only when the card is used after publishing', () => {
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
+    render(<FirstRunChecklist stats={PUBLISHED} />);
+    expect(step('browse')).not.toHaveClass('home-step--done');
+    fireEvent.click(screen.getByRole('link', { name: /Open Browse/ }));
+    expect(window.localStorage.getItem(BROWSE_OPENED_KEY)).toBe('1');
+    expect(screen.getByText("You're all set")).toBeInTheDocument();
   });
 
   it('dismisses and persists the dismissal under the documented key', async () => {
@@ -91,6 +125,7 @@ describe('FirstRunChecklist — the contract the redesign keeps', () => {
 
 describe('FirstRunChecklist — what HIVE-4.6 added', () => {
   it('marks exactly one step Next, and gives only that step a button', () => {
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
     render(<FirstRunChecklist stats={UNPUBLISHED} />);
 
     const next = document.querySelectorAll('.home-step--next');
@@ -104,21 +139,18 @@ describe('FirstRunChecklist — what HIVE-4.6 added', () => {
     expect(stepLinks[0]).toHaveAttribute('href', '/ade/dashboard/versions');
   });
 
-  it('marks the first step Next on an empty tenant', () => {
-    render(<FirstRunChecklist stats={EMPTY} />);
-    const next = document.querySelectorAll('.home-step--next');
-    expect(next).toHaveLength(1);
-    expect(next[0]).toHaveAttribute('data-step', 'project');
-  });
-
   it('marks no step Next once every step is done', () => {
-    render(<FirstRunChecklist stats={SEEDED} />);
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
+    window.localStorage.setItem(BROWSE_OPENED_KEY, '1');
+    render(<FirstRunChecklist stats={PUBLISHED} />);
     expect(document.querySelectorAll('.home-step--next')).toHaveLength(0);
     expect(screen.queryByText('Next')).not.toBeInTheDocument();
   });
 
   it('offers Browse in a new tab once the path is finished', () => {
-    render(<FirstRunChecklist stats={SEEDED} />);
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
+    window.localStorage.setItem(BROWSE_OPENED_KEY, '1');
+    render(<FirstRunChecklist stats={PUBLISHED} />);
     const browse = screen.getByRole('link', { name: /Open Browse/ });
     expect(browse).toHaveAttribute('target', '_blank');
     expect(browse).toHaveAttribute('rel', expect.stringContaining('noopener'));
@@ -130,6 +162,7 @@ describe('FirstRunChecklist — what HIVE-4.6 added', () => {
   });
 
   it('draws one hex cell per step, filled up to the completed count', () => {
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
     render(<FirstRunChecklist stats={UNPUBLISHED} />);
     const cells = document.querySelectorAll('.home-hex__cell');
     expect(cells).toHaveLength(TOTAL_STEPS);
@@ -137,6 +170,7 @@ describe('FirstRunChecklist — what HIVE-4.6 added', () => {
   });
 
   it('hides the hex progress from assistive tech, which reads the badge instead', () => {
+    window.localStorage.setItem(REPORT_OPENED_KEY, JSON.stringify(['p1']));
     render(<FirstRunChecklist stats={UNPUBLISHED} />);
     const hex = document.querySelector('.home-hex');
     expect(hex).toHaveAttribute('aria-hidden', 'true');

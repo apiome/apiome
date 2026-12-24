@@ -38,6 +38,30 @@ export type DashboardStatsQueryRunner = (
 /** The reader's workspaces. Parameter `$1` is the reader's user id. */
 const MEMBER_TENANTS = '(SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $1)';
 
+/** The most of the reader's own projects the first-run checklist looks at (a safety bound). */
+const FIRST_RUN_PROJECT_LIMIT = 500;
+
+/**
+ * What the first-run checklist reads from quality history (REL-21, #8113), over the reader's own
+ * projects (never the sample): how many projects have a later score higher than their first, and
+ * how many are scored with no findings in their newest score (nothing to fix).
+ */
+const FIRST_RUN_QUALITY_SQL = `SELECT
+      COUNT(DISTINCT s.project_id) FILTER (WHERE s.n > 1 AND s.score > s.first_score)::int AS own_improved_projects,
+      COUNT(DISTINCT s.project_id) FILTER (
+        WHERE s.is_newest
+          AND NOT EXISTS (SELECT 1 FROM jsonb_each_text(s.severity_counts) e WHERE e.value ~ '^[0-9]+$' AND e.value::int > 0)
+      )::int AS own_clean_projects
+    FROM (
+      SELECT qs.project_id, qs.score, qs.severity_counts,
+             row_number() OVER (PARTITION BY qs.project_id ORDER BY qs.taken_at, qs.id) AS n,
+             first_value(qs.score) OVER (PARTITION BY qs.project_id ORDER BY qs.taken_at, qs.id) AS first_score,
+             row_number() OVER (PARTITION BY qs.project_id ORDER BY qs.taken_at DESC, qs.id DESC) = 1 AS is_newest
+      FROM apiome.quality_snapshot qs
+      JOIN apiome.projects p ON p.id = qs.project_id
+      WHERE p.tenant_id IN ${MEMBER_TENANTS} AND p.deleted_at IS NULL AND NOT p.is_sample
+    ) s`;
+
 /**
  * Recount the revisions whose rollup row is missing or stale. Parameter `$1` is the reader.
  *
@@ -97,6 +121,10 @@ export const DASHBOARD_STATS_SQL = `SELECT
     (SELECT COUNT(*) FROM apiome.properties pr JOIN apiome.projects p ON pr.project_id = p.id
       WHERE p.tenant_id IN ${MEMBER_TENANTS} AND pr.deleted_at IS NULL) AS total_properties,
     m.total_class_properties,
+    o.own_project_ids,
+    o.own_published_projects,
+    q.own_improved_projects,
+    q.own_clean_projects,
     GREATEST(
       (SELECT MAX(created_at) FROM apiome.projects WHERE creator_id = $1),
       (SELECT MAX(created_at) FROM apiome.versions WHERE creator_id = $1),
@@ -115,7 +143,21 @@ export const DASHBOARD_STATS_SQL = `SELECT
     LEFT JOIN apiome.version_content_counts k ON k.version_id = v.id
     WHERE p.tenant_id IN ${MEMBER_TENANTS}
       AND v.deleted_at IS NULL
-  ) m`;
+  ) m
+  CROSS JOIN (
+    SELECT COALESCE(array_agg(x.id::text), ARRAY[]::text[]) AS own_project_ids,
+           COUNT(*) FILTER (WHERE x.has_published)::int AS own_published_projects
+    FROM (
+      SELECT p.id,
+             EXISTS (SELECT 1 FROM apiome.versions v
+                      WHERE v.project_id = p.id AND v.published AND v.deleted_at IS NULL) AS has_published
+      FROM apiome.projects p
+      WHERE p.tenant_id IN ${MEMBER_TENANTS} AND p.deleted_at IS NULL AND NOT p.is_sample
+      ORDER BY p.created_at, p.id
+      LIMIT ${FIRST_RUN_PROJECT_LIMIT}
+    ) x
+  ) o
+  CROSS JOIN (${FIRST_RUN_QUALITY_SQL}) q`;
 
 /**
  * Bring the rollup up to date for the reader, then read their counters.

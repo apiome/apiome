@@ -1,35 +1,16 @@
 'use client';
 
 /**
- * Dashboard first-run checklist (#3614; redrawn for Hive by HIVE-4.6, #5300).
+ * Dashboard first-run checklist (#3614; redrawn for Hive by HIVE-4.6, #5300; its steps replaced
+ * by REL-21, #8113).
  *
- * Authority: `docs/mockups/home/overview.html` §"Getting started", whose Notes fix the contract:
- * "same 5 steps & completion derivation; dismiss persists
- * `ade.dashboard.firstRunChecklist.dismissed`; hex progress replaces the 'n/m done' badge".
+ * Five steps, the same with or without a Designer: import an API, see its score, fix the top
+ * finding, publish it, view it in Browse. The sample project counts for nothing, so a new
+ * workspace opens on 0 of 5 with "Import an API" next (see `./firstRunChecklist`).
  *
- * All three are kept. What changed is the shape and the skin:
- *
- * - The panel is the **honey card** — `DESIGN.md` §2 lists the first-run checklist among the four
- *   places honey is allowed to appear, and this is the one brand moment on an otherwise calm
- *   page. It replaces a grey `bg-gray-50 dark:bg-gray-900` header bar that named two greys per
- *   appearance and followed no theme.
- * - The steps are a **five-column grid of step cards**, not five stacked rows. All five fit on
- *   one line at the page's width, so the reader sees the whole path at once rather than
- *   scrolling a list to find out how long it is.
- * - Exactly one step is marked **Next** — the first incomplete one — and only that step carries a
- *   button. §1.2 gives a screen one obvious next step; five identical "go here" links is five.
- *   The steps after it are not links either, and that is honest rather than a loss: a reader
- *   cannot view a spec in Browse before publishing it, so a link there would be a promise the
- *   path itself has not reached.
- * - Once every step is done, the *card* carries the one remaining action — "Open Browse", which
- *   is what its own copy has always offered — so the finished state is not a dead panel waiting
- *   to be dismissed.
- * - Completed steps keep the strike-through they had, and the whole card is quieted rather than
- *   greyed with a literal colour.
- *
- * The Designer-dependent steps are still omitted when no Designer URL is configured, which is
- * the pre-existing behaviour {@link buildSteps} has always had: those two steps cannot be *done*
- * from this deployment, so offering them would be a checklist with an unreachable step.
+ * Kept from the Hive card: the honey skin, the five-column grid, exactly one step marked **Next**
+ * (the first incomplete one, the only step with a button), the dismissal under
+ * `ade.dashboard.firstRunChecklist.dismissed`, and a finished card that offers "Open Browse".
  */
 
 import { useState } from 'react';
@@ -41,13 +22,16 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { cn } from '../../../../../lib/utils';
 import { BROWSE_APP_URL } from '../../../../../lib/app-urls';
-import { getDesignerHomeHref } from '../../../../../lib/external-links';
+import { OPEN_ACTIONS, openActionHref } from '../../shell/openActions';
 import { HexProgress } from './home/HexProgress';
 import {
   type ChecklistSignal,
+  type PersonalProgress,
   type StepId,
   deriveCompletion,
   isDismissed,
+  readPersonalProgress,
+  recordBrowseOpened,
   setDismissed,
 } from './firstRunChecklist';
 
@@ -69,29 +53,17 @@ interface StepDef {
   external?: boolean;
 }
 
-/** The three steps every deployment can complete. */
-const CORE_STEPS: StepDef[] = [
-  { id: 'version', label: 'Cut a version', hint: 'Snapshot your schema as a version.', href: '/ade/dashboard/versions', cta: 'Go to versions' },
-  { id: 'publish', label: 'Publish it', hint: 'Publish the version so it becomes browsable.', href: '/ade/dashboard/versions', cta: 'Go to versions' },
+/** The projects page, where an API is imported and its report opened. */
+const PROJECTS_HREF = '/ade/dashboard/projects';
+
+/** The five steps, in the order a person takes them. */
+const STEPS: StepDef[] = [
+  { id: 'import', label: 'Import an API', hint: 'Bring in a spec you already have.', href: openActionHref(PROJECTS_HREF, OPEN_ACTIONS.importSpec), cta: 'Import a spec' },
+  { id: 'score', label: 'See its score', hint: 'Open its lint and quality report.', href: PROJECTS_HREF, cta: 'Go to projects' },
+  { id: 'fix', label: 'Fix the top finding', hint: 'Raise the score above where it started.', href: PROJECTS_HREF, cta: 'Go to projects' },
+  { id: 'publish', label: 'Publish it', hint: 'Publish a version so it becomes browsable.', href: '/ade/dashboard/versions', cta: 'Go to versions' },
   { id: 'browse', label: 'View it in Browse', hint: 'See your published spec render publicly.', href: BROWSE_APP_URL, cta: 'Open Browse', external: true },
 ];
-
-/**
- * The steps this deployment can offer.
- *
- * @returns The two Designer steps followed by {@link CORE_STEPS} when a Designer URL is
- *   configured; the core three alone when it is not.
- */
-function buildSteps(): StepDef[] {
-  const designerHref = getDesignerHomeHref();
-  const designerSteps: StepDef[] = designerHref
-    ? [
-        { id: 'project', label: 'Create your first project', hint: 'Open the Designer to start a project.', href: designerHref, cta: 'Open the Designer' },
-        { id: 'class', label: 'Add a class from a starter template', hint: 'Browse the built-in templates to add a class.', href: designerHref, cta: 'Browse templates' },
-      ]
-    : [];
-  return [...designerSteps, ...CORE_STEPS];
-}
 
 /** Props for {@link FirstRunChecklist}. */
 interface FirstRunChecklistProps {
@@ -111,10 +83,20 @@ export function FirstRunChecklist({ stats }: FirstRunChecklistProps) {
   // and there is no hydration mismatch; isDismissed() also returns false when storage is absent.
   const [dismissed, setDismissedState] = useState<boolean>(() => isDismissed());
 
+  // What this reader has done, read once like the dismissal flag: storage is the browser's, and
+  // this component is only mounted client-side (see above).
+  const [personal, setPersonal] = useState<PersonalProgress>(() => readPersonalProgress());
+
   if (dismissed) return null;
 
-  const steps = buildSteps();
-  const done = deriveCompletion(stats);
+  const steps = STEPS;
+  const done = deriveCompletion(stats, personal);
+  // Opening Browse counts only after publishing: the flag is never set before then.
+  const handleBrowseOpened = () => {
+    if (!done.publish) return;
+    recordBrowseOpened();
+    setPersonal((current) => ({ ...current, browseOpened: true }));
+  };
   const completed = steps.filter((step) => done[step.id]).length;
   const finished = completed === steps.length;
   // The one step that gets a button. `findIndex` rather than "the first not done" computed twice,
@@ -152,7 +134,7 @@ export function FirstRunChecklist({ stats }: FirstRunChecklistProps) {
         <div className="home-checklist__aside">
           {finished ? (
             <Button variant="honey" size="sm" asChild>
-              <a href={BROWSE_APP_URL} target="_blank" rel="noopener noreferrer">
+              <a href={BROWSE_APP_URL} target="_blank" rel="noopener noreferrer" onClick={handleBrowseOpened}>
                 Open Browse
                 <ExternalLink aria-hidden />
               </a>
@@ -196,7 +178,7 @@ export function FirstRunChecklist({ stats }: FirstRunChecklistProps) {
               {isNext ? (
                 <Button variant="honey" size="sm" asChild className="home-step__go">
                   {step.external ? (
-                    <a href={step.href} target="_blank" rel="noopener noreferrer">
+                    <a href={step.href} target="_blank" rel="noopener noreferrer" onClick={handleBrowseOpened}>
                       {step.cta}
                       <GoIcon aria-hidden />
                     </a>

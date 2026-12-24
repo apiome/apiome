@@ -49,6 +49,11 @@ import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { OPEN_ACTIONS, openActionHref } from '@/app/components/shell/openActions';
 import { FirstRunChecklist } from '@/app/components/ade/dashboard/FirstRunChecklist';
+import {
+  EMPTY_CHECKLIST_SIGNAL,
+  checklistSignalFrom,
+  type ChecklistSignal,
+} from '@/app/components/ade/dashboard/firstRunChecklist';
 import { ContinueWorking } from '@/app/components/ade/dashboard/home/ContinueWorking';
 import { HomeStatStrip } from '@/app/components/ade/dashboard/home/HomeStatStrip';
 import { NeedsAttention } from '@/app/components/ade/dashboard/home/NeedsAttention';
@@ -117,6 +122,7 @@ function isRecord(value: unknown): boolean {
 const Dashboard = () => {
   const { data: session } = useAuthSession();
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
+  const [checklist, setChecklist] = useState<ChecklistSignal>(EMPTY_CHECKLIST_SIGNAL);
   const [recentActivity, setRecentActivity] = useState<RecentActivityRow[]>([]);
   const [home, setHome] = useState<DashboardHome>(() => emptyDashboardHome());
   const [isLoading, setIsLoading] = useState(true);
@@ -147,6 +153,7 @@ const Dashboard = () => {
         // would render as the text "undefined" in a stat's footnote.
         const parsedStats = parsePayload<Partial<DashboardStats>>(statsData, isRecord, {});
         setStats({ ...EMPTY_STATS, ...parsedStats });
+        setChecklist(checklistSignalFrom(parsedStats as Record<string, unknown>));
         setRecentActivity(parsePayload<RecentActivityRow[]>(activityData, Array.isArray, []));
         setHome(homeData);
       } catch (error) {
@@ -205,7 +212,7 @@ const Dashboard = () => {
         {/* First-run onboarding checklist (dismissible; completion derived from stats). Gated on
             the load so the checklist never renders against zeroed counts and shows five
             incomplete steps to a reader who has finished them all. */}
-        {!isLoading && <FirstRunChecklist stats={stats} />}
+        {!isLoading && <FirstRunChecklist stats={checklist} />}
 
         <HomeStatStrip stats={stats} loading={isLoading} pulse={home.pulse} />
 
