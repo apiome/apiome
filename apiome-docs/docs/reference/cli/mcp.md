@@ -251,7 +251,7 @@ apiome mcp policy get [OPTIONS]
 
 Replace the tenant MCP policy (PUT /v1/tenants/{slug}/mcp-policy).
 
-Supply ``--file`` / stdin and/or ``--default-mode`` / ``--allow-anonymous``. With only flags, the current policy is fetched and merged before PUT.
+Supply ``--file`` / stdin and/or ``--default-mode`` / ``--allow-anonymous``. The current policy is always fetched first; keys the file (or flags) leave out keep their current value. The before → after change is shown and confirmed (``--yes`` skips the question).
 
 ```text
 apiome mcp policy set [OPTIONS]
@@ -265,6 +265,7 @@ apiome mcp policy set [OPTIONS]
 | `--default-mode` | text |  |  | default_mode: all, inherit_registry, or explicit. |
 | `--allow-anonymous` | text |  |  | allow_anonymous_mcp kill switch: true or false. |
 | `--output` | text |  |  | Output format: table (default) or json. |
+| `--yes`, `-y` | flag |  |  | Apply without asking for confirmation. |
 
 ## apiome mcp probe {#mcp-probe}
 

@@ -77,7 +77,7 @@ export const getPublicProjectIdentity = cache(
         WHERE t.slug = $1
           AND p.slug = $2
           AND ${LIVE_TENANT_GATES}
-          AND p.deleted_at IS NULL`,
+          AND p.deleted_at IS NULL AND p.enabled IS TRUE`,
       [tenantSlug, projectSlug]
     );
     return result.rows[0] ?? null;

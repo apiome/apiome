@@ -1,0 +1,20 @@
+---
+slug: sign-in-callback-stays-on-apiome
+title: "Sign-in: the return address can no longer leave Apiome"
+description: "A sign-in link whose callbackUrl hid a tab or line break could send a signed-in reader to another site; such a value is now refused, and the two-factor step always uses the destination the server checked."
+authors: [apiome]
+---
+
+**Fixed.** A sign-in link such as `/login?callbackUrl=/%09/evil.example` passed the check on its
+return address. Browsers drop tabs and line breaks while they read an address, so a reader who was
+already signed in, or who finished signing in, landed on `//evil.example`: another site. (#7824)
+
+{/* truncate */}
+
+- **Refused.** A return address that holds a space, a tab, a line break or any other control
+  character is refused, and the reader lands on the default page instead. A path must also stay on
+  Apiome once a browser reads it.
+- **Two-factor step.** After the second factor, the reader goes to the destination the server
+  checked for that challenge. One left behind in the browser by an earlier, abandoned sign-in is no
+  longer used, and the sign-in page clears it when it opens.
+- apiome-ui 0.794.4, apiome-docs 0.740.5.

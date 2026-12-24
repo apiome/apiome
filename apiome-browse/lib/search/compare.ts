@@ -256,7 +256,7 @@ export function buildHitVersionsSql(
       SELECT w.hit_id, w.hit_type, w.method, w.item_key, p.id AS project_id, b.version_count
       FROM wanted w
       JOIN apiome.tenants t ON t.slug = w.tenant_slug AND ${LIVE_TENANT_GATES}
-      JOIN apiome.projects p ON p.tenant_id = t.id AND p.slug = w.project_slug AND p.deleted_at IS NULL
+      JOIN apiome.projects p ON p.tenant_id = t.id AND p.slug = w.project_slug AND p.deleted_at IS NULL AND p.enabled IS TRUE
       JOIN apiome.browse_public_projects b ON b.project_id = p.id
     )
     SELECT w.hit_id, w.version_count,
@@ -279,6 +279,7 @@ export function buildHitVersionsSql(
                 WHERE v.project_id = w.project_id
                   AND v.published = true
                   AND v.visibility = 'public'
+                  AND v.enabled IS TRUE
                   AND v.deleted_at IS NULL
                 ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC
                 LIMIT $7

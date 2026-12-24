@@ -73,6 +73,21 @@ export function takeTwoFactorCallbackUrl(fallback: string = TWO_FACTOR_DEFAULT_C
 }
 
 /**
+ * Forget any stored post-2FA callback URL.
+ *
+ * The login page calls this when it mounts (RCU-20, #7824), so a callback an abandoned password
+ * sign-in left behind can never outlive it and steer a later challenge.
+ */
+export function clearTwoFactorCallbackUrl(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(TWO_FACTOR_CALLBACK_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/**
  * Normalize a raw methods list from Better Auth into the UI vocabulary.
  *
  * @param methods Raw values from `twoFactorRedirect` / `onTwoFactorRedirect`.

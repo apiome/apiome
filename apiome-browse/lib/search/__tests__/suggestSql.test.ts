@@ -206,7 +206,7 @@ describe('buildSuggestSql', () => {
 
   it('skips the exact pass when the query has no words', () => {
     const { text } = build({ q: 'org:acme' });
-    expect(text).toContain('FROM apiome.projects p WHERE p.deleted_at IS NULL AND TRUE');
+    expect(text).toContain('FROM apiome.projects p WHERE p.deleted_at IS NULL AND p.enabled IS TRUE AND TRUE');
     expect(text).not.toContain('UNION ALL\n                (SELECT p.id');
   });
 
