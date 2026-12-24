@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mcp"
-version = "0.23.2"
+version = "0.23.4"
 description = "Model Context Protocol server for Apiome (FastMCP)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,11 +19,14 @@ dependencies = [
     "pyyaml>=6.0.2",
     "apiome-rest>=1.0.53",
     "bcrypt>=4.0",
-    "fastmcp>=3.2.0",
+    # REL-3 (#8083): 3.4.10 is the first 3.x without a known advisory; 4.x is a major to move to on its own.
+    "fastmcp>=3.4.10,<4",
+    # A fastmcp dependency, floored above its advisories (REL-3, #8083).
+    "mcp>=1.30.0,<2",
     "structlog>=24.4.0",
     "psycopg[binary,pool]>=3.2.0",
     "pydantic>=2.9.2",
-    "pydantic-settings>=2.5.2",
+    "pydantic-settings>=2.14.2",
     "httpx>=0.28.1",
     "jsonschema>=4.20.0",
     "pgvector>=0.4.2",

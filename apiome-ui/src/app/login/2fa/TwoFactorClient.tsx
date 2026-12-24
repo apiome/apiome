@@ -16,7 +16,7 @@ import {
 import { authClient } from '@lib/auth/auth-client';
 import {
   peekTwoFactorMethods,
-  takeTwoFactorCallbackUrl,
+  clearTwoFactorCallbackUrl,
   takeTwoFactorMethods,
   TWO_FACTOR_DEFAULT_CALLBACK,
   type TwoFactorMethod,
@@ -254,11 +254,17 @@ const TwoFactorClient: React.FC<TwoFactorClientProps> = ({
   const copy = methodCopy(activeMethod);
   const bannerText = localError ?? queryError?.text;
 
-  /** The challenge is spent: drop what was stored for it and leave for the callback. */
+  /**
+   * The challenge is spent: drop what was stored for it and leave for the callback.
+   *
+   * The destination is always the `callbackUrl` prop, which the page validated on the server
+   * (`resolveCallbackUrl`). The `sessionStorage` copy is only cleared, never followed: an earlier,
+   * abandoned sign-in may have left it, and it was never re-validated (RCU-20, #7824).
+   */
   const finishSuccess = () => {
     takeTwoFactorMethods();
-    const destination = takeTwoFactorCallbackUrl(callbackUrl);
-    browserNavigate(destination);
+    clearTwoFactorCallbackUrl();
+    browserNavigate(callbackUrl);
   };
 
   /**

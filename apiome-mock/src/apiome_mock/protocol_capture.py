@@ -13,8 +13,7 @@ into the matching pact kinds:
   ``x-mock-capture`` trailing metadata says ``queued`` or ``not-recorded`` (with the reason).
 * **Event messages** — on a WebSocket or SSE subscription opened with the tag (or through a capture
   URL), the first :data:`MAX_MESSAGES_PER_SUBSCRIPTION` messages the mock delivers are stored with
-  ``protocol: message``; so is the record an on-demand ``__channels__/…/publish`` call published
-  when it carries the tag. A record a consumer reads straight from Kafka cannot be told apart from
+  ``protocol: message``. A record a consumer reads straight from Kafka cannot be told apart from
   any other reader's, so it is not captured.
 
 A call is queued exactly like a REST one (:class:`app…ConsumerCaptureRecorder`, no I/O on the

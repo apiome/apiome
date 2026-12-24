@@ -83,11 +83,10 @@ jest.mock('@monaco-editor/react', () => {
 });
 
 /** The quality-snapshot writer, so the "still written on success" claim is observable. */
-const appendProjectQualitySnapshot = jest.fn();
-jest.mock('@/app/utils/project-quality-score-history', () => ({
+const captureImportQualitySnapshot = jest.fn<(...args: unknown[]) => Promise<null>>(async () => null);
+jest.mock('@/app/utils/quality-history', () => ({
   __esModule: true,
-  appendProjectQualitySnapshot: (...args: unknown[]) => appendProjectQualitySnapshot(...args),
-  buildQualitySnapshotReportExtras: () => ({}),
+  captureImportQualitySnapshot: (...args: unknown[]) => captureImportQualitySnapshot(...args),
 }));
 
 /** The analyzer, so a preloaded spec resolves without parsing a real document. */
@@ -787,26 +786,23 @@ describe('the quality snapshot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import →' }));
   }
 
-  it('is appended once a real import lands, with the grade the analysis gave it', async () => {
+  it('is scored on the server once a real import lands, as an import of the new version (QOT-1.1)', async () => {
     startImport.mockResolvedValue({ jobId: 'job-9' });
     getImportStatus.mockResolvedValue({
       state: 'completed',
       percent: 100,
       events: [],
-      result: { projectId: 'project-9' },
+      result: { projectId: 'project-9', versionId: 'version-9' },
     });
 
     await importToCompletion();
 
     await waitFor(() =>
-      expect(appendProjectQualitySnapshot).toHaveBeenCalledWith(
-        'project-9',
-        expect.objectContaining({ overall: 88, grade: 'B', importJobId: 'job-9' })
-      )
+      expect(captureImportQualitySnapshot).toHaveBeenCalledWith('project-9', 'version-9', 'import')
     );
   });
 
-  it('is not appended for a dry run, which saved nothing to score', async () => {
+  it('is not scored for a dry run, which saved nothing to score', async () => {
     startImport.mockResolvedValue({ jobId: 'job-10' });
     getImportStatus.mockResolvedValue({
       state: 'completed',
@@ -825,7 +821,7 @@ describe('the quality snapshot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import →' }));
 
     await screen.findByText('Dry run complete. No changes were saved.');
-    expect(appendProjectQualitySnapshot).not.toHaveBeenCalled();
+    expect(captureImportQualitySnapshot).not.toHaveBeenCalled();
   });
 
   it('starts the import with the options the Preview step emitted', async () => {

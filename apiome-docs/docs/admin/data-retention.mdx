@@ -62,6 +62,7 @@ UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'retention_expor
 | `retention_portal_magic_links` | Browse sign-in links, used or not | Expired | `7` days | `APIOME_PORTAL_MAGIC_LINK_RETENTION_DAYS` |
 | `retention_portal_reader_sessions` | Browse reader sessions, revoked or not | Expired | `30` days | `APIOME_PORTAL_READER_SESSION_RETENTION_DAYS` |
 | `retention_email_verification_tokens` | E-mail verification links, with the password an unfinished sign-up chose | Expired | `7` days | `APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS` |
+| `retention_quality_snapshots` | [Quality history](../build/quality-history.mdx) snapshots. The newest snapshot of each version is never deleted | Taken | `730` days | `APIOME_QUALITY_SNAPSHOT_RETENTION_DAYS` |
 
 The four export schedules share one setting, which matches the 90 days the export history is
 kept. An export run is deleted by its start time whatever its status.

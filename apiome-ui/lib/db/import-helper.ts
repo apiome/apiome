@@ -2272,7 +2272,7 @@ export async function startImport(input: ImportJobInput) {
 
       // Graceful degradation: verification mismatches are non-critical — continue to pending-approval
       if (!verificationResult.passed) {
-        emit(job, 'warn', 'VERIFY_MISMATCHES', `Verification found ${verificationResult.mismatches.length} mismatch(es). You can still commit this import and review in Canvas.`, {
+        emit(job, 'warn', 'VERIFY_MISMATCHES', `Verification found ${verificationResult.mismatches.length} mismatch(es). You can still commit this import and review the findings in the project.`, {
           mismatchCount: verificationResult.mismatches.length,
           firstMessage: verificationResult.mismatches[0]?.message
         });

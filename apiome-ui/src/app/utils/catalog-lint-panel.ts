@@ -9,7 +9,7 @@
  * `/lint` recompute linting the converted OpenAPI can disagree (e.g. Cap'n Proto).
  */
 
-import type { ProjectQualitySnapshot } from './project-quality-score-history';
+import type { ProjectQualitySnapshot } from './quality-history';
 import { letterGradeFromOverallPercent } from './numeric-score-tier';
 import type {
   LintCategoryScore,

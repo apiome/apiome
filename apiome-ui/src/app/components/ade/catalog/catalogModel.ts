@@ -52,7 +52,7 @@ import {
   type CatalogDashboardSortColumn,
   type CatalogDashboardSortDirection,
 } from '@/app/utils/catalog-dashboard-sort';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 import { PROJECT_DOMAIN_CATEGORIES } from '@/app/utils/project-domain-categories';
 
 // ---------------------------------------------------------------------------------------

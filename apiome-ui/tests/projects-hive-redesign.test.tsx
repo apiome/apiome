@@ -168,28 +168,39 @@ const CATALOG_ITEM = {
 
 const ALL_ROWS = [PAYMENTS, ORDERS, LEGACY, CATALOG_ITEM];
 
-/** The browser-local store the rings and both trends read. */
-const HISTORY_KEY = 'apiome:project-quality-history:v1';
+/**
+ * The server's quality history the rings and both trends read (QOT-1.1, #7923), newest first as
+ * `GET /api/quality-history` returns it.
+ */
+const SERVER_HISTORY_ROWS = [
+  { taken_at: '2026-08-15T09:12:00.000Z', score: 72, grade: 'B' },
+  { taken_at: '2026-08-02T16:40:00.000Z', score: 85, grade: 'B' },
+  { taken_at: '2026-07-20T11:02:00.000Z', score: 79, grade: 'C' },
+].map((row, index) => ({
+  ...row,
+  id: `snap-${index}`,
+  project_id: PAYMENTS.id,
+  version_id: 'v-1',
+  source: 'import',
+}));
 
-function seedHistory() {
-  window.localStorage.setItem(
-    HISTORY_KEY,
-    JSON.stringify({
-      byProject: {
-        [PAYMENTS.id]: [
-          { recordedAt: '2026-07-20T11:02:00.000Z', overall: 79, grade: 'C' },
-          { recordedAt: '2026-08-02T16:40:00.000Z', overall: 85, grade: 'B' },
-          { recordedAt: '2026-08-15T09:12:00.000Z', overall: 72, grade: 'B' },
-        ],
-      },
-    })
-  );
-}
+/** What the mocked `/api/quality-history` serves; a test may empty it. */
+let serverHistory: typeof SERVER_HISTORY_ROWS = SERVER_HISTORY_ROWS;
 
-/** Serve `/api/projects`, honouring the `include_deleted` parameter the switch adds. */
+/** Serve `/api/projects` (honouring `include_deleted`) and `/api/quality-history`. */
 function mockProjects(rows: readonly unknown[] = ALL_ROWS) {
   global.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url.startsWith('/api/quality-history')) {
+      return {
+        ok: true,
+        statusText: 'OK',
+        json: async () => ({
+          success: true,
+          data: { items: serverHistory, has_more: false, next_cursor: null },
+        }),
+      } as Response;
+    }
     const includeDeleted = url.includes('include_deleted=true');
     const projects = includeDeleted
       ? rows
@@ -221,7 +232,7 @@ function openMenu(trigger: HTMLElement) {
 beforeEach(() => {
   jest.clearAllMocks();
   window.localStorage.clear();
-  seedHistory();
+  serverHistory = SERVER_HISTORY_ROWS;
   mockConfirm.mockImplementation(() => Promise.resolve(true));
 });
 
@@ -596,12 +607,10 @@ describe('the scores dialog and the portfolio trend', () => {
     ).toBeInTheDocument();
   });
 
-  it('says why there is no trend when this browser has never imported', async () => {
-    window.localStorage.clear();
+  it('says why there is no trend when the workspace has no recorded score (QOT-1.1)', async () => {
+    serverHistory = [];
     await renderProjects();
-    expect(
-      screen.getByText('No quality history in this browser yet')
-    ).toBeInTheDocument();
+    expect(screen.getByText('No quality history yet')).toBeInTheDocument();
   });
 });
 

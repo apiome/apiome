@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import bcrypt from "bcrypt";
@@ -21,6 +22,7 @@ describe("listSeedFiles", () => {
       "008_credential_accounts.sql",
       "009_entitlements.sql",
       "010_test_stack.sql",
+      "011_mcp_api_key.sql",
     ]);
   });
 });
@@ -130,6 +132,23 @@ describe("dev seed contents", () => {
     // Idempotent: fixed ids, ON CONFLICT on the membership rows, and project graphs guarded.
     expect(statements).toContain("ON CONFLICT (tenant_id, user_id) DO NOTHING");
     expect(statements.match(/IF NOT EXISTS \(SELECT 1 FROM apiome\.projects WHERE id = /g)?.length).toBe(3);
+  });
+
+  it("seeds an MCP API key that verifies against the documented dev key (REL-13, #8103)", async () => {
+    // apiome-mcp stores bcrypt(SHA-256(secret)) under the key's first 12 characters plus "..."
+    // (apiome_mcp.mcp_auth); a hash of anything else would refuse the golden path's MCP calls.
+    const mcpKey = await readFile(`${SEED_DIR}/011_mcp_api_key.sql`, "utf8");
+    const statements = mcpKey.replace(/--[^\n]*/g, "");
+    expect(statements).toContain("INSERT INTO apiome.mcp_api_keys");
+    expect(statements).toContain("'sk_devseed00...'");
+    expect(statements).toContain("'00000000-0000-4000-8000-000000000002'"); // Acme Corp
+    expect(statements).toContain("ON CONFLICT (id) DO NOTHING");
+
+    const hash = statements.match(/'(\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53})'/)?.[1];
+    expect(hash).toBeDefined();
+    const devKey = "sk_devseed00000000000000000000000000000000000000000000000000000000";
+    const digest = createHash("sha256").update(devKey, "utf8").digest();
+    expect(await bcrypt.compare(digest, hash as string)).toBe(true);
   });
 
   it("entitles the seed users to the commercial products (private-suite#2619)", async () => {

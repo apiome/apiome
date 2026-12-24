@@ -15,6 +15,7 @@
 import type { ExportJobStatus } from './exportJob';
 import type { ExportStudioOverlay } from './exportOverlays';
 import { downloadBlob, filenameFromDisposition } from './exportDownload';
+import { buildZip, looksLikeZip } from './zipBundle';
 
 /** The REST cap on item × target pairs in one batch export job. */
 export const MAX_EXPORT_PAIRS = 100;
@@ -327,10 +328,14 @@ export async function pollMultiExportJob(
 }
 
 /**
- * Download a completed job's archive as a file.
+ * Download a completed job's archive as a `.zip` file.
+ *
+ * REST serves a job that emitted one file as that bare file, not as a bundle, even for a target
+ * that can write several (a small API as Protobuf). That file is zipped here, so the download is
+ * always the archive the button offers (REL-13, #8103).
  *
  * @param jobId The job id.
- * @param fallbackName The filename when the server names none.
+ * @param fallbackName The archive's filename when the server names none, or serves a bare file.
  * @throws Error when the archive could not be fetched.
  */
 export async function downloadMultiExportArchive(jobId: string, fallbackName: string): Promise<void> {
@@ -338,6 +343,18 @@ export async function downloadMultiExportArchive(jobId: string, fallbackName: st
     credentials: 'include',
   });
   if (!res.ok) throw new Error(await errorMessage(res, 'The archive could not be downloaded.'));
-  const name = filenameFromDisposition(res.headers.get('content-disposition')) || fallbackName;
-  downloadBlob(await res.blob(), name);
+  const name = filenameFromDisposition(res.headers.get('content-disposition'));
+  const blob = await res.blob();
+  // A served bundle is saved as it is, without reading a large one into memory.
+  if (blob.type.toLowerCase().includes('zip')) {
+    downloadBlob(blob, name || fallbackName);
+    return;
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (looksLikeZip(bytes)) {
+    downloadBlob(blob, name || fallbackName);
+    return;
+  }
+  const archive = buildZip([{ path: name || fallbackName.replace(/\.zip$/i, ''), content: bytes }]);
+  downloadBlob(new Blob([archive], { type: 'application/zip' }), fallbackName);
 }

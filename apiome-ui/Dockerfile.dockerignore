@@ -1,0 +1,56 @@
+# Context rules for `docker build -f apiome-ui/Dockerfile .` (BuildKit reads this file in place of
+# the root .dockerignore). Send only apiome-ui and what a lockfile-exact Yarn 4 install needs: the root
+# manifest, yarn.lock, .yarnrc.yml and every workspace manifest (Yarn validates the lockfile against
+# all of them; REL-3, #8083).
+**
+!package.json
+!yarn.lock
+!.yarnrc.yml
+!apiome-cli/package.json
+!apiome-db/package.json
+!apiome-mcp/package.json
+!apiome-mock/package.json
+!apiome-ui/**
+!apiome-browse/package.json
+!apiome-rest/package.json
+!mock-action/package.json
+!apiome-docs/package.json
+
+# Dependencies and build output
+apiome-ui/node_modules
+apiome-ui/.next
+apiome-ui/out
+apiome-ui/dist
+apiome-ui/build
+apiome-ui/coverage
+apiome-ui/.nyc_output
+apiome-ui/test-results
+apiome-ui/playwright-report
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+**/.pnpm-debug.log*
+
+# Environment files
+apiome-ui/.env
+apiome-ui/.env.local
+apiome-ui/.env.development.local
+apiome-ui/.env.test.local
+apiome-ui/.env.production.local
+
+# Notes (not part of the built app; the old apiome-ui/.dockerignore left them out too)
+apiome-ui/docs
+apiome-ui/**/*.md
+
+# Editor, OS and Docker files
+**/.vscode
+**/.idea
+**/*.swp
+**/*.swo
+**/*~
+**/.DS_Store
+**/Thumbs.db
+apiome-ui/Dockerfile
+apiome-ui/Dockerfile.dockerignore
+apiome-ui/.dockerignore
+apiome-ui/docker-compose.yml

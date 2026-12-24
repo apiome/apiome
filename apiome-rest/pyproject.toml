@@ -1,6 +1,6 @@
 [project]
 name = "apiome-rest"
-version = "1.983.5"
+version = "1.984.3"
 description = "REST API for serving OpenAPI specifications from the Apiome database"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,21 +18,27 @@ classifiers = [
     "Framework :: FastAPI",
 ]
 
+# Floors keep a resolve off the versions with known advisories (REL-3, #8083); uv.lock holds the exact
+# versions the tests and the Docker image use.
 dependencies = [
-    "python-multipart>=0.0.9",
-    "fastapi>=0.115.0",
+    "python-multipart>=0.0.31",
+    # FastAPI 0.137 nests included routers in app.routes (_IncludedRouter) instead of flattening them; the
+    # route-walking code and tests expect the flat list, so the move past 0.136 is a change of its own.
+    "fastapi>=0.136.3,<0.137",
+    # Starlette below 1.3.1 has known advisories; FastAPI 0.136 allows any Starlette from 0.46.
+    "starlette>=1.3.1",
     "uvicorn[standard]>=0.31.0",
     "pydantic>=2.9.2",
-    "pydantic-settings>=2.5.2",
+    "pydantic-settings>=2.16.4",
     "psycopg2-binary>=2.9.9",
     "pyyaml>=6.0.2",
-    "python-dotenv>=1.0.1",
+    "python-dotenv>=1.2.2",
     "bcrypt==4.2.0",
-    "cryptography>=42.0.0",
+    "cryptography>=50.0.0",
     "pynacl>=1.5.0",
     "httpx>=0.27.0",
     "email-validator==2.2.0",
-    "pyjwt>=2.8.0",
+    "pyjwt>=2.15.0",
     "numpy>=2.4.2",
     "pgvector>=0.4.2",
     "chevron>=0.14.0",
@@ -53,7 +59,7 @@ dependencies = [
     "defusedxml>=0.7.1",
     # DNS TXT lookups for SSO domain verification (EID-1.2): declared explicitly rather than
     # relied on as an email-validator transitive dependency.
-    "dnspython>=2.6.1",
+    "dnspython>=2.9.2",
     "boto3>=1.34.0",
     # Apigee connector (CDG-1.5): service-account keys and workload identity federation.
     "google-auth>=2.30.0",

@@ -102,6 +102,8 @@ PURGES = {
         "purge_email_verification_tokens",
         "email_verification_token_retention_days",
     ),
+    # V506 (#7923): quality history.
+    "retention_quality_snapshots": ("purge_quality_snapshots", "quality_snapshot_retention_days"),
 }
 
 #: Purges without a retention argument: they work by the rows' own expiry or state.
@@ -162,9 +164,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 39
+    assert len(set(names)) == len(names) == 40
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 39
+    assert len(scheduled_kinds()) == 40
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -173,14 +175,14 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_twenty_one_sweeps_job_retention_and_the_seventeen_purges():
+def test_the_table_is_the_twenty_one_sweeps_job_retention_and_the_eighteen_purges():
     names = {job.name for job in SCHEDULED_JOBS}
     assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 21
     assert "retention_jobs" in names
     assert set(PURGES) | set(ARGLESS_PURGES) <= names
-    # The nine purges nothing called, and the eight V502 added (#7787).
-    assert len(PURGES) + len(ARGLESS_PURGES) == 9 + 8
-    assert len(names) == 21 + 1 + 17
+    # The nine purges nothing called, the eight V502 added (#7787), and V506's (#7923).
+    assert len(PURGES) + len(ARGLESS_PURGES) == 9 + 8 + 1
+    assert len(names) == 21 + 1 + 18
 
 
 def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):

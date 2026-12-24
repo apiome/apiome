@@ -155,6 +155,9 @@ class LintResult:
     #: Per-category 0-100 rollup scores (MFI-25.6), sorted by category name. Empty when the caller
     #: supplies no baseline categories and there are no findings.
     categories: Tuple[LintCategoryScore, ...] = ()
+    #: Rule id -> reason, for rules whose evaluation was aborted (QOT-1.1, #7923). An aborted rule
+    #: reports no findings, so it must lower coverage, never raise the score: callers record it.
+    rule_errors: Mapping[str, str] = field(default_factory=dict)
 
     def finding_dicts(self) -> List[Dict[str, str]]:
         return [f.as_dict() for f in self.findings]
@@ -172,6 +175,7 @@ class LintResult:
             "severity_counts": dict(self.severity_counts),
             "findings": self.finding_dicts(),
             "categories": self.category_dicts(),
+            **({"rule_errors": dict(self.rule_errors)} if self.rule_errors else {}),
         }
 
 
@@ -515,7 +519,9 @@ def _severity_counts(findings: List[LintFinding]) -> Dict[str, int]:
 
 
 def assemble_lint_result(
-    findings: List[LintFinding], base_categories: Sequence[str] = ()
+    findings: List[LintFinding],
+    base_categories: Sequence[str] = (),
+    rule_errors: Optional[Mapping[str, str]] = None,
 ) -> LintResult:
     """Assemble a deterministic :class:`LintResult` from an unordered finding list.
 
@@ -529,6 +535,8 @@ def assemble_lint_result(
     :param findings: the findings to roll up (any order; not mutated).
     :param base_categories: categories always surfaced in the per-category rollup even with no
         findings (score 100), so a linter with a fixed category set gets stable bars.
+    :param rule_errors: rule id -> reason for rules whose evaluation was aborted; carried on the
+        result (and its report) so the run's coverage can say so. Not part of the fingerprint.
     :returns: score, grade, sorted findings, rule hits, severity counts, category scores, fingerprint.
     """
     # Deterministic ordering: by path, then rule, then stable id. Sort a copy so the
@@ -548,6 +556,7 @@ def assemble_lint_result(
         severity_counts=_severity_counts(ordered),
         report_fingerprint=fingerprint,
         categories=_category_scores(ordered, base_categories=base_categories),
+        rule_errors=dict(rule_errors or {}),
     )
 
 
