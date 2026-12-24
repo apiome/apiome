@@ -38,6 +38,8 @@ or the migration it needs, such as `V494 not applied`). The suites that need a m
 in their own workflows: **Apiome REST Job Handling (database)** and the golden path.
 
 To run them locally, point `DATABASE_URL` at a database migrated with `apiome-db migrate`.
+`scripts/test-stack.sh up` makes one, migrated and seeded, and prints its URL
+([Try a change on a seeded stack](./test-a-change.mdx)).
 
 ## Run it like CI
 

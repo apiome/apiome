@@ -1,0 +1,119 @@
+---
+title: Try a change on a seeded stack
+description: One command starts Apiome with a database, a signed-in account and data.
+sidebar_position: 15.6
+tags: [testing, contributing]
+---
+
+`scripts/test-stack.sh` starts everything a pull request's **How to test** steps need: PostgreSQL,
+the migrations, the development seed, the REST API and the app. It waits until each one answers,
+checks that the seeded sign-in and API key work, and prints the addresses. It is how an unattended
+run carries out the steps, and how you try a change by hand.
+
+```bash
+scripts/test-stack.sh up        # start it
+scripts/test-stack.sh status    # what runs; exits 0 when everything answers
+scripts/test-stack.sh down      # stop it and remove its data
+```
+
+`up` ends with:
+
+| What | Where |
+| --- | --- |
+| App | `http://localhost:3000`, sign in as `ada@example.com` / `apiome-dev` |
+| REST API | `http://localhost:8000/v1` |
+| API key | `sk_devseed00000000000000000000000000000000000000000000000000000000` (workspace `acme-corp`) |
+
+Point the CLI at it:
+
+```bash
+APIOME_BASE_URL=http://localhost:8000 \
+APIOME_API_KEY=sk_devseed00000000000000000000000000000000000000000000000000000000 \
+APIOME_TENANT_ID=00000000-0000-4000-8000-000000000002 \
+uv run --python 3.12 --project apiome-cli apiome projects list
+```
+
+It lists **Pet Store (sample)**, **Orders API** and **Legacy Billing**.
+
+## What it needs
+
+- **Node.js 20 or later** and **uv**. On a clean clone, `up` installs the JavaScript dependencies
+  itself, and `uv` installs the Python ones.
+- **A database**, one of:
+  - **Docker**: `up` starts one `pgvector/pgvector:pg16-bookworm` container, on `127.0.0.1:55432`.
+  - **PostgreSQL 16 with the pgvector extension**: set `APIOME_TEST_STACK_PG_URL` to a user that
+    may create databases, such as
+    `postgresql://postgres@localhost:5432/postgres` (put a password in `PGPASSWORD`, or in the URL). `up` creates a scratch database
+    (`apiome_test_stack_default`), marks it as its own, and `down` drops it. It never touches a
+    database it did not create.
+
+  With `APIOME_TEST_STACK_PG_URL` set, PostgreSQL is used even when Docker is there. With neither,
+  `up` stops at once and says which one to install.
+
+## The seeded data
+
+Everything is in `apiome-db/seed/dev/`; `010_test_stack.sql` adds what test steps most often ask for.
+
+| Workspace | Ada's role | Projects |
+| --- | --- | --- |
+| Acme Corp (`acme-corp`) | Owner | **Pet Store (sample)**: published, on Browse. **Orders API**: 1.0.0 and 1.1.0 published and public, 2.0.0 a draft. **Legacy Billing**: one draft version in RAML, a beta format. |
+| Globex Inc (`globex`) | Viewer | **Inventory API**: one draft, which Ada can read but not change. |
+
+`grace@example.com` / `apiome-dev` belongs to three more workspaces as Owner, Editor and Viewer, with
+Free, Paid and Sponsor licenses.
+
+## Browse, the mock and the MCP server
+
+They are off by default. Start them with `--with`:
+
+```bash
+scripts/test-stack.sh up --with browse,mock,mcp
+```
+
+Browse is then on `http://localhost:3001`, the mock on `http://localhost:8775` and the MCP server
+on `http://localhost:8765/mcp`.
+
+## Two at once
+
+Two stacks run side by side when each has its own name and ports. Start the second from **another
+clone**: the app's build folder cannot be shared, so `up` refuses a second stack from the same
+checkout.
+
+```bash
+APIOME_TEST_STACK_NAME=b APIOME_TEST_STACK_PORT_OFFSET=100 scripts/test-stack.sh up
+```
+
+That one serves the app on `3100` and the REST API on `8100`. `status` and `down` need the same
+`APIOME_TEST_STACK_NAME`.
+
+| Setting | Default |
+| --- | --- |
+| `APIOME_TEST_STACK_NAME` | `default`. Names the state folder, the container and the database |
+| `APIOME_TEST_STACK_PG_URL` | unset: use Docker |
+| `APIOME_TEST_STACK_DB_NAME` | `apiome_test_stack_<name>` |
+| `APIOME_TEST_STACK_PORT_OFFSET` | `0`, added to every default port |
+| `APIOME_TEST_STACK_UI_PORT`, `_REST_PORT`, `_BROWSE_PORT`, `_MOCK_PORT`, `_MCP_PORT`, `_DB_PORT` | `3000`, `8000`, `3001`, `8775`, `8765`, `55432` |
+| `APIOME_TEST_STACK_TIMEOUT` | `300` seconds to wait for each service |
+| `UV_PYTHON` | `3.12`, the Python the Docker images use |
+
+## Development only
+
+- It refuses to run with `NODE_ENV=production`.
+- Every service listens on `127.0.0.1` only.
+- It signs in with the seed's published development account and API key. Never point
+  `APIOME_TEST_STACK_PG_URL` at a server that holds real data.
+
+## When something fails
+
+`up` stops at the first service that does not answer, prints the end of its log, stops everything it
+started and drops its database. The logs stay in `.test-stack/<name>/` (`rest.log`, `ui.log`,
+`migrate.log`, `seed.log`, …) until the next `down`.
+
+| Message | What to do |
+| --- | --- |
+| `port 3000 is in use` | Another program has the port. Set `APIOME_TEST_STACK_PORT_OFFSET`. |
+| `stack "default" is already up` | Run `scripts/test-stack.sh down` first. |
+| `database … already exists and the test stack did not create it` | Choose another `APIOME_TEST_STACK_DB_NAME`. |
+| `extension "vector" is not available` in `migrate.log` | Install pgvector on that PostgreSQL. |
+
+See also the [REST test suite](./rest-test-suite.mdx), which runs without any of this.
