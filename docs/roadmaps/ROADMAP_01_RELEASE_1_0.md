@@ -358,7 +358,7 @@ From a review on 2026-12-22 of what the order did not cover: the end-to-end test
 - **22.1 (#8103):** After #8094 (the UI checks and the runner without Chromium).
 - **22.3 (#8105):** After #8082.
 - **22.5 (#8107):** After #8096, in the same files.
-- **22.6 (#8108):** After #8100.
+- **22.6 (#8108):** Closed as not planned on 2026-12-24: the owner is choosing how production is monitored.
 - **22.7 (#8109):** Beside #7780 (tenant backup).
 
 **Checkpoint:** The golden path, the sign-in journey and the speed checks pass every night; stopping a service raises an alert; a restore on a new host can read its stored credentials.
