@@ -1358,12 +1358,14 @@ Tenant MCP policy and per-key capability grants are managed with a **session bea
 
 Print or replace the tenant policy (`GET` / `PUT /v1/tenants/{slug}/mcp-policy`). `--json`
 emits the raw document; `policy set` accepts a JSON file (or `-` for stdin) and/or field
-flags. Flags alone fetch the current policy, merge, validate locally, then PUT:
+flags. The current policy is always fetched first; keys the file leaves out keep their
+current value. The before → after change is printed and confirmed (`--yes` skips the
+question; without a terminal nothing is written unless `--yes` is passed):
 
 ```bash
 apiome mcp policy get
 apiome --json mcp policy get
-apiome mcp policy set --file policy.json
+apiome mcp policy set --file policy.json --yes
 apiome mcp policy get --output json | apiome mcp policy set --file - --allow-anonymous false
 apiome mcp policy set --default-mode explicit --allow-anonymous false
 ```
