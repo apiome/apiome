@@ -54,7 +54,7 @@ export async function importIntoCatalog(page: Page, source: string): Promise<voi
  */
 export async function acknowledgeLossIfAsked(page: Page, proceed: Locator, timeout = 60_000): Promise<void> {
   const typed = page.getByTestId('export-ack-typed-input');
-  const ack = page.getByTestId('export-ack');
+  const ack = page.getByTestId('export-ack').and(page.locator(':visible'));
   const enabled = proceed.and(page.locator(':enabled'));
   await expect(typed.or(ack).or(enabled).first()).toBeVisible({ timeout });
 
