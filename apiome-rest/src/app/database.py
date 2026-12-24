@@ -366,6 +366,55 @@ class TenantCapReachedError(TenantProvisioningError):
 # entitlement seed used at signup).
 DEFAULT_FREE_MAX_TENANTS = 1
 
+# The caller's entitlement row joined to their license when it is enabled, for the
+# tenant-cap guard; resolved by :func:`resolve_max_tenants`.
+TENANT_CAP_ENTITLEMENT_SQL = """
+    SELECT ue.max_tenants, ue.license_id, l.id AS live_license_id, l.seats AS license_seats
+    FROM apiome.user_entitlements ue
+    LEFT JOIN apiome.licenses l ON l.id = ue.license_id AND l.enabled
+    WHERE ue.user_id = %s::uuid
+"""
+
+
+def resolve_max_tenants(row: Optional[Mapping[str, Any]]) -> int:
+    """Resolve a user's tenant cap by the rules apiome-ui's ``getEntitlements`` uses (RCU-5, #7809).
+
+    * No ``user_entitlements`` row: the Free cap.
+    * An assigned license that is disabled (``licenses.enabled = false``): the Free cap.
+    * An assigned, enabled license whose ``seats`` set ``max_tenants``: that value.
+    * Otherwise: the row's ``max_tenants`` column (Free when null).
+
+    A negative cap is unlimited (kept as ``-1``), as it is for projects and versions.
+
+    Args:
+        row: The :data:`TENANT_CAP_ENTITLEMENT_SQL` row, or ``None`` when the user has none.
+
+    Returns:
+        The most tenants the user may belong to; ``-1`` for no limit.
+    """
+    if not row:
+        return DEFAULT_FREE_MAX_TENANTS
+    if row.get("license_id") is not None:
+        if row.get("live_license_id") is None:
+            return DEFAULT_FREE_MAX_TENANTS
+        seats = row.get("license_seats")
+        if isinstance(seats, str):
+            try:
+                seats = json.loads(seats)
+            except ValueError:
+                seats = None
+        if isinstance(seats, Mapping):
+            try:
+                value = int(seats.get("max_tenants"))
+            except (TypeError, ValueError):
+                value = DEFAULT_FREE_MAX_TENANTS
+            return -1 if value < 0 else value
+    raw = row.get("max_tenants")
+    if raw is None:
+        return DEFAULT_FREE_MAX_TENANTS
+    value = int(raw)
+    return -1 if value < 0 else value
+
 # Fallback when a tenant has no ``tenant_licenses`` row (or its license ``seats``
 # JSON is missing/malformed): the Free tier allows five members per tenant
 # (matches the V097 Free license seats; every tenant should hold a license since
@@ -2681,8 +2730,10 @@ class Database:
 
         One transaction performs, in order:
 
-        1. Enforce the caller's tenant cap (``user_entitlements.max_tenants``,
-           Free default when no row) against their current tenant count.
+        1. Enforce the caller's tenant cap (:func:`resolve_max_tenants`: the
+           enabled license's seats, else ``user_entitlements.max_tenants``;
+           Free when no row or a disabled license; negative is unlimited)
+           against their current tenant count.
         2. Insert the ``apiome.tenants`` row (enabled, not deleted).
         3. Attach the Free license (``apiome.attach_free_license``, V183,
            OLO-5.2). The V183 trigger already fires on the insert; the
@@ -2720,16 +2771,8 @@ class Database:
         prev_autocommit = self._begin_tx(conn)
         try:
             with conn.cursor() as cursor:
-                cursor.execute(
-                    "SELECT max_tenants FROM apiome.user_entitlements WHERE user_id = %s::uuid",
-                    (user_id,),
-                )
-                ent_row = cursor.fetchone()
-                max_tenants = (
-                    int(ent_row["max_tenants"])
-                    if ent_row and ent_row.get("max_tenants") is not None
-                    else DEFAULT_FREE_MAX_TENANTS
-                )
+                cursor.execute(TENANT_CAP_ENTITLEMENT_SQL, (user_id,))
+                max_tenants = resolve_max_tenants(cursor.fetchone())
 
                 cursor.execute(
                     """
@@ -2747,7 +2790,7 @@ class Database:
                 )
                 count_row = cursor.fetchone()
                 current = int(count_row["c"]) if count_row and count_row.get("c") is not None else 0
-                if current >= max_tenants:
+                if max_tenants >= 0 and current >= max_tenants:
                     raise TenantCapReachedError(
                         f"Tenant limit reached ({current}/{max_tenants} tenants used)"
                     )

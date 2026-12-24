@@ -20,6 +20,7 @@ describe("listSeedFiles", () => {
       "007_multitenant.sql",
       "008_credential_accounts.sql",
       "009_entitlements.sql",
+      "010_test_stack.sql",
     ]);
   });
 });
@@ -105,6 +106,30 @@ describe("dev seed contents", () => {
     // and re-running must converge instead of erroring.
     expect(credential).toContain("u.password <> ''");
     expect(credential).toContain('ON CONFLICT ("providerId", "accountId")');
+  });
+
+  it("seeds the data How to test steps ask for (REL-6, #8088)", async () => {
+    const fixture = await readFile(`${SEED_DIR}/010_test_stack.sql`, "utf8");
+    const statements = fixture.replace(/--[^\n]*/g, "");
+
+    // A second workspace where Ada is only a Viewer: a viewer role, and no owner row.
+    expect(statements).toContain("'globex'");
+    expect(statements).toContain("apiome.seed_builtin_roles('00000000-0000-4000-8000-000000000020')");
+    expect(statements).toMatch(/r\.slug = 'viewer'/);
+    expect(statements).not.toContain("INSERT INTO apiome.tenant_administrators");
+
+    // A project with several versions: two published and public, one draft.
+    expect(statements).toContain("'orders-api'");
+    for (const version of ["'1.0.0'", "'1.1.0'", "'2.0.0'"]) expect(statements).toContain(version);
+    expect(statements.match(/true, true, CURRENT_TIMESTAMP[^,]*, 'public'/g)?.length).toBe(2);
+
+    // One item in a beta format (RAML is FormatMaturity.BETA in apiome-rest).
+    expect(statements).toContain("'legacy-billing'");
+    expect(statements).toMatch(/'private', 'raml', 'rest'/);
+
+    // Idempotent: fixed ids, ON CONFLICT on the membership rows, and project graphs guarded.
+    expect(statements).toContain("ON CONFLICT (tenant_id, user_id) DO NOTHING");
+    expect(statements.match(/IF NOT EXISTS \(SELECT 1 FROM apiome\.projects WHERE id = /g)?.length).toBe(3);
   });
 
   it("entitles the seed users to the commercial products (private-suite#2619)", async () => {

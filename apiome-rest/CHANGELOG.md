@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Quality snapshots at every scoring, with history APIs (#7923).
 
+## [1.983.5] - 2026-12-24
+
+### Fixed
+- **The tenant cap reads the plan the way apiome-ui does (RCU-5, #7809).** OpenAPI 1.795.5.
+  - `provision_first_tenant` resolves the cap with `resolve_max_tenants`: an enabled license's `seats`, else
+    `user_entitlements.max_tenants`; Free when there is no row or the license is disabled.
+  - `max_tenants = -1` is unlimited, as for projects and versions; before, it refused every new tenant.
+
 ## [1.983.4] - 2026-12-23
 
 ### Fixed

@@ -10,8 +10,12 @@ jest.mock('../lib/db/db', () => ({
 
 import { entitlementLimitsFromLicenseSeats } from '../lib/db/entitlement-limits-from-license-seats';
 import {
+  ENTITLEMENTS_SQL,
+  getEntitlements,
+  getMaxTenantsForUser,
   getPlanBlockMessageForNewProject,
   getPlanBlockMessageForNewVersion,
+  insertFreeTierEntitlements,
   PROJECTS_AT_LIMIT_SQL,
   VERSIONS_AT_LIMIT_SQL,
 } from '../lib/db/plan-entitlements';
@@ -60,10 +64,130 @@ describe('plan-entitlements', () => {
     });
   });
 
-  it('allows projects when no entitlement row exists (legacy users)', async () => {
-    pool.query.mockImplementationOnce(async () => ({ rowCount: 0, rows: [] }));
-    const msg = await getPlanBlockMessageForNewProject('user-1');
-    expect(msg).toBeNull();
+  describe('one source for every limit (RCU-5, #7809)', () => {
+    const PAID_LICENSE = '550e8400-e29b-41d4-a716-446655440000';
+
+    it('holds a user with no entitlement row to the Free plan, not to no limit', async () => {
+      pool.query
+        .mockImplementationOnce(async () => ({ rowCount: 0, rows: [] }))
+        .mockImplementationOnce(async () => ({ rows: [{ '?column?': 1 }] }));
+      const msg = await getPlanBlockMessageForNewProject('user-1');
+      expect(msg).toBe(
+        'Your free plan allows up to 1 project(s). Upgrade or remove a project to add another.'
+      );
+      expect(pool.query.mock.calls[1]).toEqual([PROJECTS_AT_LIMIT_SQL, ['user-1', 0]]);
+    });
+
+    it('holds a user with no entitlement row to the Free version limit', async () => {
+      pool.query
+        .mockImplementationOnce(async () => ({ rowCount: 0, rows: [] }))
+        .mockImplementationOnce(async () => ({ rows: [{ '?column?': 1 }] }));
+      expect(await getPlanBlockMessageForNewVersion('user-1')).toContain('free plan allows up to 3 version');
+      expect(pool.query.mock.calls[1][1]).toEqual(['user-1', 2]);
+    });
+
+    it('reads a missing row as Free', async () => {
+      pool.query.mockImplementationOnce(async () => ({ rowCount: 0, rows: [] }));
+      expect(await getEntitlements('user-1')).toEqual({
+        plan_code: 'free',
+        max_tenants: 1,
+        max_projects: 1,
+        max_versions: 3,
+      });
+    });
+
+    it('joins only an enabled license', () => {
+      expect(ENTITLEMENTS_SQL).toContain('LEFT JOIN apiome.licenses l ON l.id = ue.license_id AND l.enabled');
+      expect(ENTITLEMENTS_SQL).toContain('l.id AS live_license_id');
+    });
+
+    it('gives a user whose license is disabled the Free plan, not the mirrored paid limits', async () => {
+      pool.query.mockImplementationOnce(async () => ({
+        rowCount: 1,
+        rows: [
+          {
+            plan_code: 'paid',
+            max_tenants: 5,
+            max_projects: 100,
+            max_versions: 100,
+            license_id: PAID_LICENSE,
+            live_license_id: null,
+            license_seats: null,
+          },
+        ],
+      }));
+      expect(await getEntitlements('user-1')).toEqual({
+        plan_code: 'free',
+        max_tenants: 1,
+        max_projects: 1,
+        max_versions: 3,
+      });
+    });
+
+    it('uses the row\'s own columns when no license is assigned', async () => {
+      pool.query.mockImplementationOnce(async () => ({
+        rowCount: 1,
+        rows: [{ plan_code: 'free', max_tenants: 2, max_projects: 4, max_versions: 6, license_id: null }],
+      }));
+      expect(await getEntitlements('user-1')).toEqual({
+        plan_code: 'free',
+        max_tenants: 2,
+        max_projects: 4,
+        max_versions: 6,
+      });
+    });
+
+    it('reads the tenant cap through the same source, preferring the license seats', async () => {
+      pool.query.mockImplementationOnce(async () => ({
+        rowCount: 1,
+        rows: [
+          {
+            plan_code: 'paid',
+            max_tenants: 1,
+            max_projects: 1,
+            max_versions: 3,
+            license_id: PAID_LICENSE,
+            live_license_id: PAID_LICENSE,
+            license_seats: { max_tenants: 5 },
+          },
+        ],
+      }));
+      expect(await getMaxTenantsForUser('user-1')).toBe(5);
+      expect(pool.query.mock.calls[0]).toEqual([ENTITLEMENTS_SQL, ['user-1']]);
+    });
+
+    it('gives a user with no row the Free tenant cap', async () => {
+      pool.query.mockImplementationOnce(async () => ({ rowCount: 0, rows: [] }));
+      expect(await getMaxTenantsForUser('user-1')).toBe(1);
+    });
+
+    it('keeps -1 as unlimited for tenants, as for projects and versions', async () => {
+      pool.query.mockImplementationOnce(async () => ({
+        rowCount: 1,
+        rows: [
+          {
+            plan_code: 'sponsor',
+            max_tenants: 1,
+            max_projects: 1,
+            max_versions: 3,
+            license_id: PAID_LICENSE,
+            live_license_id: PAID_LICENSE,
+            license_seats: { max_tenants: -1, max_projects: -1, max_versions: -1 },
+          },
+        ],
+      }));
+      expect(await getMaxTenantsForUser('user-1')).toBe(-1);
+    });
+
+    it('gives a new account the Free row with the Free limits', async () => {
+      pool.query.mockImplementationOnce(async () => ({ rowCount: 1, rows: [] }));
+      await insertFreeTierEntitlements('user-9');
+      const [sql, params] = pool.query.mock.calls[0];
+      expect(sql).toContain('INSERT INTO apiome.user_entitlements');
+      expect(sql).toContain("WHERE l.name = 'Free' AND l.license_type = 'free'");
+      expect(sql).toContain('ON CONFLICT (user_id) DO NOTHING');
+      expect(params).toEqual(['user-9', 1, 1, 3]);
+    });
   });
 
   it('allows new projects when max_projects is unlimited', async () => {
@@ -90,6 +214,7 @@ describe('plan-entitlements', () => {
             max_projects: 1,
             max_versions: 3,
             license_id: '550e8400-e29b-41d4-a716-446655440000',
+            live_license_id: '550e8400-e29b-41d4-a716-446655440000',
             license_seats: { max_projects: 999, max_versions: 999, max_tenants: 5 },
           },
         ],

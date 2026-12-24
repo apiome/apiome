@@ -1,16 +1,54 @@
+import { DEFAULT_FREE_MAX_TENANTS } from '../auth/tenant-membership-context-mapping';
+
 /**
- * Maps `licenses.seats` JSONB into the columns stored on `apiome.user_entitlements`.
- * Omitted keys fall back to the same defaults as the free tier signup row.
- * Any negative numeric value is treated as unlimited (-1) for enforcement.
- *
- * Kept outside `plan-entitlements.ts` so that file can remain a Server Actions module (`'use server'`)
- * with only async exports.
+ * The one meaning of a negative plan limit (RCU-5, #7809): `-1` (or any negative value) is
+ * **unlimited**, for `max_tenants`, `max_projects` and `max_versions` alike. `0` allows none.
  */
-export function entitlementLimitsFromLicenseSeats(seats: unknown): {
+export const UNLIMITED_LIMIT = -1;
+
+/** The `plan_code` of an account with no license, or whose license is disabled. */
+export const FREE_PLAN_CODE = 'free';
+
+/** The plan limits that columns hold. */
+export type EntitlementLimits = {
   max_tenants: number;
   max_projects: number;
   max_versions: number;
-} {
+};
+
+/**
+ * The Free plan's limits: the column defaults of `apiome.user_entitlements` (V071) and the values
+ * self-signup and first-tenant provisioning write. They apply to an account with no
+ * `user_entitlements` row, to one whose license was removed, and to one whose license is disabled.
+ */
+export const FREE_ENTITLEMENT_LIMITS: Readonly<EntitlementLimits> = Object.freeze({
+  max_tenants: DEFAULT_FREE_MAX_TENANTS,
+  max_projects: 1,
+  max_versions: 3,
+});
+
+/**
+ * Whether a plan limit means "no limit".
+ *
+ * @param limit A `max_tenants`, `max_projects` or `max_versions` value.
+ * @returns True for any negative value ({@link UNLIMITED_LIMIT}).
+ */
+export function isUnlimitedLimit(limit: number): boolean {
+  return limit < 0;
+}
+
+/**
+ * Maps `licenses.seats` JSONB into the columns stored on `apiome.user_entitlements`.
+ * Omitted keys fall back to the Free plan ({@link FREE_ENTITLEMENT_LIMITS}).
+ * Any negative numeric value is kept as {@link UNLIMITED_LIMIT}.
+ *
+ * Kept outside `plan-entitlements.ts` so that file can remain a Server Actions module (`'use server'`)
+ * with only async exports.
+ *
+ * @param seats The license's `seats`, as an object or the JSON string pg may return.
+ * @returns The three limits.
+ */
+export function entitlementLimitsFromLicenseSeats(seats: unknown): EntitlementLimits {
   let raw: unknown = seats;
   if (typeof seats === 'string') {
     try {
@@ -27,13 +65,13 @@ export function entitlementLimitsFromLicenseSeats(seats: unknown): {
     if (v === undefined || v === null) return fallback;
     const n = typeof v === 'number' ? v : Number.parseInt(String(v), 10);
     if (!Number.isFinite(n)) return fallback;
-    if (n < 0) return -1;
+    if (isUnlimitedLimit(n)) return UNLIMITED_LIMIT;
     return Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n));
   };
 
   return {
-    max_tenants: pick('max_tenants', 1),
-    max_projects: pick('max_projects', 1),
-    max_versions: pick('max_versions', 3),
+    max_tenants: pick('max_tenants', FREE_ENTITLEMENT_LIMITS.max_tenants),
+    max_projects: pick('max_projects', FREE_ENTITLEMENT_LIMITS.max_projects),
+    max_versions: pick('max_versions', FREE_ENTITLEMENT_LIMITS.max_versions),
   };
 }

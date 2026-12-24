@@ -39,6 +39,7 @@ import {
   removeUserLicense,
 } from '../../../../../lib/db/admin-actions';
 import { isCommercialProductFlag } from '../../../../../lib/commercial-products';
+import { UNLIMITED_LIMIT } from '../../../../../lib/db/entitlement-limits-from-license-seats';
 import { FeatureFlagUserOverridesPanel } from '../components/FeatureFlagUserOverridesPanel';
 import { TAB_LIST_CLASS, tabTriggerClass } from '@/app/components/ui/tabStyles';
 import { useDialog } from '@/app/components/providers/DialogProvider';
@@ -118,14 +119,28 @@ const TYPE_COLORS: Record<string, string> = {
 
 /** Canonical / common `licenses.seats` keys (JSONB). Custom keys are allowed. */
 const SEAT_LIMIT_PRESETS: { key: string; description: string }[] = [
-  { key: 'max_tenants', description: 'Maximum tenant workspaces' },
+  { key: 'max_tenants', description: 'Maximum tenant workspaces (-1 = unlimited)' },
   { key: 'max_users_per_tenant', description: 'Maximum users allowed per tenant' },
-  { key: 'max_projects', description: 'Maximum API Library projects' },
-  { key: 'max_versions', description: 'Maximum versions per project' },
+  { key: 'max_projects', description: 'Maximum API Library projects (-1 = unlimited)' },
+  { key: 'max_versions', description: 'Maximum versions per project (-1 = unlimited)' },
   { key: 'max_ai_requests', description: 'Maximum AI assistant requests (0 = none, -1 = unlimited)' },
 ];
 
-type SeatEntryRow = { id: string; key: string; value: number; keySource: 'preset' | 'custom' };
+/** The smallest value a seat limit takes: `-1`, unlimited (RCU-5, #7809). */
+const MIN_SEAT_VALUE = UNLIMITED_LIMIT;
+
+/**
+ * Parse the value typed into a seat limit's field.
+ *
+ * @param text The field's text.
+ * @returns A whole number of `-1` or more; anything else (blank, `-`, below `-1`) reads as `0`.
+ */
+export function parseSeatValue(text: string): number {
+  const n = Number.parseInt(text, 10);
+  return Number.isFinite(n) && n >= MIN_SEAT_VALUE ? n : 0;
+}
+
+export type SeatEntryRow = { id: string; key: string; value: number; keySource: 'preset' | 'custom' };
 
 function newSeatRowId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
@@ -150,7 +165,14 @@ function defaultSeatRows(): SeatEntryRow[] {
   ];
 }
 
-function buildSeatsFromRows(rows: SeatEntryRow[]): { ok: true; seats: Record<string, number> } | { ok: false; error: string } {
+/**
+ * Turn the editor's rows into `licenses.seats`.
+ *
+ * @param rows The seat limit rows.
+ * @returns The seats, or the first error: a blank or repeated key, or a value that is not a whole
+ *   number of `-1` (unlimited) or more.
+ */
+export function buildSeatsFromRows(rows: SeatEntryRow[]): { ok: true; seats: Record<string, number> } | { ok: false; error: string } {
   const out: Record<string, number> = {};
   const seen = new Set<string>();
   for (const row of rows) {
@@ -163,8 +185,8 @@ function buildSeatsFromRows(rows: SeatEntryRow[]): { ok: true; seats: Record<str
     }
     seen.add(k);
     const n = row.value;
-    if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0) {
-      return { ok: false, error: `Value for "${k}" must be a non-negative whole number.` };
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n < MIN_SEAT_VALUE) {
+      return { ok: false, error: `Value for "${k}" must be a whole number: 0 or more, or -1 for unlimited.` };
     }
     out[k] = n;
   }
@@ -319,13 +341,10 @@ function LicenseSeatEntriesEditor({
                   </span>
                   <input
                     type="number"
-                    min={0}
+                    min={MIN_SEAT_VALUE}
                     step={1}
                     value={Number.isFinite(row.value) ? row.value : 0}
-                    onChange={(e) => {
-                      const n = parseInt(e.target.value, 10);
-                      updateRow(row.id, { value: Number.isFinite(n) && n >= 0 ? n : 0 });
-                    }}
+                    onChange={(e) => updateRow(row.id, { value: parseSeatValue(e.target.value) })}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                   />
                 </div>
@@ -958,7 +977,7 @@ export default function LicenseManagementClient({
         noun: 'license',
         name: lic.name,
         consequence:
-          'Users holding this license lose the features it granted the next time they load the app.',
+          'A license can only be deleted when nobody holds it: remove it from, or assign another license to, every user who has it first.',
       })
     );
     if (!confirmed) return;
@@ -1024,7 +1043,7 @@ export default function LicenseManagementClient({
         noun: 'license from',
         name: user.name,
         consequence:
-          'They drop to the unlicensed feature set the next time they load the app. A license can be assigned again at any time.',
+          "They drop to the unlicensed feature set and the Free plan's limits the next time they load the app. A license can be assigned again at any time.",
         confirmLabel: 'Remove license',
       })
     );

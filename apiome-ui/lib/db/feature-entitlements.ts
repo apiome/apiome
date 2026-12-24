@@ -4,6 +4,7 @@ const connectionPool = require('./db');
  * Resolve whether a user/tenant is entitled to a named feature flag.
  * Precedence matches apiome-rest `tenant_has_feature_flag` (#3478):
  * user override → tenant override → license bundle → denied.
+ * A disabled license (`licenses.enabled = false`) grants nothing (RCU-5, #7809).
  */
 export async function userHasFeatureFlag(
   userId: string,
@@ -27,8 +28,10 @@ export async function userHasFeatureFlag(
            ON tff.feature_flag_id = ff.id AND tff.tenant_id = $3::uuid
     LEFT JOIN apiome.user_entitlements ue
            ON ue.user_id = $2::uuid
+    LEFT JOIN apiome.licenses l
+           ON l.id = ue.license_id AND l.enabled
     LEFT JOIN apiome.license_feature_flags lff
-           ON lff.feature_flag_id = ff.id AND lff.license_id = ue.license_id
+           ON lff.feature_flag_id = ff.id AND lff.license_id = l.id
     LIMIT 1
     `,
     [flagName, userId, tenantId ?? null]
@@ -96,8 +99,10 @@ export async function getEntitledFeatureFlagNames(
              ON tff.feature_flag_id = ff.id AND tff.tenant_id = $3::uuid
       LEFT JOIN apiome.user_entitlements ue
              ON ue.user_id = $2::uuid
+      LEFT JOIN apiome.licenses l
+             ON l.id = ue.license_id AND l.enabled
       LEFT JOIN apiome.license_feature_flags lff
-             ON lff.feature_flag_id = ff.id AND lff.license_id = ue.license_id
+             ON lff.feature_flag_id = ff.id AND lff.license_id = l.id
       WHERE ff.name = candidates.name
       LIMIT 1
     ) r ON true

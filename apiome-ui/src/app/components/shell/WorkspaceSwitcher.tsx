@@ -22,6 +22,8 @@ import type { TenantMembershipContextPayload } from '@lib/auth/tenant-membership
 import { persistLastActiveTenant } from '@lib/auth/last-active-tenant-actions';
 import {
   formatWorkspaceMeta,
+  formatCreateTenantGateUsage,
+  resolveCreateTenantGate,
   DEFAULT_PLAN_NAME,
   type TenantMembershipRow,
 } from '@lib/auth/tenant-membership-context-mapping';
@@ -408,7 +410,7 @@ export default function WorkspaceSwitcher({
           : [...current, { id: tenant.id, name: tenant.name, slug: tenant.slug, role: 'owner' }]
       );
       setCreateGate((gate) =>
-        gate ? { ...gate, used: gate.used + 1, allowed: gate.used + 1 < gate.max } : gate
+        gate ? resolveCreateTenantGate(gate.used + 1, gate.max) : gate
       );
       setPendingTenantId(tenant.id);
       try {
@@ -641,7 +643,7 @@ export default function WorkspaceSwitcher({
                     <Plus size={ICON_SIZE.dense} className="shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1 truncate">Create workspace</span>
                     <span className="shrink-0 text-2xs font-medium text-fg-muted">
-                      {createGate.used}/{createGate.max}
+                      {formatCreateTenantGateUsage(createGate)}
                     </span>
                   </button>
                 )}

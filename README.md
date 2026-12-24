@@ -103,6 +103,12 @@ See the .github/skills directory.
 Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it says what a bug report needs,
 and what to do about a security problem.
 
+To try a change in the running app, `scripts/test-stack.sh up` starts the database, the REST API
+and the app, migrated and seeded, and prints the URLs, the sign-in and the API key;
+`scripts/test-stack.sh down` removes it all. It needs Docker, or a PostgreSQL 16 with pgvector named
+by `APIOME_TEST_STACK_PG_URL`. See
+[Try a change on a seeded stack](apiome-docs/docs/admin/test-a-change.mdx).
+
 Adding an example to the import corpus (`apiome-ui/examples/`)?  Read the
 [corpus contributor guide](docs/CORPUS_CONTRIBUTOR_GUIDE.md) first — it covers the manifest fields,
 the licensing rules for documents derived from third-party specs, the anonymization rule for

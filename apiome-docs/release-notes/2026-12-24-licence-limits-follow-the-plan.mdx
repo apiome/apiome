@@ -1,0 +1,32 @@
+---
+slug: licence-limits-follow-the-plan
+title: "Plan limits follow the plan: removing, disabling and -1"
+description: "Removing a license drops a person to the Free limits, a person with no plan has the Free limits, a disabled license grants nothing, and -1 is unlimited for workspaces, projects and versions."
+authors: [apiome]
+---
+
+**Fixed.** Removing a license from someone took away its features but left its project, version and
+workspace limits in force. People created in the admin console had no project or version limit at
+all. (#7809)
+
+{/* truncate */}
+
+## Fixed
+
+- **Removing a license** drops the person to the Free limits (1 workspace, 1 project, 3 versions)
+  as well as the unlicensed feature set, as the dialog says.
+- **No plan means Free.** A person with no plan row, such as one added in the admin console, was
+  unlimited for projects and versions but held to one workspace. They now have the Free limits
+  everywhere, and the admin console gives a new person the Free plan, as signing up does.
+- **A disabled license grants nothing.** Its features and limits no longer apply to the people who
+  still hold it; they have the Free plan until it is enabled again.
+- **One source for each limit.** The workspace limit is read from the plan the same way as the
+  project and version limits, in the app and in the REST API.
+- **`-1` is unlimited.** The license editor said "-1 = unlimited" but refused any negative value. It
+  now accepts `-1`, which means unlimited for `max_tenants`, `max_projects` and `max_versions` alike;
+  before, `-1` blocked every new workspace.
+- **The delete dialog** says a license can only be deleted when nobody holds it, which is what
+  Apiome does. It used to say the holders would lose its features.
+- apiome-ui 0.793.4, apiome-rest 1.983.5 (OpenAPI 1.795.5), apiome-docs 0.738.20.
+
+See [Licenses](/admin/licenses).
