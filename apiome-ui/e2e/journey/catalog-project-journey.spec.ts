@@ -21,7 +21,7 @@ import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { loadCorpus, readCorpusFile } from '../../lib/corpus/corpus';
 import { setMockPersona, type MockPersona } from './support/mock-oauth';
 import { closeDb, seedMultiTenantFixture, MULTITENANT_FIXTURE } from './support/db';
-import { downloadArchive } from './support/catalog-export';
+import { acknowledgeLossIfAsked, downloadArchive } from './support/catalog-export';
 import { checkProto } from './support/proto-check';
 
 const { user } = MULTITENANT_FIXTURE;
@@ -266,15 +266,12 @@ test.describe('RC6-H1 — Catalog → Project journey', () => {
     await page.getByTestId('export-dialog-continue').click();
 
     // A lossy target asks for an acknowledgement first: a checkbox, or a typed phrase for a
-    // near-empty result. Either way the phrase to type is the input's placeholder.
-    await expect(page.getByTestId('export-dialog-export')).toBeVisible({ timeout: 60_000 });
-    const typed = page.getByTestId('export-ack-typed-input');
-    if (await typed.isVisible()) {
-      await typed.fill((await typed.getAttribute('placeholder')) ?? '');
-    } else if (await page.getByTestId('export-ack').isVisible()) {
-      await page.getByTestId('export-ack').click();
-    }
-    await page.getByTestId('export-dialog-export').click();
+    // near-empty result. The shared step waits for the fidelity report and uses the visible
+    // acknowledgement, as the exporter journey does (REL-13, #8103).
+    const exportButton = page.getByTestId('export-dialog-export');
+    await expect(exportButton).toBeVisible({ timeout: 60_000 });
+    await acknowledgeLossIfAsked(page, exportButton);
+    await exportButton.click();
 
     const emitted = page.getByTestId('export-dialog-emitted');
     await expect(emitted).toBeVisible({ timeout: 120_000 });

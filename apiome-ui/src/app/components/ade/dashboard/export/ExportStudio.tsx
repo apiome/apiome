@@ -891,7 +891,10 @@ export function ExportStudio({
   useEffect(() => {
     const result = jobStatus?.state === 'completed' ? jobStatus.result : null;
     if (!job?.jobId || !result || result.dry_run) return;
-    if (!selected || selected.key !== result.target) return;
+    // Compare the key the job was submitted with: `result.target` is the resolved format, which
+    // differs for some targets (`protobuf` resolves to `proto3`) (REL-13, #8103).
+    const targetKey = job.params.target;
+    if (!selected || selected.key !== targetKey) return;
     if (downloadedJobRef.current === job.jobId) return;
     const jobId = job.jobId;
     downloadedJobRef.current = jobId;
@@ -915,7 +918,7 @@ export function ExportStudio({
         const bytes = new Uint8Array(await res.arrayBuffer());
         const filename = filenameFromDisposition(res.headers.get('content-disposition'));
         if (cancelled) return;
-        let emittedFilename = `${artifact}-${result.target}.txt`;
+        let emittedFilename = `${artifact}-${targetKey}.txt`;
         if (looksLikeZip(bytes, contentType)) {
           const files = await readZip(bytes);
           const manifest = buildBundleManifest(
@@ -932,11 +935,11 @@ export function ExportStudio({
           });
         } else {
           const text = new TextDecoder('utf-8').decode(bytes);
-          emittedFilename = filename || `${artifact}-${result.target}.txt`;
+          emittedFilename = filename || `${artifact}-${targetKey}.txt`;
           setBundle(null);
           setEmitted({ filename: emittedFilename, mediaType: contentType, text });
         }
-        const targetCard = cards.find((card) => card.key === result.target);
+        const targetCard = cards.find((card) => card.key === targetKey);
         if (targetCard) {
           onGenerated?.({
             targetKey: targetCard.key,

@@ -1214,9 +1214,9 @@ running worker, every submit waits the full time and then answers `202`.
 
 #### Retention jobs
 
-Eighteen of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
+Nineteen of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
 `apiome.job` into `apiome.job_history` and prunes old history, with `APIOME_JOB_RETENTION_HOURS`
-(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other seventeen,
+(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other eighteen,
 `retention_<name>`, each call one of the database's purge functions once a day, in batches.
 [Data retention](./data-retention.mdx#what-is-kept-for-how-long) lists every one of them: the rows
 it deletes, how long they are kept and the setting.
@@ -1226,7 +1226,7 @@ A day after the scheduler first starts on this release, each purge starts deleti
 than its retention — everything those tables have kept since they were created. To keep more, raise
 the setting **before** you upgrade. To hold a purge back, turn its schedule off
 (`UPDATE apiome.job_schedule SET enabled = false WHERE name = 'retention_verification_evidence'`),
-or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all seventeen
+or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all eighteen
 turned off.
 :::
 

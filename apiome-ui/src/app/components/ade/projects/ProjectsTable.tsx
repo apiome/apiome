@@ -56,7 +56,7 @@ import { Sparkline, ringTier } from '@/app/components/ui/metrics';
 import { ReviewStatusPill } from '@/app/components/ade/reviews/ReviewStatusPill';
 import { lookupReview, type ProjectReviewSummary } from '@lib/review-status';
 import { cn } from '@lib/utils';
-import type { ProjectQualitySnapshot } from '@/app/utils/project-quality-score-history';
+import type { ProjectQualitySnapshot } from '@/app/utils/quality-history';
 
 import {
   PROJECT_LIFECYCLE_LABEL,
@@ -98,7 +98,7 @@ function formatStamp(iso: string): string {
 export interface ProjectsTableProps {
   /** The rows to draw, already searched, filtered and sorted. */
   projects: readonly Project[];
-  /** Every project's browser-local quality snapshots. */
+  /** Every project's recorded quality snapshots (QOT-1.1, #7923). */
   historyById: ProjectQualityHistoryMap;
   /** True while the first read is in flight. */
   loading?: boolean;
@@ -528,9 +528,9 @@ interface QualityTrendCellProps {
  *
  * - **no versions** — "Empty project". There is nothing to score, and a dash here would read
  *   as "scored, and we lost it";
- * - **a score but no local history** — the figure and its letter alone. The trend is a
- *   browser-local series; an import made from the CLI has a score and no shape, and drawing a
- *   one-point line for it would invent a flat trend that was never measured;
+ * - **a score but no recorded history** — the figure and its letter alone. A project scored
+ *   before the history existed has a score and no shape, and drawing a one-point line for it
+ *   would invent a flat trend that was never measured;
  * - **history** — the sparkline pinned to a 0–100 domain, so two rows' shapes are comparable,
  *   with the figure beside it.
  *

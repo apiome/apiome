@@ -22,6 +22,7 @@ from .publication_change_report import resolve_baseline_revision_id_for_change_r
 from .schema_compatibility import CompatibilityRules
 from .verification_policy_routes import decision_payload_for_http
 from .verification_policy_store import evaluate_and_record
+from .quality_snapshots import SOURCE_PUBLISH
 from .version_quality_capture import persist_version_lint_report
 
 logger = logging.getLogger(__name__)
@@ -147,7 +148,7 @@ def enforce_publish_prechecks(
         # revision (with its content fingerprint) so the versions list and later report
         # opens read it back instead of re-linting. Best-effort; never blocks publish.
         persist_version_lint_report(
-            version_record_id, tenant_id, result, head_spec, guide=guide
+            version_record_id, tenant_id, result, head_spec, guide=guide, source=SOURCE_PUBLISH
         )
         error_findings = tuple(
             {

@@ -245,6 +245,8 @@ function mockFetch(
     invalidVerify?: boolean;
     bundle?: boolean;
     jobFailure?: 'validation' | 'confirmation' | 'emit';
+    /** The resolved format a completed job reports, when it differs from the submitted target key. */
+    resolvedTarget?: string;
     /** MFX-44.1: per-target `descriptor.test_tools`, as the registry would declare them. */
     testTools?: Record<string, unknown[]>;
   } = {},
@@ -467,7 +469,7 @@ function mockFetch(
             artifact: 'proj-petstore',
             version_record_id: 'rev-1',
             version_label: '1.2.0',
-            target,
+            target: opts.resolvedTarget ?? target,
             dry_run: false,
             fidelity: PREVIEWS[target],
             files: [{ path: docFor(target).filename, size_bytes: 42 }],
@@ -1132,6 +1134,18 @@ describe('ExportStudio — Verify workbench gate + generate (MFX-42.1)', () => {
     fireEvent.click(screen.getByRole('button', { name: /download petstore\.json/i }));
     fireEvent.click(screen.getByRole('button', { name: /download \.zip/i }));
     expect(downloads).toEqual(['petstore.json', 'petstore.zip']);
+  });
+
+  it('opens the generated file when the job reports the resolved format, not the target key (#8103)', async () => {
+    // REST resolves some keys: a job submitted as `protobuf` completes with `target: 'proto3'`.
+    await advanceToVerify(mockFetch({ resolvedTarget: 'proto3' }), 'proto');
+    await runVerification();
+    fireEvent.click(within(screen.getByTestId('verify-panel-fidelity')).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /continue to review/i }));
+    fireEvent.click(screen.getByTestId('export-studio-generate'));
+
+    await waitFor(() => expect(screen.getByTestId('export-artifact-preview')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /download \.zip/i })).toBeInTheDocument();
   });
 
   it('explores a multi-file bundle in the Review step (MFX-43.2)', async () => {

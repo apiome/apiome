@@ -8,7 +8,7 @@
  */
 
 import { letterGradeFromOverallPercent } from './numeric-score-tier';
-import type { ProjectQualitySnapshot } from './project-quality-score-history';
+import type { ProjectQualitySnapshot } from './quality-history';
 
 /** The avatar gradient palette; an item's id picks one deterministically. */
 export const CATALOG_CARD_GRADIENTS = [
