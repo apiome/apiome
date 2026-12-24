@@ -68,6 +68,7 @@ from app.export_source import ExportSource, ExportSourceError
 from app.export_validation import EmittedArtifactValidation
 from app.keyset_pagination import decode_time_id_cursor
 from app.models import ImportPreflightPolicy
+from tests.export_job_wait import wait_until_saved
 
 TENANT_SLUG = "acme"
 TENANT_ID = "550e8400-e29b-41d4-a716-446655440000"
@@ -135,12 +136,7 @@ async def _wait_terminal(job_id: str, tenant_slug: str = TENANT_SLUG) -> dict:
     a job task that outlives the test's event loop can die while holding the
     engine's job lock and strand every later test.
     """
-    for _ in range(500):
-        status = await get_export_job_status(tenant_slug, job_id)
-        if status.state in ("completed", "failed", "canceled"):
-            return status.model_dump()
-        await asyncio.sleep(0.01)
-    raise AssertionError("export job did not reach a terminal state")
+    return (await wait_until_saved(tenant_slug, job_id)).model_dump()
 
 
 # ---------------------------------------------------------------------------

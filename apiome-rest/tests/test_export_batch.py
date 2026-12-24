@@ -52,6 +52,7 @@ from app.export_job_engine import (
 from app.export_job_routes import get_export_job_attestation
 from app.export_service import ExportError
 from app.export_source import ExportSource, ExportSourceError
+from tests.export_job_wait import wait_until_saved
 from tests.test_export_multi_target import _event_source, _fidelity_and_guard, _source
 
 TENANT_SLUG = "acme"
@@ -98,12 +99,7 @@ def _batch(*versions: str, targets=("openapi", "graphql"), **kwargs) -> ExportJo
 
 async def _wait_terminal(job_id: str) -> dict:
     """Poll the engine until the job is terminal."""
-    for _ in range(2000):
-        status = await get_export_job_status(TENANT_SLUG, job_id)
-        if status.state in ("completed", "failed", "canceled"):
-            return status.model_dump(mode="json")
-        await asyncio.sleep(0.01)
-    raise AssertionError("export job did not reach a terminal state")
+    return (await wait_until_saved(TENANT_SLUG, job_id)).model_dump(mode="json")
 
 
 async def _run(request: ExportJobStartRequest, *, load=_load, version_ids=None) -> tuple:
