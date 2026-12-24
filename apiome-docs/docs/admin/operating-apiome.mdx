@@ -1398,9 +1398,16 @@ an organization's project list and the scope of a search read this table. Before
 passed over every published public version.
 
 The database keeps the table current in the same transaction as the write: when a version is
-published, unpublished, made public or private, deleted or restored, when its content or grade
-changes, and when its project or organization is deleted or restored. Nothing needs to be
-scheduled. If rows were ever written with triggers off (a restore with
+published, unpublished, made public or private, deleted, restored, disabled or enabled, when its
+content or grade changes, and when its project or organization is deleted, restored, disabled or
+enabled. Nothing needs to be scheduled.
+
+**What counts as public.** One database function decides it for Browse, the MCP API Library and
+the mock server: `apiome.is_publicly_listed(v, p, t)` (migration `V507`). A version is public when
+it is published, `visibility = 'public'`, enabled and not deleted, and its project and organization
+are both enabled and not deleted. A disabled version, project or organization is hidden, the same as
+a deleted one. `apiome.is_listed(v, p, t)` is the same test without the visibility: it is what an
+MCP API key may list from its own workspace. If rows were ever written with triggers off (a restore with
 `session_replication_role = replica`), rebuild the table with this statement, which is always safe
 to run:
 
@@ -1511,6 +1518,57 @@ entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and doe
 client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
 one budget.
 
+### Browse site security headers
+
+The browse site shows forms where readers type credentials (Try It authorization, portal sign-in), so
+every response it sends carries these headers:
+
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `frame-ancestors 'none'`: no site may frame the browse site |
+| `X-Frame-Options` | `DENY`, the same for older browsers |
+| `Content-Security-Policy-Report-Only` | The full policy, below |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` (browsers ignore it over plain HTTP) |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | Turns off the camera, microphone, geolocation, payment, USB and the other features the site does not use |
+
+`X-Powered-By` is not sent. If a proxy in front of the browse site sets any of these headers, remove
+them there.
+
+**The content security policy is report-only for now.** The browser lists in its console anything
+the policy would block, and blocks nothing. It allows scripts, styles, fonts and workers from the
+browse site only, images from the site, `https:` and the REST and mock origins, and connections
+(`connect-src`) to:
+
+- the browse site itself;
+- the origin of `NEXT_PUBLIC_REST_API_BASE_URL` (default `http://localhost:8000`): portal sign-in,
+  search, exports and SDK downloads call it from the browser;
+- the origin of `APIOME_MOCK_PUBLIC_BASE_URL` (default `http://localhost:8775`);
+- every source in `BROWSE_CSP_CONNECT_SRC`.
+
+**Allow another origin.** When the console reports a blocked connection to an origin the browser
+must reach, for example a REST API or mock server behind another hostname, add it to
+`BROWSE_CSP_CONNECT_SRC`, separated by spaces or commas:
+
+```bash
+BROWSE_CSP_CONNECT_SRC="https://gateway.example.com wss://events.example.com"
+```
+
+Only host sources are accepted (an origin, a `*.` wildcard host, a scheme such as `wss:`); an item
+holding a quote or `;` is dropped.
+
+**Set them before you build.** Next.js writes the headers into the build, so the policy uses the
+values of `NEXT_PUBLIC_REST_API_BASE_URL`, `APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC`
+at `next build`. Changing them on a running container changes the site but not its policy: rebuild
+the image. For the Docker image, put them in `apiome-browse/.env.production`, which the build reads.
+
+**The editor comes from the browse site.** The code view, the Try It body editor and the response
+viewer use the Monaco editor. The browse site serves it from `/monaco-editor/<version>/vs/…`, out
+of the `monaco-editor` package installed with it, and nothing is fetched from `cdn.jsdelivr.net`.
+It therefore works on a site with no internet access, and a proxy in front of the browse site must
+pass that path through like any other.
+
 ### What the MCP library stores and caches
 
 Every discovery of an MCP server writes a snapshot, and a snapshot never changes. The API Library
@@ -1582,11 +1640,38 @@ An empty or missing `apiome` schema is still built from `V001` as before. No mig
 `apiome` schema: `V001` creates it only if it is missing (its earlier checksum is still accepted, so
 existing databases need no `apiome-db repair`).
 
+## When `migrate` waits, or gives up on a lock
+
+Only one `apiome-db migrate` runs against a database at a time. A second one, such as another
+replica's init container or a manual run during a deploy, prints that another migrate holds the
+migration lock, waits for it to finish, and then finds the migrations applied. To make it give up
+instead, pass `--lock-wait <seconds>`: when the time runs out it stops with exit code `1` and
+changes nothing.
+
+Each migration waits at most 5 seconds for a table lock. A migration that changes a table a long
+query is reading would otherwise wait for that query, and every query on the table after it would
+wait too. When the 5 seconds run out the migration is rolled back and tried again, up to 3 more
+times. If it still cannot get its locks, `migrate` stops with exit code `1`:
+
+```text
+apiome-db: Failed applying migration V507__….sql: it could not get its locks within 5000 ms, 4 time(s): canceling statement due to lock timeout
+```
+
+Find the long query or open transaction in `pg_stat_activity`, let it finish or end it, and run
+`migrate` again: the migrations before it stay applied. `--lock-timeout <seconds>` (0 for no limit)
+and `--lock-retries <n>` change the two limits.
+
+If `migrate` reports that `public.flyway_schema_history` records a version as applied more than
+once, two migrations ran at once before this lock existed. Run `apiome-db repair`: it keeps the
+first record of each version and removes the others, then run `migrate` again.
+
 ## Upgrade a large database without blocking writes
 
 Each `apiome-db` migration runs in one transaction, so an index it creates blocks writes to that
-table while the index builds. On a small database that takes milliseconds. On a large one, build
-the indexes yourself before you deploy:
+table while the index builds. A migration that starts with the comment `-- apiome:no-transaction`
+is the exception: it builds its indexes with `CREATE INDEX CONCURRENTLY`, which does not block
+writes, and needs nothing from you. For the others, on a small database the build takes
+milliseconds. On a large one, build the indexes yourself before you deploy:
 
 1. Open the migration script (for example `apiome-db/scripts/V381__index_hygiene_and_cascade_indexes.sql`)
    and copy its `CREATE INDEX IF NOT EXISTS` statements.

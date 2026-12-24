@@ -328,7 +328,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.796.3",
+    version="1.796.4",
 )
 
 

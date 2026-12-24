@@ -111,6 +111,21 @@ bodies there, then the bodies are thrown away. Header values and query values ar
 upload says only *whether* a call carried a credential (`Authorization`, `Proxy-Authorization`,
 `X-API-Key` or a cookie), and keeps query parameter **names**.
 
+**What leaves your machine**, for each entry:
+
+| Sent | Never sent |
+| --- | --- |
+| Method, status, start time, duration, request and response sizes, scheme and host | Header values, other than the user agent |
+| The path, with the **names** of its `name=value` query parameters. A query piece with no `=` (`/reset?abc123`) is dropped, since it may be a token | Query values |
+| The user agent (the server scrubs it and cuts it to 256 characters) and whether a credential header was present | Credential values |
+| The JSON field names of both bodies, as pointers (`/user/email`). An object **key** is a field name, so a map keyed by e-mail address or id sends those keys | Body values |
+
+With `--sample-bodies`, each entry also carries a sample: its request and response headers and bodies.
+Credential header values are masked **on your machine** before it is sent: `Authorization` keeps
+its scheme word (`Bearer redacted-token`), `Cookie` and `Set-Cookie` keep the cookie names with the
+value `redacted`, and `X-API-Key` and the other credential headers become `redacted-credential`.
+Bodies are sent as recorded. The server redacts and re-scans each sample, and keeps only a few.
+
 1. **Record the traffic.** In Chrome or Edge, open **DevTools → Network**, use the app, then
    right-click the request list and choose **Save all as HAR**. In Firefox it is **Save All As HAR**.
    From a proxy, export the session as HAR.
@@ -146,7 +161,7 @@ is refused, never replaced.
 | `--project` | Project slug or UUID the traffic is for (required) |
 | `--environment` | Environment the traffic happened in, such as `prod` or `staging` (required). `mock` is reserved |
 | `--source` | A HAR source of the project to use, instead of finding or creating one |
-| `--sample-bodies` | Also send [redacted samples](#opt-in-samples). Refused before anything is sent unless the source's sample window is open |
+| `--sample-bodies` | Also send every entry's headers and bodies as a [sample](#opt-in-samples), credential header values masked on your machine. Refused before anything is sent unless the source's sample window is open |
 
 **What is skipped.** An entry with no response (an aborted or blocked request) is counted as
 `no-response`, an entry whose URL is not `http` or `https` (a `data:` or `blob:` URL, a WebSocket) as

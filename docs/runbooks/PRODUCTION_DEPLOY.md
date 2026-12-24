@@ -340,6 +340,14 @@ dc ps                         # verify healthy
 Because the migration is a separate gated step, schema and code roll forward together but are
 reviewed independently. Always take the pre-migration backup — it is the §8 rollback point.
 
+Only one `migrate` runs at a time: a second one (another replica's init container, a manual run)
+waits for the first and then finds nothing pending; it prints that it is waiting. Each script gives
+up on a table lock after 5 s and is tried again 3 times, so a busy table fails the migration with
+"could not get its locks" instead of stalling traffic. Then find the long query or open transaction
+in `pg_stat_activity`, let it finish, and run the step again (or pass `--lock-timeout <seconds>` /
+`--lock-retries <n>` to `migrate`). If `migrate` reports a version recorded as applied more than
+once, run `dc --profile migrate run --rm migrate repair` first (#7777).
+
 ### 7.1 Upgrading across the linked-account token encryption change (#4960, migration V275)
 
 Before V275, linked-account OAuth tokens and personal access tokens were stored in plaintext.

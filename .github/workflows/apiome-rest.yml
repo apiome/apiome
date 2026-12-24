@@ -9,7 +9,8 @@ on:
     paths:
       - 'apiome-rest/src/**'
       - 'apiome-rest/Dockerfile'
-      - 'apiome-rest/requirements.txt'
+      - 'apiome-rest/pyproject.toml'
+      - 'apiome-rest/uv.lock'
       - 'apiome-rest/toolchain/**'
       - 'yarn.lock'
       - '.dockerignore'

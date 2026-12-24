@@ -7,6 +7,12 @@
  * other auth-provider proxies (signed `admin_session` cookie).
  *
  * Body: `{ "issuer"?: string }` — when omitted or blank, falls back to `process.env.OIDC_ISSUER`.
+ *
+ * Not guarded against private addresses, on purpose (RCU-38, #7842): only a super-admin can call
+ * it, and an identity provider on the internal network (an in-cluster Keycloak, often over plain
+ * http) is a supported setup that the sign-in flow itself must reach. The probe is bounded by
+ * `DISCOVERY_PROBE_TIMEOUT_MS`. The user-facing URL test (`/api/repositories/test-public-url`) is
+ * the one that applies the SSRF guard.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';

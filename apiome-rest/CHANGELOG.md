@@ -6,14 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.984.3] - 2026-12-24
+## [1.984.4] - 2026-12-24
 
 ### Fixed
-- **HSTS on a Slate custom domain covers that hostname only (REL-11, #8100).** OpenAPI 1.796.3.
+- **HSTS on a Slate custom domain covers that hostname only (REL-11, #8100).** OpenAPI 1.796.4.
   - The edge sends `max-age=86400`, without `includeSubDomains` or `preload`; `tlsPolicy.hstsMaxAgeSeconds`
     and the domain checklist report it.
   - The public proxy answers `404` for `/v1/internal/*` and the SSO `provision` route. Callers outside the
     Compose network must use a private REST address.
+
+## [1.984.3] - 2026-12-24
+
+### Security
+- **Dependencies upgraded past their advisories; the image installs `uv.lock` (REL-3, #8083).** OpenAPI 1.796.3.
+  - FastAPI 0.136.3 with Starlette 1.11.2 (0.137+ nests included routers in `app.routes`; kept below it), PyJWT 2.15.1, python-dotenv 1.2.4, python-multipart 0.0.37,
+    cryptography 51.0.1, anyio, certifi, dnspython, graphql-core, pyasn1, urllib3 and pydantic-settings; the
+    `pyproject.toml` floors rose to match.
+  - The Dockerfile installs with `uv sync --locked --no-dev` into `/app/.venv`; `requirements.txt` is gone.
+  - Pillow 13.0.0 (moderate, no fix released) is recorded in `docs/security/DEPENDENCY_ADVISORIES.md`.
 
 ## [1.984.2] - 2026-12-24
 

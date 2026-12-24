@@ -1,23 +1,27 @@
 /**
  * The gates every public Browse read applies, as SQL fragments (DBP-1.27, #7210).
  *
- * A version is public when it is published, `visibility = 'public'` and not deleted, in a project
- * and a tenant that are not deleted. `apiome.browse_public_projects` (V431) holds one row per
+ * A version is public when it is published, `visibility = 'public'`, enabled and not deleted, in a
+ * project and a tenant that are enabled and not deleted: `apiome.is_publicly_listed(v, p, t)` in the
+ * database (V507, RDB-16 #7785), written out here as plain columns so the planner keeps its
+ * indexes. apiome-db's `public-listing-predicate` test checks the fragments below agree with that
+ * function for every combination of the flags. `apiome.browse_public_projects` (V431) holds one row per
  * project that has such a version, so a statement that joins it needs no version probe to know the
  * project is public — but it still names the tenant and project gates, which are a column
  * comparison on rows it reads anyway, so a reader never depends on a summary refresh having run.
  */
 
-/** A version aliased `v` is published, public and not deleted. */
+/** A version aliased `v` is published, public, enabled and not deleted (RDB-16, #7785). */
 export const PUBLIC_VERSION_ROW_GATES = `v.published = true
          AND v.visibility = 'public'
+         AND v.enabled IS TRUE
          AND v.deleted_at IS NULL`;
 
 /**
  * {@link PUBLIC_VERSION_ROW_GATES} for a version table under another alias.
  *
  * @param alias - The alias of the `apiome.versions` row (a code constant, never user input).
- * @returns The three version gates, naming `alias`.
+ * @returns The version gates, naming `alias`.
  */
 export function publicVersionRowGates(alias: string): string {
   return PUBLIC_VERSION_ROW_GATES.replace(/\bv\./g, `${alias}.`);
@@ -26,15 +30,20 @@ export function publicVersionRowGates(alias: string): string {
 /**
  * A tenant aliased `t` is live: not deleted and not disabled (RCB-2, #7581). apiome-rest treats a
  * disabled workspace (`tenants.enabled = false`: suspension, non-payment, a takedown) as not there,
- * so every Browse statement that names a tenant applies both halves. `projects.enabled` /
- * `versions.enabled` are not gates: REST's public reads do not filter on them either.
+ * so every Browse statement that names a tenant applies both halves. A disabled project or version
+ * is not there either (RDB-16, #7785): see {@link LIVE_PROJECT_GATES} and
+ * {@link PUBLIC_VERSION_ROW_GATES}.
  */
 export const LIVE_TENANT_GATES = `t.deleted_at IS NULL
          AND t.enabled IS TRUE`;
 
-/** A tenant aliased `t` is live ({@link LIVE_TENANT_GATES}) and a project aliased `p` is not deleted. */
+/** A project aliased `p` is live: not deleted and not disabled (RDB-16, #7785). */
+export const LIVE_PROJECT_GATES = `p.deleted_at IS NULL
+         AND p.enabled IS TRUE`;
+
+/** A tenant aliased `t` is live ({@link LIVE_TENANT_GATES}) and so is a project aliased `p` ({@link LIVE_PROJECT_GATES}). */
 export const LIVE_OWNER_GATES = `${LIVE_TENANT_GATES}
-         AND p.deleted_at IS NULL`;
+         AND ${LIVE_PROJECT_GATES}`;
 
 /**
  * The public versions of one project, newest first: the order every Browse surface uses for
@@ -58,6 +67,7 @@ export function publicChangelogBaselineGate(vc = 'vc'): string {
                         WHERE blg.id = ${vc}.baseline_revision_id
                           AND blg.published = true
                           AND blg.visibility = 'public'
+                          AND blg.enabled IS TRUE
                           AND blg.deleted_at IS NULL))`;
 }
 

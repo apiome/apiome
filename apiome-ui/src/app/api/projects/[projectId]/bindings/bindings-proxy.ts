@@ -18,6 +18,7 @@ import { NextResponse } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import { getTenantById } from '@lib/db/helper';
 import { createRestAuthHeaders, REST_API_BASE_URL, type SessionUserForRest } from '@lib/rest-auth';
+import { restUrl } from '@lib/rest-call';
 
 /** Who is asking, resolved from the session. */
 export interface BindingsAuth {
@@ -102,10 +103,7 @@ export function versionRefFromQuery(url: string): string | null {
  * @returns The absolute URL.
  */
 export function restProjectUrl(tenantSlug: string, projectRef: string, suffix = ''): string {
-  return (
-    `${REST_API_BASE_URL}/tenants/${encodeURIComponent(tenantSlug)}` +
-    `/projects/${encodeURIComponent(projectRef)}${suffix}`
-  );
+  return `${restUrl(['tenants', tenantSlug, 'projects', projectRef], null, REST_API_BASE_URL)}${suffix}`;
 }
 
 /**
@@ -117,10 +115,7 @@ export function restProjectUrl(tenantSlug: string, projectRef: string, suffix = 
  * @returns The absolute URL.
  */
 export function restRepositoryUrl(tenantSlug: string, repositoryId: string, suffix = ''): string {
-  return (
-    `${REST_API_BASE_URL}/tenants/${encodeURIComponent(tenantSlug)}` +
-    `/repositories/${encodeURIComponent(repositoryId)}${suffix}`
-  );
+  return `${restUrl(['tenants', tenantSlug, 'repositories', repositoryId], null, REST_API_BASE_URL)}${suffix}`;
 }
 
 /**

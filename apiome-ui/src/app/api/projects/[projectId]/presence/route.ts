@@ -16,6 +16,7 @@ import {
   restErrorMessage,
   type CommentThreadsAuth,
 } from '../comment-threads/comment-threads-proxy';
+import { restUrl } from '@lib/rest-call';
 
 const ACTIONS = ['heartbeat', 'leave', 'lock', 'unlock', 'request_takeover', 'take_over'] as const;
 
@@ -95,10 +96,7 @@ async function relay(
  * @returns The absolute URL.
  */
 function presenceBase(auth: CommentThreadsAuth, projectRef: string): string {
-  return (
-    `${REST_API_BASE_URL}/tenants/${encodeURIComponent(auth.tenantSlug)}` +
-    `/projects/${encodeURIComponent(projectRef)}/presence`
-  );
+  return restUrl(['tenants', auth.tenantSlug, 'projects', projectRef, 'presence'], null, REST_API_BASE_URL);
 }
 
 /** GET /api/projects/[projectId]/presence — the snapshot. */

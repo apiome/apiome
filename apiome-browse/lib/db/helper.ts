@@ -169,7 +169,8 @@ export async function getRecentlyPublishedVersions(limit = 8) {
            WHERE v.published = true
              AND v.visibility = 'public'
              AND ${LIVE_TENANT_GATES}
-             AND p.deleted_at IS NULL
+             AND p.deleted_at IS NULL AND p.enabled IS TRUE
+             AND v.enabled IS TRUE
              AND v.deleted_at IS NULL
            ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC
            LIMIT $1

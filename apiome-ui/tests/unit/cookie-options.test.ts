@@ -107,6 +107,32 @@ describe('cookie-options', () => {
       expect(isAllowedCallbackUrl('/ade/..\\..\\evil')).toBe(false);
     });
 
+    // RCU-20 (#7824): browsers strip tab, CR and LF while parsing a URL, so `/\t/evil.example`
+    // lands on `//evil.example`. Any character at or below 0x20, or 0x7f, is refused.
+    it('rejects control characters and spaces that a browser strips into a protocol-relative URL', () => {
+      const vectors = [
+        '/\t/evil.example',
+        '/\n/evil.example',
+        '/\r/evil.example',
+        '/\r\n/evil.example',
+        '/\u0000/evil.example',
+        '/\u007f/evil.example',
+        '/ /evil.example',
+        '/ade/\tok',
+      ];
+      for (const vector of vectors) {
+        expect(isSafeRelativeCallbackPath(vector)).toBe(false);
+        expect(isAllowedCallbackUrl(vector)).toBe(false);
+        expect(resolveCallbackUrl(vector)).toBe('/ade');
+      }
+    });
+
+    it('rejects control characters inside an absolute callback', () => {
+      process.env.BETTER_AUTH_URL = 'https://main.apiome.dev';
+      expect(resolveCallbackUrl('https://main.apiome.dev/\t/evil.example')).toBe('/ade');
+      expect(resolveCallbackUrl('https://main.apiome.dev/ade')).toBe('https://main.apiome.dev/ade');
+    });
+
     it('rejects non-relative non-URL junk', () => {
       expect(isAllowedCallbackUrl('javascript:alert(1)')).toBe(false);
       expect(resolveCallbackUrl('javascript:alert(1)')).toBe('/ade');

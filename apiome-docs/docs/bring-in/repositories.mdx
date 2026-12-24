@@ -48,7 +48,10 @@ API source run links to its API source.
      register a GitLab, Bitbucket or Azure DevOps repository through a linked account, use the API
      (see [Register through a linked account with the API](#register-through-a-linked-account-with-the-api)).
    - **Public Git URL** — paste an **HTTPS URL** such as
-     `https://github.com/apiome/apiome.git` and **click “Test”**.
+     `https://github.com/apiome/apiome.git` and **click “Test”**. For GitHub, Bitbucket Cloud and
+     gitlab.com, Test asks the host's API for the repository; any other URL only gets a check that
+     it answers. Test needs a role that can register repositories (`imports:create`), and it refuses
+     a URL whose host is, or redirects to, a private, loopback or cloud-metadata address.
 3. **Click “Continue”.** Apiome says **Repository registered.** and starts its first scan.
 
 A new repository starts from the workspace's [refresh defaults](#refresh-defaults): its cadence,

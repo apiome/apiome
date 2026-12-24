@@ -24,7 +24,7 @@ Subcommands: [`upload`](#usage-upload).
 
 Upload a HAR file as usage events (POST …/usage/ingest).
 
-Field presence is computed from the bodies on this machine; the bodies, query values and header values are never sent. Exit 0 uploaded, 2 parse error or rejected request (auth included), 1 unreachable.
+Field presence is computed from the bodies on this machine. Sent per entry: method, path with the query names of name=value pairs (never their values), status, timing, sizes, host, the user agent, whether a credential header was present, and the JSON field names (pointers, object keys included) of both bodies. Without --sample-bodies the bodies and the other header values are never sent. Exit 0 uploaded, 2 parse error or rejected request (auth included), 1 unreachable.
 
 ```text
 apiome usage upload [OPTIONS] FILE
@@ -43,4 +43,4 @@ apiome usage upload [OPTIONS] FILE
 | `--project` | text |  | yes | Project slug or UUID the traffic is for. |
 | `--environment` | text |  | yes | Environment the traffic happened in (prod, staging, ...). mock is reserved. |
 | `--source` | text |  |  | A har usage source id of the project. Default: the project's har source for the environment (created when there is none). |
-| `--sample-bodies` | flag |  |  | Also send redacted body samples. Refused unless the source's body window is open. |
+| `--sample-bodies` | flag |  |  | Also send every entry's request and response headers and bodies as a sample. Credential header values (Authorization, Cookie, Set-Cookie, X-API-Key, ...) are masked on this machine; bodies are sent as recorded and scrubbed by the server, which keeps a few. Refused unless the source's body window is open. |

@@ -330,3 +330,84 @@ def test_an_oversized_sample_is_stripped_rather_than_the_event_dropped() -> None
 
 def test_no_batch_is_yielded_for_no_events() -> None:
     assert list(batches([])) == []
+
+
+# --- credentials and bare query values (RCC-7, #7672) -------------------------------------------
+
+
+def test_a_sample_masks_every_credential_header_value() -> None:
+    """``--sample-bodies`` never sends an Authorization, Cookie, X-API-Key or Set-Cookie value."""
+    observation = _observation(
+        headers=[
+            ("Authorization", "Bearer abcDEF1234567890ghiJKL"),
+            ("Cookie", "session=s3cr3tSessionValue42; theme=dark"),
+            ("X-API-Key", "ak_live_9f8e7d6c5b4a39281706f5e4d3c2b1a0"),
+            ("Proxy-Authorization", "Basic c2VjcmV0"),
+            ("Accept", "application/json"),
+        ],
+        response_headers=[
+            ("Set-Cookie", "session=s3cr3tSessionValue42; Path=/; HttpOnly"),
+            ("Content-Type", "application/json"),
+        ],
+    )
+    event, _ = event_from_observation(
+        observation, environment="prod", sample_bodies=True
+    )
+    assert event is not None
+    serialized = json.dumps(event)
+    for secret in (
+        "abcDEF1234567890ghiJKL",
+        "s3cr3tSessionValue42",
+        "ak_live_9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+        "c2VjcmV0",
+    ):
+        assert secret not in serialized
+    request = event["sample"]["request"]["headers"]
+    assert request["Authorization"] == "Bearer redacted-token"
+    assert request["Cookie"] == "session=redacted; theme=redacted"
+    assert request["X-API-Key"] == "redacted-credential"
+    assert request["Proxy-Authorization"].startswith("Basic ")
+    assert request["Accept"] == "application/json"
+    response = event["sample"]["response"]["headers"]
+    assert response["Set-Cookie"] == "session=redacted; Path=/; HttpOnly"
+    assert response["Content-Type"] == "application/json"
+
+
+def test_the_fixture_samples_carry_no_credential() -> None:
+    events, _ = _events(sample_bodies=True)
+    serialized = json.dumps([e.get("sample") for e in events])
+    for secret in ("abcDEF1234567890ghiJKL", "s3cr3tSessionValue42", "ak_live_9f8e7d6c5b4a39281706f5e4d3c2b1a0"):
+        assert secret not in serialized
+
+
+def test_a_query_piece_without_equals_is_not_sent() -> None:
+    """``/reset?<token>`` would otherwise send the token as a parameter name."""
+    event, _ = event_from_observation(
+        _observation(url="https://api.example.com/reset?Zm9vYmFyLXRva2Vu&next=/home"),
+        environment="prod",
+    )
+    assert event is not None
+    assert event["path"] == "/reset?next="
+    assert "Zm9vYmFyLXRva2Vu" not in json.dumps(event)
+
+
+def test_a_query_of_only_bare_values_leaves_the_path_alone() -> None:
+    event, _ = event_from_observation(
+        _observation(url="https://api.example.com/reset?Zm9vYmFyLXRva2Vu"),
+        environment="prod",
+    )
+    assert event is not None and event["path"] == "/reset"
+
+
+@pytest.mark.parametrize(
+    "query, names",
+    [
+        ("a=1&b=2&a=3", ["a", "b"]),
+        ("flag=&x=1", ["flag", "x"]),
+        ("token&x=1&&", ["x"]),
+        ("na%20me=1&p+q=2", ["na me", "p q"]),
+        ("", []),
+    ],
+)
+def test_query_names_keep_only_name_value_pairs(query: str, names: list[str]) -> None:
+    assert usage_har.query_names(query) == names

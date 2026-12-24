@@ -52,16 +52,17 @@ describe('session and tenant gating', () => {
 describe('upstream URL shape', () => {
   it('targets governance/verification-policy', () => {
     expect(src).toContain('verification-policy');
-    expect(src).toMatch(
-      /\$\{REST_API_BASE_URL\}\/tenants\/\$\{encodeURIComponent\(ctx\.tenantSlug\)\}\/governance\/\$\{restPath\(segments\)\}/,
-    );
+    expect(src).toContain("['tenants', ctx.tenantSlug, 'governance', 'verification-policy', ...match.path]");
   });
 
-  it('encodes path segments', () => {
-    expect(src).toContain('encodeURIComponent');
+  it('gives the path as segments, which restCall encodes', () => {
+    expect(src).toContain('restCall({');
+    expect(src).not.toMatch(/fetch\(/);
   });
 
-  it('forwards the query string', () => {
-    expect(src).toContain('request.nextUrl.search');
+  it('forwards only the routes and query parameters its allowlist names (RCU-37, #7841)', () => {
+    expect(src).toContain('matchRestRoute(ROUTES');
+    expect(src).toContain('query: match.query');
+    expect(src).not.toMatch(/nextUrl\.search\b(?!Params)/);
   });
 });

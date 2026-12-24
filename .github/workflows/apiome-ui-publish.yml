@@ -10,6 +10,10 @@ on:
       - '!apiome-ui/e2e/**'
       - '!apiome-ui/playwright*.config.ts'
       - '!apiome-ui/docs/**'
+      # The image installs the root yarn.lock (REL-3, #8083).
+      - 'package.json'
+      - 'yarn.lock'
+      - '.yarnrc.yml'
       - '.github/workflows/apiome-ui-publish.yml'
   workflow_dispatch:
 
@@ -58,7 +62,9 @@ jobs:
       - name: Build Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
-          context: ./apiome-ui
+          # Repository root: the image installs the workspace's yarn.lock (apiome-ui/Dockerfile).
+          context: .
+          file: apiome-ui/Dockerfile
           push: false
           load: true
           platforms: linux/amd64
@@ -68,6 +74,19 @@ jobs:
             ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
             ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:latest
             ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      # REL-3 (#8083): the image must carry exactly the versions the root yarn.lock names, as the
+      # apiome-browse image does (RCB-41). The standalone output's packages are in /app/node_modules;
+      # any package yarn.lock does not pin fails the job before anything is pushed.
+      - name: Check the image's packages match yarn.lock
+        env:
+          IMAGE: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          installed="$RUNNER_TEMP/apiome-ui-installed.json"
+          docker run --rm -i --entrypoint node "$IMAGE" --input-type=module - list /app/node_modules \
+            < apiome-browse/scripts/image-lockfile-check.mjs > "$installed"
+          node apiome-browse/scripts/image-lockfile-check.mjs compare "$installed" yarn.lock
 
       - name: Push Docker image
         run: |

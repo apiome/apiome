@@ -24,6 +24,37 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { matchRestRoute, type RestRouteRule } from '@lib/rest-allowlist';
+import { restCall } from '@lib/rest-call';
+
+/**
+ * The REST routes this proxy serves (RCU-37, #7841). Anything else is refused before a call.
+ */
+const ROUTES: readonly RestRouteRule[] = [
+  { method: 'GET', path: '', query: ['limit', 'cursor'] },
+  { method: 'POST', path: '' },
+  { method: 'POST', path: 'import' },
+  { method: 'DELETE', path: 'assignments/projects/{project}' },
+  { method: 'PATCH', path: '{guide}' },
+  { method: 'DELETE', path: '{guide}' },
+  { method: 'PUT', path: '{guide}/default' },
+  { method: 'PUT', path: '{guide}/assignments/projects/{project}' },
+  { method: 'GET', path: '{guide}/export' },
+  { method: 'GET', path: '{guide}/rules' },
+  { method: 'PUT', path: '{guide}/rules' },
+  { method: 'GET', path: '{guide}/custom-rules' },
+  { method: 'PUT', path: '{guide}/custom-rules' },
+  { method: 'POST', path: '{guide}/custom-rules/preview' },
+  { method: 'GET', path: '{guide}/policy' },
+  { method: 'PUT', path: '{guide}/policy' },
+  { method: 'GET', path: '{guide}/policy-versions', query: ['limit', 'cursor'] },
+  { method: 'POST', path: '{guide}/policy-versions' },
+  { method: 'GET', path: '{guide}/policy-versions/{version}' },
+  { method: 'GET', path: '{guide}/revisions', query: ['limit', 'cursor'] },
+  { method: 'GET', path: '{guide}/revisions/{revision}' },
+  { method: 'GET', path: '{guide}/ladder' },
+  { method: 'PUT', path: '{guide}/ladder' },
+];
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -91,17 +122,20 @@ async function forward(
     const ctx = await resolveContext();
     if (!ctx.ok) return ctx.response;
 
-    const subPath = (segments ?? []).map(encodeURIComponent).join('/');
-    const search = request.nextUrl.search || '';
-    const url = `${REST_API_BASE_URL}/style-guides/${ctx.tenantSlug}${subPath ? `/${subPath}` : ''}${search}`;
-
-    const init: RequestInit = { method, headers: ctx.headers };
-    if (withBody) {
-      const body = await request.text();
-      if (body) init.body = body;
+    const match = matchRestRoute(ROUTES, method, segments ?? [], request.nextUrl.searchParams);
+    if (!match.ok) {
+      return NextResponse.json({ success: false, error: match.error }, { status: match.status });
     }
 
-    const response = await fetch(url, init);
+    const body = withBody ? await request.text() : '';
+    const response = await restCall({
+      baseUrl: REST_API_BASE_URL,
+      path: ['style-guides', ctx.tenantSlug, ...match.path],
+      query: match.query,
+      method,
+      headers: ctx.headers,
+      body: body || undefined,
+    });
 
     // 204 No Content carries no body.
     if (response.status === 204) {
