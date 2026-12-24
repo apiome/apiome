@@ -254,7 +254,7 @@ def test_seat_max_matches_enforcement_helper_not_raw_json():
 
 def test_unlicensed_tenant_reports_free_default_quotas():
     # No license row: quotas fall back to the Free defaults, mirroring the
-    # apiome-ui enforcement defaults (1 project / 3 versions / 0 AI).
+    # apiome-ui enforcement defaults (5 projects / unlimited versions / 0 AI; #8116).
     with patch("app.license_routes.db") as rdb, patch("app.license_capacity.db") as ldb:
         r = _get_license(rdb, ldb, info=None, used=0, features=[])
     assert r.status_code == 200
@@ -263,6 +263,8 @@ def test_unlicensed_tenant_reports_free_default_quotas():
         "max_versions": DEFAULT_FREE_MAX_VERSIONS,
         "max_ai_requests": DEFAULT_FREE_MAX_AI_REQUESTS,
     }
+    assert r.json()["quotas"]["max_projects"] == 5
+    assert r.json()["quotas"]["max_versions"] == -1
 
 
 def test_negative_quota_is_reported_as_unlimited():

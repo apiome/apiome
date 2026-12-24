@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.796.6
+  version: 1.796.7
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -171513,13 +171513,14 @@ components:
         max_projects:
           type: integer
           title: Max Projects
-          description: Projects the plan allows (-1 = unlimited, Free default 1).
+          description: Projects the plan allows (-1 = unlimited, Free default 5).
+            The sample project and API Library items are not counted.
           example: 1
         max_versions:
           type: integer
           title: Max Versions
-          description: Published versions per project the plan allows (-1 = unlimited,
-            Free default 3).
+          description: Versions per project the plan allows (-1 = unlimited, the default
+            on every plan). Each project's versions are counted on their own.
           example: 1
         max_ai_requests:
           type: integer

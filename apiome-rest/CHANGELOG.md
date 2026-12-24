@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.984.7] - 2026-12-24
+
+### Fixed
+- **Free plan: 5 projects, unlimited versions; the sample counts for none (REL-23, #8116).** OpenAPI 1.796.7.
+  - `DEFAULT_FREE_MAX_PROJECTS` is 5 and `DEFAULT_FREE_MAX_VERSIONS` -1; `provision_first_tenant` writes them.
+  - `LicenseQuotasSchema` describes `max_versions` as versions per project, not published versions.
+
 ## [1.984.6] - 2026-12-24
 
 ### Fixed

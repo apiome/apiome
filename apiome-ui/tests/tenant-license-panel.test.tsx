@@ -158,7 +158,7 @@ describe('TenantLicensePanel', () => {
     expect(await screen.findByText('Plan limits')).toBeInTheDocument();
     expect(screen.getByText('Projects')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('Published versions per project')).toBeInTheDocument();
+    expect(screen.getByText('Versions per project')).toBeInTheDocument();
     expect(screen.getByText('50')).toBeInTheDocument();
     expect(screen.getByText('AI assistant requests')).toBeInTheDocument();
     expect(screen.getByText('1000')).toBeInTheDocument();

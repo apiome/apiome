@@ -137,7 +137,7 @@ function PlanLimits({ quotas }: { quotas: TenantLicenseQuotas }) {
           Plan limits
         </p>
         <p className="mt-0.5 text-xs text-fg-muted">
-          What your plan allows. Unlimited plans show no cap.
+          What your plan allows. The sample project and API Library items are not counted.
         </p>
       </div>
       <ul className="tnt-card__body">
@@ -148,7 +148,7 @@ function PlanLimits({ quotas }: { quotas: TenantLicenseQuotas }) {
         />
         <QuotaRow
           icon={<GitBranch className="size-[var(--icon-dense)] text-fg-subtle" aria-hidden />}
-          label="Published versions per project"
+          label="Versions per project"
           value={formatQuotaLimit(quotas.max_versions)}
         />
         <QuotaRow

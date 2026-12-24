@@ -44,6 +44,7 @@ jest.mock('../lib/db/db', () => {
       return { rowCount: 1, rows: [{ plan_code: 'free', max_tenants: 1, max_projects: 1, max_versions: 3 }] };
     }
     if (sql.includes('OFFSET $2 LIMIT 1')) return { rows: mockDb.atLimit ? [{ '?column?': 1 }] : [], rowCount: 0 };
+    if (sql.includes('COUNT(*)::int AS used')) return { rows: [{ used: sql.includes('apiome.versions') ? 3 : 1 }], rowCount: 1 };
     return { rows: [], rowCount: 0 };
   };
   return {
@@ -175,7 +176,7 @@ describe('acceptStagedImportTx', () => {
     mockDb.atLimit = true;
     const result = await acceptStagedImportTx(pool, 'ver-1', 'user-1');
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.error).toContain('3 version');
+    expect(!result.ok && result.error).toContain('This project has 3 versions, and your free plan allows 3 per project.');
     expect(sqls().some((sql) => sql.startsWith('UPDATE'))).toBe(false);
   });
 
@@ -183,7 +184,7 @@ describe('acceptStagedImportTx', () => {
     mockDb.staged = { project_id: 'proj-9', import_pending: { ...MANIFEST, projectCreated: true } };
     mockDb.atLimit = true;
     const result = await acceptStagedImportTx(pool, 'ver-1', 'user-1');
-    expect(!result.ok && result.error).toContain('1 project');
+    expect(!result.ok && result.error).toContain('You have 1 project, and your free plan allows 1.');
   });
 
   test('reads a manifest pg returned as text', async () => {

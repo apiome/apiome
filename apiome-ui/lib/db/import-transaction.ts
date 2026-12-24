@@ -235,7 +235,7 @@ export async function createVersionTx(
         : await isProjectInTenantTx(client, projectId, opts.tenantId);
     if (!projectInTenant) return errorResponse('Project not found');
 
-    const planErr = await getPlanBlockMessageForNewVersion(creatorId, client);
+    const planErr = await getPlanBlockMessageForNewVersion(creatorId, projectId, client);
     if (planErr) return errorResponse(planErr);
 
     const parentUuid = opts?.parentVersionUuid?.trim() || null;

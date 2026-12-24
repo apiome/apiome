@@ -423,10 +423,11 @@ DEFAULT_FREE_MAX_USERS_PER_TENANT = 5
 
 # Fallbacks for the license quota keys (#64) when the tenant's license ``seats``
 # JSON omits the key or stores a non-numeric value. They mirror the Free tier
-# seeded by V195 and the apiome-ui enforcement defaults
-# (``entitlement-limits-from-license-seats.ts``): 1 project, 3 versions, no AI.
-DEFAULT_FREE_MAX_PROJECTS = 1
-DEFAULT_FREE_MAX_VERSIONS = 3
+# seeded by V195 and raised by V508 (#8116), and the apiome-ui enforcement
+# defaults (``entitlement-limits-from-license-seats.ts``): 5 projects (the
+# sample and API Library items not counted), unlimited versions (-1), no AI.
+DEFAULT_FREE_MAX_PROJECTS = 5
+DEFAULT_FREE_MAX_VERSIONS = -1
 DEFAULT_FREE_MAX_AI_REQUESTS = 0
 
 # Lifetime of an ``onboarding_wizard_state`` row (OLO-4.5, #4209). A wizard the
@@ -2857,13 +2858,18 @@ class Database:
                     """
                     INSERT INTO apiome.user_entitlements
                         (user_id, plan_code, max_tenants, max_projects, max_versions, license_id)
-                    SELECT %s::uuid, l.license_type, 1, 1, 3, l.id
+                    SELECT %s::uuid, l.license_type, %s, %s, %s, l.id
                     FROM apiome.licenses l
                     WHERE l.name = 'Free' AND l.license_type = 'free'
                     LIMIT 1
                     ON CONFLICT (user_id) DO NOTHING
                     """,
-                    (user_id,),
+                    (
+                        user_id,
+                        DEFAULT_FREE_MAX_TENANTS,
+                        DEFAULT_FREE_MAX_PROJECTS,
+                        DEFAULT_FREE_MAX_VERSIONS,
+                    ),
                 )
             conn.commit()
             return tenant

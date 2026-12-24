@@ -24,9 +24,9 @@ export interface TenantLicenseSeats {
 
 /** The plan quota limits stored on the license (#64). `-1` means unlimited. */
 export interface TenantLicenseQuotas {
-  /** Projects the plan allows (-1 = unlimited, Free default 1). */
+  /** Projects the plan allows (-1 = unlimited, Free default 5; the sample and API Library items are not counted). */
   max_projects: number;
-  /** Published versions per project the plan allows (-1 = unlimited, Free default 3). */
+  /** Versions per project the plan allows (-1 = unlimited, the default on every plan). */
   max_versions: number;
   /** AI-assistant requests the plan allows (-1 = unlimited, 0 = none, Free default 0). */
   max_ai_requests: number;

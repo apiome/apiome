@@ -3,11 +3,24 @@
  * wizard's summary step (OLO-4.1, #4205).
  *
  * The values mirror what provisioning actually grants: the free-tier
- * entitlements seeded by `insertFreeTierEntitlements` (`lib/db/oauth-signup.ts`
- * — 1 tenant, 1 project, 3 versions) plus the curated sample project. Once the
+ * entitlements seeded by `insertFreeTierEntitlements` (`FREE_ENTITLEMENT_LIMITS`
+ * — 1 tenant, 5 projects, unlimited versions; #8116) plus the curated sample
+ * project, which counts toward no limit. Once the
  * license REST surface lands (OLO-5.4, `GET /v1/tenants/{slug}/license`) this
  * constant should be replaced by live plan data.
  */
+
+import { FREE_ENTITLEMENT_LIMITS, isUnlimitedLimit } from '../db/entitlement-limits-from-license-seats';
+
+/**
+ * Word a plan limit for the summary card.
+ *
+ * @param limit A plan limit; negative is unlimited.
+ * @returns "Unlimited" for a negative limit, otherwise the number.
+ */
+export function formatPlanLimit(limit: number): string {
+  return isUnlimitedLimit(limit) ? 'Unlimited' : String(limit);
+}
 
 /** One quota line of the plan summary. */
 export interface FreeLicenseLimit {
@@ -35,9 +48,11 @@ export const FREE_LICENSE_SUMMARY: FreeLicenseSummary = {
   description:
     'Your organization starts on the Free plan — no payment details required.',
   limits: [
-    { label: 'Tenants', value: '1' },
-    { label: 'Projects', value: '1' },
-    { label: 'API versions per project', value: '3' },
+    { label: 'Tenants', value: String(FREE_ENTITLEMENT_LIMITS.max_tenants) },
+    { label: 'Projects', value: formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_projects) },
+    { label: 'API versions per project', value: formatPlanLimit(FREE_ENTITLEMENT_LIMITS.max_versions) },
   ],
-  includes: ['Curated sample project so your workspace is not empty'],
+  includes: [
+    'Curated sample project so your workspace is not empty (it does not use up a project)',
+  ],
 };

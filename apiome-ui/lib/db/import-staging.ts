@@ -168,7 +168,7 @@ export async function acceptStagedImportTx(
   if (!staged) return { ok: false, error: STAGED_IMPORT_GONE_MESSAGE };
   const planError =
     (staged.manifest.projectCreated ? await getPlanBlockMessageForNewProject(userId, client) : null) ??
-    (await getPlanBlockMessageForNewVersion(userId, client));
+    (await getPlanBlockMessageForNewVersion(userId, staged.projectId, client));
   if (planError) return { ok: false, error: planError };
   await client.query(
     `UPDATE apiome.versions

@@ -15,7 +15,9 @@ from fastapi.testclient import TestClient
 
 from app.auth import validate_session_credentials
 from app.database import (
+    DEFAULT_FREE_MAX_PROJECTS,
     DEFAULT_FREE_MAX_TENANTS,
+    DEFAULT_FREE_MAX_VERSIONS,
     TENANT_CAP_ENTITLEMENT_SQL,
     Database,
     TenantCapReachedError,
@@ -242,6 +244,37 @@ def test_tx_commits_once_on_full_success():
         "INSERT INTO apiome.user_entitlements",
     ):
         assert fragment in executed_sql
+
+
+def test_free_plan_defaults_allow_five_projects_and_unlimited_versions():
+    # #8116: the sample project uses none of the five, and versions have no limit (-1).
+    assert DEFAULT_FREE_MAX_PROJECTS == 5
+    assert DEFAULT_FREE_MAX_VERSIONS == -1
+
+
+def test_tx_gives_the_new_account_the_free_limits():
+    # The sign-up row carries the Free defaults (#8116), not the old 1 project / 3 versions.
+    conn, cursor = _mock_connection()
+    cursor.fetchone.side_effect = [
+        {"max_tenants": 1},
+        {"c": 0},
+        None,
+        dict(_TENANT_ROW),
+        {"id": "880e8400-e29b-41d4-a716-446655440008"},
+    ]
+    dbi = _database_with(conn)
+
+    dbi.provision_first_tenant(_USER_ID, "Acme Corp", "acme-corp")
+
+    insert = next(
+        c for c in cursor.execute.call_args_list if "INSERT INTO apiome.user_entitlements" in str(c.args[0])
+    )
+    assert insert.args[1] == (
+        _USER_ID,
+        DEFAULT_FREE_MAX_TENANTS,
+        DEFAULT_FREE_MAX_PROJECTS,
+        DEFAULT_FREE_MAX_VERSIONS,
+    )
 
 
 def test_tx_attaches_free_license_in_same_transaction():
