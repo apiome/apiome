@@ -102,6 +102,7 @@ and what it ships, are in `DESIGN.md §12`.
 | `sources/mcp-servers.html` · `mcp-endpoint.html` · `mcp-analytics.html` · `mcp-capabilities.html` · `mcp-compare.html` | `/ade/dashboard/mcp/**` | app |
 | `tools/database.html` · `migration.html` | `/ade/database` · `/ade/migration` | app |
 | `admin/login.html` · `overview.html` · `users.html` · `tenants.html` · `licenses.html` · `feature-flags.html` · `templates.html` · `settings.html` | `/admin/**` | admin |
+| `ops-dashboard/index.html` | `/admin/**`, the Operations page of 1.1 ([#8171](https://github.com/apiome/apiome/issues/8171)). Self-contained, with simulated data; the approved design for its panels and interactions. It does not use `hive.css` | admin |
 | `proposals/versions-status-strip.html` · `catalog-quiet.html` · `launcher-focused.html` · `rail-compact.html` | records only — adopted into `build/versions.html` · `sources/catalog.html` · `home/launcher.html` · `foundations/shell.html` (see `PROPOSALS.md`) | app · bare |
 
 ## Extending the design system
