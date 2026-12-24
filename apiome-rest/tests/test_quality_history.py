@@ -21,10 +21,12 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import quality_history_routes, version_quality_capture
+from app import lint_jobs, quality_history_routes, version_quality_capture
 from app.auth import validate_authentication
 from app.custom_rule_dsl import parse_style_guide_yaml
 from app.database import Database
+from app.job_handlers import NonRetryableJobError
+from app.job_submit import job_queue
 from app.keyset_pagination import encode_key_cursor, encode_time_id_cursor
 from app.main import app
 from app.quality_snapshots import (
@@ -491,14 +493,15 @@ def test_the_workspace_roll_up_and_as_of(fake_db):
     assert client.get("/v1/tenants/acme/quality/as-of?cursor=bad").status_code == 400
 
 
+CAPTURE_URL = "/v1/tenants/acme/projects/pets/versions/1.0.0/quality/snapshots"
+
+
 @pytest.mark.parametrize("source", ["import", "repository"])
 def test_an_import_captures_its_score_on_the_server(fake_db, monkeypatch, source):
     capture = MagicMock(return_value=True)
-    monkeypatch.setattr(quality_history_routes, "capture_version_quality_score", capture)
+    monkeypatch.setattr(version_quality_capture, "capture_version_quality_score", capture)
     fake_db.get_latest_version_quality_snapshot.return_value = _row(source=source)
-    response = client.post(
-        "/v1/tenants/acme/projects/pets/versions/1.0.0/quality/snapshots", json={"source": source}
-    )
+    response = client.post(CAPTURE_URL, json={"source": source})
     assert response.status_code == 201
     assert response.json()["source"] == source
     args, kwargs = capture.call_args
@@ -507,10 +510,41 @@ def test_an_import_captures_its_score_on_the_server(fake_db, monkeypatch, source
 
 
 def test_the_capture_refuses_other_sources_and_reports_an_unscorable_version(fake_db, monkeypatch):
-    monkeypatch.setattr(quality_history_routes, "capture_version_quality_score", MagicMock(return_value=False))
-    url = "/v1/tenants/acme/projects/pets/versions/1.0.0/quality/snapshots"
-    assert client.post(url, json={"source": "ci"}).status_code == 422
-    assert client.post(url, json={}).status_code == 422  # could not be scored
+    monkeypatch.setattr(version_quality_capture, "capture_version_quality_score", MagicMock(return_value=False))
+    assert client.post(CAPTURE_URL, json={"source": "ci"}).status_code == 422
+    assert client.post(CAPTURE_URL, json={}).status_code == 422  # could not be scored
+
+
+def test_the_capture_leaves_the_scoring_to_a_worker(fake_db, monkeypatch):
+    """The request submits a ``lint.capture`` job and answers 202 while it is not finished."""
+    capture = MagicMock(return_value=True)
+    monkeypatch.setattr(version_quality_capture, "capture_version_quality_score", capture)
+    monkeypatch.setattr(lint_jobs, "_run_inline", False)
+    response = client.post(CAPTURE_URL, json={"source": "repository"})
+    assert response.status_code == 202
+    capture.assert_not_called()
+    body = response.json()
+    assert body["state"] == "queued" and body["version_record_id"] == VERSION
+    assert response.headers["Location"] == body["status_path"] == f"/v1/jobs/{body['job_id']}"
+    job = job_queue().get(body["job_id"])
+    assert (job.kind, job.tenant_id) == ("lint.capture", TENANT)
+    assert job.payload == {
+        "tenant_slug": "acme", "tenant_id": TENANT, "version_record_id": VERSION,
+        "source": "repository", "actor_id": ALICE,
+    }
+
+
+def test_a_scoring_job_that_fails_is_a_500(fake_db, monkeypatch):
+    def boom(payload, info):
+        raise RuntimeError("worker lost")
+
+    monkeypatch.setattr(lint_jobs, "run_lint_capture_job", boom)
+    assert client.post(CAPTURE_URL, json={}).status_code == 500
+
+
+def test_a_capture_payload_without_a_version_is_not_retried():
+    with pytest.raises(NonRetryableJobError):
+        lint_jobs.run_lint_capture_job({"tenant_slug": "acme", "tenant_id": TENANT, "source": "import"}, {})
 
 
 def test_snapshot_out_is_json_ready():

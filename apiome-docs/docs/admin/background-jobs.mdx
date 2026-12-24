@@ -477,6 +477,7 @@ The engines move one family at a time. This is what has moved:
 | `sdk.publish` | One SDK package publish or dry run: `POST /v1/projects/{tenant}/{project}/sdk-publish` | A worker thread (a started publish is never cut off mid-upload) | The pool's slots and tenant share | 2 (the second only finishes what the first left; see [How an SDK publish runs](#how-an-sdk-publish-runs)) |
 | `export.run` | One export job — a single target, several targets, or a batch of versions or items: `POST /v1/export/{tenant}/jobs`, the MCP export tool, and each automatic export on publish | A child process of the worker | `APIOME_EXPORT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; `APIOME_EXPORT_MAX_CONCURRENT_JOBS_PER_TENANT` (5) queued or running per workspace; stopped and failed at `APIOME_EXPORT_JOB_TIMEOUT_SECONDS` (30 minutes) plus 10 minutes for its deliveries | 2 |
 | `lint.revision` | One whole-document lint of a revision: `GET /v1/versions/{tenant}/{project}/{revision}/lint` and `GET /v1/catalog/{tenant}/{item}/lint` when the stored report is missing or out of date, and the score captured after a push or a fork | A child process of the worker | `LINT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `LINT_TIME_LIMIT_SECONDS` (10 minutes) | 3 |
+| `lint.capture` | The score and quality snapshot of a version the import wizard or a repository file import just wrote: `POST /v1/tenants/{tenant}/projects/{project}/versions/{version}/quality/snapshots` | A child process of the worker | `LINT_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `LINT_TIME_LIMIT_SECONDS` (10 minutes) | 3 |
 | `convert.preview` | A dry-run conversion of a library item to OpenAPI: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=true` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; the pool's tenant share; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` (15 minutes) | 2 |
 | `convert.commit` | A committed conversion, which mints a Project or a new version: `POST /v1/catalog/{tenant}/{item}/convert?dryRun=false` | A child process of the worker | One per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 1 |
 | `convert.roundtrip` | An export round-trip (emit, re-import, diff, reconcile): `POST /v1/export/{tenant}/roundtrip` | A child process of the worker | `CONVERSION_MAX_CONCURRENT_WORKERS` (2) per worker; stopped and failed at `CONVERSION_TIME_LIMIT_SECONDS` | 2 |
@@ -653,6 +654,11 @@ same values, evidence runs are de-duplicated, and a large report is stored conte
 
 A push and a fork submit a `lint.revision` job for the new revision instead of linting it after the
 response in the API process.
+
+After an import, `lint.capture` scores the new version and records its
+[quality snapshot](../build/quality-history.mdx). The request answers `201` with the snapshot, or `202`
+when the scoring takes longer than the wait. With no worker running, the snapshot is recorded once one
+starts.
 
 ### How a conversion or a round-trip runs
 

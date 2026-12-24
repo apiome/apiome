@@ -24,6 +24,9 @@ A snapshot is recorded each time a version is scored, with what scored it:
 
 Scheduled and CI scoring will record snapshots too, with the sources `scheduled` and `ci`.
 
+A worker scores an import in the background, so the snapshot of a large API can appear a little after
+the import finishes.
+
 Opening a report again without a change records nothing new: a snapshot is only added when the
 score's report or its source differs from the version's newest snapshot.
 

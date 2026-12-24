@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.796.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.796.2**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `quality-history` · 4 operations
 
@@ -49,6 +49,8 @@ Operation id: `get_project_quality_history_v1_tenants__tenant_slug__projects__pr
 
 Scores the version on the server, stores the score on the version and records a quality snapshot with `source` `import` or `repository`. The import wizard and the repository file import call this when an import finishes. Calling it again for an unchanged version records nothing new and returns the newest snapshot.
 
+A worker scores the version. The request waits briefly (`Prefer: wait=N`) and answers `201` with the snapshot, or `202` with the job's `job_id` and `status_path` when the scoring takes longer; the snapshot is then recorded when the job finishes.
+
 Requires `imports:create`.
 
 Operation id: `capture_quality_snapshot_v1_tenants__tenant_slug__projects__project_ref__versions__version_ref__quality_snapshots_post`
@@ -60,6 +62,7 @@ Operation id: `capture_quality_snapshot_v1_tenants__tenant_slug__projects__proje
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `project_ref` | path | string | yes | Path parameter identifying the project ref segment. |
 | `version_ref` | path | string | yes | Path parameter identifying the version ref segment. |
+| `Prefer` | header | string or null | no | RFC 7240 preferences. `wait=N` waits up to N seconds (at most `APIOME_JOB_SUBMIT_MAX_WAIT_SECONDS`, 10 by default) for the job to finish; `respond-async` alone answers 202 at once. Without it the server waits `APIOME_JOB_SUBMIT_WAIT_SECONDS` (2 by default). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -74,6 +77,7 @@ Request body for score a version after an import and record the snapshot.
 | Status | Description | Body |
 | --- | --- | --- |
 | 201 | Successful response for score a version after an import and record the snapshot. | `application/json` [`QualitySnapshotOut`](#schema-qualitysnapshotout) |
+| 202 | The job is still queued or running. Poll `Location` (the job resource) or the operation's own status path, waiting `Retry-After` seconds between reads. | `application/json` [`QualityCaptureAccepted`](#schema-qualitycaptureaccepted) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/quality/as-of` {#get-quality-as-of-v1-tenants-tenant-slug-quality-as-of-get}
@@ -143,6 +147,17 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `QualityCaptureAccepted` {#schema-qualitycaptureaccepted}
+
+A quality capture that is still queued or running (the ``202`` body).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `job_id` | string | yes | The scoring job's id. |
+| `state` | `JobState` | yes | The job's state when the answer was made. |
+| `status_path` | string | yes | `GET` this path for the job's state. |
+| `version_record_id` | string | yes | The version being scored. |
 
 ### `QualitySnapshotCaptureIn` {#schema-qualitysnapshotcapturein}
 

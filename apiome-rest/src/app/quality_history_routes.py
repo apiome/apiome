@@ -17,7 +17,8 @@ bounded; the two timelines also take ``since`` / ``until``.
 ``POST /v1/tenants/{tenant_slug}/projects/{project_ref}/versions/{version_ref}/quality/snapshots``
 scores a version on the server and records the snapshot. The apiome-ui import wizard and the
 repository file import call it when an import finishes, so the score on record comes from the
-same engine as every other score, never from the browser.
+same engine as every other score, never from the browser. A worker does the scoring (job kind
+``lint.capture``, :mod:`app.lint_jobs`); the request only waits for it briefly.
 
 **Authorization.** Reads need ``projects:view``; the capture needs ``imports:create``.
 """
@@ -35,6 +36,7 @@ from .auth import validate_authentication
 from .comment_store import resolve_project, resolve_version
 from .comments import CommentValidationError
 from .database import db
+from .job_api import prefer_header, submit_responses
 from .keyset_pagination import (
     DEFAULT_PAGE_LIMIT,
     MAX_PAGE_LIMIT,
@@ -46,9 +48,9 @@ from .keyset_pagination import (
     parse_time_id_cursor,
     time_id_key,
 )
+from .lint_jobs import QualityCaptureAccepted, finish_quality_capture, submit_quality_capture
 from .permissions import Action, Resource, enforce_permission
 from .quality_snapshots import SOURCE_IMPORT, SOURCE_REPOSITORY, snapshot_out
-from .version_quality_capture import capture_version_quality_score
 
 __all__ = [
     "QualitySnapshotOut",
@@ -323,12 +325,16 @@ def get_quality_as_of(
     "/{tenant_slug}/projects/{project_ref}/versions/{version_ref}/quality/snapshots",
     response_model=QualitySnapshotOut,
     status_code=201,
+    responses={202: submit_responses(QualitySnapshotOut, QualityCaptureAccepted)[202]},
     summary="Score a version after an import and record the snapshot",
     description=(
         "Scores the version on the server, stores the score on the version and records a "
         "quality snapshot with `source` `import` or `repository`. The import wizard and the "
         "repository file import call this when an import finishes. Calling it again for an "
         "unchanged version records nothing new and returns the newest snapshot.\n\n"
+        "A worker scores the version. The request waits briefly (`Prefer: wait=N`) and answers "
+        "`201` with the snapshot, or `202` with the job's `job_id` and `status_path` when the "
+        "scoring takes longer; the snapshot is then recorded when the job finishes.\n\n"
         "Requires `imports:create`."
     ),
 )
@@ -337,23 +343,25 @@ async def capture_quality_snapshot(
     project_ref: str,
     version_ref: str,
     body: QualitySnapshotCaptureIn = Body(default_factory=QualitySnapshotCaptureIn),
+    prefer: Optional[str] = prefer_header(),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> QualitySnapshotOut:
-    """Score a version on the server and record its snapshot.
+) -> Any:
+    """Have a worker score a version and record its snapshot.
 
     Args:
         tenant_slug: The tenant slug (used to rebuild the version's document).
         project_ref: Project slug or id.
         version_ref: Revision id or version label.
         body: The source: ``import`` or ``repository``.
+        prefer: ``Prefer: wait=N``: how long to wait for the score.
         auth_data: The authenticated principal.
 
     Returns:
-        The version's newest snapshot.
+        ``201`` with the version's newest snapshot, or ``202`` while it is still being scored.
 
     Raises:
         HTTPException: 403 no permission, 404 unknown project or version, 422 when the version
-            could not be scored.
+            could not be scored, 409 when the job was cancelled, 500 when it failed.
     """
     actor_id = await asyncio.to_thread(
         enforce_permission, db, auth_data, Resource.IMPORTS, Action.CREATE
@@ -365,19 +373,23 @@ async def capture_quality_snapshot(
     except CommentValidationError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     source = SOURCE_REPOSITORY if body.source == SOURCE_REPOSITORY else SOURCE_IMPORT
-    stored = await asyncio.to_thread(
-        capture_version_quality_score,
-        tenant_slug,
-        tenant_id,
-        str(version["id"]),
-        source=source,
-        actor_id=str(actor_id) if actor_id else None,
+    version_record_id = str(version["id"])
+    job = await asyncio.to_thread(
+        lambda: submit_quality_capture(
+            tenant_slug=tenant_slug,
+            tenant_id=tenant_id,
+            version_record_id=version_record_id,
+            source=source,
+            actor_id=str(actor_id) if actor_id else None,
+        )
     )
-    if not stored:
-        raise HTTPException(status_code=422, detail="This version could not be scored.")
-    newest = await asyncio.to_thread(
-        db.get_latest_version_quality_snapshot, tenant_id, str(version["id"])
+
+    async def recorded() -> Optional[QualitySnapshotOut]:
+        newest = await asyncio.to_thread(
+            db.get_latest_version_quality_snapshot, tenant_id, version_record_id
+        )
+        return QualitySnapshotOut(**snapshot_out(newest)) if newest else None
+
+    return await finish_quality_capture(
+        job, prefer=prefer, version_record_id=version_record_id, recorded=recorded
     )
-    if newest is None:
-        raise HTTPException(status_code=422, detail="This version could not be scored.")
-    return QualitySnapshotOut(**snapshot_out(newest))
