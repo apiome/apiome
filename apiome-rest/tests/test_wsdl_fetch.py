@@ -144,6 +144,43 @@ def test_without_single_wsdl_every_import_is_fetched_transitively():
     assert all(r.headers["Authorization"] == "Bearer s3cret" for r in seen)
 
 
+@pytest.mark.parametrize(
+    "location, credentialed",
+    [
+        ("https://svc.example.com/other.xsd", True),
+        ("https://svc.example.com:443/other.xsd", True),
+        ("https://attacker.example.net/x.xsd", False),
+        ("http://svc.example.com/x.xsd", False),
+        ("https://svc.example.com:8443/x.xsd", False),
+    ],
+)
+def test_credentials_go_only_to_the_description_origin(location: str, credentialed: bool):
+    wsdl = (
+        '<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        f'<types><xs:schema><xs:import schemaLocation="{location}"/></xs:schema></types></definitions>'
+    )
+    seen: List[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith(".xsd"):
+            return httpx.Response(200, text="<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'/>")
+        return httpx.Response(200, text=wsdl, headers={"Content-Type": "text/xml"})
+
+    fetch_wsdl_service(
+        f"{_BASE}?singleWsdl",
+        auth_type="bearer",
+        auth_payload={"token": "s3cret"},
+        headers={"X-Api-Key": "k"},
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    referenced = [r for r in seen if r.url.path.endswith(".xsd")]
+    assert len(referenced) == 1
+    assert seen[0].headers["Authorization"] == "Bearer s3cret"
+    assert ("Authorization" in referenced[0].headers) is credentialed
+    assert ("X-Api-Key" in referenced[0].headers) is credentialed
+
+
 def test_a_referenced_document_that_fails_is_noted_and_skipped():
     routes = {k: v for k, v in _ROUTES.items() if k not in ("singleWsdl", "xsd=xsd1")}
     fetched = fetch_wsdl_service(_BASE, client=_service(routes, []))

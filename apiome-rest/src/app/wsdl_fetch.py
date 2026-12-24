@@ -133,6 +133,19 @@ def referenced_locations(text: str, *, source_label: Optional[str] = None) -> Li
     return found
 
 
+def _origin(url: str) -> Tuple[str, str, int]:
+    """The origin of ``url``: ``(scheme, host, port)``, lower-cased, with the default port filled in."""
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port is None:
+        port = 443 if scheme == "https" else 80
+    return scheme, (parts.hostname or "").lower(), port
+
+
 def _fetch_description(
     client: httpx.Client, url: str, headers: Mapping[str, str]
 ) -> Tuple[str, str, bool]:
@@ -182,7 +195,8 @@ def fetch_wsdl_service(
         url: The service endpoint, or its ``?wsdl`` / ``?singleWsdl`` / ``.wsdl`` URL.
         auth_type: Credential-vault auth type.
         auth_payload: The decrypted credential for ``auth_type``.
-        headers: Extra request headers.
+        headers: Extra request headers. Like the credential, they go only to the description's
+            origin (scheme, host, port); referenced documents on another origin are fetched without.
         client: An httpx client to inject (tests); production uses the SSRF-guarded client.
 
     Returns:
@@ -222,11 +236,14 @@ def fetch_wsdl_service(
                 seen_urls.add(absolute)
                 try:
                     check_public_url(absolute, what="referenced document")
+                    # Credentials go only to the origin the user gave; a location the WSDL names
+                    # on another host (or scheme, or port) is fetched without them.
+                    same_origin = _origin(absolute) == _origin(description_url)
                     body = guarded_get(
                         http,
                         absolute,
                         accept=_ACCEPT,
-                        headers=request_headers,
+                        headers=request_headers if same_origin else {},
                         what="referenced document",
                         max_bytes=MAX_DOCUMENT_BYTES,
                     )
