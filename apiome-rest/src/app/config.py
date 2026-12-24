@@ -266,8 +266,8 @@ class Settings(BaseSettings):
         ),
     )
     # lint_max_concurrent_workers  Most whole-document lint runs (``lint.revision``, JOB-1.15,
-    #                              #7998) one worker runs at once, across all tenants. Each is a
-    #                              child process.
+    #                              #7998), and as many ``lint.capture`` scorings, one worker runs
+    #                              at once, across all tenants. Each is a child process.
     # lint_time_limit_seconds      Longest one lint run may take before the worker stops it and
     #                              the run fails. 0: no limit.
     lint_max_concurrent_workers: int = Field(

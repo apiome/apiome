@@ -6,14 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.984.2] - 2026-12-24
+## [1.984.3] - 2026-12-24
 
 ### Fixed
-- **HSTS on a Slate custom domain covers that hostname only (REL-11, #8100).** OpenAPI 1.796.2.
+- **HSTS on a Slate custom domain covers that hostname only (REL-11, #8100).** OpenAPI 1.796.3.
   - The edge sends `max-age=86400`, without `includeSubDomains` or `preload`; `tlsPolicy.hstsMaxAgeSeconds`
     and the domain checklist report it.
   - The public proxy answers `404` for `/v1/internal/*` and the SSO `provision` route. Callers outside the
     Compose network must use a private REST address.
+
+## [1.984.2] - 2026-12-24
+
+### Fixed
+- **A worker scores an import for the quality history (QOT-1.1, #7923).** OpenAPI 1.796.2.
+  - `POST /v1/tenants/{tenant}/projects/{project}/versions/{version}/quality/snapshots` ran the whole-document
+    lint and the external validator in the request. It now submits a `lint.capture` job and answers `201` with
+    the snapshot, or `202` with `job_id` and `status_path` when the scoring outlasts the wait
+    (`Prefer: wait=N`). `tests/test_job_request_boundary.py` passes again.
 
 ## [1.984.1] - 2026-12-24
 

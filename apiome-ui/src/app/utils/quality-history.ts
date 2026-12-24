@@ -251,7 +251,8 @@ export async function fetchProjectQualityHistory(
  * @param versionId The version it wrote (id or label).
  * @param source `import`, or `repository` for a repository file import.
  * @param fetcher `fetch`, replaceable in tests.
- * @returns The recorded snapshot, or `null` when the server could not score it.
+ * @returns The recorded snapshot, or `null` when the server could not score it or is still scoring
+ *   it (`202`: a worker records the snapshot when it finishes).
  */
 export async function captureImportQualitySnapshot(
   projectId: string,
@@ -269,6 +270,7 @@ export async function captureImportQualitySnapshot(
       body: JSON.stringify({ source }),
     }
   );
+  if (response.status === 202) return null;
   const body = (await response.json()) as ProxyReply<ServerQualitySnapshot>;
   if (!response.ok || !body.success || !body.data) return null;
   return toProjectQualitySnapshot(body.data);
