@@ -46,7 +46,7 @@ afterEach(() => {
 describe('the Free plan, defined once', () => {
   it('is the user_entitlements column defaults', () => {
     expect(FREE_PLAN_CODE).toBe('free');
-    expect(FREE_ENTITLEMENT_LIMITS).toEqual({ max_tenants: 1, max_projects: 1, max_versions: 3 });
+    expect(FREE_ENTITLEMENT_LIMITS).toEqual({ max_tenants: 1, max_projects: 5, max_versions: -1 });
   });
 
   it('reads -1, and any negative limit, as unlimited; 0 as none', () => {
@@ -66,7 +66,7 @@ describe('removeUserLicense', () => {
     expect(sqlOf()[0]).toBe(
       'UPDATE apiome.user_entitlements SET license_id = NULL, plan_code = $2, max_tenants = $3, max_projects = $4, max_versions = $5 WHERE user_id = $1'
     );
-    expect(mockQuery.mock.calls[0][1]).toEqual(['u-1', 'free', 1, 1, 3]);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['u-1', 'free', 1, 5, -1]);
   });
 
   it('reports a database failure', async () => {
@@ -86,7 +86,7 @@ describe('createUser', () => {
     const insert = sqlOf()[2];
     expect(insert).toContain('INSERT INTO apiome.user_entitlements');
     expect(insert).toContain("WHERE l.name = 'Free' AND l.license_type = 'free'");
-    expect(mockQuery.mock.calls[2][1]).toEqual(['u-new', 1, 1, 3]);
+    expect(mockQuery.mock.calls[2][1]).toEqual(['u-new', 1, 5, -1]);
   });
 
   it('still creates the account when the Free row cannot be written', async () => {

@@ -843,7 +843,7 @@ export async function createVersion(projectId: string, creatorId: string, versio
     if (!sessionUserId) return JSON.stringify({ success: false, error: 'Unauthorized' });
     if (sessionUserId !== creatorId) return JSON.stringify({ success: false, error: 'Unauthorized' });
 
-    const planErr = await getPlanBlockMessageForNewVersion(sessionUserId);
+    const planErr = await getPlanBlockMessageForNewVersion(sessionUserId, projectId);
     if (planErr) return JSON.stringify({ success: false, error: planErr });
 
     const result = await connectionPool.query(

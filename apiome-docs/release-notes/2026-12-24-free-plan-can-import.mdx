@@ -1,0 +1,32 @@
+---
+slug: free-plan-can-import
+title: "A new person on the Free plan can import"
+description: "Free holds five projects, the sample project and API Library items use up none of them, and versions have no limit."
+authors: [apiome]
+---
+
+**Fixed.** A new person on the Free plan could not import anything: Free allowed one project, and
+the Pet Store sample that a new workspace gets had already used it. (#8116)
+
+{/* truncate */}
+
+## Fixed
+
+- **Free holds five projects.** One specification you import is one project.
+- **The sample doesn't count.** The **Pet Store (sample)** project, even after you rename it, and
+  its versions count toward no limit.
+- **API Library items don't count** toward the projects a person can add.
+- **Versions are unlimited on every plan**, so a project's quality trend is never cut short. Where
+  an operator sets a version limit, each project's versions are counted on their own.
+- **The refusal says why.** A sixth project is refused with how many projects you have, how many the
+  plan allows, and what to do.
+- **The numbers agree.** The plan card in setup, the **License & plan** panel and the REST quotas
+  (`GET /v1/tenants/{slug}/license`) show the limits that are enforced.
+
+## Upgrading
+
+The upgrade moves the built-in Free plan to 5 projects and every built-in plan to unlimited
+versions, on the plan and on the people who hold it. A limit an operator changed is kept, and a
+person already over the new limit keeps every project. See [Licenses](/admin/licenses).
+
+- apiome-rest 1.984.7 (OpenAPI 1.796.7), apiome-ui 0.794.8, apiome-db 0.337.1 (migration V508).

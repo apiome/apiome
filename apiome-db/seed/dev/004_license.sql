@@ -9,7 +9,7 @@ VALUES (
   'Dev',
   'Sample free-tier license plan for local development.',
   'free',
-  '{"max_tenants":1,"max_users_per_tenant":5,"max_projects":1,"max_versions":3,"max_ai_requests":0}',
+  '{"max_tenants":1,"max_users_per_tenant":5,"max_projects":5,"max_versions":-1,"max_ai_requests":0}',
   true
 )
 ON CONFLICT (id) DO NOTHING;

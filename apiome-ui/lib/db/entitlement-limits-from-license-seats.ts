@@ -17,14 +17,15 @@ export type EntitlementLimits = {
 };
 
 /**
- * The Free plan's limits: the column defaults of `apiome.user_entitlements` (V071) and the values
- * self-signup and first-tenant provisioning write. They apply to an account with no
+ * The Free plan's limits (#8116): 5 projects and unlimited versions. They are the column defaults
+ * of `apiome.user_entitlements` (V071, raised by V508) and the values self-signup and first-tenant
+ * provisioning write. They apply to an account with no
  * `user_entitlements` row, to one whose license was removed, and to one whose license is disabled.
  */
 export const FREE_ENTITLEMENT_LIMITS: Readonly<EntitlementLimits> = Object.freeze({
   max_tenants: DEFAULT_FREE_MAX_TENANTS,
-  max_projects: 1,
-  max_versions: 3,
+  max_projects: 5,
+  max_versions: UNLIMITED_LIMIT,
 });
 
 /**

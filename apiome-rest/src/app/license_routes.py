@@ -12,8 +12,8 @@ one call:
   the same helpers the enforcement guard uses (``license_capacity.member_seat_limit``
   and ``Database.count_member_seats_in_use``), so the surface always reports
   exactly what enforcement enforces.
-* **Quotas** — the plan's stored project / published-version / AI-request limits
-  (#64), read from the license ``seats`` JSON via ``license_capacity.license_quotas``
+* **Quotas** — the plan's stored project / versions-per-project / AI-request limits
+  (#64, #8116), read from the license ``seats`` JSON via ``license_capacity.license_quotas``
   (Free defaults when unlicensed; ``-1`` = unlimited). Project and version quotas
   are enforced by apiome-ui on the write paths; the AI cap is stored/reported only.
 * **Features** — the V097 composition: the license's bundled flags
@@ -77,10 +77,18 @@ class LicenseQuotasSchema(BaseModel):
     """
 
     max_projects: int = Field(
-        ..., description="Projects the plan allows (-1 = unlimited, Free default 1)."
+        ...,
+        description=(
+            "Projects the plan allows (-1 = unlimited, Free default 5). The sample project and "
+            "API Library items are not counted."
+        ),
     )
     max_versions: int = Field(
-        ..., description="Published versions per project the plan allows (-1 = unlimited, Free default 3)."
+        ...,
+        description=(
+            "Versions per project the plan allows (-1 = unlimited, the default on every plan). "
+            "Each project's versions are counted on their own."
+        ),
     )
     max_ai_requests: int = Field(
         ..., description="AI-assistant requests the plan allows (-1 = unlimited, 0 = none, Free default 0)."

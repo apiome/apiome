@@ -69,8 +69,8 @@ SELECT
   u.id,
   l.license_type,
   COALESCE((l.seats ->> 'max_tenants')::int,  1),
-  COALESCE((l.seats ->> 'max_projects')::int, 1),
-  COALESCE((l.seats ->> 'max_versions')::int, 3),
+  COALESCE((l.seats ->> 'max_projects')::int, 5),
+  COALESCE((l.seats ->> 'max_versions')::int, -1),
   l.id
 FROM apiome.users u
 CROSS JOIN LATERAL (
