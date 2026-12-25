@@ -59,7 +59,8 @@ To install only what apiome-browse needs, as the Docker image does: `yarn worksp
 Create a `.env.local` file based on `.env.example`:
 
 ```env
-# Database configuration (for browsing tenants/projects/versions)
+# Database configuration (for browsing tenants/projects/versions). In production, sign in as the
+# read-only role apiome_browse_ro: see "The database role" below.
 DATABASE_URL=postgresql://postgres:password@localhost:5432/apiome
 POSTGRES_USER=postgres
 POSTGRES_HOST=localhost
@@ -281,6 +282,29 @@ All reads filter to only return:
 These are the database's `apiome.is_publicly_listed(v, p, t)` (migration V507), written out as
 plain columns in `lib/db/gates.ts` so the planner keeps its indexes. apiome-db's
 `public-listing-predicate` test checks that the two agree.
+
+### The database role
+
+Browse is public and only reads, so in production it signs in as `apiome_browse_ro`, a role migration
+V510 creates. It may read the columns Browse's statements read and nothing else: no writes, no DDL,
+no e-mail addresses, no API keys. The role cannot sign in until an operator turns that on and sets its
+password ([the deploy runbook](../docs/runbooks/PRODUCTION_DEPLOY.md#48-the-browse-database-role)). Then:
+
+```env
+DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
+```
+
+- Whatever the role, the pool opens its sessions with `default_transaction_read_only=on`, so
+  PostgreSQL refuses a write from Browse. An `options` parameter in `DATABASE_URL` replaces the pool's
+  own session options, this one included: leave it out.
+- A production server logs one warning when it starts with a role that can write.
+- **A new statement, or a new column in one, needs a grant.** Add it in a new migration;
+  `lib/__tests__/readOnlyRole.db.test.ts` runs every statement as the role and fails without it:
+
+  ```bash
+  BROWSE_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/<migrated scratch database> \
+    yarn workspace apiome-browse test lib/__tests__/readOnlyRole.db.test.ts
+  ```
 
 ### When the database cannot answer
 

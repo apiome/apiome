@@ -1,0 +1,27 @@
+---
+slug: browse-read-only-database-role
+title: "The browse site gets a read-only database role"
+description: "A migration creates apiome_browse_ro, which can read what the browse site shows and nothing else. The site's sessions refuse to write whatever role they use."
+authors: [apiome]
+---
+
+**Security.** The browse site is public and only reads, but it signed in to the database with the role
+that owns every table. It now has a role of its own, `apiome_browse_ro`, that can read the columns its
+pages use and nothing else: no writes, no schema changes, no e-mail addresses, no API keys. (#8096)
+
+{/* truncate */}
+
+- **Read-only sessions.** PostgreSQL refuses a write from the browse site, even when it signs in as
+  the owner.
+- **A warning at start.** In production the site logs one warning when its role can write.
+
+## Upgrading
+
+Run `migrate`: V510 creates the role, without a password and unable to sign in. If the migrating role
+is not a superuser, it needs `CREATEROLE`. Nothing changes for the browse site until you turn the role
+on, set its password and change `DATABASE_URL`: see
+[Browse site database role](/admin/operating-apiome#browse-site-database-role).
+
+Restoring a backup on a new server now needs the role to exist first, or `--no-privileges`.
+
+- apiome-db 0.338.0, apiome-browse 0.72.0.
