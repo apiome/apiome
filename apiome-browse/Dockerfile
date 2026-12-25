@@ -77,6 +77,9 @@ RUN node /app/node_modules/next/dist/bin/next build
 
 # Stage 3: Runner (Production)
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
+
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 WORKDIR /app/apiome-browse
 
 # Set to production environment

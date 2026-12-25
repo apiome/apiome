@@ -2632,6 +2632,32 @@ suite runs follow their own `APIOME_*_RETENTION_DAYS` settings.
 These screens predate the Hive redesign; each page says so, and the redesign is tracked in
 #5272.
 
+## Software license and support
+
+Apiome is licensed under the
+[Apache License 2.0](https://github.com/apiome/apiome/blob/main/LICENSE): you may use, change and
+share it, commercially too, with a patent grant from its contributors, and it comes as is, without
+warranty. Apache 2.0 means free to use, not free support: whoever hosts Apiome themselves supports
+it themselves.
+
+This is the license of the software. The [licenses](./licenses.mdx) in the admin console are
+something else: the plans that set what each tenant may do.
+
+Every package, container image and the REST API's description (`info.license`) say `Apache-2.0`.
+`scripts/check_licenses.py` fails when one says another license or none, and the **License Check**
+workflow runs it on every pull request that touches one. To run it yourself, from the repository
+root:
+
+```bash
+uv run --no-project --python 3.12 --with pyyaml python scripts/check_licenses.py
+```
+
+A new `package.json` needs `"license": "Apache-2.0"`, a new `pyproject.toml`
+`license = { text = "Apache-2.0" }`, and a new Dockerfile
+`LABEL org.opencontainers.image.licenses="Apache-2.0"` in its final stage. The check does not judge
+what Apiome includes from others, such as fonts, schemas and test specifications: those keep their
+own licenses.
+
 ## Where next
 
 - [Document store](./document-store.mdx)

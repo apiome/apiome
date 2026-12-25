@@ -52,6 +52,8 @@ RUN yarn workspace apiome-docs check
 # Stage 2: serve the static build as a non-root user on :8080.
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
 
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 COPY apiome-docs/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /repo/apiome-docs/build /usr/share/nginx/html
 

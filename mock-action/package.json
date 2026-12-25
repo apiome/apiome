@@ -1,6 +1,7 @@
 {
   "name": "@apiome/mock-action",
-  "version": "0.3.0",
+  "version": "0.3.1",
+  "license": "Apache-2.0",
   "private": true,
   "description": "GitHub Action that starts a version-pinned Apiome portable mock for a CI job",
   "scripts": {

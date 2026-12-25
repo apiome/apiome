@@ -1,0 +1,25 @@
+---
+slug: apache-2-0-everywhere
+title: "Every part of Apiome says Apache 2.0"
+description: "Packages, container images and the REST API's description now all name Apache 2.0. Support for a self-hosted Apiome is not included."
+authors: [apiome]
+---
+
+**Fixed.** Apiome is licensed under Apache 2.0, but some of its parts said MIT or Proprietary, and
+others said nothing. (#8133)
+
+{/* truncate */}
+
+## Fixed
+
+- **The REST API's description** names Apache 2.0 in `info.license`. It said Proprietary.
+- **The packages and container images** say Apache-2.0. The REST API, MCP server and mock packages,
+  and the mock's image, said MIT.
+- **A check** fails when a package, image or API description names another license, or none.
+
+The license makes Apiome free to use, not free to get support for: whoever hosts Apiome themselves
+supports it themselves. See
+[Software license and support](/admin/operating-apiome#software-license-and-support).
+
+- apiome-rest 1.984.9 (OpenAPI 1.796.9), apiome-mcp 0.23.6, apiome-mock 0.26.17, apiome-cli 0.205.4,
+  apiome-ui 0.794.9, apiome-browse 0.72.1, apiome-db 0.339.1, apiome-docs 0.740.16.

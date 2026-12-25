@@ -3,6 +3,8 @@
 # Override APIOME_CLI_REF to pin the CLI commit/tag installed into the image.
 FROM python:3.12-slim-bookworm
 
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 ARG APIOME_CLI_REF=main
 ARG APIOME_CLI_REPO=https://github.com/apiome/apiome.git
 

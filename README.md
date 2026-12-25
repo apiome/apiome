@@ -124,5 +124,7 @@ Donations to help with the Anthropic Claude, Cursor, and GitHub Copilot token bu
 
 ## License
 
-Apache 2.0 Licensed!
+Apiome is licensed under the [Apache License 2.0](LICENSE): you may use, change and share it, commercially
+too, with a patent grant from its contributors, and it comes as is, without warranty. Apache 2.0 means
+free to use, not free support: whoever hosts Apiome themselves supports it themselves.
 

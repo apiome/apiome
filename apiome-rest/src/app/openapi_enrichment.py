@@ -430,7 +430,7 @@ def _enrich_info(spec: MutableMapping[str, Any]) -> None:
         "contact",
         {"name": "Apiome", "url": "https://apiome.dev"},
     )
-    info.setdefault("license", {"name": "Proprietary"})
+    info.setdefault("license", {"name": "Apache 2.0", "identifier": "Apache-2.0"})
 
 
 def _enrich_component_schemas(spec: MutableMapping[str, Any]) -> None:

@@ -31,6 +31,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.12-slim-bookworm AS runtime
 
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin mcp \
     && mkdir -p /app \
     && chown mcp:mcp /app
