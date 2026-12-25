@@ -7,6 +7,6 @@
     "@asyncapi/parser": "3.6.0",
     "@trpc/server": "11.19.0",
     "typescript": "6.0.3",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   }
 }
