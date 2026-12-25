@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { catalogMigrationProxyBody, catalogMigrationProxyPath, type CatalogMigrationMethod } from '@lib/catalog-migrations';
 
 /** What the browser is told when apiome-rest cannot be reached. */
@@ -32,7 +33,13 @@ export async function forwardCatalogMigrations(
   }
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const body = method === 'POST' ? catalogMigrationProxyBody(path, await request.json().catch(() => ({}))) : undefined;
+  let body: Record<string, unknown> | undefined;
+  if (method === 'POST') {
+    // Optional: accepting or dismissing a suggestion needs no fields.
+    const posted = await optionalJsonBodyOr400(request);
+    if (posted instanceof NextResponse) return posted;
+    body = catalogMigrationProxyBody(path, posted);
+  }
   return forwardConnectorRequest(tenantUrl(resolved.slug, path), {
     method,
     user: resolved.user,

@@ -10,7 +10,8 @@
  * tenant-administrator check and the tenant scoping of the id both live in REST.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import {
   allowlistUrl,
   forwardAllowlistRequest,
@@ -26,7 +27,8 @@ export async function PATCH(
   const resolved = await resolveAllowlistTenant();
   if ('error' in resolved) return resolved.error;
   const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBodyOr400(request);
+  if (body instanceof NextResponse) return body;
   return forwardAllowlistRequest(
     allowlistUrl(resolved.slug, `/entries/${encodeURIComponent(id)}`),
     { method: 'PATCH', user: resolved.user, body }

@@ -14,7 +14,8 @@
  * `/api/repositories/{uuid}`.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import {
   allowlistUrl,
   forwardAllowlistRequest,
@@ -35,7 +36,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const resolved = await resolveAllowlistTenant();
   if ('error' in resolved) return resolved.error;
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBodyOr400(request);
+  if (body instanceof NextResponse) return body;
   return forwardAllowlistRequest(allowlistUrl(resolved.slug, '/entries'), {
     method: 'POST',
     user: resolved.user,
@@ -46,7 +48,8 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const resolved = await resolveAllowlistTenant();
   if ('error' in resolved) return resolved.error;
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBodyOr400(request);
+  if (body instanceof NextResponse) return body;
   return forwardAllowlistRequest(allowlistUrl(resolved.slug, '/policy'), {
     method: 'PUT',
     user: resolved.user,

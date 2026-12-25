@@ -21,6 +21,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { getJwtSigningSecret } from '@lib/rest-auth';
 import { proxyRestGet } from '@lib/primitives-api-proxy';
 import { followJobResult } from '@lib/rest-job-result';
@@ -80,14 +81,13 @@ export async function POST(
     }
     const { itemId } = await params;
 
-    // The body carries { target, dryRun, defaults }; tolerate an empty/invalid body (defaults to a
-    // dry-run so a malformed request never silently commits a conversion).
-    const body = (await request.json().catch(() => null)) as
-      | { target?: string; dryRun?: boolean; defaults?: unknown }
-      | null;
+    // The body carries { target, dryRun, defaults }, all optional: no body is a dry run. A malformed
+    // one is refused, so `?dryRun=false` never commits a conversion from a body nobody could read.
+    const body = await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
     // The query param is authoritative for the side-effect decision.
     const dryRunParam = request.nextUrl.searchParams.get('dryRun');
-    const dryRun = dryRunParam !== null ? dryRunParam !== 'false' : body?.dryRun !== false;
+    const dryRun = dryRunParam !== null ? dryRunParam !== 'false' : body.dryRun !== false;
 
     const response = await restCall({
       baseUrl: REST_API_BASE_URL,
@@ -96,9 +96,9 @@ export async function POST(
       method: 'POST',
       headers: createAuthHeaders(user),
       body: JSON.stringify({
-        target: body?.target ?? 'openapi',
+        target: body.target ?? 'openapi',
         dryRun,
-        defaults: body?.defaults,
+        defaults: body.defaults,
       }),
     });
     const text = await response.text();

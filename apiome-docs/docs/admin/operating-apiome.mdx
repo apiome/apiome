@@ -681,6 +681,13 @@ Three consequences for how you lay out hosts:
   keep its responses from running script there. A domain you use for nothing else
   (`mock.example.net`) also keeps the cookie away from it.
 
+The web app accepts a change (`POST`, `PUT`, `PATCH` or `DELETE` under `/api/`) only from its own pages,
+so another host under your domain cannot make one with a person's session. It compares the browser's
+`Origin` header with the `Host` header it receives, and answers `403` with the code `cross-site-request`
+when they differ. A reverse proxy in front of the web app must therefore pass on the `Host` the browser
+sent, port included when it is not the default (in nginx, `$http_host` rather than `$host`). If every
+save fails with **Forbidden**, check that first.
+
 ### What sign-in does when the database is unreachable
 
 Each time a session is read, Apiome checks the person's active workspace against their memberships

@@ -5,12 +5,14 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { forwardOwnersRequest, isEntityRef, resolveTenant, tenantUrl } from '@lib/owners-proxy';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const raw = (await request.json().catch(() => ({}))) as { team?: unknown; entities?: unknown };
+  const raw = await jsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   const entities = Array.isArray(raw.entities) ? raw.entities : [];
   const valid = entities.every(
     (entity) =>

@@ -76,16 +76,4 @@ export async function forwardExportDelivery(
   }
 }
 
-/**
- * Read a request's JSON object body, or answer `400`.
- *
- * @param request The incoming request.
- * @returns The body, or a `NextResponse` refusal.
- */
-export async function jsonBodyOr400(request: Request): Promise<Record<string, unknown> | NextResponse> {
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ success: false, error: 'Missing request body' }, { status: 400 });
-  }
-  return body as Record<string, unknown>;
-}
+export { jsonBodyOr400 } from '@lib/json-body';

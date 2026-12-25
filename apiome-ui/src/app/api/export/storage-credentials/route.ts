@@ -1,4 +1,5 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { forwardExportDelivery } from '@lib/export-delivery-proxy';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,8 @@ export async function GET() {
  * sealed by REST; the answer describes the credential without it.
  */
 export async function POST(request: NextRequest) {
-  const raw = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const raw = await jsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const endpointUrl = text(raw.endpointUrl).trim();
   return forwardExportDelivery('POST', '/storage-credentials', {

@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { jsonBodyOr400 } from '@lib/json-body';
 import { sanitizeBindRequest } from '@lib/draft-bindings';
 import {
   bindingsErrorResponse,
@@ -68,7 +69,9 @@ export async function POST(
     const auth = await resolveBindingsAuth();
     if (auth instanceof NextResponse) return auth;
 
-    const body = sanitizeBindRequest(await request.json().catch(() => ({})));
+    const posted = await jsonBodyOr400(request);
+    if (posted instanceof NextResponse) return posted;
+    const body = sanitizeBindRequest(posted);
     const detail = await callRestBinding(auth, projectId, version, { method: 'POST', body });
     return NextResponse.json({ success: true, ...(detail as Record<string, unknown>) });
   } catch (error) {

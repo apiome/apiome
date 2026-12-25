@@ -8,6 +8,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
 import {
   getAuthenticatedTenantContext,
@@ -75,9 +76,9 @@ export async function proxyChangeReportTransition(
     const target = await resolveChangeReportTarget(request, versionId);
     if (!target.ok) return target.response;
 
-    // `submit` takes no body; a missing or malformed one is simply "no note".
-    const body =
-      transition === 'submit' ? undefined : await request.json().catch(() => ({}));
+    // `submit` takes no body; a missing one is simply "no note".
+    const body = transition === 'submit' ? undefined : await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
 
     const { data, error, status } = await proxyRestPost(
       target.user,

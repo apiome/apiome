@@ -8,6 +8,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
 import { checkBody, checkProxyPath } from '@lib/pact-provider-states';
 
@@ -22,7 +23,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   if (path === null) return NextResponse.json({ success: false, error: 'Unknown provider.' }, { status: 404 });
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const posted = await request.json().catch(() => ({}));
+  const posted = await optionalJsonBodyOr400(request);
+  if (posted instanceof NextResponse) return posted;
   return forwardConnectorRequest(tenantUrl(resolved.slug, path), {
     method: 'POST',
     user: resolved.user,

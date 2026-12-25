@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { jsonBodyOr400 } from '@lib/json-body';
 import { sanitizeResolveRequest } from '@lib/spec-sync';
 
 import {
@@ -38,7 +39,9 @@ export async function POST(
     const auth = await resolveBindingsAuth();
     if (auth instanceof NextResponse) return auth;
 
-    const body = sanitizeResolveRequest(await request.json().catch(() => ({})));
+    const posted = await jsonBodyOr400(request);
+    if (posted instanceof NextResponse) return posted;
+    const body = sanitizeResolveRequest(posted);
     if (!body) {
       return NextResponse.json(
         { success: false, error: 'A conflict is settled towards the repository or the draft' },
