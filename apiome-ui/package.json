@@ -66,7 +66,7 @@
     "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",
     "bcrypt": "^6.0.0",
-    "better-auth": "1.6.25",
+    "better-auth": "1.7.16",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -94,8 +94,8 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.5.0",
     "tldts": "^6.1.86",
-    "uuid": "^13.0.0",
-    "yaml": "^2.8.3"
+    "uuid": "^14.0.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@asyncapi/react-component": "3.2.2",
