@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.986.1] - 2026-12-25
+
+### Security
+- **Testing an unsaved webhook cannot use a workspace secret (RCH-39, #7562).** OpenAPI 1.798.1.
+  - `POST …/pact-broker/webhooks/execute` answers `422` `pact-webhook-invalid` for a body with a
+    `${user.<name>}` reference, and sends nothing. Saved webhooks resolve their secrets as before.
+
 ## [1.986.0] - 2026-12-25
 
 ### Security

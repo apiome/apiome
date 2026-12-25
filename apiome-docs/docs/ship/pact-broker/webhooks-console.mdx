@@ -69,7 +69,9 @@ somebody sent again.
 5. Optionally give a **Signing secret** of 16 characters or more. Each delivery then carries
    `X-Apiome-Signature: sha256=<hex>`; see [Secrets and signing](./webhooks.mdx#secrets-and-signing).
 6. Click **Test** to send the webhook once, now, without saving it. The dialog shows **Test succeeded**
-   or **Test failed**, the URL it was sent to, the response and the log.
+   or **Test failed**, the URL it was sent to, the response and the log. A webhook that uses a
+   [workspace secret](./secrets.mdx) (`${user.<name>}`) cannot be tested here: create it, then click
+   **Test** on its page.
 7. Click **Create webhook**. The webhook's page opens.
 
 `${pactbroker.…}` parameters in the URL's path and query, the headers and the body are filled in

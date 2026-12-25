@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.798.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.798.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pact-broker` · 140 operations
 
@@ -2163,7 +2163,11 @@ Request body for create a webhook for a consumer.
 
 **Run an unsaved webhook**
 
-Send the webhook in the body once, now, without saving it — to try a request before creating the webhook. Parameters are filled from the latest pact of the named consumer and provider, or with placeholders. The answer shows the request (secrets redacted), the response and the execution log. A workspace may make 30 test runs per rate-limit window. Requires `pacts:create`.
+Send the webhook in the body once, now, without saving it — to try a request before creating the webhook. Parameters are filled from the latest pact of the named consumer and provider, or with placeholders. The answer shows the request (secrets redacted), the response and the execution log. A workspace may make 30 test runs per rate-limit window.
+
+A webhook that refers to a workspace secret (`${user.<name>}`) is refused with `422` `pact-webhook-invalid`, `detail.pointer` naming the field: only a saved webhook may use one. Save it, then run it with `POST …/webhooks/{uuid}/execute`.
+
+Requires `pacts:create`.
 
 Operation id: `execute_unsaved_webhook_v1_tenants__tenant_slug__pact_broker_webhooks_execute_post`
 
