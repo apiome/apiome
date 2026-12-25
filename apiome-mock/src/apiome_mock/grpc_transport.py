@@ -11,7 +11,7 @@ reply's trailing metadata says ``x-mock-capture: queued`` (with ``x-mock-capture
 ``not-recorded`` (with ``x-mock-capture-reason``). Streaming calls are not recorded: a
 protobuf-plugin pact replays one unary call.
 
-A call counts as one request however many messages it streams, and runs on the same
+A call counts as one request when it opens, however many messages it streams, and runs on the same
 :class:`apiome_mock.stream_budget.MockStream` as an event subscription (RMK-34, #7758). On the wire
 even a unary call can be held open, so every call takes a slot. What the budget refuses is answered
 ``RESOURCE_EXHAUSTED``.
@@ -243,6 +243,8 @@ class GrpcMockRuntime:
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, TOO_MANY_STREAMS)
             return
         try:
+            # Billed on opening, like a subscription: the call may end before any reply (#7758).
+            await self._record_call(resolved, service_name=service_name, method_name=method_name)
             async with aclosing(
                 self._serve_resolved(
                     self._admitted(request_iterator, context, stream),
@@ -292,7 +294,7 @@ class GrpcMockRuntime:
                     service_name=service_name,
                     method_name=method_name,
                     resolved=resolved,
-                    metered=count == 0,
+                    metered=False,
                 )
                 count += 1
             return
@@ -310,7 +312,12 @@ class GrpcMockRuntime:
                 yield payload
             return
         yield await self._serve_unary(
-            request, context, service_name=service_name, method_name=method_name, resolved=resolved
+            request,
+            context,
+            service_name=service_name,
+            method_name=method_name,
+            resolved=resolved,
+            metered=False,
         )
 
     async def _resolve_compiled(
@@ -426,6 +433,31 @@ class GrpcMockRuntime:
     def _response_message_type(self, pool: descriptor_pool.DescriptorPool, route: GrpcMethodRoute) -> type[Message]:
         return self._message_type(pool, route.response_message_key or "google.protobuf.Empty")
 
+    async def _record_call(self, resolved: _Resolved, *, service_name: str, method_name: str) -> None:
+        """Count one call as one request, whatever it goes on to stream (#7758).
+
+        Args:
+            resolved: The call's spec, route and key.
+            service_name: The service segment of the method path.
+            method_name: The method segment of the method path.
+        """
+        compiled, _, api_key = resolved
+        limits = await resolve_limits_for_tenant(self._pool, compiled.loaded.tenant_slug, settings=self._settings)
+        if limits is None:
+            return
+        record_mock_transport_event(
+            pool=self._pool,
+            tenant=compiled.loaded.tenant_slug,
+            project=compiled.loaded.project_slug,
+            version=compiled.loaded.version_label,
+            transport="grpc",
+            channel=f"{service_name}/{method_name}",
+            direction="outbound",
+            tenant_id=limits.tenant_id,
+            api_key_id=api_key.id if api_key is not None else None,
+            settings=self._settings,
+        )
+
     async def _serve_unary(
         self,
         request: bytes,
@@ -445,7 +477,8 @@ class GrpcMockRuntime:
             method_name: The method segment of the method path.
             resolved: The spec, route and key already resolved for this call; ``None`` resolves
                 them here (access, limits and load).
-            metered: Whether this reply counts the call; only a call's first one does (#7758).
+            metered: Whether this reply counts the call. ``False`` for a call taken from the
+                wire, which is counted when it opens (#7758).
 
         Returns:
             The serialized reply (empty when it cannot be built).
@@ -464,20 +497,8 @@ class GrpcMockRuntime:
             return b""
 
         synthesized = resolve_message_body(compiled.api, response_message)
-        limits = await resolve_limits_for_tenant(self._pool, compiled.loaded.tenant_slug, settings=self._settings)
-        if metered and limits is not None:
-            record_mock_transport_event(
-                pool=self._pool,
-                tenant=compiled.loaded.tenant_slug,
-                project=compiled.loaded.project_slug,
-                version=compiled.loaded.version_label,
-                transport="grpc",
-                channel=f"{service_name}/{method_name}",
-                direction="outbound",
-                tenant_id=limits.tenant_id,
-                api_key_id=api_key.id if api_key is not None else None,
-                settings=self._settings,
-            )
+        if metered:
+            await self._record_call(resolved, service_name=service_name, method_name=method_name)
 
         pool = self._descriptor_pool(compiled)
         try:
@@ -552,15 +573,15 @@ class GrpcMockRuntime:
         method_name: str,
         resolved: _Resolved,
     ) -> AsyncIterator[bytes]:
-        """Yield a bounded stream of replies, counted as one call."""
-        for index in range(_STREAM_BOUND):
+        """Yield a bounded stream of replies; the call was counted when it opened."""
+        for _ in range(_STREAM_BOUND):
             payload = await self._serve_unary(
                 request,
                 context,
                 service_name=service_name,
                 method_name=method_name,
                 resolved=resolved,
-                metered=index == 0,
+                metered=False,
             )
             yield payload
             await asyncio.sleep(0)

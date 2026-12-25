@@ -453,9 +453,10 @@ def test_a_grpc_call_held_open_ends_at_the_stream_lifetime() -> None:
         call = channel.stream_stream(f"/{_SERVICE}/Echo")(_held_open(), metadata=_METADATA)
         return await _error(call), open_stream_count()
 
-    (error, still_open), _ = _grpc(body, stream_max_lifetime_seconds=0.2)
+    (error, still_open), world = _grpc(body, stream_max_lifetime_seconds=0.2)
     assert error == (grpc.StatusCode.RESOURCE_EXHAUSTED, ENDED_LIFETIME)
     assert still_open == 0
+    assert world.served() == 1, "a call is billed when it opens, even if it never gets a reply"
 
 
 def test_grpc_calls_share_the_stream_caps_and_message_limit() -> None:
@@ -470,8 +471,9 @@ def test_grpc_calls_share_the_stream_caps_and_message_limit() -> None:
     async def chatty(channel: grpc.aio.Channel) -> tuple[grpc.StatusCode, str]:
         return await _error(channel.stream_stream(f"/{_SERVICE}/Upload")(_held_open(5), metadata=_METADATA))
 
-    error, _ = _grpc(chatty, stream_max_messages=4)
+    error, world = _grpc(chatty, stream_max_messages=4)
     assert error == (grpc.StatusCode.RESOURCE_EXHAUSTED, ENDED_MESSAGES)
+    assert world.served() == 1, "a call cut off at the message limit is billed too"
 
 
 def test_the_grpc_server_refuses_large_messages_and_too_many_calls() -> None:
