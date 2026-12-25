@@ -1,0 +1,37 @@
+---
+slug: mock-rate-limits-per-caller
+title: "Mock: rate limits count each caller, and run before the key check"
+description: "Behind a proxy every caller shared one rate limit, and wrong API keys cost bcrypt without one. Limits now use the real client address and come first."
+authors: [apiome]
+---
+
+**Security fix.** The hosted mock counted requests by the address that connected to it. Behind a
+reverse proxy that is the proxy, so one busy caller used up everybody's rate on a workspace's mocks.
+The API key was also checked before the limit, so a flood of wrong keys could keep the bcrypt workers
+busy. (#7736)
+
+{/* truncate */}
+
+- **The caller's own address.** The mock reads `X-Forwarded-For` from the proxies in
+  `APIOME_MOCK_TRUSTED_PROXIES`. Sandbox requests (`/v1/mock/…`) and the browse site's Try It name their
+  caller in a signed header. IPv6 callers are counted by `/64`.
+- **Limits first.** A request over its rate gets `429` before its key is looked up. Wrong keys have a
+  limit of their own: `APIOME_MOCK_FAILED_KEY_RPS`, 5 a second for each address.
+- **A limit for the workspace as a whole**, over all addresses: ten times its rate for one address. Change
+  it with `APIOME_MOCK_TENANT_RPS_MULTIPLIER`.
+- **Limited keys stay limited.** A key with only some scopes, such as `usage:ingest`, no longer opens a
+  private draft mock or captures from an upstream. A pact stub accepts a key with `pact:read`.
+- **Scenario sequences** without an `X-Mock-Session` header now count each caller on their own behind a
+  proxy or a relay too.
+- The channel listing (`GET …/__channels__`) counts toward the limits like any other request.
+
+**Upgrading.**
+
+- If a reverse proxy stands in front of the mock, set `APIOME_MOCK_TRUSTED_PROXIES` to its address. The
+  production Compose file already trusts Docker's private ranges. `FORWARDED_ALLOW_IPS` is no longer read.
+- Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` (`openssl rand -base64 32`) to one value on apiome-mock,
+  apiome-rest and the browse site.
+- A script that opens a private draft mock with a limited key needs a key with full access.
+
+apiome-mock 0.27.0, apiome-rest 1.985.0 (OpenAPI 1.797.0), apiome-browse 0.73.0. See
+[The mock's rate limits](/admin/operating-apiome#mock-rate-limits).

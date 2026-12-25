@@ -66,12 +66,16 @@ MOCK_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 
 
 def _session_caps(settings: PortableSettings) -> SessionCaps:
-    """Translate the declared session knobs into store caps."""
+    """Translate the declared session knobs into store caps.
+
+    One bundle is one version of one tenant, so there is no inner cap to set (#7731).
+    """
     return SessionCaps(
         ttl_seconds=settings.session_ttl_seconds,
         max_resources=settings.session_max_resources,
         max_bytes=settings.session_max_bytes,
         max_sessions=settings.session_max_sessions,
+        max_total_bytes=settings.session_max_total_bytes,
     )
 
 

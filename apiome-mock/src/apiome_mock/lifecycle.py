@@ -73,7 +73,7 @@ from apiome_mock.session_store import (
     SessionStore,
 )
 from apiome_mock.spec_loader import CompiledSpec
-from apiome_mock.stateful_handler import parse_mock_session_token
+from apiome_mock.stateful_handler import parse_mock_session_token, session_capacity_response
 
 __all__ = [
     "FIXTURE_ORIGIN_HEADER",
@@ -174,12 +174,12 @@ async def _reset_session(
                 available=sorted(compiled.fixture_packs),
             )
 
-    key = SessionKey(tenant=tenant, project=project, version=version, session_token=token)
+    key = SessionKey.for_token(tenant, project, version, token)
     seed = pack.collections if pack is not None else {}
     try:
         resource_count, _ = await store.replace_session(key, seed)
     except SessionCapacityError as exc:
-        return bad_request(exc.detail, instance=instance)
+        return session_capacity_response(exc, instance=instance)
 
     payload: dict[str, Any] = {
         "session": token,

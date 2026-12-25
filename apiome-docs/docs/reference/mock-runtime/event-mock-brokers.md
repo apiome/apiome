@@ -28,6 +28,11 @@ interval (see [What the mock publishes](#what-the-mock-publishes)). Only the moc
 only data it makes itself: nothing you send the mock is ever published (see
 [Who may publish](#who-may-publish)). WebSocket/SSE keep working beside it.
 
+A WebSocket or SSE subscription counts as **one** request toward the workspace's monthly mock quota,
+however many messages it receives. It ends after an hour or 10,000 messages by default, or when the
+quota runs out, so a client should reconnect when it does. The host's operator can change
+[these limits](../../admin/operating-apiome.mdx#the-mock-runtimes-database-work-per-request).
+
 ## The dev broker
 
 The local stack has no broker by default, and nothing in it waits for one. To add one:

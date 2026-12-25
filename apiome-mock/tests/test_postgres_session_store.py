@@ -222,10 +222,10 @@ def test_replace_session_dedupes_duplicate_ids_last_wins() -> None:
 
 def test_new_session_over_the_cap_is_refused() -> None:
     # No existing row; the insert returns an id and the slot count is past the cap.
-    pool, cursor = _pool_with_cursor([{"id": 9, "session_count": 11}])
+    pool, cursor = _pool_with_cursor([{"id": 9}])
     store = _store(pool)
     # The lock SELECT must see "no row" first: script fetchone per call.
-    results = iter([None, {"id": 9}, {"session_count": 11}])
+    results = iter([None, {"id": 9}, {"session_count": 11, "tenant_count": 1, "version_count": 1}])
 
     async def fetchone() -> dict[str, Any] | None:
         return next(results)

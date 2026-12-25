@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
 
 MOCK_SESSION_HEADER = "X-Mock-Session"
+
+_PLAIN_TOKEN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+"""Session tokens that are stored as sent; any other token is stored as its hash (#7731)."""
 
 SeedCollections = Mapping[str, Sequence[tuple[str, dict[str, Any]]]]
 """Seed state for one session: ordered ``(resource_id, resource)`` pairs per collection path
@@ -33,15 +38,51 @@ class SessionKey:
     version: str
     session_token: str
 
+    @classmethod
+    def for_token(cls, tenant: str, project: str, version: str, token: str) -> SessionKey:
+        """Build the key of the session a caller named, bounding what the token may store (#7731).
+
+        Args:
+            tenant: The tenant slug.
+            project: The project slug.
+            version: The version label.
+            token: The token as the caller sent it: any length, any characters.
+
+        Returns:
+            The key. A token of 1-128 characters from ``[A-Za-z0-9._:-]`` is kept; any other is
+            replaced by its SHA-256. The hash's ``sha256/`` prefix is not a plain token, so a
+            caller who sends a stored form does not reach the session it stands for.
+        """
+        if not _PLAIN_TOKEN.fullmatch(token):
+            token = f"sha256/{hashlib.sha256(token.encode('utf-8', 'surrogatepass')).hexdigest()}"
+        return cls(tenant=tenant, project=project, version=version, session_token=token)
+
 
 @dataclass(frozen=True)
 class SessionCaps:
-    """Abuse limits for a single session and process-wide session count."""
+    """Abuse limits for one session, one version, one tenant and the whole store.
+
+    Attributes:
+        ttl_seconds: Sliding TTL of a session.
+        max_resources: Resources one session may store.
+        max_bytes: JSON bytes one session may store.
+        max_sessions: Sessions the store may hold.
+        max_sessions_per_tenant: Sessions one tenant may hold; ``None`` for no limit of its own.
+        max_sessions_per_version: Sessions one version may hold; ``None`` for no limit of its own.
+        max_total_bytes: JSON bytes the memory store may hold; ``None`` for no limit. The Postgres
+            store keeps nothing in the process and ignores it.
+        max_bytes_per_tenant: JSON bytes one tenant may hold in the memory store; ``None`` for no
+            limit of its own.
+    """
 
     ttl_seconds: float
     max_resources: int
     max_bytes: int
     max_sessions: int
+    max_sessions_per_tenant: int | None = None
+    max_sessions_per_version: int | None = None
+    max_total_bytes: int | None = None
+    max_bytes_per_tenant: int | None = None
 
 
 class SessionStoreError(Exception):
@@ -54,6 +95,33 @@ class SessionCapacityError(SessionStoreError):
     def __init__(self, detail: str) -> None:
         super().__init__(detail)
         self.detail = detail
+
+
+class SessionLimitError(SessionCapacityError):
+    """Raised when there is no room for another session (as opposed to more data in one)."""
+
+
+def check_session_count(caps: SessionCaps, *, total: int, tenant: int, version: int) -> None:
+    """Refuse a new session that would exceed the version's, the tenant's or the store's cap.
+
+    Args:
+        caps: The limits to enforce.
+        total: Sessions the store would hold with the new one.
+        tenant: Sessions the new session's tenant would hold with it.
+        version: Sessions the new session's version would hold with it.
+
+    Raises:
+        SessionLimitError: One of the counts is past its cap.
+    """
+    for count, limit, scope in (
+        (version, caps.max_sessions_per_version, " for this version"),
+        (tenant, caps.max_sessions_per_tenant, " for this workspace"),
+        (total, caps.max_sessions, ""),
+    ):
+        if limit is not None and count > limit:
+            raise SessionLimitError(
+                f"Session limit of {limit}{scope} reached; retry later or reuse an existing X-Mock-Session token.",
+            )
 
 
 def resource_byte_size(resource: dict[str, Any]) -> int:
@@ -175,5 +243,5 @@ class SessionStore(Protocol):
 
         Raises:
             SessionCapacityError: The seed exceeds resource/byte caps, or a brand-new session
-                would exceed the process session cap.
+                would exceed the version, tenant or store session cap.
         """

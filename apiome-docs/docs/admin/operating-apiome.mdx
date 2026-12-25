@@ -367,7 +367,8 @@ transaction.
 **What one request costs.** Once a version has been served, a REST, GraphQL or gRPC request to it
 runs no statement and takes no connection. Everything the request needs is cached in the process:
 whether the mock is on, the compiled spec, the API key, the tenant's limits and the month's usage.
-A streamed SSE or WebSocket message runs no statement either. Mocks that are already cached keep
+A streamed SSE or WebSocket message runs no statement either, apart from an occasional re-read of
+the month's usage (see **Open streams** below). Mocks that are already cached keep
 answering even when every connection in the pool is busy with slow queries.
 
 **Loading a spec.** The first request for a version, or the first one after a publish, loads and
@@ -395,7 +396,9 @@ failed is refused without a lookup for `APIOME_MOCK_API_KEY_NEGATIVE_CACHE_TTL_S
 expired key stops opening private mocks within the first of those times. The cache holds a SHA-256
 of the key, never the key. bcrypt runs in a worker thread, so a key being checked never holds up
 other requests. A request's key is checked once, even when a `/graphql` call falls through to a
-REST mock.
+REST mock. A key limited to some scopes, such as `usage:ingest`, does not open a private draft mock and
+cannot capture from an upstream; a [pact stub](../reference/mock-runtime/mock-pact-stubs.md) also
+accepts one with `pact:read`.
 
 **Usage counts.** The **Mock** cell's sparkline and the monthly quota read `mock_usage`. The runtime
 adds up its counts in memory and writes them every `APIOME_MOCK_USAGE_FLUSH_INTERVAL_SECONDS` as
@@ -403,6 +406,27 @@ one multi-row `INSERT` per table, however many requests it served. Kafka publish
 (`mock_event_publish_usage`) go out with the same write. A graceful shutdown writes what is
 waiting before the pool closes. If a write fails, its counts are kept and sent with the next one.
 Only a crash loses counts, at most one interval's worth.
+
+**Open streams.** An SSE or WebSocket subscription, or a gRPC call, counts as one request when it
+opens, however many messages it carries. What it may cost after that is limited instead:
+
+- One workspace may have `APIOME_MOCK_STREAM_MAX_PER_TENANT` streams open, and one client address
+  `APIOME_MOCK_STREAM_MAX_PER_ADDRESS`. SSE, WebSocket and gRPC share both limits. Past them a new
+  SSE request gets `429` with `limitType: streams`, a gRPC call gets `RESOURCE_EXHAUSTED`, and a
+  WebSocket handshake is refused. The counts are kept per process, so each replica allows that many.
+- A stream ends after `APIOME_MOCK_STREAM_MAX_LIFETIME_SECONDS` or
+  `APIOME_MOCK_STREAM_MAX_MESSAGES`, whichever comes first. The client may open a new one.
+- Every `APIOME_MOCK_STREAM_RECHECK_MESSAGES` messages, the stream reads the workspace's monthly
+  quota again and ends when it is used up.
+- A WebSocket client may send `APIOME_MOCK_STREAM_INBOUND_RPS` text frames per second, each up to
+  `APIOME_MOCK_WS_MAX_MESSAGE_BYTES`.
+
+A WebSocket that reaches one of these limits is closed with code `1013` and the reason (`1009` for a
+frame that is too big, `1003` for a binary one). An SSE stream ends with a comment line such as
+`: stream ended: stream lifetime reached`. A gRPC call ends with `RESOURCE_EXHAUSTED`. The client
+address is the one the [rate limits](#mock-rate-limits) use, an IPv6 `/64` included: behind a reverse
+proxy that is not in `APIOME_MOCK_TRUSTED_PROXIES`, every caller shares the proxy's address and its
+per-address limit.
 
 **Unknown workspaces.** A request for a workspace slug that does not exist is cached for
 `APIOME_MOCK_LIMITS_CACHE_TTL_SECONDS`. Each client address may send
@@ -420,6 +444,27 @@ is still on and reads the broker binding's state, without the credential. The ad
 for every channel until the binding changes. The producer runs at most
 `APIOME_MOCK_BROKER_PRODUCER_DB_CONCURRENCY` statements at once.
 
+**Stateful session limits.** An `X-Mock-Session` token is chosen by the caller, so what sessions may
+take is limited:
+
+- The runtime keeps up to `APIOME_MOCK_SESSION_MAX_SESSIONS` sessions. One workspace may hold
+  `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_TENANT` of them, and one version
+  `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_VERSION`. Keep both below the first, or one workspace can
+  take every session. Past a limit, a write that needs a new session gets `429` with
+  `limitType: sessions` and `Retry-After`. Sessions that are already open keep working. A sequence
+  scenario that cannot get a session answers with its first response.
+- One session stores up to `APIOME_MOCK_SESSION_MAX_RESOURCES` resources and
+  `APIOME_MOCK_SESSION_MAX_BYTES` bytes of JSON. A write past that gets `507`.
+- With the default `memory` backend, all sessions together store up to
+  `APIOME_MOCK_SESSION_MAX_TOTAL_BYTES` per process, and one workspace's sessions up to
+  `APIOME_MOCK_SESSION_MAX_BYTES_PER_TENANT`. A write past either gets `507`. The sizes are of the
+  JSON; the process uses several times as much memory to hold it.
+- A token of 1 to 128 letters, digits and `.` `_` `:` `-` is stored as sent. Any other token works
+  too, and is stored as its SHA-256.
+
+Sandboxes have fixed limits of their own: 32 sessions and 16 MiB each, and 256 MiB together. Past
+that, the sandbox used least recently loses its sessions.
+
 **Stateful sessions on PostgreSQL.** With `APIOME_MOCK_SESSION_STORE_BACKEND=postgres`, each
 `X-Mock-Session` has one row in `mock_session`. That row holds the session's expiry, its last
 activity, its resource count and its size, and the resources reference it. A read is one statement
@@ -431,11 +476,11 @@ reset runs in one transaction that locks the session's row first. Concurrent cre
 get distinct ids, and ids and sequence-scenario call numbers come from a counter row per
 collection. A fixture pack is stored with one multi-row `INSERT`. A new session is checked against
 `APIOME_MOCK_SESSION_MAX_SESSIONS` with a one-row count kept by a trigger, so the limit holds across
-replicas and the table is never counted. Expired sessions are already invisible to requests. A
+replicas and the table is never counted. The workspace and version limits are checked under the same
+lock, by counting that workspace's rows only. Expired sessions are already invisible to requests. A
 sweep on every replica deletes them every `APIOME_MOCK_SESSION_PURGE_INTERVAL_SECONDS`, in batches
 of `APIOME_MOCK_SESSION_PURGE_BATCH_SIZE` taken with `SKIP LOCKED`. Until it runs, an expired
-session still counts toward the limit, unless the same token is used again. The default `memory`
-backend is unchanged.
+session still counts toward the limits, unless the same token is used again.
 
 **Consumer captures.** A call tagged for a consumer ([Capture for a consumer](../reference/mock-runtime/mock-consumer-capture.md))
 is queued in memory and costs the request no statement. Every
@@ -467,9 +512,31 @@ never heard.
 | `APIOME_MOCK_LIMITS_CACHE_TTL_SECONDS` | `60` | Seconds a workspace's limits, or the fact that it does not exist, are reused |
 | `APIOME_MOCK_MONTHLY_USAGE_CACHE_TTL_SECONDS` | `30` | Seconds the month's usage total is reused between reads |
 | `APIOME_MOCK_UNKNOWN_TENANT_RPS` | `5` | Requests per second one client address may make to workspaces that do not exist |
+| `APIOME_MOCK_STREAM_MAX_PER_TENANT` | `100` | SSE, WebSocket and gRPC streams one workspace may have open, per process |
+| `APIOME_MOCK_STREAM_MAX_PER_ADDRESS` | `20` | Streams one client address may have open, per process |
+| `APIOME_MOCK_STREAM_MAX_LIFETIME_SECONDS` | `3600` | Seconds a stream may stay open. A gRPC connection is retired after the same time |
+| `APIOME_MOCK_STREAM_MAX_MESSAGES` | `10000` | Messages one stream may carry, both directions together |
+| `APIOME_MOCK_STREAM_RECHECK_MESSAGES` | `20` | Messages between two checks of the monthly quota on an open stream |
+| `APIOME_MOCK_STREAM_INBOUND_RPS` | `20` | WebSocket frames per second one address may send to one workspace |
+| `APIOME_MOCK_WS_MAX_MESSAGE_BYTES` | `65536` | Largest WebSocket frame a client may send |
+| `APIOME_MOCK_HTTP_KEEP_ALIVE_SECONDS` | `5` | Seconds an idle HTTP connection is kept open |
+| `APIOME_MOCK_HTTP_MAX_CONNECTIONS` | `1000` | Open HTTP and WebSocket connections past which the runtime answers `503`, `/health` included. `0` means no limit |
+| `APIOME_MOCK_GRPC_MAX_CONCURRENT_RPCS` | `1000` | gRPC calls served at once, reflection included |
+| `APIOME_MOCK_GRPC_MAX_MESSAGE_BYTES` | `1048576` | Largest gRPC message a client may send |
+| `APIOME_MOCK_GRPC_KEEPALIVE_SECONDS` / `_TIMEOUT_SECONDS` | `60` / `20` | Seconds between pings on a gRPC connection, and seconds to answer one |
+| `APIOME_MOCK_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is believed: addresses or CIDR ranges, comma-separated. `FORWARDED_ALLOW_IPS` is not read |
+| `APIOME_MOCK_CLIENT_ADDRESS_SECRET` | unset | Signs the caller's address on relayed requests: the same value on apiome-mock, apiome-rest and the browse site, at least 16 characters. Unset ignores the header |
+| `APIOME_MOCK_TENANT_RPS_MULTIPLIER` | `10` | A workspace's rate from all addresses together, as a multiple of its rate for one address |
+| `APIOME_MOCK_FAILED_KEY_RPS` | `5` | Wrong API keys a second one client address may try |
 | `APIOME_MOCK_BROKER_PRODUCER_DB_CONCURRENCY` | `2` | Statements the Kafka producer runs at once |
 | `APIOME_MOCK_SPEC_CACHE_MAX_ENTRIES` | `256` | Compiled specs each cache keeps (REST, and event, gRPC and GraphQL). Was `128` |
 | `APIOME_MOCK_SPEC_CACHE_TTL_SECONDS` | `300` | Seconds before a compiled spec is checked for changes. An unchanged spec is kept |
+| `APIOME_MOCK_SESSION_MAX_SESSIONS` | `10000` | `X-Mock-Session` sessions kept at once: per process, or in the database with the PostgreSQL store |
+| `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_TENANT` | `1000` | Sessions one workspace may hold |
+| `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_VERSION` | `500` | Sessions one version may hold |
+| `APIOME_MOCK_SESSION_MAX_RESOURCES` / `_MAX_BYTES` | `200` / `1048576` | Resources, and bytes of JSON, one session may store |
+| `APIOME_MOCK_SESSION_MAX_TOTAL_BYTES` | `268435456` | Bytes of JSON all sessions together may store in one process (memory store only) |
+| `APIOME_MOCK_SESSION_MAX_BYTES_PER_TENANT` | `67108864` | Bytes of JSON one workspace's sessions together may store in one process (memory store only) |
 | `APIOME_MOCK_SESSION_PURGE_INTERVAL_SECONDS` | `60` | Seconds between sweeps of expired `X-Mock-Session` state (PostgreSQL store only) |
 | `APIOME_MOCK_SESSION_PURGE_BATCH_SIZE` | `500` | Expired sessions one sweep statement deletes; a sweep repeats full batches |
 | `APIOME_MOCK_CONSUMER_CAPTURE_FLUSH_INTERVAL_SECONDS` | `2` | Seconds between writes of consumer-tagged captures |
@@ -506,6 +573,36 @@ sessions and 2,000,000 stored resources, 8,763 of those sessions already expired
 | New session | Counted the distinct sessions of the whole table: sequential scan of 1,811,300 rows, 6.7 s | Reads the one-row count: under 0.1 ms |
 | Next id | Read every id of the collection, and did not save it (sequence scenarios stayed on their first response) | One upsert of a counter row: 0.5 ms |
 | Fixture-pack reset | One `INSERT` per resource | One multi-row `INSERT` |
+
+### Mock rate limits
+
+Limits are checked before the API key, so a caller over its rate costs no key lookup
+and no bcrypt. Each request is counted twice: for its client address, at the workspace's plan rate, and
+for the workspace as a whole, at `APIOME_MOCK_TENANT_RPS_MULTIPLIER` times that rate. An IPv6 caller is
+counted by its `/64`. A wrong API key also counts against its address: past
+`APIOME_MOCK_FAILED_KEY_RPS` a second, keys the runtime has not checked yet get `429`. All of them
+answer `429` with `Retry-After`. Each process keeps its own counts, so N replicas allow up to N times
+the rate.
+
+Rate limits, audit rows and scenario sequences without an `X-Mock-Session`
+header use the caller's address. The runtime takes it from, in order:
+
+1. the `X-Apiome-Client-Address` header, when apiome-rest (sandboxes at `/v1/mock/…`) or the browse site
+   (Try It) signed it with `APIOME_MOCK_CLIENT_ADDRESS_SECRET`. A signature is good for five minutes, so
+   keep the servers' clocks in step;
+2. `X-Forwarded-For`, when the connection comes from a proxy listed in `APIOME_MOCK_TRUSTED_PROXIES`;
+3. the connection itself.
+
+:::warning
+Behind a reverse proxy, set `APIOME_MOCK_TRUSTED_PROXIES` to the proxy's address. Otherwise every
+caller has the proxy's address, and they all share one rate limit. The proxy must replace
+`X-Forwarded-For` or append to it. `*` and `/0` ranges are refused, because any caller could then
+choose its address. The production Compose file trusts Docker's private ranges, where Caddy is.
+:::
+
+gRPC has no such headers: a gRPC call is counted by the address that connected.
+
+The settings are in the table [above](#the-mock-runtimes-database-work-per-request).
 
 ### What the web app reuses within a request and on Home
 
@@ -1543,6 +1640,11 @@ The limits are counted per browse site process. The client address is the first 
 entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and does not pass on values a
 client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
 one budget.
+
+The mock has rate limits of its own. Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` on the browse site to the
+value the mock has, and the relay names each reader to the mock, which then limits them one by one.
+Without it, all readers of the browse site share one limit on each workspace's mocks. Other hosts are
+never sent the reader's address.
 
 ### Browse site database role
 

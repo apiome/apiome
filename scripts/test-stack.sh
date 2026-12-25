@@ -332,6 +332,7 @@ start_rest() {
     "APIOME_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_BASE_URL=http://127.0.0.1:$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_TOKEN=$MOCK_TOKEN" \
+    "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
     APIOME_DOCUMENT_STORE=db \
     uv run --frozen python -m app
   wait_for rest "http://127.0.0.1:$REST_PORT/readyz"
@@ -365,6 +366,7 @@ start_browse() {
     "DATABASE_URL=$DATABASE_URL" \
     "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:$REST_PORT/v1" \
     "APIOME_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
+    "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
     node "$next" dev --port "$BROWSE_PORT" --hostname 127.0.0.1
   wait_for browse "http://127.0.0.1:$BROWSE_PORT/"
 }
@@ -373,6 +375,7 @@ start_mock() {
   start_service mock "$ROOT/apiome-mock" env \
     "APIOME_MOCK_DATABASE_URL=$DATABASE_URL" APIOME_MOCK_HTTP_HOST=127.0.0.1 "APIOME_MOCK_HTTP_PORT=$MOCK_PORT" \
     "APIOME_MOCK_INTERNAL_TOKEN=$MOCK_TOKEN" \
+    "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
     uv run --frozen apiome-mock serve
   wait_for mock "http://127.0.0.1:$MOCK_PORT/health"
 }

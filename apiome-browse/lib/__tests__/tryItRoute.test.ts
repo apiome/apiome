@@ -8,6 +8,8 @@
  * answered before it.
  */
 
+import { createServer, type IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { getTryItVersion } = vi.hoisted(() => ({ getTryItVersion: vi.fn() }));
@@ -33,12 +35,14 @@ function relayPost({
   token = mintRelayToken(CONTEXT, { secret: SECRET }),
   origin = 'same-origin' as 'same-origin' | 'cross-site' | 'none',
   ip = '203.0.113.7',
+  url = 'https://api.example.com/pets',
 }: {
   kind?: 'spec' | 'mock' | 'custom';
   context?: typeof CONTEXT;
   token?: string | null;
   origin?: 'same-origin' | 'cross-site' | 'none';
   ip?: string;
+  url?: string;
 } = {}): Request {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -50,7 +54,7 @@ function relayPost({
     method: 'POST',
     headers,
     body: JSON.stringify({
-      url: 'https://api.example.com/pets',
+      url,
       method: 'GET',
       headers: { Authorization: 'Bearer stolen' },
       body: null,
@@ -162,5 +166,32 @@ describe('POST /api/try-it guards (RCB-3)', () => {
     getTryItVersion.mockRejectedValueOnce(new Error('boom'));
     await expect(POST(relayPost())).rejects.toThrow('boom');
     expect((await POST(relayPost())).status).toBe(403);
+  });
+});
+
+describe('POST /api/try-it to the mock (#7736)', () => {
+  it('names the visitor, not this server, to the mock', async () => {
+    let received: IncomingHttpHeaders = {};
+    const mock = createServer((request, response) => {
+      received = request.headers;
+      response.end('{}');
+    });
+    await new Promise<void>((resolve) => mock.listen(0, '127.0.0.1', resolve));
+    try {
+      const origin = `http://127.0.0.1:${(mock.address() as AddressInfo).port}`;
+      getTryItVersion.mockResolvedValue({ mock_enabled: true, version_id: '2.0.0', servers: [] });
+      const { POST } = await loadRoute({
+        APIOME_MOCK_PUBLIC_BASE_URL: origin,
+        APIOME_MOCK_CLIENT_ADDRESS_SECRET: 'route-test-client-address',
+      });
+      const response = await POST(
+        relayPost({ kind: 'mock', url: `${origin}/acme/payments/2.0.0/pets` })
+      );
+      expect(response.status).toBe(200);
+      expect(received['x-apiome-client-address']).toMatch(/^\d+;203\.0\.113\.7;[0-9a-f]{64}$/);
+    } finally {
+      mock.closeAllConnections();
+      mock.close();
+    }
   });
 });

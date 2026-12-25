@@ -35,6 +35,7 @@ import httpx
 
 from .config import settings
 from .mock_bundle import BundleIdentity, build_bundle
+from .mock_client_address import client_address_headers
 from .mock_settings_util import parse_mock_settings
 
 logger = logging.getLogger(__name__)
@@ -198,6 +199,7 @@ async def request_sandbox_serve(
     bundle: Mapping[str, Any],
     request: Mapping[str, Any],
     timeout: Optional[float] = None,
+    client_address: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Ask the mock engine to serve one sandbox request.
 
@@ -208,6 +210,8 @@ async def request_sandbox_serve(
         request: The request to serve (``method``/``path``/``headers``/``query``/``body``/
             ``scenario``/``seed``).
         timeout: Ceiling on the round trip; defaults to the configured sandbox timeout.
+        client_address: The caller's address, sent signed so a scenario sequence without a session
+            header counts per caller and not per apiome-rest process (#7736).
 
     Returns:
         The served response: ``status``, ``headers``, ``mediaType``, ``body``, ``bodyEncoding``,
@@ -228,7 +232,10 @@ async def request_sandbox_serve(
         response = await _sandbox_client().post(
             url,
             json={"sandbox": sandbox_id, "bundle": dict(bundle), "request": dict(request)},
-            headers={INTERNAL_TOKEN_HEADER: str(settings.mock_internal_token)},
+            headers={
+                INTERNAL_TOKEN_HEADER: str(settings.mock_internal_token),
+                **client_address_headers(client_address),
+            },
             timeout=ceiling,
         )
     except httpx.HTTPError as exc:

@@ -49,6 +49,7 @@ from apiome_mock.synthetic import (
 )
 
 __all__ = [
+    "MAX_SANDBOX_BYTES",
     "MAX_TRACKED_SANDBOXES",
     "SANDBOX_SESSION_CAPS",
     "SandboxResult",
@@ -63,12 +64,17 @@ SANDBOX_SESSION_CAPS = SessionCaps(
     max_resources=500,
     max_bytes=4_194_304,
     max_sessions=32,
+    max_total_bytes=16_777_216,
 )
 """Per-sandbox session limits. Generous enough for a real test drive, bounded so an anonymous
 data plane cannot turn stateful CRUD into a memory exhaustion primitive."""
 
 MAX_TRACKED_SANDBOXES = 256
 """How many sandboxes keep session state at once; the least recently served is evicted first."""
+
+MAX_SANDBOX_BYTES = 268_435_456
+"""JSON bytes all sandboxes together may keep as session state; past it the least recently served
+sandbox is evicted (#7731)."""
 
 
 @dataclass(frozen=True)
@@ -120,19 +126,28 @@ class SandboxSessionStores:
     key carries.
 
     The registry is an LRU: the least recently served sandbox is dropped once
-    :data:`MAX_TRACKED_SANDBOXES` are tracked. Losing a store loses only session state, which is
+    :data:`MAX_TRACKED_SANDBOXES` are tracked, or once they hold more than
+    :data:`MAX_SANDBOX_BYTES` together. Losing a store loses only session state, which is
     already TTL-bounded and which callers must treat as expirable.
     """
 
-    def __init__(self, *, caps: SessionCaps = SANDBOX_SESSION_CAPS, limit: int = MAX_TRACKED_SANDBOXES) -> None:
+    def __init__(
+        self,
+        *,
+        caps: SessionCaps = SANDBOX_SESSION_CAPS,
+        limit: int = MAX_TRACKED_SANDBOXES,
+        max_bytes: int = MAX_SANDBOX_BYTES,
+    ) -> None:
         """Create an empty registry.
 
         Args:
             caps: Limits applied to every store this registry hands out.
             limit: How many sandboxes may hold state at once.
+            max_bytes: How many JSON bytes they may hold together.
         """
         self._caps = caps
         self._limit = max(1, limit)
+        self._max_bytes = max_bytes
         self._stores: OrderedDict[str, InMemorySessionStore] = OrderedDict()
 
     def for_sandbox(self, sandbox_id: str) -> SessionStore:
@@ -150,6 +165,11 @@ class SandboxSessionStores:
         self._stores[sandbox_id] = store
         while len(self._stores) > self._limit:
             self._stores.popitem(last=False)
+        # The sandbox being served is last, so it is never the one evicted.
+        held = sum(tracked.live_bytes() for tracked in self._stores.values())
+        while held > self._max_bytes and len(self._stores) > 1:
+            _, evicted = self._stores.popitem(last=False)
+            held -= evicted.live_bytes()
         return store
 
     def forget(self, sandbox_id: str) -> None:
@@ -170,6 +190,7 @@ async def serve_sandbox_request(
     spec: SyntheticRequest,
     *,
     session_store: SessionStore | None = None,
+    client_host: str = "127.0.0.1",
 ) -> SandboxResult:
     """Serve one sandbox request against a compiled spec, exactly as the data plane would.
 
@@ -180,6 +201,7 @@ async def serve_sandbox_request(
         compiled: The spec compiled from the sandbox's bundle.
         spec: The described request, relative to the sandbox root.
         session_store: Store backing ``X-Mock-Session`` state; ``None`` disables stateful CRUD.
+        client_host: The original caller's address, which keys sequences sent without a session.
 
     Returns:
         The served response, rendered for the JSON hop back to the calling service.
@@ -190,6 +212,7 @@ async def serve_sandbox_request(
         project=compiled.project_slug,
         version=compiled.version_label,
         host="sandbox.invalid",
+        client_host=client_host,
     )
 
     trace = ServeTrace()

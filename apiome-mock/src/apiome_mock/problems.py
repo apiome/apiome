@@ -286,6 +286,17 @@ def session_store_unavailable(detail: str, *, instance: str | None = None) -> JS
     )
 
 
+def session_storage_full(detail: str, *, instance: str | None = None) -> JSONResponse:
+    """507 returned when a write does not fit in the session store's resource or byte caps (#7731)."""
+    return problem_response(
+        status=507,
+        title="Session Storage Full",
+        detail=detail,
+        problem_type="session-storage-full",
+        instance=instance,
+    )
+
+
 def template_limits_exceeded(detail: str, *, instance: str | None = None) -> JSONResponse:
     """500 returned when a scenario response template exhausts its render budget (#4744, PMR-2.1)."""
     return problem_response(

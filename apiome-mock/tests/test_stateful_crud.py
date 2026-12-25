@@ -202,7 +202,7 @@ def mock_client(
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch(
-            "apiome_mock.server.resolve_limits_for_tenant",
+            "apiome_mock.guard.resolve_tenant_limits",
             new=AsyncMock(return_value=None),
         ),
         patch("apiome_mock.server.record_mock_request"),
@@ -300,7 +300,7 @@ def test_put_and_patch_update(mock_client: TestClient) -> None:
     assert patched.json() == {"id": pet_id, "name": "Max"}
 
 
-def test_resource_cap_returns_400(
+def test_resource_cap_returns_507(
     monkeypatch: pytest.MonkeyPatch,
     mock_pool: object,
 ) -> None:
@@ -317,7 +317,7 @@ def test_resource_cap_returns_400(
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch(
-            "apiome_mock.server.resolve_limits_for_tenant",
+            "apiome_mock.guard.resolve_tenant_limits",
             new=AsyncMock(return_value=None),
         ),
         patch("apiome_mock.server.record_mock_request"),
@@ -339,7 +339,7 @@ def test_resource_cap_returns_400(
             first = client.post("/demo/petstore/1.0.0/pets", headers=headers, json={"name": "A"})
             assert first.status_code == 201
             second = client.post("/demo/petstore/1.0.0/pets", headers=headers, json={"name": "B"})
-            assert second.status_code == 400
+            assert second.status_code == 507
             assert "resource limit" in second.json()["detail"]
     get_settings.cache_clear()
 
@@ -374,7 +374,7 @@ def test_ttl_expiry_wipes_session(
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch(
-            "apiome_mock.server.resolve_limits_for_tenant",
+            "apiome_mock.guard.resolve_tenant_limits",
             new=AsyncMock(return_value=None),
         ),
         patch("apiome_mock.server.record_mock_request"),

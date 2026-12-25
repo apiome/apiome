@@ -168,12 +168,14 @@ so a test seeding from recorded traffic always knows it is doing so.
 
 A reset discards *everything* in the session namespace — CRUD resources and scenario sequence
 counters — and the replacement is all-or-nothing: when the seed would exceed the session's
-resource or byte caps the reset fails with a 400 problem and the previous state is untouched.
+resource or byte caps the reset fails with a `507` problem, when there is no room for another
+session it fails with `429`, and either way the previous state is untouched.
 Integer id allocation continues after the highest seeded numeric id, so a `POST /pets` following
 the example above creates id `3`.
 
 Errors are RFC 7807 problems: `session-required` (missing header), `unknown-fixture-pack` (with
-`availablePacks`), `bad-request` (malformed body or capacity breach), `method-not-allowed`, and
+`availablePacks`), `bad-request` (malformed body), `session-storage-full` (the seed does not fit),
+`rate-limited` with `limitType: sessions` (no room for another session), `method-not-allowed`, and
 `session-store-unavailable` (deployment without a session store).
 
 ## Isolation guarantees

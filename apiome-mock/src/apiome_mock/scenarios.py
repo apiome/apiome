@@ -498,7 +498,7 @@ async def _sequence_call_number(
     if store is None:
         return 1
     token = session_token or f"{_IP_SESSION_PREFIX}:{scenario.name}:{client_ip}"
-    key = SessionKey(tenant=tenant, project=project, version=version, session_token=token)
+    key = SessionKey.for_token(tenant, project, version, token)
     collection_path = f"{_SEQUENCE_NAMESPACE}/{scenario.name}/{operation_key}"
     if rule_index is not None:
         # Each rule advances its own sequence; the fallback list keeps the

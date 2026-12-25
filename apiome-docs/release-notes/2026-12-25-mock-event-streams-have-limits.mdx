@@ -1,0 +1,33 @@
+---
+slug: mock-event-streams-have-limits
+title: "Mock: an open event stream no longer uses up your monthly quota"
+description: "A subscription counts as one request, and SSE, WebSocket and gRPC streams now have limits on how many, how long and how much."
+authors: [apiome]
+---
+
+**Security fix.** Anyone could open an SSE or WebSocket stream on a public AsyncAPI mock and leave it
+open. Every message the mock pushed counted as one request, so a single idle connection used up a
+10,000-request monthly quota in about five and a half hours. The workspace's real requests then got
+`429`, while the stream kept going. (#7758)
+
+{/* truncate */}
+
+### Fixed
+
+- **A subscription counts as one request**, however many messages it carries in either direction. So
+  does a gRPC call that streams its replies.
+- **Open streams are limited:** 100 per workspace and 20 per client address by default, shared by
+  SSE, WebSocket and gRPC.
+- **A stream ends** after an hour, after 10,000 messages, or soon after the workspace's monthly quota
+  runs out. A WebSocket is closed with code `1013` and the reason. An SSE stream ends with a comment
+  that says why, and a browser's `EventSource` reconnects by itself.
+- **What a client may send is limited:** 20 WebSocket frames per second of up to 64 KiB each. A
+  larger frame closes the socket with `1009`, and a binary one with `1003`.
+- **Less work per message.** Subscriptions to the same version share each rendered message instead
+  of generating it again on every tick.
+- **The servers have limits too:** 1,000 open HTTP connections, and on gRPC 1,000 calls at once and
+  1 MiB per message, with pings that find dead connections.
+- Every limit is a setting of the mock runtime.
+- apiome-mock 0.27.1.
+
+See [Open streams](/admin/operating-apiome#the-mock-runtimes-database-work-per-request).

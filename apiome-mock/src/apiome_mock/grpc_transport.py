@@ -10,34 +10,44 @@ that consumer (PFX-9.8, #7326): its request and reply as protobuf-JSON and its s
 reply's trailing metadata says ``x-mock-capture: queued`` (with ``x-mock-capture-session``) or
 ``not-recorded`` (with ``x-mock-capture-reason``). Streaming calls are not recorded: a
 protobuf-plugin pact replays one unary call.
+
+A call counts as one request when it opens, however many messages it streams, and runs on the same
+:class:`apiome_mock.stream_budget.MockStream` as an event subscription (RMK-34, #7758). On the wire
+even a unary call can be held open, so every call takes a slot. What the budget refuses is answered
+``RESOURCE_EXHAUSTED``.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from contextlib import aclosing
 from dataclasses import dataclass
+from urllib.parse import unquote
 
 import grpc
 import structlog
 from app.canonical_model import MessageRole, StreamingMode
 from app.pact_field_usage import grpc_operation_key
+from fastapi.responses import Response
 from google.protobuf import descriptor_pb2, descriptor_pool, json_format, message_factory
 from google.protobuf.message import Message
 from grpc_reflection.v1alpha import reflection
 from psycopg_pool import AsyncConnectionPool
 
-from apiome_mock.api_key import ValidatedApiKey, validate_api_key_for_tenant
+from apiome_mock.api_key import ValidatedApiKey
 from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GrpcMethodRoute
 from apiome_mock.canonical_loader import get_canonical_access_status, load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.consumer_capture import ConsumerCaptureRecorder
-from apiome_mock.guard import enforce_mock_limits_for_context, record_mock_transport_event, resolve_limits_for_tenant
+from apiome_mock.guard import check_mock_api_key, enforce_mock_limits_for_context, record_mock_transport_event
 from apiome_mock.message_resolver import resolve_message_body
 from apiome_mock.proto_descriptor_builder import build_descriptor_set
 from apiome_mock.protocol_capture import GRPC_CAPTURE_METADATA, consumer_for, submit_protocol_call
 from apiome_mock.settings import Settings
+from apiome_mock.stream_budget import ENDED_LIFETIME, TOO_MANY_STREAMS, MockStream, open_stream
+from apiome_mock.tenant_limits import TenantLimits
 
 _log = structlog.get_logger(__name__)
 
@@ -47,8 +57,8 @@ _METADATA_VERSION = "x-apiome-version"
 _METADATA_API_KEY = "x-api-key"
 _STREAM_BOUND = 3
 
-_Resolved = tuple[CompiledCanonicalSpec, GrpcMethodRoute, ValidatedApiKey | None]
-"""A call's compiled spec, its method route and the caller's validated key (if any)."""
+_Resolved = tuple[CompiledCanonicalSpec, GrpcMethodRoute, ValidatedApiKey | None, TenantLimits | None]
+"""A call's compiled spec, its method route, the caller's validated key (if any) and the tenant's limits."""
 
 
 @dataclass(frozen=True)
@@ -80,13 +90,32 @@ class GrpcMockRuntime:
     async def start(self) -> None:
         if not self._settings.grpc_enabled:
             return
-        self._server = grpc.aio.server()
+        self._server = self._create_server()
         self._server.add_generic_rpc_handlers((self._build_generic_handler(),))
         reflection.enable_server_reflection((reflection.SERVICE_NAME,), self._server)
         listen = f"{self._settings.grpc_host}:{self._settings.grpc_port}"
         self._server.add_insecure_port(listen)
         await self._server.start()
         _log.info("grpc_mock_server_started", listen=listen)
+
+    def _create_server(self) -> grpc.aio.Server:
+        """The ``grpc.aio`` server with its call, message-size and connection limits (#7758).
+
+        A connection is retired after the stream lifetime, and its last calls get as long again to
+        finish; that also bounds the reflection streams, which the mock's handler does not serve.
+        """
+        settings = self._settings
+        lifetime_ms = int(settings.stream_max_lifetime_seconds * 1000)
+        return grpc.aio.server(
+            maximum_concurrent_rpcs=settings.grpc_max_concurrent_rpcs,
+            options=(
+                ("grpc.max_receive_message_length", settings.grpc_max_message_bytes),
+                ("grpc.keepalive_time_ms", int(settings.grpc_keepalive_seconds * 1000)),
+                ("grpc.keepalive_timeout_ms", int(settings.grpc_keepalive_timeout_seconds * 1000)),
+                ("grpc.max_connection_age_ms", lifetime_ms),
+                ("grpc.max_connection_age_grace_ms", lifetime_ms),
+            ),
+        )
 
     async def stop(self) -> None:
         if self._server is None:
@@ -153,19 +182,27 @@ class GrpcMockRuntime:
 
     def _adaptive_handler(
         self, service_name: str, method_name: str
-    ) -> Callable[[AsyncIterator[bytes], grpc.aio.ServicerContext[bytes, bytes]], AsyncIterator[bytes]]:
-        """The bidirectional handler body for one method path (see :meth:`_serve_adaptive`)."""
+    ) -> Callable[[AsyncIterator[bytes], grpc.aio.ServicerContext[bytes, bytes]], Awaitable[None]]:
+        """The bidirectional handler body for one method path (see :meth:`_serve_adaptive`).
+
+        It writes the replies itself, so the lifetime also covers a client that stopped reading.
+        """
 
         async def _handler(
             request_iterator: AsyncIterator[bytes], context: grpc.aio.ServicerContext[bytes, bytes]
-        ) -> AsyncIterator[bytes]:
-            async for item in self._serve_adaptive(
-                request_iterator,
-                context,
-                service_name=service_name,
-                method_name=method_name,
-            ):
-                yield item
+        ) -> None:
+            replies = self._serve_adaptive(
+                request_iterator, context, service_name=service_name, method_name=method_name
+            )
+            try:
+                async with asyncio.timeout(self._settings.stream_max_lifetime_seconds) as lifetime:
+                    async with aclosing(replies):
+                        async for item in replies:
+                            await context.write(item)
+            except TimeoutError:
+                if not lifetime.expired():
+                    raise
+                await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, ENDED_LIFETIME)
 
         return _handler
 
@@ -176,8 +213,8 @@ class GrpcMockRuntime:
         *,
         service_name: str,
         method_name: str,
-    ) -> AsyncIterator[bytes]:
-        """Load the route, then answer in its streaming shape.
+    ) -> AsyncGenerator[bytes, None]:
+        """Load the route, take a stream slot, then answer in the route's streaming shape.
 
         The spec is resolved first (access, then a single-flight load through the cache, then the
         route), so a cold, evicted, invalidated or expired cache entry is loaded rather than
@@ -199,6 +236,55 @@ class GrpcMockRuntime:
         resolved = await self._resolve_compiled(context, method_name=method_name)
         if resolved is None:
             return
+        stream = open_stream(
+            tenant=resolved[0].loaded.tenant_slug,
+            address=self._peer_host(context),
+            pool=self._pool,
+            settings=self._settings,
+        )
+        if stream is None:
+            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, TOO_MANY_STREAMS)
+            return
+        try:
+            # Billed on opening, like a subscription: the call may end before any reply (#7758).
+            self._record_call(resolved, service_name=service_name, method_name=method_name)
+            async with aclosing(
+                self._serve_resolved(
+                    self._admitted(request_iterator, context, stream),
+                    context,
+                    service_name=service_name,
+                    method_name=method_name,
+                    resolved=resolved,
+                )
+            ) as replies:
+                async for item in replies:
+                    yield item
+        finally:
+            stream.release()
+
+    @staticmethod
+    async def _admitted(
+        request_iterator: AsyncIterator[bytes],
+        context: grpc.aio.ServicerContext[bytes, bytes],
+        stream: MockStream,
+    ) -> AsyncIterator[bytes]:
+        """The client's messages, each counted against ``stream``; aborts the call once it must end."""
+        async for item in request_iterator:
+            if not await stream.admit():
+                await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, stream.ended or ENDED_LIFETIME)
+                return
+            yield item
+
+    async def _serve_resolved(
+        self,
+        request_iterator: AsyncIterator[bytes],
+        context: grpc.aio.ServicerContext[bytes, bytes],
+        *,
+        service_name: str,
+        method_name: str,
+        resolved: _Resolved,
+    ) -> AsyncGenerator[bytes, None]:
+        """Answer a resolved call in its route's streaming shape (see :meth:`_serve_adaptive`)."""
         streaming = resolved[1].operation.streaming
         if streaming is StreamingMode.BIDIRECTIONAL:
             count = 0
@@ -210,7 +296,8 @@ class GrpcMockRuntime:
                     context,
                     service_name=service_name,
                     method_name=method_name,
-                    resolved=resolved if count == 0 else None,
+                    resolved=resolved,
+                    metered=False,
                 )
                 count += 1
             return
@@ -228,7 +315,12 @@ class GrpcMockRuntime:
                 yield payload
             return
         yield await self._serve_unary(
-            request, context, service_name=service_name, method_name=method_name, resolved=resolved
+            request,
+            context,
+            service_name=service_name,
+            method_name=method_name,
+            resolved=resolved,
+            metered=False,
         )
 
     async def _resolve_compiled(
@@ -247,14 +339,10 @@ class GrpcMockRuntime:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "missing x-apiome-tenant/project/version metadata")
             return None
 
-        api_key = await validate_api_key_for_tenant(
-            self._pool,
-            api_key=metadata.get(_METADATA_API_KEY),
-            tenant_slug=tenant,
-        )
-
-        blocked = await enforce_mock_limits_for_context(
-            client_host=self._peer_host(context),
+        # Limits before the key: a refused call costs no lookup and no bcrypt (#7736, RMK-12).
+        client_host = self._peer_host(context)
+        limits = await enforce_mock_limits_for_context(
+            client_host=client_host,
             tenant=tenant,
             project=project,
             version=version,
@@ -262,7 +350,20 @@ class GrpcMockRuntime:
             settings=self._settings,
             transport="grpc",
         )
-        if blocked is not None:
+        if isinstance(limits, Response):
+            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, "rate limit exceeded")
+            return None
+
+        api_key = await check_mock_api_key(
+            raw_key=metadata.get(_METADATA_API_KEY),
+            client_host=client_host,
+            tenant=tenant,
+            project=project,
+            version=version,
+            pool=self._pool,
+            settings=self._settings,
+        )
+        if isinstance(api_key, Response):
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, "rate limit exceeded")
             return None
 
@@ -296,7 +397,7 @@ class GrpcMockRuntime:
         if route is None:
             await context.abort(grpc.StatusCode.UNIMPLEMENTED, "method not found")
             return None
-        return compiled, route, api_key
+        return compiled, route, api_key, limits
 
     def _register_reflection(self, compiled: CompiledCanonicalSpec) -> None:
         if self._server is None:
@@ -313,7 +414,8 @@ class GrpcMockRuntime:
             )
 
     def _peer_host(self, context: grpc.aio.ServicerContext[bytes, bytes]) -> str:
-        peer = context.peer()
+        """The call's socket peer. gRPC percent-encodes an IPv6 peer's brackets (``ipv6:%5B::1%5D:5000``)."""
+        peer = unquote(context.peer())
         if peer.startswith("ipv4:"):
             return peer.split(":", 2)[1]
         if peer.startswith("ipv6:"):
@@ -344,6 +446,30 @@ class GrpcMockRuntime:
     def _response_message_type(self, pool: descriptor_pool.DescriptorPool, route: GrpcMethodRoute) -> type[Message]:
         return self._message_type(pool, route.response_message_key or "google.protobuf.Empty")
 
+    def _record_call(self, resolved: _Resolved, *, service_name: str, method_name: str) -> None:
+        """Count one call as one request, whatever it goes on to stream (#7758).
+
+        Args:
+            resolved: The call's spec, route, key and tenant limits.
+            service_name: The service segment of the method path.
+            method_name: The method segment of the method path.
+        """
+        compiled, _, api_key, limits = resolved
+        if limits is None:
+            return
+        record_mock_transport_event(
+            pool=self._pool,
+            tenant=compiled.loaded.tenant_slug,
+            project=compiled.loaded.project_slug,
+            version=compiled.loaded.version_label,
+            transport="grpc",
+            channel=f"{service_name}/{method_name}",
+            direction="outbound",
+            tenant_id=limits.tenant_id,
+            api_key_id=api_key.id if api_key is not None else None,
+            settings=self._settings,
+        )
+
     async def _serve_unary(
         self,
         request: bytes,
@@ -352,6 +478,7 @@ class GrpcMockRuntime:
         service_name: str,
         method_name: str,
         resolved: _Resolved | None = None,
+        metered: bool = True,
     ) -> bytes:
         """Synthesize one reply for a call.
 
@@ -361,7 +488,9 @@ class GrpcMockRuntime:
             service_name: The service segment of the method path.
             method_name: The method segment of the method path.
             resolved: The spec, route and key already resolved for this call; ``None`` resolves
-                them here (access, limits and load), as every message after the first does.
+                them here (access, limits and load).
+            metered: Whether this reply counts the call. ``False`` for a call taken from the
+                wire, which is counted when it opens (#7758).
 
         Returns:
             The serialized reply (empty when it cannot be built).
@@ -370,7 +499,7 @@ class GrpcMockRuntime:
             resolved = await self._resolve_compiled(context, method_name=method_name)
         if resolved is None:
             return b""
-        compiled, route, api_key = resolved
+        compiled, route, api_key, _ = resolved
         response_message = next(
             (message for message in route.operation.messages if message.role is MessageRole.RESPONSE),
             None,
@@ -380,20 +509,8 @@ class GrpcMockRuntime:
             return b""
 
         synthesized = resolve_message_body(compiled.api, response_message)
-        limits = await resolve_limits_for_tenant(self._pool, compiled.loaded.tenant_slug, settings=self._settings)
-        if limits is not None:
-            record_mock_transport_event(
-                pool=self._pool,
-                tenant=compiled.loaded.tenant_slug,
-                project=compiled.loaded.project_slug,
-                version=compiled.loaded.version_label,
-                transport="grpc",
-                channel=f"{service_name}/{method_name}",
-                direction="outbound",
-                tenant_id=limits.tenant_id,
-                api_key_id=api_key.id if api_key is not None else None,
-                settings=self._settings,
-            )
+        if metered:
+            self._record_call(resolved, service_name=service_name, method_name=method_name)
 
         pool = self._descriptor_pool(compiled)
         try:
@@ -466,16 +583,17 @@ class GrpcMockRuntime:
         *,
         service_name: str,
         method_name: str,
-        resolved: _Resolved | None = None,
+        resolved: _Resolved,
     ) -> AsyncIterator[bytes]:
-        """Yield a bounded stream of replies; the first reuses ``resolved`` when given."""
-        for index in range(_STREAM_BOUND):
+        """Yield a bounded stream of replies; the call was counted when it opened."""
+        for _ in range(_STREAM_BOUND):
             payload = await self._serve_unary(
                 request,
                 context,
                 service_name=service_name,
                 method_name=method_name,
-                resolved=resolved if index == 0 else None,
+                resolved=resolved,
+                metered=False,
             )
             yield payload
             await asyncio.sleep(0)

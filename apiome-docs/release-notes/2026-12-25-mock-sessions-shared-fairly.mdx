@@ -1,0 +1,33 @@
+---
+slug: mock-sessions-shared-fairly
+title: "Mock: one caller can no longer use up everybody's sessions"
+description: "Each workspace and version has its own share of mock sessions, and session data has a total size limit."
+authors: [apiome]
+---
+
+**Security fix.** A mock keeps data for each `X-Mock-Session` token, and all workspaces shared one
+limit of 10,000 sessions. A caller who sent a new token with every request could fill it in about
+half an hour. Every other workspace's new sessions were then refused, and their sequence scenarios
+stayed on the first response. The default limits also let session data grow to about 10 GiB of
+memory. (#7731)
+
+{/* truncate */}
+
+### Fixed
+
+- **Each workspace has its own share:** 1,000 sessions per workspace and 500 per version by default,
+  within the 10,000.
+- **Session data has a total size:** 256 MiB of JSON per process, and 64 MiB per workspace, when
+  sessions are kept in memory. The portable runtime has the total too, as
+  `--session-max-total-bytes`. Sandboxes share 256 MiB, 16 MiB each.
+- **Tokens take a fixed amount of room.** A token longer than 128 characters, or with characters
+  other than letters, digits and `.` `_` `:` `-`, still works and is stored as a hash.
+- **A refused write no longer uses up a session.**
+
+### Changed
+
+- **A full mock answers with a clearer status.** No room for another session is `429` with
+  `Retry-After`, and data that does not fit is `507`. Both were `400`.
+- apiome-mock 0.27.2.
+
+See [Stateful session limits](/admin/operating-apiome#the-mock-runtimes-database-work-per-request).
