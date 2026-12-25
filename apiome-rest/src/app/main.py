@@ -201,6 +201,7 @@ from .presence_routes import router as presence_router
 from .preservation_routes import router as preservation_router
 from .primitives_lifecycle_routes import router as primitives_lifecycle_router
 from .primitives_routes import router as primitives_router
+from .private_preview_token import PreviewToken, mint_preview_token, verify_preview_token
 from .probe_consent_routes import router as probe_consent_router
 from .process_role import apply_role_connection_budget, reset_started_tasks
 from .project_references_routes import router as project_references_router
@@ -329,7 +330,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.797.1",
+    version="1.798.0",
 )
 
 
@@ -1009,7 +1010,11 @@ async def shutdown_event():
 
 
 def validate_private_access(
-    version: Dict[str, Any], tenant_slug: str, api_key: Optional[str], request: Request
+    version: Dict[str, Any],
+    tenant_slug: str,
+    api_key: Optional[str],
+    request: Request,
+    preview_token: Optional[str] = None,
 ) -> None:
     """
     Validate access to a private version.
@@ -1022,6 +1027,7 @@ def validate_private_access(
         tenant_slug: The requested tenant slug
         api_key: The API key from request headers (if provided)
         request: The incoming request, matched against the machine-key scope allowlist
+        preview_token: The short-lived token a viewer URL carries instead of a key (RCU-61, #7865)
 
     Raises:
         HTTPException: If access is denied
@@ -1030,6 +1036,30 @@ def validate_private_access(
     if version['visibility'] == 'public':
         return
 
+    if preview_token and not api_key:
+        if verify_preview_token(preview_token, str(version['id'])):
+            return
+        raise HTTPException(
+            status_code=401,
+            detail="This preview link has expired or is not valid. Open the version again from Published.",
+            headers={"WWW-Authenticate": "API-Key"}
+        )
+
+    require_workspace_key(tenant_slug, api_key, request)
+
+
+def require_workspace_key(tenant_slug: str, api_key: Optional[str], request: Request) -> None:
+    """
+    Require a full-access API key of one workspace.
+
+    Args:
+        tenant_slug: The workspace the key must belong to
+        api_key: The API key from the request (if provided)
+        request: The incoming request, matched against the machine-key scope allowlist
+
+    Raises:
+        HTTPException: 401 without a valid key of this workspace, 403 for a restricted machine key
+    """
     # Private versions require API key
     if not api_key:
         raise HTTPException(
@@ -1102,6 +1132,69 @@ def root():
     }
 
 
+#: What the OpenAPI document says about the ``preview_token`` parameter of the four viewers.
+PREVIEW_TOKEN_DESCRIPTION = (
+    "Short-lived token from POST /v1/preview-token, for opening a private version in a browser tab "
+    "without putting the API key in its URL"
+)
+
+
+@app.post(
+    "/v1/preview-token/{tenant_slug}/{project_slug}/{version_slug}",
+    response_model=PreviewToken,
+    responses={
+        401: {"description": "No API key, or not a valid key of this workspace."},
+        403: {"description": "The version is not published, or the key is restricted to other operations."},
+        404: {"description": "No such version."},
+    },
+)
+def create_preview_token(
+    tenant_slug: str,
+    project_slug: str,
+    version_slug: str,
+    request: Request,
+    response: Response,
+    x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
+) -> PreviewToken:
+    """
+    Exchange an API key for a token that opens one published version in a browser tab.
+
+    The token works for five minutes, for this version only, as the ``preview_token`` query parameter
+    of ``/v1/schema``, ``/v1/swagger``, ``/v1/arazzo`` and ``/v1/json``. The key is read from the
+    ``X-API-Key`` header only, so it never has to be part of a URL. A key is needed for a public
+    version too: it may be made private while the token still works.
+
+    Args:
+        tenant_slug: The tenant slug
+        project_slug: The project slug
+        version_slug: The version ID (e.g., "1.0.0")
+        request: The incoming request
+        response: The outgoing response, marked as not cacheable
+        x_api_key: A full-access API key of the tenant
+
+    Returns:
+        The token and when it expires
+    """
+    # The key first: a caller without one learns nothing about which versions exist.
+    require_workspace_key(tenant_slug, x_api_key, request)
+
+    version = db.get_version_by_slugs(tenant_slug, project_slug, version_slug)
+    if not version:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Version not found: {tenant_slug}/{project_slug}/{version_slug}"
+        )
+    if not version['published']:
+        raise HTTPException(
+            status_code=403,
+            detail="This version is not published"
+        )
+
+    token, expires_at = mint_preview_token(str(version['id']))
+    response.headers["Cache-Control"] = "no-store"
+    return PreviewToken(token=token, expires_at=expires_at)
+
+
 @app.get(
     "/v1/schema/{tenant_slug}/{project_slug}/{version_slug}",
     responses={
@@ -1129,6 +1222,7 @@ def get_version_openapi_spec(
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
     api_key: Optional[str] = Query(None, description="API key for private versions (alternative to X-API-Key header)"),
+    preview_token: Optional[str] = Query(None, description=PREVIEW_TOKEN_DESCRIPTION),
     if_none_match: Optional[str] = Header(
         None,
         alias="If-None-Match",
@@ -1151,6 +1245,7 @@ def get_version_openapi_spec(
         version_slug: The version ID (e.g., "1.0.0")
         x_api_key: Optional API key for private versions (header)
         api_key: Optional API key for private versions (query, for links)
+        preview_token: Optional short-lived token for a private version (query, for browser tabs)
         if_none_match: Optional ETag(s) the client already holds
 
     Returns:
@@ -1173,7 +1268,7 @@ def get_version_openapi_spec(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request, preview_token)
 
     version_record_id = str(version['id'])
     tenant_id = str(version.get('tenant_id') or '')
@@ -1306,7 +1401,8 @@ def get_swagger_ui(
     project_slug: str,
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
-    api_key: Optional[str] = Query(None, description="API key for private versions (alternative to X-API-Key header)")
+    api_key: Optional[str] = Query(None, description="API key for private versions (alternative to X-API-Key header)"),
+    preview_token: Optional[str] = Query(None, description=PREVIEW_TOKEN_DESCRIPTION)
 ) -> HTMLResponse:
     """
     Display the OpenAPI specification in a Swagger UI interface.
@@ -1317,6 +1413,7 @@ def get_swagger_ui(
         version_slug: The version ID (e.g., "1.0.0")
         x_api_key: Optional API key for private versions (header)
         api_key: Optional API key for private versions (query, for links)
+        preview_token: Optional short-lived token for a private version (query, for browser tabs)
 
     Returns:
         HTML page with Swagger UI displaying the schema
@@ -1338,7 +1435,7 @@ def get_swagger_ui(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request, preview_token)
 
     # The document /v1/schema serves, read through the rendered document cache (COA-5.14, #7090)
     openapi_spec = revision_openapi(
@@ -1396,7 +1493,8 @@ def get_swagger_ui(
 </html>
 """
 
-    return HTMLResponse(content=swagger_html)
+    # The page loads its scripts from a CDN, and its own URL may carry a preview token.
+    return HTMLResponse(content=swagger_html, headers={"Referrer-Policy": "no-referrer"})
 
 
 @app.get("/v1/arazzo/{tenant_slug}/{project_slug}/{version_slug}")
@@ -1407,6 +1505,7 @@ def get_version_arazzo_spec(
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
     api_key: Optional[str] = Query(None, description="API key for private versions (alternative to X-API-Key header)"),
+    preview_token: Optional[str] = Query(None, description=PREVIEW_TOKEN_DESCRIPTION),
     accept: Optional[str] = Header(None),
     arazzo_version: Optional[str] = Query(
         None,
@@ -1427,6 +1526,7 @@ def get_version_arazzo_spec(
         version_slug: The version ID (e.g., "1.0.0")
         x_api_key: Optional API key for private versions (header)
         api_key: Optional API key for private versions (query, for links)
+        preview_token: Optional short-lived token for a private version (query, for browser tabs)
         accept: Accept header for content negotiation
         arazzo_version: Arazzo version to write (``1.0.1`` / ``1.1.0`` …); ``None`` for the default
 
@@ -1453,7 +1553,7 @@ def get_version_arazzo_spec(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request, preview_token)
 
     # Get all classes for this version
     classes = db.get_classes_for_version(version['id'])
@@ -1594,6 +1694,7 @@ def get_version_jsonschema_spec(
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
     api_key: Optional[str] = Query(None, description="API key for private versions (alternative to X-API-Key header)"),
+    preview_token: Optional[str] = Query(None, description=PREVIEW_TOKEN_DESCRIPTION),
     accept: Optional[str] = Header(None)
 ) -> Response:
     """
@@ -1606,6 +1707,7 @@ def get_version_jsonschema_spec(
         version_slug: The version ID (e.g., "1.0.0")
         x_api_key: Optional API key for private versions (header)
         api_key: Optional API key for private versions (query, for links)
+        preview_token: Optional short-lived token for a private version (query, for browser tabs)
         accept: Accept header for content negotiation
 
     Returns:
@@ -1628,7 +1730,7 @@ def get_version_jsonschema_spec(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request, preview_token)
 
     # Get all classes for this version
     classes = db.get_classes_for_version(version['id'])

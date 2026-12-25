@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.986.0] - 2026-12-25
+
+### Security
+- **A private version opens in a browser tab without the API key in its URL (RCU-61, #7865).** OpenAPI 1.798.0.
+  - `POST /v1/preview-token/{tenant}/{project}/{version}` exchanges a full-access key, sent in `X-API-Key`,
+    for a token that opens that version for five minutes.
+  - `/v1/schema`, `/v1/swagger`, `/v1/arazzo` and `/v1/json` take it as `preview_token`. `X-API-Key` and
+    `api_key` work as before.
+  - The Swagger UI page sends `Referrer-Policy: no-referrer`.
+
 ## [1.985.1] - 2026-12-25
 
 ### Security

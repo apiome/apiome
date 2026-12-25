@@ -12,7 +12,8 @@
  *      carrying the server's own words.
  *   2. **Private-version viewing still requires and offers a key** — the View fly-out is inert
  *      with the one reason while the workspace holds no live key; the row's key button always
- *      opens the dialog; and a submitted key reaches the opened URL as `api_key`.
+ *      opens the dialog; and a submitted key is exchanged for a short-lived preview token, so the
+ *      opened URL never holds the key (RCU-61, #7865).
  *   3. **Access URLs are copyable and correct per tenant slug** — the cell prints the schema
  *      path and copies the absolute URL, and enters its copied state.
  *   4. **Deprecated published versions carry their badge**, which links to the sunset timeline.
@@ -213,6 +214,49 @@ const LIVE_KEY = [{ id: 'key-1', enabled: true, expires_at: null }];
 // ---------------------------------------------------------------------------------------
 
 let openedUrls: string[] = [];
+/** The features string of each `window.open`, in the order of {@link openedUrls}. */
+let openedFeatures: (string | undefined)[] = [];
+/** The bodies sent to the preview-token route. */
+let tokenRequests: unknown[] = [];
+/** What the preview-token route answers. */
+let tokenReply: { status: number; body: unknown };
+const originalFetch = global.fetch;
+
+/** Answer the preview-token route with {@link tokenReply}; every other read is an empty refusal. */
+function installPreviewTokenRoute(): void {
+  tokenRequests = [];
+  tokenReply = { status: 200, body: { success: true, token: 'tok.1', expiresAt: 1 } };
+  global.fetch = jest.fn(async (input: unknown, init?: RequestInit) => {
+    const isToken = String(input) === '/api/published/preview-token';
+    if (isToken) tokenRequests.push(JSON.parse(String(init?.body)));
+    const reply = isToken ? tokenReply : { status: 404, body: { success: false } };
+    return {
+      ok: reply.status < 400,
+      status: reply.status,
+      json: async () => reply.body,
+    } as Response;
+  }) as unknown as typeof fetch;
+}
+
+/** The storage key of the signed-in reader's remembered key. */
+const STORED_KEY = previewApiKeyStorageKey('u-ada', 't-acme');
+
+/** Open the key dialog of the private Payments 2.2.0 row and type a key. */
+async function typeKey(key: string): Promise<HTMLElement> {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId(`published-row-key-${PAYMENTS_220.id}`));
+  });
+  const input = await screen.findByTestId('published-api-key-input');
+  fireEvent.change(input, { target: { value: key } });
+  return input;
+}
+
+/** Click *Open with key* and let the exchange settle. */
+async function submitKey(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('published-api-key-open'));
+  });
+}
 
 /**
  * Put a spy on the clipboard.
@@ -290,16 +334,24 @@ beforeEach(() => {
   mockConfirm.mockResolvedValue(true);
   mockUpdateVisibility.mockResolvedValue(JSON.stringify({ success: true }));
   openedUrls = [];
+  openedFeatures = [];
   window.localStorage.clear();
+  window.sessionStorage.clear();
+  installPreviewTokenRoute();
   Object.defineProperty(window, 'open', {
     configurable: true,
     writable: true,
-    value: (url?: string | URL) => {
+    value: (url?: string | URL, _target?: string, features?: string) => {
       openedUrls.push(String(url));
+      openedFeatures.push(features);
       return null;
     },
   });
   installClipboard();
+});
+
+afterEach(() => {
+  global.fetch = originalFetch;
 });
 
 // ---------------------------------------------------------------------------------------
@@ -604,6 +656,8 @@ describe('the row menu', () => {
     });
 
     expect(openedUrls).toEqual(['https://api.example.com/v1/schema/acme/payments-api/2.3.1']);
+    expect(openedFeatures).toEqual(['noopener']);
+    expect(tokenRequests).toEqual([]);
   });
 
   it('opens Swagger UI without gating it, even on a private revision', async () => {
@@ -690,85 +744,147 @@ describe('the API key dialog', () => {
     expect(screen.getByTestId('published-api-key-open')).not.toBeDisabled();
   });
 
-  it('opens the private spec with the key appended, and remembers it by default', async () => {
+  it('opens the private spec with a preview token, never the key, and does not remember it', async () => {
     await renderPublished();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId(`published-row-key-${PAYMENTS_220.id}`));
-    });
-    await screen.findByTestId('published-api-key-dialog');
+    await typeKey('sk_live_1');
+    expect(screen.getByTestId('published-api-key-remember')).not.toBeChecked();
+    await submitKey();
 
-    fireEvent.change(screen.getByTestId('published-api-key-input'), {
-      target: { value: 'sk_live_1' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('published-api-key-open'));
-    });
-
-    expect(openedUrls).toEqual([
-      'https://api.example.com/v1/schema/acme/payments-api/2.2.0?api_key=sk_live_1',
+    expect(tokenRequests).toEqual([
+      { projectSlug: 'payments-api', version: '2.2.0', apiKey: 'sk_live_1' },
     ]);
-    expect(window.localStorage.getItem(previewApiKeyStorageKey(TENANT_ID))).toBe('sk_live_1');
+    expect(openedUrls).toEqual([
+      'https://api.example.com/v1/schema/acme/payments-api/2.2.0?preview_token=tok.1',
+    ]);
+    expect(openedFeatures).toEqual(['noopener']);
+    expect(window.localStorage).toHaveLength(0);
+    expect(window.sessionStorage).toHaveLength(0);
+    expect(screen.queryByTestId('published-api-key-dialog')).not.toBeInTheDocument();
   });
 
   it('submits on Enter', async () => {
     await renderPublished();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId(`published-row-key-${PAYMENTS_220.id}`));
-    });
-    await screen.findByTestId('published-api-key-dialog');
-
-    const input = screen.getByTestId('published-api-key-input');
-    fireEvent.change(input, { target: { value: 'sk_live_2' } });
+    const input = await typeKey('sk_live_2');
     await act(async () => {
       fireEvent.keyDown(input, { key: 'Enter' });
     });
 
     expect(openedUrls).toEqual([
-      'https://api.example.com/v1/schema/acme/payments-api/2.2.0?api_key=sk_live_2',
+      'https://api.example.com/v1/schema/acme/payments-api/2.2.0?preview_token=tok.1',
     ]);
   });
 
-  it('does not remember the key when the reader unticks the box', async () => {
+  it('remembers the key for this tab only when the reader ticks the box', async () => {
     await renderPublished();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId(`published-row-key-${PAYMENTS_220.id}`));
-    });
-    await screen.findByTestId('published-api-key-dialog');
-
+    await typeKey('sk_live_3');
     await act(async () => {
       fireEvent.click(screen.getByTestId('published-api-key-remember'));
     });
-    fireEvent.change(screen.getByTestId('published-api-key-input'), {
-      target: { value: 'sk_live_3' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('published-api-key-open'));
-    });
+    await submitKey();
 
-    expect(window.localStorage.getItem(previewApiKeyStorageKey(TENANT_ID))).toBeNull();
+    expect(window.sessionStorage.getItem(STORED_KEY)).toBe('sk_live_3');
+    expect(window.localStorage).toHaveLength(0);
   });
 
-  it('skips the prompt when this device already remembers a key', async () => {
-    window.localStorage.setItem(previewApiKeyStorageKey(TENANT_ID), 'sk_saved');
-    const user = userEvent.setup();
+  it('keeps the dialog open with the reason when the key is refused, and stores nothing', async () => {
     await renderPublished();
+    tokenReply = { status: 401, body: { success: false, error: 'Invalid or expired API key' } };
+    await typeKey('sk_wrong');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('published-api-key-remember'));
+    });
+    await submitKey();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid or expired API key');
+    expect(openedUrls).toEqual([]);
+    expect(window.sessionStorage).toHaveLength(0);
+
+    // Typing again takes the message away.
+    fireEvent.change(screen.getByTestId('published-api-key-input'), { target: { value: 'sk_2' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens nothing when the dialog is cancelled while the key is being checked', async () => {
+    await renderPublished();
+    let answer: () => void = () => undefined;
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = () =>
+            resolve({ ok: true, status: 200, json: async () => tokenReply.body } as Response);
+        })
+    ) as unknown as typeof fetch;
+    await typeKey('sk_live_4');
+    await submitKey();
+    expect(screen.getByTestId('published-api-key-open')).toBeDisabled();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('published-api-key-cancel'));
+    });
+    await act(async () => {
+      answer();
+    });
+    expect(openedUrls).toEqual([]);
+  });
+
+  /** Choose View → Arazzo on the private row. */
+  async function viewArazzo(): Promise<void> {
+    const user = userEvent.setup();
     await openRowMenu(PAYMENTS_220.id);
     await user.keyboard('{ArrowDown}');
     await user.keyboard('{ArrowRight}');
     const flyout = await screen.findByTestId(`published-row-view-content-${PAYMENTS_220.id}`);
-
     await act(async () => {
       fireEvent.click(within(flyout).getByText('Arazzo'));
     });
+  }
+
+  it('skips the prompt when this tab already remembers a key', async () => {
+    window.sessionStorage.setItem(STORED_KEY, 'sk_saved');
+    await renderPublished();
+    await viewArazzo();
 
     expect(screen.queryByTestId('published-api-key-dialog')).not.toBeInTheDocument();
+    expect(tokenRequests).toEqual([
+      { projectSlug: 'payments-api', version: '2.2.0', apiKey: 'sk_saved' },
+    ]);
     expect(openedUrls).toEqual([
-      'https://api.example.com/v1/arazzo/acme/payments-api/2.2.0?api_key=sk_saved',
+      'https://api.example.com/v1/arazzo/acme/payments-api/2.2.0?preview_token=tok.1',
     ]);
   });
 
+  it('asks again, with the reason, when the remembered key no longer works', async () => {
+    window.sessionStorage.setItem(STORED_KEY, 'sk_revoked');
+    await renderPublished();
+    tokenReply = { status: 401, body: { success: false, error: 'Invalid or expired API key' } };
+    await viewArazzo();
+
+    expect(await screen.findByTestId('published-api-key-dialog')).toHaveTextContent(
+      'Invalid or expired API key'
+    );
+    expect(openedUrls).toEqual([]);
+  });
+
+  it('does not use a key another user of this tab remembered', async () => {
+    window.sessionStorage.setItem(previewApiKeyStorageKey('u-grace', 't-acme'), 'sk_grace');
+    await renderPublished();
+    await viewArazzo();
+
+    expect(await screen.findByTestId('published-api-key-dialog')).toBeInTheDocument();
+    expect(tokenRequests).toEqual([]);
+  });
+
+  it('removes the keys earlier releases left in local storage', async () => {
+    window.localStorage.setItem('apiome.previewApiKey.v1:t-acme', 'sk_old');
+    window.localStorage.setItem('unrelated', 'kept');
+    await renderPublished();
+
+    expect(window.localStorage.getItem('apiome.previewApiKey.v1:t-acme')).toBeNull();
+    expect(window.localStorage.getItem('unrelated')).toBe('kept');
+  });
+
   it('offers the clear escape hatch only when a key is saved, and forgets it', async () => {
-    window.localStorage.setItem(previewApiKeyStorageKey(TENANT_ID), 'sk_saved');
+    window.sessionStorage.setItem(STORED_KEY, 'sk_saved');
     await renderPublished();
 
     // The key button always prompts, which is how a remembered key can be replaced.
@@ -781,8 +897,8 @@ describe('the API key dialog', () => {
       fireEvent.click(screen.getByTestId('published-api-key-clear'));
     });
 
-    expect(window.localStorage.getItem(previewApiKeyStorageKey(TENANT_ID))).toBeNull();
-    expect(mockToastSuccess).toHaveBeenCalledWith('Saved API key removed from this browser.');
+    expect(window.sessionStorage.getItem(STORED_KEY)).toBeNull();
+    expect(mockToastSuccess).toHaveBeenCalledWith('Saved API key removed from this tab.');
     await waitFor(() =>
       expect(screen.queryByTestId('published-api-key-clear')).not.toBeInTheDocument()
     );

@@ -17,6 +17,7 @@
  */
 
 import React, { useCallback, useContext, useMemo } from 'react';
+import { clearAllPreviewApiKeys } from '@/app/utils/preview-api-key-storage';
 import type { AppSession } from './better-auth-session-shape';
 import { setActiveTenant } from './last-active-tenant-actions';
 import { AuthSessionContext, type AuthSessionContextValue, type AuthStatus } from './session-context';
@@ -144,6 +145,8 @@ export function useAuthSession(): {
         if (!activated) {
           throw new TenantSwitchRefusedError(tenantId);
         }
+        // An API key remembered for private previews belongs to the workspace just left (RCU-61, #7865).
+        clearAllPreviewApiKeys();
       }
 
       // Name change: profile passes it under `user.name` (the session reads `session.user.name`).

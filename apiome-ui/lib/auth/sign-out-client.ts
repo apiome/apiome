@@ -8,8 +8,12 @@
  * (and any lingering legacy session cookie) is cleared too. The client `signOut`
  * (`session-client.tsx`) then clears the Better Auth session and performs the
  * redirect.
+ *
+ * It also forgets the API keys the Published page remembered in this browser (RCU-61, #7865), so
+ * they do not outlive the session on a shared machine.
  */
 
+import { clearAllPreviewApiKeys } from '@/app/utils/preview-api-key-storage';
 import { authClient } from './auth-client';
 import { signOut } from './session-client';
 import { serverLogout } from './logout-actions';
@@ -21,6 +25,7 @@ import { serverLogout } from './logout-actions';
  *   app's `/login` when signing out from the studio shell).
  */
 export async function signOutEverywhere(callbackUrl: string): Promise<void> {
+  clearAllPreviewApiKeys();
   // Best-effort: a server-clear failure must not block the client sign-out and
   // redirect, which still expires the session the normal way.
   try {

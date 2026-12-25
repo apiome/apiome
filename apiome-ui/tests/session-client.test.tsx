@@ -146,6 +146,26 @@ describe('session-client (Better Auth)', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  // RCU-61 (#7865): a preview key remembered in one workspace does not outlive the switch.
+  it.each([
+    ['clears the remembered preview keys on a workspace switch', { current_tenant_id: 't2' }, null],
+    ['keeps them on a name change', { user: { name: 'Ada' } }, 'sk_1'],
+  ])('update() %s', async (_name, payload, left) => {
+    const stored = 'apiome.previewApiKey.v2:u1:t1';
+    sessionStorage.setItem(stored, 'sk_1');
+    mockUseSession.mockReturnValue({ data: { user: {} }, isPending: false, refetch: jest.fn() });
+    mockMapBetterAuthSession.mockReturnValue({ user: { user_id: 'u1' }, expires: '' });
+    mockSetActiveTenant.mockResolvedValue('t2');
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper: AuthSessionProvider });
+    await act(async () => {
+      await result.current.update(payload);
+    });
+
+    expect(sessionStorage.getItem(stored)).toBe(left);
+    sessionStorage.clear();
+  });
+
   // RCU-60 (#7864): `setActiveTenant` answers `null` when the server refuses the switch (a
   // membership removed or suspended after the list loaded). `update()` used to discard that
   // answer and resolve, so every caller showed the refused workspace as the active one.
