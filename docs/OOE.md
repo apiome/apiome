@@ -176,6 +176,7 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 88 | ⬜ [#7562](https://github.com/apiome/apiome/issues/7562) | S | R21.9 · rest | Y | A webhook test run gives any member with `pacts:create` the stored secrets (RCH-39). Decided 2026-12-05: saved webhooks only. |
 | 89 | ⬜ [#7532](https://github.com/apiome/apiome/issues/7532) | S | R21.10 · rest | N | Webhook delivery logs show secrets sent in headers with ordinary names (RCH-9). After #7562, in the same code. |
 | 90 | ⬜ [#8101](https://github.com/apiome/apiome/issues/8101) | M | R21.12 · deploy | N | Containers share one network and run with default privileges and no limits (REL-12). After #8100, in the same files. **Needs you:** the firewall rules on the production host. |
+| 143 | ✅ [#8244](https://github.com/apiome/apiome/issues/8244) | S | R21.13 · ui · rest | Y | Search engines may crawl the UI and the REST API: `robots.txt` and `noindex` on both; Browse stays open. Added 2026-12-25, an exception to the freeze decided by the owner. |
 
 > **Checkpoint:** No caller can use up another workspace's mock, quota or MCP server; no key or secret reaches a URL or a log; from outside, only the public endpoints answer.
 

@@ -1433,6 +1433,26 @@ The rules are in `deploy/Caddyfile`, and in `deploy/nginx/apiome.conf` for a hos
 limits and the reason for each are in the production runbook,
 [`docs/runbooks/PRODUCTION_DEPLOY.md`](https://github.com/apiome/apiome/blob/main/docs/runbooks/PRODUCTION_DEPLOY.md).
 
+## What search engines may index
+
+`robots.txt` applies to one hostname, so each service answers for its own:
+
+| Service | `/robots.txt` | `X-Robots-Tag` |
+| --- | --- | --- |
+| Web app | Disallows everything | `noindex, nofollow` on every response |
+| REST API | Disallows everything except `/v1/schema/`, `/v1/arazzo/` and `/v1/json/` | `noindex, nofollow` on every response |
+| Browse site | None: search engines may index it | None |
+
+The Browse site loads a version's operations and schemas from those three API paths in the visitor's
+browser. A search engine that renders a Browse page has to fetch them too. The header still keeps the
+API's own addresses out of search results.
+
+:::note
+Both are requests that search engines follow. They do not stop a scraper that ignores them, and they
+protect nothing: access is decided by sign-in, API keys and what is published. To slow scrapers down,
+use [rate limits](#rate-limits) and rules in your proxy.
+:::
+
 ## Runbooks
 
 | Runbook | Use it to |
