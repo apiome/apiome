@@ -19,7 +19,7 @@ from psycopg_pool import AsyncConnectionPool
 from apiome_mock.memory_session_store import InMemorySessionStore
 from apiome_mock.postgres_session_store import PostgresSessionStore
 from apiome_mock.scenarios import Scenario, _sequence_call_number
-from apiome_mock.session_store import SessionCapacityError, SessionCaps, SessionKey, SessionStore
+from apiome_mock.session_store import SessionCapacityError, SessionCaps, SessionKey, SessionLimitError, SessionStore
 
 DB_URL = os.environ.get("APIOME_MOCK_TEST_DATABASE_URL")
 
@@ -160,6 +160,28 @@ def test_session_cap_and_reset_frees_slot(backend: str) -> None:
         await store.put_resource(third, "/pets", "1", {"id": 1}, replace=False)
 
     run_case(backend, body, max_sessions=2)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_tenant_and_version_caps_leave_room_for_others(backend: str) -> None:
+    async def body(store: SessionStore, clock: FakeClock) -> None:
+        async def opens(tenant: str, version: str, token: str) -> bool:
+            try:
+                await store.next_integer_id(SessionKey(tenant, "petstore", version, token), "/pets")
+            except SessionLimitError:
+                return False
+            return True
+
+        assert [await opens("demo", "1.0.0", f"s{i}") for i in range(3)] == [True, True, False]
+        # Another version of the same tenant has room, until the tenant's own cap.
+        assert [await opens("demo", "2.0.0", f"s{i}") for i in range(2)] == [True, False]
+        assert await opens("acme", "1.0.0", "s0")
+        # A session that is already open is not refused, and a freed slot is given out again.
+        assert await opens("demo", "1.0.0", "s0")
+        await store.replace_session(SessionKey("demo", "petstore", "1.0.0", "s0"), {})
+        assert await opens("demo", "1.0.0", "s9")
+
+    run_case(backend, body, max_sessions_per_tenant=3, max_sessions_per_version=2)
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
@@ -337,3 +359,20 @@ def test_session_cap_holds_under_concurrency(backend: str) -> None:
         assert sum(outcomes) == 3
 
     run_case(backend, body, max_sessions=3)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_tenant_cap_holds_under_concurrency(backend: str) -> None:
+    async def body(store: SessionStore, clock: FakeClock) -> None:
+        async def attempt(index: int) -> bool:
+            key = SessionKey("demo", "petstore", f"1.0.{index % 4}", f"burst-{index}")
+            try:
+                await store.next_integer_id(key, "/pets")
+            except SessionLimitError:
+                return False
+            return True
+
+        outcomes = await asyncio.gather(*(attempt(i) for i in range(16)))
+        assert sum(outcomes) == 3
+
+    run_case(backend, body, max_sessions=100, max_sessions_per_tenant=3)

@@ -325,7 +325,7 @@ def test_reset_rejects_malformed_bodies(mock_client: TestClient) -> None:
 def test_seed_exceeding_caps_fails_and_keeps_previous_state(mock_client: TestClient) -> None:
     assert _reset(mock_client, session="s1", pack="smoke").status_code == 200
     response = _reset(mock_client, session="s1", pack="too-big")
-    assert response.status_code == 400
+    assert response.status_code == 507
     assert "resource limit" in response.json()["detail"]
     listed = mock_client.get(f"{BASE}/pets", headers={"X-Mock-Session": "s1"})
     assert len(listed.json()) == 2

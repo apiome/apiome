@@ -11,11 +11,16 @@ from apiome_mock.settings import Settings
 
 
 def session_caps_from_settings(settings: Settings) -> SessionCaps:
+    """Translate the hosted runtime's ``session_*`` settings into store caps."""
     return SessionCaps(
         ttl_seconds=settings.session_ttl_seconds,
         max_resources=settings.session_max_resources,
         max_bytes=settings.session_max_bytes,
         max_sessions=settings.session_max_sessions,
+        max_sessions_per_tenant=settings.session_max_sessions_per_tenant,
+        max_sessions_per_version=settings.session_max_sessions_per_version,
+        max_total_bytes=settings.session_max_total_bytes,
+        max_bytes_per_tenant=settings.session_max_bytes_per_tenant,
     )
 
 

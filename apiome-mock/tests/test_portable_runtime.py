@@ -234,7 +234,7 @@ def test_session_caps_come_from_the_declared_settings(bundle: LoadedBundle, pref
         second = client.post(f"{prefix}/pets", headers={"X-Mock-Session": "capped"}, json={"id": 2, "name": "B"})
 
     assert first.status_code == 201
-    assert second.status_code == 400
+    assert second.status_code == 507
 
 
 def test_api_keys_are_not_consulted_by_the_portable_runtime(client: TestClient, prefix: str) -> None:

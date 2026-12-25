@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from apiome_mock.memory_session_store import InMemorySessionStore
-from apiome_mock.session_store import SessionCapacityError, SessionCaps, SessionKey
+from apiome_mock.session_store import SessionCapacityError, SessionCaps, SessionKey, resource_byte_size
 
 
 @pytest.fixture
@@ -192,5 +192,35 @@ def test_replace_session_only_touches_its_own_namespace() -> None:
         await store.replace_session(mine, {})
         assert await store.get_resource(other_version, "/pets", "1") == {"id": 1, "name": "V2"}
         assert await store.get_resource(other_tenant, "/pets", "1") == {"id": 1, "name": "Acme"}
+
+    asyncio.run(_run())
+
+
+def test_byte_totals_follow_every_kind_of_write() -> None:
+    clock = {"now": 0.0}
+    caps = SessionCaps(ttl_seconds=10.0, max_resources=10, max_bytes=100, max_sessions=10, max_total_bytes=60)
+    store = InMemorySessionStore(caps, clock=lambda: clock["now"])
+    a = SessionKey("demo", "petstore", "1.0.0", "a")
+    b = SessionKey("acme", "petstore", "1.0.0", "b")
+
+    async def _run() -> None:
+        resource = {"id": 1, "n": "x" * 20}
+        size = resource_byte_size(resource)
+        await store.put_resource(a, "/pets", "1", resource, replace=False)
+        assert store.live_bytes() == size
+        # A replacement is charged for the difference only, so it fits where a second copy would not.
+        await store.put_resource(a, "/pets", "1", resource, replace=True)
+        await store.replace_session(a, {"/pets": [("1", resource)]})
+        assert store.live_bytes() == size
+        with pytest.raises(SessionCapacityError, match="60 bytes together"):
+            await store.put_resource(b, "/pets", "1", {"id": 1, "n": "x" * 40}, replace=False)
+        with pytest.raises(SessionCapacityError, match="60 bytes together"):
+            await store.replace_session(b, {"/pets": [("1", {"id": 1, "n": "x" * 40})]})
+        assert await store.delete_resource(a, "/pets", "1")
+        assert store.live_bytes() == 0
+        # Expiry gives the bytes back too.
+        await store.put_resource(b, "/pets", "1", resource, replace=False)
+        clock["now"] = 11.0
+        assert store.live_bytes() == 0
 
     asyncio.run(_run())

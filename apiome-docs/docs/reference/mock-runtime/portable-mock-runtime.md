@@ -203,6 +203,7 @@ always wins over its environment variable; omitting a flag leaves the environmen
 | `--session-max-resources COUNT` | `APIOME_MOCK_SESSION_MAX_RESOURCES` | `200` | Resources per session. |
 | `--session-max-bytes BYTES` | `APIOME_MOCK_SESSION_MAX_BYTES` | `1048576` | JSON bytes per session. |
 | `--session-max-sessions COUNT` | `APIOME_MOCK_SESSION_MAX_SESSIONS` | `10000` | Concurrent sessions. |
+| `--session-max-total-bytes BYTES` | `APIOME_MOCK_SESSION_MAX_TOTAL_BYTES` | `268435456` | JSON bytes of all sessions together. |
 
 The signing secret is deliberately **environment-only**: a value on a command line is readable by
 every user on the machine through `ps`. `apiome mock run --runtime docker` forwards it by name
@@ -290,7 +291,7 @@ apiome-mock parity \
 [MATCH] scenario-header-serves-the-canned-response
 [DIFF]  chaos-delay-is-reported-on-the-response
         header x-mock-chaos-delay-ms: hosted '5', portable None
-28/28 cases match between hosted and portable (2 deployment-shape cases skipped)
+39/39 cases match between hosted and portable (2 deployment-shape cases skipped)
 ```
 
 Compared: status, the mock's own semantic headers (`X-Mock-*`, `Content-Type`, `Allow`,

@@ -300,7 +300,7 @@ def test_put_and_patch_update(mock_client: TestClient) -> None:
     assert patched.json() == {"id": pet_id, "name": "Max"}
 
 
-def test_resource_cap_returns_400(
+def test_resource_cap_returns_507(
     monkeypatch: pytest.MonkeyPatch,
     mock_pool: object,
 ) -> None:
@@ -339,7 +339,7 @@ def test_resource_cap_returns_400(
             first = client.post("/demo/petstore/1.0.0/pets", headers=headers, json={"name": "A"})
             assert first.status_code == 201
             second = client.post("/demo/petstore/1.0.0/pets", headers=headers, json={"name": "B"})
-            assert second.status_code == 400
+            assert second.status_code == 507
             assert "resource limit" in second.json()["detail"]
     get_settings.cache_clear()
 

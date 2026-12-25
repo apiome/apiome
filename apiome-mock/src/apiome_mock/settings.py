@@ -390,6 +390,30 @@ class Settings(BaseSettings):
         le=1_000_000,
         description="Maximum concurrent mock sessions (process-wide for memory; global for postgres).",
     )
+    session_max_sessions_per_tenant: int = Field(
+        default=1_000,
+        ge=1,
+        le=1_000_000,
+        description="Concurrent mock sessions one tenant may hold, within session_max_sessions (#7731).",
+    )
+    session_max_sessions_per_version: int = Field(
+        default=500,
+        ge=1,
+        le=1_000_000,
+        description="Concurrent mock sessions one version may hold, within its tenant's limit (#7731).",
+    )
+    session_max_total_bytes: int = Field(
+        default=268_435_456,
+        ge=1024,
+        le=1_099_511_627_776,
+        description="JSON bytes every session together may store in the process (memory backend only) (#7731).",
+    )
+    session_max_bytes_per_tenant: int = Field(
+        default=67_108_864,
+        ge=1024,
+        le=1_099_511_627_776,
+        description="JSON bytes one tenant's sessions together may store (memory backend only) (#7731).",
+    )
     session_purge_interval_seconds: float = Field(
         default=60.0,
         gt=0,

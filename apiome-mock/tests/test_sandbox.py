@@ -28,7 +28,7 @@ from apiome_mock.memory_session_store import InMemorySessionStore
 from apiome_mock.sandbox import SandboxSessionStores, serve_sandbox_request
 from apiome_mock.sandbox_routes import INTERNAL_TOKEN_HEADER, SANDBOX_PATH
 from apiome_mock.scenarios import parse_active_scenario, parse_scenarios
-from apiome_mock.session_store import SessionCaps
+from apiome_mock.session_store import SessionCaps, SessionKey
 from apiome_mock.spec_cache import SpecCache
 from apiome_mock.spec_loader import CompiledSpec
 from apiome_mock.synthetic import SyntheticRequest
@@ -352,6 +352,23 @@ def test_the_store_registry_evicts_least_recently_served_sandboxes() -> None:
 
     assert len(stores) == 2
     assert stores.for_sandbox("a") is first
+
+
+def test_the_store_registry_evicts_sandboxes_past_the_shared_byte_budget() -> None:
+    stores = SandboxSessionStores(max_bytes=1_500)
+    key = SessionKey("demo", "petstore", "1.0.0", "s-1")
+
+    def fill(sandbox_id: str) -> None:
+        resource = {"id": 1, "blob": "x" * 1_000}
+        asyncio.run(stores.for_sandbox(sandbox_id).put_resource(key, "/pets", "1", resource, replace=False))
+
+    fill("a")
+    fill("b")
+    assert len(stores) == 2
+    # Serving "b" again finds both over the budget: the idle sandbox goes, the served one stays.
+    kept = stores.for_sandbox("b")
+    assert len(stores) == 1
+    assert asyncio.run(kept.get_resource(key, "/pets", "1")) is not None
 
 
 def test_forgetting_a_sandbox_drops_its_state() -> None:
