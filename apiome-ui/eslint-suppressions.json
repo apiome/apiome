@@ -57,7 +57,7 @@
   },
   "lib/db/helper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 116
+      "count": 113
     },
     "@typescript-eslint/no-require-imports": {
       "count": 3
@@ -606,7 +606,7 @@
       "count": 2
     },
     "@typescript-eslint/no-require-imports": {
-      "count": 43
+      "count": 42
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 6

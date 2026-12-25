@@ -36,6 +36,7 @@ import {
   projectDomainLabel,
   projectFacetCounts,
   projectLifecycle,
+  projectRowActions,
   projectScores,
   projectShortId,
   projectSortKey,
@@ -314,6 +315,31 @@ describe('sorting', () => {
     expect(projectSortLabel({ column: 'creator', direction: 'asc' })).toBe('created by ↑');
     expect(projectsFootLabel(4, DEFAULT_PROJECT_SORT)).toBe('4 projects · sorted by name ↑');
     expect(projectsFootLabel(1, DEFAULT_PROJECT_SORT)).toBe('1 project · sorted by name ↑');
+  });
+});
+
+describe('row actions', () => {
+  const live = makeProject();
+  const gone = makeProject({ deleted_at: '2026-08-09T00:00:00Z' });
+
+  it('offers a permanent delete on deleted rows only, as the server does (#7838)', () => {
+    expect(projectRowActions(live)).toEqual({
+      edit: true,
+      delete: true,
+      restore: false,
+      permanentDelete: false,
+    });
+    expect(projectRowActions(gone)).toEqual({
+      edit: false,
+      delete: false,
+      restore: true,
+      permanentDelete: true,
+    });
+  });
+
+  it('withholds it from a role without projects:delete', () => {
+    const editor = (permission: string) => permission === 'projects:edit';
+    expect(projectRowActions(gone, editor)).toMatchObject({ restore: true, permanentDelete: false });
   });
 });
 

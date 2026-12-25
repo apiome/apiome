@@ -84,15 +84,17 @@ to head by the apiome-db CLI; each names the variable that holds its URL through
 | `import-staging-db.test.ts` | `IMPORT_STAGING_TEST_DATABASE_URL` |
 | `import-tenant-scope-db.test.ts` | `TENANT_SCOPE_TEST_DATABASE_URL` |
 | `plan-limits-db.test.ts` | `PLAN_LIMITS_TEST_DATABASE_URL` |
+| `project-edit-delete-db.test.ts` | `PROJECT_WRITES_TEST_DATABASE_URL` |
 
 ```bash
 createdb apiome_ui_test
 node apiome-db/dist/cli.js migrate --database-url postgresql://localhost:5432/apiome_ui_test
 U=postgresql://localhost:5432/apiome_ui_test
 ACTION_GUARD_TEST_DATABASE_URL=$U IMPORT_STAGING_TEST_DATABASE_URL=$U TENANT_SCOPE_TEST_DATABASE_URL=$U \
-PLAN_LIMITS_TEST_DATABASE_URL=$U \
+PLAN_LIMITS_TEST_DATABASE_URL=$U PROJECT_WRITES_TEST_DATABASE_URL=$U \
   yarn workspace apiome-ui jest tests/action-guard-db.test.ts tests/import-staging-db.test.ts \
-  tests/import-tenant-scope-db.test.ts tests/plan-limits-db.test.ts
+  tests/import-tenant-scope-db.test.ts tests/plan-limits-db.test.ts \
+  tests/project-edit-delete-db.test.ts
 ```
 
 Without its variable a suite is skipped locally. CI sets `APIOME_UI_REQUIRE_DB_SUITES=1`, which turns

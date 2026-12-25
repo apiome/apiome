@@ -32,7 +32,7 @@ import { databaseSuite } from './helpers/database-suite';
 const { url: DATABASE_URL, describeDb } = databaseSuite('PLAN_LIMITS_TEST_DATABASE_URL');
 
 jest.mock('../lib/db/helper', () => ({
-  permanentDeleteProject: jest.fn(),
+  deleteImportedProject: jest.fn(),
   getTenantById: jest.fn(),
 }));
 

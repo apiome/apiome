@@ -990,7 +990,7 @@ export interface CatalogRowActions {
   delete: boolean;
   /** Restore it. */
   undelete: boolean;
-  /** Destroy it — offered on both kinds of row. */
+  /** Destroy it — deleted rows only: the server refuses a live item (#7838). */
   permanentDelete: boolean;
   /** Edit its categories. */
   categorize: boolean;
@@ -1028,7 +1028,7 @@ export function catalogRowActions(item: CatalogItem, can: PermissionCheck = allo
     convert: writable && can('projects:create'),
     delete: !deleted && can('projects:delete'),
     undelete: deleted && can('projects:edit'),
-    permanentDelete: can('projects:delete'),
+    permanentDelete: deleted && can('projects:delete'),
     categorize: writable && can('projects:edit'),
   };
 }

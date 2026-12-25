@@ -72,6 +72,10 @@ import * as actions from '../lib/db/helper-actions';
 import * as guardModule from '../lib/auth/action-guard';
 import * as helperModule from '../lib/db/helper';
 
+test('undoing an import is not a server action: it deletes a live project (#7838)', () => {
+  expect(actions).not.toHaveProperty('deleteImportedProject');
+});
+
 const guard = guardModule as unknown as Record<string, jest.Mock>;
 const helper = helperModule as unknown as Record<string, jest.Mock>;
 

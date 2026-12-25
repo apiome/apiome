@@ -100,3 +100,44 @@ describe("mergeOpenApiDocumentIntoCatalogTargets", () => {
     expect(m.projectMetadata).toBeUndefined();
   });
 });
+
+describe("application-owned metadata keys (#7838)", () => {
+  const meta = {
+    project: { name: "API", slug: "api", description: null },
+    version: { versionId: "1.0.0", description: null },
+  };
+  const merge = (doc: Record<string, unknown>) =>
+    mergeOpenApiDocumentIntoCatalogTargets(meta, { openapi: "3.1.0", ...doc }, "openapi").projectMetadata;
+
+  it("drops info keys that would set what Apiome owns, and keeps vendor extensions", () => {
+    expect(
+      merge({
+        info: {
+          title: "API",
+          version: "1",
+          domain: "Finance",
+          domainCategory: "finance",
+          "x-apiome-tag-taxonomy": [{ name: "planted" }],
+          "X-Apiome-Revision-Deprecation": { planted: true },
+          madeUpKey: "not an OpenAPI field",
+          "x-logo": { url: "https://example.com/logo.svg" },
+        },
+      }),
+    ).toEqual({ "x-logo": { url: "https://example.com/logo.svg" } });
+  });
+
+  it("stores no metadata when only application-owned keys were given", () => {
+    expect(merge({ info: { title: "API", version: "1", domain: "Finance" } })).toBeUndefined();
+  });
+
+  it("still stores the taxonomy computed from the document's own tags", () => {
+    const stored = merge({
+      info: { title: "API", version: "1", "x-apiome-tag-taxonomy": "planted" },
+      tags: [{ name: "pets", summary: "Pets", kind: "nav" }],
+    });
+    expect(stored?.["x-apiome-tag-taxonomy"]).toEqual({
+      version: 1,
+      tags: [{ name: "pets", summary: "Pets", kind: "nav" }],
+    });
+  });
+});

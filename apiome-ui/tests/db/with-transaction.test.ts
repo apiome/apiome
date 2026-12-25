@@ -67,4 +67,23 @@ describe('withTransaction', () => {
     // Releasing with an error makes the pool destroy the client instead of reusing it.
     expect(client.release).toHaveBeenCalledWith(rollbackError);
   });
+
+  test('rollbackWith undoes the transaction and still returns its value', async () => {
+    const { rollbackWith, withTransaction } = await import('../../lib/db/with-transaction');
+
+    await expect(withTransaction(async () => rollbackWith('refused'))).resolves.toBe('refused');
+
+    expect(client.query.mock.calls.map(([sql]: unknown[]) => sql)).toEqual(['BEGIN', 'ROLLBACK']);
+    expect(client.release).toHaveBeenCalledWith(undefined);
+  });
+
+  test('runs on a client the caller holds, and leaves it checked out', async () => {
+    const { withTransaction } = await import('../../lib/db/with-transaction');
+
+    await withTransaction(async (tx) => tx.query('SELECT 1'), client);
+
+    expect(client.query.mock.calls.map(([sql]: unknown[]) => sql)).toEqual(['BEGIN', 'SELECT 1', 'COMMIT']);
+    expect(mockDb.connect).not.toHaveBeenCalled();
+    expect(client.release).not.toHaveBeenCalled();
+  });
 });

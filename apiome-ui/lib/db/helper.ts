@@ -4,6 +4,9 @@ import { isValidVersionBranchName } from '../version-branch-utils';
 import { isValidVersionTagName } from '../version-tag-utils';
 import { getPlanBlockMessageForNewProject, getPlanBlockMessageForNewVersion } from './plan-entitlements';
 import { authorizeProjectAction } from './project-access';
+import { splitFormMetadata } from './project-form-metadata';
+import { purgeProject } from './project-purge';
+import { rollbackWith, withTransaction, type TransactionClient } from './with-transaction';
 import { getAuthSession } from '../auth/server-session';
 import { normalizeApiKeyScopes } from '@/app/utils/apiKeyScopes';
 import { AUTH_ERROR_CODES } from '../auth/account-resolution';
@@ -478,6 +481,12 @@ export async function createProject(tenantId: string, creatorId: string, name: s
 /**
  * Save the Edit project dialog.
  *
+ * `projects.metadata` also holds what imports and Apiome itself wrote (`x-*` extensions, the tag
+ * taxonomy, `domain`), so the form's keys are merged into the stored column, never written over it
+ * (#7838).
+ *
+ * @param metadata - The form's OpenAPI metadata. A form field left out was cleared, and is removed;
+ *   keys the form does not own are ignored. Omitted altogether, the stored metadata is unchanged.
  * @param publicPayloadCheck - Whether anonymous readers may check a payload against the project's
  *   published, public versions (SCT-7.5, #7416); left out, the switch keeps its value.
  */
@@ -491,9 +500,10 @@ export async function updateProject(projectId: string, name: string, description
     const access = await authorizeProjectAction('edit', projectId);
     if (!access.ok) return errorResponse(access.error);
 
+    const form = splitFormMetadata(metadata);
     await connectionPool.query(
-      `UPDATE apiome.projects SET name = $1, description = $2, slug = $3, enabled = $4, metadata = $5, public_payload_check = COALESCE($8::boolean, public_payload_check), updated_at = CURRENT_TIMESTAMP WHERE id = $6 AND tenant_id = $7 AND deleted_at IS NULL`,
-      [name.trim(), description?.trim() || null, slug.trim().toLowerCase(), enabled, metadata ? JSON.stringify(metadata) : '{}', projectId, access.tenantId, publicPayloadCheck ?? null]);
+      `UPDATE apiome.projects SET name = $1, description = $2, slug = $3, enabled = $4, metadata = ((CASE WHEN jsonb_typeof(metadata) = 'object' THEN metadata ELSE '{}'::jsonb END) - $9::text[]) || $5::jsonb, public_payload_check = COALESCE($8::boolean, public_payload_check), updated_at = CURRENT_TIMESTAMP WHERE id = $6 AND tenant_id = $7 AND deleted_at IS NULL`,
+      [name.trim(), description?.trim() || null, slug.trim().toLowerCase(), enabled, JSON.stringify(form.set), projectId, access.tenantId, publicPayloadCheck ?? null, form.cleared]);
     return successResponse();
   } catch (error: any) {
     if (error.code === '23505') return errorResponse('A project with this slug already exists in this tenant');
@@ -534,95 +544,38 @@ export async function restoreProject(projectId: string) {
   }
 }
 
+/**
+ * Permanently delete a project that is already in Deleted (#7838).
+ *
+ * A live project, and one staged by an import awaiting approval, are refused.
+ *
+ * @param projectId The project.
+ * @returns A JSON `{ success }` / `{ success: false, error }` response.
+ */
 export async function permanentDeleteProject(projectId: string) {
+  return authorizedPurge(projectId, true);
+}
+
+/**
+ * Undo an import that created its project (#735): permanently delete the project, live or not.
+ *
+ * Not a server action, on purpose: `helper-actions.ts` must not export it, since it skips the
+ * "in Deleted first" rule of {@link permanentDeleteProject}.
+ *
+ * @param projectId The project the import created.
+ * @returns A JSON `{ success }` / `{ success: false, error }` response.
+ */
+export async function deleteImportedProject(projectId: string) {
+  return authorizedPurge(projectId, false);
+}
+
+/** Purge a project of the caller's workspace once they are known to hold `projects:delete`. */
+async function authorizedPurge(projectId: string, requireDeleted: boolean) {
   try {
     const access = await authorizeProjectAction('delete', projectId);
     if (!access.ok) return errorResponse(access.error);
-    // Begin transaction to ensure all related data is deleted atomically
-    const client = await connectionPool.connect();
-    try {
-      await client.query('BEGIN');
-
-      // Get all version IDs for this project
-      const versionsResult = await client.query(
-        `SELECT id FROM apiome.versions WHERE project_id = $1`,
-        [projectId]
-      );
-      const versionIds = versionsResult.rows.map((row: any) => row.id);
-
-      if (versionIds.length > 0) {
-        // Get all class IDs for these versions
-        const classesResult = await client.query(
-          `SELECT id FROM apiome.classes WHERE version_id = ANY($1)`,
-          [versionIds]
-        );
-        const classIds = classesResult.rows.map((row: any) => row.id);
-
-        if (classIds.length > 0) {
-          // shared_path_response.class_id -> classes ON DELETE SET NULL. Rows that only defined
-          // schema via class_id would have all of (class_id, inline_schema, data) null after the
-          // FK update and violate check_response_schema_defined. Ensure legacy `data` is set first.
-          await client.query(
-            `UPDATE apiome.shared_path_response
-             SET data = COALESCE(data, '{}'::jsonb)
-             WHERE class_id = ANY($1::uuid[])
-               AND data IS NULL
-               AND inline_schema IS NULL`,
-            [classIds]
-          );
-
-          // Same pattern: request body content uses class_id OR inline_schema (request_body_content_schema_check).
-          await client.query(
-            `UPDATE apiome.shared_path_request_body_content
-             SET inline_schema = COALESCE(
-               inline_schema,
-               '{"type":"object","properties":[]}'::jsonb
-             )
-             WHERE class_id = ANY($1::uuid[])
-               AND inline_schema IS NULL`,
-            [classIds]
-          );
-
-          // Delete all class_properties for these classes
-          await client.query(
-            `DELETE FROM apiome.class_properties WHERE class_id = ANY($1)`,
-            [classIds]
-          );
-
-          // Delete all classes for these versions
-          await client.query(
-            `DELETE FROM apiome.classes WHERE version_id = ANY($1)`,
-            [versionIds]
-          );
-        }
-
-        // Delete all versions for this project
-        await client.query(
-          `DELETE FROM apiome.versions WHERE project_id = $1`,
-          [projectId]
-        );
-      }
-
-      // Delete all properties directly linked to the project
-      await client.query(
-        `DELETE FROM apiome.properties WHERE project_id = $1`,
-        [projectId]
-      );
-
-      // Finally, delete the project itself
-      await client.query(
-        `DELETE FROM apiome.projects WHERE id = $1`,
-        [projectId]
-      );
-
-      await client.query('COMMIT');
-      return successResponse();
-    } catch (error: any) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    const result = await purgeProject(projectId, access.tenantId, { requireDeleted });
+    return result.ok ? successResponse() : errorResponse(result.error);
   } catch (error: any) {
     return errorResponse(error.message);
   }
@@ -1996,8 +1949,6 @@ export async function importProjectFromOpenAPI(
   classes: any[],
   options?: OpenAPIImportOptions
 ) {
-  const client = await connectionPool.connect();
-
   // Helper: deep sort object keys for stable equality checks
   const sortKeysDeep = (value: any): any => {
     if (Array.isArray(value)) {
@@ -2070,9 +2021,8 @@ export async function importProjectFromOpenAPI(
     return cleaned.length > 0 ? cleaned : 'Property';
   };
 
-  try {
-    await client.query('BEGIN');
-
+  // Everything but the paths, in one transaction.
+  const writeProject = async (client: TransactionClient): Promise<{ projectId: string; versionId: string }> => {
     // 1. Create project
     const projectResult = await client.query(
       `INSERT INTO apiome.projects (tenant_id, creator_id, name, description, slug)
@@ -2268,27 +2218,28 @@ export async function importProjectFromOpenAPI(
       classPropertyRows,
     );
 
-    await client.query('COMMIT');
+    return { projectId: project.id, versionId: version.id };
+  };
+
+  try {
+    const imported = await withTransaction(writeProject);
 
     // Import paths and security schemes (OpenAPI 3.1 pathing + components.securitySchemes) - #425
     if (options?.paths?.length || options?.securitySchemes?.length) {
       const { importOpenAPIPathsAndSecurity } = await import('./import-openapi-paths-security');
-      // On the same client: this import never holds two (DBP-1.9, #7192).
+      // The project's client is back in the pool: this import never holds two (DBP-1.9, #7192).
       const pathResult = await importOpenAPIPathsAndSecurity(
-        version.id,
+        imported.versionId,
         options.paths ?? [],
         options.securitySchemes ?? [],
-        client,
       );
       if (!pathResult.success) {
         return JSON.stringify({ success: false, error: pathResult.error || 'Failed to import paths or security schemes' });
       }
     }
 
-    return JSON.stringify({ success: true, projectId: project.id, versionId: version.id });
+    return JSON.stringify({ success: true, ...imported });
   } catch (error: any) {
-    try { await client.query('ROLLBACK'); } catch {}
-
     if (error && error.code === '23505') {
       const msg = (error.detail || error.message || '').toLowerCase();
       if (msg.includes('projects') && msg.includes('slug')) {
@@ -2303,8 +2254,6 @@ export async function importProjectFromOpenAPI(
     }
 
     return JSON.stringify({ success: false, error: error?.message || 'Failed to import project from OpenAPI' });
-  } finally {
-    client.release();
   }
 }
 
@@ -2881,80 +2830,72 @@ export async function unlinkExternalAccount(userId: string, linkedAccountId: str
     });
   }
   userId = authedUserId;
-  const client = await connectionPool.connect();
   try {
-    await client.query('BEGIN');
+    return await withTransaction(async (client) => {
+      // Lock the user row so concurrent unlinks for this user serialize through the same lock —
+      // this is what makes the "keep at least one method" count race-free.
+      const userResult = await client.query(
+        'SELECT password FROM apiome.users WHERE id = $1 FOR UPDATE',
+        [userId]
+      );
+      if (userResult.rowCount === 0) {
+        return rollbackWith(JSON.stringify({
+          success: false,
+          error: 'Linked account not found or does not belong to you'
+        }));
+      }
+      const storedPassword = userResult.rows[0].password;
+      const hasUsablePassword = typeof storedPassword === 'string' && storedPassword.length > 0;
 
-    // Lock the user row so concurrent unlinks for this user serialize through the same lock —
-    // this is what makes the "keep at least one method" count race-free.
-    const userResult = await client.query(
-      'SELECT password FROM apiome.users WHERE id = $1 FOR UPDATE',
-      [userId]
-    );
-    if (userResult.rowCount === 0) {
-      await client.query('ROLLBACK');
+      // Confirm the identity exists and belongs to this user before we count anything.
+      const ownership = await client.query(
+        'SELECT id FROM apiome.external_auth_providers WHERE id = $1 AND user_id = $2',
+        [linkedAccountId, userId]
+      );
+      if (ownership.rowCount === 0) {
+        return rollbackWith(JSON.stringify({
+          success: false,
+          error: 'Linked account not found or does not belong to you'
+        }));
+      }
+
+      // Count the user's linked identities. When the password is not a usable method, the linked
+      // identities are the only sign-in methods, so the last one must not be removed.
+      const countResult = await client.query(
+        'SELECT COUNT(*)::int AS count FROM apiome.external_auth_providers WHERE user_id = $1',
+        [userId]
+      );
+      const identityCount = countResult.rows[0].count as number;
+
+      if (identityCount <= 1 && !hasUsablePassword) {
+        return rollbackWith(JSON.stringify({
+          success: false,
+          code: AUTH_ERROR_CODES.LAST_SIGN_IN_METHOD,
+          error:
+            'This is your only sign-in method. Set a password or link another provider before unlinking it, so you keep access to your account.'
+        }));
+      }
+
+      const deleted = await client.query(
+        'DELETE FROM apiome.external_auth_providers WHERE id = $1 AND user_id = $2 RETURNING provider, provider_user_id',
+        [linkedAccountId, userId]
+      );
+      // Better Auth's `account` row goes with the binding (#7823), in the same transaction.
+      await deleteProviderAccountRow(
+        client,
+        userId,
+        deleted.rows[0]?.provider,
+        deleted.rows[0]?.provider_user_id
+      );
+
       return JSON.stringify({
-        success: false,
-        error: 'Linked account not found or does not belong to you'
+        success: true,
+        provider: deleted.rows[0].provider
       });
-    }
-    const storedPassword = userResult.rows[0].password;
-    const hasUsablePassword = typeof storedPassword === 'string' && storedPassword.length > 0;
-
-    // Confirm the identity exists and belongs to this user before we count anything.
-    const ownership = await client.query(
-      'SELECT id FROM apiome.external_auth_providers WHERE id = $1 AND user_id = $2',
-      [linkedAccountId, userId]
-    );
-    if (ownership.rowCount === 0) {
-      await client.query('ROLLBACK');
-      return JSON.stringify({
-        success: false,
-        error: 'Linked account not found or does not belong to you'
-      });
-    }
-
-    // Count the user's linked identities. When the password is not a usable method, the linked
-    // identities are the only sign-in methods, so the last one must not be removed.
-    const countResult = await client.query(
-      'SELECT COUNT(*)::int AS count FROM apiome.external_auth_providers WHERE user_id = $1',
-      [userId]
-    );
-    const identityCount = countResult.rows[0].count as number;
-
-    if (identityCount <= 1 && !hasUsablePassword) {
-      await client.query('ROLLBACK');
-      return JSON.stringify({
-        success: false,
-        code: AUTH_ERROR_CODES.LAST_SIGN_IN_METHOD,
-        error:
-          'This is your only sign-in method. Set a password or link another provider before unlinking it, so you keep access to your account.'
-      });
-    }
-
-    const deleted = await client.query(
-      'DELETE FROM apiome.external_auth_providers WHERE id = $1 AND user_id = $2 RETURNING provider, provider_user_id',
-      [linkedAccountId, userId]
-    );
-    // Better Auth's `account` row goes with the binding (#7823), in the same transaction.
-    await deleteProviderAccountRow(
-      client,
-      userId,
-      deleted.rows[0]?.provider,
-      deleted.rows[0]?.provider_user_id
-    );
-    await client.query('COMMIT');
-
-    return JSON.stringify({
-      success: true,
-      provider: deleted.rows[0].provider
     });
   } catch (error: any) {
-    await client.query('ROLLBACK').catch(() => undefined);
     console.error('Error unlinking external account:', error);
     return JSON.stringify({ success: false, error: error.message });
-  } finally {
-    client.release();
   }
 }
 

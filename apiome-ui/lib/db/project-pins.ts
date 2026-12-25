@@ -35,6 +35,7 @@ import {
   type PinProjectStatus,
 } from './dashboard-home-model';
 import { queryPinnedProjects } from './pinned-projects-query';
+import { withTransaction } from './with-transaction';
 
 /** The session's reader and current workspace, or `null` when signed out. */
 async function sessionReader(): Promise<{ userId: string; tenantId: string | null } | null> {
@@ -96,68 +97,55 @@ export async function pinProjectForSession(projectId: string): Promise<PinProjec
   const reader = await sessionReader();
   if (!reader) return 'error';
 
-  const client = await connectionPool.connect().catch((error: unknown) => {
-    console.error('[project-pins] no database connection', error);
-    return null;
-  });
-  if (!client) return 'error';
-
   try {
-    await client.query('BEGIN');
+    return await withTransaction<PinProjectStatus>(async (client) => {
+      const project = await client.query(
+        `SELECT p.tenant_id
+         FROM apiome.projects p
+         WHERE p.id = $1::uuid
+           AND p.deleted_at IS NULL
+           AND p.tenant_id IN (SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $2::uuid)`,
+        [projectId, reader.userId],
+      );
+      if (project.rows.length === 0) {
+        return 'not_found';
+      }
+      const tenantId = String(project.rows[0].tenant_id);
 
-    const project = await client.query(
-      `SELECT p.tenant_id
-       FROM apiome.projects p
-       WHERE p.id = $1::uuid
-         AND p.deleted_at IS NULL
-         AND p.tenant_id IN (SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $2::uuid)`,
-      [projectId, reader.userId],
-    );
-    if (project.rows.length === 0) {
-      await client.query('COMMIT');
-      return 'not_found';
-    }
-    const tenantId = String(project.rows[0].tenant_id);
+      // The same lock key REST uses, so the UI and the API serialise against each other.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `project_pins:${reader.userId}:${tenantId}`,
+      ]);
 
-    // The same lock key REST uses, so the UI and the API serialise against each other.
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-      `project_pins:${reader.userId}:${tenantId}`,
-    ]);
+      const existing = await client.query(
+        `SELECT 1 FROM apiome.project_pins WHERE user_id = $1::uuid AND project_id = $2::uuid`,
+        [reader.userId, projectId],
+      );
+      if (existing.rows.length > 0) {
+        return 'already_pinned';
+      }
 
-    const existing = await client.query(
-      `SELECT 1 FROM apiome.project_pins WHERE user_id = $1::uuid AND project_id = $2::uuid`,
-      [reader.userId, projectId],
-    );
-    if (existing.rows.length > 0) {
-      await client.query('COMMIT');
-      return 'already_pinned';
-    }
+      const count = await client.query(
+        `SELECT COUNT(*) AS n
+         FROM apiome.project_pins pp
+         JOIN apiome.projects p ON p.id = pp.project_id
+         WHERE pp.tenant_id = $1::uuid AND pp.user_id = $2::uuid AND p.deleted_at IS NULL`,
+        [tenantId, reader.userId],
+      );
+      if (Number(count.rows[0]?.n ?? 0) >= PROJECT_PIN_LIMIT) {
+        return 'limit_reached';
+      }
 
-    const count = await client.query(
-      `SELECT COUNT(*) AS n
-       FROM apiome.project_pins pp
-       JOIN apiome.projects p ON p.id = pp.project_id
-       WHERE pp.tenant_id = $1::uuid AND pp.user_id = $2::uuid AND p.deleted_at IS NULL`,
-      [tenantId, reader.userId],
-    );
-    if (Number(count.rows[0]?.n ?? 0) >= PROJECT_PIN_LIMIT) {
-      await client.query('COMMIT');
-      return 'limit_reached';
-    }
-
-    await client.query(
-      `INSERT INTO apiome.project_pins (user_id, project_id, tenant_id)
-       VALUES ($1::uuid, $2::uuid, $3::uuid)`,
-      [reader.userId, projectId, tenantId],
-    );
-    await client.query('COMMIT');
-    return 'pinned';
+      await client.query(
+        `INSERT INTO apiome.project_pins (user_id, project_id, tenant_id)
+         VALUES ($1::uuid, $2::uuid, $3::uuid)`,
+        [reader.userId, projectId, tenantId],
+      );
+      return 'pinned';
+    });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
     console.error('[project-pins] pinning a project failed', error);
     return 'error';
-  } finally {
-    client.release();
   }
 }
 
