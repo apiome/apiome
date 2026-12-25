@@ -71,7 +71,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "diff": "^9.0.0",
-    "graphql": "16.15.0",
+    "graphql": "17.1.0",
     "handlebars": "^4.7.10",
     "jose": "6.2.4",
     "jsonwebtoken": "^9.0.3",
