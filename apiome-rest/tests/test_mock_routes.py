@@ -418,6 +418,36 @@ def test_data_plane_rebuilds_a_text_body_and_drops_framing_headers():
     assert r.headers["content-length"] == str(len(b"plain"))
 
 
+def test_data_plane_never_serves_active_content_as_a_page_of_this_origin():
+    """A spec may declare HTML with script; it reaches the caller sandboxed (#7735, RMK-11)."""
+    mid = "00000000-0000-0000-0000-0000000000c1"
+    script = "<script>alert(document.domain)</script>"
+    served = _served(
+        body=script,
+        encoding="text",
+        headers={"content-type": "text/html", "content-security-policy": "default-src *"},
+    )
+    served["mediaType"] = "text/html"
+    expected = {
+        "x-content-type-options": ["nosniff"],
+        "content-security-policy": ["sandbox; default-src 'none'"],
+    }
+    with _serving(served):
+        with patch("app.mock_routes.db.get_mock_serving_row", return_value=_instance_row(id=mid)):
+            page = client.get(f"/v1/mock/{mid}/page")
+    with patch("app.mock_routes.db.get_mock_serving_row", return_value=None):
+        missing = client.get("/v1/mock/00000000-0000-0000-0000-0000000000c2/page")
+
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert page.text == script
+    assert missing.status_code == 404
+    for response in (page, missing):
+        assert {name: response.headers.get_list(name) for name in expected} == expected
+    # Only the mock's data plane: the rest of the API, its Swagger UI included, is unchanged.
+    assert "content-security-policy" not in client.get("/docs").headers
+
+
 def test_data_plane_rebuilds_an_empty_body():
     mid = "00000000-0000-0000-0000-0000000000bc"
     served = _served(status=204, body=None, encoding="empty", operation="DELETE /pets/{petId}")

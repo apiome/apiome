@@ -222,6 +222,27 @@ SPEC: dict[str, Any] = {
                 },
             },
         },
+        # RMK-11 (#7735): script a hostile tenant could publish. It is served as declared, with headers
+        # that keep a browser from running it on the mock's origin.
+        "/pets/{petId}/page": {
+            "parameters": [
+                {
+                    "name": "petId",
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": "integer"},
+                }
+            ],
+            "get": {
+                "operationId": "getPetPage",
+                "responses": {
+                    "200": {
+                        "description": "A page with script in it.",
+                        "content": {"text/html": {"example": "<script>alert(document.domain)</script>"}},
+                    }
+                },
+            },
+        },
     },
     "components": {
         "schemas": {

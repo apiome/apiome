@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.797.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.797.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `slate-security` · 19 operations
 
@@ -412,7 +412,7 @@ Operation id: `remove_security_rule_v1_slate_environments__environment_id__secur
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for remove security rule. | `application/json` [`SlateSecurityDeleteRuleResponse`](#schema-slatesecuritydeleteruleresponse) |
+| 200 | Successful response for remove security rule. | `application/json` [`DeleteRuleResponse`](#schema-deleteruleresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/slate/environments/{environment_id}/security/rules/{rule_id}/revert` {#revert-security-rule-v1-slate-environments-environment-id-security-rules-rule-id-revert-post}
@@ -629,6 +629,16 @@ The outcome of closing a carve-out early.
 | `dryRun` | boolean | yes | Dry Run. |
 | `policyVersion` | integer | yes | Policy Version. |
 
+### `DeleteRuleResponse` {#schema-deleteruleresponse}
+
+The outcome of a rule deletion.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deleted` | boolean | yes | False for a dry run. |
+| `dryRun` | boolean | yes | Whether this was a preview. |
+| `policyVersion` | integer | yes | The version after the write. |
+
 ### `ExceptionResponse` {#schema-exceptionresponse}
 
 The outcome of opening a carve-out.
@@ -813,16 +823,6 @@ A lane's security audit trail.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `entries` | array of `SlateSecurityAuditEntryBody` | yes | Most recent first. |
-
-### `SlateSecurityDeleteRuleResponse` {#schema-slatesecuritydeleteruleresponse}
-
-The outcome of a rule deletion.
-
-| Property | Type | Required | Description |
-| --- | --- | --- | --- |
-| `deleted` | boolean | yes | False for a dry run. |
-| `dryRun` | boolean | yes | Whether this was a preview. |
-| `policyVersion` | integer | yes | The version after the write. |
 
 ### `SlateSecurityRevertRequest` {#schema-slatesecurityrevertrequest}
 

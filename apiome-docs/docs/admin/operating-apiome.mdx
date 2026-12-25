@@ -648,7 +648,7 @@ shared hosting domain is never mistaken for yours:
 that does not match the app URLs, or that is a public suffix such as `.co.uk` or `.vercel.app`, is
 ignored and the domain is worked out from the app URLs instead.
 
-Two consequences for how you lay out hosts:
+Three consequences for how you lay out hosts:
 
 - **Put the web app and Studio under one domain you own** (`app.example.com` and
   `studio.example.com`) to share a sign-in between them. On a hosting platform's shared domain
@@ -658,6 +658,11 @@ Two consequences for how you lay out hosts:
   points at a service you no longer run can be claimed by someone else, and would then receive the
   session cookie. Remove DNS records when you retire a host, and review the records under the
   domain from time to time.
+- **Serve mocks from another domain if you can.** A mock's content comes from whoever published the
+  specification. On `mock.example.com` beside `app.example.com`, browsers send the mock host the
+  session cookie. The mock's [security headers](../reference/mock-runtime/portable-mock-runtime.md#security-headers)
+  keep its responses from running script there. A domain you use for nothing else
+  (`mock.example.net`) also keeps the cookie away from it.
 
 ### What sign-in does when the database is unreachable
 

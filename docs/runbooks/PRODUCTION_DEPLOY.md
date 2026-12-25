@@ -143,6 +143,11 @@ Without it the mock still works, but everybody who uses Try It shares one rate l
 the caller's address from Caddy's `X-Forwarded-For` because Compose sets `APIOME_MOCK_TRUSTED_PROXIES`
 to Docker's private ranges; when another proxy stands in front of the mock, set its address there.
 
+`DEPLOY_MOCK_DOMAIN` is best a domain of its own, such as `mock.example.net` (#7735). The mock serves
+content that publishers write, and the session cookie covers every host under
+`BETTER_AUTH_COOKIE_DOMAIN`, so browsers send it to `mock.example.com` too. The mock's `nosniff` and
+sandbox headers stop that content from running script; do not remove or replace them in a proxy.
+
 ### 3.1 Sign-in providers configured from the admin screen (optional)
 
 Skip this if your OAuth apps are configured from environment variables (`GITHUB_ID` /

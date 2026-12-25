@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.797.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.797.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `primitives` · 14 operations
 
@@ -684,7 +684,7 @@ Import one or more JSON Schema definitions into the primitives registry, with op
 | `target_namespace` | string or null | no | Target Namespace. |
 | `map_core_formats` | boolean | no | Map Core Formats. |
 | `dedupe` | boolean | no | Dedupe. |
-| `resolutions` | map of `ModelsImportResolution` or null | no | Resolutions. |
+| `resolutions` | map of `ImportResolutionInput` or null | no | Resolutions. |
 
 ### `PrimitiveImportStageRequest` {#schema-primitiveimportstagerequest}
 

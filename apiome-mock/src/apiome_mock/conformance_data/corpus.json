@@ -25,7 +25,7 @@
             "project": "petstore",
             "version": "1.0.0",
             "signed": false,
-            "operations": 6
+            "operations": 7
           }
         }
       }
@@ -297,6 +297,25 @@
         "query": { "__seed": "7", "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!" }
       },
       "expect": { "status": 200, "contentType": "application/json" }
+    },
+    {
+      "name": "active-content-is-served-sandboxed",
+      "why": "A spec may declare text/html with script in it; nosniff and a sandboxing policy keep a browser from running it on the mock's origin (#7735).",
+      "request": { "method": "GET", "path": "/pets/7/page" },
+      "expect": {
+        "status": 200,
+        "contentType": "text/html",
+        "headers": { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" }
+      }
+    },
+    {
+      "name": "error-responses-carry-the-security-headers",
+      "why": "The headers are on every response, not only on those a spec declares (#7735).",
+      "request": { "method": "GET", "path": "/no-such-path" },
+      "expect": {
+        "status": 404,
+        "headers": { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" }
+      }
     },
     {
       "name": "declarative-rule-selects-and-templates-the-response",

@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.797.0
+  version: 1.797.1
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -57796,7 +57796,7 @@ paths:
                         type: string
                         format: date-time
                         description: Observed At timestamp (ISO 8601).
-                        example: '2026-12-24T04:43:42Z'
+                        example: '2026-12-25T19:27:23Z'
                       method:
                         type: string
                         example: GET
@@ -86965,7 +86965,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SlateSecurityDeleteRuleResponse'
+                $ref: '#/components/schemas/DeleteRuleResponse'
                 description: Response payload for remove cache ruleresponse200.
         '422':
           description: Validation Error
@@ -88015,7 +88015,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SlateSecurityDeleteRuleResponse'
+                $ref: '#/components/schemas/DeleteRuleResponse'
                 description: Response payload for remove security ruleresponse200.
         '422':
           description: Validation Error
@@ -131883,13 +131883,13 @@ components:
           format: date-time
           title: Started At
           description: When the step's first send began.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the step's last send finished.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       additionalProperties: false
       type: object
       required:
@@ -132045,13 +132045,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run finished.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         steps:
           items:
             $ref: '#/components/schemas/ArazzoStepResult'
@@ -136908,7 +136908,7 @@ components:
           title: To Path
           description: The bundle member it resolved to, when it resolved to one.
         resolution:
-          $ref: '#/components/schemas/IntakeBundleGraphImportResolution'
+          $ref: '#/components/schemas/ImportResolutionOutput'
           description: member (resolved inside the bundle), provided (supplied by
             the format's own toolchain, e.g. the protobuf well-known types), or unresolved.
         provider:
@@ -137703,7 +137703,7 @@ components:
           format: date-time
           title: Captured At
           description: Captured At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         via:
           type: string
           enum:
@@ -137873,7 +137873,7 @@ components:
           format: date-time
           title: Last Reported At
           description: Last Reported At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       type: object
       required:
       - operation
@@ -138005,7 +138005,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138134,7 +138134,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138242,13 +138242,13 @@ components:
           format: date-time
           title: First Call At
           description: First Call At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         last_call_at:
           type: string
           format: date-time
           title: Last Call At
           description: Last Call At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         call_count:
           type: integer
           title: Call Count
@@ -138270,7 +138270,7 @@ components:
           format: date-time
           title: Expires At
           description: When the session goes, unless more calls arrive.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         field_usage:
           $ref: '#/components/schemas/CaptureFieldUsageTotals'
           description: 'Field-usage reports received (PFX-9.8); `operations: 0` means
@@ -142452,7 +142452,7 @@ components:
           format: date-time
           title: Started At
           description: Started At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         completed_at:
           anyOf:
           - type: string
@@ -143891,7 +143891,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       type: object
       required:
       - api_key
@@ -143934,7 +143934,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         workspaces:
           items:
             $ref: '#/components/schemas/CliLoginWorkspace'
@@ -144422,7 +144422,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -144605,7 +144605,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -145978,13 +145978,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         duration_ms:
           type: integer
           minimum: 0.0
@@ -148966,7 +148966,7 @@ components:
           type: string
           title: Operation Uuid
           description: The apiome.path_operation UUID.
-          example: 169e6585-8348-4bf3-9e1d-0274ce9cefa9
+          example: c37545ed-559d-4ddf-a175-92e0726d12e0
         method:
           type: string
           title: Method
@@ -153993,6 +153993,30 @@ components:
       title: DeleteInsightResourceResponse
       description: The outcome of removing an export destination, a budget or a synthetic
         check.
+    DeleteRuleResponse:
+      properties:
+        deleted:
+          type: boolean
+          title: Deleted
+          description: False for a dry run.
+          example: false
+        dryRun:
+          type: boolean
+          title: Dryrun
+          description: Whether this was a preview.
+          example: false
+        policyVersion:
+          type: integer
+          title: Policyversion
+          description: The version after the write.
+          example: 1
+      type: object
+      required:
+      - deleted
+      - dryRun
+      - policyVersion
+      title: DeleteRuleResponse
+      description: The outcome of a rule deletion.
     DeleteVariantResponse:
       properties:
         deleted:
@@ -154059,7 +154083,7 @@ components:
           type: string
           title: Deleted At
           description: Deleted At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         deleted_by:
           anyOf:
           - type: string
@@ -154300,7 +154324,7 @@ components:
           type: string
           title: Generated At
           description: Statement timestamp (ISO-8601, UTC).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         envelope:
           additionalProperties: true
           type: object
@@ -156540,7 +156564,7 @@ components:
           format: date-time
           title: Synchronized At
           description: When `commit_sha` / `source_digest` last moved.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         browse_url:
           anyOf:
           - type: string
@@ -163419,7 +163443,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         reports:
           items:
             $ref: '#/components/schemas/ExportRunTargetReport'
@@ -163644,7 +163668,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       additionalProperties: false
       type: object
       required:
@@ -165218,7 +165242,7 @@ components:
           format: date-time
           title: Last Activity At
           description: Last Activity At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         comments:
           items:
             $ref: '#/components/schemas/FeedbackComment'
@@ -175000,7 +175024,7 @@ components:
           format: date-time
           title: Started At
           description: When the run started.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         finished_at:
           anyOf:
           - type: string
@@ -175164,12 +175188,12 @@ components:
           type: string
           title: Acquired At
           description: When it was taken (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         expires_at:
           type: string
           title: Expires At
           description: When it lapses without a heartbeat (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         takeover:
           anyOf:
           - $ref: '#/components/schemas/TakeoverRecord'
@@ -182113,7 +182137,7 @@ components:
           format: date-time
           title: Checked At
           description: Checked At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         status:
           type: string
           title: Status
@@ -183258,7 +183282,7 @@ components:
           type: string
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         client_id:
           type: string
           title: Client Id
@@ -193121,7 +193145,7 @@ components:
           type: string
           title: Generated At
           description: When this rollup was computed (it is computed on every read).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         counts:
           $ref: '#/components/schemas/PactHealthCounts'
           description: Pairs per state.
@@ -193261,7 +193285,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -193419,7 +193443,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -194684,7 +194708,7 @@ components:
           type: string
           title: Generated At
           description: When this was computed.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         pair:
           $ref: '#/components/schemas/PactPairHealth'
           description: The pair's health over the whole window.
@@ -200315,7 +200339,7 @@ components:
         resolutions:
           anyOf:
           - additionalProperties:
-              $ref: '#/components/schemas/ModelsImportResolution'
+              $ref: '#/components/schemas/ImportResolutionInput'
             type: object
             description: Import one or more JSON Schema definitions into the primitives
               registry, with optional deduplication and per-type conflict resolutions.
@@ -201201,7 +201225,7 @@ components:
           title: Expires At
           description: When the consent stops authorizing runs. Required, timezone-aware,
             in the future.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         profiles_allowed:
           items:
             type: string
@@ -201268,13 +201292,13 @@ components:
           format: date-time
           title: Approved At
           description: When it was granted.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         expires_at:
           type: string
           format: date-time
           title: Expires At
           description: When it stops authorizing runs.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         profiles_allowed:
           items:
             type: string
@@ -205342,7 +205366,7 @@ components:
           type: string
           title: Taken At
           description: When the score was taken (ISO-8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         source:
           type: string
           title: Source
@@ -205896,7 +205920,7 @@ components:
           format: date-time
           title: Session Expires At
           description: When the current session ends.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       additionalProperties: false
       type: object
       required:
@@ -205919,7 +205943,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         return_to:
           anyOf:
           - type: string
@@ -211876,7 +211900,7 @@ components:
           format: date-time
           title: Resolved At
           description: When the target was resolved.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       additionalProperties: false
       type: object
       required:
@@ -215514,13 +215538,13 @@ components:
           format: date-time
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         last_seen_at:
           type: string
           format: date-time
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       additionalProperties: false
       type: object
       required:
@@ -215663,7 +215687,7 @@ components:
           format: date-time
           title: Received At
           description: Received At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         accepted:
           type: integer
           title: Accepted
@@ -226095,12 +226119,12 @@ components:
           type: string
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         last_seen_at:
           type: string
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
       additionalProperties: false
       type: object
       required:
@@ -227810,7 +227834,7 @@ components:
           format: date-time
           title: Detected At
           description: Detected At timestamp (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         detected_by:
           anyOf:
           - type: string
@@ -228894,7 +228918,7 @@ components:
           type: string
           title: Requested At
           description: When they asked (ISO 8601).
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         can_force_after:
           type: string
           title: Can Force After
@@ -235371,6 +235395,13 @@ components:
           title: Error Type
           description: Type.
           example: example
+        input:
+          title: Input
+          description: Input.
+        ctx:
+          type: object
+          title: Context
+          description: Ctx.
       type: object
       required:
       - loc
@@ -236260,13 +236291,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-24T04:43:42Z'
+          example: '2026-12-25T19:27:23Z'
         outcome:
           anyOf:
           - type: string
@@ -243938,7 +243969,7 @@ components:
       properties:
         file:
           type: string
-          format: binary
+          contentMediaType: application/octet-stream
           title: File
           description: Raw specification file bytes.
           example: "openapi: 3.1.0\ninfo:\n  title: Example\n  version: 1.0.0\n"
@@ -243959,7 +243990,7 @@ components:
       properties:
         file:
           type: string
-          format: binary
+          contentMediaType: application/octet-stream
           title: File
           description: CSV with an email,role,display_name header.
           example: "openapi: 3.1.0\ninfo:\n  title: Example\n  version: 1.0.0\n"
@@ -244027,6 +244058,46 @@ components:
       type: object
       title: MockScenarioSpec
       description: Named mock scenario definition returned from a version.
+    ImportResolutionInput:
+      properties:
+        action:
+          type: string
+          title: Action
+          default: keep
+          description: Action.
+          example: example
+        new_name:
+          anyOf:
+          - type: string
+            description: Import Resolution Input schema.
+          - type: 'null'
+            description: Import Resolution Input schema.
+          title: New Name
+          description: New Name.
+      type: object
+      title: ImportResolution
+      description: 'How to resolve one conflicting type during import (#3464).
+
+
+        Keyed by definition name in :attr:`PrimitiveImportRequest.resolutions`. Applies
+        only to a
+
+        type the review classified as a **Conflict** (an existing type with the same
+        registry
+
+        identity but a different schema); New and Identical types ignore any resolution.'
+    ImportResolutionOutput:
+      type: string
+      enum:
+      - member
+      - provided
+      - unresolved
+      title: ImportResolution
+      description: "How one declared import/include edge resolved.\n\n``MEMBER``\n\
+        \    Resolved to another member of this bundle.\n``PROVIDED``\n    Not in\
+        \ the bundle, and not missing: the format's own toolchain supplies it\n  \
+        \  (protobuf well-known types, Cap'n Proto builtins).\n``UNRESOLVED``\n  \
+        \  Nothing was found. The edge carries every search path that was tried."
     MockScenarioOperationSpecInput:
       properties:
         responses:
@@ -244377,46 +244448,6 @@ components:
       - offset
       title: BindingListResponse
       description: A page of a project's bindings.
-    IntakeBundleGraphImportResolution:
-      type: string
-      enum:
-      - member
-      - provided
-      - unresolved
-      title: ImportResolution
-      description: "How one declared import/include edge resolved.\n\n``MEMBER``\n\
-        \    Resolved to another member of this bundle.\n``PROVIDED``\n    Not in\
-        \ the bundle, and not missing: the format's own toolchain supplies it\n  \
-        \  (protobuf well-known types, Cap'n Proto builtins).\n``UNRESOLVED``\n  \
-        \  Nothing was found. The edge carries every search path that was tried."
-    ModelsImportResolution:
-      properties:
-        action:
-          type: string
-          title: Action
-          default: keep
-          description: Action.
-          example: example
-        new_name:
-          anyOf:
-          - type: string
-            description: Models Import Resolution schema.
-          - type: 'null'
-            description: Models Import Resolution schema.
-          title: New Name
-          description: New Name.
-      type: object
-      title: ImportResolution
-      description: 'How to resolve one conflicting type during import (#3464).
-
-
-        Keyed by definition name in :attr:`PrimitiveImportRequest.resolutions`. Applies
-        only to a
-
-        type the review classified as a **Conflict** (an existing type with the same
-        registry
-
-        identity but a different schema); New and Identical types ignore any resolution.'
     SlateCacheAuditEntryBody:
       properties:
         id:
@@ -245863,30 +245894,6 @@ components:
       - entries
       title: AuditResponse
       description: A lane's security audit trail.
-    SlateSecurityDeleteRuleResponse:
-      properties:
-        deleted:
-          type: boolean
-          title: Deleted
-          description: False for a dry run.
-          example: false
-        dryRun:
-          type: boolean
-          title: Dryrun
-          description: Whether this was a preview.
-          example: false
-        policyVersion:
-          type: integer
-          title: Policyversion
-          description: The version after the write.
-          example: 1
-      type: object
-      required:
-      - deleted
-      - dryRun
-      - policyVersion
-      title: DeleteRuleResponse
-      description: The outcome of a rule deletion.
     SlateSecurityEnforcementBody:
       properties:
         enforced:
