@@ -1244,14 +1244,25 @@ def version_branch_merge(
                         detail="Merge materialization invariant violated",
                     )
 
+            # Compare-and-set on the tip read above: the stale-head check does not lock the branch,
+            # so a concurrent write may have advanced it since (#7541). Raising rolls back the
+            # merge revision inserted earlier in this transaction.
             cursor.execute(
                 """
                 UPDATE apiome.version_branches
                 SET tip_version_id = %s, updated_at = CURRENT_TIMESTAMP
-                WHERE id = %s
+                WHERE id = %s AND tip_version_id = %s
                 """,
-                (new_id, str(tgt["id"])),
+                (new_id, str(tgt["id"]), target_tip),
             )
+            if cursor.rowcount == 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "message": "Branch tip was modified concurrently; please retry (stale head).",
+                        "code": "STALE_HEAD",
+                    },
+                )
 
         conn.commit()
     except HTTPException as he:
