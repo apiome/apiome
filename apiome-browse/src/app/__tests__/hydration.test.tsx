@@ -81,6 +81,7 @@ afterEach(() => {
   window.localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  Reflect.deleteProperty(window, 'matchMedia');
 });
 
 /**
@@ -197,15 +198,16 @@ describe('hydration (#7593)', () => {
         </span>
       );
     }
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: false,
-          media: query,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-        }) as unknown as MediaQueryList
-    );
+    // jsdom has no matchMedia, so there is nothing to spy on: define it (afterEach removes it).
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
     const errors = await serverThenHydrate(
       <ThemeProvider>
         <Probe />
