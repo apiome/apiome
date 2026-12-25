@@ -1,6 +1,6 @@
 ---
 title: CI workflow security
-description: Rules for GitHub Actions workflows, the guard that enforces them, and the runner settings.
+description: Rules for GitHub Actions workflows, the dependency audit, and the settings an owner keeps.
 sidebar_position: 15
 tags: [ci, security]
 ---
@@ -41,8 +41,8 @@ else. A cancelled build of a closed pull request is not a failure that blocks an
 request has no reader left. When several versions reach `main` quickly, an image is published for
 the newest waiting one, not for each.
 
-Dependabot (`.github/dependabot.yml`) opens a weekly pull request that moves the pinned SHAs and
-their tag comments.
+Dependabot opens a weekly pull request that moves the pinned SHAs and their tag comments, and others
+for the packages and base images: see [Dependency updates](#dependency-updates).
 
 ## The workflow guard
 
@@ -81,6 +81,71 @@ shrinks:
 
   `--update-baseline` removes entries that no longer apply. It never adds one.
 
+## Dependency advisories
+
+The **Dependency Audit** workflow (`.github/workflows/dependency-audit.yml`) checks the locked
+production dependencies for known advisories: every Yarn workspace in `yarn.lock`, and the `uv.lock` of
+`apiome-cli`, `apiome-mcp`, `apiome-mock` and `apiome-rest`. Development dependencies are left out. It
+runs on pull requests that change a manifest, a lockfile or the audit itself, and every night on
+`main`, because an advisory can appear without anyone changing a file.
+
+It **fails** on:
+
+- a **high** or **critical** advisory, or one with no published severity, that is not accepted;
+- an accepted advisory **past its expiry date**, or accepted for more than 180 days.
+
+Low and moderate advisories pass. Run it yourself from the repository root, with Yarn 4 and
+[uv](https://docs.astral.sh/uv/):
+
+```bash
+uv run --no-project --python 3.12 python scripts/audit_dependencies.py
+```
+
+It exits `0` when nothing is open, `1` on findings, and `2` when an audit could not run (the registry
+was unreachable, for example): run it again.
+
+### When it fails
+
+1. **Upgrade the package.** The message names the locked version and the affected ones.
+   `yarn why <package>` or `uv tree --invert --package <package>` shows what brings it in.
+2. **If you cannot upgrade now, accept it for a time.** Add an entry to
+   `.github/dependency-allowlist.toml`. The reviewer judges the reason:
+
+   ```toml
+   [[accepted]]
+   ecosystem = "npm"          # or "python"
+   package = "tar"
+   advisories = ["GHSA-25mm-r35j-6hgm"]
+   expires = 2027-03-31       # the last day it counts
+   reason = "Unpacks the Node.js headers during yarn install. Never runs in a served image."
+   ```
+
+3. **When an entry expires,** upgrade, or read the reason again and renew the date.
+
+A warning that an entry *is no longer needed* means the advisory is gone: remove the entry.
+
+### Who acts on an alert
+
+| Alert | Who acts |
+| --- | --- |
+| The check fails on your pull request, and it adds or changes that package | You: upgrade, choose another package, or accept the advisory with a reason |
+| The check fails on your pull request for a package you did not touch | The advisory is new and `main` has it too. A maintainer fixes `main`; then update your branch |
+| The issue **Nightly dependency audit failed** opens | A maintainer, the same working day for a critical advisory. Close the issue once a night is green |
+| A Dependabot alert in the repository's **Security** tab | A maintainer. Alerts also cover development dependencies and lower severities, which the check passes |
+
+### Dependency updates
+
+Dependabot (`.github/dependabot.yml`) opens pull requests every week for GitHub Actions, the Yarn
+workspaces, the four Python packages and the Docker base images. The minor and patch updates of each
+come together in one pull request; a major update comes alone.
+
+- **Python in the images stays on its minor version**; moving to the next one is a change made by hand.
+- **Not covered:** `apiome-rest/toolchain/package.json` and the tools pinned in Dockerfiles, whose
+  versions must change in several files at once.
+- A new Dockerfile or `uv.lock` must be added to `.github/dependabot.yml`; the audit's tests fail
+  until it is.
+- `yarn.lock` is the only npm lockfile. Do not commit a `package-lock.json`.
+
 ## Settings a repository owner keeps
 
 These live in GitHub's settings, not in the repository, so no check can enforce them. Do them in
@@ -108,3 +173,10 @@ this order:
 4. **Rotate the registry credentials.** After the runners are separated, replace `DOCKER_PASSWORD`
    with a new token that can only push to the repositories the workflows publish, and revoke the
    old one.
+
+5. **Keep the security alerts on.** In **Settings → Advanced Security**: Dependabot alerts, secret
+   scanning and push protection. To confirm the last two:
+
+   ```bash
+   gh api repos/apiome/apiome --jq .security_and_analysis
+   ```

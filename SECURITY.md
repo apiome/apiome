@@ -24,8 +24,10 @@ where it stands. Please keep the details private until the fix is out.
 
 ## Known advisories in dependencies
 
-Every critical or high advisory in a production dependency is either fixed by an upgrade or listed,
-with the reason Apiome cannot reach it, in [docs/security/DEPENDENCY_ADVISORIES.md](docs/security/DEPENDENCY_ADVISORIES.md).
+Every critical or high advisory in a production dependency is either fixed by an upgrade or listed, with the reason
+Apiome cannot be reached through it and an expiry date, in
+[.github/dependency-allowlist.toml](.github/dependency-allowlist.toml). A check on pull requests and every night
+enforces it; see [docs/security/DEPENDENCY_ADVISORIES.md](docs/security/DEPENDENCY_ADVISORIES.md).
 
 ## Which versions are fixed
 
