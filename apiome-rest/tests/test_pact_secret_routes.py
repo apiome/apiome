@@ -195,29 +195,75 @@ def _unsaved(**request: Any) -> dict:
     return {"request": {"method": "POST", "url": "https://ci.example.com/hook", **request}}
 
 
-def test_an_unsaved_run_refers_only_to_secrets_its_workspace_has(hooks_allowed: MagicMock) -> None:
-    with (
-        patch("app.pact_webhook_store.missing_secret_names", return_value=["gone"]) as missing,
-        patch(f"{_HOOKS}.execute_webhook") as execute,
-    ):
-        response = client.post(f"{_BROKER}/webhooks/execute", json=_unsaved(headers={"X-Key": "${user.gone}"}))
-    assert response.status_code == 422, response.text
-    assert response.json()["detail"]["pointer"] == "/request/headers/X-Key"
-    assert missing.call_args.args[1:] == (_TENANT, ["gone"])
-    execute.assert_not_called()
+_GITHUB = {"type": "github_repository_dispatch", "repository": "acme/ledger-api", "token": "${user.ciToken}"}
 
 
-def test_an_unsaved_run_resolves_its_references_in_the_callers_tenant(hooks_allowed: MagicMock) -> None:
+@pytest.mark.parametrize(
+    ("body", "pointer"),
+    [
+        (_unsaved(url="https://ci.example.com/hook?key=${user.ciToken}"), "/request/url"),
+        (_unsaved(headers={"X-Key": "${user.ciToken}"}), "/request/headers/X-Key"),
+        (_unsaved(headers={"Authorization": "Bearer ${user.ciToken}"}), "/request/headers/Authorization"),
+        (_unsaved(body={"nested": [{"k": "${user.ciToken}"}]}), "/request/body"),
+        (_unsaved(body="${user.ciToken}"), "/request/body"),
+        (_unsaved(username="${user.ciToken}", password="p"), "/request/username"),
+        (_unsaved(username="ci", password="${user.ciToken}"), "/request/password"),
+        ({**_unsaved(), "signingSecret": "${user.ciToken}"}, "/signingSecret"),
+        ({"target": _GITHUB}, "/target/token"),
+        ({"target": {**_GITHUB, "clientPayload": {"k": "${user.ciToken}"}}}, "/target/clientPayload"),
+    ],
+)
+def test_an_unsaved_run_never_uses_a_workspace_secret(hooks_allowed: MagicMock, body: dict, pointer: str) -> None:
+    """#7562: a test run could send a secret's value to an address of the caller's choosing."""
     from app.pact_webhook_delivery import ExecutionResult
 
     with (
         patch("app.pact_webhook_store.missing_secret_names", return_value=[]),
-        patch(f"{_HOOKS}.execute_webhook", return_value=ExecutionResult(success=True, status=204)) as execute,
+        patch("app.pact_webhook_delivery.resolve_secrets", return_value={"ciToken": _VALUE}) as resolve,
+        patch(
+            "app.pact_webhook_delivery.send_request", return_value=ExecutionResult(success=True, status=204)
+        ) as send,
     ):
-        response = client.post(f"{_BROKER}/webhooks/execute", json=_unsaved(body={"k": "${user.ciToken}"}))
+        response = client.post(f"{_BROKER}/webhooks/execute", json=body)
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == "pact-webhook-invalid" and detail["pointer"] == pointer
+    assert "save the webhook" in detail["message"]
+    resolve.assert_not_called()
+    send.assert_not_called()
+
+
+def test_an_unsaved_run_without_references_is_still_sent(hooks_allowed: MagicMock) -> None:
+    from app.pact_webhook_delivery import ExecutionResult
+
+    with patch(f"{_HOOKS}.execute_webhook", return_value=ExecutionResult(success=True, status=204)) as execute:
+        response = client.post(
+            f"{_BROKER}/webhooks/execute", json=_unsaved(headers={"Authorization": "Bearer my-own-token"})
+        )
     assert response.status_code == 200, response.text
-    record = execute.call_args.args[0]
-    assert record.secret_refs == ["ciToken"] and execute.call_args.kwargs["tenant_id"] == _TENANT
+    record, secrets = execute.call_args.args[:2]
+    assert record.secret_refs == [] and secrets["headers"] == {"Authorization": "Bearer my-own-token"}
+
+
+def test_a_saved_run_resolves_its_references_in_the_callers_tenant(hooks_allowed: MagicMock) -> None:
+    from app.pact_webhook import WebhookRecord
+    from app.pact_webhook_delivery import ExecutionResult
+    from app.pact_webhook_store import DeliveryWebhook
+
+    record = WebhookRecord(
+        id=_HOOK_ID, url="https://ci.example.com/hook", body="${user.ciToken}", secret_refs=["ciToken"]
+    )
+    with (
+        patch(f"{_HOOKS}.load_for_delivery", return_value=DeliveryWebhook(record=record, secrets={})),
+        patch("app.pact_webhook_delivery.resolve_secrets", return_value={"ciToken": _VALUE}) as resolve,
+        patch(
+            "app.pact_webhook_delivery.send_request", return_value=ExecutionResult(success=True, status=204)
+        ) as send,
+    ):
+        response = client.post(f"{_BROKER}/webhooks/{_HOOK_ID}/execute")
+    assert response.status_code == 200, response.text
+    assert resolve.call_args.args[1:] == (_TENANT, ["ciToken"])
+    assert send.call_args.args[0].body == _VALUE.encode()
 
 
 @pytest.mark.parametrize(

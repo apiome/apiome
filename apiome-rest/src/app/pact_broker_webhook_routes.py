@@ -29,8 +29,9 @@ signing secret reads as ``"signed": true``. Sending ``**********`` back keeps th
 **Workspace secrets** (PFX-6.5): ``${user.<name>}`` in the URL's path or query, a header, the body,
 the credentials, the GitHub token or the signing secret refers to a secret kept under
 ``/v1/tenants/{tenant}/pact-secrets`` (:mod:`app.pact_secret_routes`). A reference must name a secret
-of the workspace when the webhook is saved or tested, and is resolved only when it is sent; a webhook
-that refers to any lists them as ``secretReferences``.
+of the workspace when the webhook is saved, and is resolved only when it is sent; a webhook that
+refers to any lists them as ``secretReferences``. Only a saved webhook may use one: running an
+unsaved webhook that holds a reference is refused (RCH-39, #7562).
 """
 
 from __future__ import annotations
@@ -74,6 +75,7 @@ from .pact_webhook import (
     WebhookRecord,
     header_secret_field,
     parse_webhook_request,
+    reference_locations,
     request_description,
     scope_description,
     template_parameters,
@@ -85,7 +87,6 @@ from .pact_webhook_secrets import KEYS_SETTING
 from .pact_webhook_store import (
     ANY_SCOPE,
     TriggeredWebhookRecord,
-    checked_references,
     create_webhook,
     delete_webhook,
     get_triggered_webhook_logs,
@@ -537,12 +538,22 @@ def _test_parameters(tenant_id: str, base: str, consumer: Optional[str], provide
     return template_parameters(**values)
 
 
-def _transient(webhook: WebhookInput, tenant_id: str) -> tuple:
+def _transient(webhook: WebhookInput) -> tuple:
     """An unsaved webhook as a record and its secrets, for a test run.
+
+    A workspace secret is never resolved here: the caller chooses where the request goes, so a test
+    run would hand them a value the secrets routes never return. Using one takes a saved webhook,
+    which stays in the workspace and its audit trail (RCH-39, #7562).
+
+    Args:
+        webhook: The checked body.
+
+    Returns:
+        ``(record, secrets)``, as :func:`_run` takes them.
 
     Raises:
         PactPublicationError: ``pact-webhook-invalid`` for a ``**********`` secret — nothing is
-            stored to stand in for it — or a reference to a secret the workspace does not have.
+            stored to stand in for it — or any ``${user.<name>}`` reference.
     """
     secrets: Dict[str, Any] = {"headers": dict(webhook.secret_headers)}
     if webhook.password:
@@ -554,6 +565,22 @@ def _transient(webhook: WebhookInput, tenant_id: str) -> tuple:
             CODE_WEBHOOK_INVALID,
             f"an unsaved webhook has no stored secret for {REDACTED} to keep; send the value itself",
             pointer="/request",
+        )
+    located = reference_locations(
+        url=webhook.url,
+        headers=webhook.headers,
+        body=webhook.body,
+        username=webhook.username,
+        secrets=secrets,
+        github=webhook.target_kind == TARGET_GITHUB,
+    )
+    if located:
+        name, pointer = located[0]
+        raise PactPublicationError(
+            CODE_WEBHOOK_INVALID,
+            f"{pointer}: an unsaved webhook cannot use the workspace secret ${{user.{name}}}; "
+            "save the webhook, then test it",
+            pointer=pointer,
         )
     record = WebhookRecord(
         id="",
@@ -570,7 +597,6 @@ def _transient(webhook: WebhookInput, tenant_id: str) -> tuple:
         body=webhook.body,
         username=webhook.username,
         secret_fields=[header_secret_field(name) for name in webhook.secret_headers],
-        secret_refs=checked_references(db, tenant_id, webhook, secrets),
     )
     return record, secrets
 
@@ -703,7 +729,10 @@ def post_webhook(
         "Send the webhook in the body once, now, without saving it — to try a request before "
         "creating the webhook. Parameters are filled from the latest pact of the named consumer and "
         "provider, or with placeholders. The answer shows the request (secrets redacted), the "
-        "response and the execution log. A workspace may make 30 test runs per rate-limit window. "
+        "response and the execution log. A workspace may make 30 test runs per rate-limit window.\n\n"
+        "A webhook that refers to a workspace secret (`${user.<name>}`) is refused with `422` "
+        "`pact-webhook-invalid`, `detail.pointer` naming the field: only a saved webhook may use one. Save "
+        "it, then run it with `POST …/webhooks/{uuid}/execute`.\n\n"
         "Requires `pacts:create`."
     ),
     openapi_extra={"requestBody": _WEBHOOK_BODY},
@@ -731,7 +760,7 @@ def execute_unsaved_webhook(
     tenant_id = _tenant_id(auth_data)
     _enforce_test_budget(tenant_id)
     try:
-        record, secrets = _transient(parse_webhook_request(raw), tenant_id)
+        record, secrets = _transient(parse_webhook_request(raw))
     except _REFUSALS as exc:
         raise _http_error(exc) from exc
     base = _base_url(request, tenant_slug)
