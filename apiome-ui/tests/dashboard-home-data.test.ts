@@ -87,7 +87,7 @@ function fail(fragment: string, message = 'connection terminated'): void {
 
 /** The reader's grants per workspace slug, as apiome-rest answers them; an absent slug is refused. */
 const grants = new Map<string, { is_admin?: boolean; permissions?: string[] }>();
-const fetchMock = jest.fn(async (url: string) => {
+const fetchMock: jest.Mock<Promise<{ ok: boolean; json: () => Promise<unknown> }>, [string, RequestInit?]> = jest.fn(async (url) => {
   const answered = grants.get(/\/access\/([^/]+)\/permissions\/me$/.exec(url)?.[1] ?? '');
   return { ok: answered !== undefined, json: async () => answered };
 });
@@ -595,6 +595,23 @@ describe('the needs-attention sections', () => {
     ['apiome-rest cannot be reached', () => fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'))],
   ])('names no key, and never reads one, when %s (RCU-35)', async (_when, arrange) => {
     arrange();
+    answer(SECTION.keys, [KEY_ROW]);
+    const home = await getDashboardHomeForSession();
+    expect(home.attention).toEqual([]);
+    expect(queries.filter((entry) => entry.sql.includes(SECTION.keys))).toHaveLength(1);
+  });
+
+  it('still answers, naming no key, when apiome-rest never does (RCU-35)', async () => {
+    const deadline = new AbortController();
+    jest.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    // Hangs until the request's own signal aborts it, as a real fetch does.
+    fetchMock.mockImplementationOnce(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('TimeoutError')));
+          deadline.abort();
+        }),
+    );
     answer(SECTION.keys, [KEY_ROW]);
     const home = await getDashboardHomeForSession();
     expect(home.attention).toEqual([]);

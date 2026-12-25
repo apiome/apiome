@@ -17,6 +17,8 @@ workspace after it suspended you, or after it was disabled or deleted. (#7839)
   you accept it. An administrator without a member row now sees their workspace on Home too.
 - **API keys near expiry need `api_keys:view`.** **Needs attention** names a key only when your role can see
   the workspace's key list. A key that was removed no longer shows as expiring.
+- **A permission check gives up after 5 seconds** when the REST API does not answer. Home then loads without
+  the key warnings, and an action that needs the permission is refused.
 - **Recent activity** leaves out work in workspaces you are no longer in, and returns at most 50 rows.
 - **Pinning a project**, and recording its views and time, follow the same rule.
 - **Choosing a reviewer** for a merge request no longer offers disabled or deleted accounts, and lists at
