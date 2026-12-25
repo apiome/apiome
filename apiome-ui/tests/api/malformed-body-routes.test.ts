@@ -23,6 +23,8 @@ jest.mock('@lib/rest-auth', () => ({
 }));
 
 import { NextRequest } from 'next/server';
+import { PUT as putCategories } from '@/app/api/catalog/[itemId]/categories/route';
+import { POST as convert } from '@/app/api/catalog/[itemId]/convert/route';
 import { PUT as putCredentials } from '@/app/api/connectors/[id]/credentials/route';
 import { PUT as putOwnershipPolicy } from '@/app/api/ownership-policy/route';
 import { POST as addAllowlistEntry, PUT as putAllowlistPolicy } from '@/app/api/repositories/webhook-ip-allowlist/route';
@@ -43,6 +45,7 @@ const ROUTES: Array<[string, string, (request: NextRequest) => Promise<Response>
   ['webhook IP allow-list policy', 'PUT', (r) => putAllowlistPolicy(r)],
   ['MCP collection', 'POST', (r) => createCollection(r)],
   ['API product', 'POST', (r) => createProduct(r, { params: Promise.resolve({ path: [] }) })],
+  ['catalog categories', 'PUT', (r) => putCategories(r, { params: Promise.resolve({ itemId: 'i-1' }) })],
 ];
 
 describe.each(ROUTES)('%s', (_name, method, handler) => {
@@ -55,5 +58,23 @@ describe.each(ROUTES)('%s', (_name, method, handler) => {
   test('still forwards a JSON object', async () => {
     await handler(new NextRequest('http://ui.test/api/x', { method, body: '{"name":"x"}' }));
     expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('catalog conversion, whose body is optional', () => {
+  /** Ask for a committed conversion (`?dryRun=false`) or leave the choice to the body. */
+  const send = (body: string, query = '') =>
+    convert(new NextRequest(`http://ui.test/api/x${query}`, { method: 'POST', body }), {
+      params: Promise.resolve({ itemId: 'i-1' }),
+    });
+
+  test.each(['{"target":', 'a=1', '[]'])('never commits from %j', async (body) => {
+    expect((await send(body, '?dryRun=false')).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test('no body at all is still a dry run', async () => {
+    expect((await send('')).status).toBe(200);
+    expect(upstream).toHaveBeenCalledWith(expect.stringContaining('dryRun=true'), expect.anything());
   });
 });

@@ -16,8 +16,9 @@ hosts could send the web app a change, such as a new single sign-on provider, as
   app's `/api/` is refused with `403` when it was sent from another host. Sign-in routes keep their own check.
 - **Request bodies must be declared as JSON.** Anything else, such as a plain HTML form post, answers `415`.
   The members CSV import and contract file uploads still take files.
-- **A malformed body is refused.** Settings such as the two-factor policy, connector credentials and the
-  webhook IP allow-list answer `400` instead of treating it as an empty change.
+- **A malformed body is refused.** Settings such as the two-factor policy, connector credentials, the
+  webhook IP allow-list and a catalog item's categories answer `400` instead of treating it as an empty
+  change. Converting a catalog item no longer goes ahead from a body the app could not read.
 - apiome-ui 0.794.10.
 
 ### For operators
