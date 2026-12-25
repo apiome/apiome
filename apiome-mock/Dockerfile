@@ -24,7 +24,7 @@
 # same bytes. Both digests name multi-arch indexes. To move one, take the new digest from
 # `docker buildx imagetools inspect <image>:<tag>`; keep the uv version equal to the one
 # .github/workflows/apiome-mock.yml installs.
-FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS builder
 COPY --from=uv /uv /usr/local/bin/uv
