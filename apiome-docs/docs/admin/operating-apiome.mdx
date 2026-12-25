@@ -1544,6 +1544,35 @@ entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and doe
 client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
 one budget.
 
+### Browse site database role
+
+The browse site is public and only reads, so give it a database role that can do nothing else.
+`apiome-db migrate` (V510) creates `apiome_browse_ro`: it can read the columns the site's pages use, and
+cannot write, change the schema, or read anything else, such as users' e-mail addresses or API keys.
+
+The role cannot sign in until you turn that on. Once per database server, in `psql` as the owner:
+
+```sql
+ALTER ROLE apiome_browse_ro LOGIN;
+\password apiome_browse_ro
+```
+
+Then point the browse site at it and restart it:
+
+```env
+DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
+```
+
+- **Whatever the role**, the browse site's sessions are read-only, so PostgreSQL refuses a write. An
+  `options` parameter in `DATABASE_URL` would replace that setting: leave it out.
+- **A warning in the log**, `The database role "…" can write`, once per start, means the site still
+  signs in with a role that can write.
+- **`permission denied for table …`** in the log means the role lacks a grant. Check that every
+  migration has run. After a restore with `--no-privileges`, run
+  `apiome-db/scripts/V510__browse_read_only_role_8096.sql` again.
+
+The production deployment runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.8) has the full steps.
+
 ### Browse site security headers
 
 The browse site shows forms where readers type credentials (Try It authorization, portal sign-in), so
