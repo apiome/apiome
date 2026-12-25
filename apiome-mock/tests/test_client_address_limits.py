@@ -180,6 +180,42 @@ def test_failed_keys_have_their_own_address_bucket(monkeypatch: pytest.MonkeyPat
         assert client.get(URL).status_code == 200
 
 
+def _check_keys_at_once(keys: list[str], pool: CountingPool, *, failed_key_rps: float) -> list[Any]:
+    async def scenario() -> list[Any]:
+        return await asyncio.gather(
+            *(
+                guard.check_mock_api_key(
+                    raw_key=key,
+                    client_host="203.0.113.1",
+                    tenant="demo",
+                    project="petstore",
+                    version="1.0.0",
+                    pool=pool,  # type: ignore[arg-type]
+                    settings=_settings(failed_key_rps=failed_key_rps),
+                )
+                for key in keys
+            )
+        )
+
+    return asyncio.run(scenario())
+
+
+def test_parallel_failed_keys_cannot_pass_their_bucket() -> None:
+    # The keys share a real key's prefix, so each check reaches bcrypt in a worker thread.
+    pool = CountingPool(responder=LimitedWorld(key_rows=[_key_row()]).respond)
+    keys = [SECRET[:12] + uuid4().hex for _ in range(10)]
+    results = _check_keys_at_once(keys, pool, failed_key_rps=3)
+    assert [getattr(result, "status_code", None) for result in results] == [None] * 3 + [429] * 7
+    assert _key_lookups(pool) == 3
+
+
+def test_a_parallel_burst_with_one_good_key_is_never_refused() -> None:
+    pool = CountingPool(responder=LimitedWorld(key_rows=[_key_row()]).respond)
+    results = _check_keys_at_once([SECRET] * 10, pool, failed_key_rps=1)
+    assert [getattr(result, "tenant_slug", None) for result in results] == ["demo"] * 10
+    assert _key_lookups(pool) == 1
+
+
 def test_a_valid_key_is_never_charged(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APIOME_MOCK_FAILED_KEY_RPS", "1")
     monkeypatch.setenv("APIOME_MOCK_API_KEY_CACHE_TTL_SECONDS", "0")

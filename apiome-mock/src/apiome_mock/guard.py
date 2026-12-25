@@ -9,11 +9,13 @@ Every bucket is per process: N replicas allow N times the rate.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from fastapi import Request, WebSocket
 from fastapi.responses import Response
@@ -61,6 +63,10 @@ TENANT_BUCKET_PREFIX = "tenant-total:"
 
 FAILED_KEY_BUCKET_PREFIX = "failed-key:"
 """Bucket namespace for API keys that did not validate, keyed by the client address (#7736)."""
+
+
+_key_check_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+"""One lock per failed-key bucket, dropped once no request holds or awaits it."""
 
 
 @dataclass(frozen=True)
@@ -236,7 +242,8 @@ async def check_mock_api_key(
 
     Only a check that needs the database counts: a cached verdict, good or bad, is free. The bucket
     is charged after a key fails rather than before the check, so a burst of requests with one good
-    key is never refused.
+    key is never refused. Uncached checks of one address run one at a time, so parallel wrong keys
+    each see the charges of those before them.
 
     Args:
         raw_key: The key as presented, if any.
@@ -252,15 +259,19 @@ async def check_mock_api_key(
         has failed too often and this key's verdict is not cached.
     """
     bucket = f"{FAILED_KEY_BUCKET_PREFIX}{rate_limit_address(client_host)}"
-    counted = settings.rate_limit_enabled and key_check_needs_lookup(raw_key, tenant)
-    if counted:
-        allowed, retry_after = _limiter.peek(bucket, settings.failed_key_rps, time.monotonic())
-        if not allowed:
-            return _rate_limited(tenant, project, version, retry_after)
-    key = await validate_api_key_for_tenant(pool, api_key=raw_key, tenant_slug=tenant)
-    if counted and key is None:
-        _limiter.check(bucket, settings.failed_key_rps, time.monotonic())
-    return key
+    if settings.rate_limit_enabled and key_check_needs_lookup(raw_key, tenant):
+        lock = _key_check_locks.setdefault(bucket, asyncio.Lock())
+        async with lock:
+            # The check ahead of this one may have cached this key's verdict.
+            if key_check_needs_lookup(raw_key, tenant):
+                allowed, retry_after = _limiter.peek(bucket, settings.failed_key_rps, time.monotonic())
+                if not allowed:
+                    return _rate_limited(tenant, project, version, retry_after)
+                key = await validate_api_key_for_tenant(pool, api_key=raw_key, tenant_slug=tenant)
+                if key is None:
+                    _limiter.check(bucket, settings.failed_key_rps, time.monotonic())
+                return key
+    return await validate_api_key_for_tenant(pool, api_key=raw_key, tenant_slug=tenant)
 
 
 async def admit_mock_request(
