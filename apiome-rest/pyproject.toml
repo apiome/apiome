@@ -1,10 +1,10 @@
 [project]
 name = "apiome-rest"
-version = "1.984.9"
+version = "1.984.10"
 description = "REST API for serving OpenAPI specifications from the Apiome database"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
+license = {text = "Apache-2.0"}
 authors = [
     {name = "Apiome Team"}
 ]

@@ -21,6 +21,13 @@ def test_enriched_spec_scores_a_or_better() -> None:
     assert result.grade == "A"
 
 
+def test_description_says_apache_2_0() -> None:
+    """Apiome is Apache 2.0, and its API description says so (REL-28, #8133)."""
+    expected = {"name": "Apache 2.0", "identifier": "Apache-2.0"}
+    assert enrich_openapi_spec({"info": {}})["info"]["license"] == expected
+    assert _load_spec()["info"]["license"] == expected
+
+
 def test_primitive_class_and_operation_schemas_are_documented() -> None:
     spec = enrich_openapi_spec(_load_spec())
     schemas = spec["components"]["schemas"]

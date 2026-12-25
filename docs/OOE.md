@@ -155,7 +155,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | 76 | ✅ [#7780](https://github.com/apiome/apiome/issues/7780) | M | R19.21 · db | Y | "Tenant backup" and "PITR" cover three tables and are not a consistent snapshot (RDB-11). |
 | 77 | ✅ [#7541](https://github.com/apiome/apiome/issues/7541) | S | R19.22 · rest | Y | Branch merge advances the target tip without compare-and-set (lost update) (RCH-18). |
 | 78 | ✅ [#7838](https://github.com/apiome/apiome/issues/7838) | M | R19.23 · ui | Y | Project delete and edit by direct SQL: permanent delete fails, and saving the edit dialog wipes metadata (RCU-34). |
-| 79 | ⬜ [#8133](https://github.com/apiome/apiome/issues/8133) | S | R19.27 · rest · mcp · mock · docs | Y | Apiome is Apache 2.0, but three packages say MIT and the REST API says Proprietary: say Apache 2.0 everywhere, and that support isn't included (REL-28). |
+| 79 | ✅ [#8133](https://github.com/apiome/apiome/issues/8133) | S | R19.27 · rest · mcp · mock · docs | Y | Apiome is Apache 2.0, but three packages say MIT and the REST API says Proprietary: say Apache 2.0 everywhere, and that support isn't included (REL-28). |
 
 > **Checkpoint:** The full test suites pass on every pull request; no `sev:high` finding is open; every finding of this epic is closed; an upgrade of a populated database is rehearsed.
 

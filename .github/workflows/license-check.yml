@@ -1,0 +1,63 @@
+name: License Check
+
+# Every part of Apiome says Apache-2.0 (REL-28, #8133): each package.json and pyproject.toml,
+# each image label and the REST API's description. scripts/check_licenses.py fails when one says
+# another license or none. It reads files only, so it runs on a GitHub-hosted runner.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**/package.json'
+      - '**/pyproject.toml'
+      - '**/Dockerfile*'
+      - '**/*.Dockerfile'
+      - 'apiome-rest/openapi.json'
+      - 'apiome-rest/openapi.yaml'
+      - 'scripts/check_licenses.py'
+      - 'scripts/tests/test_check_licenses.py'
+      - '.github/workflows/license-check.yml'
+  pull_request:
+    paths:
+      - '**/package.json'
+      - '**/pyproject.toml'
+      - '**/Dockerfile*'
+      - '**/*.Dockerfile'
+      - 'apiome-rest/openapi.json'
+      - 'apiome-rest/openapi.yaml'
+      - 'scripts/check_licenses.py'
+      - 'scripts/tests/test_check_licenses.py'
+      - '.github/workflows/license-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit to a pull request cancels the older build; a build of `main` that has started
+# always finishes (GitHub keeps only the newest of those still waiting).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  licenses:
+    name: License check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: License check unit tests
+        run: uv run --no-project --with pyyaml==6.0.2 python -m unittest scripts/tests/test_check_licenses.py
+
+      - name: License check
+        run: uv run --no-project --with pyyaml==6.0.2 python scripts/check_licenses.py

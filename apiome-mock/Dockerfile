@@ -54,7 +54,7 @@ FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1
 LABEL org.opencontainers.image.title="apiome-mock" \
       org.opencontainers.image.description="Apiome mock runtime: hosted (serve) and portable bundle (run)." \
       org.opencontainers.image.source="https://github.com/apiome/apiome" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 # /bundle is the documented mount point for a portable bundle; it exists in the image so a
 # read-only bind mount lands on a real directory owned by the unprivileged runtime user.

@@ -14,6 +14,8 @@ RUN npm install && npm run build
 
 FROM node:slim
 
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 # postgresql-client supplies pg_dump / pg_restore, which the `backup` command group shells out to
 # for full-cluster (`backup create --full`) and full-restore operations. Without it those commands
 # fail at runtime, so the production deploy (docs/runbooks/PRODUCTION_DEPLOY.md) — which runs

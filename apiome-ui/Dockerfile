@@ -81,6 +81,9 @@ RUN SERVER="$(find /app/apiome-ui/.next/standalone -maxdepth 3 -name server.js !
 
 # Stage 3: Runner (Production)
 FROM node:alpine AS runner
+
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 WORKDIR /app
 
 # Set to production environment

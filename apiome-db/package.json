@@ -1,6 +1,7 @@
 {
   "name": "apiome-db",
-  "version": "0.339.0",
+  "version": "0.339.1",
+  "license": "Apache-2.0",
   "description": "Apiome database migrations and the direct-to-database admin CLI (apiome-db).",
   "author": "Apiome",
   "type": "module",

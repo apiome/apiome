@@ -1,6 +1,7 @@
 {
   "name": "pact-conformance-pact-js",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "pact-js against Apiome's Pact Broker API (PFX-1.8, #6921). Run by ../conformance.py in a node container.",
   "dependencies": {

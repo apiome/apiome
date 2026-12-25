@@ -444,6 +444,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ── Stage 2: runtime — Python REST API + a Node runtime to execute the TS import worker ──
 FROM python:3.12-slim
 
+LABEL org.opencontainers.image.licenses="Apache-2.0"
+
 WORKDIR /app
 
 # libpq5 for psycopg; nodejs to run the tsx-based spec-import worker. Create the non-root

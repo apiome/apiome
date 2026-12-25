@@ -1,10 +1,10 @@
 [project]
 name = "apiome-mock"
-version = "0.26.16"
+version = "0.26.17"
 description = "Objectified mock server runtime for Apiome (FastAPI)."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [{ name = "Apiome Team" }]
 keywords = ["fastapi", "apiome", "openapi", "mock"]
 classifiers = [
