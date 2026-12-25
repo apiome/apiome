@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.984.9] - 2026-12-24
+
+### Fixed
+- **A branch merge no longer overwrites a concurrent write to its target (RCH-18, #7541).** OpenAPI 1.796.9.
+  - The tip moves only if it is still the one the merge started from; otherwise 409 `STALE_HEAD`.
+
 ## [1.984.8] - 2026-12-24
 
 ### Fixed
