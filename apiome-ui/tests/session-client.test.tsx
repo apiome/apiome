@@ -166,6 +166,43 @@ describe('session-client (Better Auth)', () => {
     sessionStorage.clear();
   });
 
+  // RCU-61 (#7865): `sessionStorage` is per tab, so a tab that did not do the sign-out clears its own.
+  describe('remembered preview keys when the session ends', () => {
+    const stored = 'apiome.previewApiKey.v2:u1:t1';
+    const signedIn = { data: { user: {} }, isPending: false, refetch: jest.fn() };
+    const signedOut = { data: null, isPending: false, refetch: jest.fn() };
+
+    beforeEach(() => {
+      sessionStorage.setItem(stored, 'sk_1');
+      mockMapBetterAuthSession.mockImplementation((data: unknown) =>
+        data ? { user: { user_id: 'u1' }, expires: '' } : null
+      );
+    });
+    afterEach(() => sessionStorage.clear());
+
+    it('clears them in a tab that opens with no session', () => {
+      mockUseSession.mockReturnValue(signedOut);
+      renderHook(() => useAuthSession(), { wrapper: AuthSessionProvider });
+      expect(sessionStorage.getItem(stored)).toBeNull();
+    });
+
+    it('clears them when an open tab learns that the session is gone', () => {
+      mockUseSession.mockReturnValue(signedIn);
+      const { rerender } = renderHook(() => useAuthSession(), { wrapper: AuthSessionProvider });
+      expect(sessionStorage.getItem(stored)).toBe('sk_1');
+
+      mockUseSession.mockReturnValue(signedOut);
+      rerender();
+      expect(sessionStorage.getItem(stored)).toBeNull();
+    });
+
+    it('keeps them while the session is still loading', () => {
+      mockUseSession.mockReturnValue({ ...signedOut, isPending: true });
+      renderHook(() => useAuthSession(), { wrapper: AuthSessionProvider });
+      expect(sessionStorage.getItem(stored)).toBe('sk_1');
+    });
+  });
+
   // RCU-60 (#7864): `setActiveTenant` answers `null` when the server refuses the switch (a
   // membership removed or suspended after the list loaded). `update()` used to discard that
   // answer and resolve, so every caller showed the refused workspace as the active one.

@@ -79,7 +79,7 @@ export function clearLegacyPreviewApiKeys(): void {
   clearFamily(() => localStorage);
 }
 
-/** Forget every remembered preview key: on sign-out and on a workspace switch. */
+/** Forget every preview key this tab remembers: when the session ends and on a workspace switch. */
 export function clearAllPreviewApiKeys(): void {
   clearFamily(() => sessionStorage);
   clearLegacyPreviewApiKeys();

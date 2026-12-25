@@ -9,8 +9,9 @@
  * (`session-client.tsx`) then clears the Better Auth session and performs the
  * redirect.
  *
- * It also forgets the API keys the Published page remembered in this browser (RCU-61, #7865), so
- * they do not outlive the session on a shared machine.
+ * It also forgets the API keys the Published page remembered in this tab (RCU-61, #7865), so
+ * they do not outlive the session on a shared machine. Other tabs forget theirs when
+ * `AuthSessionProvider` learns there that the session is gone.
  */
 
 import { clearAllPreviewApiKeys } from '@/app/utils/preview-api-key-storage';
