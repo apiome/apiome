@@ -142,6 +142,7 @@ from .mcp_trust_baseline_routes import router as mcp_trust_baseline_router
 from .merge_request_routes import router as merge_request_router
 from .mock_broker_binding_routes import router as mock_broker_binding_router
 from .mock_broker_bindings import validate_broker_credential_keys
+from .mock_response_security import MockResponseSecurityMiddleware
 from .mock_routes import data_router as mock_data_router
 from .mock_routes import router as mock_router
 from .mock_sandbox import close_sandbox_client
@@ -328,7 +329,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.797.0",
+    version="1.797.1",
 )
 
 
@@ -381,6 +382,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# A mock answers with whatever media type its specification declares, so nothing under /v1/mock may
+# run as a page on the API's origin (RMK-11, #7735).
+app.add_middleware(MockResponseSecurityMiddleware, path_prefix="/v1/mock/")
 
 # Observability middleware is added last so it is the OUTERMOST layer (#3617): it assigns the
 # request id and binds the structured-log context before any other middleware or handler runs, and

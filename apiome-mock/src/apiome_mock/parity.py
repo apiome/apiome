@@ -57,6 +57,8 @@ COMPARED_HEADERS: tuple[str, ...] = (
     "content-type",
     "allow",
     "retry-after",
+    "x-content-type-options",
+    "content-security-policy",
     "x-mock-scenario",
     "x-mock-scenario-call",
     "x-mock-scenario-rule",

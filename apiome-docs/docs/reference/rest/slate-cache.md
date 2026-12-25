@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.797.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.797.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `slate-cache` · 10 operations
 
@@ -272,7 +272,7 @@ Operation id: `remove_cache_rule_v1_slate_environments__environment_id__cache_ru
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for remove cache rule. | `application/json` [`SlateSecurityDeleteRuleResponse`](#schema-slatesecuritydeleteruleresponse) |
+| 200 | Successful response for remove cache rule. | `application/json` [`DeleteRuleResponse`](#schema-deleteruleresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/slate/environments/{environment_id}/cache/trace` {#trace-cache-request-v1-slate-environments-environment-id-cache-trace-post}
@@ -330,6 +330,16 @@ A lane's complete cache policy.
 | `presetRules` | array of `CacheRuleBody` | yes | The preset's own rules, which decide where no expert rule matches. |
 | `updatedAt` | string or null | no | Updated At. |
 | `updatedBy` | string or null | no | Updated By. |
+
+### `DeleteRuleResponse` {#schema-deleteruleresponse}
+
+The outcome of a rule deletion.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deleted` | boolean | yes | False for a dry run. |
+| `dryRun` | boolean | yes | Whether this was a preview. |
+| `policyVersion` | integer | yes | The version after the write. |
 
 ### `HTTPValidationError` {#schema-httpvalidationerror}
 
@@ -458,16 +468,6 @@ The outcome of a rule write.
 | `rule` | `CacheRuleBody` or null | no | Rule. |
 | `policyVersion` | integer | yes | The version after the write. |
 | `warnings` | array of `CacheWarningBody` | no | Warnings. |
-
-### `SlateSecurityDeleteRuleResponse` {#schema-slatesecuritydeleteruleresponse}
-
-The outcome of a rule deletion.
-
-| Property | Type | Required | Description |
-| --- | --- | --- | --- |
-| `deleted` | boolean | yes | False for a dry run. |
-| `dryRun` | boolean | yes | Whether this was a preview. |
-| `policyVersion` | integer | yes | The version after the write. |
 
 ### `TraceCommandBody` {#schema-tracecommandbody}
 

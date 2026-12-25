@@ -1,0 +1,30 @@
+---
+slug: mock-content-sandboxed
+title: "Mock: a published specification can no longer run script on the mock's address"
+description: "Every mock response now carries nosniff and a sandboxing content security policy."
+authors: [apiome]
+---
+
+**Security fix.** A specification chooses the media type of its responses. One that declared
+`text/html` or `image/svg+xml` with script in the example had that script run in the browser of
+anybody who opened the address, with the origin of the mock, or of the REST API for a sandbox at
+`/v1/mock/{id}`. (#7735)
+
+{/* truncate */}
+
+### Fixed
+
+- **Every mock response is sandboxed.** Hosted, portable and serverless mocks, and sandboxes on the
+  REST API, send `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: sandbox; default-src 'none'`. A specification or scenario cannot change
+  them.
+- **Calls from code work as before.** The status, body and `Content-Type` are unchanged. A mock address
+  opened as a page in a browser no longer runs scripts or loads images and styles.
+- apiome-mock 0.27.3, apiome-rest 1.985.1 (OpenAPI 1.797.1).
+
+### For operators
+
+- Serve mocks from a domain of their own if you can, so browsers do not send them the session cookie.
+  See [Operating Apiome](/admin/operating-apiome).
+
+See [Security headers](/reference/mock-runtime/portable-mock-runtime#security-headers).

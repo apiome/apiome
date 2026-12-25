@@ -252,7 +252,8 @@ The corpus covers example-first responses, path parameters, request validation, 
 handling, forced statuses (`Prefer: code=`), scenarios and scenario sequences, declarative match
 rules and bounded templates, chaos injection and delay reporting, session-scoped CRUD and its
 isolation, fixture packs and the session-reset lifecycle, seeded deterministic synthesis, the
-synthesis and validation limits below, and the two operational endpoints.
+synthesis and validation limits below, the [security headers](#security-headers), and the two
+operational endpoints.
 
 The corpus document declares a `corpusVersion` and resolves a content digest over its canonical
 JSON, both reported in `--json` output under `corpus`. That identity is what a release-proof mock
@@ -295,7 +296,7 @@ apiome-mock parity \
 ```
 
 Compared: status, the mock's own semantic headers (`X-Mock-*`, `Content-Type`, `Allow`,
-`Retry-After`), and the body — structurally when both sides return JSON, so key order and
+`Retry-After`, `X-Content-Type-Options`, `Content-Security-Policy`), and the body — structurally when both sides return JSON, so key order and
 whitespace never register as a difference. Not compared: transport headers (`date`, `server`,
 `content-length`), which differ between a container and a hosted service without any *behavior*
 differing, and the reserved operational endpoints (`/health`, `/ready`), which describe the
@@ -392,6 +393,23 @@ counts the bytes of a chunked request as they arrive. The answer is `413` with a
 default). Those routes check `X-Internal-Service-Token` **before** reading the body, so a caller
 without the token gets `401` or `403` (or `503` when the token is not configured) and nothing is
 parsed.
+
+## Security headers
+
+A specification chooses the media type of its responses, so a mock may answer with `text/html` or
+`image/svg+xml` that has script in it. Every runtime — hosted, portable and serverless — therefore
+sends two headers with every HTTP response, errors included:
+
+```http
+X-Content-Type-Options: nosniff
+Content-Security-Policy: sandbox; default-src 'none'
+```
+
+The status, the body and the `Content-Type` are the ones the specification declares. Calls from code
+(`fetch`, an SDK, `curl`) work as before. A browser that opens the address as a page shows it without
+running scripts, submitting forms or loading images and styles. A specification or a scenario that
+sets either header itself does not change it. Sandboxes at `/v1/mock/{id}` on the REST API send the
+same headers.
 
 ## What the portable runtime does not do
 

@@ -31,6 +31,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 import structlog
+from app.mock_response_security import MockResponseSecurityMiddleware
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import RequestResponseEndpoint
@@ -202,6 +203,9 @@ def create_portable_app(bundle: LoadedBundle, settings: PortableSettings) -> Fas
                 digest=bundle.digest,
             )
             return response
+
+    # A spec chooses its media types, so no response may run as a page on this origin (#7735).
+    app.add_middleware(MockResponseSecurityMiddleware)
 
     @app.get(HEALTH_PATH)
     async def health() -> JSONResponse:

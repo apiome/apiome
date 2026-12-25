@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 import structlog
+from app.mock_response_security import MockResponseSecurityMiddleware
 from app.pact_capture import CAPTURE_HEADER, CAPTURE_URL_SEGMENT, REFUSAL_REASONS, CaptureHeaderProblem
 from app.pact_field_usage import FIELD_USAGE_SEGMENT, RECORDER_FILE, REPORT_FILE
 from app.pact_stub import STUB_HEADER, STUB_URL_SEGMENT
@@ -280,8 +281,11 @@ def create_app() -> FastAPI:
         internal_token=lambda: get_settings().internal_token,
     )
 
-    # Outermost: every route, limit and audit row sees the caller a relay signed for (#7736, RMK-12).
+    # Before the rest: every route, limit and audit row sees the caller a relay signed for (#7736, RMK-12).
     app.add_middleware(ClientAddressMiddleware, secret=lambda: get_settings().client_address_secret)
+
+    # Around everything: a spec chooses its media types, so no response may run as a page here (#7735).
+    app.add_middleware(MockResponseSecurityMiddleware)
 
     # The opt-in dev broker (#5735, XPC-2.1): reported only while its host resolves, so a stack
     # started without `--profile broker` answers exactly as before.

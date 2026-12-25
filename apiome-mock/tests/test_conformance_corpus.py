@@ -179,6 +179,7 @@ def test_the_corpus_covers_every_behavior_family() -> None:
         "chaos": ("chaos-error-injection", "chaos-delay"),
         "fixture": ("fixture-pack-listing", "seeded-session", "unknown-fixture-pack"),
         "determinism": ("seeded-synthesis",),
+        "security-headers": ("active-content", "error-responses-carry"),
     }
 
     missing = {

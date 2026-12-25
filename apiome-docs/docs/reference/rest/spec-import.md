@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.797.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.797.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `spec-import` · 16 operations
 
@@ -852,7 +852,7 @@ Multipart upload payload for starting a specification import (raw file bytes plu
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `file` | string (binary) | yes | Raw specification file bytes. |
+| `file` | string | yes | Raw specification file bytes. |
 | `metadata` | string | yes | JSON string matching SpecImportStartMetadata (project, version, source_kind, options). |
 
 ### `SpecImportRollbackResponse` {#schema-specimportrollbackresponse}

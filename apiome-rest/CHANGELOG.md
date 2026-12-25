@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.985.1] - 2026-12-25
+
+### Security
+- **Mock responses at `/v1/mock/{id}` cannot run script on the API's origin (RMK-11, #7735).** OpenAPI 1.797.1.
+  - Every response there carries `X-Content-Type-Options: nosniff` and
+    `Content-Security-Policy: sandbox; default-src 'none'`; a scenario cannot replace them.
+
 ## [1.985.0] - 2026-12-25
 
 ### Security
