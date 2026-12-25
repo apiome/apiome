@@ -1,0 +1,144 @@
+---
+title: Upgrade notes — database (RC10)
+description: "Migrations V400 to V490: the maintenance window, the steps, and the bloat check."
+sidebar_position: 2.67
+tags: [admin, operations]
+---
+
+RC10 includes migrations `V400` to `V490`. Some of them hold a table for as long as they run, and
+everything that reads that table waits. **Upgrade in a maintenance window, with Apiome stopped.**
+
+## Does this apply to you?
+
+List what is pending, with the new release's `apiome-db`:
+
+```bash
+apiome-db migrate status
+```
+
+- **Scripts between `V400` and `V490` are pending, and the database holds data:** follow this page.
+- **None of them is pending:** the long locks are behind you. Go to
+  [Check for bloat afterwards](#check-for-bloat-afterwards).
+- **The database is new and empty:** there is nothing to wait for. Run `migrate` as usual.
+
+## Why a window
+
+| Migration | What waits while it runs |
+| --- | --- |
+| `V409` | Reads and writes of `properties`: a stored column rewrites the table |
+| `V418`, `V419` | Reads and writes of `classes`, `projects`, `versions`, `users`, `tenants`, `api_keys` and others: indexes are dropped, and each table stays locked until the script ends |
+| `V420`, `V421` | Reads and writes of `tenant_repository_files`, `usage_hourly` and `usage_daily`: rewritten |
+| `V422` | Reads and writes of `versions`: two stored columns rewrite the table and rebuild all its indexes |
+| `V424`, `V428` | Writes to published versions: each updates every one of them, then builds indexes |
+| `V442`, `V467`, `V480` | Every request made with an API key: a constraint on `api_keys` is checked against all rows |
+
+Each migration gives up on a lock after 5 seconds and is
+[tried again](./operating-apiome.mdx#when-migrate-waits-or-gives-up-on-a-lock). That limits how long a
+migration waits for a lock. It does not limit how long it holds one.
+
+## How long it takes
+
+Nobody has timed this upgrade as a whole on a production-sized database. These are the times the
+migrations' authors measured one by one, with no other traffic:
+
+| Migration | Time | Measured on |
+| --- | --- | --- |
+| `V412` to `V417` | 8 seconds | 200,000 versions |
+| `V418` to `V421` | 7 seconds | 1,000,000 classes, 500,000 daily usage rows |
+| `V422` | about 1 second | 200,000 versions **without embeddings**; expect more with them |
+| `V424` | 18 seconds | 180,000 published versions, 3,100,000 class properties |
+| `V428` | 84 seconds | 20,000 versions with embeddings |
+
+To know your own time, restore last night's backup into a scratch database and run the upgrade
+there first. Plan a window of at least twice that time, plus the time a restore takes.
+
+## Before the window
+
+1. **Check free disk space.** `V422` writes a second copy of `versions` and its indexes before it
+   removes the first. Keep at least twice this size free:
+
+   ```sql
+   SELECT pg_size_pretty(pg_total_relation_size('apiome.versions'));
+   ```
+
+2. **Preview the upgrade:** `apiome-db migrate --dry-run`. It also stops on an
+   [invalid index](./operating-apiome.mdx#when-migrate-refuses-because-of-an-invalid-index), so you
+   can repair it before the window.
+
+You do not need to build indexes ahead of time: with Apiome stopped, nobody waits for them.
+
+## In the window
+
+1. **Stop everything that uses the database:** the API, worker, scheduler, MCP server, UI, browse
+   site and mock. Leave PostgreSQL running.
+2. **Take a full backup.** Migrations only go forward, so this is the way back.
+3. **Optional, if you use semantic search:** drop the old vector index. `V428` replaces and drops it
+   anyway; without it, `V422`, `V424` and `V428` do not have to maintain it. Skip this step if
+   `V428` is not pending.
+
+   ```sql
+   DROP INDEX IF EXISTS apiome.idx_versions_mcp_public_embedding_hnsw;
+   ```
+
+4. **Run `apiome-db migrate`.**
+5. **Run `VACUUM (ANALYZE) apiome.versions;`** so the space of the replaced rows can be used again.
+6. **Start the new release** and check that it is healthy.
+
+With the production Compose stack, the commands are in `docs/runbooks/PRODUCTION_DEPLOY.md`, section 7.2.
+
+## If a migration fails
+
+Each of these migrations runs in one transaction. A failed one is rolled back, and the ones before it
+stay applied. Fix what the message names, then run `apiome-db migrate` again: it continues from the
+migration that failed. Do not start the old release on a half-upgraded database. To give up, restore
+the backup from step 2.
+
+## Check for bloat afterwards
+
+`V424` and `V428` each rewrote every published version. PostgreSQL keeps the replaced rows' space in the
+table and its indexes, so `versions` can stay larger than it needs to be. Check once after the
+upgrade, also if you upgraded some time ago. These queries only read:
+
+```sql
+-- Dead rows, and when the table was last vacuumed.
+SELECT n_live_tup, n_dead_tup, last_vacuum, last_autovacuum
+  FROM pg_stat_user_tables
+ WHERE schemaname = 'apiome' AND relname = 'versions';
+
+-- The size of the table and of each index.
+SELECT pg_size_pretty(pg_table_size('apiome.versions')) AS table_size;
+SELECT indexrelid::regclass AS index, pg_size_pretty(pg_relation_size(indexrelid)) AS size
+  FROM pg_index
+ WHERE indrelid = 'apiome.versions'::regclass
+ ORDER BY pg_relation_size(indexrelid) DESC;
+```
+
+To measure the unused space, use PostgreSQL's `pgstattuple` extension. Creating it needs a superuser
+(on a managed database, the provider's admin role):
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pgstattuple;
+
+SELECT dead_tuple_percent, approx_free_percent
+  FROM pgstattuple_approx('apiome.versions');
+
+SELECT c.relname AS index, s.avg_leaf_density
+  FROM pg_index x
+  JOIN pg_class c ON c.oid = x.indexrelid
+  JOIN pg_am a ON a.oid = c.relam AND a.amname = 'btree'
+ CROSS JOIN LATERAL pgstatindex(c.oid::regclass) s
+ WHERE x.indrelid = 'apiome.versions'::regclass
+ ORDER BY s.avg_leaf_density;
+```
+
+| What you see | What to do |
+| --- | --- |
+| `n_dead_tup` above a fifth of `n_live_tup`, or never vacuumed | `VACUUM (ANALYZE) apiome.versions;` Reads and writes continue. |
+| An index with `avg_leaf_density` below 50 | `REINDEX INDEX CONCURRENTLY apiome.<index>;` Reads and writes continue. A new index starts at about 90. |
+| `approx_free_percent` above 50 | Usually nothing: new versions fill that space. To give it back to the disk, run `VACUUM (FULL, ANALYZE) apiome.versions;` in a maintenance window. Everything that reads `versions` waits for it. |
+
+The limits are rules of thumb. A small table can pass them without being slow.
+
+Run `VACUUM` and `REINDEX … CONCURRENTLY` on their own, outside a transaction, with free disk space for
+a copy of the index. If a concurrent rebuild is interrupted, it leaves an
+[invalid index](./operating-apiome.mdx#when-migrate-refuses-because-of-an-invalid-index) to drop.

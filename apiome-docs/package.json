@@ -1,6 +1,6 @@
 {
   "name": "apiome-docs",
-  "version": "0.740.17",
+  "version": "0.740.18",
   "license": "Apache-2.0",
   "private": true,
   "description": "The Apiome documentation site (Docusaurus).",

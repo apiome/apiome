@@ -1,0 +1,29 @@
+---
+slug: database-upgrade-notes-rc10
+title: "Upgrade the RC10 database in a maintenance window"
+description: "Upgrade notes for migrations V400 to V490, a bloat check for the versions table, and a migrate that stops on an invalid index."
+authors: [apiome]
+---
+
+**Self-hosted.** Upgrading a database with data across migrations `V400` to `V490` makes requests wait
+while tables are rewritten. Do it in a maintenance window, with Apiome stopped. (#7799)
+
+{/* truncate */}
+
+## Before you upgrade
+
+- **Migrations between `V400` and `V490` pending?** Follow the
+  [database upgrade notes](/admin/upgrade-to-rc10-database): check the free disk space, stop
+  Apiome, back up, migrate, vacuum `versions`.
+- **Already past `V490`?** The locks are behind you. Run the
+  [bloat check](/admin/upgrade-to-rc10-database#check-for-bloat-afterwards) on `versions` once.
+
+## Fixed
+
+- **`migrate` could leave a table without an index.** If you built an index ahead of an upgrade with
+  `CREATE INDEX CONCURRENTLY` and the build failed, `migrate` took the unusable index for the real
+  one and dropped the index it replaces. `apiome-db migrate`, and its `--dry-run`, now stop before
+  the first migration and print the statement that
+  [repairs the index](/admin/operating-apiome#when-migrate-refuses-because-of-an-invalid-index).
+
+- apiome-db 0.339.2.

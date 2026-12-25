@@ -385,6 +385,11 @@ in `pg_stat_activity`, let it finish, and run the step again (or pass `--lock-ti
 `--lock-retries <n>` to `migrate`). If `migrate` reports a version recorded as applied more than
 once, run `dc --profile migrate run --rm migrate repair` first (#7777).
 
+`migrate` and `migrate --dry-run` also stop when an `apiome` index is invalid (a concurrent build
+that failed). Run the `REINDEX` or `DROP` statement they print, then run the step again (#7799).
+
+If the dry run lists any script between V400 and V490, don't upgrade under traffic: follow §7.2.
+
 ### 7.1 Upgrading across the linked-account token encryption change (#4960, migration V275)
 
 Before V275, linked-account OAuth tokens and personal access tokens were stored in plaintext.
@@ -413,6 +418,35 @@ any OAuth sign-up still in flight — that sign-up completes, without a stored p
 **Rotating the key:** add a higher version to the map in both services
 (`{"1": "<old>", "2": "<new>"}`), redeploy, and run the same command — it re-seals every row under
 the newest version. Remove the old version only once it reports `tokens_resealed: 0`.
+
+### 7.2 Upgrading across V400–V490 (#7799): a maintenance window
+
+These scripts rewrite `versions` and other large tables and hold them locked until each script ends,
+so requests stall for that long. Apiome's own production has already run them; this is for an
+installation that has not. Why, how long, and the disk space to keep free:
+`apiome-docs/docs/admin/upgrade-to-rc10-database.mdx`.
+
+```bash
+cd /opt/apiome
+# check out the target release and `dc build` first, as in §7: neither needs the window
+dc --profile migrate run --rm migrate migrate --dry-run   # GATE: lists V400–V490 as pending
+
+# The window starts. Stop everything that uses the database; leave postgres up. Stop the UI,
+# browse site and mock too where they run outside this stack.
+dc stop rest apiome-worker apiome-scheduler mcp studio caddy
+dc --profile ops run --rm backup full                     # rollback point (§8)
+dc --profile migrate run --rm migrate                     # apply; if it fails, fix and run it again
+dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "VACUUM (ANALYZE) apiome.versions"'
+dc up -d
+dc ps                                                     # verify healthy; the window ends
+```
+
+A failed script is rolled back and the ones before it stay applied, so running `migrate` again
+continues from it. Don't start the old release on a half-upgraded database: finish, or restore (§8).
+
+**Afterwards, once, also where V400–V490 ran long ago:** V424 and V428 each updated every published
+revision, which can leave `versions` and its indexes larger than they need to be. Run the queries of
+*Check for bloat afterwards* on that page; they say when a `VACUUM` or `REINDEX INDEX CONCURRENTLY` is due.
 
 ---
 
