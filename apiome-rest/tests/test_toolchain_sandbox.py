@@ -394,7 +394,7 @@ runner = ToolchainRunner(
     default_timeout_seconds=15.0,
     default_policy=SandboxPolicy(network_enforcement=sys.argv[2]),
 )
-code = "import os; print(os.path.exists('/proc/self/ns/net') and os.readlink('/proc/self/ns/net'))"
+code = "import os; print(os.path.lexists('/proc/self/ns/net') and os.readlink('/proc/self/ns/net'))"
 spec = ToolSpec(key="ns", executable=sys.executable, base_args=("-c", code), parses_json=False)
 print(asyncio.run(runner.run_spec(spec)).stdout.strip())
 """
