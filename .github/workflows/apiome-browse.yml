@@ -94,6 +94,26 @@ jobs:
             < apiome-browse/scripts/image-lockfile-check.mjs > "$installed"
           node apiome-browse/scripts/image-lockfile-check.mjs compare "$installed" yarn.lock
 
+      # `next start` loads next.config.ts again, so an image can build and still not start. Any HTTP
+      # answer passes: there is no database here, so a page may answer 500.
+      - name: Check the image starts
+        env:
+          IMAGE: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          container=$(docker run -d "$IMAGE")
+          trap 'docker rm -f "$container" > /dev/null' EXIT
+          for _ in $(seq 1 30); do
+            if docker exec "$container" node -e \
+              'fetch("http://127.0.0.1:3003/", { signal: AbortSignal.timeout(5000) }).then(() => process.exit(0), () => process.exit(1))'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The apiome-browse image does not start or answer on port 3003."
+          docker logs "$container"
+          exit 1
+
       - name: Push Docker image
         run: |
           chmod +x .github/scripts/docker-push-with-retry.sh

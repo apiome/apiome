@@ -102,8 +102,10 @@ COPY --from=builder /app/apiome-browse/.next ./.next
 # Copy public directory
 COPY --from=builder /app/apiome-browse/public ./public
 
-# Copy next.config.ts if it exists
-COPY --from=builder /app/apiome-browse/next.config.ts* ./
+# Copy next.config.ts and the module it imports: `next start` compiles and loads the config again, so
+# every relative import in it must exist here too (dockerImageLockfile.test.ts checks this).
+COPY --from=builder /app/apiome-browse/next.config.ts ./next.config.ts
+COPY --from=builder /app/apiome-browse/lib/security-headers.ts ./lib/security-headers.ts
 
 # Set ownership to non-root user
 RUN chown -R nextjs:nodejs /app

@@ -83,6 +83,36 @@ describe('apiome-browse image install', () => {
   });
 });
 
+describe('apiome-browse image runtime config', () => {
+  const runner = instructions.slice(instructions.search(/^FROM .* AS runner$/m));
+
+  /**
+   * Every file `entry` reaches through relative imports, itself included.
+   *
+   * @param entry - A TypeScript file, relative to apiome-browse.
+   * @param seen - The files found so far.
+   * @returns The files, relative to apiome-browse.
+   */
+  const relativeImports = (entry: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(entry)) return seen;
+    seen.add(entry);
+    const source = read(`apiome-browse/${entry}`);
+    for (const [, target] of source.matchAll(/(?:from|import)\s+['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      relativeImports(`${path.posix.join(path.posix.dirname(entry), target)}.ts`, seen);
+    }
+    return seen;
+  };
+
+  // `next start` loads next.config.ts again, so a module it imports must be in the runner stage too.
+  it('ships next.config.ts and every module it imports', () => {
+    const files = relativeImports('next.config.ts');
+    expect(files).toContain('lib/security-headers.ts');
+    for (const file of files) {
+      expect(runner).toContain(`COPY --from=builder /app/apiome-browse/${file} ./${file}`);
+    }
+  });
+});
+
 describe('apiome-browse image context', () => {
   it('sends the root manifest, lockfile, Yarn config and every workspace manifest', () => {
     const allowed = new Set(
@@ -127,6 +157,12 @@ describe('apiome-browse workflow', () => {
     expect(workflow).toContain('--input-type=module - list /app/node_modules');
     expect(check).toBeGreaterThan(-1);
     expect(check).toBeLessThan(push);
+  });
+
+  it('starts the built image before pushing it', () => {
+    const start = workflow.indexOf('Check the image starts');
+    expect(start).toBeGreaterThan(-1);
+    expect(start).toBeLessThan(workflow.indexOf('docker-push-with-retry.sh'));
   });
 
   it('runs when the root lockfile changes', () => {

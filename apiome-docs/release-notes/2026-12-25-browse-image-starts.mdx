@@ -1,0 +1,18 @@
+---
+slug: browse-image-starts
+title: "The browse site's image starts again"
+description: "The apiome-browse image left out a file its configuration needs, so the container failed at start. The file is in the image, and CI starts the image before publishing it."
+authors: [apiome]
+---
+
+**Fixed.** The `apiome-browse` container failed at start with
+`Cannot find module './lib/security-headers'`. The image now carries that file.
+
+{/* truncate */}
+
+- **Checked before publishing.** The image is now started once in CI, and is not published when it
+  does not answer.
+
+## Upgrading
+
+Pull `apiome-browse` 0.73.1 or later and restart it. No setting changes.
