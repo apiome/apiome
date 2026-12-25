@@ -101,11 +101,12 @@ export async function runBackupCreate(
     printRecord(mode, { ...manifest, dir, offsiteDir: offsiteDir ?? null });
     return;
   }
-  note(`Backup created: ${manifest.id}`);
+  note(`${manifest.kind === "full" ? "Backup" : "Data-record export"} created: ${manifest.id}`);
   note(`  scope:      ${manifest.kind}${label ? ` (${label})` : ""}`);
   note(`  artifact:   ${manifest.artifact} (${manifest.sizeBytes} bytes${manifest.encrypted ? ", encrypted" : ""})`);
   note(`  recovery:   ${manifest.rpoMarker ?? "n/a"}`);
   note(`  written to: ${dir}${offsiteDir ? ` and off-site ${offsiteDir}` : ""}`);
+  if (manifest.kind !== "full") note(DATA_RECORDS_ONLY);
 }
 
 export async function runBackupList(
@@ -175,12 +176,12 @@ export async function runBackupRestore(
     printRecord(mode, result);
     return;
   }
-  note(`Restored backup ${manifest.id} into sandbox schema "${result.sandboxSchema}".`);
+  note(`Replayed data-record export ${manifest.id} into sandbox schema "${result.sandboxSchema}".`);
   note(`  records restored: ${result.recordsRestored}`);
   note(`  deleted at point: ${result.deletedCount}`);
   note(`  events applied:   ${result.eventsApplied}`);
   note(`  recovery point:   ${result.asOf ?? "latest"}`);
-  note(`Inspect with:  SELECT * FROM "${result.sandboxSchema}".pitr_records;`);
+  note(`Inspect with:  SELECT * FROM "${result.sandboxSchema}".replayed_records;`);
 }
 
 export type PruneOptions = {
@@ -259,7 +260,7 @@ function describePrune(
 
 export type DrillOptions = {
   backupId?: string;
-  /** Drill the newest full backup instead of the newest logical one. */
+  /** Drill the newest full backup instead of the newest data-record export. */
   full?: boolean;
   outDir?: string;
   keyFile?: string;
@@ -270,7 +271,7 @@ export type DrillOptions = {
   rpoTargetMinutes?: number;
 };
 
-/** Pick the backup a drill runs against: `--backup-id`, else the newest full or logical one. */
+/** Pick the backup a drill runs against: `--backup-id`, else the newest full backup or data-record export. */
 function selectDrillBackup(backups: BackupManifest[], opts: DrillOptions, dir: string): BackupManifest {
   if (opts.backupId) {
     const found = backups.find((b) => b.id === opts.backupId);
@@ -399,6 +400,11 @@ export async function runBackupDump(
   if (offsiteDir) note(`  off-site:   ${offsiteDir}`);
   note(`  check it:   apiome-db backup drill --backup-id ${manifest.id}`);
 }
+
+/** Printed after a data-record export, so nobody takes it for a backup of the workspace. */
+const DATA_RECORDS_ONLY =
+  "NOTE: a data-record export holds class_schema, data_record and data_snapshot only. Projects, versions, " +
+  "members, API keys and contracts are not in it: take a full backup (--full) for those.";
 
 const UNENCRYPTED_WARNING =
   "WARNING: backup written UNENCRYPTED (no key provided). Do not store off-site as-is.";

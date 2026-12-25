@@ -28,7 +28,7 @@ Every member can read the ledger (it needs `members:view`, which every built-in 
 <Screenshot id="audit-filtered" alt="The ledger filtered to Permissions and searched for release, leaving one event" />
 
 The table's columns — **When**, **Actor**, **Event**, **Target** and **Source** (web, api, api_key,
-admin, sso, scim or system) — all sort. The foot reads *Showing 1–25 of 140 events · newest first*;
+admin, cli, sso, scim or system) — all sort. The foot reads *Showing 1–25 of 140 events · newest first*;
 one read reaches at most the 1,000 most recent entries in the range, so narrow the range to reach
 older ones. **Refresh** reloads the ledger.
 
@@ -109,6 +109,24 @@ a session token, an IP address or a full browser string.
 
 A request for a sign-in link is not recorded. A link that was never used leaves no trace in the
 audit.
+
+## Admin CLI events
+
+Someone who runs your Apiome installation can change a workspace from the server with the `apiome-db`
+command. Each change writes a row with source `cli` and actor *apiome-db CLI*: the command signs in to
+the database, so the ledger cannot say which person ran it.
+
+| Event | Recorded when |
+|---|---|
+| `cli.tenant.created`, `cli.tenant.deleted` | The workspace is created or disabled. |
+| `cli.tenant.sample_provisioned` | The sample project is added. |
+| `cli.member.added`, `cli.member.removed` | A member is added or removed; the detail says whether the administrator role changed too. |
+| `cli.member.admin_granted`, `cli.member.admin_revoked` | A member gains or loses the administrator role. |
+| `cli.api_key.created`, `cli.api_key.revoked` | An API key is created or revoked. The detail holds its prefix and scopes, never the key. |
+
+Changes to a user's account (creation, a password reset, deletion) belong to no workspace, so they
+are not on this page. Neither is a workspace's permanent deletion, which removes its ledger. The
+operator finds both in the database: see the `apiome-db` README.
 
 ## Pact Broker events
 

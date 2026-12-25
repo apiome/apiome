@@ -399,11 +399,17 @@ tenantsCmd
 tenantsCmd
   .command("delete <tenant>")
   .description("Soft-delete (disable) a tenant; --hard removes the row (tenant = slug or id)")
-  .option("--hard", "Permanently delete (cascades members & API keys)", false)
+  .option("--hard", "Permanently delete the tenant and every row that cascades from it (lists the rows per table, then asks for the slug)", false)
+  .option("--confirm-slug <slug>", "With --hard: the tenant's slug, instead of typing it at the prompt (--yes is not enough)")
   .action(async (tenant: string, opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
     await withClient(connectionOf(g), (client) =>
-      tenants.deleteTenant(client, tenant, { hard: Boolean(opts.hard), yes: Boolean(g.yes) }, modeOf(g)),
+      tenants.deleteTenant(
+        client,
+        tenant,
+        { hard: Boolean(opts.hard), yes: Boolean(g.yes), confirmSlug: opts.confirmSlug },
+        modeOf(g),
+      ),
     );
   });
 
@@ -518,7 +524,7 @@ apiKeysCmd
 // ───────────────────────────── backup ────────────────────────────
 const backupCmd = program
   .command("backup")
-  .description("Dump, create, list, restore, decrypt, prune, and drill database backups (logical + PITR)");
+  .description("Take, list, decrypt, prune and drill database backups, and export / replay data records");
 
 backupCmd
   .command("dump")
@@ -549,10 +555,10 @@ backupCmd
 
 backupCmd
   .command("create")
-  .description("Create a backup (logical tenant/project export, or --full pg_dump of the cluster)")
-  .option("--tenant <tenant>", "Scope the backup to a tenant (slug or id)")
-  .option("--project <project>", "Scope to a project within --tenant (slug or id)")
-  .option("--full", "Whole-cluster logical backup via pg_dump (ignores --tenant/--project)", false)
+  .description("Back up the whole database (pg_dump), or with --tenant export its data records (class_schema, data_record, data_snapshot only)")
+  .option("--tenant <tenant>", "Data-record export of this tenant (slug or id); not a backup of the workspace")
+  .option("--project <project>", "Limit the data-record export to a project within --tenant (slug or id)")
+  .option("--full", "The whole database via pg_dump (the default without --tenant; ignores --tenant/--project)", false)
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
   .option("--offsite <dir>", "Also mirror the artifact to this off-site directory (env: APIOME_BACKUP_OFFSITE_DIR)")
   .option("--encrypt-key-file <path>", "32-byte AES-256 key file (env: APIOME_BACKUP_KEY)")
@@ -588,9 +594,9 @@ backupCmd
 
 backupCmd
   .command("restore <backup-id>")
-  .description("Restore a logical backup into a sandbox schema (PITR via --as-of); never touches apiome")
+  .description("Replay a data-record export into a sandbox schema (up to --as-of); never touches apiome")
   .requiredOption("--sandbox <schema>", "Target sandbox schema name (created/replaced)")
-  .option("--as-of <timestamp>", "Recover state as of an ISO 8601 instant (default: latest)")
+  .option("--as-of <timestamp>", "Data-record exports: replay events recorded up to this ISO 8601 instant (default: all)")
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
   .option("--encrypt-key-file <path>", "32-byte AES-256 key file (env: APIOME_BACKUP_KEY)")
   .action(async (backupId: string, opts, cmd: Command) => {
@@ -653,15 +659,15 @@ backupCmd
 backupCmd
   .command("drill")
   .description(
-    "Restore a backup into a throwaway sandbox schema (logical) or scratch database (full), verify it against its manifest, and measure RPO/RTO",
+    "Restore a backup into a scratch database (full) or a throwaway sandbox schema (data-record export), verify it against its manifest, and measure RPO/RTO",
   )
-  .option("--backup-id <id>", "Backup to drill (default: newest logical backup, or newest full with --full)")
+  .option("--backup-id <id>", "Backup to drill (default: newest data-record export, or newest full backup with --full)")
   .option("--full", "Drill the newest full backup (pg_restore into a scratch database)", false)
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
   .option("--encrypt-key-file <path>", "32-byte AES-256 key file (env: APIOME_BACKUP_KEY)")
-  .option("--sandbox <schema>", "Logical backups: sandbox schema name (default: derived from the backup id)")
+  .option("--sandbox <schema>", "Data-record exports: sandbox schema name (default: derived from the backup id)")
   .option("--scratch-database <name>", "Full backups: scratch database to create and drop (default: derived from the backup id)")
-  .option("--as-of <timestamp>", "Recover state as of an ISO 8601 instant (default: latest)")
+  .option("--as-of <timestamp>", "Data-record exports: replay events recorded up to this ISO 8601 instant (default: all)")
   .option("--rto-target-minutes <n>", "Warn if measured restore time exceeds N minutes")
   .option("--rpo-target-minutes <n>", "Warn if the recovery-point age exceeds N minutes")
   .action(async (opts, cmd: Command) => {
