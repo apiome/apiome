@@ -1,0 +1,22 @@
+---
+slug: migration-v509
+title: "The database migrates again"
+description: "Two migrations shared the number V508, so migrate refused to run. One is now V509."
+authors: [apiome]
+---
+
+**Fixed.** `apiome-db migrate` stopped with `Duplicate migration version`, because two
+migrations were both numbered V508. The one that marks the sample project is now V509.
+
+{/* truncate */}
+
+## Upgrading
+
+Run `migrate` as usual. V508 raises the Free plan's limits and V509 marks the sample project. V509
+is safe on a database that already has the marker.
+
+If you ran `migrate` from a development build that held only the sample-project V508, that database
+has recorded V508 without the new Free plan limits: apply
+`V508__free_plan_five_projects_sample_uncounted_8116.sql` to it by hand, or recreate it.
+
+- apiome-db 0.337.2.
