@@ -29,6 +29,7 @@ const connectionPool = require('./db') as Pool;
 
 import { getAuthSession } from '../auth/server-session';
 import { isUuid } from '../comment-discussion';
+import { memberTenantsSql } from './member-tenants';
 
 /**
  * Record one open of a project by the signed-in reader.
@@ -51,7 +52,7 @@ export async function recordProjectViewForSession(projectId: string): Promise<bo
        FROM apiome.projects p
        WHERE p.id = $2::uuid
          AND p.deleted_at IS NULL
-         AND p.tenant_id IN (SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $1::uuid)
+         AND p.tenant_id IN ${memberTenantsSql('$1::uuid')}
        ON CONFLICT (user_id, project_id) DO UPDATE
        SET last_viewed_at = CURRENT_TIMESTAMP,
            view_count = apiome.project_views.view_count + 1`,

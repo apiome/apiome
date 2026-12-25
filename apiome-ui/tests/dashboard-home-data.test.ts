@@ -14,7 +14,7 @@
  * 2. **Every section fails soft, on its own.** Home's job is to be the way into work; a page that
  *    cannot count publishes must still list projects. So one query throwing costs its panel and
  *    nothing else.
- * 3. **Nothing crosses a workspace boundary.** Every statement scopes through `tenant_users`,
+ * 3. **Nothing crosses a workspace boundary.** Every statement scopes through `memberTenantsSql`,
  *    including the breadcrumb's workspace lookup — `current_tenant_id` arrives from a session the
  *    reader's own client can ask to update, so it is re-checked rather than trusted.
  *
@@ -26,6 +26,10 @@ import { getAuthSession } from './__mocks__/server-session';
 
 // The session this suite scripts (RCU-67, #7871: server tests no longer get it implicitly).
 jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
+jest.mock('../lib/rest-auth', () => ({
+  REST_API_BASE_URL: 'http://rest.test/v1',
+  createRestAuthHeaders: jest.fn(() => ({ Authorization: 'Bearer test' })),
+}));
 import {
   ATTENTION_HREF,
   PROJECT_PIN_LIMIT,
@@ -53,6 +57,7 @@ jest.mock('../lib/db/db', () => ({
 }));
 
 import { getDashboardHomeForSession } from '../lib/db/dashboard-home';
+import { memberTenantsSql } from '../lib/db/member-tenants';
 
 /** Statement fragments, one per section, unique to that section's SQL. */
 const SECTION = {
@@ -79,6 +84,24 @@ function answer(fragment: string, rows: unknown[]): void {
 function fail(fragment: string, message = 'connection terminated'): void {
   responders.set(fragment, () => Promise.reject(new Error(message)));
 }
+
+/** The reader's grants per workspace slug, as apiome-rest answers them; an absent slug is refused. */
+const grants = new Map<string, { is_admin?: boolean; permissions?: string[] }>();
+const fetchMock = jest.fn(async (url: string) => {
+  const answered = grants.get(/\/access\/([^/]+)\/permissions\/me$/.exec(url)?.[1] ?? '');
+  return { ok: answered !== undefined, json: async () => answered };
+});
+const originalFetch = global.fetch;
+
+/** One expiring key; the same row answers the workspace lookup and the key read. */
+const KEY_ROW = {
+  tenant_id: 'tenant-1',
+  slug: 'acme-corp',
+  key_id: 'k-1',
+  key_name: 'ci-deploy',
+  tenant_name: 'Acme Corp',
+  expires_at: new Date(Date.now() - 2 * 86_400_000),
+};
 
 /** Now, as a fixed instant the fixtures are stated relative to. */
 const DAY_MS = 86_400_000;
@@ -107,12 +130,17 @@ function projectRow(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   queries.length = 0;
   responders.clear();
+  grants.clear();
+  grants.set('acme-corp', { permissions: ['api_keys:view'] });
+  fetchMock.mockClear();
+  global.fetch = fetchMock as unknown as typeof fetch;
   (getAuthSession as jest.Mock).mockReset();
   (getAuthSession as jest.Mock).mockResolvedValue(SESSION);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
+  global.fetch = originalFetch;
   jest.restoreAllMocks();
 });
 
@@ -160,10 +188,12 @@ describe('getDashboardHomeForSession — who it reads for', () => {
     }
   });
 
-  it('scopes every statement through tenant_users', async () => {
+  it('scopes every statement to active memberships of live workspaces (RCU-35)', async () => {
+    answer(SECTION.keys, [KEY_ROW]);
     await getDashboardHomeForSession();
+    expect(queries).toHaveLength(11);
     for (const { sql } of queries) {
-      expect(sql).toContain('FROM apiome.tenant_users WHERE user_id = $1');
+      expect(sql).toContain(memberTenantsSql());
     }
   });
 
@@ -174,7 +204,7 @@ describe('getDashboardHomeForSession — who it reads for', () => {
     const home = await getDashboardHomeForSession();
 
     const workspace = queries.find((entry) => entry.sql.includes(SECTION.workspace));
-    expect(workspace?.sql).toContain('FROM apiome.tenant_users WHERE user_id = $1');
+    expect(workspace?.sql).toContain(memberTenantsSql());
     expect(workspace?.params).toEqual(['user-1', 'tenant-1']);
     expect(home.workspaceName).toBeNull();
   });
@@ -488,14 +518,7 @@ describe('the needs-attention sections', () => {
     answer(SECTION.lint, [
       { version_row_id: 'v-9', version_id: 'v2.4.0', project_name: 'Payments API', error_count: 4 },
     ]);
-    answer(SECTION.keys, [
-      {
-        key_id: 'k-1',
-        key_name: 'ci-deploy',
-        tenant_name: 'Acme Corp',
-        expires_at: new Date(Date.now() - 2 * DAY_MS),
-      },
-    ]);
+    answer(SECTION.keys, [KEY_ROW]);
 
     const home = await getDashboardHomeForSession();
     expect(home.attention.map((item) => item.kind)).toEqual(['key', 'lint', 'sunset']);
@@ -541,12 +564,54 @@ describe('the needs-attention sections', () => {
     expect(entry?.sql).toContain("ak.kind = 'workspace'");
   });
 
+  it('never reads a removed key (RCU-35)', async () => {
+    answer(SECTION.keys, [KEY_ROW]);
+    await getDashboardHomeForSession();
+    const keyReads = queries.filter((entry) => entry.sql.includes(SECTION.keys));
+    expect(keyReads).toHaveLength(2);
+    for (const { sql } of keyReads) expect(sql).toContain('ak.deleted_at IS NULL');
+  });
+
+  it('reads key names only for the workspaces where the reader holds api_keys:view (RCU-35)', async () => {
+    grants.set('globex', { permissions: ['projects:view'] });
+    grants.set('initech', { is_admin: true });
+    answer(SECTION.keys, [
+      KEY_ROW,
+      { ...KEY_ROW, tenant_id: 'tenant-2', slug: 'globex' },
+      { ...KEY_ROW, tenant_id: 'tenant-3', slug: 'initech' },
+      { ...KEY_ROW, tenant_id: 'tenant-4', slug: 'refused-by-rest' },
+    ]);
+    await getDashboardHomeForSession();
+
+    const [tenants, keys] = queries.filter((entry) => entry.sql.includes(SECTION.keys));
+    expect(tenants.sql).not.toContain('ak.name');
+    expect(keys.sql).toContain('ak.tenant_id = ANY($3::uuid[])');
+    expect(keys.params[2]).toEqual(['tenant-1', 'tenant-3']);
+  });
+
+  it.each([
+    ['the role lacks the grant', () => grants.set('acme-corp', { permissions: ['projects:view'] })],
+    ['apiome-rest refuses', () => grants.clear()],
+    ['apiome-rest cannot be reached', () => fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'))],
+  ])('names no key, and never reads one, when %s (RCU-35)', async (_when, arrange) => {
+    arrange();
+    answer(SECTION.keys, [KEY_ROW]);
+    const home = await getDashboardHomeForSession();
+    expect(home.attention).toEqual([]);
+    expect(queries.filter((entry) => entry.sql.includes(SECTION.keys))).toHaveLength(1);
+  });
+
+  it('asks apiome-rest nothing when no key is about to expire', async () => {
+    await getDashboardHomeForSession();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('drops a row whose own identifying columns are missing', async () => {
     answer(SECTION.sunset, [
       { version_row_id: 'v-1', version_id: null, project_name: 'X', sunset_at: '2026-08-20' },
       { version_row_id: 'v-2', version_id: 'v1.0.0', project_name: 'X', sunset_at: null },
     ]);
-    answer(SECTION.keys, [{ key_id: 'k-1', key_name: null, tenant_name: 'X', expires_at: new Date() }]);
+    answer(SECTION.keys, [{ ...KEY_ROW, key_name: null }]);
     answer(SECTION.lint, [
       { version_row_id: 'v-3', version_id: 'v1.0.0', project_name: 'X', error_count: 0 },
     ]);

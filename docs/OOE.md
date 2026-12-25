@@ -172,7 +172,7 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 84 | ✅ [#7636](https://github.com/apiome/apiome/issues/7636) | S | R21.5 · mcp | Y | Anyone can open MCP sessions without a key, a cap or an idle timeout (RCM-5). |
 | 85 | ✅ [#7827](https://github.com/apiome/apiome/issues/7827) | M | R21.6 · ui | Y | State-changing routes do not check where a request came from (RCU-23). |
 | 86 | ✅ [#7865](https://github.com/apiome/apiome/issues/7865) | S | R21.7 · ui | Y | Opening a private version puts the API key in the URL, and keeps it in the browser by default (RCU-61). |
-| 87 | ⬜ [#7839](https://github.com/apiome/apiome/issues/7839) | M | R21.8 · ui | Y | Home shows data of suspended memberships and disabled workspaces (RCU-35). |
+| 87 | ✅ [#7839](https://github.com/apiome/apiome/issues/7839) | M | R21.8 · ui | Y | Home shows data of suspended memberships and disabled workspaces (RCU-35). |
 | 88 | ⬜ [#7562](https://github.com/apiome/apiome/issues/7562) | S | R21.9 · rest | Y | A webhook test run gives any member with `pacts:create` the stored secrets (RCH-39). Decided 2026-12-05: saved webhooks only. |
 | 89 | ⬜ [#7532](https://github.com/apiome/apiome/issues/7532) | S | R21.10 · rest | N | Webhook delivery logs show secrets sent in headers with ordinary names (RCH-9). After #7562, in the same code. |
 | 90 | ⬜ [#8101](https://github.com/apiome/apiome/issues/8101) | M | R21.12 · deploy | N | Containers share one network and run with default privileges and no limits (REL-12). After #8100, in the same files. **Needs you:** the firewall rules on the production host. |
