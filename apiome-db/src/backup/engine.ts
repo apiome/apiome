@@ -4,18 +4,19 @@
  * The pure, exhaustively-tested logic lives in sibling modules (`crypto`, `manifest`, `retention`,
  * `pitr`). This file orchestrates them against the filesystem, the `pg` client, and `pg_dump`:
  *
- *   - exportLogicalData  — query the scoped event/snapshot model into a JSON dataset.
+ *   - exportDataRecords  — stream a tenant's or project's data records out of one snapshot as JSON.
  *   - writeBackup        — stream → optionally encrypt → write artifact, then manifest (+ off-site),
  *                          each through a temp file (`store.ts`).
- *   - createBackupArtifacts — full (pg_dump, see `full.ts`) or logical backup, encrypted + manifested.
+ *   - createBackupArtifacts — full (pg_dump, see `full.ts`) or data-record export, encrypted +
+ *                          manifested.
  *   - readBackupDir / listBackups — read the manifest sidecars in a directory, skipping (and
  *                          reporting) any that cannot be read.
- *   - loadDataset        — read + decrypt + parse a logical artifact for restore/drill.
- *   - restoreToSandbox   — fold events as-of a point and materialize them into a sandbox schema.
+ *   - loadDataset        — read + decrypt + parse a data-record export for restore/drill.
+ *   - restoreToSandbox   — replay events up to a point and materialize them into a sandbox schema.
  *   - pruneBackups       — enforce a retention policy on a backup directory, per kind and scope,
  *                          always keeping the newest full backup that still verifies.
  *   - runDrill           — restore → verify against the manifest → measure RPO/RTO → tear down
- *                          (logical backups into a sandbox schema; full ones via `full.ts`).
+ *                          (data-record exports into a sandbox schema; full ones via `full.ts`).
  */
 
 import fs from "node:fs/promises";
@@ -137,9 +138,9 @@ export async function resolveScope(
   };
 }
 
-// ──────────────────────────── logical export ──────────────────────────
+// ─────────────────────────── data-record export ──────────────────────────
 
-/** The JSON body of a logical (tenant/project) backup. */
+/** The JSON body of a data-record export (a `tenant` or `project` backup). */
 export type LogicalDataset = {
   scope: ResolvedScope;
   exportedAt: string;
@@ -149,81 +150,144 @@ export type LogicalDataset = {
 };
 
 type DataRecordRow = {
-  id: string;
   record_id: string;
-  class_schema_id: string;
   action: DataEvent["action"];
   record_sequence: number;
   data: Record<string, unknown> | null;
-  tenant_id: string;
-  created_at: string;
-  created_by: string | null;
+  created_at: string | Date;
+};
+
+/** Rows fetched per round trip by an export, and so the most it holds in memory. */
+export const EXPORT_BATCH_ROWS = 500;
+
+/** What a data-record export captured, besides the body it streamed. */
+export type DataRecordCapture<T> = {
+  /** Whatever `sink` returned (the written artifact's size and checksum). */
+  written: T;
+  /** Rows exported per table. */
+  tableCounts: Record<string, number>;
+  /** Time of the newest event exported, or null when there is none. */
+  rpoMarker: string | null;
 };
 
 /**
- * Export the event/snapshot model for a scope into a dataset. Tenant scope filters by
- * `tenant_id`; project scope additionally joins `class_schema → versions` on `project_id`.
+ * Read a query through a server-side cursor, a batch at a time.
+ *
+ * @param client - a connection with a transaction in progress.
+ * @param sql - the query.
+ * @param params - its parameters.
  */
-export async function exportLogicalData(
+async function* cursorBatches<Row extends pg.QueryResultRow>(
+  client: pg.Client,
+  sql: string,
+  params: unknown[],
+): AsyncGenerator<Row[]> {
+  await client.query(`DECLARE apiome_export NO SCROLL CURSOR FOR ${sql}`, params);
+  for (;;) {
+    const batch = await client.query<Row>(`FETCH FORWARD ${EXPORT_BATCH_ROWS} FROM apiome_export`);
+    if (batch.rows.length > 0) yield batch.rows;
+    if (batch.rows.length < EXPORT_BATCH_ROWS) break;
+  }
+  await client.query("CLOSE apiome_export");
+}
+
+/**
+ * Export the data records of a tenant or project: its class schemas, its event log and its record
+ * snapshots. Nothing else of the workspace is included; a full backup is.
+ *
+ * The three tables are read in one read-only REPEATABLE READ transaction, so the export is one
+ * consistent snapshot, and through a cursor, so its size is not limited by memory. The body (a
+ * `LogicalDataset` as JSON) goes to `sink` as a stream while the snapshot is open.
+ *
+ * @param client - a connection with no transaction in progress.
+ * @param scope - a tenant, or one of its projects.
+ * @param sink - consumes the body to its end (writes it to disk). Its result is returned.
+ * @throws CliError for a `full` scope.
+ */
+export async function exportDataRecords<T>(
   client: pg.Client,
   scope: ResolvedScope,
-): Promise<{ dataset: LogicalDataset; rpoMarker: string | null }> {
+  sink: (body: Readable) => Promise<T>,
+): Promise<DataRecordCapture<T>> {
   if (scope.kind === "full") {
-    throw new CliError("exportLogicalData requires a tenant or project scope.");
+    throw new CliError("A data-record export needs a tenant or project scope.");
   }
+  const params = scope.projectId ? [scope.tenantId, scope.projectId] : [scope.tenantId];
   const projectFilter = scope.projectId
     ? "AND cs.version_id IN (SELECT id FROM apiome.versions WHERE project_id = $2)"
     : "";
-  const params = scope.projectId ? [scope.tenantId, scope.projectId] : [scope.tenantId];
-
-  const classSchemas = await client.query<Record<string, unknown>>(
-    `SELECT cs.* FROM apiome.class_schema cs
-       WHERE cs.version_id IN (SELECT id FROM apiome.versions WHERE project_id IN (
-         SELECT id FROM apiome.projects WHERE tenant_id = $1
-       ))
-       ${scope.projectId ? "AND cs.version_id IN (SELECT id FROM apiome.versions WHERE project_id = $2)" : ""}`,
-    params,
-  );
-
-  const records = await client.query<DataRecordRow>(
-    `SELECT dr.id, dr.record_id, dr.class_schema_id, dr.action, dr.record_sequence,
-            dr.data, dr.tenant_id, dr.created_at, dr.created_by
-       FROM apiome.data_record dr
-       ${scope.projectId ? "JOIN apiome.class_schema cs ON cs.id = dr.class_schema_id" : ""}
-       WHERE dr.tenant_id = $1 ${projectFilter}
-       ORDER BY dr.record_id, dr.record_sequence`,
-    params,
-  );
-
-  const snapshots = await client.query<Record<string, unknown>>(
-    `SELECT ds.* FROM apiome.data_snapshot ds
-       ${scope.projectId ? "JOIN apiome.class_schema cs ON cs.id = ds.class_schema_id" : ""}
-       WHERE ds.tenant_id = $1 ${projectFilter}`,
-    params,
-  );
-
-  const events: DataEvent[] = records.rows.map((r) => ({
-    recordId: r.record_id,
-    recordSequence: r.record_sequence,
-    action: r.action,
-    data: r.data,
-    createdAt: typeof r.created_at === "string" ? r.created_at : new Date(r.created_at).toISOString(),
-  }));
-
+  const joinSchema = (alias: string): string =>
+    scope.projectId ? `JOIN apiome.class_schema cs ON cs.id = ${alias}.class_schema_id` : "";
+  const tableCounts: Record<string, number> = { class_schema: 0, data_record: 0, data_snapshot: 0 };
   let rpoMarker: string | null = null;
-  for (const event of events) {
-    const iso = event.createdAt instanceof Date ? event.createdAt.toISOString() : event.createdAt;
-    if (rpoMarker === null || iso > rpoMarker) rpoMarker = iso;
+
+  /** One table's rows as the text of a JSON array, one row per line. */
+  async function* jsonArray<Row extends pg.QueryResultRow>(
+    table: string,
+    sql: string,
+    toJson: (row: Row) => unknown = (row) => row,
+  ): AsyncGenerator<Buffer> {
+    let separator = "[\n";
+    for await (const rows of cursorBatches<Row>(client, sql, params)) {
+      yield Buffer.from(separator + rows.map((row) => JSON.stringify(toJson(row))).join(",\n"));
+      tableCounts[table] = (tableCounts[table] ?? 0) + rows.length;
+      separator = ",\n";
+    }
+    yield Buffer.from(tableCounts[table] === 0 ? "[]" : "\n]");
   }
 
-  const dataset: LogicalDataset = {
-    scope,
-    exportedAt: new Date().toISOString(),
-    classSchemas: classSchemas.rows,
-    events,
-    snapshots: snapshots.rows,
+  /** A `data_record` row as the event the replay reads; notes the newest one. */
+  const toEvent = (row: DataRecordRow): DataEvent => {
+    const createdAt = new Date(row.created_at).toISOString();
+    if (rpoMarker === null || createdAt > rpoMarker) rpoMarker = createdAt;
+    return {
+      recordId: row.record_id,
+      recordSequence: row.record_sequence,
+      action: row.action,
+      data: row.data,
+      createdAt,
+    };
   };
-  return { dataset, rpoMarker };
+
+  async function* body(): AsyncGenerator<Buffer> {
+    const exportedAt = new Date().toISOString();
+    yield Buffer.from(
+      `{"scope":${JSON.stringify(scope)},"exportedAt":${JSON.stringify(exportedAt)},"classSchemas":`,
+    );
+    yield* jsonArray(
+      "class_schema",
+      `SELECT cs.* FROM apiome.class_schema cs
+         WHERE cs.version_id IN (SELECT id FROM apiome.versions WHERE project_id IN (
+           SELECT id FROM apiome.projects WHERE tenant_id = $1
+         )) ${projectFilter}`,
+    );
+    yield Buffer.from(',"events":');
+    yield* jsonArray<DataRecordRow>(
+      "data_record",
+      `SELECT dr.record_id, dr.action, dr.record_sequence, dr.data, dr.created_at
+         FROM apiome.data_record dr ${joinSchema("dr")}
+         WHERE dr.tenant_id = $1 ${projectFilter}
+         ORDER BY dr.record_id, dr.record_sequence`,
+      toEvent,
+    );
+    yield Buffer.from(',"snapshots":');
+    yield* jsonArray(
+      "data_snapshot",
+      `SELECT ds.* FROM apiome.data_snapshot ds ${joinSchema("ds")}
+         WHERE ds.tenant_id = $1 ${projectFilter}`,
+    );
+    yield Buffer.from("}\n");
+  }
+
+  await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+  try {
+    const written = await sink(Readable.from(body(), { objectMode: false }));
+    await client.query("COMMIT");
+    return { written, tableCounts, rpoMarker };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  }
 }
 
 // ──────────────────────────── write / list ────────────────────────────
@@ -372,14 +436,14 @@ export async function listBackups(
   return backups;
 }
 
-/** Load and decrypt a logical dataset artifact, verifying integrity against its manifest. */
+/** Load and decrypt a data-record export, verifying integrity against its manifest. */
 export async function loadDataset(
   dir: string,
   manifest: BackupManifest,
   key: Buffer | null,
 ): Promise<LogicalDataset> {
   if (manifest.kind === "full") {
-    throw new CliError(`Backup ${manifest.id} is a full pg_dump archive, not a logical dataset.`, {
+    throw new CliError(`Backup ${manifest.id} is a full pg_dump archive, not a data-record export.`, {
       hint:
         "Decrypt it with `apiome-db backup decrypt <id> --to <file>` and restore with pg_restore, " +
         "or prove it restores with `apiome-db backup drill --backup-id <id>`.",
@@ -401,8 +465,17 @@ export async function loadDataset(
     }
     plaintext = decryptArtifact(artifactBytes, key);
   }
+  let text: string;
   try {
-    return JSON.parse(plaintext.toString("utf8")) as LogicalDataset;
+    text = plaintext.toString("utf8");
+  } catch {
+    throw new CliError(
+      `Data-record export ${manifest.id} is too large to replay (${plaintext.length} bytes; a replay reads it whole).`,
+      { hint: "Export one project at a time (--project), or restore a full backup." },
+    );
+  }
+  try {
+    return JSON.parse(text) as LogicalDataset;
   } catch {
     throw new CliError("Backup dataset is not valid JSON after decryption.");
   }
@@ -439,9 +512,10 @@ export type RestoreResult = {
 };
 
 /**
- * Restore a logical dataset into an isolated sandbox schema by folding its events as of `asOf`
- * (null = latest). Creates `<schema>.pitr_records` and inserts the reconstructed live records, so a
- * recovery can be inspected before being promoted over live data. Never writes to `apiome`.
+ * Replay a data-record export into an isolated sandbox schema, up to `asOf` (null = latest). Creates
+ * `<schema>.replayed_records` with the live records the events add up to, so they can be inspected
+ * before being promoted over live data. The export's class schemas and snapshots are not restored.
+ * Never writes to `apiome`.
  */
 export async function restoreToSandbox(
   client: pg.Client,
@@ -458,7 +532,7 @@ export async function restoreToSandbox(
     await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
     await client.query(`CREATE SCHEMA ${schema}`);
     await client.query(
-      `CREATE TABLE ${schema}.pitr_records (
+      `CREATE TABLE ${schema}.replayed_records (
          record_id UUID PRIMARY KEY,
          data JSONB NOT NULL,
          last_sequence INTEGER NOT NULL,
@@ -469,7 +543,7 @@ export async function restoreToSandbox(
     for (let start = 0; start < folded.records.length; start += RESTORE_BATCH_ROWS) {
       const batch = folded.records.slice(start, start + RESTORE_BATCH_ROWS);
       await client.query(
-        `INSERT INTO ${schema}.pitr_records (record_id, data, last_sequence, last_event_at)
+        `INSERT INTO ${schema}.replayed_records (record_id, data, last_sequence, last_event_at)
          SELECT r.record_id, r.data::jsonb, r.last_sequence, r.last_event_at
            FROM unnest($1::uuid[], $2::text[], $3::int[], $4::timestamptz[])
                 AS r(record_id, data, last_sequence, last_event_at)`,
@@ -573,7 +647,7 @@ export async function pruneBackups(
 export type DrillResult = {
   backupId: string;
   kind: BackupKind;
-  /** The sandbox restore (logical backups); null for a full drill. */
+  /** The sandbox replay (data-record exports); null for a full drill. */
   restore: RestoreResult | null;
   /** The scratch database the archive was restored into (full backups); null otherwise. */
   scratchDatabase: string | null;
@@ -586,7 +660,7 @@ export type DrillOptions = {
   dir: string;
   manifest: BackupManifest;
   key: Buffer | null;
-  /** Logical backups: the sandbox schema to restore into (dropped afterwards). */
+  /** Data-record exports: the sandbox schema to restore into (dropped afterwards). */
   sandboxSchema: string;
   /** Full backups: the scratch database to create, restore into, and drop. */
   scratchDatabase: string;
@@ -604,7 +678,7 @@ export type DrillOptions = {
 /**
  * Run a disaster-recovery drill against an existing backup and grade it pass / warn / fail.
  *
- * - **Logical** (tenant/project): load the dataset, restore it into a throwaway sandbox schema,
+ * - **Data-record export** (tenant/project): load the dataset, restore it into a throwaway sandbox schema,
  *   check the dataset's class schemas, events and snapshots against `manifest.tableCounts`, and
  *   check the sandbox holds every record the fold produced.
  * - **Full**: create a scratch database, `pg_restore` the archive, compare migration history and
@@ -648,7 +722,7 @@ export async function runDrill(client: pg.Client, opts: DrillOptions): Promise<D
   try {
     const restore = await restoreToSandbox(client, opts.sandboxSchema, dataset, opts.asOf);
     const countRes = await client.query<{ count: string }>(
-      `SELECT count(*)::text AS count FROM ${quoteIdent(opts.sandboxSchema)}.pitr_records`,
+      `SELECT count(*)::text AS count FROM ${quoteIdent(opts.sandboxSchema)}.replayed_records`,
     );
     const materialized = Number(countRes.rows[0]?.count ?? "0");
     const checks: VerificationCheck[] = [
@@ -687,7 +761,7 @@ export async function runDrill(client: pg.Client, opts: DrillOptions): Promise<D
   }
 }
 
-/** Serialize a logical dataset to a UTF-8 buffer for writing. */
+/** Serialize a data-record dataset to a UTF-8 buffer for writing. */
 export function serializeDataset(dataset: LogicalDataset): Buffer {
   return Buffer.from(`${JSON.stringify(dataset, null, 2)}\n`, "utf8");
 }
@@ -706,7 +780,7 @@ export type CreateBackupArtifactsOptions = {
 /**
  * Top-level create: branch on scope. `full` runs pg_dump and streams the archive to disk with the
  * row counts and migration history of the same snapshot (`captureFullBackup`); `tenant`/
- * `project` export the event/snapshot model to a JSON dataset. Both are encrypted (when a key is
+ * `project` stream a data-record export (`exportDataRecords`). Both are encrypted (when a key is
  * given), written with a manifest, and mirrored off-site.
  *
  * @param open - the pg_dump opener (injected by tests).
@@ -746,8 +820,7 @@ export async function createBackupArtifacts(
     );
   }
 
-  const { dataset, rpoMarker } = await exportLogicalData(client, opts.scope);
-  return writeBackup({
+  const desc: BackupDescription = {
     dir: opts.dir,
     offsiteDir: opts.offsiteDir,
     id: opts.id,
@@ -755,14 +828,13 @@ export async function createBackupArtifacts(
     tenant: opts.scope.tenantLabel,
     project: opts.scope.projectLabel,
     createdAt: opts.createdAt,
-    rpoMarker,
-    body: serializeDataset(dataset),
     key: opts.key,
-    tableCounts: {
-      class_schema: dataset.classSchemas.length,
-      data_record: dataset.events.length,
-      data_snapshot: dataset.snapshots.length,
-    },
     extension: ".json",
-  });
+  };
+  await fs.mkdir(opts.dir, { recursive: true });
+  const name = artifactFileName(opts.id, desc.extension, opts.key !== null);
+  const { written, tableCounts, rpoMarker } = await exportDataRecords(client, opts.scope, (body) =>
+    writeArtifactAtomic(opts.dir, name, body, opts.key),
+  );
+  return finishBackup({ ...desc, tableCounts, rpoMarker }, written);
 }

@@ -1,0 +1,38 @@
+---
+slug: data-record-export-and-cli-audit
+title: "Tenant exports say what they hold, and admin commands are audited"
+description: "backup create --tenant is a data-record export, not a workspace backup. Hard deletes list their rows and want the slug. apiome-db changes reach the access audit."
+authors: [apiome]
+---
+
+**Self-hosted: check your backup schedule.** `apiome-db backup create --tenant` was described as a
+tenant backup with point-in-time recovery. It holds three tables: class schemas, data records and
+their snapshots. Projects, versions, members, API keys, pacts and contracts are only in a full
+backup. If the hourly tenant job is your only backup, schedule `backup create --full` now. (#7780)
+
+{/* truncate */}
+
+## Changed
+
+- **Data-record export / replay** is the new name of `backup create --tenant` and `backup restore`, in
+  the command help, the output and the runbook. The commands are the same. A replay now writes the
+  table `replayed_records` (it was `pitr_records`).
+- **`tenants delete --hard` wants the slug.** It lists how many rows each table would lose, then asks
+  you to type the workspace's slug. `--yes` no longer confirms it: scripts pass
+  `--confirm-slug <slug>`.
+- **Admin commands are audited.** Creating, deleting or re-passwording a user, creating or deleting a
+  workspace, changing its members, and creating or revoking an API key each write an
+  [access audit](/govern/access-audit#admin-cli-events) row in the same transaction.
+
+## Fixed
+
+- **The export could disagree with itself.** Its tables were read one after the other, so a change made
+  meanwhile could be in one and not in another. They are now read from one snapshot.
+- **The export was held in memory.** It is now streamed to disk.
+
+## Runbook
+
+`docs/runbooks/BACKUP_AND_DR.md` now describes point-in-time recovery of the database: base backups
+with WAL archiving, or your managed service's, with a daily check that the archive has no gap.
+
+- apiome-db 0.339.0.

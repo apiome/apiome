@@ -1,5 +1,6 @@
 import type pg from "pg";
 
+import { appendCliAudit } from "../audit.js";
 import { CliError } from "../errors.js";
 import { isUniqueViolation, resolveUser, withTransaction } from "../db.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
@@ -56,6 +57,12 @@ export async function createUser(
         verified: input.verified,
       });
       await grantFreeTierEntitlement(tx, created.id);
+      await appendCliAudit(tx, {
+        tenantId: null,
+        action: "cli.user.created",
+        target: email,
+        detail: { user_id: created.id, verified: input.verified, enabled: input.enabled },
+      });
       return created;
     });
   } catch (err) {
@@ -127,7 +134,14 @@ export async function setUserPassword(
       email: updated?.email ?? user.email,
       verified: Boolean(updated?.verified),
     });
-    return revokeUserSessions(tx, user.id);
+    const revoked = await revokeUserSessions(tx, user.id);
+    await appendCliAudit(tx, {
+      tenantId: null,
+      action: "cli.user.password_reset",
+      target: user.email,
+      detail: { user_id: user.id, sessions_revoked: revoked },
+    });
+    return revoked;
   });
   if (password.generated) {
     note("Generated password (store it now — it is not recoverable):");
@@ -149,13 +163,22 @@ export async function deleteUser(
     note("Aborted.");
     return;
   }
-  if (opts.hard) {
-    await client.query("DELETE FROM apiome.users WHERE id = $1", [user.id]);
-  } else {
-    await client.query(
-      "UPDATE apiome.users SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
-      [user.id],
-    );
-  }
-  printRecord(mode, { id: user.id, email: user.email, deleted: opts.hard ? "hard" : "soft" });
+  const deleted = opts.hard ? "hard" : "soft";
+  await withTransaction(client, async (tx) => {
+    if (opts.hard) {
+      await tx.query("DELETE FROM apiome.users WHERE id = $1", [user.id]);
+    } else {
+      await tx.query(
+        "UPDATE apiome.users SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+        [user.id],
+      );
+    }
+    await appendCliAudit(tx, {
+      tenantId: null,
+      action: "cli.user.deleted",
+      target: user.email,
+      detail: { user_id: user.id, mode: deleted },
+    });
+  });
+  printRecord(mode, { id: user.id, email: user.email, deleted });
 }

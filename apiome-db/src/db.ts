@@ -93,6 +93,26 @@ export async function withTransaction<T>(
   }
 }
 
+/**
+ * Run `fn` inside a savepoint of the open transaction, so that a statement that fails and is handled
+ * (a fallback for an older schema) does not abort the whole transaction.
+ *
+ * @param tx - a connection with a transaction in progress.
+ * @param fn - the work to do.
+ * @returns what `fn` returns; its error is rethrown after rolling back to the savepoint.
+ */
+export async function withSavepoint<T>(tx: pg.Client, fn: () => Promise<T>): Promise<T> {
+  await tx.query("SAVEPOINT apiome_cli");
+  try {
+    const result = await fn();
+    await tx.query("RELEASE SAVEPOINT apiome_cli");
+    return result;
+  } catch (err) {
+    await tx.query("ROLLBACK TO SAVEPOINT apiome_cli");
+    throw err;
+  }
+}
+
 export type TenantRow = { id: string; slug: string; name: string };
 export type UserRow = { id: string; email: string; name: string };
 
