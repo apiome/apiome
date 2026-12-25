@@ -16,7 +16,8 @@
  * directly; `signIn`/`signOut` are also re-exported for the few non-hook call sites.
  */
 
-import React, { useCallback, useContext, useMemo } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo } from 'react';
+import { clearAllPreviewApiKeys } from '@/app/utils/preview-api-key-storage';
 import type { AppSession } from './better-auth-session-shape';
 import { setActiveTenant } from './last-active-tenant-actions';
 import { AuthSessionContext, type AuthSessionContextValue, type AuthStatus } from './session-context';
@@ -70,6 +71,11 @@ export interface AuthUpdatePayload {
  * settles its answer wins — including "no session", which reports `unauthenticated` even though
  * an initial session was given.
  *
+ * On `unauthenticated` it also forgets the API keys remembered in this tab (RCU-61, #7865).
+ * `sessionStorage` is separate for each tab, so the tab that signs out cannot clear the others:
+ * each one does it when it learns that the session is gone. Better Auth's store re-reads the
+ * session when another tab signs out, and when the tab gets the focus again.
+ *
  * @param props.children The app subtree that consumes {@link useAuthSession}.
  * @param props.initialSession The session the server already resolved for this request, if any.
  *   Must be the request's own session (never a cached or shared one).
@@ -89,6 +95,9 @@ export function AuthSessionProvider({
     () => ({ data: session, status, refetch: async () => void (await refetch()) }),
     [session, status, refetch]
   );
+  useEffect(() => {
+    if (status === 'unauthenticated') clearAllPreviewApiKeys();
+  }, [status]);
   return <AuthSessionContext.Provider value={value}>{children}</AuthSessionContext.Provider>;
 }
 
@@ -144,6 +153,8 @@ export function useAuthSession(): {
         if (!activated) {
           throw new TenantSwitchRefusedError(tenantId);
         }
+        // An API key remembered for private previews belongs to the workspace just left (RCU-61, #7865).
+        clearAllPreviewApiKeys();
       }
 
       // Name change: profile passes it under `user.name` (the session reads `session.user.name`).

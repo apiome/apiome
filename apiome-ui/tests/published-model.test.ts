@@ -41,7 +41,7 @@ import {
   visibilityConfirm,
   visibilityErrorMessage,
   visibilityToggleTooltip,
-  withApiKey,
+  withPreviewToken,
   type PublishedVersion,
 } from '../src/app/components/ade/published/publishedModel';
 import { lifecycleFromMetadata } from '../src/app/components/ade/versions/versionsModel';
@@ -120,23 +120,17 @@ describe('access URLs', () => {
   });
 });
 
-describe('withApiKey', () => {
-  it('leaves the URL alone when there is no key', () => {
-    expect(withApiKey('https://x/y', null)).toBe('https://x/y');
-    expect(withApiKey('https://x/y', undefined)).toBe('https://x/y');
-    expect(withApiKey('https://x/y', '   ')).toBe('https://x/y');
+describe('withPreviewToken', () => {
+  it('leaves the URL alone when there is no token', () => {
+    expect(withPreviewToken('https://x/y', null)).toBe('https://x/y');
   });
 
-  it('appends the key as the api_key query parameter', () => {
-    expect(withApiKey('https://x/y', 'sk_live_1')).toBe('https://x/y?api_key=sk_live_1');
+  it('appends the token as the preview_token query parameter', () => {
+    expect(withPreviewToken('https://x/y', '17.abc')).toBe('https://x/y?preview_token=17.abc');
   });
 
-  it('joins with & when the URL already has a query', () => {
-    expect(withApiKey('https://x/y?a=1', 'sk_live_1')).toBe('https://x/y?a=1&api_key=sk_live_1');
-  });
-
-  it('trims and percent-encodes the key so it cannot break the query', () => {
-    expect(withApiKey('https://x/y', '  sk/live+1  ')).toBe('https://x/y?api_key=sk%2Flive%2B1');
+  it('percent-encodes the token so it cannot break the query', () => {
+    expect(withPreviewToken('https://x/y', 'a&b=c')).toBe('https://x/y?preview_token=a%26b%3Dc');
   });
 });
 

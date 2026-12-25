@@ -1,0 +1,35 @@
+---
+slug: private-preview-without-key-in-url
+title: "Private versions open without your API key in the address"
+description: "Published opens a private version with a five-minute link, and no longer keeps your API key."
+authors: [apiome]
+---
+
+**Security fix.** Opening a private version from **Published** put the workspace API key in the new tab's
+address, where browser history and server logs keep it. The key was also saved in the browser by default,
+and stayed there after signing out. (#7865)
+
+{/* truncate */}
+
+### Fixed
+
+- **The key is not in the address.** Apiome exchanges it for a token that opens that one version for five
+  minutes. The new tab cannot reach the page that opened it.
+- **Remembering the key is off until you tick it.** A remembered key stays in that browser tab, and is
+  removed when you sign out, in that tab or another one, switch workspace or close the tab.
+- **Keys saved by earlier releases are removed** the next time you open Published, sign out or switch
+  workspace.
+- **A wrong key is refused in the dialog**, with the reason, instead of opening a tab with an error.
+- apiome-ui 0.794.11, apiome-rest 1.986.0 (OpenAPI 1.798.0).
+
+### New in the REST API
+
+- `POST /v1/preview-token/{tenant}/{project}/{version}` returns the token. The schema, Swagger UI, Arazzo and
+  JSON Schema routes take it as `preview_token`. The `X-API-Key` header and the `api_key` parameter still work.
+
+### What to do
+
+- If you opened private versions from Published before, their addresses may still be in your browser
+  history. [Regenerate the key](/workspace/api-keys) if others can read that history or your server logs.
+
+See [Open a published spec](/ship/published#open-a-published-spec).

@@ -80,6 +80,7 @@ import { useDialog } from '@/app/components/providers/DialogProvider';
 import type { VersionMockChange } from '@/app/components/ade/dashboard/VersionMockCell';
 import { stillUsedByRevision, type SunsetUsage } from '@/app/components/ade/sunset/sunsetModel';
 import {
+  clearLegacyPreviewApiKeys,
   clearStoredPreviewApiKey,
   getStoredPreviewApiKey,
   setStoredPreviewApiKey,
@@ -110,12 +111,13 @@ import {
   visibilityChangedToast,
   visibilityConfirm,
   visibilityErrorMessage,
-  withApiKey,
+  withPreviewToken,
   type PublishedApiKeySummary,
   type PublishedRowAction,
   type PublishedVersion,
   type PublishedViewKind,
 } from '@/app/components/ade/published';
+import { requestPreviewToken } from '@/app/components/ade/published/previewToken';
 
 /** How many revisions one read asks for; "Load more" asks for the next that many. */
 const PUBLISHED_PAGE_SIZE = DEFAULT_LIST_ROWS;
@@ -149,8 +151,11 @@ export default function PublishedVersions({
 }: PublishedVersionsProps) {
   const { data: session } = useAuthSession();
   const { confirm: confirmDialog } = useDialog();
-  const currentTenantId = (session?.user as { current_tenant_id?: string } | undefined)
-    ?.current_tenant_id;
+  const sessionUser = session?.user as
+    | { user_id?: string; current_tenant_id?: string }
+    | undefined;
+  const currentTenantId = sessionUser?.current_tenant_id;
+  const userId = sessionUser?.user_id;
 
   // ---- the list ---------------------------------------------------------------------------
 
@@ -351,69 +356,105 @@ export default function PublishedVersions({
     kind: PublishedViewKind;
   } | null>(null);
   const [apiKeyInput, setApiKeyInput] = React.useState('');
-  const [rememberApiKey, setRememberApiKey] = React.useState(true);
-  /** Bumps when the stored key changes, so the dialog re-reads `localStorage`. */
+  const [rememberApiKey, setRememberApiKey] = React.useState(false);
+  const [apiKeyError, setApiKeyError] = React.useState<string | null>(null);
+  const [checkingKey, setCheckingKey] = React.useState(false);
+  /** Bumps when a key prompt opens or closes, so the answer for a cancelled one is dropped. */
+  const promptGeneration = React.useRef(0);
+  /** Bumps when the stored key changes, so the dialog re-reads `sessionStorage`. */
   const [storedKeyRevision, setStoredKeyRevision] = React.useState(0);
+
+  // Earlier releases kept the key in `localStorage`, past sign-out (RCU-61, #7865).
+  React.useEffect(() => clearLegacyPreviewApiKeys(), []);
 
   const hasSavedKey = React.useMemo(() => {
     void storedKeyRevision;
-    return Boolean(currentTenantId && getStoredPreviewApiKey(currentTenantId));
-  }, [currentTenantId, storedKeyRevision]);
+    return getStoredPreviewApiKey(userId, currentTenantId) !== null;
+  }, [currentTenantId, storedKeyRevision, userId]);
 
-  /** Open one viewer in a new tab, with the key appended when there is one. */
+  /** Open one viewer in a new tab, with a preview token when the revision is private. */
   const openViewer = React.useCallback(
-    (version: PublishedVersion, kind: PublishedViewKind, apiKey: string | null) => {
-      window.open(withApiKey(publishedViewUrl(restApiBaseUrl, version, kind), apiKey), '_blank');
+    (version: PublishedVersion, kind: PublishedViewKind, previewToken: string | null) => {
+      window.open(
+        withPreviewToken(publishedViewUrl(restApiBaseUrl, version, kind), previewToken),
+        '_blank',
+        'noopener'
+      );
     },
     [restApiBaseUrl]
   );
 
-  /** Ask for a key, seeded empty and with "remember" back on. */
-  const promptForKey = React.useCallback((version: PublishedVersion, kind: PublishedViewKind) => {
+  /** Ask for a key, seeded empty and with "remember" back off; `reason` says why it is asked again. */
+  const promptForKey = React.useCallback(
+    (version: PublishedVersion, kind: PublishedViewKind, reason: string | null = null) => {
+      promptGeneration.current += 1;
+      setApiKeyInput('');
+      setRememberApiKey(false);
+      setApiKeyError(reason);
+      setCheckingKey(false);
+      setApiKeyDialog({ version, kind });
+    },
+    []
+  );
+
+  /** Close the prompt and forget what was typed. */
+  const closeKeyPrompt = React.useCallback(() => {
+    promptGeneration.current += 1;
+    setApiKeyDialog(null);
     setApiKeyInput('');
-    setRememberApiKey(true);
-    setApiKeyDialog({ version, kind });
+    setApiKeyError(null);
+    setCheckingKey(false);
   }, []);
 
   /**
-   * Open a viewer, prompting for a key only when the revision is private and this device does
-   * not already remember one.
+   * Open a viewer, prompting for a key only when the revision is private and this tab does not
+   * already remember one that works.
    */
   const openWithKeyIfNeeded = React.useCallback(
-    (version: PublishedVersion, kind: PublishedViewKind) => {
+    async (version: PublishedVersion, kind: PublishedViewKind) => {
       if (version.visibility !== 'private') {
         openViewer(version, kind, null);
         return;
       }
-      const stored = getStoredPreviewApiKey(currentTenantId);
-      if (stored) {
-        openViewer(version, kind, stored);
+      const stored = getStoredPreviewApiKey(userId, currentTenantId);
+      if (!stored) {
+        promptForKey(version, kind);
         return;
       }
-      promptForKey(version, kind);
+      const result = await requestPreviewToken(version, stored);
+      if (result.ok) openViewer(version, kind, result.token);
+      else promptForKey(version, kind, result.error);
     },
-    [currentTenantId, openViewer, promptForKey]
+    [currentTenantId, openViewer, promptForKey, userId]
   );
 
-  const submitApiKey = React.useCallback(() => {
+  const submitApiKey = React.useCallback(async () => {
     if (!apiKeyDialog) return;
     const key = apiKeyInput.trim();
     if (!key) return;
-    openViewer(apiKeyDialog.version, apiKeyDialog.kind, key);
-    if (rememberApiKey && currentTenantId) {
-      setStoredPreviewApiKey(currentTenantId, key);
+    const generation = promptGeneration.current;
+    setApiKeyError(null);
+    setCheckingKey(true);
+    const result = await requestPreviewToken(apiKeyDialog.version, key);
+    if (generation !== promptGeneration.current) return;
+    if (!result.ok) {
+      setCheckingKey(false);
+      setApiKeyError(result.error);
+      return;
+    }
+    openViewer(apiKeyDialog.version, apiKeyDialog.kind, result.token);
+    if (rememberApiKey && userId && currentTenantId) {
+      setStoredPreviewApiKey(userId, currentTenantId, key);
       setStoredKeyRevision((revision) => revision + 1);
     }
-    setApiKeyDialog(null);
-    setApiKeyInput('');
-  }, [apiKeyDialog, apiKeyInput, currentTenantId, openViewer, rememberApiKey]);
+    closeKeyPrompt();
+  }, [apiKeyDialog, apiKeyInput, closeKeyPrompt, currentTenantId, openViewer, rememberApiKey, userId]);
 
   const clearSavedKey = React.useCallback(() => {
-    if (!currentTenantId) return;
-    clearStoredPreviewApiKey(currentTenantId);
+    clearStoredPreviewApiKey(userId, currentTenantId);
     setStoredKeyRevision((revision) => revision + 1);
     toast.success(PREVIEW_KEY_CLEARED);
-  }, [currentTenantId]);
+  }, [currentTenantId, userId]);
 
   // ---- the writes ---------------------------------------------------------------------------
 
@@ -482,7 +523,7 @@ export default function PublishedVersions({
         case 'arazzo':
         case 'json':
         case 'swagger':
-          openWithKeyIfNeeded(version, action);
+          void openWithKeyIfNeeded(version, action);
           break;
         case 'key':
           // The row's key button always asks, so a remembered key can be replaced.
@@ -681,14 +722,19 @@ export default function PublishedVersions({
 
       <PublishedApiKeyDialog
         open={apiKeyDialog !== null}
-        onClose={() => setApiKeyDialog(null)}
+        onClose={closeKeyPrompt}
         value={apiKeyInput}
-        onValueChange={setApiKeyInput}
+        onValueChange={(next) => {
+          setApiKeyInput(next);
+          setApiKeyError(null);
+        }}
+        error={apiKeyError}
+        pending={checkingKey}
         remember={rememberApiKey}
         onRememberChange={setRememberApiKey}
         hasSavedKey={hasSavedKey}
         onClearSavedKey={clearSavedKey}
-        onSubmit={submitApiKey}
+        onSubmit={() => void submitApiKey()}
       />
     </Page>
   );

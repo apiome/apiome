@@ -1,6 +1,6 @@
 ---
 title: "Untagged"
-description: "REST endpoints that declare no tag: 8 operations."
+description: "REST endpoints that declare no tag: 9 operations."
 sidebar_position: 120
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.797.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.798.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 ## `GET /` {#root-get}
 
@@ -38,6 +38,7 @@ Args:
     version_slug: The version ID (e.g., "1.0.0")
     x_api_key: Optional API key for private versions (header)
     api_key: Optional API key for private versions (query, for links)
+    preview_token: Optional short-lived token for a private version (query, for browser tabs)
     accept: Accept header for content negotiation
     arazzo_version: Arazzo version to write (``1.0.1`` / ``1.1.0`` …); ``None`` for the default
 
@@ -57,6 +58,7 @@ Operation id: `get_version_arazzo_spec_v1_arazzo__tenant_slug___project_slug___v
 | `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
 | `version_slug` | path | string | yes | Semantic version label or version slug (for example ``1.0.0``). |
 | `api_key` | query | string or null | no | API key for private versions (alternative to X-API-Key header) |
+| `preview_token` | query | string or null | no | Short-lived token from POST /v1/preview-token, for opening a private version in a browser tab without putting the API key in its URL |
 | `arazzo_version` | query | string or null | no | Arazzo specification version to write: any 1.0.x or 1.1.x version, for example `1.0.1` or `1.1.0`. Defaults to 1.0.1, because the generated document's only source description is the version's OpenAPI schema. |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 | `accept` | header | string or null | no | Requested response content type (``Accept`` header). |
@@ -124,6 +126,7 @@ Args:
     version_slug: The version ID (e.g., "1.0.0")
     x_api_key: Optional API key for private versions (header)
     api_key: Optional API key for private versions (query, for links)
+    preview_token: Optional short-lived token for a private version (query, for browser tabs)
     accept: Accept header for content negotiation
 
 Returns:
@@ -139,6 +142,7 @@ Operation id: `get_version_jsonschema_spec_v1_json__tenant_slug___project_slug__
 | `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
 | `version_slug` | path | string | yes | Semantic version label or version slug (for example ``1.0.0``). |
 | `api_key` | query | string or null | no | API key for private versions (alternative to X-API-Key header) |
+| `preview_token` | query | string or null | no | Short-lived token from POST /v1/preview-token, for opening a private version in a browser tab without putting the API key in its URL |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 | `accept` | header | string or null | no | Requested response content type (``Accept`` header). |
 
@@ -187,6 +191,49 @@ Operation id: `get_class_jsonschema_spec_v1_json__tenant_slug___project_slug___v
 | 200 | Successful response for get class jsonschema spec. | `application/json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `POST /v1/preview-token/{tenant_slug}/{project_slug}/{version_slug}` {#create-preview-token-v1-preview-token-tenant-slug-project-slug-version-slug-post}
+
+**Create Preview Token**
+
+Exchange an API key for a token that opens one published version in a browser tab.
+
+The token works for five minutes, for this version only, as the ``preview_token`` query parameter
+of ``/v1/schema``, ``/v1/swagger``, ``/v1/arazzo`` and ``/v1/json``. The key is read from the
+``X-API-Key`` header only, so it never has to be part of a URL. A key is needed for a public
+version too: it may be made private while the token still works.
+
+Args:
+    tenant_slug: The tenant slug
+    project_slug: The project slug
+    version_slug: The version ID (e.g., "1.0.0")
+    request: The incoming request
+    response: The outgoing response, marked as not cacheable
+    x_api_key: A full-access API key of the tenant
+
+Returns:
+    The token and when it expires
+
+Operation id: `create_preview_token_v1_preview_token__tenant_slug___project_slug___version_slug__post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
+| `version_slug` | path | string | yes | Semantic version label or version slug (for example ``1.0.0``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for create preview token. | `application/json` [`PreviewToken`](#schema-previewtoken) |
+| 401 | No API key, or not a valid key of this workspace. | — |
+| 403 | The version is not published, or the key is restricted to other operations. | — |
+| 404 | No such version. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `GET /v1/schema/{tenant_slug}/{project_slug}/{version_slug}` {#get-version-openapi-spec-v1-schema-tenant-slug-project-slug-version-slug-get}
 
 **Get Version Openapi Spec**
@@ -204,6 +251,7 @@ Args:
     version_slug: The version ID (e.g., "1.0.0")
     x_api_key: Optional API key for private versions (header)
     api_key: Optional API key for private versions (query, for links)
+    preview_token: Optional short-lived token for a private version (query, for browser tabs)
     if_none_match: Optional ETag(s) the client already holds
 
 Returns:
@@ -219,6 +267,7 @@ Operation id: `get_version_openapi_spec_v1_schema__tenant_slug___project_slug___
 | `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
 | `version_slug` | path | string | yes | Semantic version label or version slug (for example ``1.0.0``). |
 | `api_key` | query | string or null | no | API key for private versions (alternative to X-API-Key header) |
+| `preview_token` | query | string or null | no | Short-lived token from POST /v1/preview-token, for opening a private version in a browser tab without putting the API key in its URL |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 | `If-None-Match` | header | string or null | no | An ETag from an earlier response; the answer is 304 with no body when the document has not changed. |
 
@@ -281,6 +330,7 @@ Args:
     version_slug: The version ID (e.g., "1.0.0")
     x_api_key: Optional API key for private versions (header)
     api_key: Optional API key for private versions (query, for links)
+    preview_token: Optional short-lived token for a private version (query, for browser tabs)
 
 Returns:
     HTML page with Swagger UI displaying the schema
@@ -295,6 +345,7 @@ Operation id: `get_swagger_ui_v1_swagger__tenant_slug___project_slug___version_s
 | `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
 | `version_slug` | path | string | yes | Semantic version label or version slug (for example ``1.0.0``). |
 | `api_key` | query | string or null | no | API key for private versions (alternative to X-API-Key header) |
+| `preview_token` | query | string or null | no | Short-lived token from POST /v1/preview-token, for opening a private version in a browser tab without putting the API key in its URL |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
 **Responses**
@@ -313,3 +364,12 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `PreviewToken` {#schema-previewtoken}
+
+What ``POST /v1/preview-token/{tenant}/{project}/{version}`` answers.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `token` | string | yes | Send it as the `preview_token` query parameter of a viewer URL. |
+| `expires_at` | integer | yes | When the token stops working, in epoch seconds. |
