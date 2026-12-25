@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,6 +19,61 @@ class ResolvedMessage:
     body: Any
     media_type: str
     validation_error: str | None = None
+
+
+@dataclass(frozen=True)
+class MessageFrame:
+    """A message payload together with its wire text."""
+
+    payload: ResolvedMessage
+    text: str
+
+
+MAX_CACHED_FRAMES = 256
+"""Frames one :class:`FrameCache` keeps; the least recently used goes first."""
+
+MAX_CACHED_FRAME_CHARS = 1_048_576
+"""Characters of frame text one :class:`FrameCache` keeps (the newest frame is always kept)."""
+
+
+class FrameCache:
+    """The rendered frames of one compiled spec, one per ``(message, seed)`` (RMK-34, #7758).
+
+    A message and a seed always synthesize the same payload, so every tick of every connection
+    shares one frame. The cache lives on the compiled spec and goes with it, so a published change
+    never serves an old frame. The seed is the caller's, hence the two bounds.
+    """
+
+    def __init__(self, *, max_frames: int = MAX_CACHED_FRAMES, max_chars: int = MAX_CACHED_FRAME_CHARS) -> None:
+        self._max_frames = max_frames
+        self._max_chars = max_chars
+        self._chars = 0
+        self._frames: OrderedDict[tuple[int, int], MessageFrame] = OrderedDict()
+
+    def get(self, api: CanonicalApi, message: Message, *, seed: int | None = None) -> MessageFrame:
+        """Return the frame for ``message``, synthesizing it on first use.
+
+        Args:
+            api: The compiled spec's canonical model.
+            message: One of that model's messages (keyed by identity: the model outlives the cache).
+            seed: The subscription's seed; ``None`` is seed ``0``.
+
+        Returns:
+            The shared frame. Its payload must not be mutated.
+        """
+        key = (id(message), seed or 0)
+        frame = self._frames.get(key)
+        if frame is not None:
+            self._frames.move_to_end(key)
+            return frame
+        payload = resolve_message_body(api, message, seed=seed)
+        frame = MessageFrame(payload=payload, text=encode_message_text(payload))
+        self._frames[key] = frame
+        self._chars += len(frame.text)
+        while len(self._frames) > 1 and (len(self._frames) > self._max_frames or self._chars > self._max_chars):
+            _, evicted = self._frames.popitem(last=False)
+            self._chars -= len(evicted.text)
+        return frame
 
 
 def _scalar_json_type(name: str | None) -> dict[str, Any]:

@@ -166,7 +166,7 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 80 | ✅ [#7736](https://github.com/apiome/apiome/issues/7736) | M | R21.1 · mock | N | Behind the proxy every caller of a mock shares one rate limit, and the limit runs after the key check (RMK-12). |
-| 81 | ⬜ [#7758](https://github.com/apiome/apiome/issues/7758) | M | R21.2 · mock | N | Event streams have no cap or lifetime: one idle connection can use up a monthly quota (RMK-34). |
+| 81 | ✅ [#7758](https://github.com/apiome/apiome/issues/7758) | M | R21.2 · mock | N | Event streams have no cap or lifetime: one idle connection can use up a monthly quota (RMK-34). |
 | 82 | ⬜ [#7731](https://github.com/apiome/apiome/issues/7731) | M | R21.3 · mock | N | One caller can fill the session cap of every workspace (RMK-7). Mock data stays temporary and bounded, as decided on #7759. |
 | 83 | ⬜ [#7735](https://github.com/apiome/apiome/issues/7735) | S | R21.4 · mock | Y | A published spec can run script on the mock's address: no `nosniff`, CSP or sandbox headers (RMK-11). |
 | 84 | ⬜ [#7636](https://github.com/apiome/apiome/issues/7636) | S | R21.5 · mcp | Y | Anyone can open MCP sessions without a key, a cap or an idle timeout (RCM-5). |

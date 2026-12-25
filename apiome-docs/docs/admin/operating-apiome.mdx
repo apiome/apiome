@@ -367,7 +367,8 @@ transaction.
 **What one request costs.** Once a version has been served, a REST, GraphQL or gRPC request to it
 runs no statement and takes no connection. Everything the request needs is cached in the process:
 whether the mock is on, the compiled spec, the API key, the tenant's limits and the month's usage.
-A streamed SSE or WebSocket message runs no statement either. Mocks that are already cached keep
+A streamed SSE or WebSocket message runs no statement either, apart from an occasional re-read of
+the month's usage (see **Open streams** below). Mocks that are already cached keep
 answering even when every connection in the pool is busy with slow queries.
 
 **Loading a spec.** The first request for a version, or the first one after a publish, loads and
@@ -405,6 +406,27 @@ one multi-row `INSERT` per table, however many requests it served. Kafka publish
 (`mock_event_publish_usage`) go out with the same write. A graceful shutdown writes what is
 waiting before the pool closes. If a write fails, its counts are kept and sent with the next one.
 Only a crash loses counts, at most one interval's worth.
+
+**Open streams.** An SSE or WebSocket subscription, or a gRPC call, counts as one request when it
+opens, however many messages it carries. What it may cost after that is limited instead:
+
+- One workspace may have `APIOME_MOCK_STREAM_MAX_PER_TENANT` streams open, and one client address
+  `APIOME_MOCK_STREAM_MAX_PER_ADDRESS`. SSE, WebSocket and gRPC share both limits. Past them a new
+  SSE request gets `429` with `limitType: streams`, a gRPC call gets `RESOURCE_EXHAUSTED`, and a
+  WebSocket handshake is refused. The counts are kept per process, so each replica allows that many.
+- A stream ends after `APIOME_MOCK_STREAM_MAX_LIFETIME_SECONDS` or
+  `APIOME_MOCK_STREAM_MAX_MESSAGES`, whichever comes first. The client may open a new one.
+- Every `APIOME_MOCK_STREAM_RECHECK_MESSAGES` messages, the stream reads the workspace's monthly
+  quota again and ends when it is used up.
+- A WebSocket client may send `APIOME_MOCK_STREAM_INBOUND_RPS` text frames per second, each up to
+  `APIOME_MOCK_WS_MAX_MESSAGE_BYTES`.
+
+A WebSocket that reaches one of these limits is closed with code `1013` and the reason (`1009` for a
+frame that is too big, `1003` for a binary one). An SSE stream ends with a comment line such as
+`: stream ended: stream lifetime reached`. A gRPC call ends with `RESOURCE_EXHAUSTED`. The client
+address is the one the [rate limits](#mock-rate-limits) use, an IPv6 `/64` included: behind a reverse
+proxy that is not in `APIOME_MOCK_TRUSTED_PROXIES`, every caller shares the proxy's address and its
+per-address limit.
 
 **Unknown workspaces.** A request for a workspace slug that does not exist is cached for
 `APIOME_MOCK_LIMITS_CACHE_TTL_SECONDS`. Each client address may send
@@ -469,6 +491,18 @@ never heard.
 | `APIOME_MOCK_LIMITS_CACHE_TTL_SECONDS` | `60` | Seconds a workspace's limits, or the fact that it does not exist, are reused |
 | `APIOME_MOCK_MONTHLY_USAGE_CACHE_TTL_SECONDS` | `30` | Seconds the month's usage total is reused between reads |
 | `APIOME_MOCK_UNKNOWN_TENANT_RPS` | `5` | Requests per second one client address may make to workspaces that do not exist |
+| `APIOME_MOCK_STREAM_MAX_PER_TENANT` | `100` | SSE, WebSocket and gRPC streams one workspace may have open, per process |
+| `APIOME_MOCK_STREAM_MAX_PER_ADDRESS` | `20` | Streams one client address may have open, per process |
+| `APIOME_MOCK_STREAM_MAX_LIFETIME_SECONDS` | `3600` | Seconds a stream may stay open. A gRPC connection is retired after the same time |
+| `APIOME_MOCK_STREAM_MAX_MESSAGES` | `10000` | Messages one stream may carry, both directions together |
+| `APIOME_MOCK_STREAM_RECHECK_MESSAGES` | `20` | Messages between two checks of the monthly quota on an open stream |
+| `APIOME_MOCK_STREAM_INBOUND_RPS` | `20` | WebSocket frames per second one address may send to one workspace |
+| `APIOME_MOCK_WS_MAX_MESSAGE_BYTES` | `65536` | Largest WebSocket frame a client may send |
+| `APIOME_MOCK_HTTP_KEEP_ALIVE_SECONDS` | `5` | Seconds an idle HTTP connection is kept open |
+| `APIOME_MOCK_HTTP_MAX_CONNECTIONS` | `1000` | Open HTTP and WebSocket connections past which the runtime answers `503`, `/health` included. `0` means no limit |
+| `APIOME_MOCK_GRPC_MAX_CONCURRENT_RPCS` | `1000` | gRPC calls served at once, reflection included |
+| `APIOME_MOCK_GRPC_MAX_MESSAGE_BYTES` | `1048576` | Largest gRPC message a client may send |
+| `APIOME_MOCK_GRPC_KEEPALIVE_SECONDS` / `_TIMEOUT_SECONDS` | `60` / `20` | Seconds between pings on a gRPC connection, and seconds to answer one |
 | `APIOME_MOCK_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is believed: addresses or CIDR ranges, comma-separated. `FORWARDED_ALLOW_IPS` is not read |
 | `APIOME_MOCK_CLIENT_ADDRESS_SECRET` | unset | Signs the caller's address on relayed requests: the same value on apiome-mock, apiome-rest and the browse site, at least 16 characters. Unset ignores the header |
 | `APIOME_MOCK_TENANT_RPS_MULTIPLIER` | `10` | A workspace's rate from all addresses together, as a multiple of its rate for one address |

@@ -132,6 +132,34 @@ def check_unresolved_probe(
     return None if allowed else _rate_limited(tenant, project, version, retry_after)
 
 
+async def _over_monthly_quota(pool: AsyncConnectionPool, limits: TenantLimits, settings: Settings) -> bool:
+    """Whether the tenant used up its monthly quota (``0`` means it has none)."""
+    if limits.mock_requests_per_month <= 0:
+        return False
+    monthly_count = await resolve_monthly_usage(pool, tenant_id=limits.tenant_id, settings=settings)
+    return monthly_count >= limits.mock_requests_per_month
+
+
+async def monthly_quota_exceeded(pool: AsyncConnectionPool, *, tenant: str, settings: Settings) -> bool:
+    """Re-check a tenant's monthly quota for a stream that is already open (#7758).
+
+    Takes no token from the request-rate bucket: the stream was charged when it opened, and its
+    messages must not compete with the caller's requests.
+
+    Args:
+        pool: Database pool used on a cache miss.
+        tenant: Tenant slug.
+        settings: Mock settings; with ``rate_limit_enabled`` off no quota applies.
+
+    Returns:
+        ``True`` when the quota is used up.
+    """
+    if not settings.rate_limit_enabled:
+        return False
+    limits = await resolve_tenant_limits(pool, tenant_slug=tenant, settings=settings)
+    return limits is not None and await _over_monthly_quota(pool, limits, settings)
+
+
 async def _check_mock_limits(
     *,
     client_ip: str,
@@ -155,8 +183,7 @@ async def _check_mock_limits(
         )
         return None if allowed else _rate_limited(tenant, project, version, retry_after)
 
-    monthly_count = await resolve_monthly_usage(pool, tenant_id=limits.tenant_id, settings=settings)
-    if limits.mock_requests_per_month > 0 and monthly_count >= limits.mock_requests_per_month:
+    if await _over_monthly_quota(pool, limits, settings):
         return too_many_requests(
             "Monthly mock request quota exceeded for this tenant.",
             instance=f"/{tenant}/{project}/{version}",
@@ -338,7 +365,11 @@ def record_mock_transport_event(
     api_key_id: UUID | None = None,
     settings: Settings | None = None,
 ) -> None:
-    """Fire-and-forget usage rollup and sampled audit for a multi-protocol mock event."""
+    """Fire-and-forget usage rollup and sampled audit for a multi-protocol mock event.
+
+    Called once per SSE / WebSocket subscription and gRPC call (``direction="subscribe"`` or
+    ``"outbound"``), never per message (#7758), and once per record the Kafka producer publishes.
+    """
     cfg = settings or get_settings()
     if tenant_id is None:
         return
