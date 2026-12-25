@@ -3,13 +3,14 @@
 # scheduled-backup.sh — cron/systemd-timer entry point for apiome-db backups.
 #
 # Runs one backup and then enforces the retention policy, logging both to stdout/stderr so the
-# scheduler captures a record. Intended to be invoked on a schedule, e.g. hourly incremental-style
-# logical backups plus a daily full pg_dump (see docs/runbooks/BACKUP_AND_DR.md).
+# scheduler captures a record. Intended to be invoked on a schedule, e.g. a daily full pg_dump (see
+# docs/runbooks/BACKUP_AND_DR.md). `tenant` and `project` export data records only (class_schema,
+# data_record, data_snapshot); they are not a backup of the workspace.
 #
 # Usage:
-#   scheduled-backup.sh full                 # whole-cluster pg_dump
-#   scheduled-backup.sh tenant <slug>        # tenant-scoped logical backup
-#   scheduled-backup.sh project <slug> <proj># project-scoped logical backup
+#   scheduled-backup.sh full                 # the whole database (pg_dump)
+#   scheduled-backup.sh tenant <slug>        # a tenant's data records
+#   scheduled-backup.sh project <slug> <proj># a project's data records
 #
 # Configuration is read from the environment (see apiome-db/.env.example):
 #   APIOME_DB_URL / POSTGRES_*          database connection
@@ -59,13 +60,13 @@ case "${SCOPE}" in
     ;;
   tenant)
     TENANT="${2:?usage: scheduled-backup.sh tenant <slug>}"
-    log "Creating tenant backup for '${TENANT}'…"
+    log "Exporting the data records of tenant '${TENANT}'…"
     "${CLI[@]}" backup create --tenant "${TENANT}" --require-encryption
     ;;
   project)
     TENANT="${2:?usage: scheduled-backup.sh project <tenant> <project>}"
     PROJECT="${3:?usage: scheduled-backup.sh project <tenant> <project>}"
-    log "Creating project backup for '${TENANT}/${PROJECT}'…"
+    log "Exporting the data records of project '${TENANT}/${PROJECT}'…"
     "${CLI[@]}" backup create --tenant "${TENANT}" --project "${PROJECT}" --require-encryption
     ;;
   *)

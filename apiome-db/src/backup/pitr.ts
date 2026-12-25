@@ -1,12 +1,17 @@
 /**
- * Point-in-time recovery (PITR) over the event/snapshot model.
+ * Data-record replay, and the RPO / RTO arithmetic of a drill.
  *
- * The data layer is event-sourced: `apiome.data_record` holds one immutable row per change
- * (`created` / `updated` / `deleted` / `restored`) with a per-record monotonic `record_sequence`,
- * and `apiome.data_snapshot` caches the current materialized state. To recover the state of the world
- * as of any past instant we do not need a continuous WAL archive — we replay the event log onto
- * nothing and stop at the chosen timestamp. `foldEventsAsOf` is that replay, kept pure so it is
+ * `apiome.data_record` holds one immutable row per change (`created` / `updated` / `deleted` /
+ * `restored`) with a per-record monotonic `record_sequence`. Replaying those rows up to an instant
+ * gives the records as they were then. `foldEventsAsOf` is that replay, kept pure so it is
  * exhaustively testable without a database.
+ *
+ * This covers data records only. It is not point-in-time recovery of the database, which needs a
+ * base backup and a WAL archive (docs/runbooks/BACKUP_AND_DR.md §3.5).
+ *
+ * An event's time is `created_at`, the start of the transaction that wrote it, not its commit. An
+ * event of a transaction that was open at the cut-off is therefore replayed although nobody could
+ * see it yet at that instant.
  *
  * Event payload semantics (matching V059):
  *   - created:  `data` is the full document.
@@ -15,7 +20,7 @@
  *   - restored: the record re-enters the live set; `data`, if present, replaces the state.
  */
 
-/** One event-log row, narrowed to the fields PITR needs. */
+/** One event-log row, narrowed to the fields the replay needs. */
 export type DataEvent = {
   recordId: string;
   recordSequence: number;

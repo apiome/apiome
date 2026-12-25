@@ -331,18 +331,15 @@ AES-256-GCM-encrypted, off-site-mirrored backups to a volume REST reads, so the 
 `/etc/cron.d/apiome`:
 
 ```cron
-# Hourly tenant logical backup (low RPO) + retention prune.
-0 * * * *  root  cd /opt/apiome && APIOME_BACKUP_KEEP_DAYS=7  docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ops run --rm backup tenant acme-corp >> /var/log/apiome-backup.log 2>&1
-
-# Daily full pg_dump at 02:00 (whole-cluster DR), retained 30 days.
+# Daily full pg_dump at 02:00 (the whole database), retained 30 days.
 0 2 * * *  root  cd /opt/apiome && APIOME_BACKUP_KEEP_DAYS=30 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ops run --rm backup full       >> /var/log/apiome-backup.log 2>&1
 ```
 
 Each run prunes after it backs up. Retention is applied per kind and scope (the full backups, and
-each tenant's), and the newest full backup that still verifies is never deleted. Both jobs prune
-the same directory, so the hourly job's 7 days also applies to full backups beyond the 7 newest;
-give both jobs the same `APIOME_BACKUP_KEEP_DAYS` to keep full backups longer. The off-site mirror
-is **not** pruned until you set `APIOME_BACKUP_OFFSITE_KEEP_DAYS` and / or
+each tenant's data-record exports), and the newest full backup that still verifies is never deleted.
+A daily backup can lose a day of work: for less, set up WAL archiving or your provider's
+point-in-time recovery ([`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.5). `backup tenant <slug>` exports
+data records only and is no substitute. The off-site mirror is **not** pruned until you set `APIOME_BACKUP_OFFSITE_KEEP_DAYS` and / or
 `APIOME_BACKUP_OFFSITE_KEEP_LAST` in `.env` ([`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.3–§3.4).
 
 `APIOME_BACKUP_KEY` (from `.env`) is mandatory — the wrapper refuses to run, and never writes
@@ -429,7 +426,7 @@ Pick the smallest rollback that fixes the failure.
 | **App is bad, schema migrated** | Flyway migrations are **forward-only** (there are no down-scripts). Roll back by restoring the **pre-migration backup** taken in §4.3/§7, then redeploy the previous code: see below. |
 | **TLS / proxy only** | `dc restart caddy`; inspect `dc logs caddy` (ACME rate-limits, DNS). Certificates persist in the `caddy_data` volume across restarts. |
 
-Schema-level rollback (restore the pre-migration state into a sandbox, verify, then promote — never
+Schema-level rollback (restore the pre-migration state into a new database, verify, then promote — never
 restore blindly over live data):
 
 ```bash
@@ -437,10 +434,10 @@ restore blindly over live data):
 #    scheduler write too, so stop them with the API.
 dc stop rest apiome-worker apiome-scheduler mcp caddy
 
-# 2. Restore the pre-migration backup into a sandbox and inspect it (BACKUP_AND_DR.md §4).
+# 2. Prove the pre-migration full backup restores, then restore it into a new database and switch
+#    to it: BACKUP_AND_DR.md §4.3 (`backup decrypt` → createdb → pg_restore → switch over).
 dc --profile ops run --rm --entrypoint node backup dist/cli.js backup list
-dc --profile ops run --rm --entrypoint node backup dist/cli.js backup restore <backup-id> --sandbox rollback_sandbox
-#    For a full restore, follow BACKUP_AND_DR.md §4.3 (drill → `backup decrypt` → createdb → pg_restore).
+dc --profile ops run --rm --entrypoint node backup dist/cli.js backup drill --backup-id <full-backup-id>
 
 # 3. Check out the previous code, rebuild, and bring the app back up.
 git checkout <prev-tag>
@@ -485,7 +482,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compos
 
 Run the gated migration (§4.4) and backups (§6) against the managed host the same way — the
 `migrate` / `backup` services read the same `POSTGRES_*` connection settings. Use the provider's
-snapshots/PITR in addition to the logical backups.
+point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.5).
 
 ---
 
