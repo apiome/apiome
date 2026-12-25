@@ -29,6 +29,8 @@
  * from the session may pass.
  */
 
+import { memberTenantsSql } from './member-tenants';
+
 /** The slice of `pg`'s `Pool` these statements need. */
 export type DashboardStatsQueryRunner = (
   sql: string,
@@ -36,7 +38,7 @@ export type DashboardStatsQueryRunner = (
 ) => Promise<{ rows: Record<string, unknown>[] }>;
 
 /** The reader's workspaces. Parameter `$1` is the reader's user id. */
-const MEMBER_TENANTS = '(SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $1)';
+const MEMBER_TENANTS = memberTenantsSql();
 
 /** The most of the reader's own projects the first-run checklist looks at (a safety bound). */
 const FIRST_RUN_PROJECT_LIMIT = 500;
@@ -109,13 +111,16 @@ export const DASHBOARD_COUNTS_REFRESH_SQL = `INSERT INTO apiome.version_content_
  * revisions (`max_class_created_at`).
  */
 export const DASHBOARD_STATS_SQL = `SELECT
-    (SELECT COUNT(*) FROM apiome.tenant_users WHERE user_id = $1) AS total_tenants,
-    (SELECT COUNT(*) FROM apiome.tenant_administrators WHERE user_id = $1) AS admin_tenants,
+    (SELECT COUNT(*) FROM ${MEMBER_TENANTS} m) AS total_tenants,
+    (SELECT COUNT(*) FROM apiome.tenant_administrators
+      WHERE user_id = $1 AND tenant_id IN ${MEMBER_TENANTS}) AS admin_tenants,
     (SELECT COUNT(*) FROM apiome.projects p
       WHERE p.tenant_id IN ${MEMBER_TENANTS} AND p.deleted_at IS NULL) AS total_projects,
-    (SELECT COUNT(*) FROM apiome.projects WHERE creator_id = $1 AND deleted_at IS NULL) AS created_projects,
+    (SELECT COUNT(*) FROM apiome.projects p
+      WHERE p.creator_id = $1 AND p.tenant_id IN ${MEMBER_TENANTS} AND p.deleted_at IS NULL) AS created_projects,
     m.total_versions,
-    (SELECT COUNT(*) FROM apiome.versions WHERE creator_id = $1 AND deleted_at IS NULL) AS created_versions,
+    (SELECT COUNT(*) FROM apiome.versions v JOIN apiome.projects p ON p.id = v.project_id
+      WHERE v.creator_id = $1 AND p.tenant_id IN ${MEMBER_TENANTS} AND v.deleted_at IS NULL) AS created_versions,
     m.published_versions,
     m.total_classes,
     (SELECT COUNT(*) FROM apiome.properties pr JOIN apiome.projects p ON pr.project_id = p.id

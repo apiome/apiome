@@ -8,7 +8,8 @@
  * BFF then calls apiome-rest, which enforces `versions:view`.
  *
  * {@link listReviewerCandidates} lists the members COL-2.1 accepts as reviewers: active or pending
- * members of the tenant (apiome-rest re-checks the list when the review is requested).
+ * members of the tenant whose accounts are neither disabled nor deleted (apiome-rest re-checks the
+ * list when the review is requested).
  *
  * This module deliberately has no `'use server'` directive: it is an internal utility of the BFF
  * routes, not a server action a browser could call.
@@ -16,6 +17,7 @@
 
 import { isUuid } from '../comment-discussion';
 import type { ReviewerCandidate } from '../merge-requests';
+import { MAX_UNPAGED_ROWS } from './list-bounds';
 
 /** Runs one parameterized query and returns its rows (`pg`'s `Pool.query` shape). */
 export type MergeRequestQuery = (
@@ -45,14 +47,17 @@ export const MERGE_REQUEST_PROJECT_SQL = `
     AND p.tenant_id = $2::uuid
     AND p.deleted_at IS NULL`;
 
-/** The tenant's reviewable members (`$1` tenant id), by name. */
+/** The tenant's reviewable members (`$1` tenant id, `$2` the row cap), by name. */
 export const REVIEWER_CANDIDATES_SQL = `
   SELECT u.id::text AS user_id, u.name, u.email
   FROM apiome.tenant_users tu
   JOIN apiome.users u ON u.id = tu.user_id
   WHERE tu.tenant_id = $1::uuid
     AND tu.status IN ('active', 'pending')
-  ORDER BY lower(coalesce(u.name, u.email, '')), u.id`;
+    AND u.enabled
+    AND u.deleted_at IS NULL
+  ORDER BY lower(coalesce(u.name, u.email, '')), u.id
+  LIMIT $2`;
 
 /**
  * The shared connection pool's query, loaded lazily so tests that inject a runner never open it.
@@ -98,7 +103,7 @@ export async function resolveMergeRequestProject(
  * @param tenantId - The caller's tenant, from the session.
  * @param viewerId - The caller, left out of the list.
  * @param query - The query runner; defaults to the shared pool.
- * @returns The candidates, by name.
+ * @returns The candidates, by name; at most `MAX_UNPAGED_ROWS` members are read.
  */
 export async function listReviewerCandidates(
   tenantId: string,
@@ -106,7 +111,7 @@ export async function listReviewerCandidates(
   query: MergeRequestQuery = poolQuery
 ): Promise<ReviewerCandidate[]> {
   if (!tenantId) return [];
-  const { rows } = await query(REVIEWER_CANDIDATES_SQL, [tenantId]);
+  const { rows } = await query(REVIEWER_CANDIDATES_SQL, [tenantId, MAX_UNPAGED_ROWS]);
   return rows
     .filter((row) => typeof row.user_id === 'string' && row.user_id !== viewerId)
     .map((row) => ({

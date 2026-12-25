@@ -11,6 +11,7 @@
  */
 
 import { PROJECT_PIN_LIMIT, type PinnedProject } from './dashboard-home-model';
+import { memberTenantsSql } from './member-tenants';
 
 /** The slice of `pg`'s `Pool` this read needs. */
 export type PinnedProjectsQueryRunner = (
@@ -20,7 +21,7 @@ export type PinnedProjectsQueryRunner = (
 
 /**
  * The statement: the reader's live pins in one workspace, newest first, with each project's
- * newest revision label. The workspace is re-checked against `tenant_users`, so a stale
+ * newest revision label. The workspace is re-checked against `./member-tenants.ts`, so a stale
  * `current_tenant_id` lists nothing rather than a workspace the reader has left.
  *
  * Parameters: `$1` the reader's user id, `$2` the workspace id, `$3` the row cap.
@@ -41,7 +42,7 @@ export const PINNED_PROJECTS_SQL = `SELECT
      ) lv ON true
      WHERE pp.user_id = $1
        AND pp.tenant_id = $2
-       AND pp.tenant_id IN (SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $1)
+       AND pp.tenant_id IN ${memberTenantsSql()}
        AND p.tenant_id = pp.tenant_id
        AND p.deleted_at IS NULL
      ORDER BY pp.pinned_at DESC, p.name ASC

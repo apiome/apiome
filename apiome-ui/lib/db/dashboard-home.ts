@@ -34,9 +34,12 @@
  *   getDashboardHomeForSession} takes no arguments, so a client cannot ask for another user's
  *   workspaces the way a `userId` parameter would let it. This is the same seam
  *   `launcher-summary.ts` uses.
- * - **Every query is scoped to the reader's tenants** by the same `tenant_users` subquery
- *   `getDashboardStats` uses, so Home can never surface a project, revision or key from a
- *   workspace the reader is not a member of — not even one whose id leaked from elsewhere.
+ * - **Every query is scoped to the reader's tenants** by the same subquery
+ *   `getDashboardStats` uses (`./member-tenants.ts`), so Home can never surface a project, revision
+ *   or key from a workspace the reader is not in — not one whose id leaked from elsewhere, one
+ *   that suspended them, or one that is disabled or deleted (RCU-35, #7839).
+ * - **API keys need the grant.** Key names and expiry dates are read only for workspaces where the
+ *   reader holds `api_keys:view`, as the API keys page requires.
  * - **Every section fails soft, on its own.** A Home that cannot count publishes still lists
  *   projects; the page's own job is to be the way into work, so a degraded panel is drawn
  *   empty (and, for "Needs attention", not drawn at all) rather than replaced by an error page.
@@ -52,11 +55,13 @@ import type { Pool } from 'pg';
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS pool singleton
 const connectionPool = require('./db') as Pool;
 
+import { fetchTenantGrants, grantsAllow, type ActionCaller } from '../auth/action-guard';
 import { getAuthSession } from '../auth/server-session';
 import { queryPinnedProjects } from './pinned-projects-query';
 // The one definition of "needs attention for lint", shared with the launcher's hero chip.
 import { LINT_ATTENTION_FROM_WHERE } from './lint-attention-query';
 import { createConcurrencyLimit } from './limit-concurrency';
+import { memberTenantsSql } from './member-tenants';
 import {
   ATTENTION_LIMIT,
   CONTINUE_PROJECT_LIMIT,
@@ -91,7 +96,7 @@ import {
  * Spelled once so the four cannot drift apart on the one thing that must not drift: which
  * workspaces the reader is allowed to see.
  */
-const MEMBER_TENANTS = '(SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $1)';
+const MEMBER_TENANTS = memberTenantsSql();
 
 /**
  * How many candidate rows each attention query may return.
@@ -288,7 +293,7 @@ async function loadContinueProjects(userId: string, limit: number): Promise<Cont
  * The projects the reader pinned in the current workspace (#513), newest pin first.
  *
  * Scoped and re-checked exactly like {@link loadRecentlyViewed}: the session's workspace, joined
- * against `tenant_users`, trashed projects left out. The statement is shared with the Profile
+ * against the reader's memberships, trashed projects left out. The statement is shared with the Profile
  * card and the command palette (`./pinned-projects-query.ts`, #542).
  *
  * @param userId The reader, from the session.
@@ -310,7 +315,7 @@ const NO_TIME: TimeSpent = { projects: [], total7: 0, total30: 0 };
  * window `SUM(...) OVER ()` totals carry the time on *every* project, not only the candidates the
  * `LIMIT` keeps — so the panel's total is honest even when its bars show five projects of forty.
  * Scoped and re-checked like the other sections: the session's workspace, joined against
- * `tenant_users`, trashed projects left out.
+ * the reader's memberships, trashed projects left out.
  *
  * @param userId The reader, from the session.
  * @param tenantId The session's current workspace id.
@@ -363,7 +368,7 @@ async function loadTimeSpent(userId: string, tenantId: string): Promise<TimeSpen
  * The projects the reader most recently opened in the current workspace (#510).
  *
  * Scoped to the session's workspace — the same scope as `GET /v1/projects/{tenant}/recently-viewed`
- * — and re-checked against `tenant_users`, so a stale `current_tenant_id` lists nothing rather
+ * — and re-checked against the reader's memberships, so a stale `current_tenant_id` lists nothing rather
  * than a workspace the reader has left. Trashed projects drop off; the newest revision's label is
  * a bounded lateral read per row.
  *
@@ -509,33 +514,71 @@ async function loadLintRows(userId: string): Promise<LintRow[]> {
 }
 
 /**
- * Enabled API keys at or near their expiry.
+ * Which keys the reader may be warned about: live, enabled workspace keys at or near their expiry,
+ * in the reader's workspaces. Parameters: `$1` the reader, `$2` the warning window in days.
+ */
+const EXPIRING_KEYS_FROM_WHERE = `FROM apiome.api_keys ak
+     JOIN apiome.tenants t ON t.id = ak.tenant_id
+     WHERE ak.tenant_id IN ${MEMBER_TENANTS}
+       AND ak.deleted_at IS NULL
+       AND ak.enabled = true
+       AND ak.kind = 'workspace'
+       AND ak.expires_at IS NOT NULL
+       AND ak.expires_at <= NOW() + ($2 || ' days')::interval`;
+
+/**
+ * The workspaces with an expiring key where the reader holds `api_keys:view` (RCU-35, #7839).
+ *
+ * The grant is apiome-rest's answer, as for the API keys page, and a workspace REST cannot answer
+ * for is left out. Only workspaces that have something to warn about are asked, the most urgent
+ * first and at most {@link ATTENTION_CANDIDATES}; the usual Home load asks about none.
+ *
+ * @param caller The reader, from the session.
+ * @returns Workspace ids.
+ */
+async function loadKeyTenants(caller: ActionCaller): Promise<string[]> {
+  const result = await connectionPool.query(
+    `SELECT t.id AS tenant_id, t.slug
+     ${EXPIRING_KEYS_FROM_WHERE}
+     GROUP BY t.id, t.slug
+     ORDER BY MIN(ak.expires_at) ASC
+     LIMIT $3`,
+    [caller.userId, String(KEY_EXPIRY_ATTENTION_DAYS), ATTENTION_CANDIDATES],
+  );
+  const allowed = await Promise.all(
+    result.rows.map(async (row) => {
+      const tenantId = String(row.tenant_id);
+      const grants = await fetchTenantGrants(caller, tenantId, String(row.slug));
+      return grantsAllow(grants, 'api_keys:view') ? [tenantId] : [];
+    }),
+  );
+  return allowed.flat();
+}
+
+/**
+ * Enabled API keys at or near their expiry, where the reader may see the key list.
  *
  * Disabled keys are excluded: a key nobody can use cannot break a pipeline, so asking the
- * reader to rotate it is noise. Revoked keys are deleted outright by `deleteApiKey`, so there
- * is no third state to filter. Agent keys (`kind = 'agent'`, AGX-3.1 / #4537) are excluded
- * too: they are not listed on the API keys page this item links to.
+ * reader to rotate it is noise. So are removed keys, which `deleteApiKey` soft-deletes. Agent
+ * keys (`kind = 'agent'`, AGX-3.1 / #4537) are excluded too: they are not listed on the API keys page this item links to.
  *
- * @param userId The reader, from the session.
+ * @param caller The reader, from the session.
  * @returns Candidate rows, nearest expiry first.
  */
-async function loadKeyRows(userId: string): Promise<KeyRow[]> {
+async function loadKeyRows(caller: ActionCaller): Promise<KeyRow[]> {
+  const tenantIds = await loadKeyTenants(caller);
+  if (tenantIds.length === 0) return [];
   const result = await connectionPool.query(
     `SELECT
        ak.id AS key_id,
        ak.name AS key_name,
        ak.expires_at,
        t.name AS tenant_name
-     FROM apiome.api_keys ak
-     JOIN apiome.tenants t ON t.id = ak.tenant_id
-     WHERE ak.tenant_id IN ${MEMBER_TENANTS}
-       AND ak.enabled = true
-       AND ak.kind = 'workspace'
-       AND ak.expires_at IS NOT NULL
-       AND ak.expires_at <= NOW() + ($2 || ' days')::interval
+     ${EXPIRING_KEYS_FROM_WHERE}
+       AND ak.tenant_id = ANY($3::uuid[])
      ORDER BY ak.expires_at ASC
-     LIMIT $3`,
-    [userId, String(KEY_EXPIRY_ATTENTION_DAYS), ATTENTION_CANDIDATES],
+     LIMIT $4`,
+    [caller.userId, String(KEY_EXPIRY_ATTENTION_DAYS), tenantIds, ATTENTION_CANDIDATES],
   );
 
   return result.rows.flatMap((row) => {
@@ -558,7 +601,7 @@ async function loadKeyRows(userId: string): Promise<KeyRow[]> {
  *
  * Membership is re-checked rather than trusted: `current_tenant_id` comes from the session,
  * which the reader's own client can ask to update, so the lookup is joined against
- * `tenant_users`. A stale or forged id therefore yields no name — and a breadcrumb with no
+ * the reader's memberships. A stale or forged id therefore yields no name — and a breadcrumb with no
  * workspace step — instead of naming a workspace the reader is not in.
  *
  * @param userId The reader, from the session.
@@ -690,10 +733,13 @@ async function loadReviewRows(userId: string): Promise<ReviewAttentionRow[]> {
  */
 export async function getDashboardHomeForSession(): Promise<DashboardHome> {
   const session = await getAuthSession().catch(() => null);
-  const user = session?.user as { user_id?: string; current_tenant_id?: string } | undefined;
+  const user = session?.user as
+    | { user_id?: string; current_tenant_id?: string; email?: string | null; name?: string | null }
+    | undefined;
   const userId = user?.user_id;
   if (!userId) return emptyDashboardHome();
   const tenantId = user?.current_tenant_id;
+  const caller: ActionCaller = { userId, tenantId: tenantId ?? null, email: user?.email, name: user?.name };
   // At most HOME_MAX_CONNECTIONS sections hold a pooled client at once (DBP-1.15, #7198).
   const limit = createConcurrencyLimit(HOME_MAX_CONNECTIONS);
   const run = <T>(name: string, load: () => Promise<T>, fallback: T) => section<T>(name, () => limit(load), fallback);
@@ -733,7 +779,7 @@ export async function getDashboardHomeForSession(): Promise<DashboardHome> {
         : Promise.resolve(NO_TIME),
       run<SunsetRow[]>('sunset schedule', () => loadSunsetRows(userId), []),
       run<LintRow[]>('lint gate', () => loadLintRows(userId), []),
-      run<KeyRow[]>('key expiry', () => loadKeyRows(userId), []),
+      run<KeyRow[]>('key expiry', () => loadKeyRows(caller), []),
       run<ReviewAttentionRow[]>('reviews', () => loadReviewRows(userId), []),
       run<PulseWeek[]>('publishing pulse', () => loadPulse(userId), []),
     ]);
