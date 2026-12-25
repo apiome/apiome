@@ -64,6 +64,19 @@ def test_one_tenant_cannot_fill_the_byte_budget(monkeypatch: pytest.MonkeyPatch)
     asyncio.run(_run())
 
 
+def test_the_total_byte_cap_comes_from_the_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tenants within their own byte cap are still held to the process-wide one."""
+    store = _store(monkeypatch, MAX_TOTAL_BYTES="8192", MAX_BYTES_PER_TENANT="65536")
+
+    async def _run() -> None:
+        assert await _fill(store, 1, blob="x" * 5_000) == 0
+        key = SessionKey("quiet", "petstore", "1.0.0", "s1")
+        with pytest.raises(SessionCapacityError, match="8192 bytes together"):
+            await store.create_resource(key, "/pets", lambda n: (str(n), {"id": n, "blob": "x" * 5_000}))
+
+    asyncio.run(_run())
+
+
 def test_a_refused_write_does_not_leave_an_empty_session(monkeypatch: pytest.MonkeyPatch) -> None:
     store = _store(monkeypatch, MAX_SESSIONS="3", MAX_BYTES="1024")
 

@@ -237,6 +237,18 @@ def test_session_caps_come_from_the_declared_settings(bundle: LoadedBundle, pref
     assert second.status_code == 507
 
 
+def test_the_total_byte_cap_comes_from_the_declared_settings(bundle: LoadedBundle, prefix: str) -> None:
+    """The process-wide byte cap set on the command line is the one the store enforces."""
+    settings = PortableSettings(bundle=str(DEFAULT_BUNDLE_PATH), session_max_total_bytes=1024)
+
+    with TestClient(create_portable_app(bundle, settings)) as client:
+        body = {"id": 1, "name": "x" * 2_000}
+        refused = client.post(f"{prefix}/pets", headers={"X-Mock-Session": "big"}, json=body)
+
+    assert refused.status_code == 507
+    assert "1024 bytes together" in refused.json()["detail"]
+
+
 def test_api_keys_are_not_consulted_by_the_portable_runtime(client: TestClient, prefix: str) -> None:
     """There is no control plane to validate a key against; a bundle is already the authorization."""
     response = client.get(f"{prefix}/pets", headers={"X-Api-Key": "whatever"})
