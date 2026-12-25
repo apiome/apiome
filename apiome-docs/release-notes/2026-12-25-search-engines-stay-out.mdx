@@ -1,0 +1,25 @@
+---
+slug: search-engines-stay-out
+title: "Search engines are asked to stay out of the web app and the REST API"
+description: "The web app and the REST API now serve robots.txt and send noindex. The Browse site stays open to search engines."
+authors: [apiome]
+---
+
+Search engines are now asked not to crawl or list the web app and the REST API. The Browse site, the
+public catalog, stays open to them. (#8244)
+
+{/* truncate */}
+
+### Added
+
+- **`/robots.txt` on the web app and the REST API.** Both disallow everything. The API leaves
+  `/v1/schema/`, `/v1/arazzo/` and `/v1/json/` open, because Browse pages load their content from
+  there.
+- **`X-Robots-Tag: noindex, nofollow`** on every response of both, so an address that is fetched
+  anyway stays out of search results.
+- apiome-ui 0.794.10, apiome-rest 1.985.2 (OpenAPI 1.797.2).
+
+### For operators
+
+- This does not stop scrapers that ignore `robots.txt`. See
+  [What search engines may index](/admin/operating-apiome#what-search-engines-may-index).

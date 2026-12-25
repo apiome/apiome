@@ -237,6 +237,7 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 21.10 | [#7532](https://github.com/apiome/apiome/issues/7532) | RCH-9 | Webhook delivery logs show secrets sent in headers with ordinary names | S | N | rest |
 | 21.11 | [#8100](https://github.com/apiome/apiome/issues/8100) | REL-11 | The public proxy forwards internal endpoints, sets no limits, and sends HSTS for customers' subdomains | S | Y | deploy |
 | 21.12 | [#8101](https://github.com/apiome/apiome/issues/8101) | REL-12 | Containers share one network and run with default privileges and no limits | M | N | deploy |
+| 21.13 | [#8244](https://github.com/apiome/apiome/issues/8244) | — | Search engines may crawl the UI and the REST API: `robots.txt` and `noindex` on both. Added 2026-12-25, an exception to the freeze | S | Y | ui · rest |
 
 - **21.3 (#7731):** Mock data stays temporary and bounded, as decided on #7759.
 - **21.9 (#7562):** Decided 2026-12-05: saved webhooks only.

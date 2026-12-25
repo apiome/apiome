@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.985.2] - 2026-12-25
+
+### Security
+- **Search engines are kept out of the REST API (#8244).** OpenAPI 1.797.2.
+  - `GET /robots.txt` disallows everything but the three paths Browse loads content from.
+  - Every response carries `X-Robots-Tag: noindex, nofollow`.
+
 ## [1.985.1] - 2026-12-25
 
 ### Security

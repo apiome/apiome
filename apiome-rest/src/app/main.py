@@ -10,7 +10,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .access_routes import platform_router as access_platform_router
@@ -77,6 +77,7 @@ from .contract_seed_routes import router as contract_seed_router
 from .contract_settings_routes import router as contract_settings_router
 from .contract_suite_routes import router as contract_suite_router
 from .contract_trace_routes import router as contract_trace_router
+from .crawler_policy import ROBOTS_TAG_HEADER, ROBOTS_TAG_VALUE, RobotsTagMiddleware, robots_txt
 from .database import ConnectionPoolExhausted, StatementTimeout, db
 from .deploy_gate_routes import router as deploy_gate_router
 from .deploy_gate_routes import tenant_router as deploy_gate_tenant_router
@@ -329,7 +330,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.797.1",
+    version="1.797.2",
 )
 
 
@@ -386,6 +387,9 @@ app.add_middleware(
 # A mock answers with whatever media type its specification declares, so nothing under /v1/mock may
 # run as a page on the API's origin (RMK-11, #7735).
 app.add_middleware(MockResponseSecurityMiddleware, path_prefix="/v1/mock/")
+
+# Nothing on the API's host belongs in search results (#8244).
+app.add_middleware(RobotsTagMiddleware)
 
 # Observability middleware is added last so it is the OUTERMOST layer (#3617): it assigns the
 # request id and binds the structured-log context before any other middleware or handler runs, and
@@ -494,10 +498,12 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         error_type="internal_error",
         request_id=request_id,
     )
-    # An unhandled exception propagates past the observability middleware, so its header injection is
-    # skipped — set the correlation header here so the 500 response still carries it (the middleware
-    # already set it on every non-500 response).
-    headers = {settings.request_id_header: request_id} if request_id else None
+    # An unhandled exception propagates past the middleware, so their header injection is skipped —
+    # set the robots tag and the correlation header here so the 500 response still carries them (the
+    # middleware already set them on every non-500 response).
+    headers = {ROBOTS_TAG_HEADER: ROBOTS_TAG_VALUE}
+    if request_id:
+        headers[settings.request_id_header] = request_id
     return JSONResponse(status_code=500, content=envelope, headers=headers)
 
 # Include routers (browse_public_router first for unauthenticated /v1/browse/* routes)
@@ -1056,6 +1062,12 @@ def validate_private_access(
         )
 
     enforce_api_key_row_scopes(api_key_data, request)
+
+
+@app.get("/robots.txt", include_in_schema=False, response_class=PlainTextResponse)
+def robots() -> PlainTextResponse:
+    """Crawl rules for the API's host (#8244): anonymous, and not part of the API contract."""
+    return PlainTextResponse(robots_txt())
 
 
 @app.get("/")
