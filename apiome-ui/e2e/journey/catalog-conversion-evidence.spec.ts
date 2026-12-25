@@ -20,6 +20,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { loadCorpus, readCorpusFile } from '../../lib/corpus/corpus';
 import { setMockPersona, type MockPersona } from './support/mock-oauth';
+import { BASE_URL } from './support/env';
 import { closeDb, seedMultiTenantFixture, MULTITENANT_FIXTURE } from './support/db';
 
 const { user } = MULTITENANT_FIXTURE;
@@ -103,6 +104,8 @@ test.describe('CPDO-4.1 — detail → projection graph → committed evidence',
     // Start the store-raw import through the app's own proxy (the wizard's transport), with the
     // session the UI login established.
     const start = await page.request.post('/api/catalog/import', {
+      // A browser sends this itself; the app refuses a write without it (RCU-23).
+      headers: { Origin: BASE_URL },
       data: {
         filename: CORPUS_ENTRY.path.split('/').at(-1),
         document_base64: Buffer.from(readCorpusFile(CORPUS_ENTRY), 'utf-8').toString('base64'),

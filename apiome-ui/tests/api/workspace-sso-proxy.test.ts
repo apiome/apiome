@@ -85,6 +85,15 @@ describe('/api/workspace-sso', () => {
     expect(mockInvalidate).toHaveBeenCalledTimes(1);
   });
 
+  test('a body that is not a JSON object is refused and never forwarded (RCU-23)', async () => {
+    for (const body of ['{"protocol":', 'protocol=oidc', '[]']) {
+      const response = await POST(new NextRequest('http://ui.test/api/workspace-sso', { method: 'POST', body }), ctx());
+      expect(response.status).toBe(400);
+    }
+    expect(upstream).toEqual([]);
+    expect(mockInvalidate).not.toHaveBeenCalled();
+  });
+
   test('PATCH {enabled:false} clears the cache, so disabling stops routing at once', async () => {
     await PATCH(request('PATCH', { enabled: false }), ctx(ID));
     expect(upstream[0]).toMatchObject({

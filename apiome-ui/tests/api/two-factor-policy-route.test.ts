@@ -69,6 +69,14 @@ describe('/api/two-factor-policy', () => {
     expect(upstream[0].body).toEqual({});
   });
 
+  test('PUT refuses a malformed body instead of forwarding an empty one (RCU-23)', async () => {
+    for (const body of ['{"require_two_factor":', 'require_two_factor=false', '[]', '']) {
+      const response = await PUT(new NextRequest('http://ui.test/api/two-factor-policy', { method: 'PUT', body }));
+      expect(response.status).toBe(400);
+    }
+    expect(upstream).toEqual([]);
+  });
+
   test('a REST refusal keeps its status', async () => {
     reply = { status: 403, body: { detail: 'Permission denied: members:edit' } };
     const response = await PUT(put({ require_two_factor: true }));

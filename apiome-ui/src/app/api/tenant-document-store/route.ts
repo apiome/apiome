@@ -6,7 +6,8 @@
  * REST's. Nothing here carries a key: the bucket is reached with a storage credential named by id.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
 import { settingsBody } from './body';
 
@@ -28,7 +29,9 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const body = settingsBody(await request.json().catch(() => ({})));
+  const posted = await jsonBodyOr400(request);
+  if (posted instanceof NextResponse) return posted;
+  const body = settingsBody(posted);
   return forwardConnectorRequest(tenantUrl(resolved.slug, 'document-store'), {
     method: 'PUT',
     user: resolved.user,

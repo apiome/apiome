@@ -13,6 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { REST_API_BASE_URL } from '@lib/rest-auth';
 import { registryBaseUrl, registryProxyBody, registryProxyPath, type RegistryProxyMethod } from '@lib/schema-registry';
 
@@ -40,8 +41,12 @@ async function forward(request: NextRequest, context: Context, method: RegistryP
   }
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const body =
-    method === 'PUT' || method === 'POST' ? registryProxyBody(path, await request.json().catch(() => ({}))) : undefined;
+  let body: Record<string, unknown> | undefined;
+  if (method === 'PUT' || method === 'POST') {
+    const posted = await jsonBodyOr400(request);
+    if (posted instanceof NextResponse) return posted;
+    body = registryProxyBody(path, posted);
+  }
   const response = await forwardConnectorRequest(tenantUrl(resolved.slug, `schema-registry/${path}`), {
     method,
     user: resolved.user,

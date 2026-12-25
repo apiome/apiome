@@ -3,6 +3,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import {
   getAuthenticatedTenantContext,
   proxyRestGet,
@@ -38,7 +39,8 @@ export async function POST(request: NextRequest) {
   if (!ctx.ok) {
     return NextResponse.json({ success: false, error: ctx.error }, { status: ctx.status });
   }
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBodyOr400(request);
+  if (body instanceof NextResponse) return body;
   const { data, error, status } = await proxyRestPost(ctx.user, collectionsBase(ctx), body);
   if (error) {
     return NextResponse.json({ success: false, error }, { status: status >= 400 ? status : 502 });

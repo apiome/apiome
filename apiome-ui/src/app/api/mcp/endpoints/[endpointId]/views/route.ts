@@ -10,6 +10,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { getAuthenticatedTenantContext, proxyRestPost } from '@lib/primitives-api-proxy';
 
 export const dynamic = 'force-dynamic';
@@ -30,9 +31,9 @@ export async function POST(
     return NextResponse.json({ success: false, error: ctx.error }, { status: ctx.status });
   }
 
-  // The acknowledged version is optional; forward only a valid string so a malformed body degrades
-  // to "mark the current version" server-side rather than erroring.
-  const body = (await request.json().catch(() => ({}))) as { version_id?: unknown };
+  // The acknowledged version is optional; without a valid string, REST marks the current version.
+  const body = await optionalJsonBodyOr400(request);
+  if (body instanceof NextResponse) return body;
   const version_id = typeof body.version_id === 'string' ? body.version_id : undefined;
 
   const { data, error, status } = await proxyRestPost(

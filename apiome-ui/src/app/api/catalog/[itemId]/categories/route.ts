@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { getJwtSigningSecret } from '@lib/rest-auth';
 import { restCall } from '@lib/rest-call';
 
@@ -76,11 +77,10 @@ export async function PUT(
     }
     const { itemId } = await params;
 
-    const body = (await request.json().catch(() => null)) as
-      | { domain?: unknown; tags?: unknown }
-      | null;
-    const domain = typeof body?.domain === 'string' ? body.domain : null;
-    const tags = Array.isArray(body?.tags)
+    const body = await jsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
+    const domain = typeof body.domain === 'string' ? body.domain : null;
+    const tags = Array.isArray(body.tags)
       ? body.tags.filter((tag): tag is string => typeof tag === 'string')
       : [];
 

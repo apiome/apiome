@@ -1,0 +1,31 @@
+---
+slug: app-changes-only-from-the-app
+title: "Web app: only its own pages can make changes"
+description: "The web app refuses a change sent from another host under your domain, and a request body it cannot read."
+authors: [apiome]
+---
+
+**Security fix.** The session cookie is shared by every host under your domain. A page on another of those
+hosts could send the web app a change, such as a new single sign-on provider, as the person signed in. (#7827)
+
+{/* truncate */}
+
+### Fixed
+
+- **Changes come only from the app's own pages.** Every `POST`, `PUT`, `PATCH` and `DELETE` under the web
+  app's `/api/` is refused with `403` when it was sent from another host. Sign-in routes keep their own check.
+- **Request bodies must be declared as JSON.** Anything else, such as a plain HTML form post, answers `415`.
+  The members CSV import and contract file uploads still take files.
+- **A malformed body is refused.** Settings such as the two-factor policy, connector credentials, the
+  webhook IP allow-list and a catalog item's categories answer `400` instead of treating it as an empty
+  change. Converting a catalog item no longer goes ahead from a body the app could not read.
+- apiome-ui 0.794.10.
+
+### For operators
+
+- A reverse proxy in front of the web app must pass on the `Host` header the browser sent, with its port when
+  that is not the default. The nginx files in `deploy/` already do on the default port.
+- A script that calls the web app's `/api/` with a session cookie is now refused. Use the
+  [REST API](/reference/rest) with an API key.
+
+See [Domains, sign-in redirects and the session cookie](/admin/operating-apiome#domains-sign-in-redirects-and-the-session-cookie).

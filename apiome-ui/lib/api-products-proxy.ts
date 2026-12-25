@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { productProxyBody, productProxyPath, type ProductProxyMethod } from '@lib/api-products';
 
 /** What the browser is told when apiome-rest cannot be reached. */
@@ -32,10 +33,12 @@ export async function forwardApiProducts(
   }
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const body =
-    method === 'POST' || method === 'PATCH'
-      ? productProxyBody(path, method, await request.json().catch(() => ({})))
-      : undefined;
+  let body: Record<string, unknown> | undefined;
+  if (method === 'POST' || method === 'PATCH') {
+    const posted = await jsonBodyOr400(request);
+    if (posted instanceof NextResponse) return posted;
+    body = productProxyBody(path, method, posted);
+  }
   return forwardConnectorRequest(tenantUrl(resolved.slug, path), {
     method,
     user: resolved.user,

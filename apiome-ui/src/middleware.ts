@@ -20,8 +20,13 @@
  * (`lib/feature-release.ts`, `lib/unreleased-api-guard.ts`) — Contract Agreements for 1.0
  * (SCP-7, #8042) — whatever `FEATURE_GITLIKE` says. `NEXT_PUBLIC_APIOME_PREVIEW_FEATURES`
  * re-opens them, as it re-opens their pages.
+ *
+ * And it refuses every state-changing `/api/*` request that this app's own pages did not send, or
+ * whose body is not declared as JSON (`lib/auth/state-change-guard.ts`, RCU-23, #7827). Routes need
+ * no origin check of their own; a route that takes a file is listed in that module.
  */
 import { NextResponse, type NextRequest } from 'next/server';
+import { refuseStateChange } from '@lib/auth/state-change-guard';
 import { FEATURE_GITLIKE } from '@lib/feature-flags';
 import { isApiRouteDisabled } from '@lib/gitlike-route-guard';
 import { unreleasedApiFeature } from '@lib/unreleased-api-guard';
@@ -43,6 +48,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       },
       { status: 404 }
     );
+  }
+
+  const refusal = refuseStateChange(request.method, pathname, request.headers);
+  if (refusal) {
+    return NextResponse.json(refusal.body, { status: refusal.status });
   }
 
   if (FEATURE_GITLIKE) {

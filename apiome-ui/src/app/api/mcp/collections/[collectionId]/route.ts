@@ -3,6 +3,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import {
   getAuthenticatedTenantContext,
   proxyRestDelete,
@@ -49,7 +50,8 @@ export async function PATCH(
   if (!ctx.ok) {
     return NextResponse.json({ success: false, error: ctx.error }, { status: ctx.status });
   }
-  const body = await request.json().catch(() => ({}));
+  const body = await jsonBodyOr400(request);
+  if (body instanceof NextResponse) return body;
   const { data, error, status } = await proxyRestPatch(
     ctx.user,
     collectionPath(ctx, collectionId),
