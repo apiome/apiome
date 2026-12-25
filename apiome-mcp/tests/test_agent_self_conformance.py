@@ -226,17 +226,16 @@ def test_middleware_sees_the_requests_protocol_version(base_url: str) -> None:
 
     async def run() -> None:
         async with httpx.AsyncClient(base_url=base_url, headers={**AUTH, **MCP_ACCEPT}) as client:
-            init = await client.post("/agent/mcp", json=_initialize_body("2025-11-25"))
-            session = {"Mcp-Session-Id": init.headers["mcp-session-id"]}
+            await client.post("/agent/mcp", json=_initialize_body("2025-11-25"))
             await client.post(
                 "/agent/mcp",
-                headers={**session, "MCP-Protocol-Version": "2025-11-25"},
+                headers={"MCP-Protocol-Version": "2025-11-25"},
                 json={"jsonrpc": "2.0", "method": "notifications/initialized"},
             )
             for version in ("2025-11-25", "2026-07-28"):
                 listed = await client.post(
                     "/agent/mcp",
-                    headers={**session, "MCP-Protocol-Version": version},
+                    headers={"MCP-Protocol-Version": version},
                     json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
                 )
                 assert listed.status_code == 200, listed.text

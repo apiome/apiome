@@ -300,6 +300,23 @@ call, then p50 and p95 latency:
 | API Library `tools/call` (`ping`, keys hashed at bcrypt's default cost) | 7 statements, 6 checkouts, 2 writes, 2 bcrypt checks on the event loop; 15.5 s / 16.4 s | 2 statements (one is the tool's own), 2 checkouts, 0 writes, 0 bcrypt; 20 ms / 51 ms |
 | Agent `tools/call`, database steps only | 6 statements, 6 checkouts, 2 writes while the agent waits, 1 bcrypt; 840 ms / 1,305 ms | 1 statement, 1 checkout, 0 writes while the agent waits (0.003 batched writes per call), 0 bcrypt; 4 ms / 10 ms |
 
+### MCP sessions
+
+The MCP server keeps no sessions over HTTP. Each request to `/mcp` (API Library) and `/agent/mcp`
+(agent runtime) is served on its own and leaves nothing in memory when it is answered.
+
+- **There is no idle timeout and no session cap to set**, because no session exists. The server issues no
+  `Mcp-Session-Id` and ignores one a client still sends, so clients keep working through a restart.
+- **Any replica can answer any request.** A load balancer in front of several `apiome-mcp` instances
+  needs no sticky routing.
+- **Every request carries its key**, the `initialize` handshake included. Without a valid key the
+  handshake is refused: JSON-RPC error `-32001` on `/mcp`, `-32010` on `/agent/mcp`. On `/mcp` only the protocol
+  `ping` needs no key.
+- **`GET` answers `405`.** The server never sends a message of its own accord, so there is no event stream
+  to hold open.
+
+Use `GET /health` for a health check, not `initialize`.
+
 ### What the MCP library tools read and cache
 
 The API Library's spec tools build a revision's OpenAPI document, and its listing tools page through
@@ -1398,7 +1415,7 @@ In production the proxy in front of Apiome is the only public door. It answers `
 services use between themselves (`/v1/internal/*`, the single sign-on `provision` route, and
 `/__sandbox__` and `/__preview__` on the mock), with or without a token. It answers `413` for a body
 over its limit (48 MiB on the API) and drops a request whose headers or body arrive too slowly. Event
-streams and MCP sessions stay open.
+streams and long MCP calls stay open.
 
 :::warning
 apiome-ui calls internal paths when someone signs in. Set its `REST_API_BASE_URL` to a private address

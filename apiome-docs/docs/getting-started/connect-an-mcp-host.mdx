@@ -32,8 +32,7 @@ URL:     http://localhost:8765/mcp
 Header:  Authorization: Bearer <your-mcp-api-key>
 ```
 
-Without the header the host connects but cannot list tools: the server answers *MCP API key
-required*.
+Without the header the host cannot connect: the server answers *MCP API key required*.
 
 Hosts that only speak stdio set the key in `APIOME_MCP_API_KEY` instead — see the [MCP
 quick-start](../reference/mcp-quickstart.md) for that and the full set of options.

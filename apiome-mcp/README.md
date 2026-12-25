@@ -26,7 +26,7 @@ MCP hosts talk to a single async Python process. That process keeps one shared *
 ```
 
 - **Datastore:** Postgres only (Apiome migrations applied). Pool opens at startup; failed `SELECT 1` probe logs a warning but the server still runs.
-- **A key on every request:** Every API Library request except the `initialize` handshake and protocol `ping` needs a valid **MCP API key** (hashed in `apiome.mcp_api_keys`) — `tools/list` and every `tools/call`, on HTTP and stdio. There is no anonymous access; see [Authentication](#authentication).
+- **A key on every request:** Every API Library request except protocol `ping` (and the `initialize` handshake on stdio) needs a valid **MCP API key** (hashed in `apiome.mcp_api_keys`) — `tools/list` and every `tools/call`, on HTTP and stdio. There is no anonymous access; see [Authentication](#authentication).
 - **What a key reads:** In-scope **public** published revisions (SQL views such as `apiome.mcp_v_public_specs`) plus in-scope **private** published revisions for the key’s tenant.
 - **Observability:** Structured JSON logs on stderr (`structlog`). HTTP exposes **`GET /health`** (liveness, no DB).
 
@@ -106,7 +106,7 @@ secrets). Every authenticated denial also appends a row to ``mcp_capability_deni
 (MTG-2.4 / #4773; no tool arguments).
 
 **Key required (supersedes MTG-2.3's anonymous policy):** ``McpKeyRequiredMiddleware``
-(``catalog_key_gate.py``) refuses every request but ``initialize`` / ``ping`` without a valid
+(``catalog_key_gate.py``) refuses every request but ``ping`` (and a stdio ``initialize``) without a valid
 MCP API key, as JSON-RPC error ``-32001``. ``APIOME_MCP_ANONYMOUS_POLICY_TENANT_ID`` and the
 tenant's anonymous flags are no longer read. See
 **[docs/ANONYMOUS_CALL_POLICY.md](docs/ANONYMOUS_CALL_POLICY.md)**.
@@ -174,11 +174,12 @@ Tool implementations live in `src/apiome_mcp/server.py` and sibling `*_tool.py` 
 
 ## Authentication
 
-Every request but `initialize` and protocol `ping` must carry a valid MCP API key; the rest are refused with JSON-RPC error **`-32001`** (or **`-32603`** when the key cannot be verified, e.g. Postgres is down — the gate fails closed).
+Every request but protocol `ping` must carry a valid MCP API key; the rest are refused with JSON-RPC error **`-32001`** (or **`-32603`** when the key cannot be verified, e.g. Postgres is down — the gate fails closed). On stdio the `initialize` handshake passes too: the host connects before it can send a key.
 
-- **HTTP:** **`Authorization: Bearer <secret>`** on every request (parsed by ASGI middleware). A missing or non-Bearer header is refused.
+- **HTTP:** **`Authorization: Bearer <secret>`** on every request, `initialize` included (parsed by ASGI middleware). A missing or non-Bearer header is refused.
 - **stdio:** Set **`APIOME_MCP_API_KEY`** in the host's server config — stdio hosts such as Claude Desktop cannot attach a key to each request. It is read on stdio only, never over HTTP.
 - **Per request (either transport):** a request's **`params._meta`** may carry the secret instead (`authorization`, `apiome_authorization`, `apiome_api_key`, or `api_key`), as documented in `mcp_auth.py`.
+- **No HTTP sessions:** `/mcp` and `/agent/mcp` are stateless. The server issues no `Mcp-Session-Id` (one a client sends is ignored), keeps nothing between requests, and answers `GET` with `405`.
 - **Storage:** Keys live in **`apiome.mcp_api_keys`**; secrets are verified with **SHA-256 then bcrypt**, once per request by the gate, then reused by every tool's **`Depends(require_mcp_auth)`**. Scope is JSON (`tenants`, `projects` UUID lists) parsed into **`Scope`**.
 - **Scopes:** **`Scope.allows(tenant_id, project_id)`** combines with revision visibility (`authorize_spec` / SQL predicates). Details: [API key read scope](#api-key-read-scope) below and [**CONFIGURATION.md**](docs/CONFIGURATION.md).
 

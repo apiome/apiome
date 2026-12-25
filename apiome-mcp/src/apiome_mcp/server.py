@@ -96,7 +96,7 @@ async def database_lifespan(server: Any) -> Any:
 mcp = FastMCP("Apiome", lifespan=database_lifespan)
 # Middleware run order is reversed on the way in (last added runs first).
 # Inbound: Stash Bearer → key gate → registry fail-closed → capability gate → tool.
-# The key gate refuses every request but initialize/ping without a valid MCP API key.
+# The key gate refuses every request but ping (and a stdio initialize) without a valid MCP API key.
 # MTG-2.1 (#4770): never strip tools from tools/list by enable-set (contrast AGX-3.1).
 # MTG-5.5 (#4789): do not merge AGX list-filtering into catalog middleware — AGX_COORDINATION.md.
 # MTG-2.2 (#4771): call-time enable-set gate after auth resolve.

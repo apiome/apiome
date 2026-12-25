@@ -2,7 +2,7 @@
 
 > **Superseded (apiome-mcp 0.13.0).** The catalog server no longer accepts anonymous
 > callers. `McpKeyRequiredMiddleware` (`src/apiome_mcp/catalog_key_gate.py`) refuses every
-> request except `initialize` and protocol `ping` without a valid MCP API key — `tools/list`
+> request except protocol `ping` (and `initialize` on stdio) without a valid MCP API key — `tools/list`
 > included — with JSON-RPC error `-32001`. `APIOME_MCP_ANONYMOUS_POLICY_TENANT_ID` is no
 > longer read, and a tenant's `allow_anonymous_mcp` / `anonymous_enabled` flags have no
 > effect on the MCP server. stdio hosts set `APIOME_MCP_API_KEY` instead. The rest of this

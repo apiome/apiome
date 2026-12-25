@@ -1,0 +1,27 @@
+---
+slug: mcp-no-sessions-to-exhaust
+title: "MCP: nobody can fill the server with sessions"
+description: "The MCP server is stateless over HTTP, and the initialize handshake needs a key."
+authors: [apiome]
+---
+
+**Security fix.** Anybody who could reach the MCP server could send `initialize` over and over without a
+key. Each call opened a session that stayed in memory after its answer. (#7636)
+
+{/* truncate */}
+
+### Fixed
+
+- **No sessions over HTTP.** `/mcp` and `/agent/mcp` serve each request on its own and keep nothing
+  afterwards. The server no longer issues an `Mcp-Session-Id`, and ignores one a client sends.
+- **`initialize` needs a valid key over HTTP**, like every other request. Hosts on stdio are unaffected.
+- apiome-mcp 0.23.7.
+
+### For operators
+
+- Nothing to set: with no sessions there is no idle timeout or cap. Several instances need no sticky routing.
+- A client that sent its key only after `initialize` must now send it from the first request. Hosts set up with
+  the `Authorization` header already do.
+- A `GET` on either address answers `405`. Point health checks at `/health`.
+
+See [MCP sessions](/admin/operating-apiome#mcp-sessions).

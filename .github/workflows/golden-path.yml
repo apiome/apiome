@@ -4,7 +4,7 @@ name: Golden Path
 # docker-compose (postgres -> migrate -> seed -> rest -> mcp) and runs the golden path:
 #   import OpenAPI -> edit a class & a path -> lint -> cut a version -> publish
 #                 -> enable mock -> GET /pets via mock -> view in browse -> export via CLI
-#                 -> MCP refuses a call without a key -> query via MCP with the seeded MCP key
+#                 -> MCP refuses a caller without a key -> query via MCP with the seeded MCP key
 #                 -> a read-only member is refused a write -> Browse hides a private version
 #
 # When it runs (REL-13, #8103):

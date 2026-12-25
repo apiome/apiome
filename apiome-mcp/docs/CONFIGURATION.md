@@ -56,6 +56,10 @@ Runtime configuration is loaded from the environment by [`Settings`](../src/apio
 | **`APIOME_MCP_AGENT_TOOLSET_CACHE_SIZE`** | No | `256` | AGX-2.1: compiled agent toolsets kept in memory per process (**1–100000**). |
 | **`APIOME_UPSTREAM_CREDENTIAL_ENCRYPTION_KEYS`** | For `prod` toolsets with credentials | — | AGX-2.2 vault key map (no `APIOME_MCP_` prefix: it is read by the shared apiome-rest vault code). Must equal apiome-rest's value; without it, a call whose URL has a bound credential fails closed with `upstream_credential_unavailable`. |
 
+## HTTP sessions
+
+There is no session setting. `/mcp` and `/agent/mcp` are stateless: no `Mcp-Session-Id`, no idle timeout and no session cap to tune, because nothing outlives a request (RCM-5, #7636). See [`http_app.py`](../src/apiome_mcp/http_app.py).
+
 ## Related files
 
 - **[`../.env.example`](../.env.example)** — copy/paste template for local development.
