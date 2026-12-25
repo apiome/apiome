@@ -57,8 +57,9 @@ carries it. AAU-4.7 persists it on `agent_invocations`.
 
 The gate stores the accepted version in the request's ASGI `state`
 (`PROTOCOL_VERSION_STATE_KEY`), and `ProtocolVersionNegotiationMiddleware.on_message` reads it back per
-message. A ContextVar set at the ASGI layer would not do: the SDK runs a session's messages in a task
-started by the session's *first* request, so it would report that request's version forever.
+message. That holds whatever task the SDK runs the message in: in a stateful app it is the one started
+by the session's *first* request, where a ContextVar set at the ASGI layer would report that request's
+version forever. Both HTTP apps are stateless today (RCM-5, #7636).
 
 ## SDK posture decision: keep `mcp` 1.x + `fastmcp` 3.x, ship an ASGI shim
 

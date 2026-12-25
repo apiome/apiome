@@ -406,7 +406,7 @@ def test_a_non_permitted_call_looks_like_an_unknown_tool(name: str) -> None:
     call_next.assert_not_awaited()
 
 
-def test_initialize_is_not_authenticated() -> None:
+def test_initialize_outside_http_is_not_authenticated() -> None:
     mw, resolver, _ = _middleware()
     call_next = AsyncMock(return_value="init")
     assert _dispatch(mw, "initialize", SimpleNamespace(), call_next, headers={}) == "init"

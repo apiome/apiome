@@ -3,7 +3,7 @@
 An agent calling a tenant's API through a managed MCP toolset presents an **agent key**: an
 ``apiome.api_keys`` row with ``kind = 'agent'`` (V269), minted by apiome-rest's
 ``/v1/tenants/{t}/agent-keys``. The key is bound to one toolset and carries an explicit tool
-allowlist. On every MCP request (except the ``initialize`` handshake) :class:`AgentAccessMiddleware`
+allowlist. On every MCP request, the ``initialize`` handshake included, :class:`AgentAccessMiddleware`
 
 1. reads the key (``Authorization: Bearer`` over HTTP, or ``params._meta`` like the API Library's
    :func:`~apiome_mcp.mcp_auth.extract_raw_mcp_api_key`);
@@ -65,7 +65,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.database_pool import get_db_pool
 from apiome_mcp.key_cache import CachedKey, LastUsedThrottle, VerifiedKeyCache
-from apiome_mcp.mcp_auth import extract_raw_mcp_api_key
+from apiome_mcp.mcp_auth import extract_raw_mcp_api_key, on_http_request, request_meta
 
 _log = structlog.get_logger(__name__)
 
@@ -466,19 +466,15 @@ async def resolve_agent_key_in_context(ctx: Context, secret: str) -> AgentKey:
     return await resolve_agent_key(get_db_pool(ctx), secret)
 
 
-async def _presented_secret(ctx: Context | None) -> str | None:
+async def _presented_secret(ctx: Context | None, message: Any = None) -> str | None:
     """Return the agent key presented with this request, if any.
 
     HTTP ``Authorization`` first, then ``params._meta`` (for transports without headers). Both are
     read from the message in flight: nothing from the session's opening request may stand in (#7635).
+    ``message`` is that request, for :func:`~apiome_mcp.mcp_auth.request_meta`.
     """
     headers = get_http_headers(include={"authorization"})
-    meta = None
-    if ctx is not None:
-        request_context = ctx.request_context
-        meta = request_context.meta if request_context else None
-    secret = extract_raw_mcp_api_key(http_headers=headers, request_meta=meta)
-    return secret
+    return extract_raw_mcp_api_key(http_headers=headers, request_meta=request_meta(ctx, message))
 
 
 #: The access decided by :meth:`AgentAccessMiddleware.on_request` for the request in flight.
@@ -519,11 +515,12 @@ class AgentAccessMiddleware(Middleware):
         self._key_resolver = key_resolver
         self._enabled_tools = enabled_tools
 
-    async def authorize(self, ctx: Context | None) -> AgentAccess:
+    async def authorize(self, ctx: Context | None, message: Any = None) -> AgentAccess:
         """Decide what the request in ``ctx`` may do.
 
         Args:
             ctx: The request's FastMCP context. ``None`` is treated as no credential.
+            message: The request itself; ``initialize`` carries its ``_meta`` only here.
 
         Returns:
             The verified key and its permitted tools.
@@ -533,7 +530,7 @@ class AgentAccessMiddleware(Middleware):
                 access could not be decided (any unexpected failure fails closed).
         """
         try:
-            secret = await _presented_secret(ctx)
+            secret = await _presented_secret(ctx, message)
             if secret is None or ctx is None:
                 raise AgentAccessDeniedError(AgentAccessReason.KEY_MISSING)
             key = await self._key_resolver(ctx, secret)
@@ -561,10 +558,14 @@ class AgentAccessMiddleware(Middleware):
         context: MiddlewareContext[mt.Request[Any, Any]],
         call_next: CallNext[mt.Request[Any, Any], Any],
     ) -> Any:
-        """Authorize every request but the ``initialize`` handshake, then run it with the access set."""
-        if context.method == "initialize":
+        """Authorize the request, then run it with the access set.
+
+        Only an ``initialize`` that did not arrive over HTTP passes without a key: over HTTP the key
+        travels with every request, so the handshake needs it too (RCM-5, #7636).
+        """
+        if context.method == "initialize" and not on_http_request():
             return await call_next(context)
-        access = await self.authorize(context.fastmcp_context)
+        access = await self.authorize(context.fastmcp_context, context.message)
         token = _CURRENT_ACCESS.set(access)
         try:
             return await call_next(context)

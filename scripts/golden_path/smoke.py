@@ -168,7 +168,6 @@ class McpClient:
     def __init__(self, client: httpx.Client, url: str, api_key: Optional[str]) -> None:
         self.c = client
         self.url = url
-        self.session_id: Optional[str] = None
         self._next_id = 0
         self.headers = {
             "Content-Type": "application/json",
@@ -187,14 +186,12 @@ class McpClient:
         return resp.json()
 
     def _post(self, payload: Dict[str, Any]) -> httpx.Response:
-        headers = dict(self.headers)
-        if self.session_id:
-            headers["mcp-session-id"] = self.session_id
-        return self.c.post(self.url, headers=headers, json=payload)
+        return self.c.post(self.url, headers=self.headers, json=payload)
 
-    def initialize(self) -> None:
+    def initialize_raw(self) -> httpx.Response:
+        """Send ``initialize`` and return the HTTP answer as it came."""
         self._next_id += 1
-        resp = self._post(
+        return self._post(
             {
                 "jsonrpc": "2.0",
                 "id": self._next_id,
@@ -206,10 +203,12 @@ class McpClient:
                 },
             }
         )
-        if resp.status_code != 200:
+
+    def initialize(self) -> None:
+        """Handshake with the server; raise :class:`SmokeError` when it is refused."""
+        resp = self.initialize_raw()
+        if resp.status_code != 200 or "result" not in (self._parse(resp) or {}):
             raise SmokeError(_detail(resp))
-        self.session_id = resp.headers.get("mcp-session-id")
-        require(bool(self.session_id), "MCP initialize did not return a session id")
         notified = self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
         if notified.status_code not in (200, 202):
             raise SmokeError(_detail(notified))
@@ -472,20 +471,22 @@ def get_pets_via_mock(project_slug: str, version_id: str) -> None:
 
 
 def mcp_refuses_without_key(client: httpx.Client) -> None:
-    step("MCP refuses a call without an API key")
+    step("MCP refuses a caller without an API key")
     mcp = McpClient(client, MCP_URL, api_key=None)
-    mcp.initialize()  # the handshake needs no key; a tool call does
-    resp = mcp.call_tool_raw("project.list", {"limit": 1})
-    body: Optional[Dict[str, Any]] = None
-    try:
-        body = McpClient._parse(resp)
-    except ValueError:
-        pass
-    require(
-        is_mcp_key_refusal(resp.status_code, body),
-        f"MCP answered project.list without a key instead of refusing it:\n    {_detail(resp)}",
-    )
-    ok("project.list without a key is refused")
+    for name, resp in (
+        ("initialize", mcp.initialize_raw()),
+        ("project.list", mcp.call_tool_raw("project.list", {"limit": 1})),
+    ):
+        body: Optional[Dict[str, Any]] = None
+        try:
+            body = McpClient._parse(resp)
+        except ValueError:
+            pass
+        require(
+            is_mcp_key_refusal(resp.status_code, body),
+            f"MCP answered {name} without a key instead of refusing it:\n    {_detail(resp)}",
+        )
+        ok(f"{name} without a key is refused")
 
 
 def query_via_mcp(client: httpx.Client, project_id: str) -> None:

@@ -1,9 +1,10 @@
 """API Library key gate — no MCP API key, no access.
 
 Every request to the API Library server (:data:`apiome_mcp.server.mcp`) must present a valid MCP
-API key: ``tools/list`` and every ``tools/call``, on HTTP and on stdio alike. Only the
-``initialize`` handshake and the protocol ``ping`` pass without one — a host has to connect
-before it can send a key, and neither returns API Library data.
+API key: ``tools/list`` and every ``tools/call``, on HTTP and on stdio alike. The protocol ``ping``
+passes without one, and so does the ``initialize`` handshake on stdio, where a host has to connect
+before it can send a key; neither returns API Library data. Over HTTP the key travels with every
+request, so ``initialize`` needs it too (RCM-5, #7636).
 
 A direct in-process call (``await mcp.list_tools()`` from server code or tests) is not a client
 request — it has no MCP request context and no HTTP request — and is not gated. An HTTP request is
@@ -50,8 +51,10 @@ __all__ = ["MCP_KEY_REJECTED_CODE", "McpKeyRequiredError", "McpKeyRequiredMiddle
 #: JSON-RPC error code for a missing or unusable MCP API key (server-defined range).
 MCP_KEY_REJECTED_CODE = -32001
 
-#: Methods that need no key: the handshake and the protocol liveness check.
-_KEYLESS_METHODS = frozenset({"initialize", "ping"})
+
+def _needs_no_key(method: str | None) -> bool:
+    """True for the protocol liveness check, and for the handshake of a stdio host."""
+    return method == "ping" or (method == "initialize" and not on_http_request())
 
 
 def _is_in_process(fc: Any) -> bool:
@@ -76,14 +79,14 @@ class McpKeyRequiredError(McpError):
 
 
 class McpKeyRequiredMiddleware(Middleware):
-    """Refuse every API Library request but ``initialize`` / ``ping`` without a valid MCP API key."""
+    """Refuse every API Library request but ``ping`` (and a stdio ``initialize``) without a valid MCP API key."""
 
     async def on_request(
         self,
         context: MiddlewareContext[mt.Request[Any, Any]],
         call_next: CallNext[mt.Request[Any, Any], Any],
     ) -> Any:
-        if context.method in _KEYLESS_METHODS:
+        if _needs_no_key(context.method):
             return await call_next(context)
 
         # A request nested in one already verified — the MCP SDK re-runs tools/list inside
@@ -94,7 +97,9 @@ class McpKeyRequiredMiddleware(Middleware):
         if _is_in_process(fc):
             return await call_next(context)
         try:
-            secret = await presented_mcp_api_key(fc, headers=get_http_headers(include={"authorization"}))
+            secret = await presented_mcp_api_key(
+                fc, headers=get_http_headers(include={"authorization"}), message=context.message
+            )
             if secret is None or fc is None:
                 raise McpKeyRequiredError(MCP_KEY_REQUIRED_MESSAGE)
             auth = await validate_mcp_api_key(get_db_pool(fc), secret, tool_name=_called_tool(context))

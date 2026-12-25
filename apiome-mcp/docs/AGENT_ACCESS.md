@@ -30,7 +30,7 @@ flowchart LR
 
 ## Per request
 
-Every request except the `initialize` handshake goes through the same steps:
+Every request, the `initialize` handshake included, goes through the same steps:
 
 1. **Read the key.** It comes from `Authorization: Bearer <key>` over HTTP. Transports without
    headers can send it in `params._meta` (`authorization`, `apiome_authorization`,
@@ -39,7 +39,8 @@ Every request except the `initialize` handshake goes through the same steps:
    `kind = 'agent'` only, and verifies the bcrypt hash in a worker thread. **After** the hash
    matches, it refuses the key in this order: revoked, disabled, expired. A caller without the real
    secret only ever gets `agent_key_invalid`. The row is read on every request, so a revoke, an
-   expiry or an allowlist edit applies to the very next request, even within the same MCP session.
+   expiry or an allowlist edit applies to the very next request, even on the same connection. The HTTP app is
+   stateless: it issues no `Mcp-Session-Id` and keeps nothing between requests (RCM-5, #7636).
    Only the bcrypt outcome is cached (DBP-1.21): a secret that verified within
    `APIOME_MCP_KEY_CACHE_SECONDS` is re-read by id and stored hash instead of by prefix plus bcrypt,
    and a re-read that finds the key unusable falls back to the full check, which says why.
@@ -116,4 +117,4 @@ FastMCP runs middleware in the order it was added. The invocation proxy reads th
   - `tools/list` returns exactly the intersection;
   - a non-permitted `tools/call` is indistinguishable from an unknown tool;
   - expired keys are rejected;
-  - revocation and allowlist edits take effect on the same session's next request.
+  - revocation and allowlist edits take effect on the same client's next request.

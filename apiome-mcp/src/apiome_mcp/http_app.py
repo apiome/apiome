@@ -8,6 +8,11 @@ One process, one port, two MCP apps that never share a ``tools/list`` (``docs/AG
 Each app keeps its own lifespan (pool, and for the API Library the AGX-3.3 usage sweep); this module only
 mounts them side by side and runs both lifespans.
 
+Both apps are **stateless** (RCM-5, #7636): each request gets a transport and a server task of its own,
+gone once it is answered. No ``Mcp-Session-Id`` is issued, so there is no session to leak, cap or time
+out, and no caller can make the process hold memory by repeating ``initialize``. Neither app sends
+server-initiated messages, so ``GET`` (the stream they would arrive on) answers ``405``.
+
 The agent app alone carries the AAU-4.1 protocol-version gate
 (:class:`~apiome_mcp.protocol_version_gate.ProtocolVersionGateMiddleware`): ``/agent/mcp`` serves the
 pinned table in ``docs/PROTOCOL_VERSIONS.md``, over Streamable HTTP only — never HTTP+SSE.
@@ -41,11 +46,15 @@ def build_http_app(catalog: FastMCP, agent: FastMCP | None) -> Starlette:
         The ASGI app to run with Uvicorn (``lifespan="on"``).
     """
     middleware: list[StarletteMiddleware] = []
-    catalog_app = catalog.http_app(path=MCP_PATH, transport="streamable-http", middleware=middleware)
+    catalog_app = catalog.http_app(
+        path=MCP_PATH, transport="streamable-http", middleware=middleware, stateless_http=True
+    )
     if agent is None:
         return catalog_app
     agent_middleware = [*middleware, StarletteMiddleware(ProtocolVersionGateMiddleware)]
-    agent_app = agent.http_app(path=MCP_PATH, transport="streamable-http", middleware=agent_middleware)
+    agent_app = agent.http_app(
+        path=MCP_PATH, transport="streamable-http", middleware=agent_middleware, stateless_http=True
+    )
     return Starlette(
         routes=[Mount(AGENT_MCP_MOUNT, app=agent_app), Mount("", app=catalog_app)],
         lifespan=combine_lifespans(catalog_app.lifespan, agent_app.lifespan),

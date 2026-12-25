@@ -169,7 +169,7 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 81 | ✅ [#7758](https://github.com/apiome/apiome/issues/7758) | M | R21.2 · mock | N | Event streams have no cap or lifetime: one idle connection can use up a monthly quota (RMK-34). |
 | 82 | ✅ [#7731](https://github.com/apiome/apiome/issues/7731) | M | R21.3 · mock | N | One caller can fill the session cap of every workspace (RMK-7). Mock data stays temporary and bounded, as decided on #7759. |
 | 83 | ✅ [#7735](https://github.com/apiome/apiome/issues/7735) | S | R21.4 · mock | Y | A published spec can run script on the mock's address: no `nosniff`, CSP or sandbox headers (RMK-11). |
-| 84 | ⬜ [#7636](https://github.com/apiome/apiome/issues/7636) | S | R21.5 · mcp | Y | Anyone can open MCP sessions without a key, a cap or an idle timeout (RCM-5). |
+| 84 | ✅ [#7636](https://github.com/apiome/apiome/issues/7636) | S | R21.5 · mcp | Y | Anyone can open MCP sessions without a key, a cap or an idle timeout (RCM-5). |
 | 85 | ⬜ [#7827](https://github.com/apiome/apiome/issues/7827) | M | R21.6 · ui | Y | State-changing routes do not check where a request came from (RCU-23). |
 | 86 | ⬜ [#7865](https://github.com/apiome/apiome/issues/7865) | S | R21.7 · ui | Y | Opening a private version puts the API key in the URL, and keeps it in the browser by default (RCU-61). |
 | 87 | ⬜ [#7839](https://github.com/apiome/apiome/issues/7839) | M | R21.8 · ui | Y | Home shows data of suspended memberships and disabled workspaces (RCU-35). |

@@ -399,16 +399,28 @@ def _configured_stdio_key() -> str | None:
     return secret or None
 
 
-async def presented_mcp_api_key(ctx: Context | None, *, headers: dict[str, str]) -> str | None:
+def request_meta(ctx: Context | None, message: Any = None) -> Any:
+    """Return the ``params._meta`` of the MCP request in flight, or ``None``.
+
+    Args:
+        ctx: The request's FastMCP context.
+        message: The request itself, as middleware receives it. The SDK sets no request context for
+            ``initialize``, so its ``_meta`` is read from here.
+    """
+    rc = ctx.request_context if ctx is not None else None
+    if rc is not None:
+        return rc.meta
+    return getattr(getattr(message, "params", None), "meta", None)
+
+
+async def presented_mcp_api_key(ctx: Context | None, *, headers: dict[str, str], message: Any = None) -> str | None:
     """Return the MCP key presented with this request, or ``None``.
 
     HTTP ``Authorization`` first, then ``params._meta``; both belong to the message in flight
     (a session-opener stash would outlive that message, #7635). On stdio only, falls back to
-    ``APIOME_MCP_API_KEY``.
+    ``APIOME_MCP_API_KEY``. ``message`` is the request, for :func:`request_meta`.
     """
-    rc = ctx.request_context if ctx is not None else None
-    meta = rc.meta if rc else None
-    raw = extract_raw_mcp_api_key(http_headers=headers, request_meta=meta)
+    raw = extract_raw_mcp_api_key(http_headers=headers, request_meta=request_meta(ctx, message))
     if raw is None and not on_http_request():
         raw = _configured_stdio_key()
     return raw

@@ -22,8 +22,11 @@ A tenant administrator creates MCP keys on **API keys** (`/ade/dashboard/api-key
 shown only once. The same keys are also listed under **Tenants → Manage → Per-key capabilities**.
 See [API keys](../workspace/api-keys.mdx).
 
-Without a key the server answers only the connection handshake: listing tools and calling them are
-refused with *MCP API key required*.
+Without a key a host cannot connect: over HTTP the server refuses the `initialize` handshake too, with
+*MCP API key required*. On stdio a host connects, but listing and calling tools is refused the same way.
+
+Over HTTP the server is stateless. It issues no `Mcp-Session-Id` and has no session to expire, so a
+host keeps working when the server restarts. A `GET` for a server event stream answers `405`.
 
 Tenant admins also govern **which tools that key may call** (ceiling, defaults, and per-key
 capabilities). Listing the API Library is never filtered by those settings — see

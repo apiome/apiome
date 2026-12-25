@@ -42,7 +42,7 @@ Each step prints `▶` and its name, then `✓` for what passed. The first failu
 
 | Step | Passes when |
 | --- | --- |
-| MCP refuses a call without an API key | `project.list` with no key gets the key-required error |
+| MCP refuses a caller without an API key | `initialize` and `project.list` with no key get the key-required error |
 | Query via MCP | `ping`, `spec.list` and `project.list` answer with the seeded MCP API key, and list the project just published |
 | A read-only member is refused a write | `ada@example.com`, only a Viewer of `globex`, can read the class `StockLevel` of Inventory API, and editing it gets `403` and changes nothing |
 | Browse shows a published version and hides a private one | Signed out, Orders API lists `1.0.0` and `1.1.0` but not the private draft `2.0.0`, and Legacy Billing, with nothing published, is not found |
