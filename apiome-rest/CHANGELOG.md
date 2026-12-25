@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.986.2] - 2026-12-25
+
+### Security
+- **Webhook logs hide secrets in every header (RCH-9, #7532).** OpenAPI 1.798.2.
+  - A secret written inside a header with an ordinary name (`X-Trigger-Auth: Bearer ${user.ci_token}`)
+    is replaced by `**********` in the delivery log and in the answer of a test run. Logs stored
+    before this release are not changed.
+
 ## [1.986.1] - 2026-12-25
 
 ### Security
