@@ -88,6 +88,19 @@ def test_test_job_migrates_and_requires_the_database_before_pytest(workflow: dic
 
 
 # ==================================================================================================
+# The converter sandbox (REL-14, #8104)
+# ==================================================================================================
+def test_test_job_checks_the_converter_sandbox_first(workflow: dict[str, Any]) -> None:
+    job = workflow["jobs"]["test"]
+    check = _step_index(job, lambda s: "toolchain_launcher.py --check" in _runs(s))
+    assert check < _step_index(job, lambda s: "start-pgvector-ci.sh" in _runs(s))
+    step = job["steps"][check]
+    assert "if" not in step and "continue-on-error" not in step
+    script = re.search(r"(\S+toolchain_launcher\.py)", _runs(step))
+    assert script and (REPO_ROOT / script.group(1)).is_file()
+
+
+# ==================================================================================================
 # Python versions and uv
 # ==================================================================================================
 def test_test_job_runs_the_images_python_and_the_floor(workflow: dict[str, Any]) -> None:

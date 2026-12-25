@@ -19,43 +19,48 @@ A :class:`SandboxPolicy` describes the constraints applied to every tool subproc
   *caller* is then responsible for routing its fetches through the SSRF guard
   (:mod:`app.ssrf_guard`, EPIC-16.6 / #3612) — the runner's no-network default is the
   belt-and-braces opposite stance.
-* **resource limits** — POSIX ``setrlimit`` clamps applied in a ``preexec_fn`` after fork,
-  before exec: CPU seconds, address space (memory), output file size, max child processes
-  (fork-bomb guard), open files, and a zeroed core-dump limit. Limits the kernel enforces:
-  exceeding the CPU cap kills the tool with ``SIGXCPU``; exceeding the file-size cap kills
-  it with ``SIGXFSZ`` — both surfaced as :class:`~app.toolchain_runner.ToolResourceLimitError`.
+* **resource limits** — POSIX ``setrlimit`` clamps, inherited by the tool: CPU seconds, address
+  space (memory), output file size, max child processes (fork-bomb guard), open files, and a
+  zeroed core-dump limit. Limits the kernel enforces: exceeding the CPU cap kills the tool with
+  ``SIGXCPU``; exceeding the file-size cap kills it with ``SIGXFSZ`` — both surfaced as
+  :class:`~app.toolchain_runner.ToolResourceLimitError`.
 * **input/output size caps** — enforced in the runner itself (not the kernel): an oversized
   ``stdin`` is rejected *before* the tool is spawned, and a tool whose combined stdout+stderr
   exceeds the output cap is killed mid-stream so a zip-bomb can never blow the service's
   memory. These live in the policy here; the runner reads them.
 
+The first two are applied by :mod:`app.toolchain_launcher`, a single-threaded process that sets them
+on itself and then becomes the tool. They are not applied in a ``preexec_fn``: after-fork hooks run
+first there, and a thread one of them starts makes the kernel refuse the namespace (#8104).
+
 Platform note: the ``setrlimit`` and namespace mechanisms are **POSIX/Linux only**. On a
-non-POSIX host (or when the ``resource`` module is unavailable) :func:`build_preexec_fn`
+non-POSIX host (or when the ``resource`` module is unavailable) :func:`build_launch_argv`
 returns ``None`` and only the cross-platform input/output caps apply. Full read-only-root FS
 isolation needs a mount namespace / container at deploy time (the runtime image), which is
-out of scope for an in-process ``preexec_fn``; what we enforce here — no network, a file-size
-cap, no inherited writable handles beyond the pipes — is the in-process half.
+out of scope here; what we enforce here — no network, a file-size
+cap, no inherited writable handles beyond the pipes — is the half a process can do for itself.
 """
 
 from __future__ import annotations
 
-import errno
+import json
 import logging
 import math
 import os
-import time
+import sys
 from dataclasses import dataclass, replace
-from typing import Callable, Dict, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
+from . import toolchain_launcher
 from .config import settings
+from .toolchain_launcher import LaunchFailure, LaunchSpec
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "SandboxPolicy",
-    "SandboxSetupError",
-    "build_preexec_fn",
-    "read_setup_failure",
+    "build_launch_argv",
+    "read_launch_failure",
     "NETWORK_OFF",
     "NETWORK_BEST_EFFORT",
     "NETWORK_STRICT",
@@ -69,35 +74,11 @@ NETWORK_BEST_EFFORT = "best_effort"  # isolate when the kernel allows it, else l
 NETWORK_STRICT = "strict"  # refuse to run the tool if the network cannot be isolated (fail closed)
 NETWORK_ENFORCEMENT_MODES = (NETWORK_OFF, NETWORK_BEST_EFFORT, NETWORK_STRICT)
 
-# Linux ``clone``/``unshare`` flags. A single unshare with both flags creates a user
-# namespace (so an unprivileged process is permitted to create the network namespace) and a
-# fresh network namespace with only a *down* loopback — no route to anything off-box.
-_CLONE_NEWUSER = 0x10000000
-_CLONE_NEWNET = 0x40000000
+# The launcher script every constrained tool is started through.
+_LAUNCHER_PATH = os.path.abspath(toolchain_launcher.__file__)
 
-# ``unshare`` failures that pass by themselves, so they are retried before isolation is given
-# up: the kernel is short of memory for the new namespace (``ENOMEM``), is asked to try again
-# (``EAGAIN``, ``EINTR``), or the per-user namespace count is at its limit (``ENOSPC``) — the
-# kernel frees a finished tool's namespaces a moment *after* the tool exits, so a busy host
-# that runs many tools back to back can briefly sit at the limit. Any other error (``EPERM``:
-# unprivileged user namespaces are turned off) is a property of the host and is not retried.
-_TRANSIENT_UNSHARE_ERRNOS = frozenset({errno.ENOMEM, errno.EAGAIN, errno.EINTR, errno.ENOSPC})
-
-# Pauses between the attempts, in seconds. The parent waits for the child's set-up, so the
-# total (0.35 s) is kept well under any tool's timeout.
-_UNSHARE_RETRY_DELAYS_SECONDS: Tuple[float, ...] = (0.05, 0.1, 0.2)
-
-# The longest set-up failure reason reported to the parent, in bytes (one pipe write).
-_MAX_REPORTED_REASON_BYTES = 1024
-
-
-class SandboxSetupError(Exception):
-    """The constrained child could not be set up (e.g. strict network isolation failed).
-
-    Raised inside the ``preexec_fn`` (post-fork). CPython transfers a preexec failure to the
-    parent as a :class:`subprocess.SubprocessError`, which the runner maps to a
-    :class:`~app.toolchain_runner.ToolSandboxError`.
-    """
+# More than the launcher ever reports.
+_MAX_REPORT_BYTES = 8192
 
 
 @dataclass(frozen=True)
@@ -106,7 +87,7 @@ class SandboxPolicy:
 
     A field set to ``None`` means *that* clamp is not applied (the kernel default stands).
     The cross-platform input/output caps are read by the runner; the ``setrlimit`` and
-    network fields are realised by :func:`build_preexec_fn` in the forked child.
+    network fields are realised by :mod:`app.toolchain_launcher`, before it becomes the tool.
 
     Attributes:
         no_network: When ``True`` (default), launch the child in an isolated network
@@ -268,168 +249,52 @@ def _rlimits_for(policy: SandboxPolicy) -> Dict[int, Tuple[int, int]]:
     return limits
 
 
-def _reset_resource_signals() -> None:
-    """Reset the resource-limit signals to their default (terminate) disposition.
+def build_launch_argv(
+    policy: SandboxPolicy, argv: Sequence[str], env: Mapping[str, str], report_fd: int
+) -> Optional[List[str]]:
+    """The command that runs ``argv`` under ``policy``, through :mod:`app.toolchain_launcher`.
 
-    Runs in the forked child before exec. Resets ``SIGXCPU`` and ``SIGXFSZ`` (and ``SIGPIPE``)
-    to ``SIG_DFL`` so a CPU / file-size rlimit breach reliably *kills* the tool with that
-    signal — independent of any ``SIG_IGN`` the parent process happened to install (uv, pytest,
-    and many servers ignore some of these, and dispositions survive ``exec``). Best-effort:
-    failures (e.g. a platform lacking a given signal) are swallowed.
-    """
-    import signal as _signal
-
-    for name in ("SIGXCPU", "SIGXFSZ", "SIGPIPE"):
-        sig = getattr(_signal, name, None)
-        if sig is None:
-            continue
-        try:
-            _signal.signal(sig, _signal.SIG_DFL)
-        except (OSError, ValueError):
-            # ValueError: not the main thread (rare under our event loop); OSError: unsupported.
-            pass
-
-
-def _unshare_network() -> None:
-    """Move the calling (forked, pre-exec) process into a fresh, isolated network namespace.
-
-    Uses ``unshare(CLONE_NEWUSER | CLONE_NEWNET)`` so an unprivileged process may create the
-    network namespace. The new namespace has only a down loopback — no route off-box.
-
-    Raises:
-        OSError: if ``unshare`` is unavailable or the kernel refuses (e.g. unprivileged user
-            namespaces disabled). The caller decides whether that is fatal (strict) or
-            tolerable (best-effort).
-    """
-    import ctypes
-
-    libc = ctypes.CDLL(None, use_errno=True)
-    if not hasattr(libc, "unshare"):
-        raise OSError("unshare() is not available on this platform")
-    ctypes.set_errno(0)
-    if libc.unshare(_CLONE_NEWUSER | _CLONE_NEWNET) != 0:
-        errno = ctypes.get_errno()
-        raise OSError(
-            errno,
-            f"unshare(CLONE_NEWUSER|CLONE_NEWNET) failed: {os.strerror(errno)}",
-        )
-
-
-def _unshare_network_with_retry() -> None:
-    """Isolate the network namespace, retrying a failure that passes by itself.
-
-    Calls :func:`_unshare_network` up to ``len(_UNSHARE_RETRY_DELAYS_SECONDS) + 1`` times,
-    pausing between attempts, while the failure is one of :data:`_TRANSIENT_UNSHARE_ERRNOS`.
-
-    Raises:
-        OSError: the last failure, when the attempts are used up or the error is not a
-            transient one. The caller decides whether that is fatal (strict) or tolerable
-            (best effort).
-    """
-    for delay in _UNSHARE_RETRY_DELAYS_SECONDS:
-        try:
-            _unshare_network()
-            return
-        except OSError as exc:
-            if exc.errno not in _TRANSIENT_UNSHARE_ERRNOS:
-                raise
-        time.sleep(delay)
-    _unshare_network()
-
-
-def _report_setup_failure(report_fd: Optional[int], reason: str) -> None:
-    """Send the reason a child's set-up failed to the parent, best effort.
-
-    CPython tells the parent only that *an* exception occurred in the ``preexec_fn``, so the
-    reason is written to a pipe the runner reads (see :func:`read_setup_failure`).
-
-    Args:
-        report_fd: The write end of the runner's pipe, or ``None`` to report nothing.
-        reason: What failed; cut to :data:`_MAX_REPORTED_REASON_BYTES`.
-    """
-    if report_fd is None:
-        return
-    try:
-        os.write(report_fd, reason.encode("utf-8", errors="replace")[:_MAX_REPORTED_REASON_BYTES])
-    except OSError:
-        pass
-
-
-def read_setup_failure(report_fd: int) -> Optional[str]:
-    """Read the reason a child reported through :func:`_report_setup_failure`.
-
-    Never blocks: the descriptor is switched to non-blocking first, so a pipe nobody wrote to
-    answers ``None`` at once.
-
-    Args:
-        report_fd: The read end of the pipe whose write end was given to
-            :func:`build_preexec_fn`.
-
-    Returns:
-        The reported reason, or ``None`` when the child reported none.
-    """
-    try:
-        os.set_blocking(report_fd, False)
-        data = os.read(report_fd, _MAX_REPORTED_REASON_BYTES)
-    except OSError:
-        return None
-    return data.decode("utf-8", errors="replace") or None
-
-
-def build_preexec_fn(policy: SandboxPolicy, report_fd: Optional[int] = None) -> Optional[Callable[[], None]]:
-    """Build the ``preexec_fn`` that realises ``policy`` in a tool subprocess.
-
-    The returned callable runs in the forked child **after fork, before exec** (single-
-    threaded at that point, so the namespace/rlimit syscalls are safe). It applies the
-    ``setrlimit`` clamps and, when the policy isolates the network, unshares into a fresh
-    network namespace, retrying a failure that passes by itself.
+    The launcher is a fresh, single-threaded interpreter, started without a ``preexec_fn``, so
+    no thread of this service (or of one of its after-fork hooks) can make the kernel refuse the
+    namespace. ``-I -S`` keeps the tool's environment and ``site-packages`` out of it.
 
     Args:
         policy: The constraints to apply.
-        report_fd: Optional write end of a pipe. When set-up fails, the reason is written to
-            it before the failure is raised, for :func:`read_setup_failure`.
+        argv: The tool's own command.
+        env: The environment the tool is started with.
+        report_fd: Write end of the pipe for :func:`read_launch_failure`. The caller passes it
+            to the subprocess (``pass_fds``) and closes its own copy after the spawn.
 
     Returns:
-        The ``preexec_fn`` callable, or ``None`` when there is nothing to enforce or the host
-        is non-POSIX (in which case the runner spawns without a ``preexec_fn`` and only the
-        input/output caps apply).
+        The command to spawn, or ``None`` when there is nothing to enforce or the host is not
+        POSIX: ``argv`` is then spawned as it is, and only the input/output caps apply.
     """
     if os.name != "posix":
         return None
-
     rlimits = _rlimits_for(policy)
-    isolate_network = policy.isolates_network
-    if not rlimits and not isolate_network:
+    if not rlimits and not policy.isolates_network:
         return None
+    spec = LaunchSpec(
+        rlimits=[(res, soft, hard) for res, (soft, hard) in rlimits.items()],
+        isolate_network=policy.isolates_network,
+        strict=policy.network_enforcement == NETWORK_STRICT,
+        report_fd=report_fd,
+        lc_ctype=env.get("LC_CTYPE"),
+    )
+    return [sys.executable, "-I", "-S", _LAUNCHER_PATH, spec.to_json(), *argv]
 
-    enforcement = policy.network_enforcement
 
-    def _preexec() -> None:
-        # The resource-limit signals must use the kernel's default (terminate) disposition: an
-        # ambient SIG_IGN inherited from the parent (uv/pytest/servers commonly ignore SIGXFSZ)
-        # would otherwise turn a CPU/file-size breach into a survivable EFBIG/escalated SIGKILL
-        # instead of the clean SIGXCPU/SIGXFSZ kill the runner reports as a resource-limit error.
-        _reset_resource_signals()
-        # Resource clamps next so they bound even the namespace setup that follows.
-        if rlimits:
-            import resource
+def read_launch_failure(report_fd: int) -> Optional[LaunchFailure]:
+    """Read why the launcher did not start the tool.
 
-            for res, (soft, hard) in rlimits.items():
-                try:
-                    resource.setrlimit(res, (soft, hard))
-                except (ValueError, OSError):
-                    # A limit this kernel does not support must not abort the whole spawn;
-                    # the remaining clamps still apply. (Cannot log usefully post-fork.)
-                    pass
-        if isolate_network:
-            try:
-                _unshare_network_with_retry()
-            except OSError as exc:
-                if enforcement == NETWORK_STRICT:
-                    # Fail closed: refuse to run the tool with network access we cannot remove.
-                    reason = f"could not isolate tool network namespace: {exc}"
-                    _report_setup_failure(report_fd, reason)
-                    raise SandboxSetupError(reason) from exc
-                # best_effort: the kernel will not let us isolate; run anyway (logged in parent).
+    Never blocks, so call it once the process has ended: ``None`` then means the tool ran.
 
-    return _preexec
+    Args:
+        report_fd: The read end of the pipe given to :func:`build_launch_argv`.
+    """
+    try:
+        os.set_blocking(report_fd, False)
+        data = os.read(report_fd, _MAX_REPORT_BYTES)
+    except OSError:
+        return None
+    return LaunchFailure(**json.loads(data)) if data else None

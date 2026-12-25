@@ -83,7 +83,7 @@ bundling a real external CLI**, which is the next ticket.
   `ToolNotAvailableError`. See [`docs/toolchain_packaging.md`](toolchain_packaging.md).
 - **MFI-5.3 — sandbox security & resource limits:** ✅ done (#3752). Every run carries a
   `SandboxPolicy` (`app.toolchain_sandbox`): the subprocess is launched in an isolated network
-  namespace (no-network default), its resources are clamped via a `preexec_fn`
+  namespace (no-network default), its resources are clamped with `setrlimit`
   (CPU/memory/file-size/process `setrlimit`), an oversized `stdin` is rejected before spawning,
   and runaway output is killed mid-stream. Network opt-in for live discovery routes through the
   SSRF guard. See [`docs/toolchain_sandbox.md`](toolchain_sandbox.md).

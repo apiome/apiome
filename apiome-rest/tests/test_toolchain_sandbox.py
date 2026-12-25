@@ -10,26 +10,34 @@ stand-in) under a :class:`SandboxPolicy` and assert the constraint *bites*:
 * the CPU and file-size rlimits kill the tool (``SIGXCPU`` / ``SIGXFSZ``);
 * the configured rlimits are visible to the child;
 * network-isolation enforcement (``strict`` fails closed, ``best_effort`` tolerates) is
-  exercised deterministically by faulting the ``unshare`` syscall;
+  exercised deterministically by faulting the ``unshare`` syscall in the launcher;
+* a thread started by an after-fork hook cannot stop the isolation (REL-14, #8104);
 * the platform-admin ops surface reports the active posture.
 """
 
 from __future__ import annotations
 
 import errno
+import json
 import os
+import subprocess
 import sys
+import textwrap
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import toolchain_launcher
 from app.main import app
+from app.toolchain_launcher import LaunchFailure, LaunchSpec, _unshare_network_with_retry
 from app.toolchain_runner import (
     ToolchainError,
     ToolchainRunner,
     ToolExecutionError,
     ToolInputTooLargeError,
+    ToolNotAvailableError,
     ToolOutputTooLargeError,
     ToolResourceLimitError,
     ToolSandboxError,
@@ -40,9 +48,8 @@ from app.toolchain_sandbox import (
     NETWORK_OFF,
     NETWORK_STRICT,
     SandboxPolicy,
-    _unshare_network_with_retry,
-    build_preexec_fn,
-    read_setup_failure,
+    build_launch_argv,
+    read_launch_failure,
 )
 
 # The rlimit / namespace clamps are POSIX-only; the behavioral cases assume a POSIX host
@@ -59,6 +66,40 @@ def _runner(policy: SandboxPolicy, default_timeout_seconds: float = 15.0) -> Too
     return ToolchainRunner(
         max_concurrency=4, default_timeout_seconds=default_timeout_seconds, default_policy=policy
     )
+
+
+@pytest.fixture
+def fault_unshare(tmp_path, monkeypatch):
+    """Make the launcher's ``unshare`` fail with the given errnos, in order (0 is a success).
+
+    The launcher is its own process, so a patch in this one cannot reach it: the runner is
+    pointed at a script that loads the real launcher, replaces the syscall and runs ``main``.
+    The last outcome repeats.
+    """
+
+    def _fault(*codes: int) -> None:
+        script = tmp_path / "faulted_launcher.py"
+        script.write_text(
+            textwrap.dedent(
+                f"""
+                import importlib.util, os, sys
+                spec = importlib.util.spec_from_file_location("launcher", {toolchain_launcher.__file__!r})
+                launcher = sys.modules["launcher"] = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(launcher)
+                codes = {list(codes)!r}
+                def unshare():
+                    code = codes.pop(0) if len(codes) > 1 else codes[0]
+                    if code:
+                        raise OSError(code, os.strerror(code))
+                launcher._unshare_network = unshare
+                launcher._UNSHARE_RETRY_DELAYS_SECONDS = (0.0, 0.0, 0.0)
+                sys.exit(launcher.main(sys.argv[1:]))
+                """
+            )
+        )
+        monkeypatch.setattr("app.toolchain_sandbox._LAUNCHER_PATH", str(script))
+
+    return _fault
 
 
 def _unprivileged_userns_net_supported() -> bool:
@@ -139,20 +180,25 @@ def test_describe_exposes_the_posture():
         assert field in described
 
 
-def test_build_preexec_fn_none_when_nothing_to_enforce():
+def test_no_launcher_when_nothing_to_enforce():
     # Disabled policy: no network isolation, no rlimits, core dumps allowed → nothing to do.
     policy = SandboxPolicy(
         no_network=False,
         network_enforcement=NETWORK_OFF,
         allow_core_dumps=True,
     )
-    assert build_preexec_fn(policy) is None
+    assert build_launch_argv(policy, ["tool"], {}, 9) is None
 
 
 @pytest.mark.skipif(not _POSIX, reason="rlimit/namespace clamps are POSIX-only")
-def test_build_preexec_fn_callable_when_clamping():
-    policy = SandboxPolicy(no_network=True, cpu_seconds=5.0)
-    assert callable(build_preexec_fn(policy))
+def test_a_constrained_tool_starts_through_the_launcher():
+    policy = SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT, cpu_seconds=5.0)
+    argv = build_launch_argv(policy, ["tool", "--flag"], {"LC_CTYPE": "C"}, 9)
+    assert argv[:4] == [sys.executable, "-I", "-S", toolchain_launcher.__file__]
+    assert argv[5:] == ["tool", "--flag"]
+    spec = LaunchSpec.from_json(argv[4])
+    assert (spec.isolate_network, spec.strict, spec.report_fd, spec.lc_ctype) == (True, True, 9, "C")
+    assert spec.rlimits
 
 
 # ===========================================================================
@@ -286,77 +332,173 @@ async def test_file_size_limit_caps_a_disk_bomb(tmp_path):
 # ===========================================================================
 
 
-@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
-async def test_strict_network_fails_closed_when_isolation_unavailable():
-    # Fault-inject: make the unshare syscall fail. In strict mode the runner must refuse to
-    # run the tool rather than expose it to the network. Patching the module global means the
-    # forked child (which looks the symbol up at call time) inherits the fault deterministically.
-    policy = SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT)
-    runner = _runner(policy)
-    spec = _py_spec("net", "print('{}')")
-    with patch(
-        "app.toolchain_sandbox._unshare_network",
-        side_effect=OSError(1, "operation not permitted"),
-    ):
-        with pytest.raises(ToolSandboxError) as ei:
-            await runner.run_spec(spec)
+_STRICT = SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT)
+_posix_only = pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
+
+
+@_posix_only
+async def test_strict_network_fails_closed_and_names_the_setting(fault_unshare, tmp_path):
+    # The host refuses: strict mode must not run the tool, and must say what to change.
+    fault_unshare(errno.EPERM)
+    ran = tmp_path / "ran"
+    spec = _py_spec("net", f"open({str(ran)!r}, 'w')", parses_json=False)
+    with pytest.raises(ToolSandboxError) as ei:
+        await _runner(_STRICT).run_spec(spec)
     assert ei.value.key == "net"
+    message = str(ei.value)
+    assert "could not isolate tool network namespace" in message
+    assert "kernel.apparmor_restrict_unprivileged_userns" in message
+    assert "\n" not in message
+    assert not ran.exists()
 
 
-@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
-async def test_strict_network_failure_names_the_cause():
-    # CPython reports only "Exception occurred in preexec_fn."; the runner must say why.
-    runner = _runner(SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT))
-    with patch(
-        "app.toolchain_sandbox._unshare_network",
-        side_effect=OSError(errno.EPERM, "operation not permitted"),
-    ):
-        with pytest.raises(ToolSandboxError) as ei:
-            await runner.run_spec(_py_spec("net", "print('{}')"))
-    assert "could not isolate tool network namespace" in str(ei.value)
-    assert "operation not permitted" in str(ei.value)
+@_posix_only
+async def test_strict_network_failure_with_a_large_stdin_is_still_a_sandbox_error(fault_unshare):
+    # The launcher exits without reading stdin; the broken pipe must not hide the cause.
+    fault_unshare(errno.EPERM)
+    with pytest.raises(ToolSandboxError):
+        await _runner(_STRICT).run_spec(_py_spec("net", "print('{}')"), stdin="x" * 1_000_000)
 
 
-@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
-async def test_strict_network_survives_a_passing_failure():
-    # A busy host can briefly refuse a namespace (ENOSPC, ENOMEM). Strict mode retries, and
-    # the tool runs once the namespace is granted (here: the third attempt, which the fake
-    # lets through without isolating).
-    runner = _runner(SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT))
+@_posix_only
+async def test_strict_network_survives_a_passing_failure(fault_unshare):
+    # A busy host can briefly refuse a namespace (ENOSPC, ENOMEM): the third attempt is granted.
+    fault_unshare(errno.ENOSPC, errno.ENOMEM, 0)
     spec = _py_spec("net-retry", "import json; print(json.dumps({'ran': True}))")
-    with (
-        patch(
-            "app.toolchain_sandbox._unshare_network",
-            side_effect=[OSError(errno.ENOSPC, "no space"), OSError(errno.ENOMEM, "no memory"), None],
-        ),
-        patch("app.toolchain_sandbox._UNSHARE_RETRY_DELAYS_SECONDS", (0.0, 0.0, 0.0)),
-    ):
-        result = await runner.run_spec(spec)
+    result = await _runner(_STRICT).run_spec(spec)
     assert result.parsed_json == {"ran": True}
 
 
-@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
-async def test_strict_network_still_fails_closed_when_the_failure_does_not_pass():
-    runner = _runner(SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT))
+@_posix_only
+async def test_strict_network_still_fails_closed_when_the_failure_does_not_pass(fault_unshare):
+    fault_unshare(errno.ENOSPC)
+    with pytest.raises(ToolSandboxError) as ei:
+        await _runner(_STRICT).run_spec(_py_spec("net", "print('{}')"))
+    assert "user.max_user_namespaces" in str(ei.value)
+
+
+# A service whose after-fork hook starts a thread in every forked child, as OpenTelemetry's batch
+# processor does. Run in its own interpreter, because a hook cannot be unregistered.
+_SERVICE_WITH_A_FORK_HOOK = """
+import asyncio, os, sys, threading, time
+from app.toolchain_runner import ToolchainRunner, ToolSpec
+from app.toolchain_sandbox import SandboxPolicy
+
+def start_a_thread():
+    open(sys.argv[1], "w").close()
+    threading.Thread(target=time.sleep, args=(5,), daemon=True).start()
+
+os.register_at_fork(after_in_child=start_a_thread)
+runner = ToolchainRunner(
+    max_concurrency=1,
+    default_timeout_seconds=15.0,
+    default_policy=SandboxPolicy(network_enforcement=sys.argv[2]),
+)
+code = "import os; print(os.path.exists('/proc/self/ns/net') and os.readlink('/proc/self/ns/net'))"
+spec = ToolSpec(key="ns", executable=sys.executable, base_args=("-c", code), parses_json=False)
+print(asyncio.run(runner.run_spec(spec)).stdout.strip())
+"""
+
+
+def _run_service_with_a_fork_hook(marker: Path, enforcement: str) -> "subprocess.CompletedProcess[str]":
+    return subprocess.run(
+        [sys.executable, "-c", _SERVICE_WITH_A_FORK_HOOK, str(marker), enforcement],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=Path(__file__).resolve().parents[1],
+        env={**os.environ, "PYTHONPATH": str(Path(toolchain_launcher.__file__).parents[1])},
+    )
+
+
+@_posix_only
+def test_a_tool_start_runs_no_after_fork_hook(tmp_path):
+    """#8104: a hook that starts a thread made ``unshare`` answer EINVAL, now and then."""
+    marker = tmp_path / "hook-ran"
+    done = _run_service_with_a_fork_hook(marker, NETWORK_BEST_EFFORT)
+    assert done.returncode == 0, done.stderr
+    assert not marker.exists(), "an after-fork hook ran in the process that is sandboxed"
+
+
+def test_a_thread_from_an_after_fork_hook_does_not_stop_the_isolation(tmp_path):
+    """#8104, on a real kernel: strict isolation works in a service with such a hook."""
+    if not sys.platform.startswith("linux") or not _unprivileged_userns_net_supported():
+        pytest.skip("this host has no unprivileged network namespaces")
+    done = _run_service_with_a_fork_hook(tmp_path / "hook-ran", NETWORK_STRICT)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith("net:[")
+    assert done.stdout.strip() != os.readlink("/proc/self/ns/net")
+
+
+@_posix_only
+async def test_the_tool_gets_its_own_environment_and_no_report_pipe():
+    # The launcher is a Python process: what Python changes at startup must not reach the tool.
+    code = "env; ls /dev/fd | wc -l"
+    spec = ToolSpec(key="env", executable="/bin/sh", base_args=("-c", code), parses_json=False)
+    sandboxed = await _runner(SandboxPolicy()).run_spec(spec, extra_env={"LC_ALL": "", "LANG": ""})
+    plain = await _runner(SandboxPolicy.disabled()).run_spec(spec, extra_env={"LC_ALL": "", "LANG": ""})
+    ignored = ("__CF_USER_TEXT_ENCODING",)  # macOS sets it in every CoreFoundation process
+    assert [
+        line for line in sorted(sandboxed.stdout.splitlines()) if not line.startswith(ignored)
+    ] == [line for line in sorted(plain.stdout.splitlines()) if not line.startswith(ignored)]
+
+
+@_posix_only
+async def test_a_tool_whose_interpreter_is_missing_is_not_available(tmp_path):
+    # The executable resolves, but exec fails: the launcher reports it, as a direct spawn would.
+    tool = tmp_path / "tool"
+    tool.write_text("#!/no/such/interpreter\n")
+    tool.chmod(0o755)
+    spec = ToolSpec(key="broken", executable=str(tool), parses_json=False)
+    with pytest.raises(ToolNotAvailableError):
+        await _runner(SandboxPolicy()).run_spec(spec)
+
+
+@_posix_only
+async def test_a_tool_the_system_refuses_to_execute_raises_its_error(tmp_path):
+    tool = tmp_path / "tool"
+    tool.write_bytes(b"\x00not a program")
+    tool.chmod(0o755)
+    spec = ToolSpec(key="broken", executable=str(tool), parses_json=False)
+    with pytest.raises(OSError) as ei:
+        await _runner(SandboxPolicy()).run_spec(spec)
+    assert ei.value.errno == errno.ENOEXEC
+
+
+@pytest.mark.parametrize(
+    ("code", "status", "text"),
+    [
+        (0, 0, "Converter sandbox available"),
+        (errno.EPERM, 1, "kernel.unprivileged_userns_clone"),
+        (errno.ENOSPC, 1, "user.max_net_namespaces"),
+        (errno.EINVAL, 1, "CONFIG_USER_NS"),
+    ],
+)
+def test_check_prints_one_line(code, status, text, capsys):
+    outcome = OSError(code, os.strerror(code)) if code else None
     with (
-        patch(
-            "app.toolchain_sandbox._unshare_network",
-            side_effect=OSError(errno.ENOSPC, "no space"),
-        ),
-        patch("app.toolchain_sandbox._UNSHARE_RETRY_DELAYS_SECONDS", (0.0, 0.0, 0.0)),
+        patch("app.toolchain_launcher._unshare_network", side_effect=outcome),
+        patch("app.toolchain_launcher.time.sleep"),
     ):
-        with pytest.raises(ToolSandboxError) as ei:
-            await runner.run_spec(_py_spec("net", "print('{}')"))
-    assert "no space" in str(ei.value)
+        assert toolchain_launcher.main(["--check"]) == status
+    captured = capsys.readouterr()
+    lines = (captured.out + captured.err).splitlines()
+    assert len(lines) == 1
+    assert text in lines[0]
+
+
+def test_the_launcher_without_a_tool_prints_its_usage(capsys):
+    assert toolchain_launcher.main(["{}"]) == 2
+    assert "usage:" in capsys.readouterr().err
 
 
 def test_unshare_retry_tries_once_more_than_it_pauses():
     with (
         patch(
-            "app.toolchain_sandbox._unshare_network",
+            "app.toolchain_launcher._unshare_network",
             side_effect=OSError(errno.EAGAIN, "try again"),
         ) as unshare,
-        patch("app.toolchain_sandbox.time.sleep") as sleep,
+        patch("app.toolchain_launcher.time.sleep") as sleep,
     ):
         with pytest.raises(OSError):
             _unshare_network_with_retry()
@@ -368,10 +510,10 @@ def test_unshare_retry_does_not_retry_a_refusal():
     # EPERM is a property of the host (unprivileged user namespaces are off): no retry.
     with (
         patch(
-            "app.toolchain_sandbox._unshare_network",
+            "app.toolchain_launcher._unshare_network",
             side_effect=OSError(errno.EPERM, "operation not permitted"),
         ) as unshare,
-        patch("app.toolchain_sandbox.time.sleep") as sleep,
+        patch("app.toolchain_launcher.time.sleep") as sleep,
     ):
         with pytest.raises(OSError):
             _unshare_network_with_retry()
@@ -380,12 +522,12 @@ def test_unshare_retry_does_not_retry_a_refusal():
 
 
 @pytest.mark.skipif(not _POSIX, reason="pipes are read non-blocking on POSIX")
-def test_read_setup_failure_reads_the_reason_and_never_blocks():
+def test_read_launch_failure_reads_the_reason_and_never_blocks():
     r, w = os.pipe()
     try:
-        assert read_setup_failure(r) is None  # nothing written, a writer still open
-        os.write(w, b"could not isolate")
-        assert read_setup_failure(r) == "could not isolate"
+        assert read_launch_failure(r) is None  # nothing written, a writer still open
+        os.write(w, json.dumps({"stage": "sandbox", "reason": "could not isolate", "errno": 1}).encode())
+        assert read_launch_failure(r) == LaunchFailure("sandbox", "could not isolate", 1)
     finally:
         os.close(r)
         os.close(w)
@@ -404,16 +546,13 @@ async def test_a_run_leaves_no_descriptor_open():
 
 
 @pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
-async def test_best_effort_network_tolerates_unavailable_isolation():
+async def test_best_effort_network_tolerates_unavailable_isolation(fault_unshare):
     # Same fault, but best-effort: the tool still runs (isolation is skipped, logged).
     policy = SandboxPolicy(no_network=True, network_enforcement=NETWORK_BEST_EFFORT)
     runner = _runner(policy)
     spec = _py_spec("net-ok", "import json; print(json.dumps({'ran': True}))")
-    with patch(
-        "app.toolchain_sandbox._unshare_network",
-        side_effect=OSError(1, "operation not permitted"),
-    ):
-        result = await runner.run_spec(spec)
+    fault_unshare(errno.EPERM)
+    result = await runner.run_spec(spec)
     assert result.parsed_json == {"ran": True}
 
 

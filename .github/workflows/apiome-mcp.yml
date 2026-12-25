@@ -98,6 +98,25 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Python comes from uv, not actions/setup-python: the CPython builds setup-python
+      # downloads for Ubuntu 26.04 declare `x86 ISA needed: x86-64-v3`, which the self-hosted
+      # runner's vCPU does not provide, so they abort with "CPU ISA level is lower than
+      # required". uv's python-build-standalone builds are baseline x86-64.
+      # uv is pinned (RCM-31): a new uv release must not change a run without a commit.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          python-version: ${{ matrix.python }}
+
+      - name: Set up Python
+        run: uv python install
+
+      # REL-14 (#8104): the CUE, Pkl, Dhall, Zod and tRPC converters refuse to run without a network
+      # namespace. A runner that has none fails here, with one line that names the setting to change.
+      - name: Check that the converter sandbox can start
+        run: uv run --no-project python -I -S apiome-rest/src/app/toolchain_launcher.py --check
+
       # A random free host port per run: a `services:` block's fixed port collides on the shared runner.
       - name: Start PostgreSQL (pgvector) on a random free port
         run: .github/scripts/start-pgvector-ci.sh "$PG_CONTAINER"
@@ -138,20 +157,6 @@ jobs:
             echo "APIOME_MCP_TEST_DATABASE_URL is empty: the real-database tests would all be skipped." >&2
             exit 1
           }
-
-      # Python comes from uv, not actions/setup-python: the CPython builds setup-python
-      # downloads for Ubuntu 26.04 declare `x86 ISA needed: x86-64-v3`, which the self-hosted
-      # runner's vCPU does not provide, so they abort with "CPU ISA level is lower than
-      # required". uv's python-build-standalone builds are baseline x86-64.
-      # uv is pinned (RCM-31): a new uv release must not change a run without a commit.
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.9"
-          python-version: ${{ matrix.python }}
-
-      - name: Set up Python
-        run: uv python install
 
       - name: Install dependencies
         run: uv sync --frozen

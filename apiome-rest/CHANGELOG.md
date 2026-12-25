@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.984.8] - 2026-12-24
+
+### Fixed
+- **The converter sandbox no longer fails now and then with `Invalid argument` (REL-14, #8104).** OpenAPI 1.796.8.
+  - Tools start through `app.toolchain_launcher`, a single-threaded process that applies the limits and the network
+    namespace and then becomes the tool. The `preexec_fn` it replaces ran after-fork hooks first; a thread started by
+    one (OpenTelemetry's batch processor) made `unshare` answer `EINVAL`.
+  - A refused namespace names the host setting to change. `python -m app.toolchain_launcher --check` tests a host.
+
 ## [1.984.7] - 2026-12-24
 
 ### Fixed
