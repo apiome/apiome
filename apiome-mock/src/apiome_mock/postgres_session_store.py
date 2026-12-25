@@ -9,11 +9,12 @@ Tables (V430, DBP-1.26):
 * ``apiome.mock_session_counter`` — the last allocated integer id per (session, collection).
 * ``apiome.mock_session_slots`` — a trigger-kept count of ``mock_session`` rows; a new session
   compares it with ``max_sessions`` while holding the row's lock, so the cap holds under
-  concurrency without counting the table.
+  concurrency without counting the table. The version and tenant caps are checked under the same
+  lock, by counting the tenant's own rows (at most its cap, found through the unique key) (#7731).
 
 Every write runs in one transaction that locks its session row first, so writes to one session are
 serialized and concurrent creates get distinct ids. No statement on the request path reads another
-session's rows; expired sessions are removed by :func:`run_session_expiry_sweeper`, in batches.
+tenant's rows; expired sessions are removed by :func:`run_session_expiry_sweeper`, in batches.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from apiome_mock.session_store import (
     SessionCaps,
     SessionKey,
     UpdateBuilder,
+    check_session_count,
     resource_byte_size,
 )
 
@@ -107,6 +109,16 @@ INSERT INTO apiome.mock_session (
 ) VALUES (%(tenant)s, %(project)s, %(version)s, %(token)s, %(expires)s, %(now)s)
 ON CONFLICT ON CONSTRAINT mock_session_namespace_unique DO NOTHING
 RETURNING id
+"""
+
+# Runs after the insert, while the slot row's lock keeps other new sessions waiting (#7731).
+_COUNT_SESSIONS_SQL = """
+SELECT
+    (SELECT session_count FROM apiome.mock_session_slots WHERE slot_id = 1) AS session_count,
+    COUNT(*) AS tenant_count,
+    COUNT(*) FILTER (WHERE project_slug = %(project)s AND version_label = %(version)s) AS version_count
+FROM apiome.mock_session
+WHERE tenant_slug = %(tenant)s
 """
 
 _UPSERT_RESOURCE_SQL = """
@@ -186,12 +198,6 @@ def _as_resource(value: Any) -> dict[str, Any] | None:
     return None
 
 
-def _session_limit_error(max_sessions: int) -> SessionCapacityError:
-    return SessionCapacityError(
-        f"Session limit of {max_sessions} reached; retry later or reuse an existing X-Mock-Session token.",
-    )
-
-
 @dataclass
 class _LockedSession:
     """A ``mock_session`` row locked ``FOR UPDATE`` by the current transaction."""
@@ -246,11 +252,11 @@ class PostgresSessionStore:
         *,
         create: bool,
     ) -> _LockedSession | None:
-        """Lock the session's row, creating it (within the session cap) when asked.
+        """Lock the session's row, creating it (within the session caps) when asked.
 
         An expired session that the sweep has not removed yet is emptied and reused, keeping its
         slot. A new session's insert bumps ``mock_session_slots`` (trigger), which this transaction
-        then holds locked, so concurrent new sessions are checked against the cap one at a time.
+        then holds locked, so concurrent new sessions are checked against the caps one at a time.
 
         Args:
             cur: A cursor inside an open transaction.
@@ -262,7 +268,7 @@ class PostgresSessionStore:
             The locked session, or ``None`` when it is missing or expired and ``create`` is false.
 
         Raises:
-            SessionCapacityError: A new session would exceed ``max_sessions``.
+            SessionLimitError: A new session would exceed the version, tenant or store cap.
         """
         params = self._key_params(key, now)
         for _ in range(2):
@@ -286,12 +292,14 @@ class PostgresSessionStore:
             if inserted is None:
                 # Another transaction created it first; lock that row instead.
                 continue
-            await cur.execute(
-                "SELECT session_count FROM apiome.mock_session_slots WHERE slot_id = 1",
+            await cur.execute(_COUNT_SESSIONS_SQL, params)
+            counts = await cur.fetchone()
+            check_session_count(
+                self._caps,
+                total=int(counts["session_count"] or 0),
+                tenant=int(counts["tenant_count"]),
+                version=int(counts["version_count"]),
             )
-            slots = await cur.fetchone()
-            if slots is not None and int(slots["session_count"]) > self._caps.max_sessions:
-                raise _session_limit_error(self._caps.max_sessions)
             return _LockedSession(id=int(inserted["id"]), resource_count=0, total_bytes=0, last_activity_at=now)
         raise RuntimeError("mock session row vanished while it was being created")
 

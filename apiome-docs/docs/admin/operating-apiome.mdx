@@ -444,6 +444,27 @@ is still on and reads the broker binding's state, without the credential. The ad
 for every channel until the binding changes. The producer runs at most
 `APIOME_MOCK_BROKER_PRODUCER_DB_CONCURRENCY` statements at once.
 
+**Stateful session limits.** An `X-Mock-Session` token is chosen by the caller, so what sessions may
+take is limited:
+
+- The runtime keeps up to `APIOME_MOCK_SESSION_MAX_SESSIONS` sessions. One workspace may hold
+  `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_TENANT` of them, and one version
+  `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_VERSION`. Keep both below the first, or one workspace can
+  take every session. Past a limit, a write that needs a new session gets `429` with
+  `limitType: sessions` and `Retry-After`. Sessions that are already open keep working. A sequence
+  scenario that cannot get a session answers with its first response.
+- One session stores up to `APIOME_MOCK_SESSION_MAX_RESOURCES` resources and
+  `APIOME_MOCK_SESSION_MAX_BYTES` bytes of JSON. A write past that gets `507`.
+- With the default `memory` backend, all sessions together store up to
+  `APIOME_MOCK_SESSION_MAX_TOTAL_BYTES` per process, and one workspace's sessions up to
+  `APIOME_MOCK_SESSION_MAX_BYTES_PER_TENANT`. A write past either gets `507`. The sizes are of the
+  JSON; the process uses several times as much memory to hold it.
+- A token of 1 to 128 letters, digits and `.` `_` `:` `-` is stored as sent. Any other token works
+  too, and is stored as its SHA-256.
+
+Sandboxes have fixed limits of their own: 32 sessions and 16 MiB each, and 256 MiB together. Past
+that, the sandbox used least recently loses its sessions.
+
 **Stateful sessions on PostgreSQL.** With `APIOME_MOCK_SESSION_STORE_BACKEND=postgres`, each
 `X-Mock-Session` has one row in `mock_session`. That row holds the session's expiry, its last
 activity, its resource count and its size, and the resources reference it. A read is one statement
@@ -455,11 +476,11 @@ reset runs in one transaction that locks the session's row first. Concurrent cre
 get distinct ids, and ids and sequence-scenario call numbers come from a counter row per
 collection. A fixture pack is stored with one multi-row `INSERT`. A new session is checked against
 `APIOME_MOCK_SESSION_MAX_SESSIONS` with a one-row count kept by a trigger, so the limit holds across
-replicas and the table is never counted. Expired sessions are already invisible to requests. A
+replicas and the table is never counted. The workspace and version limits are checked under the same
+lock, by counting that workspace's rows only. Expired sessions are already invisible to requests. A
 sweep on every replica deletes them every `APIOME_MOCK_SESSION_PURGE_INTERVAL_SECONDS`, in batches
 of `APIOME_MOCK_SESSION_PURGE_BATCH_SIZE` taken with `SKIP LOCKED`. Until it runs, an expired
-session still counts toward the limit, unless the same token is used again. The default `memory`
-backend is unchanged.
+session still counts toward the limits, unless the same token is used again.
 
 **Consumer captures.** A call tagged for a consumer ([Capture for a consumer](../reference/mock-runtime/mock-consumer-capture.md))
 is queued in memory and costs the request no statement. Every
@@ -510,6 +531,12 @@ never heard.
 | `APIOME_MOCK_BROKER_PRODUCER_DB_CONCURRENCY` | `2` | Statements the Kafka producer runs at once |
 | `APIOME_MOCK_SPEC_CACHE_MAX_ENTRIES` | `256` | Compiled specs each cache keeps (REST, and event, gRPC and GraphQL). Was `128` |
 | `APIOME_MOCK_SPEC_CACHE_TTL_SECONDS` | `300` | Seconds before a compiled spec is checked for changes. An unchanged spec is kept |
+| `APIOME_MOCK_SESSION_MAX_SESSIONS` | `10000` | `X-Mock-Session` sessions kept at once: per process, or in the database with the PostgreSQL store |
+| `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_TENANT` | `1000` | Sessions one workspace may hold |
+| `APIOME_MOCK_SESSION_MAX_SESSIONS_PER_VERSION` | `500` | Sessions one version may hold |
+| `APIOME_MOCK_SESSION_MAX_RESOURCES` / `_MAX_BYTES` | `200` / `1048576` | Resources, and bytes of JSON, one session may store |
+| `APIOME_MOCK_SESSION_MAX_TOTAL_BYTES` | `268435456` | Bytes of JSON all sessions together may store in one process (memory store only) |
+| `APIOME_MOCK_SESSION_MAX_BYTES_PER_TENANT` | `67108864` | Bytes of JSON one workspace's sessions together may store in one process (memory store only) |
 | `APIOME_MOCK_SESSION_PURGE_INTERVAL_SECONDS` | `60` | Seconds between sweeps of expired `X-Mock-Session` state (PostgreSQL store only) |
 | `APIOME_MOCK_SESSION_PURGE_BATCH_SIZE` | `500` | Expired sessions one sweep statement deletes; a sweep repeats full batches |
 | `APIOME_MOCK_CONSUMER_CAPTURE_FLUSH_INTERVAL_SECONDS` | `2` | Seconds between writes of consumer-tagged captures |

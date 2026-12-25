@@ -189,6 +189,13 @@ RUNTIME_OPTIONS: tuple[RuntimeOption, ...] = (
         help="Maximum concurrent mock sessions held in memory.",
         metavar="COUNT",
     ),
+    RuntimeOption(
+        field="session_max_total_bytes",
+        flag="--session-max-total-bytes",
+        env=f"{ENV_PREFIX}SESSION_MAX_TOTAL_BYTES",
+        help="Maximum JSON byte size stored by all sessions together.",
+        metavar="BYTES",
+    ),
 )
 
 _OPTIONS_BY_FIELD: Mapping[str, RuntimeOption] = {option.field: option for option in RUNTIME_OPTIONS}
@@ -244,6 +251,7 @@ class PortableSettings(BaseSettings):
     session_max_resources: int = Field(default=200, ge=1, le=100_000)
     session_max_bytes: int = Field(default=1_048_576, ge=1024, le=100_000_000)
     session_max_sessions: int = Field(default=10_000, ge=1, le=1_000_000)
+    session_max_total_bytes: int = Field(default=268_435_456, ge=1024, le=1_099_511_627_776)
 
     @classmethod
     def isolated(cls, *, bundle: str, http_host: str = "127.0.0.1") -> "PortableSettings":

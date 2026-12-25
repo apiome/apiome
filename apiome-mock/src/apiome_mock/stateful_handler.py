@@ -16,14 +16,19 @@ from apiome_mock.crud_resources import (
     extract_or_synthesize_id,
     match_crud_operation,
 )
-from apiome_mock.problems import bad_request, not_found
+from apiome_mock.problems import not_found, session_storage_full, too_many_requests
 from apiome_mock.response_resolver import select_default_success_status
 from apiome_mock.session_store import (
     MOCK_SESSION_HEADER,
     SessionCapacityError,
     SessionKey,
+    SessionLimitError,
     SessionStore,
 )
+
+SESSION_RETRY_AFTER_SECONDS = 60
+"""``Retry-After`` of a refused new session. Slots free as idle sessions expire, which has no fixed
+time, so this only spaces the retries out."""
 
 
 def parse_mock_session_token(request: Request) -> str | None:
@@ -35,6 +40,27 @@ def parse_mock_session_token(request: Request) -> str | None:
         return None
     token = raw.strip()
     return token or None
+
+
+def session_capacity_response(exc: SessionCapacityError, *, instance: str) -> Response:
+    """Answer a write the session store had no room for (#7731).
+
+    Args:
+        exc: What the store raised.
+        instance: The request path, for the problem document.
+
+    Returns:
+        ``429`` with ``Retry-After`` when there is no room for another session, ``507`` when the
+        data does not fit.
+    """
+    if isinstance(exc, SessionLimitError):
+        return too_many_requests(
+            exc.detail,
+            instance=instance,
+            retry_after=SESSION_RETRY_AFTER_SECONDS,
+            limit_type="sessions",
+        )
+    return session_storage_full(exc.detail, instance=instance)
 
 
 async def _read_json_object(request: Request) -> dict[str, Any]:
@@ -76,12 +102,7 @@ async def try_handle_stateful_crud(
     if matched is None:
         return None
 
-    key = SessionKey(
-        tenant=tenant,
-        project=project,
-        version=version,
-        session_token=session_token,
-    )
+    key = SessionKey.for_token(tenant, project, version, session_token)
     try:
         return await _dispatch_crud(
             request,
@@ -93,7 +114,7 @@ async def try_handle_stateful_crud(
             instance=instance,
         )
     except SessionCapacityError as exc:
-        return bad_request(exc.detail, instance=instance)
+        return session_capacity_response(exc, instance=instance)
 
 
 async def _dispatch_crud(
