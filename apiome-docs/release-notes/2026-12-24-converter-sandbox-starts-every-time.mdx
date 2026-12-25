@@ -1,0 +1,27 @@
+---
+slug: converter-sandbox-starts-every-time
+title: "The converter sandbox starts every time"
+description: "CUE, Pkl, Dhall, Zod and tRPC tools no longer fail now and then with Invalid argument, and a host that cannot isolate them says which setting to change."
+authors: [apiome]
+---
+
+**Fixed.** A tool that reads CUE, Pkl, Dhall, Zod or tRPC could fail now and then with
+`sandbox could not be established … Invalid argument`, on a host where it worked a moment
+before. (#8104)
+
+{/* truncate */}
+
+## Fixed
+
+- **The sandbox no longer depends on what else the service runs.** Each tool now starts from a
+  small process of its own. Before, a background thread of the service's telemetry could still be
+  running at the moment the tool was isolated, and Linux then refuses.
+- **The refusal names the setting.** On a host that does not allow network namespaces, the error
+  says which setting to change. The tool still never runs without isolation.
+
+## Added
+
+- **A check for the host:** `python -m app.toolchain_launcher --check` prints one line. See
+  [What the converters need from the host](/admin/operating-apiome#what-the-converters-need-from-the-host).
+
+- apiome-rest 1.984.8 (OpenAPI 1.796.8), apiome-mcp 0.23.5.

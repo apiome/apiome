@@ -49,6 +49,32 @@ refreshes repositories.
 
 To try Apiome on one machine, follow [Run Apiome locally](../getting-started/run-locally.md).
 
+### What the converters need from the host
+
+Some formats are read by running an outside tool. The **CUE**, **Pkl**, **Dhall**, **Zod** and
+**tRPC** importers run code from the uploaded file, so their tool only starts inside an empty Linux
+network namespace. A host that does not allow one refuses those imports; other formats still import.
+Check it in the container that runs imports, `apiome-worker`:
+
+```bash
+docker compose exec apiome-worker python -m app.toolchain_launcher --check
+```
+
+It prints one line: `Converter sandbox available`, or `Converter sandbox unavailable` with the
+setting to change.
+
+| The line names | Change on the host |
+| --- | --- |
+| `kernel.apparmor_restrict_unprivileged_userns` | Ubuntu: set the sysctl to `0` |
+| `kernel.unprivileged_userns_clone` | Debian: set the sysctl to `1` |
+| A seccomp profile | In a container: Docker's default profile refuses `unshare` to an unprivileged process. Run the container with a copy of that profile that also allows `unshare` (`security_opt: ["seccomp=<file>"]`) |
+| `user.max_user_namespaces`, `user.max_net_namespaces` | Raise the sysctl: the host is at its limit |
+| `CONFIG_USER_NS`, `CONFIG_NET_NS` | Use a kernel built with both |
+
+The first two let any process on the host create user namespaces, so change them only on a host
+that runs Apiome alone. A self-hosted CI runner needs the same: the *Apiome MCP* workflow makes this
+check before anything else.
+
 ## Environment reference
 
 Every service reads its settings from environment variables. Each workspace ships an annotated

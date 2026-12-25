@@ -21,7 +21,7 @@ ToolchainRunner.run(key, args, policy=…)        SandboxPolicy
    ▼                                              ├─ cpu_seconds / memory_bytes / file_size_bytes
  reject oversized stdin  ◀── max_input_bytes      ├─ max_processes / open_files / core dumps
    │                                              └─ max_input_bytes / max_output_bytes
- spawn (preexec_fn: setrlimit + unshare netns)
+ spawn toolchain_launcher (setrlimit + unshare netns, then exec the tool)
    │
  drain stdout/stderr, capped ◀── max_output_bytes (kill + raise if blown)
    ▼
@@ -43,10 +43,24 @@ ToolchainRunner.run(key, args, policy=…)        SandboxPolicy
 | **Memory cap** | `RLIMIT_AS` address space | off (an AS cap breaks JVM tools — opt in) |
 | **Process cap** | `RLIMIT_NPROC` fork-bomb guard | off (per-UID — opt in where the runtime is isolated) |
 
-The `setrlimit` clamps and the network namespace are applied in a `preexec_fn` that runs in
-the forked child **after fork, before exec**. The input/output caps are enforced in the
+The `setrlimit` clamps and the network namespace are applied by `app.toolchain_launcher`,
+a small process that sets them on itself and then becomes the tool. The input/output caps are enforced in the
 runner itself (cross-platform). On a non-POSIX host the rlimit/namespace clamps are skipped
-(`build_preexec_fn` returns `None`) and only the input/output caps apply.
+(`build_launch_argv` returns `None`) and only the input/output caps apply.
+
+### Why a launcher, not a `preexec_fn`
+
+A `preexec_fn` runs after every `os.register_at_fork` hook of the service, and a hook may start a
+thread in the child: OpenTelemetry's batch processor does, even after it was shut down.
+`unshare(CLONE_NEWUSER)` answers `EINVAL` to a process with more than one thread, so a strict tool
+failed whenever that thread was still alive, and a best-effort tool ran *with* the network (#8104).
+The launcher is a fresh interpreter with one thread. It uses only the standard library, costs the
+start of a Python process per tool run, and reports a refusal through a pipe the tool never sees.
+
+### Check a host
+
+`python -m app.toolchain_launcher --check` tries the isolation without starting a tool. It prints
+one line and exits `1` when the host refuses, naming the setting to change.
 
 ## Network enforcement modes
 
@@ -108,7 +122,7 @@ block alongside per-tool availability.
 ## Scope note: read-only filesystem
 
 Full read-only-root / mount isolation requires a mount namespace or a container hardened at
-deploy time (the runtime image), which is out of scope for an in-process `preexec_fn`. What
+deploy time (the runtime image), which is out of scope here. What
 the sandbox enforces in-process is the network-namespace isolation, the `RLIMIT_FSIZE`
 file-size cap (a zip-bomb-to-disk guard), no core dumps, and no inherited writable handles
 beyond the pipes. Pair it with a read-only container root and a writable scratch `tmpfs` for

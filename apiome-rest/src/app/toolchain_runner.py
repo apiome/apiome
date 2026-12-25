@@ -31,30 +31,31 @@ Companion tickets in MFI-EPIC-5:
   clamps, and input/output size caps — **MFI-5.3** (:mod:`app.toolchain_sandbox`). Every run
   carries a :class:`~app.toolchain_sandbox.SandboxPolicy` (the runner's
   :attr:`ToolchainRunner.default_policy`, overridable per call): the subprocess is launched
-  in an isolated network namespace, its resources are clamped via a ``preexec_fn``, an
+  in an isolated network namespace, its resources are clamped with ``setrlimit``, an
   oversized ``stdin`` is rejected before spawning, and runaway output is killed mid-stream.
 """
 
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 import logging
 import os
 import shutil
 import signal
-import subprocess
 import sys
 import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, NoReturn, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import settings
-from .toolchain_sandbox import SandboxPolicy, build_preexec_fn, read_setup_failure
+from .toolchain_launcher import STAGE_SANDBOX, LaunchFailure
+from .toolchain_sandbox import SandboxPolicy, build_launch_argv, read_launch_failure
 
 logger = logging.getLogger(__name__)
 
@@ -649,59 +650,40 @@ class ToolchainRunner:
             timeout_seconds,
             policy.isolates_network,
         )
-        # POSIX-only: the rlimit/namespace clamps run in the forked child before exec. CPython
-        # reports a preexec_fn failure without its cause, so the child writes the cause to this
-        # pipe. Both ends are close-on-exec: a tool that starts never sees them.
+        # POSIX-only: a constrained tool starts through the launcher, which applies the
+        # rlimit/namespace clamps to itself and becomes the tool. When it cannot, it writes the
+        # cause to this pipe; the tool never sees either end.
         report_r, report_w = os.pipe()
         try:
-            preexec_fn = build_preexec_fn(policy, report_fd=report_w)
+            launch_argv = build_launch_argv(policy, argv, env, report_w)
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    *argv,
+                    *(launch_argv or argv),
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                     cwd=cwd,
                     env=env,
-                    preexec_fn=preexec_fn,
+                    pass_fds=(report_w,) if launch_argv else (),
                 )
             except (FileNotFoundError, NotADirectoryError) as exc:
                 # The executable resolved but vanished between resolution and spawn, or cwd is
                 # bad — treat as "tool not available" with the underlying reason.
                 raise ToolNotAvailableError(spec.key, spec.executable) from exc
-            except subprocess.SubprocessError as exc:
-                # A preexec_fn failure (CPython transfers it as a SubprocessError) — in practice
-                # strict network isolation refused by the kernel. Fail closed, and name the
-                # cause the child reported.
+            finally:
                 os.close(report_w)
-                report_w = -1
-                raise ToolSandboxError(spec.key, read_setup_failure(report_r) or str(exc)) from exc
+            stdout_b, stderr_b, output_exceeded = await self._capture_until_exit(
+                spec.key, proc, stdin_bytes, timeout_seconds, policy.max_output_bytes, on_output
+            )
+            failure = read_launch_failure(report_r)
         finally:
             os.close(report_r)
-            if report_w != -1:
-                os.close(report_w)
 
-        max_output = policy.max_output_bytes
-        try:
-            stdout_b, stderr_b, output_exceeded = await asyncio.wait_for(
-                self._capture(proc, stdin_bytes, max_output, on_output), timeout=timeout_seconds
-            )
-        except asyncio.TimeoutError as exc:
-            await self._terminate_and_reap(proc, spec.key)
-            raise ToolTimeoutError(spec.key, timeout_seconds) from exc
-        except asyncio.CancelledError:
-            # The caller went away (a streamed run whose client disconnected): never leave the
-            # tool running unobserved. Shielded so the cancellation cannot interrupt the reap.
-            await asyncio.shield(self._terminate_and_reap(proc, spec.key))
-            raise
-
-        # _capture drained both pipes to EOF (killing the tool first if the output cap was
-        # blown), so the transports have disconnected and this reap settles the return code
-        # without blocking.
-        await proc.wait()
+        if failure is not None:
+            self._raise_for_launch_failure(spec, failure)
 
         if output_exceeded:
-            raise ToolOutputTooLargeError(spec.key, max_output)
+            raise ToolOutputTooLargeError(spec.key, policy.max_output_bytes)
 
         duration_ms = int((time.monotonic() - started) * 1000)
         stdout = stdout_b.decode("utf-8", errors="replace")
@@ -732,6 +714,52 @@ class ToolchainRunner:
             parsed_json=parsed,
             duration_ms=duration_ms,
         )
+
+    async def _capture_until_exit(
+        self,
+        key: str,
+        proc: "asyncio.subprocess.Process",
+        stdin_bytes: Optional[bytes],
+        timeout_seconds: float,
+        max_output_bytes: Optional[int],
+        on_output: Optional[OutputCallback],
+    ) -> Tuple[bytes, bytes, bool]:
+        """Run :meth:`_capture` within the timeout and reap the process, whatever happens.
+
+        Returns:
+            ``(stdout, stderr, exceeded)``, as :meth:`_capture` does.
+
+        Raises:
+            ToolTimeoutError: The timeout passed (process killed).
+        """
+        try:
+            stdout_b, stderr_b, output_exceeded = await asyncio.wait_for(
+                self._capture(proc, stdin_bytes, max_output_bytes, on_output), timeout=timeout_seconds
+            )
+        except asyncio.TimeoutError as exc:
+            await self._terminate_and_reap(proc, key)
+            raise ToolTimeoutError(key, timeout_seconds) from exc
+        except asyncio.CancelledError:
+            # The caller went away (a streamed run whose client disconnected): never leave the
+            # tool running unobserved. Shielded so the cancellation cannot interrupt the reap.
+            await asyncio.shield(self._terminate_and_reap(proc, key))
+            raise
+
+        # _capture drained both pipes to EOF (killing the tool first if the output cap was
+        # blown), so the transports have disconnected and this reap settles the return code
+        # without blocking.
+        await proc.wait()
+        return stdout_b, stderr_b, output_exceeded
+
+    @staticmethod
+    def _raise_for_launch_failure(spec: ToolSpec, failure: LaunchFailure) -> NoReturn:
+        """Raise the error for a tool the launcher did not start."""
+        if failure.stage == STAGE_SANDBOX:
+            # Strict network isolation refused by the kernel. Fail closed, and name the cause.
+            raise ToolSandboxError(spec.key, failure.reason)
+        if failure.errno in (errno.ENOENT, errno.ENOTDIR):
+            raise ToolNotAvailableError(spec.key, spec.executable)
+        raise OSError(failure.errno, failure.reason, spec.executable)
 
     @staticmethod
     def _raise_for_signal(
