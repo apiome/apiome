@@ -482,9 +482,8 @@ def hosted(monkeypatch: pytest.MonkeyPatch, mock_pool: MagicMock) -> Iterator[An
         rest = AsyncMock(return_value=Response(status_code=200))
         with (
             patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
-            patch("apiome_mock.server.validate_api_key_for_tenant", new=AsyncMock(return_value=None)),
-            patch("apiome_mock.server.enforce_mock_limits", new=AsyncMock(return_value=None)),
-            patch("apiome_mock.server.resolve_limits_for_tenant", new=AsyncMock(return_value=None)),
+            patch("apiome_mock.guard.validate_api_key_for_tenant", new=AsyncMock(return_value=None)),
+            patch("apiome_mock.guard.enforce_mock_limits", new=AsyncMock(return_value=limits)),
             patch("apiome_mock.server.handle_mock_request", new=rest),
             patch(
                 "apiome_mock.graphql_transport._fetch_access_row",
@@ -498,8 +497,6 @@ def hosted(monkeypatch: pytest.MonkeyPatch, mock_pool: MagicMock) -> Iterator[An
                 ),
             ),
             patch("apiome_mock.graphql_transport.load_canonical_spec", new=AsyncMock(return_value=loaded)),
-            patch("apiome_mock.graphql_transport.enforce_mock_limits", new=AsyncMock(return_value=None)),
-            patch("apiome_mock.graphql_transport.resolve_limits_for_tenant", new=AsyncMock(return_value=limits)),
             patch("apiome_mock.graphql_transport.record_mock_request", new=record),
         ):
             app = create_app()

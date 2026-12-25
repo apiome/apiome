@@ -97,7 +97,7 @@ from apiome_mock.graphql_documents import (
 )
 from apiome_mock.graphql_resolver import GraphQlValueResolver, RootOverride
 from apiome_mock.graphql_schema import introspection_budget, measure_operation
-from apiome_mock.guard import enforce_mock_limits, record_mock_request, resolve_limits_for_tenant
+from apiome_mock.guard import record_mock_request
 from apiome_mock.protocol_capture import consumer_for, mark_capture_outcome, submit_protocol_call
 from apiome_mock.scenarios import (
     MOCK_SCENARIO_HEADER,
@@ -108,6 +108,7 @@ from apiome_mock.scenarios import (
 from apiome_mock.schema_synthesizer import parse_mock_seed
 from apiome_mock.settings import Settings, get_settings
 from apiome_mock.spec_loader import _fetch_access_row, access_status_from_row
+from apiome_mock.tenant_limits import TenantLimits
 
 _log = structlog.get_logger(__name__)
 
@@ -966,6 +967,7 @@ async def handle_graphql_request(
     pool: AsyncConnectionPool,
     cache: CanonicalSpecCache,
     api_key: ValidatedApiKey | None,
+    limits: TenantLimits | None = None,
     settings: Settings | None = None,
     capture_recorder: ConsumerCaptureRecorder | None = None,
     capture_link: CaptureLink | CaptureHeaderProblem | None = None,
@@ -983,6 +985,8 @@ async def handle_graphql_request(
         pool: Database pool.
         cache: Compiled canonical spec cache.
         api_key: The validated API key, if one was presented.
+        limits: The tenant's limits, from the caller that admitted the request; ``None`` records
+            no usage.
         settings: Runtime settings (resolved when omitted).
         capture_recorder: Writer of consumer-tagged captures; ``None`` answers ``not-recorded``.
         capture_link: For a call through a capture URL, its link (or the problem with the token).
@@ -1002,12 +1006,6 @@ async def handle_graphql_request(
         return resolved
     compiled, route = resolved, resolved.graphql
     assert route is not None
-
-    blocked = await enforce_mock_limits(
-        request, tenant=tenant, project=project, version=version, pool=pool, settings=cfg
-    )
-    if blocked is not None:
-        return blocked
 
     graphql_request = await graphql_http_request(request)
     response: Response
@@ -1041,7 +1039,6 @@ async def handle_graphql_request(
             scenario=result.scenario,
         )
 
-    limits = await resolve_limits_for_tenant(pool, tenant, settings=cfg)
     if limits is not None:
         record_mock_request(
             pool=pool,

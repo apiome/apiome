@@ -17,27 +17,30 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from urllib.parse import unquote
 
 import grpc
 import structlog
 from app.canonical_model import MessageRole, StreamingMode
 from app.pact_field_usage import grpc_operation_key
+from fastapi.responses import Response
 from google.protobuf import descriptor_pb2, descriptor_pool, json_format, message_factory
 from google.protobuf.message import Message
 from grpc_reflection.v1alpha import reflection
 from psycopg_pool import AsyncConnectionPool
 
-from apiome_mock.api_key import ValidatedApiKey, validate_api_key_for_tenant
+from apiome_mock.api_key import ValidatedApiKey
 from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GrpcMethodRoute
 from apiome_mock.canonical_loader import get_canonical_access_status, load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.consumer_capture import ConsumerCaptureRecorder
-from apiome_mock.guard import enforce_mock_limits_for_context, record_mock_transport_event, resolve_limits_for_tenant
+from apiome_mock.guard import check_mock_api_key, enforce_mock_limits_for_context, record_mock_transport_event
 from apiome_mock.message_resolver import resolve_message_body
 from apiome_mock.proto_descriptor_builder import build_descriptor_set
 from apiome_mock.protocol_capture import GRPC_CAPTURE_METADATA, consumer_for, submit_protocol_call
 from apiome_mock.settings import Settings
+from apiome_mock.tenant_limits import TenantLimits
 
 _log = structlog.get_logger(__name__)
 
@@ -47,8 +50,8 @@ _METADATA_VERSION = "x-apiome-version"
 _METADATA_API_KEY = "x-api-key"
 _STREAM_BOUND = 3
 
-_Resolved = tuple[CompiledCanonicalSpec, GrpcMethodRoute, ValidatedApiKey | None]
-"""A call's compiled spec, its method route and the caller's validated key (if any)."""
+_Resolved = tuple[CompiledCanonicalSpec, GrpcMethodRoute, ValidatedApiKey | None, TenantLimits | None]
+"""A call's compiled spec, its method route, the caller's validated key (if any) and the tenant's limits."""
 
 
 @dataclass(frozen=True)
@@ -247,14 +250,10 @@ class GrpcMockRuntime:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "missing x-apiome-tenant/project/version metadata")
             return None
 
-        api_key = await validate_api_key_for_tenant(
-            self._pool,
-            api_key=metadata.get(_METADATA_API_KEY),
-            tenant_slug=tenant,
-        )
-
-        blocked = await enforce_mock_limits_for_context(
-            client_host=self._peer_host(context),
+        # Limits before the key: a refused call costs no lookup and no bcrypt (#7736, RMK-12).
+        client_host = self._peer_host(context)
+        limits = await enforce_mock_limits_for_context(
+            client_host=client_host,
             tenant=tenant,
             project=project,
             version=version,
@@ -262,7 +261,20 @@ class GrpcMockRuntime:
             settings=self._settings,
             transport="grpc",
         )
-        if blocked is not None:
+        if isinstance(limits, Response):
+            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, "rate limit exceeded")
+            return None
+
+        api_key = await check_mock_api_key(
+            raw_key=metadata.get(_METADATA_API_KEY),
+            client_host=client_host,
+            tenant=tenant,
+            project=project,
+            version=version,
+            pool=self._pool,
+            settings=self._settings,
+        )
+        if isinstance(api_key, Response):
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, "rate limit exceeded")
             return None
 
@@ -296,7 +308,7 @@ class GrpcMockRuntime:
         if route is None:
             await context.abort(grpc.StatusCode.UNIMPLEMENTED, "method not found")
             return None
-        return compiled, route, api_key
+        return compiled, route, api_key, limits
 
     def _register_reflection(self, compiled: CompiledCanonicalSpec) -> None:
         if self._server is None:
@@ -313,7 +325,8 @@ class GrpcMockRuntime:
             )
 
     def _peer_host(self, context: grpc.aio.ServicerContext[bytes, bytes]) -> str:
-        peer = context.peer()
+        """The call's socket peer. gRPC percent-encodes an IPv6 peer's brackets (``ipv6:%5B::1%5D:5000``)."""
+        peer = unquote(context.peer())
         if peer.startswith("ipv4:"):
             return peer.split(":", 2)[1]
         if peer.startswith("ipv6:"):
@@ -370,7 +383,7 @@ class GrpcMockRuntime:
             resolved = await self._resolve_compiled(context, method_name=method_name)
         if resolved is None:
             return b""
-        compiled, route, api_key = resolved
+        compiled, route, api_key, limits = resolved
         response_message = next(
             (message for message in route.operation.messages if message.role is MessageRole.RESPONSE),
             None,
@@ -380,7 +393,6 @@ class GrpcMockRuntime:
             return b""
 
         synthesized = resolve_message_body(compiled.api, response_message)
-        limits = await resolve_limits_for_tenant(self._pool, compiled.loaded.tenant_slug, settings=self._settings)
         if limits is not None:
             record_mock_transport_event(
                 pool=self._pool,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, cast
+from typing import AsyncIterator
 
 import structlog
 from app.pact_capture import CAPTURE_HEADER, CAPTURE_URL_SEGMENT, REFUSAL_REASONS, CaptureHeaderProblem
@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import JSONResponse, Response
 from psycopg_pool import AsyncConnectionPool
 
-from apiome_mock.api_key import ValidatedApiKey, configure_api_key_cache, validate_api_key_for_tenant
+from apiome_mock.api_key import SCOPE_PACT_READ, configure_api_key_cache
 from apiome_mock.audit import close_audit_writer
 from apiome_mock.body_limit import BodyLimitMiddleware, InternalRoute
 from apiome_mock.broker_health import DevBrokerHealth
@@ -23,6 +23,7 @@ from apiome_mock.callback_dispatch import build_dispatcher
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.capture import build_capture_proxy
 from apiome_mock.channel_routes import CHANNELS_SEGMENT, handle_list_channels
+from apiome_mock.client_address import ClientAddressMiddleware
 from apiome_mock.consumer_capture import (
     CaptureLink,
     close_capture_recorder,
@@ -36,12 +37,7 @@ from apiome_mock.event_transport import handle_event_sse, handle_event_websocket
 from apiome_mock.field_usage_routes import handle_field_usage_report, preflight, recorder_script
 from apiome_mock.graphql_transport import handle_graphql_request
 from apiome_mock.grpc_transport import GrpcMockRuntime
-from apiome_mock.guard import (
-    check_unresolved_probe,
-    enforce_mock_limits,
-    record_mock_request,
-    resolve_limits_for_tenant,
-)
+from apiome_mock.guard import Admission, admit_mock_request, check_unresolved_probe, record_mock_request
 from apiome_mock.handler import handle_mock_request, resolve_compiled_spec
 from apiome_mock.logging_config import configure_logging
 from apiome_mock.pact_stub_runtime import PactStubCache, run_stub_notify_listener, serve_pact_stub
@@ -284,6 +280,9 @@ def create_app() -> FastAPI:
         internal_token=lambda: get_settings().internal_token,
     )
 
+    # Outermost: every route, limit and audit row sees the caller a relay signed for (#7736, RMK-12).
+    app.add_middleware(ClientAddressMiddleware, secret=lambda: get_settings().client_address_secret)
+
     # The opt-in dev broker (#5735, XPC-2.1): reported only while its host resolves, so a stack
     # started without `--profile broker` answers exactly as before.
     dev_broker = DevBrokerHealth(get_settings().dev_broker_bootstrap)
@@ -319,18 +318,24 @@ def create_app() -> FastAPI:
     async def pact_stub_route(request: Request, tenant: str, provider: str, name: str, path: str = "") -> Response:
         pool: AsyncConnectionPool = app.state.db_pool
         settings = get_settings()
-        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(pool, api_key=raw_api_key, tenant_slug=tenant)
         stub_version = f"{provider}/{name}"
-        blocked = await enforce_mock_limits(
-            request, tenant=tenant, project=STUB_URL_SEGMENT, version=stub_version, pool=pool, settings=settings
+        admission = await admit_mock_request(
+            request,
+            tenant=tenant,
+            project=STUB_URL_SEGMENT,
+            version=stub_version,
+            pool=pool,
+            settings=settings,
         )
-        if blocked is not None:
-            return blocked
+        if isinstance(admission, Response):
+            return admission
+        limits, validated_key = admission.limits, admission.api_key
 
         async def spec_fallback(project: str, version: str) -> Response:
-            return await serve_rest(request, tenant, project, version, path, validated_key, limits_checked=True)
+            return await serve_rest(request, tenant, project, version, path, admission)
 
+        # A stub answers with the workspace's pacts, so a key that may read them opens it.
+        may_read_pacts = validated_key is not None and validated_key.allows(SCOPE_PACT_READ)
         response = await serve_pact_stub(
             request,
             tenant=tenant,
@@ -339,24 +344,22 @@ def create_app() -> FastAPI:
             path=path,
             pool=pool,
             cache=app.state.pact_stub_cache,
-            api_key_tenant=validated_key.tenant_slug if validated_key is not None else None,
+            api_key_tenant=validated_key.tenant_slug if validated_key is not None and may_read_pacts else None,
             spec_fallback=spec_fallback,
         )
-        if response.headers.get(STUB_HEADER) == "pact":
-            limits = await resolve_limits_for_tenant(pool, tenant, settings=settings)
-            if limits is not None:
-                record_mock_request(
-                    pool=pool,
-                    request=request,
-                    tenant=tenant,
-                    project=STUB_URL_SEGMENT,
-                    version=stub_version,
-                    path=path,
-                    status_code=response.status_code,
-                    tenant_id=limits.tenant_id,
-                    api_key_id=validated_key.id if validated_key is not None else None,
-                    settings=settings,
-                )
+        if response.headers.get(STUB_HEADER) == "pact" and limits is not None:
+            record_mock_request(
+                pool=pool,
+                request=request,
+                tenant=tenant,
+                project=STUB_URL_SEGMENT,
+                version=stub_version,
+                path=path,
+                status_code=response.status_code,
+                tenant_id=limits.tenant_id,
+                api_key_id=validated_key.id if validated_key is not None else None,
+                settings=settings,
+            )
         return response
 
     @app.websocket("/{tenant}/{project}/{version}/events/ws/{channel_key:path}")
@@ -374,12 +377,18 @@ def create_app() -> FastAPI:
         pool: AsyncConnectionPool = app.state.db_pool
         cache: CanonicalSpecCache = app.state.canonical_spec_cache
         settings = get_settings()
-        raw_api_key = websocket.headers.get("X-Api-Key") or websocket.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(
-            pool,
-            api_key=raw_api_key,
-            tenant_slug=tenant,
+        admission = await admit_mock_request(
+            websocket,
+            tenant=tenant,
+            project=project,
+            version=version,
+            pool=pool,
+            settings=settings,
+            transport="websocket",
         )
+        if isinstance(admission, Response):
+            await websocket.close(code=1013, reason="rate limit exceeded")
+            return
         await handle_event_websocket(
             websocket,
             tenant=tenant,
@@ -388,7 +397,8 @@ def create_app() -> FastAPI:
             channel_key=channel_key,
             pool=pool,
             cache=cache,
-            api_key=validated_key,
+            api_key=admission.api_key,
+            limits=admission.limits,
             settings=settings,
             capture=consumer_for(websocket.headers.get(CAPTURE_HEADER), await _capture_link(pool, token)),
             capture_recorder=getattr(app.state, "capture_recorder", None),
@@ -407,12 +417,11 @@ def create_app() -> FastAPI:
         pool: AsyncConnectionPool = app.state.db_pool
         cache: CanonicalSpecCache = app.state.canonical_spec_cache
         settings = get_settings()
-        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(
-            pool,
-            api_key=raw_api_key,
-            tenant_slug=tenant,
+        admission = await admit_mock_request(
+            request, tenant=tenant, project=project, version=version, pool=pool, settings=settings, transport="sse"
         )
+        if isinstance(admission, Response):
+            return admission
         return await handle_event_sse(
             request,
             tenant=tenant,
@@ -421,13 +430,12 @@ def create_app() -> FastAPI:
             channel_key=channel_key,
             pool=pool,
             cache=cache,
-            api_key=validated_key,
+            api_key=admission.api_key,
+            limits=admission.limits,
             settings=settings,
             capture=consumer_for(request.headers.get(CAPTURE_HEADER), await _capture_link(pool, token)),
             capture_recorder=getattr(app.state, "capture_recorder", None),
         )
-
-    _unvalidated = object()
 
     async def serve_rest(
         request: Request,
@@ -435,17 +443,16 @@ def create_app() -> FastAPI:
         project: str,
         version: str,
         path: str,
-        validated_key: ValidatedApiKey | None | object = _unvalidated,
+        admission: Admission | None = None,
         capture_token: str | None = None,
-        limits_checked: bool = False,
     ) -> Response:
         """Serve one request through the REST (OpenAPI) mock path: limits, resolution, usage.
 
-        ``validated_key`` is the key a caller already validated for this request (the GraphQL
-        route falling through to REST), so a request's key is checked once (#7207).
+        ``admission`` is set by a route that already admitted this request (the GraphQL route
+        falling through to REST, a pact stub falling back to the spec mock, #7325), so a request
+        is counted and its key checked once (#7207).
         ``capture_token`` is the token of a private capture URL (#7319); the call is served for
-        the path after it and recorded for the link's consumer. ``limits_checked`` is set by a
-        pact stub falling back to the spec mock (#7325): the stub already counted the request.
+        the path after it and recorded for the link's consumer.
         """
         pool: AsyncConnectionPool = app.state.db_pool
         cache: SpecCache = app.state.spec_cache
@@ -453,28 +460,15 @@ def create_app() -> FastAPI:
         callback_dispatcher = getattr(app.state, "callback_dispatcher", None)
         capture_proxy = getattr(app.state, "capture_proxy", None)
         settings = get_settings()
-        if validated_key is _unvalidated:
-            raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-            validated_key = await validate_api_key_for_tenant(
-                pool,
-                api_key=raw_api_key,
-                tenant_slug=tenant,
+        if admission is None:
+            admitted = await admit_mock_request(
+                request, tenant=tenant, project=project, version=version, pool=pool, settings=settings
             )
-        api_key = cast("ValidatedApiKey | None", validated_key)
+            if isinstance(admitted, Response):
+                return admitted
+            admission = admitted
+        limits, api_key = admission.limits, admission.api_key
 
-        if not limits_checked:
-            blocked = await enforce_mock_limits(
-                request,
-                tenant=tenant,
-                project=project,
-                version=version,
-                pool=pool,
-                settings=settings,
-            )
-            if blocked is not None:
-                return blocked
-
-        limits = await resolve_limits_for_tenant(pool, tenant, settings=settings)
         capture_link = await _capture_link(pool, capture_token)
         response = await handle_mock_request(
             request,
@@ -520,15 +514,18 @@ def create_app() -> FastAPI:
     @app.get(f"/{{tenant}}/{{project}}/{{version}}/{CHANNELS_SEGMENT}")
     async def list_channels_route(request: Request, tenant: str, project: str, version: str) -> Response:
         pool: AsyncConnectionPool = app.state.db_pool
-        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(pool, api_key=raw_api_key, tenant_slug=tenant)
+        admission = await admit_mock_request(
+            request, tenant=tenant, project=project, version=version, pool=pool, settings=get_settings()
+        )
+        if isinstance(admission, Response):
+            return admission
         return await handle_list_channels(
             tenant=tenant,
             project=project,
             version=version,
             pool=pool,
             cache=app.state.canonical_spec_cache,
-            api_key=validated_key,
+            api_key=admission.api_key,
         )
 
     # Field usage and the browser recorder (#7326, PFX-9.8). Declared before the REST catch-all and
@@ -551,13 +548,12 @@ def create_app() -> FastAPI:
     ) -> Response:
         pool: AsyncConnectionPool = app.state.db_pool
         settings = get_settings()
-        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(pool, api_key=raw_api_key, tenant_slug=tenant)
-        blocked = await enforce_mock_limits(
+        admission = await admit_mock_request(
             request, tenant=tenant, project=project, version=version, pool=pool, settings=settings
         )
-        if blocked is not None:
-            return blocked
+        if isinstance(admission, Response):
+            return admission
+        validated_key = admission.api_key
 
         async def resolve_templates(method: str, path: str) -> str | None:
             try:
@@ -600,12 +596,12 @@ def create_app() -> FastAPI:
         """
         pool: AsyncConnectionPool = app.state.db_pool
         cache: CanonicalSpecCache = app.state.canonical_spec_cache
-        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
-        validated_key = await validate_api_key_for_tenant(
-            pool,
-            api_key=raw_api_key,
-            tenant_slug=tenant,
+        settings = get_settings()
+        admission = await admit_mock_request(
+            request, tenant=tenant, project=project, version=version, pool=pool, settings=settings
         )
+        if isinstance(admission, Response):
+            return admission
         capture_link = await _capture_link(pool, capture_token)
         response = await handle_graphql_request(
             request,
@@ -614,16 +610,15 @@ def create_app() -> FastAPI:
             version=version,
             pool=pool,
             cache=cache,
-            api_key=validated_key,
-            settings=get_settings(),
+            api_key=admission.api_key,
+            limits=admission.limits,
+            settings=settings,
             capture_recorder=getattr(app.state, "capture_recorder", None),
             capture_link=capture_link,
         )
         if response is not None:
             return response
-        return await serve_rest(
-            request, tenant, project, version, "graphql", validated_key, capture_token=capture_token
-        )
+        return await serve_rest(request, tenant, project, version, "graphql", admission, capture_token=capture_token)
 
     # Private capture URLs (#7319, PFX-9.1): `/{t}/{p}/{v}/~capture/{token}/…` serves the path
     # after the token and records the call for the link's consumer. Declared before the catch-all.

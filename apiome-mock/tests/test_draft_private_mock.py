@@ -69,12 +69,12 @@ def mock_client(monkeypatch: pytest.MonkeyPatch, mock_pool: object) -> TestClien
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch(
-            "apiome_mock.server.resolve_limits_for_tenant",
+            "apiome_mock.guard.resolve_tenant_limits",
             new=AsyncMock(return_value=None),
         ),
         patch("apiome_mock.server.record_mock_request"),
         patch(
-            "apiome_mock.server.validate_api_key_for_tenant",
+            "apiome_mock.guard.validate_api_key_for_tenant",
             new=AsyncMock(return_value=None),
         ),
     ):
@@ -146,7 +146,7 @@ def test_anonymous_private_draft_returns_404(mock_client: TestClient) -> None:
 
 def test_invalid_api_key_returns_401(mock_client: TestClient) -> None:
     with patch(
-        "apiome_mock.server.validate_api_key_for_tenant",
+        "apiome_mock.guard.validate_api_key_for_tenant",
         new=AsyncMock(return_value=None),
     ):
         response = mock_client.get(
@@ -162,7 +162,7 @@ def test_valid_api_key_serves_private_draft(mock_client: TestClient) -> None:
     validated = _validated_key()
     with (
         patch(
-            "apiome_mock.server.validate_api_key_for_tenant",
+            "apiome_mock.guard.validate_api_key_for_tenant",
             new=AsyncMock(return_value=validated),
         ),
         patch(

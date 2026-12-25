@@ -170,6 +170,7 @@ async def serve_sandbox_request(
     spec: SyntheticRequest,
     *,
     session_store: SessionStore | None = None,
+    client_host: str = "127.0.0.1",
 ) -> SandboxResult:
     """Serve one sandbox request against a compiled spec, exactly as the data plane would.
 
@@ -180,6 +181,7 @@ async def serve_sandbox_request(
         compiled: The spec compiled from the sandbox's bundle.
         spec: The described request, relative to the sandbox root.
         session_store: Store backing ``X-Mock-Session`` state; ``None`` disables stateful CRUD.
+        client_host: The original caller's address, which keys sequences sent without a session.
 
     Returns:
         The served response, rendered for the JSON hop back to the calling service.
@@ -190,6 +192,7 @@ async def serve_sandbox_request(
         project=compiled.project_slug,
         version=compiled.version_label,
         host="sandbox.invalid",
+        client_host=client_host,
     )
 
     trace = ServeTrace()

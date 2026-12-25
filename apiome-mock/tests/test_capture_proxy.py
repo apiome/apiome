@@ -174,10 +174,10 @@ def _make_client(
 
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
-        patch("apiome_mock.server.resolve_limits_for_tenant", new=AsyncMock(return_value=None)),
+        patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=None)),
         patch("apiome_mock.server.record_mock_request"),
         patch(
-            "apiome_mock.server.validate_api_key_for_tenant",
+            "apiome_mock.guard.validate_api_key_for_tenant",
             new=AsyncMock(return_value=api_key),
         ),
         patch("apiome_mock.handler.get_mock_access_status", new=AsyncMock(return_value="ok")),

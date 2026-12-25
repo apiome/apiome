@@ -137,6 +137,12 @@ stored, so private-repository scans and imports report a missing token and savin
 access token is refused. Keep the key in your secret manager — if it is lost the stored tokens
 cannot be read and every user has to re-link their account.
 
+`APIOME_MOCK_CLIENT_ADDRESS_SECRET` (`openssl rand -base64 32`) lets apiome-rest and Browse tell the mock
+whose request they relay (#7736). Compose gives it to rest and mock; set the **same** value on Browse.
+Without it the mock still works, but everybody who uses Try It shares one rate limit. The mock reads
+the caller's address from Caddy's `X-Forwarded-For` because Compose sets `APIOME_MOCK_TRUSTED_PROXIES`
+to Docker's private ranges; when another proxy stands in front of the mock, set its address there.
+
 ### 3.1 Sign-in providers configured from the admin screen (optional)
 
 Skip this if your OAuth apps are configured from environment variables (`GITHUB_ID` /

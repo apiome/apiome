@@ -26,6 +26,10 @@
  *   (`lib/tryit/relayGuard.ts`); a full bucket or cap answers 429 with `Retry-After`. Custom
  *   hosts are refused unless the operator sets `BROWSE_TRY_IT_CUSTOM_HOSTS=on`.
  *
+ * - **Caller's address** (#7736) — the mock sees this process as the caller of every relayed
+ *   request, so hops to the mock origin name the visitor in a signed header
+ *   (`lib/tryit/clientAddress.ts`) and the mock limits each visitor on their own.
+ *
  * Credential hygiene: nothing here logs URLs, headers, or bodies (query strings and headers can
  * carry credentials) — unexpected failures log the error message only. Request contents are
  * never persisted.
@@ -38,6 +42,7 @@ import type { Dispatcher } from 'undici';
 import { DatabaseUnavailableError, unavailableProblem } from '../../../../lib/db/errors';
 import { getTryItVersion } from '../../../../lib/db/tryIt';
 import { buildMockBaseUrl } from '../../../../lib/mock/mockUrl';
+import { withClientAddress } from '../../../../lib/tryit/clientAddress';
 import {
   clientAddress,
   ConcurrencyGate,
@@ -186,7 +191,8 @@ export async function POST(request: Request): Promise<Response> {
     return problem(403, 'The Try It relay only accepts requests from this site’s pages.');
   }
   // RCB-3: per client address, before anything is read or looked up.
-  const clientDecision = clientLimiter.take(clientAddress(request.headers));
+  const visitorAddress = clientAddress(request.headers);
+  const clientDecision = clientLimiter.take(visitorAddress);
   if (!clientDecision.allowed) {
     return tooManyRequests(
       clientDecision.retryAfterSeconds,
@@ -249,7 +255,7 @@ export async function POST(request: Request): Promise<Response> {
     return tooManyRequests(1, 'The Try It relay is busy. Wait a moment and send again.');
   }
   try {
-    return await relayForVersion(relayRequest);
+    return await relayForVersion(relayRequest, visitorAddress);
   } finally {
     concurrency.release();
   }
@@ -260,9 +266,13 @@ export async function POST(request: Request): Promise<Response> {
  * a concurrency slot.
  *
  * @param relayRequest - The validated envelope.
+ * @param visitorAddress - The visitor's address, named to the mock.
  * @returns The relay's response.
  */
-async function relayForVersion(relayRequest: RelayRequest): Promise<Response> {
+async function relayForVersion(
+  relayRequest: RelayRequest,
+  visitorAddress: string
+): Promise<Response> {
   const { tenantSlug, projectSlug, versionSlug } = relayRequest.context;
 
   // Server-side allow-policy inputs; the browser only names the version, never the policy.
@@ -291,7 +301,7 @@ async function relayForVersion(relayRequest: RelayRequest): Promise<Response> {
 
   try {
     const outcome = await executeRelay(relayRequest, policy, {
-      httpRequest: relayHttpRequest,
+      httpRequest: withClientAddress(relayHttpRequest, visitorAddress),
       resolve: resolveAllAddresses,
     });
     if (outcome.kind === 'refused') {

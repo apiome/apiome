@@ -395,7 +395,9 @@ failed is refused without a lookup for `APIOME_MOCK_API_KEY_NEGATIVE_CACHE_TTL_S
 expired key stops opening private mocks within the first of those times. The cache holds a SHA-256
 of the key, never the key. bcrypt runs in a worker thread, so a key being checked never holds up
 other requests. A request's key is checked once, even when a `/graphql` call falls through to a
-REST mock.
+REST mock. A key limited to some scopes, such as `usage:ingest`, does not open a private draft mock and
+cannot capture from an upstream; a [pact stub](../reference/mock-runtime/mock-pact-stubs.md) also
+accepts one with `pact:read`.
 
 **Usage counts.** The **Mock** cell's sparkline and the monthly quota read `mock_usage`. The runtime
 adds up its counts in memory and writes them every `APIOME_MOCK_USAGE_FLUSH_INTERVAL_SECONDS` as
@@ -467,6 +469,10 @@ never heard.
 | `APIOME_MOCK_LIMITS_CACHE_TTL_SECONDS` | `60` | Seconds a workspace's limits, or the fact that it does not exist, are reused |
 | `APIOME_MOCK_MONTHLY_USAGE_CACHE_TTL_SECONDS` | `30` | Seconds the month's usage total is reused between reads |
 | `APIOME_MOCK_UNKNOWN_TENANT_RPS` | `5` | Requests per second one client address may make to workspaces that do not exist |
+| `APIOME_MOCK_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is believed: addresses or CIDR ranges, comma-separated. `FORWARDED_ALLOW_IPS` is not read |
+| `APIOME_MOCK_CLIENT_ADDRESS_SECRET` | unset | Signs the caller's address on relayed requests: the same value on apiome-mock, apiome-rest and the browse site, at least 16 characters. Unset ignores the header |
+| `APIOME_MOCK_TENANT_RPS_MULTIPLIER` | `10` | A workspace's rate from all addresses together, as a multiple of its rate for one address |
+| `APIOME_MOCK_FAILED_KEY_RPS` | `5` | Wrong API keys a second one client address may try |
 | `APIOME_MOCK_BROKER_PRODUCER_DB_CONCURRENCY` | `2` | Statements the Kafka producer runs at once |
 | `APIOME_MOCK_SPEC_CACHE_MAX_ENTRIES` | `256` | Compiled specs each cache keeps (REST, and event, gRPC and GraphQL). Was `128` |
 | `APIOME_MOCK_SPEC_CACHE_TTL_SECONDS` | `300` | Seconds before a compiled spec is checked for changes. An unchanged spec is kept |
@@ -506,6 +512,36 @@ sessions and 2,000,000 stored resources, 8,763 of those sessions already expired
 | New session | Counted the distinct sessions of the whole table: sequential scan of 1,811,300 rows, 6.7 s | Reads the one-row count: under 0.1 ms |
 | Next id | Read every id of the collection, and did not save it (sequence scenarios stayed on their first response) | One upsert of a counter row: 0.5 ms |
 | Fixture-pack reset | One `INSERT` per resource | One multi-row `INSERT` |
+
+### Mock rate limits
+
+Limits are checked before the API key, so a caller over its rate costs no key lookup
+and no bcrypt. Each request is counted twice: for its client address, at the workspace's plan rate, and
+for the workspace as a whole, at `APIOME_MOCK_TENANT_RPS_MULTIPLIER` times that rate. An IPv6 caller is
+counted by its `/64`. A wrong API key also counts against its address: past
+`APIOME_MOCK_FAILED_KEY_RPS` a second, keys the runtime has not checked yet get `429`. All of them
+answer `429` with `Retry-After`. Each process keeps its own counts, so N replicas allow up to N times
+the rate.
+
+Rate limits, audit rows and scenario sequences without an `X-Mock-Session`
+header use the caller's address. The runtime takes it from, in order:
+
+1. the `X-Apiome-Client-Address` header, when apiome-rest (sandboxes at `/v1/mock/…`) or the browse site
+   (Try It) signed it with `APIOME_MOCK_CLIENT_ADDRESS_SECRET`. A signature is good for five minutes, so
+   keep the servers' clocks in step;
+2. `X-Forwarded-For`, when the connection comes from a proxy listed in `APIOME_MOCK_TRUSTED_PROXIES`;
+3. the connection itself.
+
+:::warning
+Behind a reverse proxy, set `APIOME_MOCK_TRUSTED_PROXIES` to the proxy's address. Otherwise every
+caller has the proxy's address, and they all share one rate limit. The proxy must replace
+`X-Forwarded-For` or append to it. `*` and `/0` ranges are refused, because any caller could then
+choose its address. The production Compose file trusts Docker's private ranges, where Caddy is.
+:::
+
+gRPC has no such headers: a gRPC call is counted by the address that connected.
+
+The settings are in the table [above](#the-mock-runtimes-database-work-per-request).
 
 ### What the web app reuses within a request and on Home
 
@@ -1543,6 +1579,11 @@ The limits are counted per browse site process. The client address is the first 
 entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and does not pass on values a
 client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
 one budget.
+
+The mock has rate limits of its own. Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` on the browse site to the
+value the mock has, and the relay names each reader to the mock, which then limits them one by one.
+Without it, all readers of the browse site share one limit on each workspace's mocks. Other hosts are
+never sent the reader's address.
 
 ### Browse site database role
 

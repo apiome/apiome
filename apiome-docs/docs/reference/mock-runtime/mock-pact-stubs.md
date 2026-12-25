@@ -27,8 +27,9 @@ https://mock.apiome.dev/{tenant}/~pacts/{provider}/{name}/<API path>
   `orders-ui-3-4-0`).
 - `~pacts` is reserved. A project's handle never starts with `~`, so no project's mock is hidden.
 
-Pacts are private to the workspace, so every call sends a workspace API key as `X-Api-Key`. A call
-without one, or with another workspace's key, gets a `401`. An unknown stub gets a `404`.
+Pacts are private to the workspace, so every call sends a workspace API key as `X-Api-Key`: one with
+full access, or one with the `pact:read` scope. A call without one, with another workspace's key, or
+with a key limited to other scopes gets a `401`. An unknown stub gets a `404`.
 
 ```bash
 export STUB=https://mock.apiome.dev/acme/~pacts/billing-service/main

@@ -115,6 +115,9 @@ services:
       # for it on the public mock hostname (`mock_internal` in deploy/Caddyfile, #8100).
       APIOME_MOCK_INTERNAL_BASE_URL: http://mock:8775
       APIOME_MOCK_INTERNAL_TOKEN: ${APIOME_MOCK_INTERNAL_TOKEN:-}
+      # Overrides the base file's dev value (#7736): empty sends no signed address, so all callers of
+      # /v1/mock/{id} count as one on the mock. Set it in .env; the same value reaches `mock`.
+      APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-}
       # Slate custom documentation domains (Slate 10.1, private-suite#119). The DNS target is
       # both what tenants are told to CNAME to and what verification compares an observed record
       # against, so one value drives both — set it to a hostname in *your* zone that resolves to
@@ -186,6 +189,11 @@ services:
       APIOME_MOCK_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your .env}@postgres:5432/${POSTGRES_DB:-apiome}
       # Must match the value given to `rest` above; empty leaves /__preview__ disabled (#5528).
       APIOME_MOCK_INTERNAL_TOKEN: ${APIOME_MOCK_INTERNAL_TOKEN:-}
+      # Must match `rest` above and Browse; empty ignores signed caller addresses (#7736).
+      APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-}
+      # Caddy's address on the Docker network (#7736): its X-Forwarded-For names the caller that
+      # rate limits count. Without it every caller of every mock is Caddy.
+      APIOME_MOCK_TRUSTED_PROXIES: ${APIOME_MOCK_TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
       # No dev broker in production (XPC-2.1, #5735): /health never reports one.
       APIOME_MOCK_DEV_BROKER_BOOTSTRAP: ""
       # The Kafka producer (XPC-2.2, #5736) refuses brokers on private addresses in production.

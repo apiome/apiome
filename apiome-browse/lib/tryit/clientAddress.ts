@@ -1,0 +1,61 @@
+/**
+ * Naming the visitor to the mock server, signed (#7736, RMK-12).
+ *
+ * Try It requests to a mock come from this process, so without this every visitor would share one
+ * rate-limit bucket and one scenario sequence on the mock. The relay names the visitor in
+ * {@link CLIENT_ADDRESS_HEADER}; the mock believes it only when the signature and its age hold.
+ *
+ * Header value: `<unix seconds>;<address>;<hex HMAC-SHA256 of "<unix seconds>;<address>">`, keyed
+ * with `APIOME_MOCK_CLIENT_ADDRESS_SECRET` (the same value as on the mock). apiome-rest's
+ * `app/mock_client_address.py` signs the same way; the tests of both assert one test vector.
+ * Server-only (`node:crypto`).
+ */
+
+import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
+import type { RelayHttpRequest } from './relay';
+
+/** Header a trusted relay names its caller in. */
+export const CLIENT_ADDRESS_HEADER = 'X-Apiome-Client-Address';
+
+/**
+ * Build the header value that names an address as the caller.
+ *
+ * @param address - The visitor's IP address.
+ * @param secret - The secret shared with the mock.
+ * @param now - Clock in epoch milliseconds.
+ * @returns The {@link CLIENT_ADDRESS_HEADER} value.
+ */
+export function signClientAddress(address: string, secret: string, now = Date.now()): string {
+  const message = `${Math.floor(now / 1000)};${address}`;
+  return `${message};${createHmac('sha256', secret).update(message).digest('hex')}`;
+}
+
+/**
+ * Wrap the relay's HTTP client so requests to the mock origin name the visitor.
+ *
+ * Only hops exempt from the IP guard go to the mock origin (`relay.ts`); no other host is told the
+ * visitor's address. A header of the same name composed by the visitor is dropped on those hops.
+ *
+ * @param httpRequest - The client to wrap.
+ * @param address - The visitor's address; anything that is not an IP address (`unknown`) is not sent.
+ * @param secret - The shared secret; unset or blank sends no address.
+ * @returns The wrapped client.
+ */
+export function withClientAddress(
+  httpRequest: RelayHttpRequest,
+  address: string,
+  secret = process.env.APIOME_MOCK_CLIENT_ADDRESS_SECRET
+): RelayHttpRequest {
+  return (url, init) => {
+    if (init.ipGuard) return httpRequest(url, init);
+    const headers = Object.fromEntries(
+      Object.entries(init.headers).filter(
+        ([name]) => name.toLowerCase() !== CLIENT_ADDRESS_HEADER.toLowerCase()
+      )
+    );
+    const key = secret?.trim();
+    if (key && isIP(address)) headers[CLIENT_ADDRESS_HEADER] = signClientAddress(address, key);
+    return httpRequest(url, { ...init, headers });
+  };
+}

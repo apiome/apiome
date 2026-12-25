@@ -194,6 +194,12 @@ is diffed against when someone asks whether it still serves the same responses.
 * Set `APIOME_MOCK_INTERNAL_BASE_URL` and `APIOME_MOCK_INTERNAL_TOKEN` on apiome-rest, and
   `APIOME_MOCK_INTERNAL_TOKEN` on apiome-mock, if preview (MSC-1.2) had not already required it.
   Without them `/v1/mock/{id}/…` answers `503`.
+* Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` to one value on apiome-rest and apiome-mock, so a scenario
+  sequence without an `X-Mock-Session` header counts each caller of `/v1/mock/{id}/…` on their own.
+  Without it they all share one. See
+  [the client address](../../admin/operating-apiome.mdx#mock-rate-limits).
+* Behind a reverse proxy, set `APIOME_MOCK_TRUSTED_PROXIES` on apiome-mock to the proxy's address.
+  Otherwise every caller of a hosted mock shares one rate limit.
 * `APIOME_MOCK_SANDBOX_TIMEOUT_SECONDS` (default `35`) bounds one sandbox round trip. It sits above
   the 30 s injected-latency cap so a chaos-delayed response is not cut off by the transport.
 * `APIOME_MOCK_SANDBOX_MAX_BODY_BYTES` (default `1048576`) caps the request body the data plane

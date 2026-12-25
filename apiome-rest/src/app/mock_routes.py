@@ -86,7 +86,7 @@ from .models import (
     MockUsageResponse,
 )
 from .permissions import Action, Resource, enforce_permission
-from .rate_limit import FixedWindowRateLimiter
+from .rate_limit import FixedWindowRateLimiter, _client_ip
 from .rendered_documents import revision_openapi
 
 logger = logging.getLogger(__name__)
@@ -884,6 +884,7 @@ async def _serve_mock(mock_id: str, sub_path: str, request: Request) -> Response
             sandbox_id=str(instance["id"]),
             bundle=bundle,
             request=sandbox_request,
+            client_address=_client_ip(request),
         )
     except MockSandboxUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
