@@ -4,6 +4,10 @@ Only **workspace** keys qualify. An AGX-3.1 agent key (``api_keys.kind = 'agent'
 an MCP credential bound to one toolset and a tool allowlist; it must not open a tenant's private
 draft mocks, so the lookup never selects one.
 
+A valid key is not yet a grant (#7736, RMK-12): its scopes travel with it, and what opens something
+private asks :meth:`ValidatedApiKey.allows`. A key minted for one job, such as ``usage:ingest``,
+opens no private draft; on a public mock it only identifies its caller.
+
 Verified results are cached in process (#7207, DBP-1.24), keyed by ``sha256(key)`` and the tenant
 slug — the raw key is never held. A valid key is remembered for
 ``APIOME_MOCK_API_KEY_CACHE_TTL_SECONDS`` (default 30 s) and a rejected one for
@@ -28,7 +32,7 @@ from psycopg_pool import AsyncConnectionPool
 from apiome_mock.ttl_cache import TtlCache
 
 _API_KEY_LOOKUP = """
-    SELECT ak.id, ak.tenant_id, ak.key_hash, ak.expires_at, ak.enabled,
+    SELECT ak.id, ak.tenant_id, ak.key_hash, ak.expires_at, ak.enabled, ak.scopes,
            t.slug AS tenant_slug
     FROM apiome.api_keys ak
     JOIN apiome.tenants t ON ak.tenant_id = t.id
@@ -42,13 +46,30 @@ _API_KEY_LOOKUP = """
 """
 
 
+SCOPE_FULL = "*"
+"""The full-access scope (``API_KEY_SCOPE_FULL`` in apiome-rest's ``app.auth``)."""
+
+SCOPE_PACT_READ = "pact:read"
+"""Reads the workspace's pacts (``API_KEY_SCOPE_PACT_READ``); a pact stub answers with them."""
+
+
 @dataclass(frozen=True)
 class ValidatedApiKey:
-    """A verified tenant API key suitable for private draft mock access."""
+    """A verified tenant API key and the scopes it carries."""
 
     id: UUID
     tenant_id: UUID
     tenant_slug: str
+    scopes: tuple[str, ...] = (SCOPE_FULL,)
+
+    def allows(self, *scopes: str) -> bool:
+        """Whether the key carries full access or one of ``scopes``."""
+        return any(scope in self.scopes for scope in (SCOPE_FULL, *scopes))
+
+
+def _scopes(raw: Any) -> tuple[str, ...]:
+    """A row's scopes; missing or empty means full access, as apiome-rest reads them."""
+    return tuple(str(scope).strip() for scope in raw or () if str(scope).strip()) or (SCOPE_FULL,)
 
 
 def _key_prefix(api_key: str) -> str | None:
@@ -97,6 +118,7 @@ def _verify_rows(api_key: str, tenant_slug: str, rows: list[dict[str, Any]]) -> 
                     id=UUID(str(row["id"])),
                     tenant_id=UUID(str(row["tenant_id"])),
                     tenant_slug=str(row["tenant_slug"]),
+                    scopes=_scopes(row.get("scopes")),
                 )
         except (ValueError, TypeError):
             continue
@@ -113,6 +135,22 @@ async def _lookup_and_verify(
     if not rows:
         return None
     return await asyncio.to_thread(_verify_rows, api_key, tenant_slug, [dict(r) for r in rows])
+
+
+def key_check_needs_lookup(api_key: str | None, tenant_slug: str) -> bool:
+    """Whether checking ``api_key`` would cost a statement (and perhaps bcrypt).
+
+    Args:
+        api_key: The raw key, if any.
+        tenant_slug: Tenant slug from the URL.
+
+    Returns:
+        ``False`` for no key, a malformed key, or one whose verdict is cached.
+    """
+    if api_key is None or _key_prefix(api_key) is None:
+        return False
+    hit, _ = _KEY_CACHE.peek(_cache_key(api_key, tenant_slug))
+    return not hit
 
 
 async def validate_api_key_for_tenant(

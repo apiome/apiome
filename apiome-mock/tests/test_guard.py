@@ -30,22 +30,24 @@ def _request() -> Request:
     return Request(scope)
 
 
-def test_enforce_returns_none_when_rate_limit_disabled(mock_pool: MagicMock) -> None:
+def test_enforce_blocks_nothing_when_rate_limit_disabled(mock_pool: MagicMock) -> None:
+    limits = TenantLimits(tenant_id=uuid4(), mock_rps=1.0, mock_requests_per_month=1)
     settings = Settings(
         database_url="postgresql://localhost/db",
         rate_limit_enabled=False,
     )
-    result = asyncio.run(
-        enforce_mock_limits(
-            _request(),
-            tenant="demo",
-            project="petstore",
-            version="1.0.0",
-            pool=mock_pool,
-            settings=settings,
+    with patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=limits)):
+        result = asyncio.run(
+            enforce_mock_limits(
+                _request(),
+                tenant="demo",
+                project="petstore",
+                version="1.0.0",
+                pool=mock_pool,
+                settings=settings,
+            )
         )
-    )
-    assert result is None
+    assert result is limits
 
 
 def test_enforce_monthly_quota_returns_429(mock_pool: MagicMock) -> None:

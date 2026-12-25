@@ -28,6 +28,7 @@ from typing import Any, Callable, Mapping
 from uuid import UUID
 
 import structlog
+from fastapi.responses import Response
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mock.broker_adapter import BrokerAdapter, BrokerConnection, BrokerError, PublishRecord
@@ -273,7 +274,7 @@ class BrokerPublisher:
         fixtures = _fixtures(compiled)
         outcomes: list[PublishOutcome] = []
         for message in messages:
-            blocked = await enforce_mock_limits_for_context(
+            admitted = await enforce_mock_limits_for_context(
                 client_host=_BROKER_CLIENT,
                 tenant=tenant,
                 project=project,
@@ -282,7 +283,7 @@ class BrokerPublisher:
                 settings=self.settings,
                 transport="kafka",
             )
-            if blocked is not None:
+            if isinstance(admitted, Response):
                 outcomes.append(
                     PublishOutcome(
                         status=STATUS_RATE_LIMITED, channel=channel, topic=route.kafka.topic, message=message.key

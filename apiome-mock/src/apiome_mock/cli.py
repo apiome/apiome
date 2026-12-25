@@ -369,7 +369,15 @@ def _serve(args: argparse.Namespace) -> None:
         print("--port must be between 1 and 65535", file=sys.stderr)
         raise SystemExit(2)
 
-    uvicorn.run(create_app(), host=host, port=port, log_level=settings.log_level.lower())
+    uvicorn.run(
+        create_app(),
+        host=host,
+        port=port,
+        log_level=settings.log_level.lower(),
+        # Always explicit, so uvicorn's own FORWARDED_ALLOW_IPS=* cannot let callers pick their address (#7736).
+        proxy_headers=True,
+        forwarded_allow_ips=settings.trusted_proxies,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -610,7 +610,7 @@ def serving(monkeypatch: pytest.MonkeyPatch, mock_pool: Any) -> Iterator[ClientF
 
         with (
             patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
-            patch("apiome_mock.server.resolve_limits_for_tenant", new=AsyncMock(return_value=None)),
+            patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=None)),
             patch("apiome_mock.server.record_mock_request"),
             patch("apiome_mock.handler.get_mock_access_status", new=AsyncMock(return_value="ok")),
             patch("apiome_mock.handler.load_compiled_spec", new=AsyncMock(return_value=_compiled(settings))),

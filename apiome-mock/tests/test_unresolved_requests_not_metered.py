@@ -48,7 +48,7 @@ def harness(monkeypatch: pytest.MonkeyPatch, mock_pool: object):
     record = MagicMock()
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
-        patch("apiome_mock.server.resolve_limits_for_tenant", new=AsyncMock(return_value=limits)),
+        patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=limits)),
         patch("apiome_mock.server.record_mock_request", new=record),
     ):
         app = create_app()
@@ -112,7 +112,7 @@ def test_probes_use_an_address_keyed_bucket(harness, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(guard, "_limiter", guard.TokenBucketRateLimiter())
     statuses = []
     with (
-        patch("apiome_mock.server.enforce_mock_limits", new=AsyncMock(return_value=None)),
+        patch("apiome_mock.guard.enforce_mock_limits", new=AsyncMock(return_value=None)),
         patch("apiome_mock.handler.get_mock_access_status", new=AsyncMock(return_value="missing")),
     ):
         for i in range(5):

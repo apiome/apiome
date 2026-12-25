@@ -76,10 +76,9 @@ class _Clock:
 def _patched(load: AsyncMock, access: str = "ok") -> Iterator[None]:
     """Replace the database-backed steps of the gRPC request path."""
     with (
-        patch("apiome_mock.grpc_transport.validate_api_key_for_tenant", AsyncMock(return_value=None)),
+        patch("apiome_mock.grpc_transport.check_mock_api_key", AsyncMock(return_value=None)),
         patch("apiome_mock.grpc_transport.enforce_mock_limits_for_context", AsyncMock(return_value=None)),
         patch("apiome_mock.grpc_transport.get_canonical_access_status", AsyncMock(return_value=access)),
-        patch("apiome_mock.grpc_transport.resolve_limits_for_tenant", AsyncMock(return_value=None)),
         patch("apiome_mock.grpc_transport.load_canonical_spec", load),
     ):
         yield

@@ -455,9 +455,10 @@ class CaptureProxy:
                 instance=instance,
                 state=state,
             )
-        if api_key is None:
+        if api_key is None or not api_key.allows():
             return capture_not_authorized(
-                "Capture requires a tenant API key so every recorded exchange is attributable; send one in X-Api-Key.",
+                "Capture requires a full-access tenant API key so every recorded exchange is attributable; "
+                "send one in X-Api-Key.",
                 instance=instance,
                 state="no-api-key",
             )

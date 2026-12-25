@@ -152,6 +152,8 @@ services:
       # auth-provider credentials.
       APIOME_MOCK_INTERNAL_BASE_URL: ${APIOME_MOCK_INTERNAL_BASE_URL:-http://mock:8775}
       APIOME_MOCK_INTERNAL_TOKEN: ${APIOME_MOCK_INTERNAL_TOKEN:-apiome-local-dev-preview-token}
+      # Signs the caller's address on requests relayed to the mock (#7736). Must match `mock`.
+      APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-apiome-local-dev-client-address}
       # ── DB-over-env sign-in provider configuration (OLO-8.3/8.4/8.5) ────────────────────────
       # A compose service only receives the variables listed here, and there is no `env_file`,
       # so anything absent from this block is simply not in the container no matter what the
@@ -395,6 +397,9 @@ services:
       # Gates the internal /__preview__ endpoint apiome-rest calls for dry-run renders (#5528,
       # MSC-1.2). Must match the value given to `rest`; unset disables the endpoint entirely.
       APIOME_MOCK_INTERNAL_TOKEN: ${APIOME_MOCK_INTERNAL_TOKEN:-apiome-local-dev-preview-token}
+      # Checks the caller's address that rest and Browse sign on relayed requests (#7736). Must match
+      # theirs; empty ignores the header.
+      APIOME_MOCK_CLIENT_ADDRESS_SECRET: ${APIOME_MOCK_CLIENT_ADDRESS_SECRET:-apiome-local-dev-client-address}
       # The opt-in dev broker (XPC-2.1, #5735). /health adds `"broker": "reachable"` while the
       # `broker` profile's Redpanda is up; without the profile the host does not resolve and /health
       # is unchanged. The mock never waits on it.

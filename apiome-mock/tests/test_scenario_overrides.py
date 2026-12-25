@@ -162,7 +162,7 @@ def mock_client(
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch(
-            "apiome_mock.server.resolve_limits_for_tenant",
+            "apiome_mock.guard.resolve_tenant_limits",
             new=AsyncMock(return_value=None),
         ),
         patch("apiome_mock.server.record_mock_request"),

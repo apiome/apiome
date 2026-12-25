@@ -42,7 +42,7 @@ Every capture passes all five, in order, and stops at the first that refuses.
    mocked exactly as before — capture never happens by accident, and never changes how existing
    traffic is served.
 2. **Authorization.** The version must hold a live grant (enabled, allowlisted, unexpired) *and*
-   the caller must present a valid tenant API key, so every recorded exchange is attributable. A
+   the caller must present a valid tenant API key with full access, so every recorded exchange is attributable. A
    request that asks to capture without a grant gets a `403 capture-not-authorized` naming the gate
    that refused — never a silently mocked response.
 3. **Allowlist.** The request path is resolved against the policy's upstreams. The joined path is

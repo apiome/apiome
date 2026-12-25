@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from typing import Literal, Self
 
@@ -91,6 +92,35 @@ class Settings(BaseSettings):
         description=(
             "Per-client-address request rate allowed for tenant slugs that do not exist, so 404 "
             "probing is bounded (#7207)."
+        ),
+    )
+    failed_key_rps: float = Field(
+        default=5.0,
+        gt=0,
+        description=(
+            "API keys per second one client address may get wrong, across every tenant, before its "
+            "unchecked keys are refused without a lookup (#7736)."
+        ),
+    )
+    tenant_rps_multiplier: float = Field(
+        default=10.0,
+        ge=1.0,
+        description=(
+            "A tenant's rate over every client address together, as a multiple of its per-address mock_rps (#7736)."
+        ),
+    )
+    trusted_proxies: str = Field(
+        default="127.0.0.1",
+        description=(
+            "Comma-separated addresses and networks of the proxies in front of the mock. "
+            "X-Forwarded-For and X-Forwarded-Proto are read only from them (#7736)."
+        ),
+    )
+    client_address_secret: str | None = Field(
+        default=None,
+        description=(
+            "Shared secret with which apiome-rest and Browse sign the caller's address when they "
+            "relay a request to the mock; unset ignores the header (#7736)."
         ),
     )
     broker_producer_db_concurrency: int = Field(
@@ -342,6 +372,33 @@ class Settings(BaseSettings):
                 "database_pool_max_size must be greater than or equal to database_pool_min_size",
             )
         return self
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def normalize_trusted_proxies(cls, value: str) -> str:
+        """Accept addresses and networks only: trusting everyone lets any caller pick its address."""
+        entries = [entry.strip() for entry in value.split(",") if entry.strip()]
+        for entry in entries:
+            try:
+                trusts_everyone = ipaddress.ip_network(entry).prefixlen == 0
+            except ValueError:
+                trusts_everyone = True
+            if trusts_everyone:
+                raise ValueError(
+                    f"APIOME_MOCK_TRUSTED_PROXIES takes IP addresses and networks of your proxies, not {entry!r}"
+                )
+        return ",".join(entries)
+
+    @field_validator("client_address_secret")
+    @classmethod
+    def check_client_address_secret(cls, value: str | None) -> str | None:
+        """Treat a blank secret as unset, and refuse one short enough to guess."""
+        secret = (value or "").strip()
+        if not secret:
+            return None
+        if len(secret) < 16:
+            raise ValueError("APIOME_MOCK_CLIENT_ADDRESS_SECRET must be at least 16 characters")
+        return secret
 
     @field_validator("log_level", mode="before")
     @classmethod

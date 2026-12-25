@@ -157,7 +157,7 @@ async def load_canonical_spec(
     if published:
         query = _RESOLVE_PUBLISHED_SOURCE
     else:
-        if api_key is None or not row_is_private_mode(access_row):
+        if api_key is None or not api_key.allows() or not row_is_private_mode(access_row):
             return None
         query = _RESOLVE_DRAFT_SOURCE
 

@@ -26,7 +26,7 @@ import hmac
 from typing import Any, Dict, List, Optional, Union
 
 import structlog
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from apiome_mock.bundle import MockBundleError, MockBundleIncompatibleError
@@ -190,12 +190,15 @@ def create_sandbox_router(
     @router.post(SANDBOX_PATH)
     async def sandbox(
         payload: SandboxPayload,
+        http_request: Request,
         x_internal_service_token: Optional[str] = Header(default=None, alias=INTERNAL_TOKEN_HEADER),
     ) -> Dict[str, Any]:
         """Serve one request against a sandbox's bundle and return what the mock served.
 
         Args:
             payload: The sandbox id, its bundle, and the request to serve.
+            http_request: The hop itself; its client is the original caller when apiome-rest signed
+                the address (#7736).
             x_internal_service_token: The shared internal token.
 
         Returns:
@@ -235,6 +238,7 @@ def create_sandbox_router(
                 verified.compiled,
                 request,
                 session_store=session_stores.for_sandbox(payload.sandbox),
+                client_host=http_request.client.host if http_request.client else "127.0.0.1",
             )
         _log.info(
             "mock_sandbox_served",

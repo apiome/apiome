@@ -344,7 +344,7 @@ def access_status_from_row(
 
     Returns:
         ``ok``, ``disabled`` (mock switched off), or ``missing`` (not found, not public, or a
-        private draft without a key of its tenant).
+        private draft without a full-access key of its tenant).
     """
     if row is None:
         return "missing"
@@ -354,7 +354,7 @@ def access_status_from_row(
         return "ok" if row.get("is_public_spec") else "missing"
     if not row_is_private_mode(row):
         return "missing"
-    if api_key is None or api_key.tenant_slug != tenant:
+    if api_key is None or api_key.tenant_slug != tenant or not api_key.allows():
         return "missing"
     return "ok"
 
@@ -485,7 +485,7 @@ async def load_compiled_spec(
     if published:
         query = _RESOLVE_PUBLISHED_SPEC
     else:
-        if api_key is None or not row_is_private_mode(access_row):
+        if api_key is None or not api_key.allows() or not row_is_private_mode(access_row):
             return None
         query = _RESOLVE_DRAFT_SPEC
 
