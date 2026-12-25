@@ -3,14 +3,13 @@
  * Call after importProjectFromOpenAPI when the spec contains paths or components.securitySchemes.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const connectionPool = require('./db');
 import type { ParsedPath, ParsedOperation, ParsedParameter, ParsedSecurityScheme } from '../../src/app/utils/openapi-import';
 import { wholeSchemaNameFromRef } from '../../src/app/utils/openapi-refs';
 import type { PathParameterLocation } from '../utils/openapi-paths-generator';
 import { buildStoredInlineSchema } from '../utils/inline-schema-utils';
 import { randomUUID } from 'crypto';
 import { bulkInsert, type BulkQueryable } from './import-bulk';
+import { withTransaction } from './with-transaction';
 import { findUnresolvedPathRefs, type UnresolvedSchemaRef } from '../importers/schema-ref-names';
 
 /**
@@ -370,9 +369,6 @@ async function importSecuritySchemes(
   );
 }
 
-/** A pooled client: what {@link importOpenAPIPathsAndSecurity} checks out when it is given none. */
-type ImportClient = BulkQueryable & { release?: () => void };
-
 /**
  * Import paths, operations, parameters, request bodies, and responses.
  * Resolves $ref to class_id when the referenced class exists in the version.
@@ -395,37 +391,29 @@ export async function importOpenAPIPathsAndSecurity(
   securitySchemes: ParsedSecurityScheme[],
   existingClient?: BulkQueryable,
 ): Promise<{ success: boolean; error?: string; unresolvedRefs?: UnresolvedSchemaRef[] }> {
-  const client: ImportClient = existingClient ?? (await connectionPool.connect());
   let unresolvedRefs: UnresolvedSchemaRef[] = [];
   try {
-    await client.query('BEGIN');
-
-    if (securitySchemes.length > 0) {
-      await importSecuritySchemes(client, versionId, securitySchemes);
-    }
-
-    if (paths.length > 0) {
-      const classRows = await client.query(CLASS_LOOKUP_SQL, [versionId]);
-      const classNameToId = new Map<string, string>();
-      for (const r of classRows.rows) {
-        classNameToId.set(r.name, r.id);
+    await withTransaction(async (client) => {
+      if (securitySchemes.length > 0) {
+        await importSecuritySchemes(client, versionId, securitySchemes);
       }
-      unresolvedRefs = findUnresolvedPathRefs(paths, new Set(classNameToId.keys()));
-      const rows = buildPathImportRows(versionId, paths, classNameToId);
-      for (const table of Object.keys(PATH_IMPORT_COLUMNS) as PathImportTable[]) {
-        await bulkInsert(client, table, PATH_IMPORT_COLUMNS[table], rows[table]);
-      }
-    }
 
-    await client.query('COMMIT');
+      if (paths.length > 0) {
+        const classRows = await client.query(CLASS_LOOKUP_SQL, [versionId]);
+        const classNameToId = new Map<string, string>();
+        for (const r of classRows.rows) {
+          classNameToId.set(r.name, r.id);
+        }
+        unresolvedRefs = findUnresolvedPathRefs(paths, new Set(classNameToId.keys()));
+        const rows = buildPathImportRows(versionId, paths, classNameToId);
+        for (const table of Object.keys(PATH_IMPORT_COLUMNS) as PathImportTable[]) {
+          await bulkInsert(client, table, PATH_IMPORT_COLUMNS[table], rows[table]);
+        }
+      }
+    }, existingClient);
     return { success: true, ...(unresolvedRefs.length > 0 ? { unresolvedRefs } : {}) };
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {}
     return { success: false, error: (err as Error | undefined)?.message || 'Import paths/security failed' };
-  } finally {
-    if (!existingClient) client.release?.();
   }
 }
 

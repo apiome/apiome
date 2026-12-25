@@ -110,7 +110,7 @@ jest.mock('../lib/db/repository-merge', () => ({
 
 jest.mock('../lib/db/helper', () => ({
   getTenantById: jest.fn(() => Promise.resolve({ id: 'tenant-1', slug: 'acme' })),
-  permanentDeleteProject: jest.fn(),
+  deleteImportedProject: jest.fn(),
 }));
 
 const mockPostFederation = jest.fn((..._args: any[]) => Promise.resolve(null as string | null));

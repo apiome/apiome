@@ -509,6 +509,7 @@ describe('Database Helper - Project Functions', () => {
     ['deleteProject', (h: typeof import('../lib/db/helper')) => h.deleteProject('proj-1')],
     ['restoreProject', (h: typeof import('../lib/db/helper')) => h.restoreProject('proj-1')],
     ['permanentDeleteProject', (h: typeof import('../lib/db/helper')) => h.permanentDeleteProject('proj-1')],
+    ['deleteImportedProject', (h: typeof import('../lib/db/helper')) => h.deleteImportedProject('proj-1')],
   ])('%s writes nothing when the caller is refused', async (_name, call) => {
     const helper = await import('../lib/db/helper');
     const access = require('../lib/db/project-access');
@@ -561,61 +562,118 @@ describe('Database Helper - Project Functions', () => {
     expect(parsed.error).toMatch(/not found|not deleted/i);
   });
 
-  test('permanentDeleteProject should delete project and all related data', async () => {
-    const { permanentDeleteProject } = await import('../lib/db/helper');
-    const db = require('../lib/db/db');
-
-    // Mock the connection pool connect method for transaction
-    const mockClient = {
-      query: jest.fn(),
-      release: jest.fn()
+  /**
+   * Install a scripted transaction client whose project lookup answers `project`.
+   *
+   * @param project The locked project's state; omitted, no such project.
+   * @param failure The statement to reject, and the error to reject it with.
+   * @returns The client.
+   */
+  function scriptPurge(
+    project?: { deleted: boolean; import_pending: boolean },
+    failure?: { on: string; error: Error },
+  ) {
+    const client = {
+      query: jest.fn(async (sql: string) => {
+        if (failure && sql.includes(failure.on)) throw failure.error;
+        if (sql.includes('FOR UPDATE OF p')) return { rows: project ? [project] : [] };
+        if (sql.includes('SELECT c.id FROM apiome.classes')) return { rows: [{ id: 'class-1' }] };
+        return { rows: [] };
+      }),
+      release: jest.fn(),
     };
+    require('../lib/db/db').connect = jest.fn(async () => client);
+    return client;
+  }
 
-    db.connect = jest.fn().mockResolvedValue(mockClient);
+  /** The tables a scripted client deleted from, in order. */
+  const deletedTables = (client: ReturnType<typeof scriptPurge>) =>
+    client.query.mock.calls.flatMap(([sql]) => /^DELETE FROM apiome\.(\w+)/.exec(sql)?.[1] ?? []);
 
-    // Mock the queries in order
-    mockClient.query
-      .mockResolvedValueOnce({}) // BEGIN
-      .mockResolvedValueOnce({ rows: [{ id: 'ver-1' }, { id: 'ver-2' }] }) // Get versions
-      .mockResolvedValueOnce({ rows: [{ id: 'class-1' }, { id: 'class-2' }] }) // Get classes
-      .mockResolvedValueOnce({}) // Delete class_properties
-      .mockResolvedValueOnce({}) // Delete classes
-      .mockResolvedValueOnce({}) // Delete versions
-      .mockResolvedValueOnce({}) // Delete properties
-      .mockResolvedValueOnce({}) // Delete project
-      .mockResolvedValueOnce({}); // COMMIT
+  test('permanentDeleteProject deletes in the order apiome-rest does, branches and merge sessions first (#7838)', async () => {
+    const { permanentDeleteProject } = await import('../lib/db/helper');
+    const client = scriptPurge({ deleted: true, import_pending: false });
 
-    const result = await permanentDeleteProject('proj-1');
-    const parsed = JSON.parse(result);
+    expect(JSON.parse(await permanentDeleteProject('proj-1'))).toEqual({ success: true });
 
-    expect(parsed.success).toBe(true);
-    expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
-    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
-    expect(mockClient.release).toHaveBeenCalled();
+    expect(deletedTables(client)).toEqual([
+      'class_properties', 'classes', 'properties', 'merge_sessions', 'version_branches', 'projects',
+    ]);
+    expect(client.query).toHaveBeenCalledWith(expect.stringMatching(/^DELETE FROM apiome\.projects .*tenant_id/), ['proj-1', 'tenant-1']);
+    expect(client.query).toHaveBeenLastCalledWith('COMMIT');
+    expect(client.release).toHaveBeenCalledWith(undefined);
   });
 
-  test('permanentDeleteProject should rollback on error', async () => {
+  test.each([
+    ['a live project', { deleted: false, import_pending: false }, /Delete the project first/],
+    ['a project staged by an import', { deleted: true, import_pending: true }, /awaiting approval/],
+  ])('permanentDeleteProject refuses %s (#7838)', async (_name, project, message) => {
     const { permanentDeleteProject } = await import('../lib/db/helper');
-    const db = require('../lib/db/db');
+    const client = scriptPurge(project);
 
-    const mockClient = {
-      query: jest.fn(),
-      release: jest.fn()
-    };
-
-    db.connect = jest.fn().mockResolvedValue(mockClient);
-
-    mockClient.query
-      .mockResolvedValueOnce({}) // BEGIN
-      .mockRejectedValueOnce(new Error('Database error')); // Simulate error
-
-    const result = await permanentDeleteProject('proj-1');
-    const parsed = JSON.parse(result);
+    const parsed = JSON.parse(await permanentDeleteProject('proj-1'));
 
     expect(parsed.success).toBe(false);
-    expect(parsed.error).toBe('Database error');
-    expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
-    expect(mockClient.release).toHaveBeenCalled();
+    expect(parsed.error).toMatch(message);
+    expect(deletedTables(client)).toEqual([]);
+    expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
+  });
+
+  test('deleteImportedProject deletes a live project, for undoing an import (#7838)', async () => {
+    const { deleteImportedProject } = await import('../lib/db/helper');
+    const client = scriptPurge({ deleted: false, import_pending: false });
+
+    expect(JSON.parse(await deleteImportedProject('proj-1'))).toEqual({ success: true });
+    expect(deletedTables(client)).toContain('projects');
+  });
+
+  test.each(['23503', '23001'])('permanentDeleteProject explains a refusal by the database (%s) (#7838)', async (code) => {
+    const { permanentDeleteProject } = await import('../lib/db/helper');
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = Object.assign(new Error('violates foreign key constraint'), { code, table: 'mcp_access_audit' });
+    const client = scriptPurge({ deleted: true, import_pending: false }, { on: 'DELETE FROM apiome.projects', error });
+
+    const parsed = JSON.parse(await permanentDeleteProject('proj-1'));
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error).toMatch(/must be kept/);
+    expect(parsed.error).not.toMatch(/foreign key/);
+    expect(client.query).toHaveBeenLastCalledWith('ROLLBACK');
+    warn.mockRestore();
+  });
+
+  test('permanentDeleteProject reports another error, and destroys a client it could not roll back (#7838)', async () => {
+    const { permanentDeleteProject } = await import('../lib/db/helper');
+    const lost = new Error('connection terminated');
+    const client = scriptPurge(undefined, { on: '', error: lost });
+
+    const parsed = JSON.parse(await permanentDeleteProject('proj-1'));
+
+    expect(parsed).toEqual({ success: false, error: 'connection terminated' });
+    expect(client.release).toHaveBeenCalledWith(lost);
+  });
+
+  test('updateProject merges the form’s metadata and removes only its cleared keys (#7838)', async () => {
+    const { updateProject } = await import('../lib/db/helper');
+    mockQuery.mockResolvedValue({ rows: [] });
+
+    await updateProject('proj-1', 'N', 'D', 'n', true, { summary: 'S', domain: 'not the form’s' });
+
+    const [sql, params] = mockQuery.mock.calls[0] as [string, unknown[]];
+    expect(sql).toMatch(/- \$9::text\[\]\) \|\| \$5::jsonb/);
+    expect(params[4]).toBe('{"summary":"S"}');
+    expect(params[8]).toEqual(['termsOfService', 'contact', 'license', 'domainCategory']);
+  });
+
+  test('updateProject without metadata changes none of it (#7838)', async () => {
+    const { updateProject } = await import('../lib/db/helper');
+    mockQuery.mockResolvedValue({ rows: [] });
+
+    await updateProject('proj-1', 'N', 'D', 'n', true);
+
+    const params = mockQuery.mock.calls[0][1] as unknown[];
+    expect(params[4]).toBe('{}');
+    expect(params[8]).toEqual([]);
   });
 });
 

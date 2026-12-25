@@ -21,6 +21,7 @@
 const connectionPool = require('./db');
 import type { BulkQueryable } from './import-bulk';
 import { getPlanBlockMessageForNewProject, getPlanBlockMessageForNewVersion } from './plan-entitlements';
+import { rollbackWith, withTransaction } from './with-transaction';
 
 /** A repository source row as it was before the import moved it. */
 export interface TouchedRepositorySource {
@@ -277,22 +278,7 @@ export async function discardStagedImport(
   versionId: string,
   options: { skipLocked?: boolean } = {},
 ): Promise<boolean> {
-  const client = await connectionPool.connect();
-  try {
-    await client.query('BEGIN');
-    const discarded = await discardStagedImportTx(client, versionId, options);
-    await client.query('COMMIT');
-    return discarded;
-  } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      /* the connection is gone; the original error is the one to report */
-    }
-    throw error;
-  } finally {
-    client.release();
-  }
+  return withTransaction((client) => discardStagedImportTx(client, versionId, options));
 }
 
 /** What {@link removeImportedVersion} reports. */
@@ -329,58 +315,48 @@ export async function removeImportedVersion(
   versionId: string,
   manifest: StagedImportManifest,
 ): Promise<RemoveImportedVersionResult> {
-  const client = await connectionPool.connect();
   try {
-    await client.query('BEGIN');
-    const locked = await client.query(
-      `SELECT id FROM apiome.versions
-        WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL AND import_pending_at IS NULL
-          FOR UPDATE`,
-      [versionId, projectId],
-    );
-    if (locked.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return { ok: false, error: IMPORTED_VERSION_GONE_MESSAGE };
-    }
-    const children = await client.query(
-      'SELECT 1 FROM apiome.versions WHERE parent_version_id = $1 LIMIT 1',
-      [versionId],
-    );
-    if (children.rows.length > 0) {
-      await client.query('ROLLBACK');
-      return { ok: false, error: IMPORTED_VERSION_HAS_CHILDREN_MESSAGE };
-    }
-    // Shared responses and request bodies keep their row when a class goes (ON DELETE SET NULL):
-    // give them the fallback their check constraints need, as a project delete does.
-    await client.query(
-      `UPDATE apiome.shared_path_response
-          SET data = COALESCE(data, '{}'::jsonb)
-        WHERE class_id IN (SELECT id FROM apiome.classes WHERE version_id = $1)
-          AND data IS NULL AND inline_schema IS NULL`,
-      [versionId],
-    );
-    await client.query(
-      `UPDATE apiome.shared_path_request_body_content
-          SET inline_schema = COALESCE(inline_schema, '{"type":"object","properties":[]}'::jsonb)
-        WHERE class_id IN (SELECT id FROM apiome.classes WHERE version_id = $1)
-          AND inline_schema IS NULL`,
-      [versionId],
-    );
-    await undoImportTx(client, projectId, versionId, { ...manifest, projectCreated: false });
-    await client.query('COMMIT');
-    return { ok: true };
+    return await withTransaction<RemoveImportedVersionResult>(async (client) => {
+      const locked = await client.query(
+        `SELECT id FROM apiome.versions
+          WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL AND import_pending_at IS NULL
+            FOR UPDATE`,
+        [versionId, projectId],
+      );
+      if (locked.rows.length === 0) {
+        return rollbackWith<RemoveImportedVersionResult>({ ok: false, error: IMPORTED_VERSION_GONE_MESSAGE });
+      }
+      const children = await client.query(
+        'SELECT 1 FROM apiome.versions WHERE parent_version_id = $1 LIMIT 1',
+        [versionId],
+      );
+      if (children.rows.length > 0) {
+        return rollbackWith<RemoveImportedVersionResult>({ ok: false, error: IMPORTED_VERSION_HAS_CHILDREN_MESSAGE });
+      }
+      // Shared responses and request bodies keep their row when a class goes (ON DELETE SET NULL):
+      // give them the fallback their check constraints need, as a project delete does.
+      await client.query(
+        `UPDATE apiome.shared_path_response
+            SET data = COALESCE(data, '{}'::jsonb)
+          WHERE class_id IN (SELECT id FROM apiome.classes WHERE version_id = $1)
+            AND data IS NULL AND inline_schema IS NULL`,
+        [versionId],
+      );
+      await client.query(
+        `UPDATE apiome.shared_path_request_body_content
+            SET inline_schema = COALESCE(inline_schema, '{"type":"object","properties":[]}'::jsonb)
+          WHERE class_id IN (SELECT id FROM apiome.classes WHERE version_id = $1)
+            AND inline_schema IS NULL`,
+        [versionId],
+      );
+      await undoImportTx(client, projectId, versionId, { ...manifest, projectCreated: false });
+      return { ok: true };
+    });
   } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      /* the connection is gone; the original error is the one to report */
-    }
     if ((error as { code?: string } | null)?.code === '23503') {
       return { ok: false, error: IMPORTED_VERSION_IN_USE_MESSAGE };
     }
     throw error;
-  } finally {
-    client.release();
   }
 }
 
