@@ -532,7 +532,7 @@ describe('row verbs', () => {
       convert: true,
       delete: true,
       undelete: false,
-      permanentDelete: true,
+      permanentDelete: false, // deleted items only: the server refuses a live one (#7838)
       categorize: true,
     });
   });
@@ -582,7 +582,8 @@ describe('row verbs', () => {
     expect(catalogRowActions(LEDGER, only('projects:create')).convert).toBe(true);
     expect(catalogRowActions(LEDGER, only('projects:edit')).categorize).toBe(true);
     expect(catalogRowActions(RETIRED, only('projects:edit')).undelete).toBe(true);
-    expect(catalogRowActions(LEDGER, only('projects:delete'))).toMatchObject({ delete: true, permanentDelete: true });
+    expect(catalogRowActions(LEDGER, only('projects:delete'))).toMatchObject({ delete: true, permanentDelete: false });
+    expect(catalogRowActions(RETIRED, only('projects:delete'))).toMatchObject({ delete: false, permanentDelete: true });
   });
 
   it('leaves a Viewer only Export… in the bulk bar, however much is selected', () => {

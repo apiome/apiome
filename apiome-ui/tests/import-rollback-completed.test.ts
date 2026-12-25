@@ -7,7 +7,7 @@
 
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
 
-const mockPermanentDeleteProject = jest.fn();
+const mockDeleteImportedProject = jest.fn();
 const mockRemoveImportedVersion = jest.fn<
   (projectId: string, versionId: string, manifest: Record<string, unknown>) => Promise<{ ok: true } | { ok: false; error: string }>
 >();
@@ -18,7 +18,7 @@ let mockVersionError: string | null = null;
 const mockClient = { query: jest.fn(), release: jest.fn() };
 
 jest.mock('../lib/db/helper', () => ({
-  permanentDeleteProject: (...args: any[]) => mockPermanentDeleteProject(...args),
+  deleteImportedProject: (...args: any[]) => mockDeleteImportedProject(...args),
 }));
 
 jest.mock('../lib/db/import-transaction', () => ({
@@ -136,8 +136,8 @@ describe('rollbackCompletedImport (#735)', () => {
   };
 
   beforeEach(() => {
-    mockPermanentDeleteProject.mockReset();
-    mockPermanentDeleteProject.mockResolvedValue(JSON.stringify({ success: true }));
+    mockDeleteImportedProject.mockReset();
+    mockDeleteImportedProject.mockResolvedValue(JSON.stringify({ success: true }));
     mockRemoveImportedVersion.mockReset();
     mockRemoveImportedVersion.mockResolvedValue({ ok: true });
     mockExistingProjectId = null;
@@ -157,7 +157,7 @@ describe('rollbackCompletedImport (#735)', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('Job not found');
-    expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+    expect(mockDeleteImportedProject).not.toHaveBeenCalled();
   });
 
   test('returns error when job is pending-approval (not completed)', async () => {
@@ -172,10 +172,10 @@ describe('rollbackCompletedImport (#735)', () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain('only allowed when the import has been committed');
     expect(result.error).toContain('pending-approval');
-    expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+    expect(mockDeleteImportedProject).not.toHaveBeenCalled();
   });
 
-  test('calls permanentDeleteProject with projectId and sets state to rolled-back when job is completed', async () => {
+  test('calls deleteImportedProject with projectId and sets state to rolled-back when job is completed', async () => {
     const { startImport, getImportStatus, commitImport, rollbackCompletedImport } = await import(
       '../lib/db/import-helper'
     );
@@ -191,8 +191,8 @@ describe('rollbackCompletedImport (#735)', () => {
     const rollbackResult = await rollbackCompletedImport(jobId);
 
     expect(rollbackResult.success).toBe(true);
-    expect(mockPermanentDeleteProject).toHaveBeenCalledTimes(1);
-    expect(mockPermanentDeleteProject).toHaveBeenCalledWith('proj-rollback-test');
+    expect(mockDeleteImportedProject).toHaveBeenCalledTimes(1);
+    expect(mockDeleteImportedProject).toHaveBeenCalledWith('proj-rollback-test');
 
     const afterStatus = await getImportStatus(jobId);
     expect(afterStatus.state).toBe('rolled-back');
@@ -215,8 +215,8 @@ describe('rollbackCompletedImport (#735)', () => {
     expect(codes).toContain('ROLLED_BACK');
   });
 
-  test('returns error when permanentDeleteProject returns success: false', async () => {
-    mockPermanentDeleteProject.mockResolvedValue(
+  test('returns error when deleteImportedProject returns success: false', async () => {
+    mockDeleteImportedProject.mockResolvedValue(
       JSON.stringify({ success: false, error: 'Project in use' })
     );
 
@@ -232,7 +232,7 @@ describe('rollbackCompletedImport (#735)', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('Project in use');
-    expect(mockPermanentDeleteProject).toHaveBeenCalledWith('proj-rollback-test');
+    expect(mockDeleteImportedProject).toHaveBeenCalledWith('proj-rollback-test');
 
     const status = await getImportStatus(jobId);
     expect(status.state).toBe('completed');
@@ -241,8 +241,8 @@ describe('rollbackCompletedImport (#735)', () => {
     expect(rollbackFailed?.level).toBe('error');
   });
 
-  test('returns error when permanentDeleteProject throws', async () => {
-    mockPermanentDeleteProject.mockRejectedValue(new Error('Database connection lost'));
+  test('returns error when deleteImportedProject throws', async () => {
+    mockDeleteImportedProject.mockRejectedValue(new Error('Database connection lost'));
 
     const { startImport, getImportStatus, commitImport, rollbackCompletedImport } = await import(
       '../lib/db/import-helper'
@@ -256,11 +256,11 @@ describe('rollbackCompletedImport (#735)', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toContain('Database connection lost');
-    expect(mockPermanentDeleteProject).toHaveBeenCalledWith('proj-rollback-test');
+    expect(mockDeleteImportedProject).toHaveBeenCalledWith('proj-rollback-test');
   });
 
-  test('handles permanentDeleteProject returning object (not JSON string)', async () => {
-    mockPermanentDeleteProject.mockResolvedValue({ success: true });
+  test('handles deleteImportedProject returning object (not JSON string)', async () => {
+    mockDeleteImportedProject.mockResolvedValue({ success: true });
 
     const { startImport, getImportStatus, commitImport, rollbackCompletedImport } = await import(
       '../lib/db/import-helper'
@@ -273,7 +273,7 @@ describe('rollbackCompletedImport (#735)', () => {
     const result = await rollbackCompletedImport(jobId);
 
     expect(result.success).toBe(true);
-    expect(mockPermanentDeleteProject).toHaveBeenCalledWith('proj-rollback-test');
+    expect(mockDeleteImportedProject).toHaveBeenCalledWith('proj-rollback-test');
   });
 
   test('reports that the import created its project', async () => {
@@ -308,7 +308,7 @@ describe('rollbackCompletedImport (#735)', () => {
       const result = await rollbackCompletedImport(jobId);
 
       expect(result.success).toBe(true);
-      expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+      expect(mockDeleteImportedProject).not.toHaveBeenCalled();
       expect(mockRemoveImportedVersion).toHaveBeenCalledTimes(1);
       const [projectId, versionId, manifest] = mockRemoveImportedVersion.mock.calls[0];
       expect(projectId).toBe('proj-existing');
@@ -332,7 +332,7 @@ describe('rollbackCompletedImport (#735)', () => {
       const result = await rollbackCompletedImport(jobId);
 
       expect(result.success).toBe(true);
-      expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+      expect(mockDeleteImportedProject).not.toHaveBeenCalled();
       expect(mockRemoveImportedVersion).toHaveBeenCalledWith(
         'proj-existing',
         'ver-rollback-test',
@@ -353,7 +353,7 @@ describe('rollbackCompletedImport (#735)', () => {
       const result = await rollbackCompletedImport(jobId);
 
       expect(result).toEqual({ success: false, error: 'Another version was created from it' });
-      expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+      expect(mockDeleteImportedProject).not.toHaveBeenCalled();
       expect((await getImportStatus(jobId)).state).toBe('completed');
     });
   });
@@ -374,7 +374,7 @@ describe('rollbackCompletedImport (#735)', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toContain('added nothing to undo');
-    expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+    expect(mockDeleteImportedProject).not.toHaveBeenCalled();
     expect(mockRemoveImportedVersion).not.toHaveBeenCalled();
   });
 });

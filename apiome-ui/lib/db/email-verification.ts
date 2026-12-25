@@ -12,6 +12,7 @@ import {
   classifyVerificationToken,
   type VerificationTokenState,
 } from '../auth/email-signup';
+import { rollbackWith, withTransaction } from './with-transaction';
 
 // `lib/db/db` is a CommonJS module (`module.exports = pool`), like every other lib/db consumer.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -89,9 +90,7 @@ export async function issueVerificationToken(
   expiresAt: Date,
   pending: PendingSignup | null = null
 ): Promise<void> {
-  const client = await connectionPool.connect();
-  try {
-    await client.query('BEGIN');
+  await withTransaction(async (client) => {
     await client.query(
       `DELETE FROM apiome.email_verification_token WHERE user_id = $1 AND used_at IS NULL`,
       [userId]
@@ -102,13 +101,7 @@ export async function issueVerificationToken(
        VALUES ($1, $2, $3, $4, $5)`,
       [userId, tokenHash, expiresAt, pending?.passwordHash ?? null, pending?.name ?? null]
     );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
@@ -167,9 +160,7 @@ export async function redeemVerificationToken(
   password: string,
   now: Date = new Date()
 ): Promise<RedeemResult> {
-  const client = await connectionPool.connect();
-  try {
-    await client.query('BEGIN');
+  return withTransaction<RedeemResult>(async (client) => {
     const found = await client.query(
       `SELECT t.id, t.user_id, t.expires_at, t.used_at, t.pending_password_hash, t.pending_name,
               u.password AS stored_password
@@ -187,8 +178,7 @@ export async function redeemVerificationToken(
       : null;
     const state = classifyVerificationToken(row, now);
     if (state !== 'valid') {
-      await client.query('ROLLBACK');
-      return { state, userId: null };
+      return rollbackWith<RedeemResult>({ state, userId: null });
     }
     const link = found.rows[0];
     const userId: string = link.user_id;
@@ -196,8 +186,7 @@ export async function redeemVerificationToken(
     const matches =
       typeof passwordHash === 'string' && passwordHash.length > 0 && (await bcrypt.compare(password, passwordHash));
     if (!matches) {
-      await client.query('ROLLBACK');
-      return { state: 'password-mismatch', userId: null };
+      return rollbackWith<RedeemResult>({ state: 'password-mismatch', userId: null });
     }
     await client.query(
       `UPDATE apiome.email_verification_token SET used_at = $2 WHERE id = $1`,
@@ -227,12 +216,6 @@ export async function redeemVerificationToken(
       [userId]
     );
     await client.query(`DELETE FROM apiome.session WHERE "userId" = $1`, [userId]);
-    await client.query('COMMIT');
     return { state, userId };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }

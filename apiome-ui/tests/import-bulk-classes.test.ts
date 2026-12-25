@@ -47,7 +47,7 @@ const mockNormalized = { classes: [] as any[], warnings: [] as string[] };
 
 jest.mock('../lib/db/import-transaction', () => mockTx);
 jest.mock('../lib/db/import-staging', () => mockStaging);
-jest.mock('../lib/db/helper', () => ({ permanentDeleteProject: jest.fn(), getTenantById: jest.fn() }));
+jest.mock('../lib/db/helper', () => ({ deleteImportedProject: jest.fn(), getTenantById: jest.fn() }));
 jest.mock('../lib/importers', () => ({
   getImporter: jest.fn(() => ({ kind: 'json-schema', normalize: () => mockNormalized })),
 }));

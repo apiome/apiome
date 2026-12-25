@@ -169,7 +169,7 @@ describe('rollbackCompletedImport into an existing project (RCU-28, #7832)', () 
     expect(helper.rollbackCompletedImport).not.toHaveBeenCalled();
   });
 
-  test('a created project is left to permanentDeleteProject’s projects:delete check', async () => {
+  test('a created project is left to deleteImportedProject’s projects:delete check', async () => {
     mockUndoScope = 'project';
     await actions.rollbackCompletedImport('job-1');
     expect(guard.requireTenantPermission).not.toHaveBeenCalled();

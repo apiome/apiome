@@ -4,7 +4,9 @@
  *
  * `projectMetadata` uses the same flat shape as the Projects "API Metadata" tab and
  * published OpenAPI `x-metadata` / `info` enrichment (summary, termsOfService, contact,
- * license, plus any other `info.*` keys such as vendor `x-*` extensions).
+ * license, plus vendor `x-*` extensions). Every other `info.*` key is left out: `projects.metadata`
+ * also holds keys Apiome owns (`domain`, `domainCategory`, `x-apiome-*`), and a document must not
+ * set those (#7838).
  * `info.description` maps to the project `description` column only when the request did not supply one.
  */
 
@@ -25,6 +27,21 @@ export type MergedCatalogTargets = {
   /** Stored in apiome.projects.metadata on create */
   projectMetadata: Record<string, unknown> | undefined;
 };
+
+/** Prefix of the extensions Apiome writes itself; never taken from an imported document. */
+const RESERVED_EXTENSION_PREFIX = "x-apiome-";
+
+/**
+ * Whether an `info` key may be copied to project metadata: a specification extension (`x-*`, the
+ * only extra keys OpenAPI allows there) that is not one of Apiome's own.
+ *
+ * @param key The `info` key.
+ * @returns `true` for a vendor extension.
+ */
+function isVendorExtensionKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return lower.startsWith("x-") && !lower.startsWith(RESERVED_EXTENSION_PREFIX);
+}
 
 function nonEmptyString(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined;
@@ -114,17 +131,8 @@ export function mergeOpenApiDocumentIntoCatalogTargets(
   if (contact) flatMeta.contact = contact;
   if (license) flatMeta.license = license;
 
-  const skipExtraInfoKeys = new Set([
-    "title",
-    "version",
-    "description",
-    "summary",
-    "termsOfService",
-    "contact",
-    "license",
-  ]);
   for (const [key, value] of Object.entries(info)) {
-    if (skipExtraInfoKeys.has(key)) continue;
+    if (!isVendorExtensionKey(key)) continue;
     if (value !== undefined && value !== null) {
       flatMeta[key] = value;
     }

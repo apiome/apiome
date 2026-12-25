@@ -632,15 +632,24 @@ describe('the three writes', () => {
 
   it('gates a permanent delete once, on the slug', async () => {
     await renderCatalog();
-    const card = (await screen.findAllByTestId('catalog-card'))[0];
-    openMenu(within(card).getByTestId(`catalog-card-menu-${LEDGER.id}`));
-    fireEvent.click(await screen.findByText('Permanently delete'));
-    await waitFor(() => expect(mockPermanentDelete).toHaveBeenCalledWith(LEDGER.id));
+    fireEvent.click(screen.getByLabelText('Show soft-deleted library items in the list'));
+    await screen.findByText('Legacy Graph');
+    const recovery = screen.getByTestId('catalog-card-recovery');
+    fireEvent.click(within(recovery).getByRole('button', { name: 'Permanently delete' }));
+    await waitFor(() => expect(mockPermanentDelete).toHaveBeenCalledWith(RETIRED.id));
     // One confirm, not the two identical native ones the screen this replaces asked for.
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     expect(mockConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({ typeToConfirm: 'ledger-graph' })
+      expect.objectContaining({ typeToConfirm: 'legacy-graph' })
     );
+  });
+
+  it('does not offer a permanent delete on a live item (#7838)', async () => {
+    await renderCatalog();
+    const card = (await screen.findAllByTestId('catalog-card'))[0];
+    openMenu(within(card).getByTestId(`catalog-card-menu-${LEDGER.id}`));
+    expect(await screen.findByTestId('catalog-action-delete')).toBeInTheDocument();
+    expect(screen.queryByTestId('catalog-action-permanent-delete')).not.toBeInTheDocument();
   });
 
   it('undeletes from the deleted card’s own footer', async () => {

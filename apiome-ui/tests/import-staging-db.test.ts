@@ -25,7 +25,7 @@ import { databaseSuite } from './helpers/database-suite';
 const { url: DATABASE_URL, describeDb } = databaseSuite('IMPORT_STAGING_TEST_DATABASE_URL');
 
 jest.mock('../lib/db/helper', () => ({
-  permanentDeleteProject: jest.fn(),
+  deleteImportedProject: jest.fn(),
   getTenantById: jest.fn(),
 }));
 
@@ -296,7 +296,7 @@ describeDb('staged imports against PostgreSQL (DBP-1.9)', () => {
       projects: 1, live_projects: 1, versions: 0, classes: 0, paths: 0, schemes: 0,
     });
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    expect(require('../lib/db/helper').permanentDeleteProject).not.toHaveBeenCalled();
+    expect(require('../lib/db/helper').deleteImportedProject).not.toHaveBeenCalled();
   });
 
   test('an import abandoned by a restart is swept once it is old enough', async () => {

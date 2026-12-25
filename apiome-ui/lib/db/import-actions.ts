@@ -73,7 +73,7 @@ export async function rollbackImport(jobId: string) {
 
 /**
  * Undo a committed import. When the import created its project, deleting it also needs
- * `projects:delete` (checked by `permanentDeleteProject`). When it added a version to a project
+ * `projects:delete` (checked by `deleteImportedProject`). When it added a version to a project
  * that already existed, only that version is removed (#7832), which needs `versions:delete` in the
  * job's workspace.
  */

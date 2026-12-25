@@ -1,0 +1,25 @@
+---
+slug: projects-delete-and-edit-keep-the-rules
+title: "Permanently delete works on every project, and editing one keeps what an import stored"
+description: "A project with branches or merges can be permanently deleted, and saving the Edit project dialog no longer removes metadata the form does not show."
+authors: [apiome]
+---
+
+**Fixed.** **Permanently delete** failed on a project with a version branch or a merge, and saving
+**Edit project**, even to rename it, removed everything an import had stored in the project's metadata
+beyond the fields in the dialog. (#7838)
+
+{/* truncate */}
+
+- **Permanently delete** also removes the project's branches and merge sessions. When audit history or
+  a contract that must be kept still refers to the project, nothing is deleted and the message says so.
+- **Only deleted projects.** A live project, or one with an import awaiting approval, can't be deleted
+  permanently. The menus in **Projects** and the **API Library** offer **Permanently delete** on
+  deleted items only.
+- **Edit project** changes only the fields it shows. Vendor extensions (`x-*`), the tag taxonomy and
+  the domain stay. A field you clear is removed. Metadata an earlier save removed is not restored:
+  import the file again to bring back what came from it.
+- **An imported file can't set Apiome's own metadata.** From the `info` block, an import keeps the
+  standard fields and vendor extensions (`x-*`). It ignores `domain`, `domainCategory`, `x-apiome-*`
+  and any other key OpenAPI doesn't define.
+- apiome-ui 0.794.9.

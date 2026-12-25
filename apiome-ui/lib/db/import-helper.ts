@@ -42,7 +42,7 @@ import {
 } from '../importers/schema-ref-names';
 import { randomUUID } from 'crypto';
 import { withRetry } from '../retry';
-import { permanentDeleteProject } from './helper';
+import { deleteImportedProject } from './helper';
 import { extractPaths, extractSecuritySchemes, type ParsedPath } from '../../src/app/utils/openapi-import';
 import { importOpenAPIPathsAndSecurity } from './import-openapi-paths-security';
 import { recordTenantRepositoryImport, upsertRepositoryImportSpec } from './repository-import-metrics';
@@ -2549,7 +2549,7 @@ export function getCompletedImportUndoScope(jobId: string): CompletedImportUndoS
  * (state === 'completed').
  *
  * - The import **created** its project: the project is deleted, with its version, classes and
- *   properties (`permanentDeleteProject`, which checks `projects:delete`).
+ *   properties (`deleteImportedProject`, which checks `projects:delete`).
  * - The import **added a version to an existing project** — targeted explicitly, or reused because
  *   the slug matched: only that version is deleted, with the library properties it added that
  *   nothing else uses and the repository source rows it added or moved. The project and its other
@@ -2587,7 +2587,7 @@ export async function rollbackCompletedImport(jobId: string): Promise<{ success:
   try {
     if (scope === 'project') {
       emit(job, 'info', 'ROLLBACK_STARTED', 'Rolling back completed import - removing imported project and data...');
-      const raw = await permanentDeleteProject(projectId);
+      const raw = await deleteImportedProject(projectId);
       const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (!result.success) {
         emit(job, 'error', 'ROLLBACK_FAILED', result.error || 'Failed to delete project');

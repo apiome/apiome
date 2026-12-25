@@ -557,7 +557,7 @@ export interface ProjectRowActions {
   delete: boolean;
   /** Restore it — deleted rows only. */
   restore: boolean;
-  /** Destroy it — offered on both kinds of row. */
+  /** Destroy it — deleted rows only: the server refuses a live project (#7838). */
   permanentDelete: boolean;
 }
 
@@ -578,7 +578,7 @@ export function projectRowActions(project: Project, can: PermissionCheck = allow
     edit: !deleted && can('projects:edit'),
     delete: !deleted && can('projects:delete'),
     restore: deleted && can('projects:edit'),
-    permanentDelete: can('projects:delete'),
+    permanentDelete: deleted && can('projects:delete'),
   };
 }
 

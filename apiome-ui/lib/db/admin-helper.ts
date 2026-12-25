@@ -6,6 +6,7 @@ import {
   FREE_PLAN_CODE,
 } from './entitlement-limits-from-license-seats';
 import { insertFreeTierEntitlements } from './plan-entitlements';
+import { rollbackWith, withTransaction } from './with-transaction';
 import {
   upsertCredentialAccountPassword,
   clearCredentialAccountPassword,
@@ -356,9 +357,7 @@ export async function updateUser(
 
     // One transaction: disabling an account also ends every session it holds (RCU-1, #7805), so the
     // user is signed out at once rather than when a 30-day sliding session finally lapses.
-    const client = await connectionPool.connect();
-    try {
-      await client.query('BEGIN');
+    return await withTransaction(async (client) => {
       const result = await client.query(
         `UPDATE apiome.users
          SET ${updateFields.join(', ')}
@@ -368,22 +367,15 @@ export async function updateUser(
       );
 
       if (result.rowCount === 0) {
-        await client.query('ROLLBACK');
-        return errorResponse('User not found or already deleted');
+        return rollbackWith(errorResponse('User not found or already deleted'));
       }
 
       if (updates.enabled === false) {
         await client.query('DELETE FROM apiome.session WHERE "userId" = $1', [userId]);
       }
-      await client.query('COMMIT');
 
       return successResponse({ user: result.rows[0] });
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+    });
   } catch (error: any) {
     console.error('Error updating user:', error);
     return errorResponse(error.message);
@@ -397,39 +389,34 @@ export async function deleteUser(userId: string) {
   // One transaction: the account is marked deleted and its email address and sign-in identities
   // are released together (V319), so the person can sign up again with the same address or
   // provider, and nothing that could still sign in survives.
-  const client = await connectionPool.connect();
   try {
-    await client.query('BEGIN');
-    const result = await client.query(
-      `UPDATE apiome.users
-       SET deleted_at = CURRENT_TIMESTAMP,
-           enabled = false,
-           deleted_email = email,
-           email = 'deleted+' || id::text || '@deleted.invalid',
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND deleted_at IS NULL
-       RETURNING id`,
-      [userId]
-    );
+    return await withTransaction(async (client) => {
+      const result = await client.query(
+        `UPDATE apiome.users
+         SET deleted_at = CURRENT_TIMESTAMP,
+             enabled = false,
+             deleted_email = email,
+             email = 'deleted+' || id::text || '@deleted.invalid',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id`,
+        [userId]
+      );
 
-    if (result.rowCount === 0) {
-      await client.query('ROLLBACK');
-      return errorResponse('User not found or already deleted');
-    }
+      if (result.rowCount === 0) {
+        return rollbackWith(errorResponse('User not found or already deleted'));
+      }
 
-    await client.query('DELETE FROM apiome.session WHERE "userId" = $1', [userId]);
-    await client.query('DELETE FROM apiome.account WHERE "userId" = $1', [userId]);
-    await client.query('DELETE FROM apiome.external_auth_providers WHERE user_id = $1', [userId]);
-    await client.query('DELETE FROM apiome.email_verification_token WHERE user_id = $1', [userId]);
-    await client.query('COMMIT');
+      await client.query('DELETE FROM apiome.session WHERE "userId" = $1', [userId]);
+      await client.query('DELETE FROM apiome.account WHERE "userId" = $1', [userId]);
+      await client.query('DELETE FROM apiome.external_auth_providers WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM apiome.email_verification_token WHERE user_id = $1', [userId]);
 
-    return successResponse({ message: 'User deleted successfully' });
+      return successResponse({ message: 'User deleted successfully' });
+    });
   } catch (error: any) {
-    await client.query('ROLLBACK').catch(() => undefined);
     console.error('Error deleting user:', error);
     return errorResponse(error.message);
-  } finally {
-    client.release();
   }
 }
 
@@ -1459,33 +1446,29 @@ export async function createFeatureFlagGroup(
   description: string | null,
   featureFlagIds: string[]
 ) {
-  const client = await connectionPool.connect();
   try {
-    await client.query('BEGIN');
-    const insert = await client.query(
-      `INSERT INTO apiome.feature_flag_groups (name, label, description)
-       VALUES ($1, $2, $3)
-       RETURNING id, name, label, description, created_at, updated_at`,
-      [name, label, description]
-    );
-    const group = insert.rows[0];
-    const uniqueFlagIds = [...new Set(featureFlagIds)];
-    if (uniqueFlagIds.length > 0) {
-      const values = uniqueFlagIds.map((_, i) => `($1, $${i + 2})`).join(', ');
-      await client.query(
-        `INSERT INTO apiome.feature_flag_group_members (group_id, feature_flag_id) VALUES ${values}`,
-        [group.id, ...uniqueFlagIds]
+    return await withTransaction(async (client) => {
+      const insert = await client.query(
+        `INSERT INTO apiome.feature_flag_groups (name, label, description)
+         VALUES ($1, $2, $3)
+         RETURNING id, name, label, description, created_at, updated_at`,
+        [name, label, description]
       );
-    }
-    await client.query('COMMIT');
-    return successResponse({ group });
+      const group = insert.rows[0];
+      const uniqueFlagIds = [...new Set(featureFlagIds)];
+      if (uniqueFlagIds.length > 0) {
+        const values = uniqueFlagIds.map((_, i) => `($1, $${i + 2})`).join(', ');
+        await client.query(
+          `INSERT INTO apiome.feature_flag_group_members (group_id, feature_flag_id) VALUES ${values}`,
+          [group.id, ...uniqueFlagIds]
+        );
+      }
+      return successResponse({ group });
+    });
   } catch (error: any) {
-    await client.query('ROLLBACK');
     if (error.code === '23505') return errorResponse(`A feature flag package named "${name}" already exists`);
     console.error('Error creating feature flag group:', error);
     return errorResponse(error.message);
-  } finally {
-    client.release();
   }
 }
 
@@ -1508,60 +1491,53 @@ export async function updateFeatureFlagGroup(
     return errorResponse('No updates provided');
   }
 
-  const client = await connectionPool.connect();
   try {
-    await client.query('BEGIN');
-
-    const fields: string[] = [];
-    const values: unknown[] = [];
-    let idx = 1;
-    if (updates.label !== undefined) {
-      fields.push(`label = $${idx++}`);
-      values.push(updates.label);
-    }
-    if (updates.description !== undefined) {
-      fields.push(`description = $${idx++}`);
-      values.push(updates.description);
-    }
-    if (fields.length > 0) {
-      fields.push(`updated_at = CURRENT_TIMESTAMP`);
-      values.push(groupId);
-      const res = await client.query(
-        `UPDATE apiome.feature_flag_groups SET ${fields.join(', ')} WHERE id = $${idx} RETURNING id`,
-        values
-      );
-      if (res.rowCount === 0) {
-        await client.query('ROLLBACK');
-        return errorResponse('Feature flag package not found');
+    return await withTransaction(async (client) => {
+      const fields: string[] = [];
+      const values: unknown[] = [];
+      let idx = 1;
+      if (updates.label !== undefined) {
+        fields.push(`label = $${idx++}`);
+        values.push(updates.label);
       }
-    } else {
-      const check = await client.query(`SELECT id FROM apiome.feature_flag_groups WHERE id = $1`, [groupId]);
-      if (check.rowCount === 0) {
-        await client.query('ROLLBACK');
-        return errorResponse('Feature flag package not found');
+      if (updates.description !== undefined) {
+        fields.push(`description = $${idx++}`);
+        values.push(updates.description);
       }
-    }
-
-    if (updates.featureFlagIds !== undefined) {
-      await client.query(`DELETE FROM apiome.feature_flag_group_members WHERE group_id = $1`, [groupId]);
-      const uniqueIds = [...new Set(updates.featureFlagIds)];
-      if (uniqueIds.length > 0) {
-        const placeholders = uniqueIds.map((_, i) => `($1, $${i + 2})`).join(', ');
-        await client.query(
-          `INSERT INTO apiome.feature_flag_group_members (group_id, feature_flag_id) VALUES ${placeholders}`,
-          [groupId, ...uniqueIds]
+      if (fields.length > 0) {
+        fields.push(`updated_at = CURRENT_TIMESTAMP`);
+        values.push(groupId);
+        const res = await client.query(
+          `UPDATE apiome.feature_flag_groups SET ${fields.join(', ')} WHERE id = $${idx} RETURNING id`,
+          values
         );
+        if (res.rowCount === 0) {
+          return rollbackWith(errorResponse('Feature flag package not found'));
+        }
+      } else {
+        const check = await client.query(`SELECT id FROM apiome.feature_flag_groups WHERE id = $1`, [groupId]);
+        if (check.rowCount === 0) {
+          return rollbackWith(errorResponse('Feature flag package not found'));
+        }
       }
-    }
 
-    await client.query('COMMIT');
-    return successResponse({ message: 'Feature flag package updated' });
+      if (updates.featureFlagIds !== undefined) {
+        await client.query(`DELETE FROM apiome.feature_flag_group_members WHERE group_id = $1`, [groupId]);
+        const uniqueIds = [...new Set(updates.featureFlagIds)];
+        if (uniqueIds.length > 0) {
+          const placeholders = uniqueIds.map((_, i) => `($1, $${i + 2})`).join(', ');
+          await client.query(
+            `INSERT INTO apiome.feature_flag_group_members (group_id, feature_flag_id) VALUES ${placeholders}`,
+            [groupId, ...uniqueIds]
+          );
+        }
+      }
+
+      return successResponse({ message: 'Feature flag package updated' });
+    });
   } catch (error: any) {
-    await client.query('ROLLBACK');
     console.error('Error updating feature flag group:', error);
     return errorResponse(error.message);
-  } finally {
-    client.release();
   }
 }
 

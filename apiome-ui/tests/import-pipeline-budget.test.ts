@@ -78,7 +78,7 @@ jest.mock('../lib/db/db', () => {
   return pool;
 });
 jest.mock('../lib/db/helper', () => ({
-  permanentDeleteProject: jest.fn(),
+  deleteImportedProject: jest.fn(),
   getTenantById: jest.fn(),
 }));
 

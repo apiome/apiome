@@ -203,6 +203,7 @@ describe('the Jest workflow (apiome-ui.yml)', () => {
         'IMPORT_STAGING_TEST_DATABASE_URL',
         'TENANT_SCOPE_TEST_DATABASE_URL',
         'PLAN_LIMITS_TEST_DATABASE_URL',
+        'PROJECT_WRITES_TEST_DATABASE_URL',
       ]),
     );
     for (const variable of named) expect(env[variable]).toBeTruthy();
