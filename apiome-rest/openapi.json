@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.798.1",
+    "version": "1.798.2",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -76952,7 +76952,7 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "Observed At timestamp (ISO 8601).",
-                          "example": "2026-12-25T22:35:21Z"
+                          "example": "2026-12-25T23:02:09Z"
                         },
                         "method": {
                           "type": "string",
@@ -176830,14 +176830,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the step's first send began.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the step's last send finished.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "additionalProperties": false,
@@ -177031,14 +177031,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run finished.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "steps": {
             "items": {
@@ -184321,7 +184321,7 @@
             "format": "date-time",
             "title": "Captured At",
             "description": "Captured At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "via": {
             "type": "string",
@@ -184550,7 +184550,7 @@
             "format": "date-time",
             "title": "Last Reported At",
             "description": "Last Reported At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "type": "object",
@@ -184719,7 +184719,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -184880,7 +184880,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -185018,14 +185018,14 @@
             "format": "date-time",
             "title": "First Call At",
             "description": "First Call At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "last_call_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Call At",
             "description": "Last Call At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "call_count": {
             "type": "integer",
@@ -185052,7 +185052,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session goes, unless more calls arrive.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "field_usage": {
             "$ref": "#/components/schemas/CaptureFieldUsageTotals",
@@ -190606,7 +190606,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "Started At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "completed_at": {
             "anyOf": [
@@ -192510,7 +192510,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "type": "object",
@@ -192566,7 +192566,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "workspaces": {
             "items": {
@@ -193209,7 +193209,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "comment_count": {
             "type": "integer",
@@ -193448,7 +193448,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "comment_count": {
             "type": "integer",
@@ -195276,14 +195276,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "duration_ms": {
             "type": "integer",
@@ -199153,7 +199153,7 @@
             "type": "string",
             "title": "Operation Uuid",
             "description": "The apiome.path_operation UUID.",
-            "example": "8eca3669-16f6-4659-a802-792ea870e7e3"
+            "example": "7fb345f5-acaa-4d30-8fff-286cc4ab9e0f"
           },
           "method": {
             "type": "string",
@@ -205746,7 +205746,7 @@
             "type": "string",
             "title": "Deleted At",
             "description": "Deleted At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "deleted_by": {
             "anyOf": [
@@ -206035,7 +206035,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "Statement timestamp (ISO-8601, UTC).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "envelope": {
             "additionalProperties": true,
@@ -208995,7 +208995,7 @@
             "format": "date-time",
             "title": "Synchronized At",
             "description": "When `commit_sha` / `source_digest` last moved.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "browse_url": {
             "anyOf": [
@@ -217736,7 +217736,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "reports": {
             "items": {
@@ -218064,7 +218064,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "additionalProperties": false,
@@ -220096,7 +220096,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "Last Activity At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "comments": {
             "items": {
@@ -232843,7 +232843,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run started.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "finished_at": {
             "anyOf": [
@@ -233064,13 +233064,13 @@
             "type": "string",
             "title": "Acquired At",
             "description": "When it was taken (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
             "description": "When it lapses without a heartbeat (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "takeover": {
             "anyOf": [
@@ -241937,7 +241937,7 @@
             "format": "date-time",
             "title": "Checked At",
             "description": "Checked At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "status": {
             "type": "string",
@@ -243255,7 +243255,7 @@
             "type": "string",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "client_id": {
             "type": "string",
@@ -256103,7 +256103,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this rollup was computed (it is computed on every read).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "counts": {
             "$ref": "#/components/schemas/PactHealthCounts",
@@ -256288,7 +256288,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -256509,7 +256509,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -258150,7 +258150,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this was computed.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "pair": {
             "$ref": "#/components/schemas/PactPairHealth",
@@ -266836,7 +266836,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the consent stops authorizing runs. Required, timezone-aware, in the future.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "profiles_allowed": {
             "items": {
@@ -266928,14 +266928,14 @@
             "format": "date-time",
             "title": "Approved At",
             "description": "When it was granted.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
             "title": "Expires At",
             "description": "When it stops authorizing runs.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "profiles_allowed": {
             "items": {
@@ -272336,7 +272336,7 @@
             "type": "string",
             "title": "Taken At",
             "description": "When the score was taken (ISO-8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "source": {
             "type": "string",
@@ -273100,7 +273100,7 @@
             "format": "date-time",
             "title": "Session Expires At",
             "description": "When the current session ends.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "additionalProperties": false,
@@ -273128,7 +273128,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "return_to": {
             "anyOf": [
@@ -280805,7 +280805,7 @@
             "format": "date-time",
             "title": "Resolved At",
             "description": "When the target was resolved.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "additionalProperties": false,
@@ -285476,14 +285476,14 @@
             "format": "date-time",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "last_seen_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "additionalProperties": false,
@@ -285645,7 +285645,7 @@
             "format": "date-time",
             "title": "Received At",
             "description": "Received At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "accepted": {
             "type": "integer",
@@ -299283,13 +299283,13 @@
             "type": "string",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "last_seen_at": {
             "type": "string",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           }
         },
         "additionalProperties": false,
@@ -301549,7 +301549,7 @@
             "format": "date-time",
             "title": "Detected At",
             "description": "Detected At timestamp (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "detected_by": {
             "anyOf": [
@@ -303009,7 +303009,7 @@
             "type": "string",
             "title": "Requested At",
             "description": "When they asked (ISO 8601).",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "can_force_after": {
             "type": "string",
@@ -312774,14 +312774,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-25T22:35:21Z"
+            "example": "2026-12-25T23:02:09Z"
           },
           "outcome": {
             "anyOf": [
