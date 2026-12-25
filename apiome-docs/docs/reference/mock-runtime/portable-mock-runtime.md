@@ -374,7 +374,9 @@ tenant's monthly request quota, its usage rows and its sampled access audit. The
 project and version names stored with the spec, never the text of the URL. A request for a project
 or version that does not exist, a rejected API key, or a version with its mock disabled is not
 counted or audited. Those requests share one rate limit per client address, so probing made-up
-names cannot use up a tenant's quota or fill its usage and audit tables. A request that reaches a
+names cannot use up a tenant's quota or fill its usage and audit tables. Behind a reverse proxy, the
+mock must be told [which proxies to trust](../../admin/operating-apiome.mdx#mock-rate-limits), or every
+caller has the proxy's address. A request that reaches a
 real version but asks for an operation it does not have still counts.
 
 ## Request body limit

@@ -19,6 +19,7 @@ from starlette.requests import Request
 
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.event_transport import handle_event_sse
+from apiome_mock.guard import Admission, admit_mock_request
 from apiome_mock.usage import usage_recorder_for
 from test_event_transport import _compiled_event_spec
 from test_request_path_no_db import TENANT_ID, CountingPool, World, _settings, app_env  # noqa: F401
@@ -64,19 +65,31 @@ def sse_request(address: str = "203.0.113.7") -> Request:
 
 
 async def subscribe(world: World, pool: CountingPool, settings: Any, *, address: str = "203.0.113.7") -> Any:
-    """Open one SSE subscription to the fast spec and return the response."""
+    """Open one SSE subscription to the fast spec, admitted as the route does, and return the response."""
     cache = CanonicalSpecCache(max_entries=8, ttl_seconds=60.0)
     cache.put(fast_spec())
+    request = sse_request(address)
+    admission = await admit_mock_request(
+        request,
+        tenant="demo",
+        project="events",
+        version="1.0.0",
+        pool=pool,  # type: ignore[arg-type]
+        settings=settings,
+        transport="sse",
+    )
+    assert isinstance(admission, Admission)
     with patch("apiome_mock.event_transport.get_canonical_access_status", AsyncMock(return_value="ok")):
         return await handle_event_sse(
-            sse_request(address),
+            request,
             tenant="demo",
             project="events",
             version="1.0.0",
             channel_key=CHANNEL,
             pool=pool,  # type: ignore[arg-type]
             cache=cache,
-            api_key=None,
+            api_key=admission.api_key,
+            limits=admission.limits,
             settings=settings,
         )
 

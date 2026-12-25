@@ -377,6 +377,9 @@ def _serve(args: argparse.Namespace) -> None:
         ws_max_size=settings.ws_max_message_bytes,
         timeout_keep_alive=settings.http_keep_alive_seconds,
         limit_concurrency=settings.http_max_connections or None,
+        # Always explicit, so uvicorn's own FORWARDED_ALLOW_IPS=* cannot let callers pick their address (#7736).
+        proxy_headers=True,
+        forwarded_allow_ips=settings.trusted_proxies,
     )
 
 

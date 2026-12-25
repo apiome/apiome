@@ -346,7 +346,8 @@ async def serve_pact_stub(
         path: The API path after the stub's base URL (without the leading ``/``).
         pool: The database pool (only for compiling a stub that is not held).
         cache: The compiled stubs.
-        api_key_tenant: The tenant slug of the caller's validated workspace key, or ``None``.
+        api_key_tenant: The tenant slug of the caller's validated workspace key, or ``None`` without
+            one that may read pacts.
         spec_fallback: Serves the request from a spec mock (the server's REST path).
 
     Returns:
@@ -355,7 +356,8 @@ async def serve_pact_stub(
     instance = f"/{tenant}/{STUB_URL_SEGMENT}/{provider}/{name}"
     if api_key_tenant != tenant:
         return unauthorized(
-            "A pact stub serves the workspace's pacts: send a workspace API key as X-Api-Key.", instance=instance
+            "A pact stub serves the workspace's pacts: send a workspace API key that may read pacts as X-Api-Key.",
+            instance=instance,
         )
     stub = await cache.get(pool, tenant, provider, name)
     if stub is None:

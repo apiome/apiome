@@ -1,4 +1,4 @@
-"""Token-bucket rate limiter keyed by tenant + client IP (#4420, SIM-1.5)."""
+"""In-process token-bucket rate limiter (#4420, SIM-1.5)."""
 
 from __future__ import annotations
 
@@ -79,6 +79,28 @@ class TokenBucketRateLimiter:
                 bucket.tokens -= 1.0
                 return True, 0
 
-            deficit = 1.0 - bucket.tokens
-            retry_after = max(1, int(math.ceil(deficit / rate_per_second)))
-            return False, retry_after
+            return False, _retry_after(bucket.tokens, rate_per_second)
+
+    def peek(self, key: str, rate_per_second: float, now: float) -> tuple[bool, int]:
+        """Whether :meth:`check` would allow a request now, without consuming a token.
+
+        Args:
+            key: The bucket.
+            rate_per_second: Its rate.
+            now: Monotonic time.
+
+        Returns:
+            ``(allowed, retry_after_seconds)``, as :meth:`check` does.
+        """
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if bucket is None:
+                return True, 0
+            capacity = max(1.0, float(rate_per_second))
+            tokens = min(capacity, bucket.tokens + max(0.0, now - bucket.last_update) * rate_per_second)
+        return (True, 0) if tokens >= 1.0 else (False, _retry_after(tokens, rate_per_second))
+
+
+def _retry_after(tokens: float, rate_per_second: float) -> int:
+    """Whole seconds until a bucket holding ``tokens`` has one to spend."""
+    return max(1, int(math.ceil((1.0 - tokens) / rate_per_second)))

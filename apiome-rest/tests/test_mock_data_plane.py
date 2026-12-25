@@ -124,6 +124,15 @@ def test_a_warm_request_runs_one_narrow_statement_and_writes_nothing(plane):
     assert conn.commits == 0 or "UPDATE" not in sql  # nothing to commit but the read itself
 
 
+def test_the_engine_is_told_who_called(plane):
+    """#7736: without it every caller of a sandbox is this process to the mock engine."""
+    plane.cache.get(MOCK_ID, lambda _id: SPEC)
+    plane.use([[_serving_row()]])
+    caller = TestClient(app, client=("203.0.113.7", 50000))
+    assert caller.get(f"/v1/mock/{MOCK_ID}/pets").status_code == 200
+    assert plane.calls[0]["client_address"] == "203.0.113.7"
+
+
 def test_the_request_is_counted_in_memory_and_written_by_the_flush(plane):
     plane.cache.get(MOCK_ID, lambda _id: SPEC)
     plane.use([[_serving_row()], [_serving_row()], [_serving_row()]])

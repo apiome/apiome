@@ -30,12 +30,7 @@ from apiome_mock.canonical_compiler import CompiledCanonicalSpec, EventChannelRo
 from apiome_mock.canonical_loader import get_canonical_access_status, load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
-from apiome_mock.guard import (
-    _client_ip,
-    enforce_mock_limits,
-    record_mock_transport_event,
-    resolve_limits_for_tenant,
-)
+from apiome_mock.guard import _client_ip, record_mock_transport_event
 from apiome_mock.message_resolver import message_schema
 from apiome_mock.problems import not_found, too_many_requests
 from apiome_mock.protocol_capture import MessageCapture
@@ -237,29 +232,19 @@ async def handle_event_websocket(
     pool: AsyncConnectionPool,
     cache: CanonicalSpecCache,
     api_key: ValidatedApiKey | None,
+    limits: TenantLimits | None = None,
     settings: Settings | None = None,
     capture: Any = None,
     capture_recorder: Any = None,
 ) -> None:
     """Accept a WebSocket connection and echo/publish schema-valid event messages.
 
+    The caller has already admitted the connection (:func:`apiome_mock.guard.admit_mock_request`)
+    and passes the tenant's ``limits``; without them no usage is recorded.
     ``capture`` is the consumer the subscription is recorded for (from
     :func:`apiome_mock.protocol_capture.consumer_for`), or ``None``.
     """
     cfg = settings or get_settings()
-    blocked = await enforce_mock_limits(
-        websocket,
-        tenant=tenant,
-        project=project,
-        version=version,
-        pool=pool,
-        settings=cfg,
-        transport="websocket",
-    )
-    if blocked is not None:
-        await websocket.close(code=1013, reason="rate limit exceeded")
-        return
-
     resolved = await _resolve_canonical_spec(
         pool=pool,
         cache=cache,
@@ -277,7 +262,6 @@ async def handle_event_websocket(
         await websocket.close(code=1008, reason="unknown channel")
         return
 
-    limits = await resolve_limits_for_tenant(pool, tenant, settings=cfg)
     seed = _parse_seed(websocket.query_params)
     recording = _message_capture(capture, capture_recorder, resolved, route, "ws", project, version, api_key)
     stream = open_stream(tenant=tenant, address=_client_ip(websocket), pool=pool, settings=cfg)
@@ -383,27 +367,18 @@ async def handle_event_sse(
     pool: AsyncConnectionPool,
     cache: CanonicalSpecCache,
     api_key: ValidatedApiKey | None,
+    limits: TenantLimits | None = None,
     settings: Settings | None = None,
     capture: Any = None,
     capture_recorder: Any = None,
 ) -> Response:
     """Stream schema-valid event messages over Server-Sent Events.
 
+    The caller has already admitted the request and passes the tenant's ``limits``, as for
+    :func:`handle_event_websocket`.
     ``capture`` is the consumer the subscription is recorded for, or ``None`` (PFX-9.8).
     """
     cfg = settings or get_settings()
-    blocked = await enforce_mock_limits(
-        request,
-        tenant=tenant,
-        project=project,
-        version=version,
-        pool=pool,
-        settings=cfg,
-        transport="sse",
-    )
-    if blocked is not None:
-        return blocked
-
     resolved = await _resolve_canonical_spec(
         pool=pool,
         cache=cache,
@@ -419,7 +394,6 @@ async def handle_event_sse(
     if route is None or not route.supports_sse:
         return not_found("Event channel not found.", instance=request.url.path)
 
-    limits = await resolve_limits_for_tenant(pool, tenant, settings=cfg)
     seed = _parse_seed(request.query_params)
     recording = _message_capture(capture, capture_recorder, resolved, route, "sse", project, version, api_key)
 

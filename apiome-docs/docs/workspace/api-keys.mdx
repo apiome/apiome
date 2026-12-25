@@ -70,6 +70,9 @@ Give pipelines the narrowest preset that works: a contract gate needs only `diff
 scopes cannot be changed after it is created — create a new key instead. See [CI diff
 gate](../reference/ci/ci-diff-gate.md) for the gate that uses `diff:read`.
 
+On the mock server, only a **Full access** key opens a private draft mock. A key with `pact:read` can
+also call a [pact stub](../reference/mock-runtime/mock-pact-stubs.md).
+
 ### A key for a usage source
 
 An OpenTelemetry Collector, a log shipper or any other traffic source sends usage events with a

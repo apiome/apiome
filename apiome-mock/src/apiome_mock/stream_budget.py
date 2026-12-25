@@ -22,6 +22,7 @@ from collections.abc import Callable
 import structlog
 from psycopg_pool import AsyncConnectionPool
 
+from apiome_mock.client_address import rate_limit_address
 from apiome_mock.guard import monthly_quota_exceeded
 from apiome_mock.rate_limit import TokenBucketRateLimiter
 from apiome_mock.settings import Settings
@@ -167,7 +168,7 @@ def open_stream(*, tenant: str, address: str, pool: AsyncConnectionPool, setting
 
     Args:
         tenant: Tenant slug the stream belongs to (an existing one).
-        address: Client address.
+        address: Client address; an IPv6 one is counted by its /64, as for the request rate (#7736).
         pool: Pool the quota re-check reads through on a cache miss.
         settings: Supplies the ``stream_*`` limits.
 
@@ -175,6 +176,7 @@ def open_stream(*, tenant: str, address: str, pool: AsyncConnectionPool, setting
         The stream, which the caller must :meth:`~MockStream.release`; ``None`` when the tenant or
         the address already has as many open as it may.
     """
+    address = rate_limit_address(address)
     if not _slots.acquire(
         tenant,
         address,

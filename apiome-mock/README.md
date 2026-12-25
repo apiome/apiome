@@ -8,6 +8,13 @@ Public URL shape:
 https://mock.<host>/{tenant}/{project}/{version}/<spec-path>
 ```
 
+## Behind a proxy
+
+Rate limits count the caller's address. Set `APIOME_MOCK_TRUSTED_PROXIES` to your reverse proxy's
+address, or every caller counts as the proxy. Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` to the same value
+here, on apiome-rest and on apiome-browse, so the requests they relay count for the person who sent
+them. Details: [Mock rate limits](../apiome-docs/docs/admin/operating-apiome.mdx#mock-rate-limits).
+
 ## Portable mock bundles (PMR-1.1)
 
 A mock bundle is a single signed JSON document that pins a version's spec, mock settings, and

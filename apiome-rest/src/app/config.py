@@ -1746,6 +1746,17 @@ class Settings(BaseSettings):
         ),
         description="Shared secret presented to apiome-mock's internal preview endpoint.",
     )
+    mock_client_address_secret: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "APIOME_MOCK_CLIENT_ADDRESS_SECRET",
+            "mock_client_address_secret",
+        ),
+        description=(
+            "Secret shared with apiome-mock (and Browse) that signs the caller's address on relayed "
+            "mock requests (#7736); unset sends no address, so all callers count as this service."
+        ),
+    )
     mock_preview_timeout_seconds: float = Field(
         default=10.0,
         validation_alias=AliasChoices(

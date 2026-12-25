@@ -84,6 +84,15 @@ def test_releasing_a_stream_twice_gives_back_one_slot() -> None:
     assert open_stream_count() == 1
 
 
+def test_an_ipv6_callers_streams_are_counted_by_its_64() -> None:
+    settings = _settings(stream_max_per_address=1)
+    opened = [
+        open_stream(tenant="t", address=address, pool=_pool(), settings=settings)  # type: ignore[arg-type]
+        for address in ("2001:db8::1", "2001:db8::2", "2001:db8:0:1::1")
+    ]
+    assert [stream is not None for stream in opened] == [True, False, True]
+
+
 def _stream(settings: Any, pool: Any = None, clock: Callable[[], float] | None = None) -> MockStream:
     return MockStream(
         slots=StreamSlots(),

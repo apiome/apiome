@@ -76,11 +76,7 @@ def test_sse_stream_returns_event_payload(mock_pool: MagicMock, monkeypatch: pyt
     request = Request(scope)
 
     async def _run() -> bytes:
-        with (
-            patch("apiome_mock.event_transport.get_canonical_access_status", AsyncMock(return_value="ok")),
-            patch("apiome_mock.event_transport.resolve_limits_for_tenant", AsyncMock(return_value=None)),
-            patch("apiome_mock.event_transport.enforce_mock_limits", AsyncMock(return_value=None)),
-        ):
+        with patch("apiome_mock.event_transport.get_canonical_access_status", AsyncMock(return_value="ok")):
             response = await handle_event_sse(
                 request,
                 tenant="demo",

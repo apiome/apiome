@@ -141,6 +141,7 @@ def build_synthetic_request(
     project: str,
     version: str,
     host: str = "internal.invalid",
+    client_host: str = "127.0.0.1",
 ) -> Request:
     """Build the Starlette request the serving pass will read.
 
@@ -150,6 +151,7 @@ def build_synthetic_request(
         project: Project slug, for the URL path.
         version: Version label, for the URL path.
         host: Host header to synthesise when the caller declared none.
+        client_host: The caller's address; a scenario sequence without a session counts per address.
 
     Returns:
         The request, ready to hand to the serving pass.
@@ -177,7 +179,7 @@ def build_synthetic_request(
         "root_path": "",
         "query_string": query_string.encode("latin-1"),
         "headers": raw_headers,
-        "client": ("127.0.0.1", 0),
+        "client": (client_host, 0),
         "server": (host, 443),
     }
 

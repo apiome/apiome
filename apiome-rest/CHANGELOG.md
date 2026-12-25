@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.985.0] - 2026-12-25
+
+### Security
+- **The mock limits callers of `/v1/mock/{id}` one by one (RMK-12, #7736).** OpenAPI 1.797.0.
+  - The sandbox hop names the caller in a signed `X-Apiome-Client-Address` header
+    (`APIOME_MOCK_CLIENT_ADDRESS_SECRET`, shared with apiome-mock); unset sends none.
+
 ## [1.984.10] - 2026-12-24
 
 ### Fixed

@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from fastapi.responses import Response
 
 from apiome_mock import broker_producer as producer_module
 from apiome_mock import channel_routes, event_transport
@@ -105,7 +106,7 @@ def env(monkeypatch, mock_pool):
 
     async def enforce(**kwargs):
         state.setdefault("limit_calls", []).append(kwargs["client_host"])
-        return MagicMock() if state["blocked"] else None
+        return Response(status_code=429) if state["blocked"] else None
 
     async def tick_state(pool, version_id):
         state["tick_reads"] = state.get("tick_reads", 0) + 1
@@ -385,7 +386,7 @@ def mock_app(monkeypatch, mock_pool):
     limits = SimpleNamespace(tenant_id=_TENANT_ID)
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
-        patch("apiome_mock.server.resolve_limits_for_tenant", new=AsyncMock(return_value=limits)),
+        patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=limits)),
         patch("apiome_mock.server.record_mock_request", new=MagicMock()),
     ):
         app = create_app()
