@@ -44,6 +44,11 @@ Migrations follow Flyway conventions (a self-contained TypeScript engine — no 
   no limit), so an `ALTER TABLE` stuck behind a long query gives up instead of stalling every
   query on that table behind it. The script is then rolled back and run again, up to 3 more times
   (`--lock-retries <n>`), waiting 2 s, 4 s, 6 s between tries.
+- **Invalid indexes** — `migrate` (and `--dry-run`) refuses with exit code 1 while an index in the
+  `apiome` schema is INVALID, which a failed `CREATE INDEX CONCURRENTLY` leaves behind: `CREATE INDEX
+  IF NOT EXISTS` would keep it by name, and the script could then drop the index it replaces. The
+  message prints the `REINDEX` or `DROP` that repairs each one. An index that a pending
+  `-- apiome:no-transaction` script drops and rebuilds is let through.
 - **Outside a transaction** — a script whose opening comments include the line
   `-- apiome:no-transaction` runs one statement at a time in autocommit, so it can use
   `CREATE INDEX CONCURRENTLY`. Its history row is written first with `success = false` and set
@@ -62,6 +67,12 @@ Migrations follow Flyway conventions (a self-contained TypeScript engine — no 
   DROP INDEX CONCURRENTLY IF EXISTS apiome.idx_versions_x;
   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_versions_x ON apiome.versions (x);
   ```
+- **State the locks truthfully** — a script holds every lock it takes until it commits. `ADD
+  CONSTRAINT … NOT VALID` followed by `VALIDATE CONSTRAINT` **in the same script** therefore still
+  scans the table under the `ACCESS EXCLUSIVE` lock of the `ADD`: put the `VALIDATE` in a separate,
+  later script. The headers of V407, V457 and V479 say that their one-script form takes no long
+  lock. That is wrong; don't copy it. (They stay as released: a changed comment changes the
+  checksum.) For the same reason, build indexes before you drop any, and put a backfill last.
 
 ```bash
 apiome-db migrate                 # apply pending migrations

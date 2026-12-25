@@ -85,7 +85,8 @@ class FakeClient {
       /^SET (LOCAL )?lock_timeout/.test(text) ||
       text.startsWith("CREATE SCHEMA IF NOT EXISTS") ||
       text.startsWith("CREATE UNIQUE INDEX IF NOT EXISTS") ||
-      text.includes("pg_advisory_unlock")
+      text.includes("pg_advisory_unlock") ||
+      text.includes("indisvalid")
     ) {
       return { rows: [] };
     }

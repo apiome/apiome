@@ -1720,7 +1720,35 @@ If `migrate` reports that `public.flyway_schema_history` records a version as ap
 once, two migrations ran at once before this lock existed. Run `apiome-db repair`: it keeps the
 first record of each version and removes the others, then run `migrate` again.
 
+## When `migrate` refuses because of an invalid index
+
+A `CREATE INDEX CONCURRENTLY` that fails or is cancelled leaves an index behind that PostgreSQL marks
+invalid and never reads. A migration would find an index of that name, skip its own build, and could
+then drop the index it replaces. So while the `apiome` schema holds an invalid index and migrations
+are pending, `migrate` and `migrate --dry-run` stop with exit code `1` and change nothing:
+
+```text
+apiome-db: Refusing to migrate: 1 invalid index(es): apiome.idx_classes_version_id_fk on apiome.classes.
+```
+
+1. Check that no index build is still running: `SELECT * FROM pg_stat_progress_create_index;`. An index
+   counts as invalid until its concurrent build ends. If one is running, let it finish.
+2. Run the statement the message prints for each index, outside a transaction. It is
+   `REINDEX INDEX CONCURRENTLY …`, or `DROP INDEX CONCURRENTLY …` for the copies an interrupted
+   `REINDEX` left (their names end in `_ccnew` or `_ccold`). Neither blocks reads or writes.
+3. Run `migrate` again.
+
+If the rebuild fails too, its message says why, for example duplicate rows under a unique index.
+
+An index that a pending `-- apiome:no-transaction` migration left invalid needs nothing from you:
+that migration drops and builds it again.
+
 ## Upgrade a large database without blocking writes
+
+:::warning Upgrading across `V400` to `V490`
+Building indexes ahead of time does not avoid the long locks of these migrations. Upgrade in a
+maintenance window: see [Upgrade notes — database (RC10)](./upgrade-to-rc10-database.mdx).
+:::
 
 Each `apiome-db` migration runs in one transaction, so an index it creates blocks writes to that
 table while the index builds. A migration that starts with the comment `-- apiome:no-transaction`
@@ -1733,10 +1761,18 @@ milliseconds. On a large one, build the indexes yourself before you deploy:
 2. Run each one against the database as `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, keeping the
    index name. A concurrent build does not block writes and cannot run inside a transaction, so
    run the statements one at a time.
-3. Deploy as usual. The migration finds the indexes already there and skips them.
+3. Check that every build succeeded. This must return no rows:
 
-If a concurrent build fails it leaves an invalid index behind: drop it and run the statement again
-before you deploy.
+   ```sql
+   SELECT indexrelid::regclass AS index, indrelid::regclass AS "table"
+     FROM pg_index
+    WHERE NOT indisvalid;
+   ```
+
+   A failed build leaves an invalid index behind. Repair it with `REINDEX INDEX CONCURRENTLY <index>`
+   before you deploy; `migrate`
+   [refuses to run](#when-migrate-refuses-because-of-an-invalid-index) until you do.
+4. Deploy as usual. The migration finds the indexes already there and skips them.
 
 Some migrations replace an index with a wider one (for example `V413` to `V417`, which add the
 indexes the DBP-1.11 plan check found missing). Build the new index concurrently as above; the
@@ -1750,7 +1786,8 @@ index, which is the slowest to build.
 `V422` adds two stored columns to `versions` (`lint_error_count` and `sunset_at`, which Home and
 the sunset timeline filter on). Adding a stored column rewrites the table, and reads and writes of
 `versions` wait while it does. That took about a second for 200,000 versions on the scale
-database. Schedule the upgrade for a quiet time. Its two indexes are on the new columns, so they
+database, which held no embeddings; with them it takes longer, because the vector index is rebuilt too.
+Schedule the upgrade for a quiet time. Its two indexes are on the new columns, so they
 cannot be built ahead of the upgrade.
 
 `V424` (DBP-1.16) adds `versions.operation_count` and `versions.schema_count`, and five trigram

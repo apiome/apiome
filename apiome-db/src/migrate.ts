@@ -20,6 +20,8 @@
  *   script, so each one starts from the defaults on a fresh install and an upgrade alike.
  * - A script whose leading comments hold `-- apiome:no-transaction` runs statement by statement in
  *   autocommit (for `CREATE INDEX CONCURRENTLY`); see `migration-script.ts`.
+ * - Nothing runs while an `apiome` index is INVALID (a failed `CREATE INDEX CONCURRENTLY`), unless
+ *   a pending script rebuilds it (#7799); see `invalid-indexes.ts`.
  */
 
 import fs from "node:fs/promises";
@@ -29,7 +31,8 @@ import { fileURLToPath } from "node:url";
 import type pg from "pg";
 
 import { CliError } from "./errors.js";
-import { isNoTransactionScript, splitStatements } from "./migration-script.js";
+import { findInvalidIndexes, invalidIndexError } from "./invalid-indexes.js";
+import { concurrentlyDroppedIndexes, isNoTransactionScript, splitStatements } from "./migration-script.js";
 
 /** Flyway versioned-migration filename: `V<version>__<description>.sql`. */
 const MIGRATION_FILE_PATTERN = /^V(\d+(?:[._]\d+)*)__(.+)\.sql$/;
@@ -900,6 +903,27 @@ export async function applyPendingMigrations(
   return withMigrationLock(client, opts, () => applyUnlocked(client, opts, policy));
 }
 
+/**
+ * Stop when an index in the `apiome` schema is INVALID, unless a pending no-transaction script
+ * drops and rebuilds it (what an interrupted run of that script leaves behind).
+ *
+ * @param client - Open connection.
+ * @param scriptsDir - Directory holding the scripts.
+ * @param pending - The scripts about to run.
+ * @throws CliError (exit 1) naming each index and the statement that repairs it.
+ */
+async function checkInvalidIndexes(client: pg.Client, scriptsDir: string, pending: string[]): Promise<void> {
+  const invalid = await findInvalidIndexes(client, APP_SCHEMA);
+  if (invalid.length === 0) return;
+  const rebuilt = new Set<string>();
+  for (const file of pending) {
+    const sql = await fs.readFile(path.join(scriptsDir, file), "utf8");
+    for (const name of concurrentlyDroppedIndexes(sql)) rebuilt.add(name);
+  }
+  const unrepaired = invalid.filter((index) => !rebuilt.has(index.name));
+  if (unrepaired.length > 0) throw invalidIndexError(unrepaired);
+}
+
 /** The body of {@link applyPendingMigrations}, run under the lock (or as a dry run). */
 async function applyUnlocked(client: pg.Client, opts: ApplyOptions, policy: LockPolicy): Promise<ApplyResult> {
   const { scriptsDir, dryRun = false } = opts;
@@ -909,6 +933,7 @@ async function applyUnlocked(client: pg.Client, opts: ApplyOptions, policy: Lock
   if (status.pending.length === 0) {
     return { applied: [], skipped: status.applied, baselined: [], dryRun };
   }
+  await checkInvalidIndexes(client, scriptsDir, remaining);
   if (dryRun) {
     return { applied: remaining, skipped: status.applied, baselined, dryRun: true };
   }

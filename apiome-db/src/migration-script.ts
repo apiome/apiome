@@ -170,6 +170,23 @@ function bareIndexName(name: string): string {
 }
 
 /**
+ * The indexes a no-transaction script drops with `DROP INDEX CONCURRENTLY IF EXISTS`. An INVALID
+ * index among them is one an interrupted run of the script left, which its next run repairs.
+ *
+ * @param sql - Script text.
+ * @returns Bare index names, lower-cased; empty for a script that runs in a transaction.
+ */
+export function concurrentlyDroppedIndexes(sql: string): Set<string> {
+  const names = new Set<string>();
+  if (!isNoTransactionScript(sql)) return names;
+  for (const statement of splitStatements(sql)) {
+    const drop = DROP_INDEX_CONCURRENTLY.exec(normalise(statement));
+    if (drop?.[1]) names.add(bareIndexName(drop[1]));
+  }
+  return names;
+}
+
+/**
  * Why a no-transaction script is not safe to run again, or nothing when it is.
  *
  * Every statement must have one of the idempotent shapes above, and the script must not control
