@@ -6,6 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
@@ -83,7 +84,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Tenant not found' }, { status: 404 });
     }
 
-    const body = await request.json().catch(() => ({}));
+    const body = await jsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
     const projectId = body?.projectId;
     if (!projectId) {
       return NextResponse.json({ success: false, error: 'Project ID is required' }, { status: 400 });

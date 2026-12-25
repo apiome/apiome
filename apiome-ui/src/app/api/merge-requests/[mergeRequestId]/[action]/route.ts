@@ -12,6 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { proxyRestPost } from '@lib/primitives-api-proxy';
 import { reviewFailure } from '../../../reviews/review-proxy';
 import {
@@ -48,7 +49,8 @@ export async function POST(
     if (!ACTIONS.has(action)) return reviewFailure('Unknown action', 404);
     const ctx = await resolveMergeRequestContext(mergeRequestId);
     if (ctx instanceof NextResponse) return ctx;
-    const raw = (await request.json().catch(() => ({}))) as Record<string, unknown> | null;
+    const raw = await optionalJsonBodyOr400(request);
+    if (raw instanceof NextResponse) return raw;
     const body: Record<string, unknown> = {};
     for (const field of FORWARDED_FIELDS[action]) {
       if (raw && raw[field] !== undefined) body[field] = raw[field];

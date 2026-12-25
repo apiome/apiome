@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { forwardOwnersRequest, isEntityRef, resolveTenant, tenantUrl } from '@lib/owners-proxy';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,7 @@ export async function GET(_request: NextRequest, context: Params) {
 }
 
 export async function PUT(request: NextRequest, context: Params) {
-  const raw = (await request.json().catch(() => ({}))) as { team?: unknown };
+  const raw = await jsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   return forward('PUT', context, { team: typeof raw.team === 'string' ? raw.team : '' });
 }

@@ -3,6 +3,7 @@
  * POST /api/schemas/suites/[suiteId]/runs — execute the suite against a revision
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { getAuthenticatedTenantContext } from '@lib/primitives-api-proxy';
 import { forwardSuiteRequest, normalizeId } from '@lib/schema-suite-proxy';
 
@@ -44,7 +45,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     if ('error' in suite) {
       return NextResponse.json({ success: false, error: suite.error }, { status: 400 });
     }
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
     const forwarded: Record<string, unknown> = {};
     if (typeof body.version === 'string') forwarded.version = body.version;
     if (typeof body.trigger === 'string') forwarded.trigger = body.trigger;

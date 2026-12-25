@@ -14,7 +14,8 @@
  *
  * A refusal keeps REST's status and its stable `sso-*` code (`code`) beside the message, so the
  * page can tell "claimed by another workspace" from "checked too often". The request body may
- * carry a write-only secret: it is relayed verbatim and never logged.
+ * carry a write-only secret: every field is relayed as sent and never logged. A body that is not a
+ * JSON object is a 400.
  *
  * A successful write clears this process's routable-provider cache, so the next sign-in sees an
  * enabled provider, a disabled one or a newly verified domain at once.
@@ -23,6 +24,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { invalidateSsoProviderCache } from '@lib/auth/sso-provider-resolver';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { getAuthenticatedTenantContext, type SessionUser } from '@lib/primitives-api-proxy';
 import { restErrorMessage } from '@lib/rest-error-message';
 import { createRestAuthHeaders, REST_API_BASE_URL } from '@lib/rest-auth';
@@ -69,9 +71,11 @@ async function forward(request: NextRequest, segments: string[], method: string)
     cache: 'no-store',
   };
   if (method === 'POST' || method === 'PATCH') {
-    const body = await request.text();
-    if (body) {
-      init.body = body;
+    // Optional: a domain's `verify` takes no body.
+    const body = await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
+    if (Object.keys(body).length > 0) {
+      init.body = JSON.stringify(body);
       init.headers = { ...init.headers, 'Content-Type': 'application/json' };
     }
   }

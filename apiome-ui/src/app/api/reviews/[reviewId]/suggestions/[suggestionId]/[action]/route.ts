@@ -7,6 +7,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { proxyRestPost } from '@lib/primitives-api-proxy';
 import { SUGGESTION_ERROR_MESSAGES } from '@lib/review-suggestions';
 import {
@@ -36,7 +37,8 @@ export async function POST(
     if (!ACTIONS.has(action)) return reviewFailure('Unknown action', 404);
     const ctx = await resolveReviewContext(reviewId);
     if (ctx instanceof NextResponse) return ctx;
-    const body = (await request.json().catch(() => ({}))) as { reason?: unknown };
+    const body = await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
     const payload = action === 'reject' && typeof body?.reason === 'string' && body.reason.trim() ? { reason: body.reason } : {};
     const { data, error, status, detail } = await proxyRestPost(
       ctx.user,

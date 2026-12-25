@@ -5,7 +5,8 @@
  * The confirm is the browser's to give: this forwards `confirm` only when it is literally `true`.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const raw = (await request.json().catch(() => ({}))) as { confirm?: unknown };
+  const raw = await optionalJsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   return forwardConnectorRequest(tenantUrl(resolved.slug, 'document-store/cleanup'), {
     method: 'POST',
     user: resolved.user,

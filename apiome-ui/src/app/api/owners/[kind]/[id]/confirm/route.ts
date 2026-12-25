@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { forwardOwnersRequest, isEntityRef, resolveTenant, tenantUrl } from '@lib/owners-proxy';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ki
   if (!isEntityRef(kind, id)) {
     return NextResponse.json({ success: false, error: 'Not an ownable entity' }, { status: 400 });
   }
-  const raw = (await request.json().catch(() => ({}))) as { team?: unknown };
+  const raw = await optionalJsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   const resolved = await resolveTenant();
   if ('error' in resolved) return resolved.error;
   return forwardOwnersRequest(tenantUrl(resolved.slug, `owners/${kind}/${id}/confirm`), {

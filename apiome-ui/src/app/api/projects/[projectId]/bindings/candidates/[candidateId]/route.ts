@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { jsonBodyOr400 } from '@lib/json-body';
 import { sanitizeResolveRequest } from '@lib/draft-bindings';
 import {
   bindingsErrorResponse,
@@ -36,7 +37,9 @@ export async function POST(
     const version = versionRefFromQuery(request.url);
     if (!version) return missingVersionResponse();
 
-    const body = sanitizeResolveRequest(await request.json().catch(() => ({})));
+    const posted = await jsonBodyOr400(request);
+    if (posted instanceof NextResponse) return posted;
+    const body = sanitizeResolveRequest(posted);
     if (!body) {
       return NextResponse.json(
         { success: false, error: 'A candidate can only be applied or dismissed' },

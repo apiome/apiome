@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import {
   getAuthenticatedTenantContext,
   proxyRestDelete,
@@ -31,7 +32,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: ctx.error }, { status: ctx.status });
     }
 
-    const body = await request.json().catch(() => ({}));
+    const body = await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
 
     const { data, error, status } = await proxyRestPost(
       ctx.user,

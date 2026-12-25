@@ -5,7 +5,8 @@
  * `members:edit` are REST's.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { forwardConnectorRequest, resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
 import { isValidGraceDays } from '@lib/two-factor-policy';
 
@@ -27,7 +28,8 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  const raw = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const raw = await jsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   const body: Record<string, unknown> = {};
   if (typeof raw.require_two_factor === 'boolean') body.require_two_factor = raw.require_two_factor;
   if (isValidGraceDays(raw.grace_days)) body.grace_days = raw.grace_days;

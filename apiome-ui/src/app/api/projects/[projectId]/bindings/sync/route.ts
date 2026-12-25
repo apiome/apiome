@@ -12,6 +12,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { optionalJsonBodyOr400 } from '@lib/json-body';
 import { sanitizeComputeRequest } from '@lib/spec-sync';
 
 import {
@@ -69,7 +70,8 @@ export async function POST(
     const auth = await resolveBindingsAuth();
     if (auth instanceof NextResponse) return auth;
 
-    const body = await request.json().catch(() => ({}));
+    const body = await optionalJsonBodyOr400(request);
+    if (body instanceof NextResponse) return body;
     const detail = await callRestBinding(auth, projectId, version, {
       method: 'POST',
       suffix: '/sync',

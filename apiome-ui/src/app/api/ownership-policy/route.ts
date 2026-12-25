@@ -4,7 +4,8 @@
  * `PUT` forwards only the two policy fields. `teams:view` / `teams:edit` are REST's.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { jsonBodyOr400 } from '@lib/json-body';
 import { forwardOwnersRequest, resolveTenant, tenantUrl } from '@lib/owners-proxy';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,8 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const resolved = await resolveTenant();
   if ('error' in resolved) return resolved.error;
-  const raw = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const raw = await jsonBodyOr400(request);
+  if (raw instanceof NextResponse) return raw;
   const body: Record<string, unknown> = {};
   if ('unowned_findings_team' in raw) {
     body.unowned_findings_team = typeof raw.unowned_findings_team === 'string' && raw.unowned_findings_team ? raw.unowned_findings_team : null;
