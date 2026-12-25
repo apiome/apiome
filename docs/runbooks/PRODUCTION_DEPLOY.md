@@ -258,6 +258,44 @@ Set `APIOME_CORS_ALLOWED_ORIGINS` to include both the main app and Studio origin
 `https://*.apiome.dev` when `APIOME_CORS_ALLOWED_ORIGIN_REGEX` is unset. Credentials are
 enabled (`allow_credentials=True`) for session cookies from Studio.
 
+### 4.8 The Browse database role
+
+Browse is public and only reads. Migration V510 creates the role `apiome_browse_ro` for it, with no
+password and no right to sign in. Once per database server, after the migrations have run:
+
+```bash
+dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+ALTER ROLE apiome_browse_ro LOGIN;
+\password apiome_browse_ro
+```
+
+`\password` asks for the password twice and sends only its hash, so it reaches no log or history.
+Generate it with `openssl rand -hex 24` (hex needs no escaping in a URL) and keep it in the secret
+manager. Then set Browse's connection and restart it:
+
+```env
+DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
+```
+
+Remove any `POSTGRES_USER` / `POSTGRES_PASSWORD` or `PGUSER` / `PGPASSWORD` of the owner from Browse's
+environment.
+
+**Check it.** As the role, the first statement answers and the second is refused with
+`permission denied for table api_keys`:
+
+```bash
+psql "postgresql://apiome_browse_ro@<host>:5432/apiome" -c 'SELECT count(*) FROM apiome.browse_public_projects'
+psql "postgresql://apiome_browse_ro@<host>:5432/apiome" -c 'SELECT count(*) FROM apiome.api_keys'
+```
+
+Browse's log has no `The database role "…" can write` line after the restart. To go back, restore the
+previous `DATABASE_URL`; the role can stay.
+
+A pooler in front of PostgreSQL (PgBouncer) needs the role in its own user list too.
+
 ---
 
 ## 5. Bootstrap the first tenant & admin
@@ -336,6 +374,8 @@ dc --profile migrate run --rm migrate           # apply
 dc up -d                      # recreate rest/mcp/caddy at the new images
 dc ps                         # verify healthy
 ```
+
+The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8).
 
 Because the migration is a separate gated step, schema and code roll forward together but are
 reviewed independently. Always take the pre-migration backup — it is the §8 rollback point.

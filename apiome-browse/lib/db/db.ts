@@ -65,7 +65,11 @@ const connectionPool = new Pool({
   // `jit=off` (DBP-1.16, #7199): every Browse statement is a short read. PostgreSQL's JIT compiler
   // switches on by estimated cost, and the planner over-estimates the search palette's bounded
   // sub-selects, so a suggestion that executes in 30 ms spent a further 200 ms compiling.
-  options: `-c lock_timeout=30000 -c idle_in_transaction_session_timeout=60000 -c jit=off${statementTimeoutOption()}`,
+  //
+  // `default_transaction_read_only=on` (REL-8, #8096): PostgreSQL refuses a write on this pool
+  // whatever role it signed in as. The role should be `apiome_browse_ro` (migration V510), which has
+  // no write grant either; `lib/db/roleCheck.ts` warns at start when it is not.
+  options: `-c default_transaction_read_only=on -c lock_timeout=30000 -c idle_in_transaction_session_timeout=60000 -c jit=off${statementTimeoutOption()}`,
 });
 
 // An idle client whose connection drops emits `error` on the pool; unhandled, that event would

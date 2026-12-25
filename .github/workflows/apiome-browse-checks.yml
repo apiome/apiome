@@ -8,8 +8,12 @@ name: Apiome Browse checks
 #   built or pushed when a check fails.
 #
 # It runs on a GitHub-hosted runner (the workflow guard, #7676, refuses pull-request code on a
-# persistent self-hosted one) and has no secrets: the Browse suites need no database (the `.db`
+# persistent self-hosted one) and has no secrets: the unit suites need no database (the `.db`
 # suites skip themselves without one) and the build needs no environment.
+#
+# The `database` job (REL-8, #8096) runs the `.db` suites on a migrated PostgreSQL. One of them runs
+# every Browse statement as the read-only role, so it also runs when a migration changes: a dropped
+# and re-created table or view loses its grants.
 
 on:
   pull_request:
@@ -23,6 +27,11 @@ on:
       - 'package.json'
       - 'yarn.lock'
       - '.yarnrc.yml'
+      # The database job migrates with the apiome-db CLI.
+      - 'apiome-db/scripts/**'
+      - 'apiome-db/src/**'
+      - 'apiome-db/package.json'
+      - '.github/scripts/start-pgvector-ci.sh'
       - '.github/workflows/apiome-browse-checks.yml'
   workflow_call:
   workflow_dispatch:
@@ -73,3 +82,45 @@ jobs:
 
       - name: Type check
         run: yarn workspace apiome-browse typecheck
+
+  database:
+    name: Database tests as the read-only role
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_DB: apiome_ci
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      # Without a database the suites skip themselves; this makes that a failure.
+      BROWSE_DB_TESTS_REQUIRED: "1"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Start PostgreSQL (pgvector)
+        run: .github/scripts/start-pgvector-ci.sh apiome-browse-pg
+
+      - name: Export the database URL
+        run: echo "BROWSE_TEST_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${PG_HOST_PORT}/${POSTGRES_DB}" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      - name: Install dependencies and build the apiome-db migrator
+        run: |
+          yarn install --immutable
+          yarn workspace apiome-db build
+
+      - name: Migrate the test database
+        run: node apiome-db/dist/cli.js migrate --database-url "$BROWSE_TEST_DATABASE_URL"
+
+      - name: Database tests (vitest)
+        run: yarn workspace apiome-browse test .db.test.ts
