@@ -39,6 +39,6 @@
     "dompurify@npm:3.2.7": "npm:3.5.2"
   },
   "devDependencies": {
-    "turbo": "^2.9.6"
+    "turbo": "^2.11.17"
   }
 }
