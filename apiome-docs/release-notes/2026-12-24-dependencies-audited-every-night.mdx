@@ -1,0 +1,26 @@
+---
+slug: dependencies-audited-every-night
+title: "Dependencies are audited on every change and every night"
+description: "A check fails when a production dependency has a high or critical advisory nobody accepted, and Dependabot now updates npm, Python and Docker too."
+authors: [apiome]
+---
+
+**Added.** Until now nothing said when a package Apiome ships became vulnerable. (#8084)
+
+{/* truncate */}
+
+## Added
+
+- **The Dependency Audit check** reads the locked production packages, npm and Python, on pull
+  requests that change them and every night. It fails on a high or critical advisory.
+- **One list of accepted advisories,** `.github/dependency-allowlist.toml`. Each entry has a reason
+  and an expiry date, and the check fails once the date has passed.
+- **Weekly updates from Dependabot** for the npm workspaces, the Python packages and the Docker base
+  images, with minor and patch updates together.
+
+## Removed
+
+- **The npm lockfile at the root of the repository.** Nothing installed from it; `yarn.lock` is the one
+  in use.
+
+See [CI workflow security](/admin/ci-workflow-security#dependency-advisories).

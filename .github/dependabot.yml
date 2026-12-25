@@ -1,5 +1,10 @@
-# Actions are pinned to commit SHAs with the tag in a trailing comment (#7676). Dependabot
-# moves both the SHA and the comment, so a pin never goes stale by hand.
+# Dependabot opens weekly update pull requests (#7676, REL-4 #8084). Minor and patch updates of one
+# ecosystem come together in one pull request; a major update comes alone, because it needs reading.
+# Actions are pinned to commit SHAs with the tag in a trailing comment: Dependabot moves both, so a
+# pin never goes stale by hand.
+#
+# scripts/tests/test_audit_dependencies.py fails when a Dockerfile or uv.lock is not covered here.
+# Guide: apiome-docs/docs/admin/ci-workflow-security.mdx
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -12,3 +17,46 @@ updates:
     groups:
       actions:
         patterns: [ '*' ]
+
+  # Every Yarn workspace: they share the yarn.lock at the root.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: uv
+    directories:
+      - /apiome-cli
+      - /apiome-mcp
+      - /apiome-mock
+      - /apiome-rest
+    schedule:
+      interval: weekly
+    groups:
+      python-minor-and-patch:
+        update-types: [ minor, patch ]
+
+  # Base images. An image named by a moving tag without a version (`node:slim`) has nothing to update.
+  - package-ecosystem: docker
+    directories:
+      - /apiome-browse
+      - /apiome-db
+      - /apiome-docs
+      - /apiome-mcp
+      - /apiome-mock
+      - /apiome-rest
+      - /apiome-ui
+      - /diff-action
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor-and-patch:
+        update-types: [ minor, patch ]
+    ignore:
+      # Python 3.12 to 3.13 counts as minor, but it is a change of runtime: the tests and
+      # requires-python move with it, by hand.
+      - dependency-name: python
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]

@@ -134,7 +134,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 57 | ✅ [#8083](https://github.com/apiome/apiome/issues/8083) | L | R19.3 · all | N | Upgrade dependencies with known vulnerabilities (Next.js first), and ship the versions that were tested (REL-3). After #8082. Split by package before building. |
-| 58 | ⬜ [#8084](https://github.com/apiome/apiome/issues/8084) | S | R19.4 · ci | N | Audit dependencies in CI, and extend Dependabot beyond GitHub Actions (REL-4). After #8083. **Needs you:** turning on Dependabot alerts. |
+| 58 | ✅ [#8084](https://github.com/apiome/apiome/issues/8084) | S | R19.4 · ci | N | Audit dependencies in CI, and extend Dependabot beyond GitHub Actions (REL-4). After #8083. **Needs you:** turning on Dependabot alerts. |
 | 59 | ⬜ [#8096](https://github.com/apiome/apiome/issues/8096) | M | R20.1 · db · browse | N | Browse connects to the database as its owner: give it a read-only role (REL-8). After #8088. The first slice of #7788. **Needs you:** the role's password in production. |
 | 60 | ✅ [#7785](https://github.com/apiome/apiome/issues/7785) | M | R20.2 · db · mcp · browse | N | "Public" has three definitions: disabled projects, versions and workspaces must be hidden on Browse and MCP (RDB-16). Decided 2026-12-05: `enabled` hides content. After #8088. |
 | 61 | ✅ [#7587](https://github.com/apiome/apiome/issues/7587) | S | R20.3 · browse | Y | Search trusts the summary table, so it can show a version that was made private (RCB-8). |

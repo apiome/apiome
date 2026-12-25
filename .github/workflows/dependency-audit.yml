@@ -1,0 +1,82 @@
+name: Dependency Audit
+
+# Audits the locked production dependencies (REL-4, #8084): every Yarn workspace in yarn.lock, and the
+# uv.lock of each Python package. It fails on a high or critical advisory that
+# .github/dependency-allowlist.toml does not accept, and on an accepted one past its expiry date.
+#
+# - On pull requests that change a manifest, a lockfile, the allowlist or the audit itself.
+# - Every night on main, because an advisory is published without anyone changing a file. A failed
+#   night opens an issue (report-nightly-failure.yml).
+#
+# Contributor documentation: apiome-docs/docs/admin/ci-workflow-security.mdx
+
+on:
+  pull_request:
+    paths:
+      - '**/package.json'
+      - 'yarn.lock'
+      - '.yarnrc.yml'
+      - '**/pyproject.toml'
+      - '**/uv.lock'
+      - '**/Dockerfile'
+      - '.github/dependabot.yml'
+      - '.github/dependency-allowlist.toml'
+      - '.github/workflows/dependency-audit.yml'
+      - 'scripts/audit_dependencies.py'
+      - 'scripts/tests/test_audit_dependencies.py'
+  schedule:
+    - cron: '45 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit to a pull request cancels the older build; a build of `main` that has started
+# always finishes (GitHub keeps only the newest of those still waiting).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+
+      - name: Audit unit tests
+        run: uv run --no-project --with pyyaml==6.0.2 python -m unittest scripts/tests/test_audit_dependencies.py
+
+      # Reads the lockfiles only: no package of the pull request is installed or run.
+      - name: Audit the locked production dependencies
+        run: uv run --no-project python scripts/audit_dependencies.py
+
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [audit]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Nightly dependency audit failed
+      workflow: dependency-audit.yml

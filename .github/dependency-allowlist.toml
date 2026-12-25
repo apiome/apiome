@@ -1,0 +1,132 @@
+# Advisories Apiome accepts for a time (REL-4, #8084).
+#
+# scripts/audit_dependencies.py fails on every high or critical advisory in a production dependency
+# that is not listed here, and on every entry whose `expires` date has passed. An entry names:
+#
+#   ecosystem   "npm" (yarn.lock) or "python" (uv.lock)
+#   package     the package the advisory is about
+#   advisories  the advisory ids (GHSA-…) the reason covers
+#   expires     the last day the entry counts; at most 180 days ahead
+#   reason      why Apiome cannot be reached through it
+#
+# Upgrade first; add an entry only when that is not possible now. Remove an entry once the audit says
+# it is no longer needed. Guide: apiome-docs/docs/admin/ci-workflow-security.mdx
+
+[[accepted]]
+ecosystem = "npm"
+package = "better-auth"
+advisories = [
+  "GHSA-965c-763c-88jm",
+]
+expires = 2027-03-31
+reason = "OAuth state used as a Magic Link: needs the Magic Link plugin, which Apiome does not enable (apiome-ui/lib/auth/auth.ts)."
+
+[[accepted]]
+ecosystem = "npm"
+package = "better-auth"
+advisories = [
+  "GHSA-r4xp-prcw-77qf",
+]
+expires = 2027-03-31
+reason = "OAuth Proxy sign-in as another user: needs the OAuth Proxy plugin, which Apiome does not enable."
+
+[[accepted]]
+ecosystem = "npm"
+package = "better-auth"
+advisories = [
+  "GHSA-q84f-53jg-9ppm",
+]
+expires = 2027-03-31
+reason = "Device login approval: needs the device authorization plugin, which Apiome does not enable."
+
+[[accepted]]
+ecosystem = "npm"
+package = "better-auth"
+advisories = [
+  "GHSA-q747-mqgr-4gh7",
+]
+expires = 2027-03-31
+reason = "Phone numbers claimed before they are verified: the attack ends in a sign-in by phone. Apiome turns phone sign-in and phone password reset off (DISABLED_PHONE_NUMBER_PATHS), refuses any request outside the verify step that sets a phone number (phone-number-guard.ts), and builds no phone number into a provider profile (getUserInfo in better-auth-oauth-providers.ts)."
+
+[[accepted]]
+ecosystem = "npm"
+package = "domutils"
+advisories = [
+  "GHSA-42h4-gpjh-8xhf",
+  "GHSA-67qx-9g9r-35qr",
+]
+expires = 2027-03-31
+reason = "Parses the docs site's own pages and CSS at build time (cheerio, css-select). No visitor input reaches it."
+
+[[accepted]]
+ecosystem = "npm"
+package = "parse5"
+advisories = [
+  "GHSA-wp8c-jm64-5g84",
+]
+expires = 2027-03-31
+reason = "7.3.0 comes from the Docusaurus search plugin (cheerio), which parses the docs site's own pages at build time, and from jsdom in tests. The app's Markdown renderer uses 8.1.1, which is fixed."
+
+[[accepted]]
+ecosystem = "npm"
+package = "serialize-javascript"
+advisories = [
+  "GHSA-5c6j-r48x-rmvq",
+]
+expires = 2027-03-31
+reason = "Serializes webpack options while the docs site builds (copy-webpack-plugin, css-minimizer-webpack-plugin). No visitor input reaches it."
+
+[[accepted]]
+ecosystem = "npm"
+package = "tar"
+advisories = [
+  "GHSA-25mm-r35j-6hgm",
+  "GHSA-343g-5v7x-x325",
+  "GHSA-3wwj-8j6r-q339",
+  "GHSA-4pf9-5fpx-xmr6",
+  "GHSA-5qxq-cgm8-6j7r",
+  "GHSA-6wwr-g865-f46r",
+  "GHSA-72fp-85cc-g945",
+  "GHSA-7c32-79xj-j3jp",
+  "GHSA-9239-v992-p74f",
+  "GHSA-98v3-7xjr-fg83",
+  "GHSA-9hmx-4f52-v64x",
+  "GHSA-ffhw-4r4q-5cwv",
+  "GHSA-gvrf-jx37-rjv5",
+  "GHSA-hqgx-p3r3-2cfg",
+  "GHSA-jmj2-9c5q-vw73",
+  "GHSA-mhqm-9wj8-w7r4",
+  "GHSA-mpg7-vg3p-wc3m",
+  "GHSA-qv2w-fc3h-pm27",
+  "GHSA-rgjp-p5j7-w36x",
+  "GHSA-wpwg-r92p-fjjh",
+  "GHSA-xm6h-2993-3ch9",
+]
+expires = 2027-03-31
+reason = "Unpacks the Node.js headers while native modules compile during `yarn install` (node-gyp). Never runs in a served image, and reads only nodejs.org's own archive."
+
+[[accepted]]
+ecosystem = "npm"
+package = "tinypool"
+advisories = [
+  "GHSA-5gmw-xhrv-c9v3",
+  "GHSA-85c8-ppgw-ccpr",
+]
+expires = 2027-03-31
+reason = "Runs worker threads while the docs site builds, and in the test runner, with options written in their own code. It is in no image Apiome serves from."
+
+[[accepted]]
+ecosystem = "npm"
+package = "websocket-driver"
+advisories = [
+  "GHSA-7487-9gcw-9w8w",
+  "GHSA-9g4r-f5gq-qjrr",
+  "GHSA-c4gv-fww2-jp3r",
+  "GHSA-j7r2-xppq-m353",
+  "GHSA-mxfr-rg9v-vp3c",
+  "GHSA-pgmr-8h6h-x8vv",
+  "GHSA-v36f-rjg3-3v46",
+  "GHSA-v674-7268-hvqh",
+]
+expires = 2027-03-31
+reason = "Only `docusaurus start`, the local preview server, opens this socket (sockjs, webpack-dev-server). The docs image serves static files."
