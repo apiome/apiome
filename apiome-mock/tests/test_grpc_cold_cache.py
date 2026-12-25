@@ -24,6 +24,7 @@ from app.canonical_model import Message, MessageRole, Operation, OperationKind, 
 from apiome_mock.canonical_loader import LoadedCanonicalSpec
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.grpc_transport import GrpcMockRuntime
+from apiome_mock.settings import Settings
 from test_grpc_transport import _rpc_loaded
 
 _SERVICE = "echo.v1.EchoService"
@@ -99,7 +100,8 @@ async def _with_server(runtime: GrpcMockRuntime, body: Callable[[grpc.aio.Channe
 
 
 def _runtime(cache: CanonicalSpecCache) -> GrpcMockRuntime:
-    return GrpcMockRuntime(pool=None, cache=cache, settings=None)  # type: ignore[arg-type]
+    settings = Settings(database_url="postgresql://localhost/db")  # type: ignore[arg-type]
+    return GrpcMockRuntime(pool=None, cache=cache, settings=settings)  # type: ignore[arg-type]
 
 
 async def _unary(channel: grpc.aio.Channel, method: str = "Echo", metadata: Any = _METADATA) -> bytes:

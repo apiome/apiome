@@ -1,6 +1,6 @@
 {
   "name": "apiome-mock",
-  "version": "0.26.17",
+  "version": "0.26.18",
   "license": "Apache-2.0",
   "private": true,
   "description": "Yarn workspace anchor for the apiome-mock Python package (uv + pyproject.toml).",

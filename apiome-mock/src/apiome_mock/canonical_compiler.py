@@ -28,6 +28,7 @@ from apiome_mock.fixture_packs import merged_template_data, parse_fixture_packs
 from apiome_mock.graphql_resolver import DeclaredExamples, collect_declared_examples
 from apiome_mock.graphql_schema import GraphQlMockSettings, build_executable_schema, parse_graphql_settings
 from apiome_mock.kafka_channels import SUPPORT_NOT_KAFKA, KafkaChannel, compile_kafka_channel
+from apiome_mock.message_resolver import FrameCache
 from apiome_mock.scenarios import Scenario, parse_active_scenario, parse_scenarios
 
 _WS_PROTOCOLS = frozenset({"ws", "websocket", "wss"})
@@ -105,6 +106,8 @@ class CompiledCanonicalSpec:
     event_channels: tuple[EventChannelRoute, ...]
     grpc_methods: tuple[GrpcMethodRoute, ...]
     graphql: GraphQlRoute | None = None
+    #: Rendered event frames, shared by every subscription to this version (#7758).
+    frames: FrameCache = field(default_factory=FrameCache, compare=False, repr=False)
 
     @property
     def cache_key(self) -> tuple[str, str, str]:

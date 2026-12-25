@@ -182,6 +182,84 @@ class Settings(BaseSettings):
     )
     grpc_host: str = Field(default="127.0.0.1", min_length=1)
     grpc_port: int = Field(default=8776, ge=1, le=65535)
+    grpc_max_concurrent_rpcs: int = Field(
+        default=1000,
+        ge=1,
+        le=100_000,
+        description="gRPC calls served at once; one more is refused with RESOURCE_EXHAUSTED (#7758).",
+    )
+    grpc_max_message_bytes: int = Field(
+        default=1_048_576,
+        ge=1024,
+        le=104_857_600,
+        description="Largest gRPC message the listener reads (#7758).",
+    )
+    grpc_keepalive_seconds: float = Field(
+        default=60.0,
+        ge=1.0,
+        le=7200.0,
+        description="Seconds between the pings that find dead gRPC connections (#7758).",
+    )
+    grpc_keepalive_timeout_seconds: float = Field(
+        default=20.0,
+        ge=1.0,
+        le=600.0,
+        description="Seconds a gRPC client has to answer a ping before its connection is closed (#7758).",
+    )
+    stream_max_per_tenant: int = Field(
+        default=100,
+        ge=1,
+        le=100_000,
+        description="SSE / WebSocket subscriptions and gRPC calls one tenant may have open, per process (#7758).",
+    )
+    stream_max_per_address: int = Field(
+        default=20,
+        ge=1,
+        le=100_000,
+        description="Subscriptions and gRPC calls one client address may have open, per process (#7758).",
+    )
+    stream_max_lifetime_seconds: float = Field(
+        default=3600.0,
+        gt=0,
+        le=86_400.0,
+        description="How long one stream may stay open before the mock ends it (#7758).",
+    )
+    stream_max_messages: int = Field(
+        default=10_000,
+        ge=1,
+        le=10_000_000,
+        description="Messages one stream may carry, both directions together (#7758).",
+    )
+    stream_recheck_messages: int = Field(
+        default=20,
+        ge=1,
+        le=10_000,
+        description="A stream re-checks its tenant's monthly quota every this many messages (#7758).",
+    )
+    stream_inbound_rps: float = Field(
+        default=20.0,
+        gt=0,
+        le=10_000.0,
+        description="WebSocket frames per second one address may send to one tenant's channels (#7758).",
+    )
+    ws_max_message_bytes: int = Field(
+        default=65_536,
+        ge=1024,
+        le=16_777_216,
+        description="Largest WebSocket frame a client may send; a bigger one closes the socket (1009) (#7758).",
+    )
+    http_keep_alive_seconds: int = Field(
+        default=5,
+        ge=1,
+        le=3600,
+        description="Seconds an idle HTTP keep-alive connection is kept open (#7758).",
+    )
+    http_max_connections: int = Field(
+        default=1000,
+        ge=0,
+        le=1_000_000,
+        description="Open HTTP and WebSocket connections past which the server answers 503 (0 = no limit) (#7758).",
+    )
     callbacks_enabled: bool = Field(
         default=False,
         description="Deliver contract callbacks/webhooks outbound (#4746, PMR-2.3).",

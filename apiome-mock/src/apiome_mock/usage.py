@@ -1,7 +1,8 @@
 """Daily mock usage rollups (#4420, SIM-1.5), batched in process (#7207, DBP-1.24).
 
-Every served mock request (and every streamed SSE / WebSocket / gRPC / Kafka message) counts once in
-``apiome.mock_usage``; every broker publish outcome also counts in
+Every served mock request counts once in ``apiome.mock_usage``. An SSE or WebSocket subscription and
+a gRPC call are one request each, whatever they stream (#7758); a published Kafka record is one too.
+Every broker publish outcome also counts in
 ``apiome.mock_event_publish_usage``. Writing each count as its own statement made the counter the
 hottest row in the database — all traffic for one version updates the same
 ``(tenant, project, version, day)`` row — and gave every request a pooled connection of its own.
@@ -89,7 +90,7 @@ class UsageRecorder:
     # -- counting ---------------------------------------------------------------------------------
 
     def add_request(self, *, tenant_id: UUID, project_slug: str, version_label: str, count: int = 1) -> None:
-        """Count ``count`` served requests (or streamed messages) for a version, today (UTC).
+        """Count ``count`` served requests for a version, today (UTC).
 
         Args:
             tenant_id: Tenant that owns the version.
