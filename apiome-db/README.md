@@ -203,7 +203,9 @@ should not be exposed over an HTTP service. Consequences:
     `bcrypt.checkpw(rawKey, key_hash)`.
   - Passwords = `bcrypt(password, 10)`.
 - Treat it like `psql`: run it from a trusted operator host, prefer `--password-stdin` /
-  `--random-password` over passing secrets as visible CLI args, and keep an audit trail.
+  `--random-password` over passing secrets as visible CLI args.
+- Every command that changes a user, a tenant, a membership or an API key writes a row to
+  `apiome.access_audit` in the same transaction (see [Audit trail](#audit-trail)).
 
 ### Build / run
 
@@ -267,7 +269,7 @@ users delete   <email|id> [--hard]
 
 tenants create      --name [--slug] [--description] [--disabled] [--sample-creator <email|id>]
 tenants list        [--all]
-tenants delete      <slug|id> [--hard]
+tenants delete      <slug|id> [--hard [--confirm-slug <slug>]]
 tenants add-user    <slug|id> <email|id> [--admin]
 tenants remove-user <slug|id> <email|id> [--admin-only]
 tenants members     <slug|id>
@@ -282,19 +284,56 @@ Soft-delete is the default for `delete`/`revoke` (`deleted_at` set, row disabled
 removes the row. References accept either a UUID id or the natural key (user email, tenant
 slug, API-key prefix).
 
+`tenants delete --hard` is permanent and takes every row that cascades from the tenant: over 400
+tables can hold some. It first lists how many rows each table would lose, then asks you to type the
+tenant's slug. `--yes` does not confirm it; without a terminal, pass `--confirm-slug <slug>`. Run it
+without either to see the list and delete nothing. PostgreSQL still refuses to delete a tenant whose
+projects hold classes or other rows that do not cascade; nothing is deleted then. Use the soft delete.
+
+#### Audit trail
+
+The row is written in the transaction that makes the change, so a change that cannot be recorded is
+not made, and a command that changes nothing records nothing. `actor_id` is NULL (the CLI signs in to
+the database, not as a person), `actor_label` is `apiome-db CLI` and `source` is `cli`. Rows join the
+tenant's hash chain, so administrators see them in **Access audit**.
+
+| Action | Written by | Chain |
+|--------|------------|-------|
+| `cli.user.created`, `cli.user.password_reset`, `cli.user.deleted` | `users create`, `set-password`, `delete` | none (`tenant_id` NULL) |
+| `cli.tenant.created`, `cli.tenant.sample_provisioned` | `tenants create`, `provision-sample` | the tenant's |
+| `cli.tenant.deleted` | `tenants delete` | the tenant's; with `--hard`, none, with the row counts in `detail` |
+| `cli.member.added`, `cli.member.admin_granted` | `tenants add-user` | the tenant's |
+| `cli.member.removed`, `cli.member.admin_revoked` | `tenants remove-user` | the tenant's |
+| `cli.api_key.created`, `cli.api_key.revoked` | `api-keys create`, `revoke` | the tenant's |
+
+`detail` holds ids, scopes and flags, never a password or a key. To read the rows without a tenant:
+
+```sql
+SELECT created_at, action, target, detail FROM apiome.access_audit
+ WHERE tenant_id IS NULL AND action LIKE 'cli.%' ORDER BY created_at DESC;
+```
+
 ## Backups & disaster recovery
 
-Scheduled, encrypted backups and point-in-time recovery (PITR) for the database, exposed through
-the `backup` command group. The full operational procedure — RPO/RTO targets, scheduling, restore
-steps, and the monthly DR drill — is in
+Scheduled, encrypted full backups of the database, and a data-record export / replay, exposed
+through the `backup` command group. The full operational procedure — RPO/RTO targets, scheduling,
+restore steps, and the monthly DR drill — is in
 [`docs/runbooks/BACKUP_AND_DR.md`](../docs/runbooks/BACKUP_AND_DR.md).
 
-Two backup kinds, both AES-256-GCM encrypted at rest and mirrored off-site:
+`backup create` writes one of two things, both AES-256-GCM encrypted at rest and mirrored off-site:
 
-- **Logical, scoped** (`--tenant`/`--project`) — exports the event/snapshot model
-  (`class_schema`, `data_record`, `data_snapshot`) as a JSON dataset. This is what PITR replays.
-- **Full database** (`--full`) — a `pg_dump` (custom format) of the connected database for
-  total-loss DR. Roles and other cluster-wide objects are not included (see the runbook).
+- **Full database backup** (`--full`) — a `pg_dump` (custom format) of the connected database. This
+  is the backup to rely on. Roles and other cluster-wide objects are not included (see the runbook).
+- **Data-record export** (`--tenant`/`--project`) — three tables as a JSON dataset: `class_schema`,
+  `data_record` and `data_snapshot`. **It is not a backup of the workspace**: projects, versions,
+  members, API keys, pacts and contracts are not in it. The three tables are read in one read-only
+  `REPEATABLE READ` transaction, so they agree with each other, and through a cursor, so the export's
+  size is not limited by memory. `backup restore` replays its events into one table,
+  `<sandbox>.replayed_records`.
+
+**Point-in-time recovery of the database** is not something this CLI does. It takes `pg_basebackup`
+with WAL archiving, or your managed service's PITR: the runbook has the set-up, the check that the
+archive has no gap (§3.5) and the recovery (§4.4).
 
 Each backup writes the (encrypted) artifact plus a plaintext `*.manifest.json` sidecar recording
 scope, size, SHA-256 integrity, encryption status, recovery-point marker, and row counts. A full
@@ -314,13 +353,15 @@ backup dump   [--out <dir>] [--offsite <dir>] [--encrypt-key-file <path>]
                                             a same-day re-run replaces it only on success
 backup create [--tenant <slug|id>] [--project <slug|id>] [--full]
               [--out <dir>] [--offsite <dir>] [--encrypt-key-file <path>]
-              [--require-encryption]        Create a backup (logical or pg_dump)
+              [--require-encryption]        Back up the database (pg_dump), or with --tenant export
+                                            its data records
 backup list   [--out <dir>]                 List backups from manifest sidecars (an unreadable
                                             manifest is skipped with a warning)
 backup restore <id> --sandbox <schema>
               [--as-of <iso8601>] [--out <dir>] [--encrypt-key-file <path>]
-                                            Restore into an isolated sandbox schema (PITR
-                                            with --as-of); never touches the live apiome schema
+                                            Replay a data-record export into an isolated sandbox
+                                            schema (up to --as-of: events whose transaction started
+                                            by then); never touches the live apiome schema
 backup decrypt <id> --to <file> [--out <dir>] [--encrypt-key-file <path>]
                                             Verify SHA-256 + key, then stream the plaintext to a
                                             new file (mode 0600); a full backup becomes an
@@ -334,8 +375,8 @@ backup prune  [--keep-days N] [--keep-last N] [--out <dir>]
 backup drill  [--backup-id <id>] [--full] [--sandbox <schema>]
               [--scratch-database <name>] [--as-of <iso8601>]
               [--rto-target-minutes N] [--rpo-target-minutes N]
-                                            Restore to a throwaway sandbox schema (logical) or
-                                            scratch database (full, via pg_restore), verify
+                                            Restore to a scratch database (full, via pg_restore)
+                                            or a throwaway sandbox schema (data records), verify
                                             against the manifest, measure RPO/RTO, then tear it
                                             down (pass/warn/fail)
 ```
@@ -356,14 +397,15 @@ export APIOME_BACKUP_KEY="$(cat /secure/apiome-backup.key)"
 export APIOME_BACKUP_DIR=/var/backups/apiome
 export APIOME_BACKUP_OFFSITE_DIR=/mnt/offsite/apiome
 
-# Create an encrypted, off-site-mirrored tenant backup.
-apiome-db backup create --tenant acme-corp --require-encryption
-
-# Recover state as of a point in time into a sandbox, then inspect.
+# Create an encrypted, off-site-mirrored backup of the database.
+apiome-db backup create --full --require-encryption
 apiome-db backup list
+
+# Export a tenant's data records, and replay them up to an instant into a sandbox.
+apiome-db backup create --tenant acme-corp --require-encryption
 apiome-db backup restore tenant-acme-corp-20260623T094730Z \
   --sandbox recovery --as-of 2026-06-23T09:29:59Z
-#   SELECT * FROM recovery.pitr_records;
+#   SELECT * FROM recovery.replayed_records;
 
 # Prove restorability and measure RPO/RTO.
 apiome-db backup drill --rto-target-minutes 30 --rpo-target-minutes 60

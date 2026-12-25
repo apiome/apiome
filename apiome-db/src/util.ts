@@ -56,6 +56,38 @@ export async function confirmDestructive(message: string, yes: boolean): Promise
   }
 }
 
+/**
+ * Confirm an irreversible action by having the operator type the name of what it destroys. `--yes`
+ * does not count: without a terminal the name must be passed as an option.
+ *
+ * @param expected - the text that confirms (a tenant's slug).
+ * @param provided - the option's value, if it was given; the terminal is then not asked.
+ * @param option - the option's name, for the errors.
+ * @returns true to proceed; false when something else was typed at the prompt.
+ * @throws CliError when `provided` does not match, or when there is no terminal to ask at.
+ */
+export async function confirmTyped(
+  expected: string,
+  provided: string | undefined,
+  option: string,
+): Promise<boolean> {
+  if (provided !== undefined) {
+    if (provided === expected) return true;
+    throw new CliError(`${option} "${provided}" does not match "${expected}"; nothing was deleted.`);
+  }
+  if (!process.stdin.isTTY) {
+    throw new CliError(`Refusing to delete "${expected}" permanently without confirmation.`, {
+      hint: `Re-run with ${option} ${expected} to proceed non-interactively (--yes is not enough).`,
+    });
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return (await rl.question(`Type ${expected} to delete it permanently: `)).trim() === expected;
+  } finally {
+    rl.close();
+  }
+}
+
 /** Read a single line from stdin (used by `--password-stdin`). */
 export function readLineFromStdin(): Promise<string> {
   return new Promise((resolve, reject) => {

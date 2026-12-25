@@ -64,7 +64,7 @@ export type BackupManifest = {
   encrypted: boolean;
   /** Per-table row counts (see `TableCounts`). */
   tableCounts: TableCounts;
-  /** Migration history captured by a `full` backup; null for logical backups and older full ones. */
+  /** Migration history captured by a `full` backup; null for data-record exports and older full ones. */
   schemaHistory: SchemaHistorySummary | null;
 };
 

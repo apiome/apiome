@@ -1,13 +1,23 @@
 # Backup & Disaster-Recovery Runbook
 
 **Status:** RC1 baseline (RC1-1.3 / #3613), full-backup decrypt and restore drill (RDB-3 / #7772),
-streamed backups, per-scope retention and off-site pruning (RDB-4 / #7773)
+streamed backups, per-scope retention and off-site pruning (RDB-4 / #7773), data-record export told
+apart from database recovery (RDB-11 / #7780)
 · **Owner:** Platform / on-call · **Scope:** `apiome-db`
 
 Apiome is the **source of truth** for an organization's schemas, contracts, and data. This
 runbook is the operational backup, restore, and point-in-time-recovery (PITR) procedure that makes
 that claim credible: scheduled encrypted backups, restore drills that can fail, and documented
 RPO/RTO targets.
+
+**Two mechanisms recover the database**, and you want both:
+
+| Mechanism | Recovers | Loses at most |
+|-----------|----------|---------------|
+| **Full backup** (`backup create --full`, §3.2, §4.3) | The whole database as it was when the backup was taken | Everything since the last full backup |
+| **WAL archiving with base backups**, or a managed service's PITR (§3.5, §4.4) | The whole database at any instant you choose | The last few minutes |
+
+A **data-record export** (`backup create --tenant`) is neither: it holds three tables (§2).
 
 Every step uses a command that ships in the `apiome-db` CLI (`backup` command group), the
 [`scheduled-backup.sh`](../../apiome-db/scripts/backup/scheduled-backup.sh) wrapper, or the
@@ -23,24 +33,29 @@ CLI through the `backup` service:
 
 | Objective | Definition | RC1 target | How it is met |
 |-----------|------------|-----------|---------------|
-| **RPO** (Recovery Point Objective) | Maximum acceptable data loss, measured as the age of the newest recoverable change | **≤ 1 hour** | Hourly logical backups of the event log (`apiome.data_record`); the manifest's `recovery-point` (RPO marker) records the newest captured event |
-| **RTO** (Recovery Time Objective) | Maximum acceptable time to restore service | **≤ 30 minutes** | Logical restore into a sandbox is seconds-to-minutes for typical tenants; a full `pg_restore` dominates RTO for whole-platform loss, and the full drill (§5) measures it |
+| **RPO** (Recovery Point Objective) | Maximum acceptable data loss, measured as the age of the newest recoverable change | **≤ 1 hour** | WAL archiving or the managed service's PITR (§3.5). With full backups alone the RPO is the time between them: 24 hours with the daily job of §3.2 |
+| **RTO** (Recovery Time Objective) | Maximum acceptable time to restore service | **≤ 30 minutes** | A full `pg_restore` dominates it; the full drill (§5) measures it |
 
-Each backup's manifest stores its **RPO marker** (the timestamp of the newest event it captured;
-the snapshot time for a full backup). The gap between consecutive backups bounds the achievable
-RPO. A drill (§5) measures the **actual** RTO — from before it reads the backup to after it has
+Each backup's manifest stores its **RPO marker** (the snapshot time for a full backup; for a
+data-record export, the time of the newest event in it). The gap between consecutive full backups
+bounds the RPO they can give. A drill (§5) measures the **actual** RTO — from before it reads the backup to after it has
 verified the restore — and grades it `pass` / `warn` / `fail` against these targets.
 
 ---
 
 ## 2. What is backed up
 
-Two complementary backup kinds, both encrypted at rest (AES-256-GCM) and mirrored off-site:
+`backup create` writes one of two things, both encrypted at rest (AES-256-GCM) and mirrored off-site:
 
-1. **Logical, scoped backup** (`backup create --tenant <slug> [--project <slug>]`)
-   - Exports the event/snapshot model for one tenant or project: `class_schema`, `data_record`
-     (the event log), and `data_snapshot` (materialized current state).
-   - This is the substrate for **PITR** — events can be replayed to any second within the window.
+1. **Data-record export** (`backup create --tenant <slug> [--project <slug>]`)
+   - Exports three tables for one tenant or project: `class_schema`, `data_record` (the event log)
+     and `data_snapshot` (each record's current state), from one consistent snapshot, streamed.
+   - **It is not a backup of the workspace.** Projects, versions, classes, paths, members, API keys,
+     pacts and contracts are not in it. Only a full backup has them.
+   - `backup restore` replays the event log into one table, `replayed_records` (§4.1, §4.2). The
+     exported class schemas and snapshots are there to read, not restored.
+   - Nothing in Apiome writes data records since the Data API was removed, so on most installations
+     the export holds class schemas only. Take it only if you have rows in `apiome.data_record`.
    - Format: a JSON dataset (`.json`, or `.json.enc` encrypted) plus a `*.manifest.json` sidecar
      with the row count of each of the three tables.
 
@@ -107,12 +122,15 @@ export APIOME_BACKUP_OFFSITE_DIR=/mnt/offsite/apiome    # off-site mirror
 ### 3.2 Cron schedule (recommended baseline)
 
 ```cron
-# Hourly tenant logical backup (low RPO for the data layer) + retention prune.
-0 * * * *  APIOME_BACKUP_KEEP_DAYS=7  /opt/apiome/apiome-db/scripts/backup/scheduled-backup.sh tenant acme-corp >> /var/log/apiome-backup.log 2>&1
-
 # Daily full pg_dump at 02:00 (whole-database DR), retained 30 days.
 0 2 * * *  APIOME_BACKUP_KEEP_DAYS=30 /opt/apiome/apiome-db/scripts/backup/scheduled-backup.sh full        >> /var/log/apiome-backup.log 2>&1
 ```
+
+One full backup a day means up to a day of lost work. For less, turn on WAL archiving (§3.5), or run
+the full job more often.
+
+If you keep data records (§2), `scheduled-backup.sh tenant <slug>` exports them on a schedule. It
+does not replace the full job.
 
 `scheduled-backup.sh` **requires** `APIOME_BACKUP_KEY` and always passes
 `--require-encryption`, so a scheduled job can never silently write plaintext off-site.
@@ -134,9 +152,9 @@ apiome-db backup prune --keep-days 30 --keep-last 7
 ```
 
 **Per kind and scope.** The guards are applied to each group of backups separately: the full
-backups, each tenant's backups, and each project's backups. `keep-last 7` therefore keeps the 7
-newest full backups **and** the 7 newest backups of each tenant and project. Hourly tenant backups
-can no longer use up the count and push the daily full out.
+backups, each tenant's exports, and each project's exports. `keep-last 7` therefore keeps the 7
+newest full backups **and** the 7 newest exports of each tenant and project. Frequent exports
+cannot use up the count and push the daily full out.
 
 **The last good full is never pruned.** Whenever a full backup is about to be deleted, `prune`
 first finds the newest full backup whose artifact is present and matches its manifest's SHA-256,
@@ -146,10 +164,9 @@ command reports it: `Kept <id> past the policy: it is the newest full backup tha
 that line as an alert — the full backup job needs attention.
 
 **One directory, one policy.** `prune` applies the values it is given to every group in the
-directory. The schedule in §3.2 runs the tenant job with 7 days and the full job with 30, so the
-hourly run also prunes full backups older than 7 days down to the 7 newest. If you want full
-backups kept for 30 days, give both jobs the same `APIOME_BACKUP_KEEP_DAYS`, or raise
-`APIOME_BACKUP_KEEP_LAST`.
+directory. If you also schedule data-record exports with a shorter `APIOME_BACKUP_KEEP_DAYS`, that
+job prunes the full backups by its own value too, down to the 7 newest. Give both jobs the same
+`APIOME_BACKUP_KEEP_DAYS`, or raise `APIOME_BACKUP_KEEP_LAST`.
 
 ### 3.4 Off-site retention
 
@@ -173,41 +190,96 @@ there: per kind and scope, and the newest full backup that verifies is always ke
 `.env`). Choose the off-site values before you set them: the first run deletes every off-site copy
 the policy no longer covers.
 
+### 3.5 Point-in-time recovery: base backups and WAL archiving
+
+PostgreSQL writes every change to its write-ahead log (WAL). A **base backup** (a copy of the data
+directory) plus every WAL file written since can be replayed to any instant. `apiome-db` does not do
+this for you; PostgreSQL or your database provider does.
+
+**Managed PostgreSQL** (RDS, Cloud SQL, …): turn on the provider's automated backups with
+point-in-time recovery, set the retention, and skip to the continuity check it offers (for example
+the *latest restorable time*, which must stay within minutes of now).
+
+**Your own server.** The Docker Compose deployment does not turn this on.
+
+1. **Archive the WAL.** Set these on the server and restart it. `/mnt/wal-archive` must be storage
+   outside the database host, writable by the server's user:
+   ```ini
+   wal_level = replica
+   archive_mode = on
+   archive_command = 'test ! -f /mnt/wal-archive/%f && cp %p /mnt/wal-archive/%f'
+   archive_timeout = 300        # archive at least every 5 minutes, so a quiet system loses no more
+   ```
+2. **Take a base backup** every day or week (the replay starts from it, so an old one makes a
+   recovery slow), as a role with `REPLICATION`, and check it:
+   ```bash
+   pg_basebackup --pgdata=/mnt/base-backups/2026-12-24 --checkpoint=fast --wal-method=stream
+   pg_verifybackup /mnt/base-backups/2026-12-24
+   ```
+3. **Keep** each base backup and every WAL file since the oldest one you keep. Both are
+   **unencrypted** copies of the whole database: put them on encrypted storage that only the
+   database's operators can read.
+
+**Continuity check (daily).** One missing WAL file ends every recovery at that file, and nothing
+fails until you need it. Check two things:
+
+- The server is still archiving. `last_archived_time` must be recent, and `last_failed_time` empty or
+  older than it:
+  ```sql
+  SELECT last_archived_wal, last_archived_time, failed_count, last_failed_wal, last_failed_time
+    FROM pg_stat_archiver;
+  ```
+- The archive has no gap from the base backup to that `last_archived_wal`. The first file is named in
+  the base backup's `backup_label`:
+  ```bash
+  grep 'START WAL LOCATION' /mnt/base-backups/2026-12-24/backup_label
+  # START WAL LOCATION: 0/F000028 (file 00000001000000000000000F)
+  pg_waldump --quiet --path=/mnt/wal-archive 00000001000000000000000F 000000010000000000000011
+  ```
+  No output and exit code 0 mean the chain is whole. `could not find file "…"` names the missing
+  one: take a new base backup at once, because no older one can be recovered past the gap.
+
+Practise the recovery (§4.4) as often as the full drill (§5). `backup drill` does not cover it.
+
 ---
 
 ## 4. Restore procedures
 
-> **Golden rule:** always restore somewhere isolated first — a **sandbox** schema for a logical
-> backup, a new **database** for a full one — and inspect before promoting over live data. The
+> **Golden rule:** always restore somewhere isolated first — a **sandbox** schema for a
+> data-record export, a new **database** for a full backup — and inspect before promoting over live data. The
 > CLI never writes a restore into the live `apiome` schema.
 
-### 4.1 Restore the latest state to a sandbox (logical backups)
+### 4.1 Replay a data-record export into a sandbox
+
+This brings back data records only (§2). To recover anything else, use §4.3 or §4.4.
 
 1. **List** available backups and choose one:
    ```bash
    apiome-db backup list
    ```
-2. **Restore** it into a sandbox schema:
+2. **Replay** it into a sandbox schema:
    ```bash
    apiome-db backup restore <backup-id> --sandbox recovery_sandbox
    ```
 3. **Inspect** the reconstructed records:
    ```sql
-   SELECT record_id, data, last_sequence FROM recovery_sandbox.pitr_records;
+   SELECT record_id, data, last_sequence FROM recovery_sandbox.replayed_records;
    ```
 4. **Promote** (manual, deliberate): once validated, copy the rows back into `apiome` under change
    control. Promotion over live data is intentionally a manual, audited step in RC1.
 
-`backup restore` only takes logical backups. Given a full backup it stops and points to §4.3.
+`backup restore` only takes data-record exports. Given a full backup it stops and points to §4.3. It
+reads the export into memory, so one of more than about 500 MB is refused: export its projects one
+at a time (`--project`).
 
-### 4.2 Point-in-time recovery (PITR)
+### 4.2 Replay data records up to an instant
 
-Replay the event log to a specific instant — e.g. to recover state from just before an accidental
-mass delete at `2026-06-23T09:30:00Z`:
+This is not recovery of the database (§4.4). It replays the exported event log to a specific
+instant, e.g. to see the data records from just before an accidental mass delete at `2026-06-23T09:30:00Z`:
 
 ```bash
 apiome-db backup restore <backup-id> \
-  --sandbox pitr_0929 \
+  --sandbox replay_0929 \
   --as-of 2026-06-23T09:29:59Z
 ```
 
@@ -215,6 +287,10 @@ The fold applies every event up to and including `--as-of`, in per-record sequen
 `created` sets the document, `updated` merges a delta, `deleted` removes the record from the live
 set, and `restored` brings it back. Records deleted at the chosen point are excluded and reported
 as `deleted at point`.
+
+An event's time is when the transaction that wrote it **started**, not when it committed. Events of a
+transaction that was still open at `--as-of` are therefore replayed too. If a long import ran around
+the instant you chose, compare with a replay from before it started.
 
 ### 4.3 Full database restore (total loss)
 
@@ -265,6 +341,37 @@ rebuilding it from `V001`; restore the history table, or record the version the 
 `apiome-db migrate --baseline <version>` (see *When `migrate` refuses a database with no history* on
 the Operating Apiome docs page).
 
+### 4.4 Point-in-time recovery of the database
+
+Needs the base backups and WAL archive of §3.5. On a managed service, use its *restore to point in
+time*, which makes a new instance, and go on from step 4.
+
+1. **Choose the instant**, just before the damage, and the newest base backup from before it.
+2. **Prepare a new data directory** on a server of the same PostgreSQL major version. Never use the
+   live one:
+   ```bash
+   cp -R /mnt/base-backups/2026-12-24 /var/lib/postgresql/recovered
+   chmod 700 /var/lib/postgresql/recovered
+   touch /var/lib/postgresql/recovered/recovery.signal
+   ```
+   Add to its `postgresql.auto.conf`:
+   ```ini
+   restore_command = 'cp /mnt/wal-archive/%f %p'
+   recovery_target_time = '2026-12-24 09:29:59+00'
+   recovery_target_action = 'promote'
+   archive_mode = off            # so it does not write into the live server's archive
+   ```
+3. **Start it on another port** and read its log. `recovery stopping before commit of transaction …`
+   means it reached the instant. `recovery ended before configured recovery target was reached` means
+   the archive does not go that far: look for a gap (§3.5), or choose an earlier instant.
+   ```bash
+   pg_ctl -D /var/lib/postgresql/recovered -o "-p 5433" -l recovered.log start
+   ```
+4. **Check it**: `apiome-db migrate status --database-url postgresql://…:5433/apiome`, and the data you
+   came for.
+5. **Switch over** as in §4.3, step 6. Then turn archiving on again with a **new, empty** archive
+   directory, and take a new base backup and a new full backup.
+
 ---
 
 ## 5. Disaster-recovery drill
@@ -278,7 +385,7 @@ data are never modified.
 # Full backup: pg_restore into a scratch database (the monthly proof for total loss).
 apiome-db backup drill --full --rto-target-minutes 30 --rpo-target-minutes 60
 
-# Logical backup (default: the newest tenant/project backup).
+# Data-record export (default: the newest tenant/project export).
 apiome-db backup drill --rto-target-minutes 30 --rpo-target-minutes 60
 
 # A specific backup, of either kind.
@@ -290,7 +397,7 @@ What each drill checks:
 | Backup | Restored into | Checks against the manifest |
 |--------|---------------|-----------------------------|
 | **Full** | A scratch database `dr_drill_<backup id>` (override with `--scratch-database <name>`), created on the same server, restored with `pg_restore --no-owner --no-privileges --exit-on-error`, then dropped | The migration history (`schema history`: row count, newest version and a digest of every row) and the row count of **every** table (`table counts`; each table that differs is listed) |
-| **Logical** | A sandbox schema `dr_drill_<backup id>` (override with `--sandbox <schema>`), then dropped | The `class_schema`, `data_record` and `data_snapshot` row counts of the dataset read back, and that the sandbox holds every record the event fold produced |
+| **Data-record export** | A sandbox schema `dr_drill_<backup id>` (override with `--sandbox <schema>`), then dropped | The `class_schema`, `data_record` and `data_snapshot` row counts of the dataset read back, and that the sandbox holds every record the event fold produced |
 
 Before anything is restored, the artifact's SHA-256 and the encryption key are checked, so a
 corrupt artifact or a wrong key stops the drill with an error and nothing is created. The full
@@ -310,7 +417,7 @@ Output grades the drill, and lists each check as `ok` or `FAIL` (`--json` return
 RTO is measured from before the drill reads the backup until verification ends, so it includes
 decryption, the restore and the checks.
 
-**Schedule:** CI runs a full and a logical drill every night
+**Schedule:** CI runs a full and a data-record drill every night
 ([`apiome-db-backup-drill.yml`](../../.github/workflows/apiome-db-backup-drill.yml)) against a
 seeded database, and checks that a manifest altered by one row makes the drill fail. Run the full
 drill against production backups **monthly**, and record each drill's result, measured RPO and
@@ -323,15 +430,17 @@ availability).
 
 | Action | Command |
 |--------|---------|
-| Create tenant backup (encrypted, off-site) | `apiome-db backup create --tenant <slug> --require-encryption` |
 | Create full database backup | `apiome-db backup create --full --require-encryption` |
+| Check that WAL archiving is whole | §3.5, *Continuity check* |
+| Recover the database to an instant | §4.4 |
+| Export a tenant's data records | `apiome-db backup create --tenant <slug> --require-encryption` |
 | List backups | `apiome-db backup list` |
-| Restore latest to sandbox (logical) | `apiome-db backup restore <id> --sandbox <schema>` |
-| PITR restore (logical) | `apiome-db backup restore <id> --sandbox <schema> --as-of <iso8601>` |
+| Replay a data-record export into a sandbox | `apiome-db backup restore <id> --sandbox <schema>` |
+| Replay it up to an instant | `apiome-db backup restore <id> --sandbox <schema> --as-of <iso8601>` |
 | Decrypt a backup for `pg_restore` | `apiome-db backup decrypt <id> --to <file>` |
 | Restore a full backup | `createdb <db> && pg_restore --exit-on-error --dbname=<db> <file>` |
 | Drill the newest full backup | `apiome-db backup drill --full --rto-target-minutes 30` |
-| Drill the newest logical backup | `apiome-db backup drill --rto-target-minutes 30 --rpo-target-minutes 60` |
+| Drill the newest data-record export | `apiome-db backup drill --rto-target-minutes 30 --rpo-target-minutes 60` |
 | Dated full backup, one per day | `apiome-db backup dump --require-encryption` |
 | Enforce retention | `apiome-db backup prune --keep-days 30 --keep-last 7` |
 | Enforce retention off-site too | `apiome-db backup prune --offsite-keep-days 90 --offsite-keep-last 7` |

@@ -1,0 +1,16 @@
+---
+slug: merge-stale-head
+title: "A merge no longer overwrites a concurrent change to its target branch"
+description: "When the target branch moves while a merge is running, the merge now answers 409 STALE_HEAD instead of replacing the newer tip."
+authors: [apiome]
+---
+
+**Fixed.** Two merges, or a merge and a push, into the same branch at the same time could both succeed,
+with the later one replacing the earlier one's revision on the branch. The merge now moves the branch
+only if its tip has not changed since the merge began. (#7541)
+
+{/* truncate */}
+
+- **409 `STALE_HEAD`.** The merge that lost saves no revision. Run it again against the new tip.
+
+- apiome-rest 1.984.9 (OpenAPI 1.796.9).

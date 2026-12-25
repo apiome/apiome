@@ -1,7 +1,15 @@
 import type pg from "pg";
 
+import { appendCliAudit } from "../audit.js";
 import { CliError } from "../errors.js";
-import { isUndefinedColumn, isUniqueViolation, resolveTenant, resolveUser } from "../db.js";
+import {
+  isUndefinedColumn,
+  isUniqueViolation,
+  resolveTenant,
+  resolveUser,
+  withSavepoint,
+  withTransaction,
+} from "../db.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
 import { apiKeyPrefix, generateApiKey, hashApiKey } from "../secrets.js";
 import { confirmDestructive, isUuid } from "../util.js";
@@ -70,6 +78,15 @@ export type CreateApiKeyInput = {
   scopes?: string | string[] | null;
 };
 
+/**
+ * Mint an API key for a tenant and record it in the tenant's access audit, in one transaction. The
+ * key is printed once, after the commit.
+ *
+ * @param client - an open connection.
+ * @param input - the tenant, the key's name and its options.
+ * @param mode - output mode.
+ * @throws CliError on an unknown tenant or user, an invalid scope or a name already in use.
+ */
 export async function createApiKey(
   client: pg.Client,
   input: CreateApiKeyInput,
@@ -92,58 +109,107 @@ export async function createApiKey(
 
   let row: Record<string, unknown>;
   try {
-    const res = await client.query(
-      `INSERT INTO apiome.api_keys (tenant_id, name, description, key_hash, key_prefix, expires_at, created_by_user_id, scopes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, name, key_prefix, expires_at, scopes, created_at`,
-      [tenant.id, input.name, input.description ?? null, keyHash, keyPrefix, expiresAt, createdByUserId, scopes],
-    );
-    row = res.rows[0] as Record<string, unknown>;
+    row = await withTransaction(client, async (tx) => {
+      const created = await insertApiKey(tx, {
+        tenantId: tenant.id,
+        name: input.name,
+        description: input.description ?? null,
+        keyHash,
+        keyPrefix,
+        expiresAt,
+        createdByUserId,
+        scopes,
+      });
+      await appendCliAudit(tx, {
+        tenantId: tenant.id,
+        action: "cli.api_key.created",
+        target: input.name,
+        detail: {
+          key_id: String(created.id),
+          key_prefix: keyPrefix,
+          // A database without `api_keys.scopes` stores none: the key has full access.
+          scopes: "scopes" in created ? scopes : ["*"],
+          expires_at: expiresAt === null ? null : expiresAt.toISOString(),
+          created_by_user_id: createdByUserId,
+        },
+      });
+      return created;
+    });
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new CliError(`An API key named "${input.name}" already exists for tenant ${tenant.slug}.`);
     }
-    if (isUndefinedColumn(err)) {
-      // Older DB without scopes and/or created_by_user_id — degrade gracefully.
-      const msg = String(err).toLowerCase();
-      if (msg.includes("scopes")) {
-        note("Note: this database predates api_keys.scopes; creating a full-access key.");
-      }
-      if (createdByUserId && msg.includes("created_by_user_id")) {
-        note("Note: this database predates created_by_user_id; ignoring --created-by.");
-      }
-      try {
-        const res = await client.query(
-          `INSERT INTO apiome.api_keys (tenant_id, name, description, key_hash, key_prefix, expires_at, created_by_user_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           RETURNING id, name, key_prefix, expires_at, created_at`,
-          [tenant.id, input.name, input.description ?? null, keyHash, keyPrefix, expiresAt, createdByUserId],
-        );
-        row = res.rows[0] as Record<string, unknown>;
-      } catch (err2) {
-        if (isUndefinedColumn(err2)) {
-          if (createdByUserId) {
-            note("Note: this database predates created_by_user_id; ignoring --created-by.");
-          }
-          const res = await client.query(
-            `INSERT INTO apiome.api_keys (tenant_id, name, description, key_hash, key_prefix, expires_at)
-             VALUES ($1, $2, $3, $4, $5, $6)
-             RETURNING id, name, key_prefix, expires_at, created_at`,
-            [tenant.id, input.name, input.description ?? null, keyHash, keyPrefix, expiresAt],
-          );
-          row = res.rows[0] as Record<string, unknown>;
-        } else {
-          throw err2;
-        }
-      }
-    } else {
-      throw err;
-    }
+    throw err;
   }
 
   note("API key (shown once — copy it now, only the hash is stored):");
   process.stdout.write(`${apiKey}\n`);
   printRecord(mode, { ...row, tenant: tenant.slug });
+}
+
+/** The values of a new `api_keys` row. */
+type NewApiKey = {
+  tenantId: string;
+  name: string;
+  description: string | null;
+  keyHash: string;
+  keyPrefix: string;
+  expiresAt: Date | null;
+  createdByUserId: string | null;
+  scopes: string[];
+};
+
+/**
+ * Insert an API key, falling back for older databases without `scopes` and / or
+ * `created_by_user_id`. Each try runs in a savepoint, so a missing column leaves the transaction
+ * usable.
+ *
+ * @param tx - the connection, inside the caller's transaction.
+ * @param key - the row to insert.
+ * @returns the columns to print.
+ */
+async function insertApiKey(tx: pg.Client, key: NewApiKey): Promise<Record<string, unknown>> {
+  const insert = async (sql: string, params: unknown[]): Promise<Record<string, unknown>> => {
+    const res = await withSavepoint(tx, () => tx.query(sql, params));
+    return res.rows[0] as Record<string, unknown>;
+  };
+  const base = [key.tenantId, key.name, key.description, key.keyHash, key.keyPrefix, key.expiresAt];
+  try {
+    return await insert(
+      `INSERT INTO apiome.api_keys (tenant_id, name, description, key_hash, key_prefix, expires_at, created_by_user_id, scopes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, name, key_prefix, expires_at, scopes, created_at`,
+      [...base, key.createdByUserId, key.scopes],
+    );
+  } catch (err) {
+    if (!isUndefinedColumn(err)) throw err;
+    const msg = String(err).toLowerCase();
+    if (msg.includes("scopes")) {
+      note("Note: this database predates api_keys.scopes; creating a full-access key.");
+    }
+    if (key.createdByUserId && msg.includes("created_by_user_id")) {
+      note("Note: this database predates created_by_user_id; ignoring --created-by.");
+    }
+  }
+  try {
+    return await insert(
+      `INSERT INTO apiome.api_keys (tenant_id, name, description, key_hash, key_prefix, expires_at, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, name, key_prefix, expires_at, created_at`,
+      [...base, key.createdByUserId],
+    );
+  } catch (err) {
+    if (!isUndefinedColumn(err)) throw err;
+    if (key.createdByUserId) {
+      note("Note: this database predates created_by_user_id; ignoring --created-by.");
+    }
+  }
+  return insert(
+    `INSERT INTO apiome.api_keys (tenant_id, name, description, key_hash, key_prefix, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, name, key_prefix, expires_at, created_at`,
+    base,
+  );
 }
 
 export async function listApiKeys(
@@ -221,13 +287,22 @@ export async function revokeApiKey(
     note("Aborted.");
     return;
   }
-  if (opts.hard) {
-    await client.query("DELETE FROM apiome.api_keys WHERE id = $1", [key.id]);
-  } else {
-    await client.query(
-      "UPDATE apiome.api_keys SET enabled = false, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
-      [key.id],
-    );
-  }
-  printRecord(mode, { id: key.id, name: key.name, key_prefix: key.key_prefix, revoked: opts.hard ? "hard" : "soft" });
+  const revoked = opts.hard ? "hard" : "soft";
+  await withTransaction(client, async (tx) => {
+    if (opts.hard) {
+      await tx.query("DELETE FROM apiome.api_keys WHERE id = $1", [key.id]);
+    } else {
+      await tx.query(
+        "UPDATE apiome.api_keys SET enabled = false, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+        [key.id],
+      );
+    }
+    await appendCliAudit(tx, {
+      tenantId: key.tenant_id,
+      action: "cli.api_key.revoked",
+      target: key.name,
+      detail: { key_id: key.id, key_prefix: key.key_prefix, mode: revoked },
+    });
+  });
+  printRecord(mode, { id: key.id, name: key.name, key_prefix: key.key_prefix, revoked });
 }
