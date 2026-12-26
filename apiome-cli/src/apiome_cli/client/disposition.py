@@ -14,6 +14,9 @@ __all__ = ["filename_from_disposition", "safe_filename"]
 
 _FILENAME_STAR = re.compile(r"filename\*\s*=\s*UTF-8''([^;]+)", re.IGNORECASE)
 _FILENAME = re.compile(r'filename\s*=\s*"([^"]*)"', re.IGNORECASE)
+# C0 and C1 controls, DEL, and lone surrogates (a JSON manifest path can carry one; it cannot be
+# written to disk). Not ``str.isprintable``: that also refuses U+3000, U+202F and zero-width joiners.
+_UNUSABLE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 
 
 def safe_filename(name: str | None) -> str | None:
@@ -24,10 +27,10 @@ def safe_filename(name: str | None) -> str | None:
 
     Returns:
         The last path segment, or ``None`` when nothing usable is left: empty, ``.``,
-        ``..``, or a name holding a control character.
+        ``..``, or a name holding a control character or a lone surrogate.
     """
     bare = Path((name or "").replace("\\", "/")).name.strip()
-    if bare in ("", ".", "..") or not bare.isprintable():
+    if bare in ("", ".", "..") or _UNUSABLE.search(bare):
         return None
     return bare
 

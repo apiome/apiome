@@ -168,9 +168,24 @@ def test_emitted_document_file_name_is_never_a_path(
     assert document.filename == filename
 
 
-@pytest.mark.parametrize("name", [None, "", "   ", "..", " .. ", "a/..", "a\x00b", "line\nbreak"])
+@pytest.mark.parametrize(
+    "name", [None, "", "   ", "..", " .. ", "a/..", "a\x00b", "line\nbreak", "a\x7fb", "a\x9bb", "a\ud800b"]
+)
 def test_safe_filename_refuses_names_with_nothing_usable(name: str | None) -> None:
     assert safe_filename(name) is None
+
+
+@pytest.mark.parametrize(
+    ("disposition", "filename"),
+    [
+        ("attachment; filename*=UTF-8''a%E3%80%80b.yaml", "a\u3000b.yaml"),  # ideographic space
+        ("attachment; filename*=UTF-8''a%E2%80%AFb.png", "a\u202fb.png"),  # narrow no-break space
+        ("attachment; filename*=UTF-8''a%C2%A0b.json", "a\u00a0b.json"),  # no-break space
+        ("attachment; filename*=UTF-8''a%E2%80%8Db.yaml", "a\u200db.yaml"),  # zero-width joiner
+    ],
+)
+def test_disposition_keeps_non_ascii_spaces_and_joiners(disposition: str, filename: str) -> None:
+    assert filename_from_disposition(disposition) == filename
 
 
 @pytest.mark.parametrize(
