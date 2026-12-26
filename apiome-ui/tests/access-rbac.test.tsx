@@ -28,6 +28,9 @@ jest.mock('@lib/auth/session-client', () => ({
   AuthSessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+// The roles screen's unsaved-changes guard navigates through the router (RCU-62, #7866).
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
 import RolesClient from '../src/app/ade/dashboard/roles/RolesClient';
 import MembersClient from '../src/app/ade/dashboard/members/MembersClient';
 import AuditClient from '../src/app/ade/dashboard/audit/AuditClient';

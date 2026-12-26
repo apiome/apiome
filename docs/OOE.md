@@ -208,7 +208,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 111 | ⬜ [#7645](https://github.com/apiome/apiome/issues/7645) | M | R23.23 · mcp | Y | Audit rows are lost in a database outage, and shutdown hangs (RCM-14). |
 | 112 | ⬜ [#7646](https://github.com/apiome/apiome/issues/7646) | S | R23.24 · mcp | Y | One failed read gives a paying workspace the Free limits, for up to a day (RCM-15). |
 | 113 | ✅ [#7820](https://github.com/apiome/apiome/issues/7820) | M | R23.25 · ui | Y | No error, loading or not-found page: one failing screen takes down the whole application (RCU-16). |
-| 114 | ⬜ [#7866](https://github.com/apiome/apiome/issues/7866) | M | R23.26 · ui | Y | Unsaved edits are thrown away without asking (RCU-62). |
+| 114 | ✅ [#7866](https://github.com/apiome/apiome/issues/7866) | M | R23.26 · ui | Y | Unsaved edits are thrown away without asking (RCU-62). |
 | 115 | ⬜ [#7609](https://github.com/apiome/apiome/issues/7609) | M | R23.27 · browse | Y | Browse pages are never cached, and have no not-found page, so a traffic spike goes straight to the database (RCB-30). |
 | 116 | ⬜ [#7797](https://github.com/apiome/apiome/issues/7797) | S | R23.28 · db · docs | Y | The database README's instructions would destroy the database (RDB-28). |
 | 145 | ✅ [#8259](https://github.com/apiome/apiome/issues/8259) | S | R23.30 · db | Y | Two migrators at once deadlock when a script builds an index concurrently, which also keeps the database checks red on `main`. Added 2026-12-25. |

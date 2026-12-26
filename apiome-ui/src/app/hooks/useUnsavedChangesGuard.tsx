@@ -19,15 +19,18 @@
  * `onSave` is given — saves, then leaves; a failed save stays), **Discard** (calls `onDiscard`,
  * then leaves) and **Cancel** (stays; Escape does the same). A clean form never asks.
  *
- * A move the screen makes itself — a `router.push` from a button, switching the item being
- * edited — cannot be seen from outside, so the hook also returns `confirmLeave(proceed)`, which
- * runs `proceed` straight away when clean and after the same question when dirty.
+ * A move the screen makes itself — switching the item being edited, closing the dialog the draft
+ * is in — cannot be seen from outside, so the hook also returns `confirmLeave(proceed)`, which
+ * runs `proceed` straight away when clean and after the same question when dirty. A `router.push`
+ * from code goes through `guardedPush` in `leaveCheck.ts` instead, which every dirty guard
+ * registers with: that is how the `G` jumps and the command palette ask too (RCU-62, #7866).
  *
  * The returned `dirty` is the value to hand to `FormFrame`'s footer, so the marker and the
  * guard can never disagree. Render the returned `dialog` once, anywhere in the screen.
  *
  * Only one guard answers at a time: when two dirty guards are mounted together, the one that
- * became dirty last owns the question.
+ * became dirty last owns the question. A screen with several forms therefore mounts **one** guard
+ * whose `dirty` covers them all, so Discard never drops a form the question did not mean.
  *
  * @example
  * const guard = useUnsavedChangesGuard({ dirty, onSave: save, onDiscard: reset });
@@ -54,7 +57,15 @@ import {
 import { Button } from '@/app/components/ui/Button';
 import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt';
 import {
+  currentLeaveGuard,
+  leaveTo,
+  registerLeaveGuard,
+  type LeaveGuard,
+  type PendingLeave,
+} from './leaveCheck';
+import {
   inAppNavigationTarget,
+  isSilentTraversal,
   isUnsavedGuardSentinel,
   pushUnsavedGuardSentinel,
   removeUnsavedGuardSentinel,
@@ -95,26 +106,6 @@ export interface UnsavedChangesGuard {
   confirmLeave: (proceed: () => void) => void;
 }
 
-/** The move waiting on the user's answer. */
-type PendingLeave =
-  { kind: 'link'; href: string } | { kind: 'back' } | { kind: 'custom'; proceed: () => void };
-
-/**
- * The dirty guards currently mounted, newest last. Only the last one answers a click or a Back,
- * so two guards on one page never ask twice.
- */
-const activeGuards: symbol[] = [];
-
-/**
- * Whether `id` is the guard that should answer right now.
- *
- * @param id A guard's identity.
- * @returns True when it is the most recently activated guard.
- */
-function ownsNavigation(id: symbol): boolean {
-  return activeGuards[activeGuards.length - 1] === id;
-}
-
 const DEFAULT_TITLE = 'Leave without saving?';
 const DEFAULT_DESCRIPTION =
   'You have unsaved changes on this page. Save them before you go, or discard them.';
@@ -131,7 +122,10 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
 
   const [pending, setPending] = React.useState<PendingLeave | null>(null);
   const [saving, setSaving] = React.useState(false);
-  const [id] = React.useState(() => Symbol('unsaved-changes-guard'));
+  // A question already on screen keeps the floor: `⌘K` still opens the palette over it.
+  const [guard] = React.useState<LeaveGuard>(() => ({
+    ask: (move) => setPending((current) => current ?? move),
+  }));
 
   // Latest callbacks, read at answer time, so a screen need not memoise them.
   const optionsRef = React.useRef(options);
@@ -147,11 +141,11 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
   React.useEffect(() => {
     if (!dirty) return undefined;
     leavingRef.current = false;
-    activeGuards.push(id);
+    const unregister = registerLeaveGuard(guard);
     pushUnsavedGuardSentinel();
 
     const onClick = (event: MouseEvent) => {
-      if (!ownsNavigation(id)) return;
+      if (currentLeaveGuard() !== guard) return;
       const href = inAppNavigationTarget(event);
       if (!href) return;
       event.preventDefault();
@@ -160,7 +154,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
     };
 
     const onPopState = (event: PopStateEvent) => {
-      if (leavingRef.current || !ownsNavigation(id)) return;
+      if (leavingRef.current || isSilentTraversal() || currentLeaveGuard() !== guard) return;
       if (isUnsavedGuardSentinel(event.state)) return;
       // Back from the sentinel lands on the original copy of this page: nothing visible has
       // changed yet, so hide the traversal from the router and ask.
@@ -173,11 +167,10 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
     return () => {
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPopState, true);
-      const index = activeGuards.indexOf(id);
-      if (index >= 0) activeGuards.splice(index, 1);
-      if (!leavingRef.current && activeGuards.length === 0) void removeUnsavedGuardSentinel();
+      unregister();
+      if (!leavingRef.current && !currentLeaveGuard()) void removeUnsavedGuardSentinel();
     };
-  }, [dirty, id]);
+  }, [dirty, guard]);
 
   // A form that became clean while asking (saved elsewhere) has nothing left to ask about.
   React.useEffect(() => {
@@ -194,7 +187,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
    * @param move The pending move.
    */
   const leave = React.useCallback(
-    async (move: PendingLeave) => {
+    (move: PendingLeave) => {
       if (move.kind === 'back') {
         // Still on the original entry: one more step back is where the user was going.
         window.history.back();
@@ -204,8 +197,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
         move.proceed();
         return;
       }
-      await removeUnsavedGuardSentinel();
-      router.push(move.href);
+      leaveTo(router, move.href);
     },
     [router]
   );
@@ -225,7 +217,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
     leavingRef.current = move.kind !== 'custom';
     setPending(null);
     optionsRef.current.onDiscard?.();
-    void leave(move);
+    leave(move);
   }, [leave, pending, saving]);
 
   /** Save: save, then leave — or stay when the save fails. */
@@ -248,7 +240,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions): Uns
       if (move.kind === 'back') void silentHistoryGo(1);
       return;
     }
-    void leave(move);
+    leave(move);
   }, [leave, pending, saving]);
 
   const confirmLeave = React.useCallback(

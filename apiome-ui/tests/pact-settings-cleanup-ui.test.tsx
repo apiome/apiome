@@ -20,7 +20,8 @@ import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
 
-jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push: jest.fn() }) }));
+const push = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn(), push }) }));
 jest.mock('next/link', () => ({
   __esModule: true,
   default: ({ children, href, ...props }: { children: React.ReactNode; href: string }) => (
@@ -31,6 +32,7 @@ jest.mock('next/link', () => ({
 }));
 
 import fixture from './fixtures/pact-retention.json';
+import { guardedPush } from '../src/app/hooks/leaveCheck';
 import PactsSettingsClient from '../src/app/components/ade/pactSettings/PactsSettingsClient';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
@@ -63,6 +65,7 @@ const callsTo = (prefix: string, method?: string) =>
   calls.filter((call) => call.url.startsWith(prefix) && (!method || call.method === method));
 
 beforeEach(() => {
+  push.mockReset();
   calls = [];
   answers = {
     [POLICY]: (method, body) =>
@@ -151,6 +154,24 @@ describe('Clean-up', () => {
       nightly_enabled: true,
       restore_window_days: 30,
     });
+  });
+
+  it('saves edited rules from the leave question, and offers no Save for a rule that is not valid (RCU-62, #7866)', async () => {
+    await renderPage();
+    const count = screen.getByLabelText('Versions kept on each main branch');
+    fireEvent.change(count, { target: { value: '0' } });
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    await screen.findByTestId('unsaved-changes-dialog');
+    expect(screen.queryByTestId('unsaved-changes-save')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('unsaved-changes-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument());
+
+    fireEvent.change(count, { target: { value: '3' } });
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByTestId('unsaved-changes-save'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/ade/dashboard'));
+    expect(callsTo(POLICY, 'PUT')).toHaveLength(1);
   });
 
   it('removes and adds back a rule, and Discard goes back to the saved rules', async () => {

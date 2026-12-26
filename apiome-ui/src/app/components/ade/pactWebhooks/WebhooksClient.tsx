@@ -20,6 +20,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { PactsTabs } from '../pactOverview/PactsTabs';
 import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
+import { leaveTo } from '@/app/hooks/leaveCheck';
 import { CREATE_WEBHOOK_SNIPPET, webhookRoute, type WebhooksOverview } from '@lib/pact-webhooks';
 import { CliSnippet } from '../pactPacticipants/PacticipantPanels';
 import { describeFailure } from '../pactPacticipants/describeFailure';
@@ -61,7 +62,7 @@ export default function WebhooksClient() {
   const save = async (body: Record<string, unknown>) => {
     const created = await createWebhook(body);
     setEditing(false);
-    router.push(webhookRoute(created.uuid));
+    leaveTo(router, webhookRoute(created.uuid));
   };
 
   const { data, error } = loaded;

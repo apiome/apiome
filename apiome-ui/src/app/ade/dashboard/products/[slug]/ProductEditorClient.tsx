@@ -16,6 +16,9 @@
  * - **Plans** — the tiers consumers subscribe to (APX-1.2, #6099): auth strategy, limits, approval,
  *   environments and terms, edited in place ({@link ProductPlansSection}).
  * - **Delete product** — soft-deletes it after a confirmation; the members themselves are untouched.
+ *
+ * Leaving with an unsaved product or plan asks first. The page holds one guard over both forms, so
+ * it offers Discard and Cancel but no Save: each form is saved with its own button.
  */
 
 import * as React from 'react';
@@ -76,6 +79,9 @@ import {
   updateProduct,
 } from '@/app/components/ade/apiProducts/apiProductsApi';
 import ProductPlansSection from '@/app/components/ade/apiProducts/ProductPlansSection';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
+import { leaveTo } from '@/app/hooks/leaveCheck';
+import { useReportDirty } from '@/app/hooks/useReportDirty';
 import { fetchTeams } from '@/app/components/ade/owners/ownersApi';
 
 const HOME_ROUTE = '/ade/dashboard';
@@ -96,6 +102,9 @@ export default function ProductEditorClient({ slug }: { slug: string }) {
   const [error, setError] = React.useState<string | null>(null);
   const [teams, setTeams] = React.useState<Team[]>([]);
   const showOwner = isFeatureReleased('teams');
+  const [detailsDirty, setDetailsDirty] = React.useState(false);
+  const [planDirty, setPlanDirty] = React.useState(false);
+  const leaveGuard = useUnsavedChangesGuard({ dirty: detailsDirty || planDirty });
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -149,13 +158,20 @@ export default function ProductEditorClient({ slug }: { slug: string }) {
           </p>
         ) : (
           <div className="apx-editor" data-testid="product-editor">
-            <DetailsForm product={product} teams={teams} showOwner={showOwner} onSaved={setProduct} />
+            <DetailsForm
+              product={product}
+              teams={teams}
+              showOwner={showOwner}
+              onSaved={setProduct}
+              onDirtyChange={setDetailsDirty}
+            />
             <MembersSection product={product} onChanged={setProduct} />
-            <ProductPlansSection product={product} />
+            <ProductPlansSection product={product} onDirtyChange={setPlanDirty} />
             <DeleteSection product={product} />
           </div>
         )}
       </PageBody>
+      {leaveGuard.dialog}
     </Page>
   );
 }
@@ -163,8 +179,8 @@ export default function ProductEditorClient({ slug }: { slug: string }) {
 /**
  * The **Details** form.
  *
- * @param props - The product, the workspace's teams, whether the owner picker shows, and what to
- *   do with the saved product.
+ * @param props - The product, the workspace's teams, whether the owner picker shows, what to do with
+ *   the saved product, and who to tell about unsaved changes.
  * @returns The form.
  */
 function DetailsForm({
@@ -172,11 +188,13 @@ function DetailsForm({
   teams,
   showOwner,
   onSaved,
+  onDirtyChange,
 }: {
   product: ApiProduct;
   teams: Team[];
   showOwner: boolean;
   onSaved: (product: ApiProduct) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [name, setName] = React.useState(product.name);
   const [summary, setSummary] = React.useState(product.summary ?? '');
@@ -205,6 +223,7 @@ function DetailsForm({
     return out;
   }, [name, summary, owner, visibility, state, retireAt, message, product, showOwner]);
   const dirty = Object.keys(patch).length > 0;
+  useReportDirty(dirty, onDirtyChange);
   const blockers = unpublishedMembers(product.members ?? []);
   const portalBlocked = blockers.length > 0 && product.visibility !== 'portal';
 
@@ -535,7 +554,8 @@ function DeleteSection({ product }: { product: ApiProduct }) {
     setError(null);
     try {
       await deleteProduct(product.slug);
-      router.push(PRODUCTS_HREF);
+      // Nothing to ask about: the product any draft belonged to is gone.
+      leaveTo(router, PRODUCTS_HREF);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not delete the product');
       setDeleting(false);

@@ -14,6 +14,9 @@ import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
 
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+import { requestLeave } from '../src/app/hooks/leaveCheck';
 import TenantDocumentStorageSection from '../src/app/components/ade/tenants/TenantDocumentStorageSection';
 import {
   draftBody,
@@ -166,6 +169,21 @@ describe('TenantDocumentStorageSection', () => {
     // While the move runs the form is locked and there is no cleanup yet.
     expect(screen.getByTestId('tenant-storage-save')).toBeDisabled();
     expect(screen.queryByTestId('tenant-storage-cleanup')).not.toBeInTheDocument();
+  });
+
+  it('asks before a move that would drop the draft, and Discard goes back to what is stored (RCU-62, #7866)', async () => {
+    const user = userEvent.setup();
+    await renderSection();
+    const close = jest.fn();
+    await user.click(screen.getByRole('radio', { name: /Your own bucket/ }));
+    act(() => requestLeave(close));
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toHaveTextContent('document storage');
+    // The draft names no bucket yet, so there is nothing that could be saved.
+    expect(screen.queryByTestId('unsaved-changes-save')).not.toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('unsaved-changes-discard'));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('radio', { name: /Platform storage/ })).toBeChecked();
   });
 
   it('keeps polling until a running move finishes', async () => {
