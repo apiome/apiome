@@ -230,6 +230,16 @@ def test_an_authorization_header_overrides_the_environment(
     assert _request_to(httpx_mock, _SCHEMA_URL).headers.get_list("Authorization") == ["Bearer from-flag"]
 
 
+def test_an_authorization_header_replaces_the_urls_userinfo(httpx_mock: object) -> None:
+    httpx_mock.add_response(url=_SCHEMA_URL, text=_SCHEMA)  # type: ignore[attr-defined]
+
+    fetch.fetch_external(
+        _SCHEMA_URL.replace("://", "://user:password@"), headers={"Authorization": f"Bearer {_TOKEN}"}
+    )
+
+    assert _request_to(httpx_mock, _SCHEMA_URL).headers.get_list("Authorization") == [f"Bearer {_TOKEN}"]
+
+
 def test_added_headers_do_not_follow_a_redirect_to_another_host(httpx_mock: object) -> None:
     elsewhere = "https://elsewhere.example.net/schema"
     httpx_mock.add_response(url=_SCHEMA_URL, status_code=302, headers={"Location": elsewhere})  # type: ignore[attr-defined]
