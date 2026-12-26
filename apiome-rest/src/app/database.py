@@ -28160,10 +28160,15 @@ class Database:
             tenant_id: Owning tenant (scopes the delete for isolation).
             endpoint_id: The endpoint to retire.
 
+        The retire ``UPDATE`` holds the endpoint row until the purge commits, and every
+        discovery writer touches only a live row, so a run still in flight writes nothing
+        afterwards (#7552).
+
         Returns:
             A teardown summary — ``{"endpoint_id", "credentials_purged",
-            "versions_deleted", "jobs_deleted"}`` — or ``None`` when no live
-            endpoint matched the tenant + id.
+            "versions_deleted", "jobs_deleted", "active_jobs"}`` — or ``None`` when no live
+            endpoint matched the tenant + id. ``active_jobs`` holds the deleted discovery rows
+            that were still queued or running, so the caller can cancel their jobs.
         """
         # Retire the endpoint first; the WHERE clause is the existence/ownership
         # guard, so a no-match short-circuits before any child rows are touched.
@@ -28191,10 +28196,16 @@ class Database:
                 credentials_purged = (cursor.rowcount or 0) > 0
 
                 cursor.execute(
-                    "DELETE FROM apiome.mcp_discovery_jobs WHERE endpoint_id = %s::uuid",
+                    "DELETE FROM apiome.mcp_discovery_jobs WHERE endpoint_id = %s::uuid "
+                    "RETURNING id, tenant_id, endpoint_id, trigger, state",
                     (endpoint_id,),
                 )
                 jobs_deleted = cursor.rowcount or 0
+                active_jobs = [
+                    dict(row)
+                    for row in cursor.fetchall()
+                    if row["state"] in self._MCP_DISCOVERY_ACTIVE_STATES
+                ]
 
                 # Versions cascade-reap capability items, version changes and
                 # scores (V128/V130), so this single delete clears the snapshot tree.
@@ -28210,6 +28221,7 @@ class Database:
                     "credentials_purged": credentials_purged,
                     "versions_deleted": versions_deleted,
                     "jobs_deleted": jobs_deleted,
+                    "active_jobs": active_jobs,
                 }
         except Exception as e:
             conn.rollback()
@@ -29205,7 +29217,7 @@ class Database:
         discovered_at: Any,
         discovery_trigger: Optional[str] = None,
         discovery_job_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> Optional[Dict[str, Any]]:
         """Persist a new version snapshot atomically and point the endpoint at it.
 
         In one transaction this: assigns the next ``version_seq`` for the endpoint, stamps a
@@ -29235,12 +29247,27 @@ class Database:
                 audit pointer (deliberately no FK — see V148).
 
         Returns:
-            ``{"version_id": str, "version_seq": int, "version_tag": str}`` for the new snapshot.
+            ``{"version_id": str, "version_seq": int, "version_tag": str}`` for the new snapshot,
+            or ``None`` — with nothing written — when the endpoint has been deleted. The live
+            row stays locked until the commit, so a concurrent delete waits and then purges
+            this snapshot too (#7552).
         """
         conn = self.connect()
         prev_autocommit = self._begin_tx(conn)
         try:
             with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM apiome.mcp_endpoints
+                    WHERE id = %s::uuid AND deleted_at IS NULL
+                    FOR UPDATE
+                    """,
+                    (endpoint_id,),
+                )
+                if cursor.fetchone() is None:
+                    conn.rollback()
+                    return None
+
                 # Next monotonic per-endpoint sequence (1 on first run). Computed under
                 # the transaction so two concurrent persists cannot collide; the
                 # (endpoint_id, version_seq) unique constraint is the final backstop.
@@ -30607,6 +30634,8 @@ class Database:
         Failures take a different path (:meth:`record_mcp_discovery_failure`) because they
         *accumulate* state (increment the counter, set the backoff anchor, maybe quarantine)
         rather than reset it.
+
+        A deleted endpoint is left untouched (#7552).
         """
         q = """
             UPDATE apiome.mcp_endpoints
@@ -30617,7 +30646,7 @@ class Database:
                 quarantined_at = NULL,
                 quarantine_reason = NULL,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid
+            WHERE id = %s::uuid AND deleted_at IS NULL
         """
         conn = self.connect()
         try:
@@ -30755,7 +30784,7 @@ class Database:
         summary, notable response headers, connect timing) into ``transport_metadata`` and stamps
         ``transport_metadata_at``. This is a *latest observation* refreshed by every successful
         discovery (changed or unchanged), which is why it lives on the mutable endpoint row rather
-        than the immutable version snapshot. A no-op ``UPDATE`` (endpoint already gone) is harmless.
+        than the immutable version snapshot. A no-op ``UPDATE`` (endpoint gone or deleted) is harmless.
 
         Args:
             endpoint_id: The endpoint whose transport observation is being stored.
@@ -30767,7 +30796,7 @@ class Database:
             SET transport_metadata = %s,
                 transport_metadata_at = %s,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid
+            WHERE id = %s::uuid AND deleted_at IS NULL
         """
         conn = self.connect()
         try:
@@ -30823,7 +30852,7 @@ class Database:
         Returns:
             ``{"consecutive_failures": int, "backoff_seconds": float, "quarantined": bool,
             "newly_quarantined": bool}`` describing the post-update state, or ``None`` when the
-            endpoint row no longer exists. ``newly_quarantined`` is ``True`` only on the
+            endpoint no longer exists or has been deleted (#7552). ``newly_quarantined`` is ``True`` only on the
             transition into quarantine, so the caller can emit the quarantine event exactly once.
         """
         from .mcp_discovery_backoff import compute_backoff_seconds
@@ -30839,7 +30868,7 @@ class Database:
                         last_discovered_at = %s,
                         last_discovery_status = %s,
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE id = %s::uuid
+                    WHERE id = %s::uuid AND deleted_at IS NULL
                     RETURNING consecutive_failures,
                               (quarantined_at IS NOT NULL) AS was_quarantined
                     """,
@@ -30877,7 +30906,7 @@ class Database:
                             WHEN %s AND quarantined_at IS NULL THEN %s
                             ELSE quarantine_reason
                         END
-                    WHERE id = %s::uuid
+                    WHERE id = %s::uuid AND deleted_at IS NULL
                     """,
                     (
                         discovered_at,
@@ -30993,7 +31022,7 @@ class Database:
 
     def merge_mcp_endpoint_oauth_metadata(
         self, endpoint_id: str, oauth_metadata: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    ) -> Optional[Dict[str, Any]]:
         """Store discovered OAuth metadata on an endpoint's credential row (MCAT-6.3).
 
         The keys in ``oauth_metadata`` are merged over the row's existing ``oauth_metadata``
@@ -31008,11 +31037,16 @@ class Database:
 
         Returns:
             The stored credential row (including the ciphertext column the caller must redact
-            before it leaves the service).
+            before it leaves the service), or ``None`` — with nothing written — when the endpoint
+            has been deleted (#7552).
         """
         q = """
             INSERT INTO apiome.mcp_endpoint_credentials (endpoint_id, auth_type, oauth_metadata)
-            VALUES (%s::uuid, 'none', %s)
+            SELECT id, 'none', %s
+            FROM apiome.mcp_endpoints
+            WHERE id = %s::uuid AND deleted_at IS NULL
+            -- FOR SHARE waits for an uncommitted delete and then sees the row is retired.
+            FOR SHARE
             ON CONFLICT (endpoint_id) DO UPDATE SET
                 oauth_metadata = apiome.mcp_endpoint_credentials.oauth_metadata
                                  || EXCLUDED.oauth_metadata
@@ -31022,10 +31056,10 @@ class Database:
         conn = self.connect()
         try:
             with conn.cursor() as cursor:
-                cursor.execute(q, (endpoint_id, Json(oauth_metadata)))
+                cursor.execute(q, (Json(oauth_metadata), endpoint_id))
                 row = cursor.fetchone()
                 conn.commit()
-                return dict(row)
+                return dict(row) if row else None
         except Exception as e:
             conn.rollback()
             raise e
