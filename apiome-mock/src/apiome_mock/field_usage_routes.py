@@ -10,7 +10,9 @@
 
     ``202`` with ``accepted`` and ``refused`` (each refused item with its index and reason) when at
     least one item was queued; ``422`` with the same body when none was; ``400`` when the report is
-    not tagged or not JSON; ``404`` / ``503`` as the version's other mock routes answer for access.
+    not tagged or not JSON; ``403`` when the caller may not record (as for a captured call, RMK-6,
+    #7730: an API key of the workspace, an allow-listed address or a capture URL); ``404`` / ``503``
+    as the version's other mock routes answer for access.
     Items are queued and written with the next capture flush; a report for a consumer version with
     no captured call is counted on the workspace (``usage-without-session``), never stored.
 
@@ -26,7 +28,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.pact_capture import CAPTURE_HEADER, CaptureHeaderProblem, ConsumerTag, classify_capture_header
+from app.pact_capture import CAPTURE_HEADER, CAPTURE_REFUSED, CaptureHeaderProblem, ConsumerTag
 from app.pact_field_usage import http_operation_key, parse_report
 from app.pact_field_usage_recorder import RECORDER_JS
 from fastapi.responses import JSONResponse, Response
@@ -34,9 +36,12 @@ from psycopg_pool import AsyncConnectionPool
 from starlette.requests import Request
 
 from apiome_mock.api_key import ValidatedApiKey
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.consumer_capture import CaptureLink, ConsumerCaptureRecorder, PendingUsage, captured_now
 from apiome_mock.problems import bad_request, mock_disabled, not_found
+from apiome_mock.protocol_capture import consumer_for
 from apiome_mock.spec_loader import _fetch_access_row, access_status_from_row
+from apiome_mock.tenant_limits import TenantLimits
 
 __all__ = ["CORS_HEADERS", "MAX_REPORT_BYTES", "handle_field_usage_report", "recorder_script", "preflight"]
 
@@ -73,15 +78,14 @@ def recorder_script() -> Response:
     )
 
 
-def _tag(request: Request, body: Any, link: CaptureLink | CaptureHeaderProblem | None) -> Any:
+def _tag(
+    request: Request, body: Any, link: CaptureLink | CaptureHeaderProblem | None, caller: CaptureCaller
+) -> CaptureLink | ConsumerTag | CaptureHeaderProblem | None:
     """The consumer a report is for: the capture URL's link, the header's tag, or the body's ``capture``."""
-    if link is not None:
-        return link
     value = request.headers.get(CAPTURE_HEADER)
     if value is None and isinstance(body, dict) and isinstance(body.get("capture"), str):
         value = body["capture"]
-    classified = classify_capture_header(value)
-    return classified if isinstance(classified, (ConsumerTag, CaptureHeaderProblem)) else None
+    return consumer_for(value, link, caller=caller)
 
 
 async def handle_field_usage_report(
@@ -95,6 +99,7 @@ async def handle_field_usage_report(
     recorder: ConsumerCaptureRecorder | None,
     resolve_templates: Any,
     capture_link: CaptureLink | CaptureHeaderProblem | None = None,
+    limits: TenantLimits | None = None,
 ) -> Response:
     """Answer ``POST …/__capture__/field-usage``.
 
@@ -109,6 +114,7 @@ async def handle_field_usage_report(
         resolve_templates: ``async (method, path) -> template | None`` over the version's REST spec,
             or ``None`` when the version has none (then ``method`` + ``path`` items are refused).
         capture_link: For a report through a capture URL, its link or the problem with its token.
+        limits: The tenant's limits, which hold the capture allow-list; ``None`` allows no address.
 
     Returns:
         The answer (always with CORS headers).
@@ -122,7 +128,7 @@ async def handle_field_usage_report(
     except (json.JSONDecodeError, UnicodeDecodeError):
         return _with_cors(bad_request("The report is not JSON.", instance=instance))
 
-    consumer = _tag(request, body, capture_link)
+    consumer = _tag(request, body, capture_link, CaptureCaller.of(request, api_key=api_key, limits=limits))
     if consumer is None:
         return _with_cors(
             bad_request(
@@ -130,7 +136,7 @@ async def handle_field_usage_report(
                 instance=instance,
             )
         )
-    if isinstance(consumer, CaptureHeaderProblem):
+    if isinstance(consumer, CaptureHeaderProblem) and consumer.code != "not-allowed":
         return _with_cors(bad_request(consumer.message, instance=instance))
 
     row = await _fetch_access_row(pool, tenant=tenant, project=project, version=version)
@@ -139,6 +145,14 @@ async def handle_field_usage_report(
         return _with_cors(mock_disabled(f"Mock is disabled for {tenant}/{project}/{version}.", instance=instance))
     if access != "ok" or row is None:
         return _with_cors(not_found(f"No published spec for {tenant}/{project}/{version}.", instance=instance))
+    if isinstance(consumer, CaptureHeaderProblem):
+        return _with_cors(
+            JSONResponse(
+                {"status": "refused", "reason": consumer.message},
+                status_code=403,
+                headers={CAPTURE_HEADER: CAPTURE_REFUSED},
+            )
+        )
     version_id = row["version_id"]
     if isinstance(consumer, CaptureLink):
         if consumer.version_id != version_id:

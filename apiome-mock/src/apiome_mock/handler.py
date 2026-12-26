@@ -13,7 +13,6 @@ from app.pact_capture import (
     CAPTURE_HEADER,
     CaptureHeaderProblem,
     ConsumerTag,
-    classify_capture_header,
     mock_session_digest,
     origin_for_layer,
 )
@@ -30,6 +29,7 @@ from apiome_mock.callback_dispatch import (
     DispatchRequest,
 )
 from apiome_mock.capture import CaptureProxy, parse_capture_policy, wants_capture
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.chaos import (
     CHAOS_DELAY_HEADER,
     CHAOS_HEADER,
@@ -67,6 +67,7 @@ from apiome_mock.problems import (
     unknown_scenario,
     unsupported_media_type,
 )
+from apiome_mock.protocol_capture import consumer_for
 from apiome_mock.request_validator import ValidationFailure, validate_operation_request
 from apiome_mock.response_resolver import (
     AUTHORED_SOURCES,
@@ -100,6 +101,7 @@ from apiome_mock.settings import get_settings
 from apiome_mock.spec_cache import SpecCache
 from apiome_mock.spec_loader import CompiledSpec, fetch_spec_stamp, get_mock_access_status, load_compiled_spec
 from apiome_mock.stateful_handler import parse_mock_session_token, try_handle_stateful_crud
+from apiome_mock.tenant_limits import TenantLimits
 
 _log = structlog.get_logger(__name__)
 
@@ -472,6 +474,7 @@ async def handle_mock_request(
     capture_proxy: CaptureProxy | None = None,
     capture_recorder: ConsumerCaptureRecorder | None = None,
     capture_link: CaptureLink | CaptureHeaderProblem | None = None,
+    limits: TenantLimits | None = None,
 ) -> Response:
     """Serve a mock response for ``/{tenant}/{project}/{version}/{path}`` (hosted, Postgres-backed).
 
@@ -500,6 +503,8 @@ async def handle_mock_request(
             tagged call is served and answered ``not-recorded``.
         capture_link: For a call through a private capture URL, the link its token named, or the
             problem with the token (#7319). A link overrides any ``X-Mock-Capture`` header.
+        limits: The tenant's limits; their capture allow-list decides whether a tag without an API
+            key counts (RMK-6, #7730). ``None`` allows no address.
 
     Returns:
         The mock (or, when capturing, the upstream) response.
@@ -548,7 +553,9 @@ async def handle_mock_request(
     # usage and audit rows use them, never the URL text (#7728, RMK-4).
     request.state.mock_resolved = (compiled.project_slug, compiled.version_label)
 
-    consumer = _consumer_capture_for(request, capture_link)
+    # The proxy's own opt-in values (``on``, ``record``) give ``None`` here and keep their path below.
+    caller = CaptureCaller.of(request, api_key=api_key, limits=limits)
+    consumer = consumer_for(request.headers.get(CAPTURE_HEADER), capture_link, caller=caller)
     if consumer is not None:
         return await _serve_and_capture(
             request,
@@ -558,7 +565,7 @@ async def handle_mock_request(
             project=project,
             version=version,
             path=path,
-            api_key=api_key,
+            caller=caller,
             session_store=session_store,
             callback_dispatcher=callback_dispatcher,
             recorder=capture_recorder,
@@ -594,28 +601,6 @@ async def handle_mock_request(
     )
 
 
-def _consumer_capture_for(
-    request: Request, capture_link: CaptureLink | CaptureHeaderProblem | None
-) -> CaptureLink | ConsumerTag | CaptureHeaderProblem | None:
-    """Whether this call is to be recorded for a consumer (#7319, PFX-9.1).
-
-    Untagged calls cost one header lookup. The proxy's own opt-in values (``on``, ``record``)
-    return ``None`` here so the guarded proxy path keeps them.
-
-    Returns:
-        The capture URL's link, the header's tag, a problem to report on the response, or ``None``.
-    """
-    if capture_link is not None:
-        return capture_link
-    value = request.headers.get(CAPTURE_HEADER)
-    if value is None:
-        return None
-    classified = classify_capture_header(value)
-    if isinstance(classified, (ConsumerTag, CaptureHeaderProblem)):
-        return classified
-    return None
-
-
 async def _serve_and_capture(
     request: Request,
     *,
@@ -625,7 +610,7 @@ async def _serve_and_capture(
     project: str,
     version: str,
     path: str,
-    api_key: ValidatedApiKey | None,
+    caller: CaptureCaller,
     session_store: SessionStore | None,
     callback_dispatcher: CallbackDispatcher | None,
     recorder: ConsumerCaptureRecorder | None,
@@ -670,7 +655,8 @@ async def _serve_and_capture(
         tag=tag,
         via=via,
         link_id=link_id,
-        api_key_id=api_key.id if api_key is not None else None,
+        api_key_id=caller.api_key_id,
+        client_address=caller.bucket_address,
         captured_at=captured_now(),
         method=request.method,
         path="/" + path.strip("/") if path.strip("/") else "/",

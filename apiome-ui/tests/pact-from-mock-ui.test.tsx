@@ -230,6 +230,7 @@ describe('record → review → publish', () => {
     });
 
     expect(screen.getByTestId('pfm-snippet')).toHaveTextContent(`API_BASE_URL=${LIVE.mockBaseUrl}`);
+    expect(screen.getByTestId('pfm-snippet')).toHaveTextContent('X-Api-Key: <an API key of this workspace>');
     expect(screen.getByTestId('pfm-snippet')).toHaveTextContent('X-Mock-Capture: Orders UI@3.4.0');
     expect(screen.getByTestId('pfm-counter')).toHaveTextContent('Recording for 00:00 · 23 calls');
     expect(screen.getByTestId('pfm-captured-count')).toHaveTextContent('23 calls → 6 distinct');
@@ -539,7 +540,7 @@ describe('states', () => {
     const status = await screen.findByTestId('pfm-status');
     expect(status).toHaveAttribute('data-state', 'waiting');
     expect(status).toHaveTextContent(
-      'Waiting for the first call. Check the URL and the X-Mock-Capture header.',
+      'Waiting for the first call. Check the URL, the X-Mock-Capture header and the API key.',
     );
     expect(screen.getByTestId('pfm-captured-empty')).toHaveTextContent('No calls yet.');
     expect(generations()).toHaveLength(0);

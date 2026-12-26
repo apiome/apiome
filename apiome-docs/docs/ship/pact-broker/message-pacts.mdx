@@ -148,12 +148,12 @@ lists the five message checks instead of the HTTP ones.
 ## Record a message pact from the mock
 
 A consumer that reads events from the hosted mock of an AsyncAPI version can get its message pact
-without writing one. Open the subscription with the consumer's tag and Apiome records the messages
+without writing one. Open the subscription with the consumer's tag and an API key of the workspace, and Apiome records the messages
 the mock delivers:
 
 ```bash
 # SSE: the first 20 messages of the subscription are recorded for Orders UI 3.4.0
-curl -N -H "X-Mock-Capture: Orders UI@3.4.0" \
+curl -N -H "X-Mock-Capture: Orders UI@3.4.0" -H "X-Api-Key: $APIOME_API_KEY" \
   https://mock.apiome.dev/acme/ledger-events/1.2.0/events/sse/invoice-created
 ```
 

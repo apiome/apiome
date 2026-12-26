@@ -98,7 +98,14 @@ from apiome_cli.client.pact_provider_contract import (
     is_verified,
     summary_lines,
 )
-from apiome_cli.commands import pact_broker, pact_record, pact_retention, pact_setup, pact_stub
+from apiome_cli.commands import (
+    pact_broker,
+    pact_capture_settings,
+    pact_record,
+    pact_retention,
+    pact_setup,
+    pact_stub,
+)
 from apiome_cli.commands.pact_broker import BROKER_BASE_URL, BROKER_TOKEN
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_SUCCESS, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
@@ -671,6 +678,9 @@ app.command("stub")(pact_stub.stub)
 
 # `apiome pact retention show|set|preview` — the Pacts clean-up rules (PFX-8.14, #7311).
 app.add_typer(pact_retention.app, name="retention")
+
+# `apiome pact capture-settings show|set` — who may record mock calls without an API key (RMK-6, #7730).
+app.add_typer(pact_capture_settings.app, name="capture-settings")
 
 # PFX-8.20 (#7317): the guided set-up as one re-runnable command.
 app.command("setup")(pact_setup.setup)

@@ -75,6 +75,7 @@ from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GraphQlRoute
 from apiome_mock.canonical_loader import load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.chaos import (
     CHAOS_DELAY_HEADER,
     CHAOS_HEADER,
@@ -824,6 +825,7 @@ def capture_graphql_operation(
     project: str,
     version: str,
     api_key: ValidatedApiKey | None,
+    client_address: str | None = None,
 ) -> tuple[str, str]:
     """Queue one served GraphQL operation for its consumer (PFX-9.8).
 
@@ -874,6 +876,7 @@ def capture_graphql_operation(
         request_headers={k: v for k, v in request.headers.items() if k == "content-type"},
         response_body=result.body,
         api_key_id=api_key.id if api_key is not None else None,
+        client_address=client_address,
     )
 
 
@@ -986,7 +989,7 @@ async def handle_graphql_request(
         cache: Compiled canonical spec cache.
         api_key: The validated API key, if one was presented.
         limits: The tenant's limits, from the caller that admitted the request; ``None`` records
-            no usage.
+            no usage. Their capture allow-list decides whether a tag without a key counts (RMK-6).
         settings: Runtime settings (resolved when omitted).
         capture_recorder: Writer of consumer-tagged captures; ``None`` answers ``not-recorded``.
         capture_link: For a call through a capture URL, its link (or the problem with the token).
@@ -1016,7 +1019,8 @@ async def handle_graphql_request(
     else:
         result = await serve_graphql(route, graphql_request, tenant=tenant)
         response = JSONResponse(result.body, status_code=result.status, headers=result.headers)
-        consumer = consumer_for(request.headers.get(CAPTURE_HEADER), capture_link)
+        caller = CaptureCaller.of(request, api_key=api_key, limits=limits)
+        consumer = consumer_for(request.headers.get(CAPTURE_HEADER), capture_link, caller=caller)
         if consumer is not None:
             outcome = capture_graphql_operation(
                 capture_recorder,
@@ -1027,6 +1031,7 @@ async def handle_graphql_request(
                 project=project,
                 version=version,
                 api_key=api_key,
+                client_address=caller.bucket_address,
             )
             mark_capture_outcome(response, outcome)
         _log.info(

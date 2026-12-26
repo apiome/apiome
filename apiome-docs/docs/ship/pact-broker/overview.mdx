@@ -359,7 +359,7 @@ Apiome. A provider that sends messages publishes its AsyncAPI document instead, 
 [message pacts](./message-pacts.mdx) are compared with it the same way.
 
 **Pacts from mocks.** A consumer that runs against the hosted mock already shows what it relies on.
-Tag its calls with `X-Mock-Capture` and Apiome turns them into the consumer's pact: grouped by
+Tag its calls with `X-Mock-Capture`, send an API key, and Apiome turns them into the consumer's pact: grouped by
 operation, provider states taken from the scenario or session behind each answer, values matched by
 type or by the spec, and — when the consumer [reports which fields it reads](./pact-from-mock.mdx#report-which-fields-the-consumer-reads)
 — only those fields. REST, GraphQL, gRPC and event-channel calls all record. `apiome pact record`

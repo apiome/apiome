@@ -414,6 +414,15 @@ run
 expect_args pact record --mock billing-api/2.7.0 --consumer "Orders UI" --consumer-app-version 0123456789abcdef \
   --matching type --fields read --output markdown -- bash -c "npm test"
 
+# A private capture URL (#7730): capture-url=true passes --capture-url, which the field-usage reports need.
+reset_record
+export INPUT_FIELDS=read INPUT_CAPTURE_URL=true INPUT_PUBLISH=false INPUT_BRANCH="" BUILD_URL=""
+run
+[[ "${CODE}" -eq 0 ]] || fail "record capture-url: expected 0, got ${CODE}: ${OUT}"
+expect_args pact record --mock billing-api/2.7.0 --consumer "Orders UI" --consumer-app-version 0123456789abcdef \
+  --matching type --fields read --capture-url --output markdown -- bash -c "npm test"
+grep -qF 'INPUT_CAPTURE_URL: ${{ inputs.capture-url }}' "${ROOT}/action.yml" || fail "action.yml must pass capture-url on"
+
 # comment-id keys a record comment too.
 reset_record
 export INPUT_COMMENT_ID=web
@@ -428,6 +437,7 @@ reset_record; export INPUT_PACTICIPANT=""; run; expect_refused "input 'pacticipa
 reset_record; export INPUT_RUN=""; run; expect_refused "input 'run' is required for record"
 reset_record; export INPUT_MATCHING=loose; run; expect_refused "input 'matching' must be exact, type or spec (got: loose)"
 reset_record; export INPUT_FIELDS=some; run; expect_refused "input 'fields' must be all or read (got: some)"
+reset_record; export INPUT_CAPTURE_URL=yes; run; expect_refused "input 'capture-url' must be true or false (got: yes)"
 reset_record; export INPUT_PUBLISH=yes; run; expect_refused "input 'publish' must be true or false (got: yes)"
 reset_record; export INPUT_VERSION=""; run; expect_refused "input 'version' is empty"
 export PATH="${ORIGINAL_PATH}"

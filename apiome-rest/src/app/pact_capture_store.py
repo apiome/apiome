@@ -1,7 +1,8 @@
 """Reads and writes of consumer-tagged mock captures — PFX-9.1 (#7319).
 
 The mock runtime writes the captures (``apiome_mock.consumer_capture``); this module is the REST
-side: reading sessions and their calls back, private capture URLs, and the retention setting.
+side: reading sessions and their calls back, private capture URLs, and the settings (retention, and the
+addresses that may record without an API key).
 
 Every statement is bound to the caller's ``tenant_id``, so nothing crosses a workspace, and every
 read of a session or call also requires ``expires_at > CURRENT_TIMESTAMP``: an expired capture is
@@ -39,7 +40,7 @@ __all__ = [
     "read_session",
     "read_settings",
     "revoke_link",
-    "save_retention",
+    "save_settings",
 ]
 
 #: Sessions newest activity first.
@@ -89,13 +90,14 @@ def read_settings(execute_query: Any, tenant_id: str) -> Dict[str, Any]:
         tenant_id: The caller's tenant.
 
     Returns:
-        ``retention_days``, ``configured``, ``refused_calls``, ``last_refused_reason``,
+        ``retention_days``, ``allowed_cidrs``, ``configured``, ``refused_calls``, ``last_refused_reason``,
         ``last_refused_at``, ``updated_by_label``, ``updated_at``.
     """
     rows = (
         execute_query(
             """
-        SELECT retention_days, refused_calls, last_refused_reason, last_refused_at, updated_by_label, updated_at
+        SELECT retention_days, capture_allowed_cidrs::text[] AS allowed_cidrs, refused_calls, last_refused_reason,
+               last_refused_at, updated_by_label, updated_at
         FROM apiome.mock_consumer_capture_settings
         WHERE tenant_id = %s::uuid
         """,
@@ -106,6 +108,7 @@ def read_settings(execute_query: Any, tenant_id: str) -> Dict[str, Any]:
     if not rows:
         return {
             "retention_days": DEFAULT_RETENTION_DAYS,
+            "allowed_cidrs": [],
             "configured": False,
             "refused_calls": 0,
             "last_refused_reason": None,
@@ -116,6 +119,7 @@ def read_settings(execute_query: Any, tenant_id: str) -> Dict[str, Any]:
     row = dict(rows[0])
     return {
         "retention_days": int(row["retention_days"]),
+        "allowed_cidrs": list(row["allowed_cidrs"] or []),
         # A row the runtime opened only to count refusals has no editor and still holds the default.
         "configured": row.get("updated_by_label") is not None,
         "refused_calls": int(row["refused_calls"]),
@@ -126,35 +130,60 @@ def read_settings(execute_query: Any, tenant_id: str) -> Dict[str, Any]:
     }
 
 
-def save_retention(db: Any, tenant_id: str, retention_days: int, *, actor: ConsumerActor) -> Dict[str, Any]:
-    """Set how many days captures are kept, audited as ``pacts.capture.settings``.
+def save_settings(
+    db: Any,
+    tenant_id: str,
+    *,
+    retention_days: Optional[int] = None,
+    allowed_cidrs: Optional[Sequence[str]] = None,
+    actor: ConsumerActor,
+) -> Dict[str, Any]:
+    """Change the capture settings given, audited as ``pacts.capture.settings``; the rest stay.
 
-    The new value applies to calls recorded from now on; captures already stored keep the expiry
-    they were written with.
+    A new retention applies to calls recorded from now on; captures already stored keep the expiry
+    they were written with. A new allow-list reaches the mock at once (V511 notifies it).
 
     Args:
         db: The database.
         tenant_id: The caller's tenant.
-        retention_days: Days (already validated by the request model).
+        retention_days: Days (already validated by the request model); ``None`` keeps the saved value.
+        allowed_cidrs: The whole allow-list (from :func:`app.pact_capture_allowlist.capture_cidrs`);
+            ``None`` keeps the saved one.
         actor: Who is saving.
 
     Returns:
         The settings as stored.
     """
 
-    def work(cursor: Any) -> None:
+    cidrs = None if allowed_cidrs is None else list(allowed_cidrs)
+    details: Dict[str, Any] = {}
+    if retention_days is not None:
+        details["retention_days"] = retention_days
+    if cidrs is not None:
+        details["allowed_cidrs"] = cidrs
+
+    def work(cursor: Any) -> bool:
         cursor.execute(
             """
-            INSERT INTO apiome.mock_consumer_capture_settings
-              (tenant_id, retention_days, updated_by, updated_by_label, updated_at)
-            VALUES (%s::uuid, %s, %s::uuid, %s, CURRENT_TIMESTAMP)
+            INSERT INTO apiome.mock_consumer_capture_settings AS s
+              (tenant_id, retention_days, capture_allowed_cidrs, updated_by, updated_by_label, updated_at)
+            VALUES (%(tenant)s::uuid, COALESCE(%(days)s::int, %(default_days)s),
+                    COALESCE(%(cidrs)s::text[]::cidr[], '{}'), %(user)s::uuid, %(label)s, CURRENT_TIMESTAMP)
             ON CONFLICT (tenant_id) DO UPDATE SET
-              retention_days = EXCLUDED.retention_days,
+              retention_days = COALESCE(%(days)s::int, s.retention_days),
+              capture_allowed_cidrs = COALESCE(%(cidrs)s::text[]::cidr[], s.capture_allowed_cidrs),
               updated_by = EXCLUDED.updated_by,
               updated_by_label = EXCLUDED.updated_by_label,
               updated_at = CURRENT_TIMESTAMP
             """,
-            (tenant_id, retention_days, _user_id(actor), actor.label or "unknown"),
+            {
+                "tenant": tenant_id,
+                "days": retention_days,
+                "default_days": DEFAULT_RETENTION_DAYS,
+                "cidrs": cidrs,
+                "user": _user_id(actor),
+                "label": actor.label or "unknown",
+            },
         )
         audit_tx(
             db,
@@ -163,8 +192,9 @@ def save_retention(db: Any, tenant_id: str, retention_days: int, *, actor: Consu
             "pacts.capture.settings",
             actor,
             "pact-captures/settings",
-            {"retention_days": retention_days},
+            details,
         )
+        return True  # None would roll the save back
 
     db._guarded_tx(work)
     return read_settings(db.execute_query, tenant_id)

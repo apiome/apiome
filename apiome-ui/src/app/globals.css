@@ -51091,6 +51091,11 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   max-inline-size: 100%;
 }
 
+.pcx-addresses {
+  max-inline-size: 28rem;
+  font-family: var(--font-mono);
+}
+
 .pcx-rules__add,
 .pcx-rules__choices {
   display: flex;

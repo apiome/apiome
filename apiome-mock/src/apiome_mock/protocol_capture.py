@@ -16,6 +16,9 @@ into the matching pact kinds:
   ``protocol: message``. A record a consumer reads straight from Kafka cannot be told apart from
   any other reader's, so it is not captured.
 
+Whether a tag may be recorded at all is decided in :func:`consumer_for`, for every protocol and for
+REST alike, from who is calling (:class:`apiome_mock.capture_access.CaptureCaller`, RMK-6, #7730).
+
 A call is queued exactly like a REST one (:class:`app…ConsumerCaptureRecorder`, no I/O on the
 request path) and stored after the version's redaction rules.
 """
@@ -29,6 +32,7 @@ from uuid import UUID
 from app.pact_capture import (
     CAPTURE_HEADER,
     CAPTURE_SESSION_HEADER,
+    REFUSAL_REASONS,
     CaptureHeaderProblem,
     ConsumerTag,
     classify_capture_header,
@@ -37,7 +41,14 @@ from app.pact_field_usage import message_operation_key
 from fastapi.responses import Response
 
 from apiome_mock.capture import CAPTURE_REASON_HEADER
-from apiome_mock.consumer_capture import CaptureLink, ConsumerCaptureRecorder, PendingCall, captured_now
+from apiome_mock.capture_access import CaptureCaller
+from apiome_mock.consumer_capture import (
+    CaptureLink,
+    ConsumerCaptureRecorder,
+    PendingCall,
+    capture_status,
+    captured_now,
+)
 
 __all__ = [
     "GRPC_CAPTURE_METADATA",
@@ -58,18 +69,24 @@ MAX_MESSAGES_PER_SUBSCRIPTION = 20
 #: Request headers never stored with a protocol capture (redaction drops them too; belt and braces).
 _DROPPED_HEADERS = frozenset({"x-api-key", "authorization", "cookie"})
 
-#: ``(status, detail)``: ``("queued", "<consumer>@<version>")`` or ``("not-recorded", reason)``.
+#: ``(status, detail)``: ``("queued", "<consumer>@<version>")``, or the ``X-Mock-Capture`` value that
+#: says it was not (``not-recorded``, ``refused; reason=not-allowed``) with the reason.
 CaptureOutcome = tuple[str, str]
 
 
 def consumer_for(
-    tag_value: str | None, link: CaptureLink | CaptureHeaderProblem | None = None
+    tag_value: str | None,
+    link: CaptureLink | CaptureHeaderProblem | None = None,
+    *,
+    caller: CaptureCaller | None,
 ) -> CaptureLink | ConsumerTag | CaptureHeaderProblem | None:
     """Whether a call is to be recorded, and for whom.
 
     Args:
         tag_value: The ``X-Mock-Capture`` header or metadata value, if any.
-        link: For a call through a capture URL, its link (or the problem with its token); it wins.
+        link: For a call through a capture URL, its link (or the problem with its token); it wins,
+            and its token is all the permission the call needs.
+        caller: Who sent the call; ``None`` may record nothing by tag.
 
     Returns:
         The link, the tag, a problem to report, or ``None`` (not tagged, or the proxy's own values).
@@ -77,9 +94,9 @@ def consumer_for(
     if link is not None:
         return link
     classified = classify_capture_header(tag_value)
-    if isinstance(classified, (ConsumerTag, CaptureHeaderProblem)):
-        return classified
-    return None
+    if isinstance(classified, ConsumerTag) and (caller is None or not caller.may_record):
+        return CaptureHeaderProblem("not-allowed", REFUSAL_REASONS["not-allowed"])
+    return classified if isinstance(classified, (ConsumerTag, CaptureHeaderProblem)) else None
 
 
 def mark_capture_outcome(response: Response, outcome: CaptureOutcome) -> None:
@@ -117,6 +134,7 @@ def submit_protocol_call(
     response_body: Any = None,
     response_media_type: str | None = "application/json",
     api_key_id: UUID | None = None,
+    client_address: str | None = None,
     policy: Mapping[str, Any] | None = None,
 ) -> CaptureOutcome:
     """Queue one GraphQL operation, gRPC call or event message for its consumer.
@@ -141,13 +159,14 @@ def submit_protocol_call(
         response_body: The answer as JSON (GraphQL result, gRPC reply, message payload).
         response_media_type: The answer's content type.
         api_key_id: The caller's key, when it sent one.
+        client_address: The caller's address (:attr:`CaptureCaller.bucket_address`).
         policy: The version's capture policy (its redaction rules apply); none for canonical versions.
 
     Returns:
         The :data:`CaptureOutcome`.
     """
     if isinstance(consumer, CaptureHeaderProblem):
-        return "not-recorded", consumer.message
+        return capture_status(consumer.code), consumer.message
     if isinstance(consumer, CaptureLink):
         if consumer.version_id != version_id:
             return "not-recorded", "This capture URL belongs to another mock version."
@@ -184,6 +203,7 @@ def submit_protocol_call(
         mock_session=None,
         policy=dict(policy or {}),
         protocol=protocol,
+        client_address=client_address,
     )
     if not recorder.submit(call):
         return "not-recorded", "Too many calls are waiting to be written; this one was not recorded."
@@ -207,6 +227,7 @@ class MessageCapture:
         address: The channel's address (where the consumer subscribed).
         transport: ``ws``, ``sse`` or ``kafka`` (recorded in the routing details).
         api_key_id: The subscriber's key, when it sent one.
+        client_address: The subscriber's address (:attr:`CaptureCaller.bucket_address`).
     """
 
     def __init__(
@@ -221,6 +242,7 @@ class MessageCapture:
         address: str,
         transport: str,
         api_key_id: UUID | None = None,
+        client_address: str | None = None,
     ) -> None:
         self.recorder = recorder
         self.consumer = consumer
@@ -231,13 +253,14 @@ class MessageCapture:
         self.address = address
         self.transport = transport
         self.api_key_id = api_key_id
+        self.client_address = client_address
         self.recorded = 0
         self.last: CaptureOutcome = self._precheck()
 
     def _precheck(self) -> CaptureOutcome:
         """What can be told before any message: the tag's problem, a foreign link, no recorder."""
         if isinstance(self.consumer, CaptureHeaderProblem):
-            return "not-recorded", self.consumer.message
+            return capture_status(self.consumer.code), self.consumer.message
         if isinstance(self.consumer, CaptureLink) and self.consumer.version_id != self.version_id:
             return "not-recorded", "This capture URL belongs to another mock version."
         if self.recorder is None:
@@ -287,4 +310,5 @@ class MessageCapture:
             response_body=payload,
             response_media_type=media_type or "application/json",
             api_key_id=self.api_key_id,
+            client_address=self.client_address,
         )

@@ -36,6 +36,7 @@ from app.pact_capture import (
 from fastapi.testclient import TestClient
 
 from apiome_mock import consumer_capture as capture_module
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.consumer_capture import (
     MAX_FLUSH_ATTEMPTS,
     ConsumerCaptureRecorder,
@@ -47,13 +48,16 @@ from apiome_mock.consumer_capture import (
     resolve_capture_link,
     sweep_expired_captures,
 )
-from apiome_mock.handler import _consumer_capture_for
+from apiome_mock.protocol_capture import consumer_for
 from test_mock_request_integration import _compiled as rest_compiled
-from test_request_path_no_db import TENANT_ID, CountingPool, World
+from test_request_path_no_db import SECRET, TENANT_ID, CountingPool, World, _key_row
 
 COMPILED = rest_compiled()
 VERSION_ID = COMPILED.revision_id
 OTHER_VERSION = uuid4()
+#: Sent with every tagged call here: a tag alone records nothing (test_capture_access.py).
+KEY = {"X-Api-Key": SECRET}
+TAGGED = {"X-Mock-Capture": "orders-ui@3.4.0", **KEY}
 NOW = datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc)
 
 
@@ -78,10 +82,11 @@ def _refuse_like_postgres(params: dict[str, list[Any]], deleted_api_keys: set[UU
 
 
 class CaptureWorld(World):
-    """:class:`World` plus the capture tables, answered from memory."""
+    """:class:`World` plus the capture tables, answered from memory, and an API key (:data:`KEY`)."""
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(key_rows=[_key_row()])
+        self.allowed_cidrs: list[str] = []
         self.versions: dict[UUID, dict[str, Any]] = {
             VERSION_ID: {"version_id": VERSION_ID, "tenant_id": TENANT_ID, "retention_days": 7}
         }
@@ -96,6 +101,8 @@ class CaptureWorld(World):
         self.deleted_api_keys: set[UUID] = set()
 
     def respond(self, sql: str, params: Any) -> list[dict[str, Any]]:  # noqa: C901 - one branch per statement
+        if "AS seats" in sql:
+            return [{**row, "capture_allowed_cidrs": self.allowed_cidrs} for row in super().respond(sql, params)]
         if "FROM apiome.mock_consumer_capture_link" in sql:
             row = self.links.get(params["token_hash"])
             return [row] if row else []
@@ -163,8 +170,11 @@ def app_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
 
 
-def _run_app(world: CaptureWorld, requests: Any) -> tuple[CountingPool, list[Any]]:
-    """Serve ``requests(client)`` through the real app; return the pool and what it returned."""
+def _run_app(world: CaptureWorld, requests: Any, **client: Any) -> tuple[CountingPool, list[Any]]:
+    """Serve ``requests(client)`` through the real app; return the pool and what it returned.
+
+    ``client`` goes to :class:`TestClient`, such as ``client=("203.0.113.7", 5000)`` for the address.
+    """
     pool = CountingPool(responder=world.respond)
     from apiome_mock.server import create_app
 
@@ -172,13 +182,14 @@ def _run_app(world: CaptureWorld, requests: Any) -> tuple[CountingPool, list[Any
         patch("apiome_mock.server.create_async_pool", return_value=pool),
         patch("apiome_mock.handler.load_compiled_spec", return_value=COMPILED),
     ):
-        with TestClient(create_app()) as client:
-            results = requests(client, pool)
+        with TestClient(create_app(), **client) as test_client:
+            results = requests(test_client, pool)
     return pool, results
 
 
 def _capture_statements(pool: CountingPool) -> list[str]:
-    return [sql for sql, _ in pool.statements if "mock_consumer_capture" in sql]
+    """Statements on the capture tables, but not the limits query, which reads the allow-list."""
+    return [sql for sql, _ in pool.statements if "mock_consumer_capture" in sql and "AS seats" not in sql]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -205,13 +216,10 @@ def test_untagged_calls_are_served_as_before_and_never_recorded(app_env: None) -
 
 
 def test_the_proxys_own_opt_in_values_are_not_consumer_tags() -> None:
-    class _Req:
-        def __init__(self, value: str) -> None:
-            self.headers = {"X-Mock-Capture": value}
-
+    caller = CaptureCaller(api_key_id=uuid4())
     for value in ("on", "record", "true"):
-        assert _consumer_capture_for(_Req(value), None) is None  # type: ignore[arg-type]
-    assert _consumer_capture_for(_Req("orders-ui@3.4.0"), None) == ConsumerTag("orders-ui", "3.4.0")
+        assert consumer_for(value, caller=caller) is None
+    assert consumer_for("orders-ui@3.4.0", caller=caller) == ConsumerTag("orders-ui", "3.4.0")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -225,12 +233,9 @@ def test_tagged_calls_get_the_same_response_queue_with_no_connection_and_flush_i
     world = CaptureWorld()
 
     def calls(client: TestClient, pool: CountingPool) -> list[Any]:
-        untagged = client.get("/demo/petstore/1.0.0/pets")  # warm-up: access row and spec
+        untagged = client.get("/demo/petstore/1.0.0/pets", headers=KEY)  # warm-up: access row, key and spec
         warm = pool.checkouts
-        tagged = [
-            client.get("/demo/petstore/1.0.0/pets?limit=2", headers={"X-Mock-Capture": "orders-ui@3.4.0"})
-            for _ in range(50)
-        ]
+        tagged = [client.get("/demo/petstore/1.0.0/pets?limit=2", headers=TAGGED) for _ in range(50)]
         return [untagged, tagged, pool.checkouts - warm, pool.transactions]
 
     pool, (untagged, tagged, request_checkouts, transactions_before) = _run_app(world, calls)
@@ -263,7 +268,7 @@ def test_an_off_spec_call_is_recorded_with_its_origin(app_env: None) -> None:
     world = CaptureWorld()
 
     def calls(client: TestClient, pool: CountingPool) -> list[Any]:
-        return [client.get("/demo/petstore/1.0.0/health", headers={"X-Mock-Capture": "orders-ui@3.4.0"})]
+        return [client.get("/demo/petstore/1.0.0/health", headers=TAGGED)]
 
     _, (response,) = _run_app(world, calls)
     assert response.status_code == 404
@@ -281,6 +286,7 @@ def test_credentials_are_redacted_before_they_are_stored(app_env: None) -> None:
                 "/demo/petstore/1.0.0/pets?access_token=abc",
                 headers={
                     "X-Mock-Capture": "orders-ui@3.4.0",
+                    **KEY,
                     "Authorization": "Bearer abc.def.ghi",
                     "X-Mock-Session": "my-session",
                 },
@@ -307,7 +313,7 @@ def test_a_tag_that_cannot_be_read_is_answered_not_recorded(app_env: None, value
     world = CaptureWorld()
 
     def calls(client: TestClient, pool: CountingPool) -> list[Any]:
-        return [client.get("/demo/petstore/1.0.0/pets", headers={"X-Mock-Capture": value})]
+        return [client.get("/demo/petstore/1.0.0/pets", headers={"X-Mock-Capture": value, **KEY})]
 
     _, (response,) = _run_app(world, calls)
     assert response.status_code == 200
@@ -321,9 +327,7 @@ def test_a_full_queue_is_answered_not_recorded(app_env: None, monkeypatch: pytes
     world = CaptureWorld()
 
     def calls(client: TestClient, pool: CountingPool) -> list[Any]:
-        return [
-            client.get("/demo/petstore/1.0.0/pets", headers={"X-Mock-Capture": "orders-ui@3.4.0"}) for _ in range(3)
-        ]
+        return [client.get("/demo/petstore/1.0.0/pets", headers=TAGGED) for _ in range(3)]
 
     _, responses = _run_app(world, calls)
     assert [r.headers["x-mock-capture"] for r in responses] == ["queued", "queued", "not-recorded"]

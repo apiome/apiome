@@ -23,6 +23,7 @@ from apiome_mock.broker_producer import BrokerPublisher, PeriodicBrokerProducer
 from apiome_mock.callback_dispatch import build_dispatcher
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.capture import build_capture_proxy
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.channel_routes import CHANNELS_SEGMENT, handle_list_channels
 from apiome_mock.client_address import ClientAddressMiddleware
 from apiome_mock.consumer_capture import (
@@ -51,6 +52,7 @@ from apiome_mock.session_store_factory import create_session_store
 from apiome_mock.settings import get_settings
 from apiome_mock.spec_cache import SpecCache, run_notify_listener
 from apiome_mock.spec_loader import clear_access_cache, configure_access_cache, invalidate_access
+from apiome_mock.tenant_limits import clear_tenant_limits, invalidate_tenant_limits
 from apiome_mock.usage import close_usage_recorder, configure_usage_recorder
 
 _log = structlog.get_logger(__name__)
@@ -105,6 +107,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
         _log.warning("database_pool_probe_failed_at_startup", error=str(exc))
 
     def _invalidate_both(tenant: str, project: str, version: str) -> None:
+        if project == CAPTURE_URL_SEGMENT:
+            # Not a version: V511's trigger says the tenant's capture allow-list changed (RMK-6, #7730).
+            invalidate_tenant_limits(tenant)
+            return
         cache.invalidate(tenant, project, version)
         canonical_cache.invalidate(tenant, project, version)
         invalidate_access(tenant, project, version)
@@ -114,6 +120,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
         cache.clear()
         canonical_cache.clear()
         clear_access_cache()
+        clear_tenant_limits()
 
     listener_task = asyncio.create_task(
         run_notify_listener(
@@ -404,7 +411,11 @@ def create_app() -> FastAPI:
             api_key=admission.api_key,
             limits=admission.limits,
             settings=settings,
-            capture=consumer_for(websocket.headers.get(CAPTURE_HEADER), await _capture_link(pool, token)),
+            capture=consumer_for(
+                websocket.headers.get(CAPTURE_HEADER),
+                await _capture_link(pool, token),
+                caller=CaptureCaller.of(websocket, api_key=admission.api_key, limits=admission.limits),
+            ),
             capture_recorder=getattr(app.state, "capture_recorder", None),
         )
 
@@ -437,7 +448,11 @@ def create_app() -> FastAPI:
             api_key=admission.api_key,
             limits=admission.limits,
             settings=settings,
-            capture=consumer_for(request.headers.get(CAPTURE_HEADER), await _capture_link(pool, token)),
+            capture=consumer_for(
+                request.headers.get(CAPTURE_HEADER),
+                await _capture_link(pool, token),
+                caller=CaptureCaller.of(request, api_key=admission.api_key, limits=admission.limits),
+            ),
             capture_recorder=getattr(app.state, "capture_recorder", None),
         )
 
@@ -488,6 +503,7 @@ def create_app() -> FastAPI:
             capture_proxy=capture_proxy,
             capture_recorder=getattr(app.state, "capture_recorder", None),
             capture_link=capture_link,
+            limits=limits,
         )
         resolved = getattr(request.state, "mock_resolved", None)
         if resolved is None:
@@ -581,6 +597,7 @@ def create_app() -> FastAPI:
             recorder=getattr(app.state, "capture_recorder", None),
             resolve_templates=resolve_templates,
             capture_link=await _capture_link(pool, token),
+            limits=admission.limits,
         )
 
     # GraphQL mock route (#5729, XPC-1.1). Declared before the REST catch-all so it wins for
