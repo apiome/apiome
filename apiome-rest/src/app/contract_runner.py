@@ -1105,7 +1105,8 @@ def run_suite(
     own_client = client is None
     if client is None:
         client = build_guarded_client(
-            allow_private=target.network_class == NETWORK_CLASS_PRIVATE,
+            # Not a private target: APIOME_SSRF_ALLOW_PRIVATE decides, as for every other fetch.
+            allow_private=target.network_class == NETWORK_CLASS_PRIVATE or None,
             timeout=httpx.Timeout(target.policy.request_timeout_seconds),
             follow_redirects=target.policy.follow_redirects,
             verify=target.policy.verify_tls,

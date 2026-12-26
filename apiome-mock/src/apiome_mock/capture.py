@@ -14,8 +14,8 @@ order, and stops at the first that fails:
    else is fetchable, and the resolved URL is re-checked against the entry it was built from, so
    traversal in the request path cannot escape it.
 4. **Fetch.** The upstream is fetched through the SSRF-guarded async client
-   (:func:`app.ssrf_guard.build_guarded_async_client`): public addresses only, validated on every
-   hop, redirects never followed, bounded timeout, bounded response size.
+   (:mod:`apiome_mock.outbound`): public addresses only, connected to the address that was
+   checked, redirects never followed, bounded total time, bounded response size.
 5. **Redact.** The exchange is reduced to a storable record by :func:`app.mock_capture.
    redact_exchange`, and the finished record is re-scanned by
    :func:`app.mock_capture.residual_credential_pointers`. **A record that still looks
@@ -44,7 +44,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Protocol, Sequence
 from uuid import UUID
 
-import httpx
 import structlog
 from app.mock_capture import (
     MAX_CAPTURE_BODY_BYTES,
@@ -61,13 +60,13 @@ from app.mock_capture import (
     resolve_capture_upstream,
 )
 from app.mock_routing import MockOperation
-from app.ssrf_guard import SSRFError, build_guarded_async_client
 from fastapi import Request
 from fastapi.responses import Response
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mock.api_key import ValidatedApiKey
 from apiome_mock.capture_store import QUEUE_FULL, store_capture_exchange
+from apiome_mock.outbound import GuardedOutboundClient, OutboundError
 from apiome_mock.problems import (
     capture_not_authorized,
     capture_upstream_not_allowed,
@@ -141,6 +140,10 @@ _STRIPPED_RESPONSE_HEADERS = frozenset(
     {"connection", "keep-alive", "transfer-encoding", "content-length", "content-encoding"}
 )
 
+#: Largest upstream body the proxy passes back to the caller. It bounds memory, and is far above what
+#: a capture stores; a larger answer fails the fetch rather than being cut short unnoticed.
+MAX_RELAY_BODY_BYTES = 10 * 1024 * 1024
+
 #: Media types whose bodies are stored. Anything else is fetched and returned but not recorded.
 _TEXTUAL_MEDIA_HINTS = ("json", "text/", "xml", "yaml", "x-www-form-urlencoded")
 
@@ -212,7 +215,7 @@ class UpstreamRequest:
         headers: Header pairs to forward (credentials included — they are needed to reach the
             upstream, and they are what redaction removes before anything is stored).
         body: Raw request body, or ``None``.
-        timeout_seconds: Ceiling on the fetch.
+        timeout_seconds: Ceiling on the whole fetch.
     """
 
     method: str
@@ -229,9 +232,9 @@ class UpstreamResponse:
     Attributes:
         status: Response status.
         headers: Response header pairs.
-        body: Response body bytes (possibly truncated, see :attr:`truncated`).
-        truncated: Whether the body exceeded the capture body limit; a truncated body is returned
-            to the caller in full but never stored.
+        body: Response body bytes, always complete.
+        truncated: Whether the body exceeded the capture body limit; such a body is returned to the
+            caller in full but never stored.
     """
 
     status: int
@@ -260,7 +263,7 @@ class CaptureTransportError(RuntimeError):
 
 
 class HttpxCaptureTransport:
-    """The default transport: one SSRF-guarded ``httpx.AsyncClient`` per proxy.
+    """The default transport: one :class:`~apiome_mock.outbound.GuardedOutboundClient` per proxy.
 
     Redirects are never followed. An upstream that answers 302 is answering; chasing the redirect
     would fetch — and record — a URL no allowlist entry ever authorized.
@@ -270,51 +273,38 @@ class HttpxCaptureTransport:
         """Create the transport.
 
         Args:
-            allow_private_upstreams: Relax the SSRF hook to shape checks only, for a deployment
+            allow_private_upstreams: Relax the SSRF guard to shape checks only, for a deployment
                 capturing from a local service on purpose.
-            max_body_bytes: Response bytes to read before giving up on storing the body.
+            max_body_bytes: Largest response body that is still stored.
         """
-        self._allow_private = allow_private_upstreams
         self._max_body_bytes = max_body_bytes
-        self._client: httpx.AsyncClient | None = None
+        self._client = GuardedOutboundClient(allow_private=allow_private_upstreams)
 
     async def fetch(self, request: UpstreamRequest) -> UpstreamResponse:
         """Fetch one upstream request through the guarded client."""
-        client = self._ensure_client()
         try:
-            response = await client.request(
+            response = await self._client.send(
                 request.method,
                 request.url,
-                headers=dict(request.headers),
+                headers=request.headers,
                 content=request.body,
-                timeout=request.timeout_seconds,
+                timeout_seconds=request.timeout_seconds,
+                max_body_bytes=MAX_RELAY_BODY_BYTES,
             )
-        except SSRFError as exc:
+        except OutboundError as exc:
             raise CaptureTransportError(str(exc)) from exc
-        except Exception as exc:  # httpx transport/timeout errors
-            raise CaptureTransportError(f"{type(exc).__name__}: {exc}") from exc
-        body = response.content or b""
+        if not response.complete:
+            raise CaptureTransportError(f"the response is larger than {MAX_RELAY_BODY_BYTES} bytes")
         return UpstreamResponse(
-            status=int(response.status_code),
-            headers=tuple((name, value) for name, value in response.headers.items()),
-            body=body,
-            truncated=len(body) > self._max_body_bytes,
+            status=response.status,
+            headers=response.headers,
+            body=response.body,
+            truncated=len(response.body) > self._max_body_bytes,
         )
 
-    def _ensure_client(self) -> httpx.AsyncClient:
-        """Build the guarded client on first use, so a proxy that never fetches costs nothing."""
-        if self._client is None:
-            self._client = build_guarded_async_client(
-                allow_private=self._allow_private,
-                follow_redirects=False,
-            )
-        return self._client
-
     async def aclose(self) -> None:
-        """Close the underlying client, if one was ever built."""
-        if self._client is not None:
-            await self._client.aclose()
-            self._client = None
+        """Close the underlying client."""
+        await self._client.aclose()
 
 
 def _forwarded_request_headers(request: Request) -> tuple[tuple[str, str], ...]:
