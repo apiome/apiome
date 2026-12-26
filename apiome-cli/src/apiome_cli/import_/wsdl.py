@@ -14,6 +14,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
+from apiome_cli.import_.fetch import fetch_external, redact_url
+
 _WSDL_KEYS = ("wsdl", "singlewsdl")
 _WSDL_ROOTS = ("<wsdl:definitions", "<definitions", "<wsdl:description", "<description")
 
@@ -84,17 +86,8 @@ def discover_wsdl_url(
         OSError: On a network failure, or when no candidate serves a WSDL document.
     """
     candidates = wsdl_candidate_urls(service_url)
-    owns_client = client is None
-    http = client or httpx.Client(timeout=timeout, verify=verify, follow_redirects=True)
-    try:
-        for url in candidates:
-            try:
-                response = http.get(url)
-            except httpx.RequestError as exc:
-                raise OSError(f"Failed to fetch {url!r}: {exc}") from exc
-            if response.status_code < 400 and _is_wsdl(response.text):
-                return url
-    finally:
-        if owns_client:
-            http.close()
-    raise OSError("No WSDL description found; tried " + ", ".join(candidates))
+    for url in candidates:
+        response = fetch_external(url, timeout=timeout, verify=verify, client=client)
+        if response.status_code < 400 and _is_wsdl(response.text):
+            return url
+    raise OSError("No WSDL description found; tried " + ", ".join(dict.fromkeys(map(redact_url, candidates))))

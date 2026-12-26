@@ -20,6 +20,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from apiome_cli.import_.fetch import fetch_external, redact_url
+
 #: The paths tried under a site's origin, most structured first.
 WELL_KNOWN_MANIFEST_PATHS = (
     "/agents.json",
@@ -111,22 +113,13 @@ def discover_site_manifest_url(
             manifest.
     """
     candidates = site_manifest_urls(site_url)
-    owns_client = client is None
-    http = client or httpx.Client(timeout=timeout, verify=verify, follow_redirects=True)
-    try:
-        for url in candidates:
-            try:
-                response = http.get(url)
-            except httpx.RequestError as exc:
-                raise OSError(f"Failed to fetch {url!r}: {exc}") from exc
-            if response.status_code in _NOT_FOUND_STATUSES:
-                continue
-            if response.status_code >= 400:
-                raise OSError(f"Failed to fetch {url!r}: HTTP {response.status_code}")
-            if len(candidates) > 1 and not looks_like_manifest(url, response.text):
-                continue
-            return url
-    finally:
-        if owns_client:
-            http.close()
-    raise OSError("No site manifest found; tried " + ", ".join(candidates))
+    for url in candidates:
+        response = fetch_external(url, timeout=timeout, verify=verify, client=client)
+        if response.status_code in _NOT_FOUND_STATUSES:
+            continue
+        if response.status_code >= 400:
+            raise OSError(f"Failed to fetch {redact_url(url)}: HTTP {response.status_code}")
+        if len(candidates) > 1 and not looks_like_manifest(url, response.text):
+            continue
+        return url
+    raise OSError("No site manifest found; tried " + ", ".join(dict.fromkeys(map(redact_url, candidates))))

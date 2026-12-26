@@ -187,7 +187,7 @@ def test_import_a2a_discover_fetches_the_well_known_card(httpx_mock: object) -> 
     assert body["metadata"]["source_kind"] == "a2a"
     assert body["metadata"]["options"]["dry_run"] is True
     assert base64.b64decode(body["document_base64"]) == _CARD_BYTES
-    assert f"Discovered Agent Card at {_CARD_URL}" in strip_ansi(result.output)
+    assert "Discovered Agent Card at https://travel.agents.example.com/.well-known/…" in strip_ansi(result.output)
 
 
 def test_import_a2a_discover_falls_back_to_agent_json(httpx_mock: object) -> None:
