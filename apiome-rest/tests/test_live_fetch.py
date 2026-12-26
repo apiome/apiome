@@ -197,6 +197,23 @@ def test_an_endless_redirect_chain_is_given_up() -> None:
     assert len(seen) == client.max_redirects + 1
 
 
+def test_slow_redirects_are_given_up_at_the_total_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(live_fetch, "LIVE_FETCH_DEADLINE_SECONDS", 0.05)
+    seen: List[Any] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        time.sleep(0.1)
+        return httpx.Response(302, headers={"Location": "/doc"})
+
+    with _client(handler) as client, pytest.raises(ImportSourceError) as exc:
+        _get(client, max_bytes=100)
+
+    assert exc.value.code == "SOURCE_UNREACHABLE"
+    assert "did not finish" in str(exc.value)
+    assert len(seen) == 1
+
+
 def test_the_status_decides_before_the_size() -> None:
     with _client(lambda request: httpx.Response(404, content=b"a" * 1000)) as client:
         with pytest.raises(ImportSourceError) as exc:
