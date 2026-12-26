@@ -9,10 +9,11 @@ its exit codes. The pure record building is ``test_pact_migration_plan``.
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any, Callable, Optional
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, quote, urlsplit
 
 import httpx
 import pytest
@@ -467,6 +468,130 @@ def test_the_token_can_come_from_the_environment(
     _mock(httpx_mock)
     result = runner.invoke(app, ["pact", "migrate", "--from", SOURCE])
     assert result.exit_code == EXIT_SUCCESS, result.output
+
+
+# ---------------------------------------------------------------------------------------------
+# Credentials inside the --from URL — RCC-5 (#7670)
+# ---------------------------------------------------------------------------------------------
+
+#: A made-up password; the URLs below are composed from it, so none is written out as a credential.
+FAKE = "s3cr@t"
+LOGIN = f"reader:{quote(FAKE, safe='')}"
+CREDENTIALS_URL = f"https://{LOGIN}@broker.example.com"
+PORT_LIKE_LOGIN = f"u:1234/{FAKE}"
+QUERY_CUT_LOGIN = f"u:{FAKE}?x"
+STATE_FILE = "apiome-pact-migrate.state.json"
+
+
+def _basic(username: str, password: str) -> str:
+    return "Basic " + base64.b64encode(f"{username}:{password}".encode()).decode()
+
+
+def _mock_basic(httpx_mock: Any, authorization: str) -> list[dict[str, Any]]:
+    """A source that expects ``authorization``, and Apiome; returns the bodies Apiome received."""
+    documents = _source_documents()
+    sent: list[dict[str, Any]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "localhost":
+            sent.append(json.loads(request.content))
+            results = [
+                {"index": i, "outcome": "created"}
+                for i, _ in enumerate(sent[-1]["records"])
+            ]
+            return httpx.Response(200, json={"results": results})
+        assert request.headers.get("authorization") == authorization
+        assert not request.url.userinfo
+        key = _key(request)
+        if key in documents:
+            return httpx.Response(200, json=documents[key])
+        return httpx.Response(404, json={"error": "not found"})
+
+    httpx_mock.add_callback(handle, is_reusable=True)
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("options", "authorization"),
+    [
+        ([], _basic("reader", FAKE)),
+        (["--password", "other"], _basic("reader", "other")),
+        (["--username", "me", "--password", "mine"], _basic("me", "mine")),
+        (["--token", "source-token"], "Bearer source-token"),
+    ],
+)
+def test_url_credentials_sign_in_and_go_nowhere_else(
+    httpx_mock: Any,
+    schedule: Callable[..., Schedule],
+    options: list[str],
+    authorization: str,
+) -> None:
+    sent = _mock_basic(httpx_mock, authorization)
+    schedule()  # one pass, then Ctrl-C during the first wait
+    result = runner.invoke(
+        app, ["pact", "migrate", "--from", CREDENTIALS_URL, "--follow", *options]
+    )
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert sent and all(body["source"] == SOURCE for body in sent)
+    assert json.loads(Path(STATE_FILE).read_text())["source"] == SOURCE
+    assert f"Migration from {SOURCE} to workspace acme" in result.output
+    assert f"Following {SOURCE}: next pass" in result.output
+    assert f"Stopped following {SOURCE} after" in result.output
+    assert "s3cr" not in result.output and "reader" not in result.output
+
+
+@pytest.mark.parametrize("options", [[], ["--dry-run"]])
+def test_a_state_file_holding_url_credentials_is_resumed_and_cleaned(
+    httpx_mock: Any, options: list[str]
+) -> None:
+    Path(STATE_FILE).write_text(
+        json.dumps(
+            {"source": CREDENTIALS_URL, "target": "acme", "done": ["kept:key"]}
+        )
+    )
+    _mock_basic(httpx_mock, _basic("reader", FAKE))
+    result = runner.invoke(
+        app, ["pact", "migrate", "--from", CREDENTIALS_URL, *options]
+    )
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    state = json.loads(Path(STATE_FILE).read_text())
+    assert state["source"] == SOURCE and "kept:key" in state["done"]
+    assert "s3cr" not in result.output
+
+
+def test_a_state_file_of_another_source_is_refused_without_its_password(
+    httpx_mock: Any,
+) -> None:
+    Path(STATE_FILE).write_text(
+        json.dumps({"source": f"https://{LOGIN}@other", "target": "acme", "done": []})
+    )
+    result = _migrate()
+    assert result.exit_code == EXIT_ERROR
+    assert "records a migration from https://other" in result.output
+    assert "s3cr" not in result.output + Path(STATE_FILE).read_text()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"ftp://{LOGIN}@broker",
+        f"{LOGIN}@broker",
+        f"https://u:{FAKE}/x@broker",
+        f"https://{QUERY_CUT_LOGIN}@broker",
+        # A password starting "1234/" reads as a port, leaving the rest in the path.
+        f"https://{PORT_LIKE_LOGIN}@broker",
+        f"https://{LOGIN}@[broker",
+    ],
+)
+def test_a_bad_from_url_with_credentials_is_refused_without_echoing_them(
+    httpx_mock: Any, url: str
+) -> None:
+    result = runner.invoke(app, ["pact", "migrate", "--from", url])
+    assert result.exit_code == EXIT_ERROR
+    assert "--from" in result.output
+    assert "s3cr" not in result.output
+    assert httpx_mock.get_requests() == []
+    assert not Path(STATE_FILE).exists()
 
 
 # ---------------------------------------------------------------------------------------------
