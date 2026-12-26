@@ -94,7 +94,7 @@ from .mcp_discovery_engine import (
     compare_endpoint_versions,
     reconstruct_surface,
 )
-from .mcp_discovery_jobs import submit_discovery_async
+from .mcp_discovery_jobs import cancel_deleted_discoveries, submit_discovery_async
 from .mcp_duplicate_detection import mcp_duplicate_report_from_rows
 from .mcp_facets import (
     FACETED_SEARCH_SORT_COLUMNS,
@@ -1200,6 +1200,9 @@ def delete_mcp_endpoint(
     capability items, change logs and scores cascade away with it. Returns a
     teardown summary, or ``404`` when the endpoint is not the caller's tenant's
     (or was already deleted).
+
+    A discovery still queued or running is cancelled, and whatever it does before it
+    stops is not stored (#7552).
     """
     enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.DELETE)
     _ = tenant_slug
@@ -1207,6 +1210,10 @@ def delete_mcp_endpoint(
     summary = db.soft_delete_mcp_endpoint(tenant_id, str(endpoint_id))
     if not summary:
         raise HTTPException(status_code=404, detail="MCP endpoint not found")
+    try:
+        cancel_deleted_discoveries(summary.get("active_jobs") or [])
+    except Exception:  # noqa: BLE001 - the delete has committed; the writers refuse a deleted endpoint
+        _logger.warning("could not cancel discovery of deleted mcp endpoint=%s", endpoint_id, exc_info=True)
     return McpEndpointDeleteResponse(
         success=True,
         endpoint_id=str(endpoint_id),

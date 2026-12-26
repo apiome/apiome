@@ -28,7 +28,8 @@ that version without connecting again, so a retried job never writes a second ve
 sends the ``mcp.version.created`` webhooks twice.
 
 **Cancel.** ``POST /v1/jobs/{id}/cancel``: a queued discovery is closed at once (``failed``,
-``cancelled``); a running one is stopped and closed the same way.
+``cancelled``); a running one is stopped and closed the same way. Deleting an endpoint cancels its
+discovery's job too (:func:`cancel_deleted_discoveries`).
 
 **The result.** ``{"discovery_job_id", "endpoint_id", "state", …}`` plus the row's own result
 (``version_id``, ``changed``, ``counts`` or ``error``) — small; the version itself is in the catalog.
@@ -50,6 +51,7 @@ __all__ = [
     "ENDPOINT_GONE_ERROR",
     "MCP_DISCOVERY",
     "WORKER_LOST_ERROR",
+    "cancel_deleted_discoveries",
     "cancel_discovery",
     "cancel_discovery_feature",
     "discovery_handlers",
@@ -286,6 +288,25 @@ def cancel_discovery(job_id: str) -> Optional[Job]:
         if row_id:
             _close_row_if_active(str(payload.get("tenant_id") or ""), row_id, CANCELLED_CODE, CANCELLED_ERROR)
     return job
+
+
+def cancel_deleted_discoveries(rows: List[Mapping[str, Any]]) -> None:
+    """Cancel the jobs of discovery rows that went with their deleted endpoint (#7552).
+
+    A queued job never runs; a running one is asked to stop. The rows are gone, so there is
+    nothing to close. Submitting under the row's key returns its existing job; for a row whose
+    job was not submitted yet, it takes the key, so the late submit finds it already cancelled.
+
+    Args:
+        rows: The deleted ``mcp_discovery_jobs`` rows that were still queued or running.
+    """
+    from .job_submit import cancel_job, submit_job
+
+    for row in rows:
+        job = submit_job(
+            MCP_DISCOVERY, discovery_payload(row), tenant_id=str(row["tenant_id"]), key=str(row["id"])
+        )
+        cancel_job(job.id)
 
 
 def _close_row_if_active(tenant_id: str, row_id: str, code: str, message: str) -> None:
