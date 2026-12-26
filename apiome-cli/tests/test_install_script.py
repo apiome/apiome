@@ -5,7 +5,7 @@ edit would silently ship: the script must parse as POSIX sh (``sh`` is dash on D
 run its whole body from one ``main`` call (so a download cut off mid-way executes nothing), print
 its help when piped (no file to read under ``curl | sh``), refuse unknown options, non-git
 repository URLs and a relative ``--bin-dir``, stop a system install that cannot get root before
-anything is downloaded, and install with the lockfile's constraints.
+anything is downloaded. What it installs and how it verifies it is in test_install_release.py.
 """
 
 from __future__ import annotations
@@ -163,10 +163,3 @@ def test_a_system_install_points_uv_at_opt_apiome_and_the_bin_dir() -> None:
     # /usr/bin on Linux; macOS keeps /usr/bin read-only, so /usr/local/bin there.
     assert re.search(r'"Darwin" \]; then\s+printf .%s\\n. "/usr/local/bin"', text)
     assert '"/usr/bin"' in text
-
-
-def test_it_installs_with_the_lockfile_as_constraints() -> None:
-    text = SCRIPT.read_text(encoding="utf-8")
-    assert "export --frozen --no-dev" in text
-    assert "--constraints" in text
-    assert "tool install --force" in text
