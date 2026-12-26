@@ -22,7 +22,7 @@ patterns were refused. (#7686)
 
 ### Good to know
 
-- A pattern that no dialect accepts, such as `^(a$`, is still reported.
+- A pattern that no dialect accepts, such as `^(a$`, `*abc` or `[z-a]`, is still reported.
 - The other faults of the same report were fixed when
   [the server took over normalisation](/release-notes/import-normalisation-on-the-server): `required` names,
   schemas with several types, and `1` next to `true` in an `enum` are stored as written.

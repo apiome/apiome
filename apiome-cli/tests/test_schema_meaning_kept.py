@@ -31,8 +31,11 @@ VERSIONS = ["2.0", "3.0.3", "3.1.0", "3.2.0"]
 #: Valid ECMAScript that Python's ``re`` cannot compile.
 ECMA_PATTERNS = [r"^\p{L}+$", r"(?<year>\d{4})", r"^[^]*$", r"^\u{1F600}$", r"^(?<a>x)\k<a>$"]
 
+#: Valid ECMAScript in which the ``regex`` engine sees a backwards range or nothing to repeat.
+MISREAD_PATTERNS = ["[]z-a]", "[^]z-a]", r"[\uD83D\uDE00-\uD83D\uDE4F]", "{,5}", "a{,5}*", "[[:alpha:]--a]"]
+
 #: Broken in every dialect.
-BROKEN_PATTERNS = ["^(a$", "a)", "[a-z", "a\\"]
+BROKEN_PATTERNS = ["^(a$", "a)", "[a-z", "a\\", "*abc", "a**", "a{2,1}", "[z-a]", r"\p{L}[z-a]"]
 
 #: Backtracks for longer than anybody waits on ``SLOW_TEXT``.
 SLOW_PATTERN = "^(a|aa)+$"
@@ -76,7 +79,7 @@ def test_json_schema_accepts_an_ecmascript_pattern(pattern: str) -> None:
     validate_json_schema_type_structure({"$schema": "http://json-schema.org/draft-07/schema#", **schema})
 
 
-@pytest.mark.parametrize("pattern", ECMA_PATTERNS)
+@pytest.mark.parametrize("pattern", ECMA_PATTERNS + MISREAD_PATTERNS)
 def test_primitives_import_accepts_an_ecmascript_pattern(pattern: str) -> None:
     rows, outcomes = convert_rows([{"name": "n", "base": "string", "pattern": pattern}])
     assert outcomes == []

@@ -5,7 +5,8 @@ A schema's pattern is an ECMAScript regular expression, searched for anywhere in
 ``(?<year>\\d{4})``, and a match that backtracks cannot be stopped. So here:
 
 * :func:`pattern_error` reports only what no dialect accepts (an unclosed group or character class,
-  a stray ``)``, a trailing backslash). Any other pattern is left for the server to judge;
+  a stray ``)``, a trailing backslash, a quantifier with nothing to repeat, a range or a repeat
+  count that runs backwards). Any other pattern is left for the server to judge;
 * :func:`pattern_found` searches with the :mod:`regex` engine under a time limit, and raises
   :class:`PatternUncheckedError` when there is no answer: a construct the engine does not know, or
   no time left. A caller then reports nothing about the value, because "no answer" is not "no match";
@@ -24,6 +25,19 @@ from jsonschema.validators import extend
 
 #: The longest one search may run, in seconds.
 MATCH_TIMEOUT_SECONDS = 0.25
+
+#: The engine's compile errors that are errors in ECMAScript too. Any other may be about syntax the
+#: engine does not know.
+_SHARED_ERRORS = frozenset(
+    {"nothing to repeat", "multiple repeat", "bad character range", "min repeat greater than max repeat"}
+)
+
+#: Syntax the engine reads otherwise than ECMAScript, so that its errors prove nothing: the classes
+#: ``[]`` and ``[^]``, a POSIX name such as ``[:alpha:]``, a ``{`` that starts no repeat count, and
+#: escapes such as ``\\u`` and ``\\c``.
+_READ_OTHERWISE = regex.compile(
+    r"\[\^?\]|\[:|(?<!\\[pP])\{(?!\d+(?:,\d*)?\})|\\[^\W\d_bBdDfnprPsStvwWx]"
+)
 
 
 class PatternUncheckedError(ValueError):
@@ -63,6 +77,13 @@ def pattern_error(pattern: str) -> Optional[str]:
         return "a character class [ is not closed"
     if open_groups:
         return "a group ( is not closed"
+    if _READ_OTHERWISE.search(pattern):
+        return None
+    try:
+        regex.compile(pattern)
+    except regex.error as exc:
+        if exc.msg in _SHARED_ERRORS:
+            return f"{exc.msg} at position {exc.pos}"
     return None
 
 
