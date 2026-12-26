@@ -25,6 +25,30 @@
       ]
     },
     {
+      "name": "capture-settings set",
+      "summary": "Change the mock capture settings; the ones not given stay as saved (PUT …/pact-captures/settings).",
+      "arguments": [],
+      "options": [
+        "--allow",
+        "--no-allowed",
+        "--confirm-any-address",
+        "--retention-days",
+        "--output",
+        "--broker-base-url",
+        "--broker-token"
+      ]
+    },
+    {
+      "name": "capture-settings show",
+      "summary": "Show the addresses that may record without an API key, and the retention (GET …/pact-captures/settings).",
+      "arguments": [],
+      "options": [
+        "--output",
+        "--broker-base-url",
+        "--broker-token"
+      ]
+    },
+    {
       "name": "check",
       "summary": "Check pacts against several provider versions before publishing (POST …/pacts/check).",
       "arguments": [

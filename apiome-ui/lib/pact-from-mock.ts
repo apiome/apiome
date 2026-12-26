@@ -93,17 +93,19 @@ export function captureTag(consumer: string, version: string): string {
 }
 
 /**
- * The lines a consumer needs to be recorded: where the mock is, and the header to send.
+ * The lines a consumer needs to be recorded: where the mock is, and the headers to send. A tag without
+ * an API key is not recorded (RMK-6, #7730), unless the address is on the workspace's allow-list.
  *
  * @param mockBaseUrl - The mock's base URL.
  * @param consumer - The consumer's name.
  * @param version - The consumer version.
- * @returns Two lines, the second with its explanation as a comment.
+ * @returns Three lines, the tag with its explanation as a comment.
  */
 export function setupSnippet(mockBaseUrl: string, consumer: string, version: string): string {
   return [
     `API_BASE_URL=${mockBaseUrl}`,
     `${CAPTURE_HEADER}: ${captureTag(consumer, version)}     # on every request, or once in your HTTP client`,
+    'X-Api-Key: <an API key of this workspace>',
   ].join('\n');
 }
 
@@ -1417,7 +1419,7 @@ export function statusLine(input: StatusInput): StatusLine | null {
     return {
       id: 'waiting',
       tone: 'info',
-      text: `Waiting for the first call. Check the URL and the ${CAPTURE_HEADER} header.`,
+      text: `Waiting for the first call. Check the URL, the ${CAPTURE_HEADER} header and the API key.`,
     };
   }
   if (
@@ -1432,7 +1434,7 @@ export function statusLine(input: StatusInput): StatusLine | null {
     return {
       id: 'private',
       tone: 'info',
-      text: `${input.projectName} ${input.version.label} is a draft, so its mock is private: send a workspace API key with every call as well.`,
+      text: `${input.projectName} ${input.version.label} is a draft, so its mock is private: every call needs a workspace API key, also through a capture URL.`,
     };
   }
   if (input.address) return { id: 'address', tone: 'warn', text: input.address };

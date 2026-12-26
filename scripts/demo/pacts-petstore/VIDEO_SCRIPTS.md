@@ -223,8 +223,8 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 1. **Overview** → **Start something** → **Generate a pact from a mock**.
 2. **Where the interactions come from:** mock **Pet Store API · 1.0.0**, consumer **Pet Store Web**,
    consumer version `2.9.0`. **Point out** the mock's address.
-3. **Record a session** → **Start recording**. **Point out** the snippet: the mock URL and the
-   `X-Mock-Capture: Pet Store Web@2.9.0` header.
+3. **Record a session** → **Start recording**. **Point out** the snippet: the mock URL, the
+   `X-Mock-Capture: Pet Store Web@2.9.0` header and the API key.
 4. Cut to the terminal and run the three `curl` calls from `README.md` (list, pet 1, pet 42 with
    `X-Mock-Scenario: not-found`). **Point out** `X-Mock-Capture: queued` in the answer.
 5. Back in the app: the live counter goes to 3; the **Captured calls** table groups them, each with a

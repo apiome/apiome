@@ -3035,6 +3035,18 @@
       ]
     },
     {
+      "id": "pact-settings-capture",
+      "route": "/ade/dashboard/pacts/settings?tab=capture",
+      "waitFor": "[data-testid=\"pcs-panel\"]",
+      "data": "fixture:hive-a11y/pact-settings-capture.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/pactSettings/CaptureTab.tsx",
+        "apiome-ui/src/app/components/ade/pactSettings/PactsSettingsClient.tsx",
+        "apiome-ui/src/app/components/ade/pactSettings/SettingsTabs.tsx",
+        "apiome-ui/lib/pact-capture-settings.ts"
+      ]
+    },
+    {
       "id": "pact-settings-agents",
       "route": "/ade/dashboard/pacts/settings?tab=agents",
       "waitFor": "[data-testid=\"pag-switches\"]",

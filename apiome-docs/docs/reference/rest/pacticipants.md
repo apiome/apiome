@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.798.3**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -103,7 +103,7 @@ Operation id: `revoke_capture_link_v1_tenants__tenant_slug__pact_captures_links_
 
 **List mock capture sessions**
 
-The workspace's live capture sessions, newest activity first. A session holds the calls made to one mock version with `X-Mock-Capture: <consumer>@<version>`, or through a capture URL, for that consumer and version. Filter with `project`, `version` and `consumer` (exact). Expired sessions are never listed.
+The workspace's live capture sessions, newest activity first. A session holds the calls made to one mock version with `X-Mock-Capture: <consumer>@<version>` and an API key of the workspace (or from an allow-listed address), or through a capture URL, for that consumer and version. Filter with `project`, `version` and `consumer` (exact). Expired sessions are never listed.
 
 Paged with `limit` (default 50, at most 200) and `cursor` (the previous page's `next_cursor`).
 
@@ -191,7 +191,7 @@ Operation id: `delete_capture_session_v1_tenants__tenant_slug__pact_captures_ses
 
 **Read the mock capture settings**
 
-How many days captures are kept (default 7), the fixed limits, and how many tagged calls were refused because the workspace already had the most live sessions it may. `can_edit` is `pacts:delete`.
+How many days captures are kept (default 7), the addresses whose calls may be recorded without an API key (`allowed_cidrs`, default none), the fixed limits, and how many tagged calls were refused because no session could be opened for them. `can_edit` is `pacts:delete`.
 
 Requires `pacts:view`.
 
@@ -214,9 +214,15 @@ Operation id: `read_capture_settings_v1_tenants__tenant_slug__pact_captures_sett
 
 ## `PUT /v1/tenants/{tenant_slug}/pact-captures/settings` {#save-capture-settings-v1-tenants-tenant-slug-pact-captures-settings-put}
 
-**Save the mock capture retention**
+**Save the mock capture settings**
 
-Keep captures `retention_days` (1–30). The new value applies to calls recorded from now on; captures already stored keep the expiry they were written with. Audited as `pacts.capture.settings`.
+Send the fields to change; the others stay as saved.
+
+`retention_days` (1–30) applies to calls recorded from now on; captures already stored keep the expiry they were written with.
+
+`allowed_cidrs` replaces the list of addresses and networks whose calls the mock records without an API key. An entry with host bits (`10.0.0.1/24`) is refused, and a list that covers every address needs `confirm_any_address: true`. The mock compares the address it sees: behind a proxy it does not trust, that is the proxy's. Calls relayed by Apiome itself never match.
+
+Audited as `pacts.capture.settings`.
 
 Requires `pacts:delete`.
 
@@ -232,7 +238,7 @@ Operation id: `save_capture_settings_v1_tenants__tenant_slug__pact_captures_sett
 
 **Request body** (required)
 
-Request body for save the mock capture retention.
+Request body for save the mock capture settings.
 
 - `application/json` — [`CaptureSettingsSave`](#schema-capturesettingssave)
 
@@ -240,7 +246,7 @@ Request body for save the mock capture retention.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for save the mock capture retention. | `application/json` [`CaptureSettings`](#schema-capturesettings) |
+| 200 | Successful response for save the mock capture settings. | `application/json` [`CaptureSettings`](#schema-capturesettings) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/pact-commit-statuses` {#get-pact-commit-statuses-v1-tenants-tenant-slug-pact-commit-statuses-get}
@@ -1408,27 +1414,30 @@ A page of sessions.
 
 ### `CaptureSettings` {#schema-capturesettings}
 
-How long captures are kept, and calls refused for the whole workspace.
+How long captures are kept, who may record without a key, and calls refused for the workspace.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `retention_days` | integer | yes | Days a capture is kept after it is recorded. |
+| `allowed_cidrs` | array of string | yes | Networks whose calls may be recorded without an API key. Empty (the default): none. |
 | `configured` | boolean | yes | `false` while the default is in force. |
-| `refused_calls` | integer | yes | Tagged calls no session could take (the workspace had too many). |
+| `refused_calls` | integer | yes | Tagged calls no session could take, such as when there are too many. |
 | `last_refused_reason` | string or null | no | Last Refused Reason. |
 | `last_refused_at` | string (date-time) or null | no | Last Refused At timestamp (ISO 8601). |
 | `updated_by_label` | string or null | no | Updated By Label. |
 | `updated_at` | string (date-time) or null | no | Last update timestamp (ISO 8601). |
-| `can_edit` | boolean | yes | Whether the caller may change the retention (`pacts:delete`). |
+| `can_edit` | boolean | yes | Whether the caller may change the settings (`pacts:delete`). |
 | `limits` | `CaptureLimits` | yes | Limits. |
 
 ### `CaptureSettingsSave` {#schema-capturesettingssave}
 
-``PUT …/pact-captures/settings``.
+``PUT …/pact-captures/settings``: a field left out keeps its saved value.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `retention_days` | integer | yes | Days to keep captures. |
+| `retention_days` | integer or null | no | Days to keep captures. |
+| `allowed_cidrs` | array of string or null | no | The whole list of addresses and networks (CIDR) that may record without an API key, at most 100. `[]` allows none. |
+| `confirm_any_address` | boolean | no | Must be `true` to save a list that covers every IPv4 or IPv6 address (`0.0.0.0/0`, `::/0`). |
 
 ### `CommitStatusList` {#schema-commitstatuslist}
 

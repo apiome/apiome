@@ -12,12 +12,15 @@ The caller is told what happened on the response itself:
 
 * ``X-Mock-Capture: queued`` and ``X-Mock-Capture-Session: <consumer>@<version>`` — the call will
   be written with the next flush;
+* ``X-Mock-Capture: refused; reason=not-allowed`` — a tag from a caller that may not record
+  (:mod:`apiome_mock.capture_access`, RMK-6);
 * ``X-Mock-Capture: not-recorded`` and ``X-Mock-Capture-Reason`` — a tag that could not be read, an
   unknown or revoked capture URL, a URL of another version, or a full queue.
 
 What can only be known when writing — a session already holding
 :data:`app.pact_capture.MAX_CALLS_PER_SESSION` calls, a workspace with
-:data:`app.pact_capture.MAX_LIVE_SESSIONS_PER_TENANT` live sessions, a record that still looks
+:data:`app.pact_capture.MAX_LIVE_SESSIONS_PER_TENANT` live sessions, one caller opening more than
+:data:`app.pact_capture.MAX_NEW_SESSIONS_PER_CALLER` sessions in one flush, a record that still looks
 credential-bearing after redaction — is **counted with its reason** on the session (or, when no
 session could be opened, on the tenant's settings row), never dropped unseen.
 
@@ -57,10 +60,12 @@ import psycopg
 import structlog
 from app.pact_capture import (
     CAPTURE_HEADER,
+    CAPTURE_REFUSED,
     CAPTURE_SESSION_HEADER,
     DEFAULT_RETENTION_DAYS,
     MAX_CALLS_PER_SESSION,
     MAX_LIVE_SESSIONS_PER_TENANT,
+    MAX_NEW_SESSIONS_PER_CALLER,
     REFUSAL_REASONS,
     CaptureHeaderProblem,
     ConsumerTag,
@@ -90,6 +95,7 @@ __all__ = [
     "allocate_calls",
     "capture_recorder_for",
     "captured_now",
+    "capture_status",
     "close_capture_recorder",
     "configure_capture_link_cache",
     "configure_capture_recorder",
@@ -159,6 +165,18 @@ def mark_queued(response: Response, tag: ConsumerTag) -> None:
     response.headers[CAPTURE_SESSION_HEADER] = tag.label
 
 
+def capture_status(code: str) -> str:
+    """The ``X-Mock-Capture`` response value for a refusal.
+
+    Args:
+        code: A :data:`app.pact_capture.REFUSAL_REASONS` key.
+
+    Returns:
+        ``refused; reason=not-allowed`` for a caller that may not record, else ``not-recorded``.
+    """
+    return CAPTURE_REFUSED if code == "not-allowed" else "not-recorded"
+
+
 def mark_not_recorded(response: Response, code: str, message: str | None = None) -> None:
     """Say on the response that the call was not recorded, and why.
 
@@ -167,7 +185,7 @@ def mark_not_recorded(response: Response, code: str, message: str | None = None)
         code: A :data:`app.pact_capture.REFUSAL_REASONS` key.
         message: The sentence to send; defaults to the code's own.
     """
-    response.headers[CAPTURE_HEADER] = "not-recorded"
+    response.headers[CAPTURE_HEADER] = capture_status(code)
     response.headers[CAPTURE_REASON_HEADER] = message or REFUSAL_REASONS.get(code, code)
 
 
@@ -283,6 +301,8 @@ class PendingCall:
         mock_session: Digest of the ``X-Mock-Session`` token, if any.
         policy: The version's capture policy, whose redaction rules apply.
         attempts: Flushes this call has already failed in.
+        protocol: ``http``, ``graphql``, ``grpc`` or ``message``.
+        client_address: The caller's address as limits key it. Only counts sessions opened; never stored.
     """
 
     version_id: UUID
@@ -312,11 +332,22 @@ class PendingCall:
     policy: Mapping[str, Any] = field(default_factory=dict)
     attempts: int = 0
     protocol: str = "http"
+    client_address: str | None = None
 
     @property
     def session_key(self) -> SessionKey:
         """The session this call belongs to."""
         return (self.version_id, self.tag.consumer, self.tag.version)
+
+    @property
+    def opener(self) -> str | None:
+        """Who a session this call opens is counted against: its API key, else its address.
+
+        ``None`` for a capture URL, which names one session and so can open no other.
+        """
+        if self.via == "url":
+            return None
+        return f"key:{self.api_key_id}" if self.api_key_id is not None else f"address:{self.client_address}"
 
     def make_storable(self) -> None:
         """Replace NUL in every text field, in place, before the call is queued (RMK-14).
@@ -421,7 +452,7 @@ def allocate_calls(
     *,
     sessions: Mapping[SessionKey, SessionState],
     tenant_of: Mapping[UUID, UUID],
-    unopened_reason: str = "too-many-sessions",
+    unopened: Mapping[SessionKey, str] | None = None,
     max_calls_per_session: int | None = None,
 ) -> Allocation:
     """Place each redacted call in its session, counting everything that does not fit.
@@ -432,12 +463,13 @@ def allocate_calls(
         calls: Each queued call with its redaction result (a record, or a refusal).
         sessions: The open session for each key the flush could open or found.
         tenant_of: Tenant id per version id (a version missing here was deleted meanwhile).
-        unopened_reason: The reason counted for a call whose session could not be opened.
+        unopened: Why a session was not opened, by key; ``too-many-sessions`` for a key missing here.
         max_calls_per_session: The session cap; :data:`MAX_CALLS_PER_SESSION` when ``None``.
 
     Returns:
         The :class:`Allocation`. Calls of a deleted version appear nowhere (logged by the caller).
     """
+    unopened = unopened or {}
     cap = MAX_CALLS_PER_SESSION if max_calls_per_session is None else max_calls_per_session
     allocation = Allocation()
     room: dict[UUID, int] = {}
@@ -447,7 +479,8 @@ def allocate_calls(
             continue
         session = sessions.get(call.session_key)
         if session is None:
-            allocation.tenant_refusals.setdefault(tenant_id, Counter())[unopened_reason] += 1
+            reason = unopened.get(call.session_key, "too-many-sessions")
+            allocation.tenant_refusals.setdefault(tenant_id, Counter())[reason] += 1
             continue
         refusals = allocation.session_refusals.setdefault(session.id, Counter())
         if isinstance(result, CaptureHeaderProblem):
@@ -880,12 +913,13 @@ class ConsumerCaptureRecorder:
 
                     # A field-usage report never opens a session: only a call does.
                     missing = [key for key in keys if key not in sessions and key in call_keys]
+                    unopened: dict[SessionKey, str] = {}
                     if missing:
-                        await self._open_sessions(cur, missing, batch, tenant_of, retention_of)
+                        unopened = await self._open_sessions(cur, missing, batch, tenant_of, retention_of)
                         await cur.execute(_SELECT_SESSIONS, _keys_params(missing))
                         sessions.update(_session_from_row(row) for row in await cur.fetchall())
 
-                    allocation = allocate_calls(redacted, sessions=sessions, tenant_of=tenant_of)
+                    allocation = allocate_calls(redacted, sessions=sessions, tenant_of=tenant_of, unopened=unopened)
                     if usages:
                         usage_allocation = await self._allocate_usage(cur, usages, sessions, tenant_of)
                         await self._upsert_usage(cur, usage_allocation, retention_of, sessions)
@@ -951,25 +985,50 @@ class ConsumerCaptureRecorder:
         batch: Sequence[PendingCall],
         tenant_of: Mapping[UUID, UUID],
         retention_of: Mapping[UUID, int],
-    ) -> None:
-        """Open a session for each missing key the tenant has room for."""
+    ) -> dict[SessionKey, str]:
+        """Open a session for each missing key the tenant, and one of its callers, has room for.
+
+        Args:
+            cur: The flush's cursor.
+            missing: Keys with no session yet.
+            batch: The flush's calls.
+            tenant_of: Tenant id per version id.
+            retention_of: Retention days per version id.
+
+        Returns:
+            Why each key left unopened was not opened.
+        """
         tenants = sorted({tenant_of[key[0]] for key in missing}, key=str)
         await cur.execute(_COUNT_LIVE_SESSIONS, {"tenant_ids": tenants})
         room = {tenant: MAX_LIVE_SESSIONS_PER_TENANT for tenant in tenants}
         for row in await cur.fetchall():
             room[row["tenant_id"]] = MAX_LIVE_SESSIONS_PER_TENANT - int(row["live"])
         first: dict[SessionKey, PendingCall] = {}
+        openers: dict[SessionKey, list[str | None]] = {key: [] for key in missing}
         for call in batch:
-            if call.session_key in missing and call.session_key not in first:
-                first[call.session_key] = call
+            if call.session_key in openers:
+                first.setdefault(call.session_key, call)
+                openers[call.session_key].append(call.opener)
         opened: list[SessionKey] = []
+        unopened: dict[SessionKey, str] = {}
+        opened_by: Counter[tuple[UUID, str]] = Counter()
         for key in missing:
             tenant = tenant_of[key[0]]
-            if room[tenant] > 0:
-                room[tenant] -= 1
-                opened.append(key)
+            if room[tenant] <= 0:
+                unopened[key] = "too-many-sessions"
+                continue
+            if None not in openers[key]:
+                # Several callers may use one tag: any of them with room left opens it.
+                callers = [(tenant, opener) for opener in openers[key] if opener is not None]
+                caller = next((c for c in callers if opened_by[c] < MAX_NEW_SESSIONS_PER_CALLER), None)
+                if caller is None:
+                    unopened[key] = "too-many-new-sessions"
+                    continue
+                opened_by[caller] += 1
+            room[tenant] -= 1
+            opened.append(key)
         if not opened:
-            return
+            return unopened
         await cur.execute(
             _INSERT_SESSIONS,
             {
@@ -983,6 +1042,7 @@ class ConsumerCaptureRecorder:
                 "retention": [retention_of[key[0]] for key in opened],
             },
         )
+        return unopened
 
     async def _insert_calls(
         self,

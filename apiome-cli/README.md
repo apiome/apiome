@@ -720,6 +720,8 @@ apiome pact describe-version -a "Billing Service" --latest
 apiome pact create-version-tag -a "Billing Service" -e "$GIT_COMMIT" -t prod
 apiome pact delete-version -a "Billing Service" -e 3.3.1 --reason "bad build"
 apiome pact restore-version -a "Billing Service" -e 3.3.1
+apiome pact capture-settings show
+apiome pact capture-settings set --allow 203.0.113.0/24 --retention-days 14
 apiome pact retention show
 apiome pact retention preview --main-branch-latest 5 --other-branch-latest 1 --other-branch-days 90
 apiome pact retention set --main-branch-latest 5 --other-branch-latest 1 --other-branch-days 90 \
@@ -730,7 +732,8 @@ apiome pact retention set --main-branch-latest 5 --other-branch-latest 1 --other
 command after `--` (as given, not through a shell) with three variables added to its environment —
 `APIOME_MOCK_URL` (the mock's address), `APIOME_MOCK_CAPTURE_HEADER` (`X-Mock-Capture`) and
 `APIOME_MOCK_CAPTURE` (`<consumer>@<version>`) — so the tests point their HTTP client at the mock and
-send the header. `--capture-url` also exports `APIOME_MOCK_CAPTURE_URL`, a private capture URL revoked
+send the header, with an API key of the workspace in `X-Api-Key` (a tag alone is not recorded, unless the
+address is on the workspace's allow-list: `apiome pact capture-settings`). `--capture-url` also exports `APIOME_MOCK_CAPTURE_URL`, a private capture URL revoked
 when the run ends. Afterwards it waits for the mock to store the calls (`--settle-timeout`, default 15 s),
 generates the pact (`POST …/pact-broker/pacts/generate`, `--matching exact|type|spec`), writes it to
 `--pact-dir` (default `pacts/<consumer>-<provider>.json`) and, with `--publish`, hands it to the mock's
@@ -778,6 +781,12 @@ latest N versions of each main branch (`--main-branch-latest`), the latest N of 
 restorable. `set` changes only the flags it is given (`0` removes a rule). `preview` prints what the saved
 rules — or, with flags, a draft that is not saved — would remove if the clean-up ran now. `set` needs
 `pacts:delete`; `show` and `preview` need `pacts:view`.
+
+`apiome pact capture-settings show|set` (RMK-6) reads and changes who may record mock calls
+(`/v1/tenants/{t}/pact-captures/settings`). `--allow <CIDR>` (repeatable) replaces the addresses whose tagged
+calls are recorded without an API key, `--no-allowed` empties the list, and `--retention-days` sets how long
+captured calls are kept (1–30). A list that covers every address needs `--confirm-any-address`. `set` needs
+`pacts:delete`, `show` needs `pacts:view`.
 
 `record-undeployment` ends the deployment in the instance named by `--application-instance` (alias
 `--target`), or the environment's unnamed instance; when nothing matches it exits `1` and lists what is

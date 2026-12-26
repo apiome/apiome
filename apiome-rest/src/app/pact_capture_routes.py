@@ -12,8 +12,9 @@ back and manage what records them:
 * ``GET`` / ``POST …/pact-captures/links`` and ``DELETE …/pact-captures/links/{id}`` — private
   capture URLs for clients that cannot add a header (``pacts:view`` / ``pacts:create`` /
   ``pacts:edit``); the token is shown once, on create;
-* ``GET`` / ``PUT …/pact-captures/settings`` — how many days captures are kept (``pacts:view`` /
-  ``pacts:delete``), and calls refused for the whole workspace.
+* ``GET`` / ``PUT …/pact-captures/settings`` — how many days captures are kept, which addresses may
+  record without an API key (RMK-6, #7730), and calls refused for the whole workspace (``pacts:view``
+  / ``pacts:delete``).
 
 The tenant is always the authenticated one, never the URL's. An unknown field is refused (422).
 """
@@ -24,7 +25,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .auth import validate_authentication
 from .consumer_contract_store import actor_from_auth
@@ -32,14 +33,17 @@ from .database import db
 from .keyset_pagination import cursor_query, limit_query
 from .pact_capture import (
     DEFAULT_LINK_DAYS,
+    MAX_ALLOWED_CIDRS,
     MAX_CALLS_PER_SESSION,
     MAX_LINK_DAYS,
     MAX_LIVE_SESSIONS_PER_TENANT,
     MAX_NAME_CHARS,
+    MAX_NEW_SESSIONS_PER_CALLER,
     MAX_RETENTION_DAYS,
     MIN_RETENTION_DAYS,
     name_problem,
 )
+from .pact_capture_allowlist import capture_cidrs
 from .pact_capture_store import (
     CALLS_ORDER,
     LINKS_ORDER,
@@ -54,7 +58,7 @@ from .pact_capture_store import (
     read_session,
     read_settings,
     revoke_link,
-    save_retention,
+    save_settings,
 )
 from .permissions import Action, Resource, enforce_permission, has_permission
 
@@ -77,31 +81,59 @@ class CaptureLimits(BaseModel):
 
     max_calls_per_session: int = Field(description="Calls one session stores; more are counted as `session-full`.")
     max_live_sessions: int = Field(description="Live sessions one workspace may have; more are counted on it.")
+    max_new_sessions_per_caller: int = Field(
+        description="Sessions one API key or allow-listed address may open at once; more are counted on the workspace."
+    )
+    max_allowed_cidrs: int = Field(description="Entries `allowed_cidrs` may hold.")
     min_retention_days: int
     max_retention_days: int
     max_link_days: int
 
 
 class CaptureSettings(BaseModel):
-    """How long captures are kept, and calls refused for the whole workspace."""
+    """How long captures are kept, who may record without a key, and calls refused for the workspace."""
 
     retention_days: int = Field(description="Days a capture is kept after it is recorded.")
+    allowed_cidrs: List[str] = Field(
+        description="Networks whose calls may be recorded without an API key. Empty (the default): none."
+    )
     configured: bool = Field(description="`false` while the default is in force.")
-    refused_calls: int = Field(description="Tagged calls no session could take (the workspace had too many).")
+    refused_calls: int = Field(description="Tagged calls no session could take, such as when there are too many.")
     last_refused_reason: Optional[str] = None
     last_refused_at: Optional[datetime] = None
     updated_by_label: Optional[str] = None
     updated_at: Optional[datetime] = None
-    can_edit: bool = Field(description="Whether the caller may change the retention (`pacts:delete`).")
+    can_edit: bool = Field(description="Whether the caller may change the settings (`pacts:delete`).")
     limits: CaptureLimits
 
 
 class CaptureSettingsSave(BaseModel):
-    """``PUT …/pact-captures/settings``."""
+    """``PUT …/pact-captures/settings``: a field left out keeps its saved value."""
 
     model_config = ConfigDict(extra="forbid")
 
-    retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS, description="Days to keep captures.")
+    retention_days: Optional[int] = Field(
+        default=None, ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS, description="Days to keep captures."
+    )
+    allowed_cidrs: Optional[List[str]] = Field(
+        default=None,
+        description=(
+            f"The whole list of addresses and networks (CIDR) that may record without an API key, at most "
+            f"{MAX_ALLOWED_CIDRS}. `[]` allows none."
+        ),
+    )
+    confirm_any_address: bool = Field(
+        default=False,
+        description="Must be `true` to save a list that covers every IPv4 or IPv6 address (`0.0.0.0/0`, `::/0`).",
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> "CaptureSettingsSave":
+        if self.retention_days is None and self.allowed_cidrs is None:
+            raise ValueError("Give retention_days, allowed_cidrs or both.")
+        if self.allowed_cidrs is not None:
+            self.allowed_cidrs = capture_cidrs(self.allowed_cidrs, allow_any=self.confirm_any_address)
+        return self
 
 
 class CaptureSession(BaseModel):
@@ -280,6 +312,8 @@ def _settings(tenant_id: str, *, can_edit: bool) -> CaptureSettings:
 _LIMITS = CaptureLimits(
     max_calls_per_session=MAX_CALLS_PER_SESSION,
     max_live_sessions=MAX_LIVE_SESSIONS_PER_TENANT,
+    max_new_sessions_per_caller=MAX_NEW_SESSIONS_PER_CALLER,
+    max_allowed_cidrs=MAX_ALLOWED_CIDRS,
     min_retention_days=MIN_RETENTION_DAYS,
     max_retention_days=MAX_RETENTION_DAYS,
     max_link_days=MAX_LINK_DAYS,
@@ -299,8 +333,9 @@ _PAGING = "Paged with `limit` (default 50, at most 200) and `cursor` (the previo
     summary="List mock capture sessions",
     description=(
         "The workspace's live capture sessions, newest activity first. A session holds the calls made to one "
-        "mock version with `X-Mock-Capture: <consumer>@<version>`, or through a capture URL, for that consumer "
-        "and version. Filter with `project`, `version` and `consumer` (exact). Expired sessions are never "
+        "mock version with `X-Mock-Capture: <consumer>@<version>` and an API key of the workspace (or from an "
+        "allow-listed address), or through a capture URL, for that consumer and version. Filter with "
+        "`project`, `version` and `consumer` (exact). Expired sessions are never "
         f"listed.\n\n{_PAGING}\n\nRequires `pacts:view`."
     ),
 )
@@ -538,8 +573,9 @@ def revoke_capture_link(
     response_model=CaptureSettings,
     summary="Read the mock capture settings",
     description=(
-        "How many days captures are kept (default 7), the fixed limits, and how many tagged calls were refused "
-        "because the workspace already had the most live sessions it may. `can_edit` is `pacts:delete`.\n\n"
+        "How many days captures are kept (default 7), the addresses whose calls may be recorded without an API "
+        "key (`allowed_cidrs`, default none), the fixed limits, and how many tagged calls were refused because "
+        "no session could be opened for them. `can_edit` is `pacts:delete`.\n\n"
         "Requires `pacts:view`."
     ),
 )
@@ -560,11 +596,16 @@ def read_capture_settings(
 @router.put(
     f"{_BASE}/settings",
     response_model=CaptureSettings,
-    summary="Save the mock capture retention",
+    summary="Save the mock capture settings",
     description=(
-        f"Keep captures `retention_days` ({MIN_RETENTION_DAYS}–{MAX_RETENTION_DAYS}). The new value applies to "
-        "calls recorded from now on; captures already stored keep the expiry they were written with. Audited "
-        "as `pacts.capture.settings`.\n\nRequires `pacts:delete`."
+        "Send the fields to change; the others stay as saved.\n\n"
+        f"`retention_days` ({MIN_RETENTION_DAYS}–{MAX_RETENTION_DAYS}) applies to calls recorded from now on; "
+        "captures already stored keep the expiry they were written with.\n\n"
+        "`allowed_cidrs` replaces the list of addresses and networks whose calls the mock records without an API "
+        "key. An entry with host bits (`10.0.0.1/24`) is refused, and a list that covers every address needs "
+        "`confirm_any_address: true`. The mock compares the address it sees: behind a proxy it does not trust, "
+        "that is the proxy's. Calls relayed by Apiome itself never match.\n\n"
+        "Audited as `pacts.capture.settings`.\n\nRequires `pacts:delete`."
     ),
 )
 def save_capture_settings(
@@ -572,13 +613,20 @@ def save_capture_settings(
     body: CaptureSettingsSave,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> CaptureSettings:
-    """Save the retention.
+    """Save the settings given.
 
     Raises:
-        HTTPException: 403 without ``pacts:delete``; 422 outside the bounds or for an unknown field.
+        HTTPException: 403 without ``pacts:delete``; 422 outside the bounds, for an allow-list entry
+            that is not a network, an unconfirmed every-address list, an empty body or an unknown field.
     """
     user_id = enforce_permission(db, auth_data, Resource.PACTS, Action.DELETE, target="pact-captures/settings")
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
-    save_retention(db, tenant_id, body.retention_days, actor=actor_from_auth(auth_data, user_id))
+    save_settings(
+        db,
+        tenant_id,
+        retention_days=body.retention_days,
+        allowed_cidrs=body.allowed_cidrs,
+        actor=actor_from_auth(auth_data, user_id),
+    )
     return _settings(tenant_id, can_edit=True)

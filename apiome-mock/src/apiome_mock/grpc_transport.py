@@ -8,8 +8,9 @@ than answered ``UNIMPLEMENTED`` (RMK-31, #7755).
 A unary call carrying the ``x-mock-capture: <consumer>@<version>`` metadata entry is recorded for
 that consumer (PFX-9.8, #7326): its request and reply as protobuf-JSON and its status code. The
 reply's trailing metadata says ``x-mock-capture: queued`` (with ``x-mock-capture-session``) or
-``not-recorded`` (with ``x-mock-capture-reason``). Streaming calls are not recorded: a
-protobuf-plugin pact replays one unary call.
+``not-recorded`` (with ``x-mock-capture-reason``), or ``refused; reason=not-allowed`` without an API
+key of the workspace or an allow-listed socket peer (RMK-6, #7730). Streaming calls are not
+recorded: a protobuf-plugin pact replays one unary call.
 
 A call counts as one request when it opens, however many messages it streams, and runs on the same
 :class:`apiome_mock.stream_budget.MockStream` as an event subscription (RMK-34, #7758). On the wire
@@ -40,6 +41,7 @@ from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GrpcMethodRout
 from apiome_mock.canonical_loader import get_canonical_access_status, load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.consumer_capture import ConsumerCaptureRecorder
 from apiome_mock.guard import check_mock_api_key, enforce_mock_limits_for_context, record_mock_transport_event
 from apiome_mock.message_resolver import resolve_message_body
@@ -499,7 +501,7 @@ class GrpcMockRuntime:
             resolved = await self._resolve_compiled(context, method_name=method_name)
         if resolved is None:
             return b""
-        compiled, route, api_key, _ = resolved
+        compiled, route, api_key, limits = resolved
         response_message = next(
             (message for message in route.operation.messages if message.role is MessageRole.RESPONSE),
             None,
@@ -521,7 +523,7 @@ class GrpcMockRuntime:
         except Exception:
             return b""
         if route.operation.streaming is StreamingMode.NONE:
-            self._capture(context, compiled, route, pool, request, message, service_name, method_name, api_key)
+            self._capture(context, compiled, route, pool, request, message, service_name, method_name, api_key, limits)
         return reply
 
     def _capture(
@@ -535,12 +537,22 @@ class GrpcMockRuntime:
         service_name: str,
         method_name: str,
         api_key: ValidatedApiKey | None,
+        limits: TenantLimits | None = None,
     ) -> None:
         """Record a tagged unary call for its consumer and say so in trailing metadata (PFX-9.8)."""
         metadata = {
             key.lower(): self._decode_metadata_value(value) for key, value in context.invocation_metadata() or ()
         }
-        consumer = consumer_for(metadata.get(GRPC_CAPTURE_METADATA))
+        tag = metadata.get(GRPC_CAPTURE_METADATA)
+        if tag is None:
+            return
+        caller = CaptureCaller(
+            api_key_id=api_key.id if api_key is not None else None,
+            address=self._peer_host(context),
+            key_sent=bool(metadata.get(_METADATA_API_KEY)),
+            allowed=limits.capture_allowed if limits is not None else (),
+        )
+        consumer = consumer_for(tag, caller=caller)
         if consumer is None:
             return
         request_json: dict[str, object] | None = None
@@ -567,7 +579,8 @@ class GrpcMockRuntime:
             origin_detail=None if request_json is not None else "The request does not decode as the input type.",
             request_body=request_json,
             response_body=json_format.MessageToDict(reply),
-            api_key_id=api_key.id if api_key is not None else None,
+            api_key_id=caller.api_key_id,
+            client_address=caller.bucket_address,
         )
         status, detail = outcome
         name = "x-mock-capture-session" if status == "queued" else "x-mock-capture-reason"

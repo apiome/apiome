@@ -15,7 +15,7 @@
  * axe passes.
  *
  * Every tab is read-only without the Pacts admin permission and says so once; the tab strip
- * links all five tabs.
+ * links all six tabs.
  *
  * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `pact-settings-secrets`, `pact-settings-ci`
  * and `pact-settings-agents`.
@@ -301,7 +301,7 @@ describe('Agents', () => {
 });
 
 describe('The tab strip', () => {
-  it('links all five tabs in the mockup’s order', async () => {
+  it('links all six tabs', async () => {
     render(<PactsSettingsClient tab="agents" />);
     const tabs = within(await screen.findByTestId('pcx-tabs')).getAllByRole('link');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
@@ -309,6 +309,7 @@ describe('The tab strip', () => {
       'Secrets',
       'CI and commit statuses',
       'Verification schedule',
+      'Mock capture',
       'Agents',
     ]);
     expect(screen.getByTestId('pcx-tab-agents')).toHaveAttribute('aria-current', 'page');

@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.798.3",
+    "version": "1.799.1",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -61292,7 +61292,7 @@
           "pacticipants"
         ],
         "summary": "List mock capture sessions",
-        "description": "The workspace's live capture sessions, newest activity first. A session holds the calls made to one mock version with `X-Mock-Capture: <consumer>@<version>`, or through a capture URL, for that consumer and version. Filter with `project`, `version` and `consumer` (exact). Expired sessions are never listed.\n\nPaged with `limit` (default 50, at most 200) and `cursor` (the previous page's `next_cursor`).\n\nRequires `pacts:view`.",
+        "description": "The workspace's live capture sessions, newest activity first. A session holds the calls made to one mock version with `X-Mock-Capture: <consumer>@<version>` and an API key of the workspace (or from an allow-listed address), or through a capture URL, for that consumer and version. Filter with `project`, `version` and `consumer` (exact). Expired sessions are never listed.\n\nPaged with `limit` (default 50, at most 200) and `cursor` (the previous page's `next_cursor`).\n\nRequires `pacts:view`.",
         "operationId": "list_capture_sessions_v1_tenants__tenant_slug__pact_captures_sessions_get",
         "parameters": [
           {
@@ -62015,7 +62015,7 @@
           "pacticipants"
         ],
         "summary": "Read the mock capture settings",
-        "description": "How many days captures are kept (default 7), the fixed limits, and how many tagged calls were refused because the workspace already had the most live sessions it may. `can_edit` is `pacts:delete`.\n\nRequires `pacts:view`.",
+        "description": "How many days captures are kept (default 7), the addresses whose calls may be recorded without an API key (`allowed_cidrs`, default none), the fixed limits, and how many tagged calls were refused because no session could be opened for them. `can_edit` is `pacts:delete`.\n\nRequires `pacts:view`.",
         "operationId": "read_capture_settings_v1_tenants__tenant_slug__pact_captures_settings_get",
         "parameters": [
           {
@@ -62099,8 +62099,8 @@
         "tags": [
           "pacticipants"
         ],
-        "summary": "Save the mock capture retention",
-        "description": "Keep captures `retention_days` (1\u201330). The new value applies to calls recorded from now on; captures already stored keep the expiry they were written with. Audited as `pacts.capture.settings`.\n\nRequires `pacts:delete`.",
+        "summary": "Save the mock capture settings",
+        "description": "Send the fields to change; the others stay as saved.\n\n`retention_days` (1\u201330) applies to calls recorded from now on; captures already stored keep the expiry they were written with.\n\n`allowed_cidrs` replaces the list of addresses and networks whose calls the mock records without an API key. An entry with host bits (`10.0.0.1/24`) is refused, and a list that covers every address needs `confirm_any_address: true`. The mock compares the address it sees: behind a proxy it does not trust, that is the proxy's. Calls relayed by Apiome itself never match.\n\nAudited as `pacts.capture.settings`.\n\nRequires `pacts:delete`.",
         "operationId": "save_capture_settings_v1_tenants__tenant_slug__pact_captures_settings_put",
         "parameters": [
           {
@@ -62122,11 +62122,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Savethemockcaptureretentionauthorization schema."
+                  "description": "Savethemockcapturesettingsauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Savethemockcaptureretentionauthorization schema."
+                  "description": "Savethemockcapturesettingsauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -62142,11 +62142,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Savethemockcaptureretention Xapikey schema."
+                  "description": "Savethemockcapturesettings Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Savethemockcaptureretention Xapikey schema."
+                  "description": "Savethemockcapturesettings Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -62161,20 +62161,20 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CaptureSettingsSave",
-                "description": "Request body for savethemockcaptureretentionrequest."
+                "description": "Request body for savethemockcapturesettingsrequest."
               }
             }
           },
-          "description": "Request body for save the mock capture retention."
+          "description": "Request body for save the mock capture settings."
         },
         "responses": {
           "200": {
-            "description": "Successful response for save the mock capture retention.",
+            "description": "Successful response for save the mock capture settings.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CaptureSettings",
-                  "description": "Response payload for savethemockcaptureretentionresponse200."
+                  "description": "Response payload for savethemockcapturesettingsresponse200."
                 }
               }
             }
@@ -62185,7 +62185,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for savethemockcaptureretentionresponse422."
+                  "description": "Response payload for savethemockcapturesettingsresponse422."
                 }
               }
             }
@@ -76952,7 +76952,7 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "Observed At timestamp (ISO 8601).",
-                          "example": "2026-12-26T06:46:39Z"
+                          "example": "2026-12-26T07:06:23Z"
                         },
                         "method": {
                           "type": "string",
@@ -176830,14 +176830,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the step's first send began.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the step's last send finished.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "additionalProperties": false,
@@ -177031,14 +177031,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run finished.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "steps": {
             "items": {
@@ -184321,7 +184321,7 @@
             "format": "date-time",
             "title": "Captured At",
             "description": "Captured At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "via": {
             "type": "string",
@@ -184550,7 +184550,7 @@
             "format": "date-time",
             "title": "Last Reported At",
             "description": "Last Reported At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "type": "object",
@@ -184614,6 +184614,18 @@
             "description": "Live sessions one workspace may have; more are counted on it.",
             "example": 1
           },
+          "max_new_sessions_per_caller": {
+            "type": "integer",
+            "title": "Max New Sessions Per Caller",
+            "description": "Sessions one API key or allow-listed address may open at once; more are counted on the workspace.",
+            "example": 1
+          },
+          "max_allowed_cidrs": {
+            "type": "integer",
+            "title": "Max Allowed Cidrs",
+            "description": "Entries `allowed_cidrs` may hold.",
+            "example": 1
+          },
           "min_retention_days": {
             "type": "integer",
             "title": "Min Retention Days",
@@ -184637,6 +184649,8 @@
         "required": [
           "max_calls_per_session",
           "max_live_sessions",
+          "max_new_sessions_per_caller",
+          "max_allowed_cidrs",
           "min_retention_days",
           "max_retention_days",
           "max_link_days"
@@ -184719,7 +184733,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -184880,7 +184894,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "revoked_at": {
             "anyOf": [
@@ -185018,14 +185032,14 @@
             "format": "date-time",
             "title": "First Call At",
             "description": "First Call At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "last_call_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Call At",
             "description": "Last Call At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "call_count": {
             "type": "integer",
@@ -185052,7 +185066,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the session goes, unless more calls arrive.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "field_usage": {
             "$ref": "#/components/schemas/CaptureFieldUsageTotals",
@@ -185199,6 +185213,15 @@
             "description": "Days a capture is kept after it is recorded.",
             "example": 1
           },
+          "allowed_cidrs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Cidrs",
+            "description": "Networks whose calls may be recorded without an API key. Empty (the default): none.",
+            "maxItems": 1000
+          },
           "configured": {
             "type": "boolean",
             "title": "Configured",
@@ -185208,7 +185231,7 @@
           "refused_calls": {
             "type": "integer",
             "title": "Refused Calls",
-            "description": "Tagged calls no session could take (the workspace had too many).",
+            "description": "Tagged calls no session could take, such as when there are too many.",
             "example": 1
           },
           "last_refused_reason": {
@@ -185272,7 +185295,7 @@
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit",
-            "description": "Whether the caller may change the retention (`pacts:delete`).",
+            "description": "Whether the caller may change the settings (`pacts:delete`).",
             "example": false
           },
           "limits": {
@@ -185283,32 +185306,62 @@
         "type": "object",
         "required": [
           "retention_days",
+          "allowed_cidrs",
           "configured",
           "refused_calls",
           "can_edit",
           "limits"
         ],
         "title": "CaptureSettings",
-        "description": "How long captures are kept, and calls refused for the whole workspace."
+        "description": "How long captures are kept, who may record without a key, and calls refused for the workspace."
       },
       "CaptureSettingsSave": {
         "properties": {
           "retention_days": {
-            "type": "integer",
-            "maximum": 30.0,
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0,
+                "description": "Capture Settings Save schema."
+              },
+              {
+                "type": "null",
+                "description": "Capture Settings Save schema."
+              }
+            ],
             "title": "Retention Days",
-            "description": "Days to keep captures.",
-            "example": 1
+            "description": "Days to keep captures."
+          },
+          "allowed_cidrs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "description": "Capture Settings Save schema."
+              },
+              {
+                "type": "null",
+                "description": "Capture Settings Save schema."
+              }
+            ],
+            "title": "Allowed Cidrs",
+            "description": "The whole list of addresses and networks (CIDR) that may record without an API key, at most 100. `[]` allows none."
+          },
+          "confirm_any_address": {
+            "type": "boolean",
+            "title": "Confirm Any Address",
+            "description": "Must be `true` to save a list that covers every IPv4 or IPv6 address (`0.0.0.0/0`, `::/0`).",
+            "default": false,
+            "example": false
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "retention_days"
-        ],
         "title": "CaptureSettingsSave",
-        "description": "``PUT \u2026/pact-captures/settings``."
+        "description": "``PUT \u2026/pact-captures/settings``: a field left out keeps its saved value."
       },
       "CaseAdviceOut": {
         "properties": {
@@ -190606,7 +190659,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "Started At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "completed_at": {
             "anyOf": [
@@ -192510,7 +192563,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "type": "object",
@@ -192566,7 +192619,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "workspaces": {
             "items": {
@@ -193209,7 +193262,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "comment_count": {
             "type": "integer",
@@ -193448,7 +193501,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "The latest reply or status change.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "comment_count": {
             "type": "integer",
@@ -195276,14 +195329,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "duration_ms": {
             "type": "integer",
@@ -199153,7 +199206,7 @@
             "type": "string",
             "title": "Operation Uuid",
             "description": "The apiome.path_operation UUID.",
-            "example": "2b6cf296-e7fb-4010-946b-ec0b912ddb11"
+            "example": "bce5d23b-c6cd-4e87-8727-22e690c6f299"
           },
           "method": {
             "type": "string",
@@ -205746,7 +205799,7 @@
             "type": "string",
             "title": "Deleted At",
             "description": "Deleted At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "deleted_by": {
             "anyOf": [
@@ -206035,7 +206088,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "Statement timestamp (ISO-8601, UTC).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "envelope": {
             "additionalProperties": true,
@@ -208995,7 +209048,7 @@
             "format": "date-time",
             "title": "Synchronized At",
             "description": "When `commit_sha` / `source_digest` last moved.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "browse_url": {
             "anyOf": [
@@ -217736,7 +217789,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "reports": {
             "items": {
@@ -218064,7 +218117,7 @@
             "format": "date-time",
             "title": "Finished At",
             "description": "Finished At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "additionalProperties": false,
@@ -220096,7 +220149,7 @@
             "format": "date-time",
             "title": "Last Activity At",
             "description": "Last Activity At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "comments": {
             "items": {
@@ -232843,7 +232896,7 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run started.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "finished_at": {
             "anyOf": [
@@ -233064,13 +233117,13 @@
             "type": "string",
             "title": "Acquired At",
             "description": "When it was taken (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
             "description": "When it lapses without a heartbeat (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "takeover": {
             "anyOf": [
@@ -241937,7 +241990,7 @@
             "format": "date-time",
             "title": "Checked At",
             "description": "Checked At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "status": {
             "type": "string",
@@ -243255,7 +243308,7 @@
             "type": "string",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "client_id": {
             "type": "string",
@@ -256103,7 +256156,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this rollup was computed (it is computed on every read).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "counts": {
             "$ref": "#/components/schemas/PactHealthCounts",
@@ -256288,7 +256341,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -256509,7 +256562,7 @@
             "format": "date-time",
             "title": "Held At",
             "description": "Held At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "decided_by_label": {
             "anyOf": [
@@ -258150,7 +258203,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this was computed.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "pair": {
             "$ref": "#/components/schemas/PactPairHealth",
@@ -266836,7 +266889,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "When the consent stops authorizing runs. Required, timezone-aware, in the future.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "profiles_allowed": {
             "items": {
@@ -266928,14 +266981,14 @@
             "format": "date-time",
             "title": "Approved At",
             "description": "When it was granted.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
             "title": "Expires At",
             "description": "When it stops authorizing runs.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "profiles_allowed": {
             "items": {
@@ -272336,7 +272389,7 @@
             "type": "string",
             "title": "Taken At",
             "description": "When the score was taken (ISO-8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "source": {
             "type": "string",
@@ -273100,7 +273153,7 @@
             "format": "date-time",
             "title": "Session Expires At",
             "description": "When the current session ends.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "additionalProperties": false,
@@ -273128,7 +273181,7 @@
             "format": "date-time",
             "title": "Expires At",
             "description": "Expires At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "return_to": {
             "anyOf": [
@@ -280805,7 +280858,7 @@
             "format": "date-time",
             "title": "Resolved At",
             "description": "When the target was resolved.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "additionalProperties": false,
@@ -285476,14 +285529,14 @@
             "format": "date-time",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "last_seen_at": {
             "type": "string",
             "format": "date-time",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "additionalProperties": false,
@@ -285645,7 +285698,7 @@
             "format": "date-time",
             "title": "Received At",
             "description": "Received At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "accepted": {
             "type": "integer",
@@ -299283,13 +299336,13 @@
             "type": "string",
             "title": "First Seen At",
             "description": "First Seen At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "last_seen_at": {
             "type": "string",
             "title": "Last Seen At",
             "description": "Last Seen At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           }
         },
         "additionalProperties": false,
@@ -301549,7 +301602,7 @@
             "format": "date-time",
             "title": "Detected At",
             "description": "Detected At timestamp (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "detected_by": {
             "anyOf": [
@@ -303009,7 +303062,7 @@
             "type": "string",
             "title": "Requested At",
             "description": "When they asked (ISO 8601).",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "can_force_after": {
             "type": "string",
@@ -312774,14 +312827,14 @@
             "format": "date-time",
             "title": "Started At",
             "description": "When the run began.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "finished_at": {
             "type": "string",
             "format": "date-time",
             "title": "Finished At",
             "description": "When the run ended.",
-            "example": "2026-12-26T06:46:39Z"
+            "example": "2026-12-26T07:06:23Z"
           },
           "outcome": {
             "anyOf": [
