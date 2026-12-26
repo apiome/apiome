@@ -161,7 +161,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 
 ## Epic 21: Security and network
 
-Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else, and a break-in at one service does not open the others. Added 2026-12-21 after a review of the open security findings and the production network setup.
+Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else. Added 2026-12-21 after a review of the open security findings and the production network setup. [#8101](https://github.com/apiome/apiome/issues/8101) (one network, default privileges and no limits in the Compose stack) moved to 1.1 on 2026-12-25, not built.
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
@@ -175,7 +175,6 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 87 | ✅ [#7839](https://github.com/apiome/apiome/issues/7839) | M | R21.8 · ui | Y | Home shows data of suspended memberships and disabled workspaces (RCU-35). |
 | 88 | ✅ [#7562](https://github.com/apiome/apiome/issues/7562) | S | R21.9 · rest | Y | A webhook test run gives any member with `pacts:create` the stored secrets (RCH-39). Decided 2026-12-05: saved webhooks only. |
 | 89 | ✅ [#7532](https://github.com/apiome/apiome/issues/7532) | S | R21.10 · rest | N | Webhook delivery logs show secrets sent in headers with ordinary names (RCH-9). After #7562, in the same code. |
-| 90 | ⬜ [#8101](https://github.com/apiome/apiome/issues/8101) | M | R21.12 · deploy | N | Containers share one network and run with default privileges and no limits (REL-12). After #8100, in the same files. **Needs you:** the firewall rules on the production host. |
 
 > **Checkpoint:** No caller can use up another workspace's mock, quota or MCP server; no key or secret reaches a URL or a log; from outside, only the public endpoints answer.
 
@@ -185,33 +184,33 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 91 | ⬜ [#7642](https://github.com/apiome/apiome/issues/7642) | S | R23.1 · mcp | Y | Agents can reach the internal mock server, and other workspaces' mocks, by naming its address in a spec (RCM-11). |
-| 92 | ⬜ [#7640](https://github.com/apiome/apiome/issues/7640) | S | R23.2 · mcp | Y | Database and provider error text reaches the caller, on `tools/call` even before sign-in (RCM-9). |
-| 93 | ⬜ [#7669](https://github.com/apiome/apiome/issues/7669) | S | R23.3 · cli | Y | A server-supplied file name can write outside the chosen folder on export (RCC-4). |
-| 94 | ⬜ [#7670](https://github.com/apiome/apiome/issues/7670) | S | R23.4 · cli | Y | `pact migrate` sends the source broker's password to Apiome, and into a file and a report (RCC-5). |
-| 95 | ⬜ [#7671](https://github.com/apiome/apiome/issues/7671) | S | R23.5 · cli | Y | `pact setup --write-secrets` copies the caller's own key into every linked repository without asking (RCC-6). |
-| 96 | ⬜ [#7673](https://github.com/apiome/apiome/issues/7673) | S | R23.6 · cli | Y | URLs that carry secrets are printed and sent to Apiome (RCC-8). |
-| 97 | ⬜ [#7675](https://github.com/apiome/apiome/issues/7675) | S | R23.7 · cli | Y | `install.sh` installs whatever is on `main`, not the latest release (RCC-10). Before the gate: 1.0 is installed with it. |
-| 98 | ⬜ [#7732](https://github.com/apiome/apiome/issues/7732) | M | R23.8 · mock | Y | Outbound calls: DNS can change after the check, and a slow DNS server stalls the mock (RMK-8). |
-| 99 | ⬜ [#7734](https://github.com/apiome/apiome/issues/7734) | M | R23.9 · mock | N | Anyone can trigger callbacks with their own payload, and `..` escapes the allowed paths (RMK-10). After #7732, in the same code. |
-| 100 | ⬜ [#7730](https://github.com/apiome/apiome/issues/7730) | M | R23.10 · mock | Y | Consumer capture needs an API key; without one, only from an allow-list that starts empty (RMK-6). Decided 2026-12-05. |
-| 101 | ⬜ [#7531](https://github.com/apiome/apiome/issues/7531) | S | R23.11 · rest | Y | A cache purge accepts another workspace's release (RCH-8). |
-| 102 | ⬜ [#7552](https://github.com/apiome/apiome/issues/7552) | S | R23.12 · rest | Y | Deleting an MCP endpoint during a discovery brings back purged data, a credential row included (RCH-29). |
-| 103 | ⬜ [#7560](https://github.com/apiome/apiome/issues/7560) | S | R23.13 · rest | Y | The size limit on fetched documents is checked only after the whole answer is in memory (RCH-37). |
-| 104 | ⬜ [#7828](https://github.com/apiome/apiome/issues/7828) | M | R23.14 · ui | Y | Anyone can sign up with someone else's address and block their Google or GitHub sign-in (RCU-24). |
-| 105 | ⬜ [#7808](https://github.com/apiome/apiome/issues/7808) | M | R23.15 · ui | Y | Deleting a user can leave a workspace with no administrator (RCU-4). With the owner decisions on #7782 and #7776: accounts are disabled, not deleted. |
-| 106 | ⬜ [#7811](https://github.com/apiome/apiome/issues/7811) | S | R23.16 · ui | Y | Deleting a workspace leaves its keys, versions and memberships in place, against what the dialog says (RCU-7). After #7785, which decides what a disabled workspace hides. |
-| 107 | ⬜ [#7542](https://github.com/apiome/apiome/issues/7542) | M | R23.18 · rest | Y | Merge and rollback drop paths, operations and shared parts from the new revision (RCH-19). Decided 2026-12-05: they must carry everything. After #7541, in the same code. |
-| 108 | ⬜ [#7549](https://github.com/apiome/apiome/issues/7549) | S | R23.19 · rest | Y | The OpenAPI import worker has no time limit and can hang for good (RCH-26). |
-| 109 | ⬜ [#7687](https://github.com/apiome/apiome/issues/7687) | M | R23.20 · cli | Y | Import: query strings in path keys are dropped, and distinct operations collapse into one (RCC-22). |
-| 110 | ⬜ [#7686](https://github.com/apiome/apiome/issues/7686) | M | R23.21 · cli | Y | Import: valid `required`, `pattern` and `enum` content is removed or changed (RCC-21). |
-| 111 | ⬜ [#7688](https://github.com/apiome/apiome/issues/7688) | S | R23.22 · cli | Y | Import: text and tabs inside YAML strings are changed, and JSON with a byte-order mark is refused (RCC-23). |
-| 112 | ⬜ [#7645](https://github.com/apiome/apiome/issues/7645) | M | R23.23 · mcp | Y | Audit rows are lost in a database outage, and shutdown hangs (RCM-14). |
-| 113 | ⬜ [#7646](https://github.com/apiome/apiome/issues/7646) | S | R23.24 · mcp | Y | One failed read gives a paying workspace the Free limits, for up to a day (RCM-15). |
-| 114 | ⬜ [#7820](https://github.com/apiome/apiome/issues/7820) | M | R23.25 · ui | Y | No error, loading or not-found page: one failing screen takes down the whole application (RCU-16). |
-| 115 | ⬜ [#7866](https://github.com/apiome/apiome/issues/7866) | M | R23.26 · ui | Y | Unsaved edits are thrown away without asking (RCU-62). |
-| 116 | ⬜ [#7609](https://github.com/apiome/apiome/issues/7609) | M | R23.27 · browse | Y | Browse pages are never cached, and have no not-found page, so a traffic spike goes straight to the database (RCB-30). |
-| 117 | ⬜ [#7797](https://github.com/apiome/apiome/issues/7797) | S | R23.28 · db · docs | Y | The database README's instructions would destroy the database (RDB-28). |
+| 90 | ⬜ [#7642](https://github.com/apiome/apiome/issues/7642) | S | R23.1 · mcp | Y | Agents can reach the internal mock server, and other workspaces' mocks, by naming its address in a spec (RCM-11). |
+| 91 | ⬜ [#7640](https://github.com/apiome/apiome/issues/7640) | S | R23.2 · mcp | Y | Database and provider error text reaches the caller, on `tools/call` even before sign-in (RCM-9). |
+| 92 | ⬜ [#7669](https://github.com/apiome/apiome/issues/7669) | S | R23.3 · cli | Y | A server-supplied file name can write outside the chosen folder on export (RCC-4). |
+| 93 | ⬜ [#7670](https://github.com/apiome/apiome/issues/7670) | S | R23.4 · cli | Y | `pact migrate` sends the source broker's password to Apiome, and into a file and a report (RCC-5). |
+| 94 | ⬜ [#7671](https://github.com/apiome/apiome/issues/7671) | S | R23.5 · cli | Y | `pact setup --write-secrets` copies the caller's own key into every linked repository without asking (RCC-6). |
+| 95 | ⬜ [#7673](https://github.com/apiome/apiome/issues/7673) | S | R23.6 · cli | Y | URLs that carry secrets are printed and sent to Apiome (RCC-8). |
+| 96 | ⬜ [#7675](https://github.com/apiome/apiome/issues/7675) | S | R23.7 · cli | Y | `install.sh` installs whatever is on `main`, not the latest release (RCC-10). Before the gate: 1.0 is installed with it. |
+| 97 | ⬜ [#7732](https://github.com/apiome/apiome/issues/7732) | M | R23.8 · mock | Y | Outbound calls: DNS can change after the check, and a slow DNS server stalls the mock (RMK-8). |
+| 98 | ⬜ [#7734](https://github.com/apiome/apiome/issues/7734) | M | R23.9 · mock | N | Anyone can trigger callbacks with their own payload, and `..` escapes the allowed paths (RMK-10). After #7732, in the same code. |
+| 99 | ⬜ [#7730](https://github.com/apiome/apiome/issues/7730) | M | R23.10 · mock | Y | Consumer capture needs an API key; without one, only from an allow-list that starts empty (RMK-6). Decided 2026-12-05. |
+| 100 | ⬜ [#7531](https://github.com/apiome/apiome/issues/7531) | S | R23.11 · rest | Y | A cache purge accepts another workspace's release (RCH-8). |
+| 101 | ⬜ [#7552](https://github.com/apiome/apiome/issues/7552) | S | R23.12 · rest | Y | Deleting an MCP endpoint during a discovery brings back purged data, a credential row included (RCH-29). |
+| 102 | ⬜ [#7560](https://github.com/apiome/apiome/issues/7560) | S | R23.13 · rest | Y | The size limit on fetched documents is checked only after the whole answer is in memory (RCH-37). |
+| 103 | ⬜ [#7828](https://github.com/apiome/apiome/issues/7828) | M | R23.14 · ui | Y | Anyone can sign up with someone else's address and block their Google or GitHub sign-in (RCU-24). |
+| 104 | ⬜ [#7808](https://github.com/apiome/apiome/issues/7808) | M | R23.15 · ui | Y | Deleting a user can leave a workspace with no administrator (RCU-4). With the owner decisions on #7782 and #7776: accounts are disabled, not deleted. |
+| 105 | ⬜ [#7811](https://github.com/apiome/apiome/issues/7811) | S | R23.16 · ui | Y | Deleting a workspace leaves its keys, versions and memberships in place, against what the dialog says (RCU-7). After #7785, which decides what a disabled workspace hides. |
+| 106 | ⬜ [#7542](https://github.com/apiome/apiome/issues/7542) | M | R23.18 · rest | Y | Merge and rollback drop paths, operations and shared parts from the new revision (RCH-19). Decided 2026-12-05: they must carry everything. After #7541, in the same code. |
+| 107 | ⬜ [#7549](https://github.com/apiome/apiome/issues/7549) | S | R23.19 · rest | Y | The OpenAPI import worker has no time limit and can hang for good (RCH-26). |
+| 108 | ⬜ [#7687](https://github.com/apiome/apiome/issues/7687) | M | R23.20 · cli | Y | Import: query strings in path keys are dropped, and distinct operations collapse into one (RCC-22). |
+| 109 | ⬜ [#7686](https://github.com/apiome/apiome/issues/7686) | M | R23.21 · cli | Y | Import: valid `required`, `pattern` and `enum` content is removed or changed (RCC-21). |
+| 110 | ⬜ [#7688](https://github.com/apiome/apiome/issues/7688) | S | R23.22 · cli | Y | Import: text and tabs inside YAML strings are changed, and JSON with a byte-order mark is refused (RCC-23). |
+| 111 | ⬜ [#7645](https://github.com/apiome/apiome/issues/7645) | M | R23.23 · mcp | Y | Audit rows are lost in a database outage, and shutdown hangs (RCM-14). |
+| 112 | ⬜ [#7646](https://github.com/apiome/apiome/issues/7646) | S | R23.24 · mcp | Y | One failed read gives a paying workspace the Free limits, for up to a day (RCM-15). |
+| 113 | ⬜ [#7820](https://github.com/apiome/apiome/issues/7820) | M | R23.25 · ui | Y | No error, loading or not-found page: one failing screen takes down the whole application (RCU-16). |
+| 114 | ⬜ [#7866](https://github.com/apiome/apiome/issues/7866) | M | R23.26 · ui | Y | Unsaved edits are thrown away without asking (RCU-62). |
+| 115 | ⬜ [#7609](https://github.com/apiome/apiome/issues/7609) | M | R23.27 · browse | Y | Browse pages are never cached, and have no not-found page, so a traffic spike goes straight to the database (RCB-30). |
+| 116 | ⬜ [#7797](https://github.com/apiome/apiome/issues/7797) | S | R23.28 · db · docs | Y | The database README's instructions would destroy the database (RDB-28). |
 
 > **Checkpoint:** Every finding of this epic is closed, with a test that failed before the fix.
 
@@ -221,23 +220,23 @@ Done when an anonymous visitor cannot see what is private, reach what is interna
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 118 | ⬜ [#7585](https://github.com/apiome/apiome/issues/7585) | S | R20.4 · browse · ui | Y | Try It relay: a redirect can reach any path of the mock origin, which defaults to loopback (RCB-6). |
-| 119 | ⬜ [#7586](https://github.com/apiome/apiome/issues/7586) | M | R20.5 · browse · ui | N | Try It relay: deadline, body caps, credential headers across redirects, IPv6 ranges, error text (RCB-7). After #7585, in the same file. |
-| 120 | ⬜ [#7588](https://github.com/apiome/apiome/issues/7588) | M | R20.6 · browse | Y | No canonical public address: feeds, manifests and the sign-in check trust the request's `Host` (RCB-9). |
-| 121 | ⬜ [#7590](https://github.com/apiome/apiome/issues/7590) | S | R20.7 · browse | Y | Copyable snippets carry unescaped publisher data into a shell or a page (RCB-11). |
-| 122 | ⬜ [#7591](https://github.com/apiome/apiome/issues/7591) | S | R20.8 · browse | Y | `'use server'` on query modules would make them callable from the browser (RCB-12). |
-| 123 | ⬜ [#7603](https://github.com/apiome/apiome/issues/7603) | S | R20.9 · browse | Y | Calls to apiome-rest have no timeout: a stalled REST hangs pages and sign-in (RCB-24). |
-| 124 | ⬜ [#7601](https://github.com/apiome/apiome/issues/7601) | S | R20.10 · browse | Y | A search failure or a database outage reads as "no results" (RCB-22). |
-| 125 | ⬜ [#7615](https://github.com/apiome/apiome/issues/7615) | M | R20.11 · browse | N | Search can hold every database connection for 30 s (RCB-36). After #7601, in the same file. |
-| 126 | ⬜ [#8097](https://github.com/apiome/apiome/issues/8097) | M | R20.12 · browse | Y | Search and "Generate sample" have no per-visitor limit, and the Try It limit can be side-stepped (REL-9). |
-| 127 | ⬜ [#7608](https://github.com/apiome/apiome/issues/7608) | S | R20.13 · browse | Y | `localhost` fallbacks reach visitors; production must refuse to start without its addresses (RCB-29). |
-| 128 | ⬜ [#7623](https://github.com/apiome/apiome/issues/7623) | S | R20.14 · browse | Y | No health check, and a full development install in the image (RCB-44). The start command was fixed by #7620; the rest remains. |
-| 129 | ⬜ [#8098](https://github.com/apiome/apiome/issues/8098) | S | R20.15 · browse · docs | N | Nothing says how Browse runs in production (REL-10). After #7588, #7608, #7623 and #8096. **Needs you:** how Browse is hosted today, and its public address. |
-| 130 | ⬜ [#7602](https://github.com/apiome/apiome/issues/7602) | S | R20.16 · browse | Y | "Generate sample" fails for any spec over 256 KB (RCB-23). With #8097: the size cap and the limit are set together. |
-| 131 | ⬜ [#7596](https://github.com/apiome/apiome/issues/7596) | S | R20.17 · browse | Y | Landing on the feedback or changes tab never loads the spec (RCB-17). |
-| 132 | ⬜ [#7598](https://github.com/apiome/apiome/issues/7598) | S | R20.18 · browse | Y | A slow earlier response can show the wrong document (RCB-19). |
-| 133 | ⬜ [#7599](https://github.com/apiome/apiome/issues/7599) | S | R20.19 · browse | Y | Feedback buttons hang after a network error (RCB-20). |
-| 134 | ⬜ [#7600](https://github.com/apiome/apiome/issues/7600) | S | R20.20 · browse | N | Search results repeat or go missing between pages, and the pager offers pages that can't be reached (RCB-21). After #7615, in the same file. |
+| 117 | ⬜ [#7585](https://github.com/apiome/apiome/issues/7585) | S | R20.4 · browse · ui | Y | Try It relay: a redirect can reach any path of the mock origin, which defaults to loopback (RCB-6). |
+| 118 | ⬜ [#7586](https://github.com/apiome/apiome/issues/7586) | M | R20.5 · browse · ui | N | Try It relay: deadline, body caps, credential headers across redirects, IPv6 ranges, error text (RCB-7). After #7585, in the same file. |
+| 119 | ⬜ [#7588](https://github.com/apiome/apiome/issues/7588) | M | R20.6 · browse | Y | No canonical public address: feeds, manifests and the sign-in check trust the request's `Host` (RCB-9). |
+| 120 | ⬜ [#7590](https://github.com/apiome/apiome/issues/7590) | S | R20.7 · browse | Y | Copyable snippets carry unescaped publisher data into a shell or a page (RCB-11). |
+| 121 | ⬜ [#7591](https://github.com/apiome/apiome/issues/7591) | S | R20.8 · browse | Y | `'use server'` on query modules would make them callable from the browser (RCB-12). |
+| 122 | ⬜ [#7603](https://github.com/apiome/apiome/issues/7603) | S | R20.9 · browse | Y | Calls to apiome-rest have no timeout: a stalled REST hangs pages and sign-in (RCB-24). |
+| 123 | ⬜ [#7601](https://github.com/apiome/apiome/issues/7601) | S | R20.10 · browse | Y | A search failure or a database outage reads as "no results" (RCB-22). |
+| 124 | ⬜ [#7615](https://github.com/apiome/apiome/issues/7615) | M | R20.11 · browse | N | Search can hold every database connection for 30 s (RCB-36). After #7601, in the same file. |
+| 125 | ⬜ [#8097](https://github.com/apiome/apiome/issues/8097) | M | R20.12 · browse | Y | Search and "Generate sample" have no per-visitor limit, and the Try It limit can be side-stepped (REL-9). |
+| 126 | ⬜ [#7608](https://github.com/apiome/apiome/issues/7608) | S | R20.13 · browse | Y | `localhost` fallbacks reach visitors; production must refuse to start without its addresses (RCB-29). |
+| 127 | ⬜ [#7623](https://github.com/apiome/apiome/issues/7623) | S | R20.14 · browse | Y | No health check, and a full development install in the image (RCB-44). The start command was fixed by #7620; the rest remains. |
+| 128 | ⬜ [#8098](https://github.com/apiome/apiome/issues/8098) | S | R20.15 · browse · docs | N | Nothing says how Browse runs in production (REL-10). After #7588, #7608, #7623 and #8096. **Needs you:** how Browse is hosted today, and its public address. |
+| 129 | ⬜ [#7602](https://github.com/apiome/apiome/issues/7602) | S | R20.16 · browse | Y | "Generate sample" fails for any spec over 256 KB (RCB-23). With #8097: the size cap and the limit are set together. |
+| 130 | ⬜ [#7596](https://github.com/apiome/apiome/issues/7596) | S | R20.17 · browse | Y | Landing on the feedback or changes tab never loads the spec (RCB-17). |
+| 131 | ⬜ [#7598](https://github.com/apiome/apiome/issues/7598) | S | R20.18 · browse | Y | A slow earlier response can show the wrong document (RCB-19). |
+| 132 | ⬜ [#7599](https://github.com/apiome/apiome/issues/7599) | S | R20.19 · browse | Y | Feedback buttons hang after a network error (RCB-20). |
+| 133 | ⬜ [#7600](https://github.com/apiome/apiome/issues/7600) | S | R20.20 · browse | N | Search results repeat or go missing between pages, and the pager offers pages that can't be reached (RCB-21). After #7615, in the same file. |
 
 > **Checkpoint:** Browse reads the database with a role that cannot write; nothing disabled or private is shown; one visitor cannot use up the site; the runbook's check passes on a clean deploy.
 
@@ -247,10 +246,10 @@ Done when tests prove every night that Apiome works as a whole, and the people w
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 135 | ⬜ [#8105](https://github.com/apiome/apiome/issues/8105) | M | R22.3 · rest · db · ci | Y | The three nightly speed checks are always red, so a slowdown would go unseen: set honest budgets, and fix what is really slow (REL-15). After #8082. |
-| 136 | ⬜ [#8107](https://github.com/apiome/apiome/issues/8107) | M | R22.5 · db · mcp · mock | N | MCP and the mock connect to the database as the superuser: give each its own role with only the rights it needs (REL-17). After #8096. The second slice of #7788. **Needs you:** the roles' passwords in production. |
-| 137 | ⬜ [#8109](https://github.com/apiome/apiome/issues/8109) | S | R22.7 · docs · db | Y | The backup guide never says to keep the application's encryption keys, without which a restored database can't read its stored credentials (REL-19). |
-| 138 | ⬜ [#8110](https://github.com/apiome/apiome/issues/8110) | S | R22.8 · docs · browse · ui | Y | There is no way to report a security problem or a bad public API: `SECURITY.md`, a report link on Browse, and the legal pages set in production (REL-20). **Needs you:** the contact address, and turning on private vulnerability reporting. |
+| 134 | ⬜ [#8105](https://github.com/apiome/apiome/issues/8105) | M | R22.3 · rest · db · ci | Y | The three nightly speed checks are always red, so a slowdown would go unseen: set honest budgets, and fix what is really slow (REL-15). After #8082. |
+| 135 | ⬜ [#8107](https://github.com/apiome/apiome/issues/8107) | M | R22.5 · db · mcp · mock | N | MCP and the mock connect to the database as the superuser: give each its own role with only the rights it needs (REL-17). After #8096. The second slice of #7788. **Needs you:** the roles' passwords in production. |
+| 136 | ⬜ [#8109](https://github.com/apiome/apiome/issues/8109) | S | R22.7 · docs · db | Y | The backup guide never says to keep the application's encryption keys, without which a restored database can't read its stored credentials (REL-19). |
+| 137 | ⬜ [#8110](https://github.com/apiome/apiome/issues/8110) | S | R22.8 · docs · browse · ui | Y | There is no way to report a security problem or a bad public API: `SECURITY.md`, a report link on Browse, and the legal pages set in production (REL-20). **Needs you:** the contact address, and turning on private vulnerability reporting. |
 
 > **Checkpoint:** The golden path, the sign-in journey and the speed checks pass every night; stopping a service raises an alert; a restore on a new host can read its stored credentials.
 
@@ -270,7 +269,7 @@ R25.1, R25.2 and R25.3 are built early: they are in the table of Epic 17.
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 139 | ⬜ [#8118](https://github.com/apiome/apiome/issues/8118) | M | R25.4 · rest · ui · db | N | The API checks no plan limit, and library items have none: check both on the server, wherever one is created (REL-24). After #8116. |
+| 138 | ⬜ [#8118](https://github.com/apiome/apiome/issues/8118) | M | R25.4 · rest · ui · db | N | The API checks no plan limit, and library items have none: check both on the server, wherever one is created (REL-24). After #8116. |
 
 > **Checkpoint:** In a new workspace, Getting started begins at 0 of 5; following its buttons leads from an import to that API's findings, and no button on the way does nothing.
 
@@ -280,8 +279,8 @@ Done when nothing an agent can reach through Apiome's MCP server, in Apiome or i
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 140 | ⬜ [#8127](https://github.com/apiome/apiome/issues/8127) | M | R26.1 · mcp · rest · ui · db | N | The docs say MCP is read-only, but `contract_run_start` and `pact.record_deployment` write: remove both, and test that every tool only reads (REL-25). |
-| 141 | ⬜ [#8129](https://github.com/apiome/apiome/issues/8129) | M | R26.2 · rest · mcp · ui · db | N | Agent access lets someone switch on a write operation of a customer's API for agents: reads only, and no switch (REL-26). After #8127. |
+| 139 | ⬜ [#8127](https://github.com/apiome/apiome/issues/8127) | M | R26.1 · mcp · rest · ui · db | N | The docs say MCP is read-only, but `contract_run_start` and `pact.record_deployment` write: remove both, and test that every tool only reads (REL-25). |
+| 140 | ⬜ [#8129](https://github.com/apiome/apiome/issues/8129) | M | R26.2 · rest · mcp · ui · db | N | Agent access lets someone switch on a write operation of a customer's API for agents: reads only, and no switch (REL-26). After #8127. |
 
 > **Checkpoint:** With an MCP API key and with an agent key, every tool the server lists is marked read-only, and the release's end-to-end check proves it.
 
@@ -291,6 +290,6 @@ Done when the release passes its end-to-end check on a clean deploy, and 1.0 is 
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 142 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
+| 141 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.
