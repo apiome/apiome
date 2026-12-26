@@ -202,7 +202,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 105 | ⬜ [#7811](https://github.com/apiome/apiome/issues/7811) | S | R23.16 · ui | Y | Deleting a workspace leaves its keys, versions and memberships in place, against what the dialog says (RCU-7). After #7785, which decides what a disabled workspace hides. |
 | 106 | ✅ [#7542](https://github.com/apiome/apiome/issues/7542) | M | R23.18 · rest | Y | Merge and rollback drop paths, operations and shared parts from the new revision (RCH-19). Decided 2026-12-05: they must carry everything. After #7541, in the same code. |
 | 107 | ✅ [#7549](https://github.com/apiome/apiome/issues/7549) | S | R23.19 · rest | Y | The OpenAPI import worker has no time limit and can hang for good (RCH-26). |
-| 108 | ⬜ [#7687](https://github.com/apiome/apiome/issues/7687) | M | R23.20 · cli | Y | Import: query strings in path keys are dropped, and distinct operations collapse into one (RCC-22). |
+| 108 | ✅ [#7687](https://github.com/apiome/apiome/issues/7687) | M | R23.20 · cli | Y | Import: query strings in path keys are dropped, and distinct operations collapse into one (RCC-22). |
 | 109 | ⬜ [#7686](https://github.com/apiome/apiome/issues/7686) | M | R23.21 · cli | Y | Import: valid `required`, `pattern` and `enum` content is removed or changed (RCC-21). |
 | 110 | ⬜ [#7688](https://github.com/apiome/apiome/issues/7688) | S | R23.22 · cli | Y | Import: text and tabs inside YAML strings are changed, and JSON with a byte-order mark is refused (RCC-23). |
 | 111 | ⬜ [#7645](https://github.com/apiome/apiome/issues/7645) | M | R23.23 · mcp | Y | Audit rows are lost in a database outage, and shutdown hangs (RCM-14). |
