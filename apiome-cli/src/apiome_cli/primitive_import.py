@@ -16,14 +16,15 @@ or ``examples``) or a *REST row* (``name`` and ``schema``, as ``apiome types lis
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from apiome_cli.property_create import check_examples
+from apiome_cli.json_numbers import non_finite_number
+from apiome_cli.property_create import SCHEMA_FORMATS, check_examples
+from apiome_cli.schema_patterns import pattern_error
 
 #: The values ``base`` may take: the JSON Schema types.
 BASE_TYPES = ("string", "number", "integer", "boolean", "object", "array", "null")
@@ -177,18 +178,21 @@ def _row_schema(row: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
 def _schema_problems(schema: Mapping[str, Any]) -> list[str]:
     """Problems with a row's schema that can be found without the server.
 
-    Checks that ``pattern`` is a regular expression, that the schema is valid JSON Schema
-    2020-12, and that each of its ``examples`` satisfies it.
+    Checks that every number can be sent as JSON, that ``pattern`` is a regular expression (it is
+    ECMAScript, so only what no dialect accepts is a problem), that the schema is valid JSON Schema
+    2020-12, and that each of its ``examples`` satisfies it. An example whose pattern cannot be
+    checked here is no problem: the server judges the row.
     """
-    problems: list[str] = []
+    found = non_finite_number(dict(schema))
+    if found:
+        return [f"schema: holds a number JSON cannot carry: {found}"]
     pattern = schema.get("pattern")
-    if isinstance(pattern, str):
-        try:
-            re.compile(pattern)
-        except re.error as exc:
-            problems.append(f"pattern: not a regular expression ({exc})")
+    reason = pattern_error(pattern) if isinstance(pattern, str) else None
+    problems = [f"pattern: not a regular expression ({reason})"] if reason else []
+    # A pattern already reported is left out, so the schema check does not report it again.
+    checked = {key: value for key, value in schema.items() if not (reason and key == "pattern")}
     try:
-        Draft202012Validator.check_schema(dict(schema))
+        Draft202012Validator.check_schema(checked, format_checker=SCHEMA_FORMATS)
     except SchemaError as exc:
         where = "/".join(str(part) for part in exc.absolute_path)
         problems.append(f"schema{'.' + where if where else ''}: {exc.message}")

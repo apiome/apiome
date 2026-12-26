@@ -35,6 +35,7 @@ from apiome_cli.import_.source import (
     source_basename as _source_basename,
     suffix_from_source,
 )
+from apiome_cli.schema_patterns import pattern_format_checker
 
 _DRAFT_2020_12_SCHEMA_URIS = frozenset(
     {
@@ -119,13 +120,21 @@ def load_json_schema_file(
     return parse_mapping_document(text, source=path, suffix=suffix)
 
 
+def _check_schema(validator_cls: Any, document: dict[str, Any]) -> None:
+    """Check *document* against the meta-schema of *validator_cls*; raises ``SchemaError``."""
+    validator_cls.check_schema(
+        document, format_checker=pattern_format_checker(validator_cls.FORMAT_CHECKER)
+    )
+
+
 def validate_json_schema_structure(document: dict[str, Any]) -> None:
     """Reject OpenAPI payloads and validate against Draft 2020-12 meta-schema.
 
     When ``$schema`` is present it must be one of the official Draft 2020-12
     schema or hyper-schema URIs so local CLI validation matches the REST
     import endpoint. The document is then checked with
-    :meth:`~jsonschema.Draft202012Validator.check_schema`.
+    :meth:`~jsonschema.Draft202012Validator.check_schema`, reading each ``pattern``
+    as ECMAScript (:mod:`apiome_cli.schema_patterns`).
 
     Args:
         document: Parsed top-level JSON Schema mapping.
@@ -152,7 +161,7 @@ def validate_json_schema_structure(document: dict[str, Any]) -> None:
             )
 
     try:
-        Draft202012Validator.check_schema(document)
+        _check_schema(Draft202012Validator, document)
     except (SchemaError, JsonSchemaValidationError) as exc:
         raise JsonSchemaStructureError(str(exc).strip()) from exc
 
@@ -181,7 +190,7 @@ def validate_json_schema_type_structure(document: dict[str, Any]) -> None:
             )
 
     try:
-        _json_schema_type_validator_for(document).check_schema(document)
+        _check_schema(_json_schema_type_validator_for(document), document)
     except (SchemaError, JsonSchemaValidationError) as exc:
         raise JsonSchemaStructureError(str(exc).strip()) from exc
 

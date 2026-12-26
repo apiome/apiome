@@ -85,9 +85,13 @@ def document_bytes_from_spec(spec: dict[str, Any], *, filename: str | None = Non
     readers. ``default=str`` coerces any non-JSON scalars a YAML loader may have produced (e.g. bare
     dates) so serialization never fails. ``filename`` is accepted for caller convenience but no longer
     affects the format.
+
+    Raises:
+        ValueError: The spec holds ``NaN`` or an infinity, which JSON has no way to write (#7686).
+            ``parse_mapping_document`` refuses such a document first, naming the place.
     """
     _ = filename
-    return json.dumps(spec, indent=2, default=str).encode("utf-8")
+    return json.dumps(spec, indent=2, default=str, allow_nan=False).encode("utf-8")
 
 
 def post_spec_import_json(
