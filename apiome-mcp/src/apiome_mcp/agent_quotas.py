@@ -38,8 +38,11 @@ either limit before the tool runs. The refusal is a ``tools/call`` result with `
   ``daily_calls``), ``cap``, ``used``, ``retryAfterSeconds``, ``retryAt`` and ``httpStatus: 429``.
 
 A result is used, not a raised error, because the MCP SDK turns any error raised during
-``tools/call`` into a text-only result and drops its data. Each refusal is recorded as one
-``quota_rejected`` invocation (AGX-3.3), so the rollups count refusals as well.
+``tools/call`` into a text-only result and drops its data. Refusals are recorded as
+``quota_rejected`` invocations (AGX-3.3), at most one per key per second (RCM-14, #7645), so a client
+retrying in a tight loop cannot fill the audit queue and push out real calls. The refusals between two
+rows are only logged. The rollups' ``quota_rejections`` therefore count the seconds in which a key was
+refused, not every refusal.
 
 **Mount order.** This middleware runs after :class:`~apiome_mcp.agent_access.AgentAccessMiddleware`
 and reads the key that middleware verified (:func:`~apiome_mcp.agent_access.current_agent_access`).
@@ -120,6 +123,9 @@ _HTTP_TOO_MANY_REQUESTS = 429
 #: Buckets idle this long are dropped, and at most this many are kept.
 _BUCKET_TTL_SECONDS = 300.0
 _MAX_BUCKETS = 50_000
+
+#: Audit rows one key's refusals may write per second (RCM-14).
+_REFUSAL_ROWS_PER_SECOND = 1.0
 
 
 class QuotaLimit(str, Enum):
@@ -463,6 +469,8 @@ class AgentQuotaGuard:
         self._limits: dict[str, _CachedLimits] = {}
         self._usage: dict[str, _DailyUsage] = {}
         self._buckets = TokenBuckets()
+        self._refusal_buckets = TokenBuckets()
+        self._unrecorded_refusals: dict[str, int] = {}
 
     @classmethod
     def from_settings(cls, settings: Settings) -> AgentQuotaGuard:
@@ -588,6 +596,28 @@ class AgentQuotaGuard:
             usage.admitted_today += 1
         return None
 
+    def should_record_refusal(self, key_id: str, *, monotonic: float | None = None) -> bool:
+        """Whether a refusal of this key gets an audit row: at most one per key per second.
+
+        The refusals left out since the key's previous row are logged with the next one, as
+        ``agent_quota_refusals_coalesced``.
+
+        Args:
+            key_id: The refused agent key.
+            monotonic: A monotonic clock reading (tests); defaults to :func:`time.monotonic`.
+
+        Returns:
+            ``True`` when the refusal is to be recorded.
+        """
+        now = monotonic if monotonic is not None else time.monotonic()
+        if self._refusal_buckets.take(key_id, _REFUSAL_ROWS_PER_SECOND, now):
+            self._unrecorded_refusals[key_id] = self._unrecorded_refusals.get(key_id, 0) + 1
+            return False
+        unrecorded = self._unrecorded_refusals.pop(key_id, 0)
+        if unrecorded:
+            _log.info("agent_quota_refusals_coalesced", key_id=key_id, unrecorded=unrecorded)
+        return True
+
 
 # --------------------------------------------------------------------------------------------------
 # Recording refusals (AGX-3.3)
@@ -619,8 +649,8 @@ async def record_quota_rejection(
 ) -> None:
     """Write the ``quota_rejected`` invocation row for a refused call (never raises).
 
-    With the agent lifespan's batched writer the row is only queued (DBP-1.21): a client retrying in
-    a tight loop costs memory, not a database round trip per refusal.
+    With the agent lifespan's batched writer the row is only queued (DBP-1.21). The caller limits how
+    often a key's refusals are recorded (:meth:`AgentQuotaGuard.should_record_refusal`).
 
     Args:
         pool: The shared Postgres pool.
@@ -675,7 +705,10 @@ class AgentQuotaMiddleware(Middleware):
         context: MiddlewareContext[mt.CallToolRequestParams],
         call_next: CallNext[mt.CallToolRequestParams, Any],
     ) -> Any:
-        """Admit the call, or return a :class:`QuotaRefusalResult` and record the refusal."""
+        """Admit the call, or return a :class:`QuotaRefusalResult` and record the refusal.
+
+        A key's refusals are recorded at most once per second; each one is still answered and logged.
+        """
         access = current_agent_access()
         if access is None or context.fastmcp_context is None:
             raise AgentAccessDeniedError(AgentAccessReason.KEY_MISSING)
@@ -692,7 +725,8 @@ class AgentQuotaMiddleware(Middleware):
             tenant_id=access.key.tenant_id,
             retry_after_seconds=refusal.retry_after_seconds,
         )
-        await record_quota_rejection(
-            pool, access.key, name, refusal, request_bytes=_request_bytes(context.message.arguments)
-        )
+        if self._guard.should_record_refusal(access.key.key_id):
+            await record_quota_rejection(
+                pool, access.key, name, refusal, request_bytes=_request_bytes(context.message.arguments)
+            )
         return QuotaRefusalResult(refusal)

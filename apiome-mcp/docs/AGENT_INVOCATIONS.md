@@ -52,8 +52,14 @@ is queued on the pool's `AuditWriter` (`apiome_mcp.audit_writer`), which writes 
 multi-row INSERT per table every `APIOME_MCP_AUDIT_FLUSH_INTERVAL_MS` and everything left on a
 graceful shutdown. The row's id is generated in-process so a body sample can reference it. The
 queue is bounded (`APIOME_MCP_AUDIT_QUEUE_MAX_ROWS`); a row submitted to a full queue is dropped and
-logged as `audit_rows_dropped`. Quota refusals are queued the same way, with the toolset target read
-alongside the key, so a client retrying in a loop costs no statement per refusal.
+logged as `audit_rows_dropped`. Quota refusals are queued the same way, at most one row per key per
+second, so a client retrying in a loop cannot fill the queue.
+
+When the database cannot be reached, the rows stay queued and the writer tries again after 1 s, then
+at doubling intervals up to 30 s (`audit_flush_deferred`). A shutdown waits at most
+`APIOME_MCP_AUDIT_CLOSE_TIMEOUT_SECONDS` for the last rows and logs how many it could not write
+(`audit_rows_unwritten_at_close`). The running counts are logged as `audit_writer_stats`, at most once
+a minute and only when they changed.
 
 Recording never breaks a call. If the INSERT fails, the error is logged
 (`agent_invocation_record_failed`) and the call's own result or exception is unchanged.
