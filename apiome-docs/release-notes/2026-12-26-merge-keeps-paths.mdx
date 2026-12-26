@@ -20,5 +20,7 @@ paths, servers or security schemes. (#7542)
 ### Good to know
 
 - Only class and property changes are merged. An edit to a path on the source branch is still not carried over.
+- A merge that would delete a class the target branch's paths still use now stops with a conflict that names
+  the class.
 - Versions that an earlier merge or rollback made are not repaired. Rolling the branch
   back to the version before it brings the paths back, and undoes the class changes of that merge.

@@ -10,9 +10,10 @@ from typing import Any, List
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi import HTTPException
 
 from app import version_merge_routes as routes
-from app.models import VersionBranchMergeRequest, VersionBranchRollbackRequest
+from app.models import VersionBranchMergePreviewRequest, VersionBranchMergeRequest, VersionBranchRollbackRequest
 from app.version_path_copy import VERSION_TABLES, copy_api_surface_between_versions
 
 PROJECT = "p1"
@@ -113,6 +114,41 @@ def test_a_failed_surface_copy_rolls_the_merge_back(steps):
         _merge()
     assert log[-1] == ("rollback",)
     assert not {"tip", "commit"} & {step[0] for step in log}
+
+
+REF_TO_PET = {"/pets": {"get": {"responses": {"200": {"$ref": "#/components/schemas/Pet"}}}}}
+
+
+@pytest.mark.parametrize("paths, blocked", [(REF_TO_PET, True), ({}, False)])
+def test_a_merge_that_drops_a_schema_is_refused_only_while_a_path_uses_it(steps, monkeypatch, paths, blocked):
+    """The preview and the merge agree, and a refused merge writes nothing."""
+    log, _surface = steps
+    monkeypatch.setitem(SPECS, "base", _spec(Pet={"type": "object"}, PetFood={"type": "object"}))
+    # PetFood shares Pet's prefix and is dropped too, but no path uses it.
+    monkeypatch.setitem(SPECS, "target", {**SPECS["base"], "paths": paths})
+    monkeypatch.setitem(SPECS, "source", _spec(Tag={"type": "object"}))
+    routes.db.get_project_core.return_value = {"id": PROJECT}
+    routes.db.get_version_core.side_effect = routes.db.get_version_by_id.side_effect
+
+    preview = routes.version_branch_merge_preview(
+        "acme",
+        PROJECT,
+        VersionBranchMergePreviewRequest(source_branch_name="source", target_branch_name="target"),
+        AUTH,
+    )
+
+    assert preview["classification"]["canAutoMerge"] is not blocked
+    assert preview["classification"]["threeWayConflictPaths"] == (["schemas.Pet"] if blocked else [])
+    if not blocked:
+        assert _merge()["success"]
+        return
+    with pytest.raises(HTTPException) as refused:
+        _merge()
+    assert refused.value.status_code == 409
+    assert refused.value.detail["code"] == "MERGE_UNRESOLVED_CONFLICTS"
+    assert refused.value.detail["conflictPaths"] == ["schemas.Pet"]
+    assert refused.value.detail["message"].endswith("removed schema(s): Pet")
+    assert log == []
 
 
 def test_the_surface_copy_covers_paths_servers_and_security_schemes():

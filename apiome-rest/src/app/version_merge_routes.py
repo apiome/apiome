@@ -345,6 +345,20 @@ def _extract_schemas(spec: Dict[str, Any]) -> Dict[str, Any]:
     return (spec.get("components") or {}).get("schemas") or {}
 
 
+def _dropped_schema_paths_in_use(target_spec: Dict[str, Any], merged: Dict[str, Any]) -> List[str]:
+    """Conflict paths of the target's schemas that a merge drops but the target's paths still use.
+
+    A merge keeps the target tip's paths (#7542), so dropping such a schema would leave them with a
+    ``$ref`` to nothing.
+    """
+    paths_json = json.dumps(target_spec.get("paths") or {})
+    return [
+        f"schemas.{name}"
+        for name in sorted(_extract_schemas(target_spec))
+        if name not in merged and json.dumps(f"#/components/schemas/{name}") in paths_json
+    ]
+
+
 def _diff_summary_counts(summary: Any) -> Dict[str, int]:
     return {
         "added": len(summary.added),
@@ -835,6 +849,9 @@ def version_branch_merge_preview(
     t = _extract_schemas(source_spec)
 
     merged, conflicts = merge_components_schemas_three_way(b, o, t)
+    if merged is not None and not conflicts:
+        # The merge refuses these too, so the preview must not call it clean.
+        conflicts = _dropped_schema_paths_in_use(target_spec, merged)
     ok_mat, blend_paths = schema_merge_materializable_paths(merged or {}, o, t) if merged else (False, [])
 
     two_way = compare_schemas(json.dumps(target_spec), json.dumps(source_spec))
@@ -1118,6 +1135,29 @@ def version_branch_merge(
             "reason": "MERGE_BLEND",
             "unresolvedCount": uc,
             "conflictPaths": blend_paths,
+        }
+        _workflow_audit_merge(
+            tenant_id,
+            project_id,
+            target_tip,
+            "failure",
+            creator_id,
+            {"httpStatus": 409, "detail": d},
+        )
+        raise HTTPException(
+            status_code=409,
+            detail=d,
+        )
+
+    dropped_in_use = _dropped_schema_paths_in_use(target_spec, merged)
+    if dropped_in_use:
+        names = ", ".join(p.removeprefix("schemas.") for p in dropped_in_use)
+        d = {
+            "message": f"Merge blocked: the target branch's paths still use removed schema(s): {names}",
+            "code": "MERGE_UNRESOLVED_CONFLICTS",
+            "reason": "MERGE_CONFLICT",
+            "unresolvedCount": len(dropped_in_use),
+            "conflictPaths": dropped_in_use,
         }
         _workflow_audit_merge(
             tenant_id,

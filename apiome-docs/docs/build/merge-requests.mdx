@@ -112,6 +112,10 @@ A merge carries **class and property changes** — the schema components the mer
 new version keeps the line's own paths, operations, servers and security schemes. Edits to those on
 the branch are not merged.
 
+Because the line keeps its paths, a class that the branch **deleted or renamed** is a conflict while a
+path on the line still uses it. Put the class back on the branch, or first change the line's paths so
+that they no longer use it.
+
 ## API
 
 Every step is available over REST, with or without the Git-like switch. The full reference is

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Merge and rollback keep paths, servers and security schemes (#7542).
+  A merge that drops a schema the target's paths still use is refused as a conflict.
   OpenAPI 1.799.3.
 
 ## [1.987.2] - 2026-12-26

@@ -12,6 +12,7 @@ import json
 from typing import Any, Dict, Iterator, Tuple
 
 import pytest
+from fastapi import HTTPException
 
 from app import version_merge_routes
 from app.database import db
@@ -166,6 +167,21 @@ def test_merge_keeps_the_target_tips_paths_servers_and_security_schemes(world):
     _assert_references_stay_inside(cursor, merged)
     # The revision it was made from is untouched.
     _assert_carried(_document(seed, seed["version"]), before)
+
+
+def test_merge_that_drops_a_class_the_paths_use_is_refused(world):
+    """The kept paths would point at nothing, so ``main`` stays where it was."""
+    seed, cursor = world
+    source = _child(cursor, seed, "1.1.0")
+    cursor.execute("DELETE FROM apiome.classes WHERE version_id = %s AND name = 'Pet'", (source,))
+    _branch(cursor, seed, "feature", source)
+
+    with pytest.raises(HTTPException) as refused:
+        _merge(seed, "feature")
+
+    assert refused.value.status_code == 409
+    assert refused.value.detail["conflictPaths"] == ["schemas.Pet"]
+    assert _tip(cursor, seed["main"]) == seed["version"]
 
 
 def test_rollback_restores_the_targets_paths_servers_and_security_schemes(world):
