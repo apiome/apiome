@@ -82,6 +82,8 @@ services:
       APIOME_CORS_ALLOWED_ORIGINS: ${APIOME_CORS_ALLOWED_ORIGINS:?set APIOME_CORS_ALLOWED_ORIGINS to your UI origin(s), e.g. https://app.example.com}
       # Surface backup freshness on the ops dashboard (RC1-3.2 reads RC1-1.3 manifests).
       APIOME_BACKUP_DIR: /var/backups/apiome
+      # How long a deleted tenant's files are kept (#7811); give apiome-ui the same value.
+      APIOME_TENANT_PURGE_GRACE_DAYS: ${APIOME_TENANT_PURGE_GRACE_DAYS:-30}
       # Document store (COA-5.12, #7088): the base file's local-MinIO endpoint, bucket and
       # well-known dev keys must not carry into production, so they are replaced here and read from
       # .env instead. `db` (the default) needs none of them; for `s3` set the bucket, region and

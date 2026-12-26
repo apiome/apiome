@@ -664,6 +664,25 @@ export async function updateTenant(
 }
 
 /**
+ * Revoke every API key and MCP key of a tenant that is not revoked yet.
+ *
+ * @param client The connection of the transaction to revoke in.
+ * @param tenantId The workspace.
+ */
+async function revokeTenantKeys(client: { query: (sql: string, params: unknown[]) => Promise<unknown> }, tenantId: string) {
+  await client.query(
+    `UPDATE apiome.api_keys
+     SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP
+     WHERE tenant_id = $1 AND deleted_at IS NULL`,
+    [tenantId]
+  );
+  await client.query(
+    'UPDATE apiome.mcp_api_keys SET revoked_at = CURRENT_TIMESTAMP WHERE tenant_id = $1 AND revoked_at IS NULL',
+    [tenantId]
+  );
+}
+
+/**
  * Delete a tenant: a soft delete, with its keys revoked (RCU-7, #7811).
  *
  * In one transaction the workspace is stamped (`deleted_at`, `updated_at`, `enabled = false`) and its
@@ -690,16 +709,7 @@ export async function deleteTenant(tenantId: string) {
         return rollbackWith(errorResponse('Tenant not found or already deleted'));
       }
 
-      await client.query(
-        `UPDATE apiome.api_keys
-         SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP
-         WHERE tenant_id = $1 AND deleted_at IS NULL`,
-        [tenantId]
-      );
-      await client.query(
-        'UPDATE apiome.mcp_api_keys SET revoked_at = CURRENT_TIMESTAMP WHERE tenant_id = $1 AND revoked_at IS NULL',
-        [tenantId]
-      );
+      await revokeTenantKeys(client, tenantId);
 
       return successResponse({ message: 'Tenant deleted successfully' });
     });
@@ -714,7 +724,8 @@ export async function deleteTenant(tenantId: string) {
  *
  * @param options Page size and cursor.
  * @returns `{ success, tenants, hasMore, nextCursor, purgeAfterDays }`; each tenant carries
- *   `deleted_at`, `purge_after` (when the restore window ends) and `restorable`.
+ *   `deleted_at`, `purge_after` (when the restore window ends) and `restorable` (false once the window
+ *   has ended or the document store has been emptied for it).
  */
 export async function getDeletedTenants(options: AdminListOptions = {}) {
   try {
@@ -726,7 +737,8 @@ export async function getDeletedTenants(options: AdminListOptions = {}) {
         t.slug,
         t.deleted_at,
         t.deleted_at + make_interval(days => $1::int) AS purge_after,
-        t.deleted_at > CURRENT_TIMESTAMP - make_interval(days => $1::int) AS restorable`,
+        t.deleted_at > CURRENT_TIMESTAMP - make_interval(days => $1::int)
+          AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id) AS restorable`,
         from: 'FROM apiome.tenants t',
         where: ['t.deleted_at IS NOT NULL'],
         params: [days],
@@ -746,12 +758,13 @@ export async function getDeletedTenants(options: AdminListOptions = {}) {
  * Restore a deleted tenant inside its restore window, enabled again.
  *
  * Clears `deleted_at` and re-stamps `updated_at`, so the window starts again if it is deleted again.
- * Keys revoked by {@link deleteTenant} stay revoked. A record that the document store was emptied
- * for this tenant is dropped, so that a later delete empties it again.
+ * Keys revoked by {@link deleteTenant} stay revoked. Keys still live are revoked here too: a workspace
+ * deleted some other way (`apiome-db tenants delete`, or this console before #7811) kept them. A
+ * workspace whose stored files have already been deleted cannot be restored.
  *
  * @param tenantId The workspace.
  * @returns `{ success, message }`, or `{ success: false, error }` when the tenant is not deleted or
- *   its restore window has ended.
+ *   its restore window has ended or its files are gone.
  */
 export async function restoreTenant(tenantId: string) {
   try {
@@ -761,6 +774,7 @@ export async function restoreTenant(tenantId: string) {
          SET deleted_at = NULL, enabled = true, updated_at = CURRENT_TIMESTAMP
          WHERE id = $1 AND deleted_at IS NOT NULL
            AND deleted_at > CURRENT_TIMESTAMP - make_interval(days => $2::int)
+           AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = tenants.id)
          RETURNING id`,
         [tenantId, tenantPurgeGraceDays()]
       );
@@ -769,7 +783,7 @@ export async function restoreTenant(tenantId: string) {
         return rollbackWith(errorResponse('Tenant is not deleted, or its restore window has ended'));
       }
 
-      await client.query('DELETE FROM apiome.document_tenant_purges WHERE tenant_id = $1', [tenantId]);
+      await revokeTenantKeys(client, tenantId);
 
       return successResponse({ message: 'Tenant restored successfully' });
     });

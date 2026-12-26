@@ -102,6 +102,10 @@ the REST API's retention run permanently deletes the tenant's files from the
 rendered and frozen documents, and export downloads. The tenant's database rows are not erased
 automatically yet.
 
+A tenant whose files have already been deleted cannot be restored, even inside that time. This applies
+to a tenant deleted before this release whose files the retention run had already removed. Restoring a
+tenant also revokes any key it still has, such as after `apiome-db tenants delete`.
+
 ## Manage members
 
 With a tenant selected:

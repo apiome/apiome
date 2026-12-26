@@ -75,19 +75,23 @@ describe('deleteTenant', () => {
 });
 
 describe('restoreTenant', () => {
-  test('clears the stamp, enables the workspace and forgets a document purge', async () => {
+  test('clears the stamp, enables the workspace and revokes keys that are still live', async () => {
     mockClientQuery.mockImplementation(found);
 
     expect(JSON.parse(await restoreTenant('t-1')).success).toBe(true);
 
-    const [, restore, purgeRecord, commit] = statements();
+    const [, restore, apiKeys, mcpKeys, commit] = statements();
     expect(restore).toContain('SET deleted_at = NULL, enabled = true, updated_at = CURRENT_TIMESTAMP');
     expect(restore).toContain('deleted_at > CURRENT_TIMESTAMP - make_interval(days => $2::int)');
     expect(mockClientQuery.mock.calls[1][1]).toEqual(['t-1', 30]);
-    expect(purgeRecord).toBe('DELETE FROM apiome.document_tenant_purges WHERE tenant_id = $1');
+    // A workspace whose files are already deleted is not restored.
+    expect(restore).toContain('NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = tenants.id)');
+    // Keys of a workspace deleted some other way do not come back to life.
+    expect(apiKeys).toContain('UPDATE apiome.api_keys SET deleted_at = CURRENT_TIMESTAMP, enabled = false');
+    expect(apiKeys).toContain('WHERE tenant_id = $1 AND deleted_at IS NULL');
+    expect(mcpKeys).toContain('UPDATE apiome.mcp_api_keys SET revoked_at = CURRENT_TIMESTAMP');
+    expect(mcpKeys).toContain('WHERE tenant_id = $1 AND revoked_at IS NULL');
     expect(commit).toBe('COMMIT');
-    // Revoked keys stay revoked.
-    expect(statements().join(' ')).not.toContain('api_keys');
   });
 
   test('refuses a live workspace or one past its window', async () => {
@@ -112,6 +116,9 @@ describe('getDeletedTenants', () => {
     expect(data.tenants).toEqual([{ id: 't-1' }]);
     expect(flat(mockQuery.mock.calls[0][0])).toContain('WHERE t.deleted_at IS NOT NULL');
     expect(mockQuery.mock.calls[0][1]?.[0]).toBe(45);
+    expect(flat(mockQuery.mock.calls[0][0])).toContain(
+      'AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id) AS restorable',
+    );
   });
 });
 
