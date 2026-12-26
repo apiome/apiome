@@ -25,6 +25,8 @@ import {
   createTenant,
   updateTenant,
   deleteTenant,
+  getDeletedTenants,
+  restoreTenant,
   addUserToTenant,
   removeUserFromTenant,
   addTenantAdministrator,
@@ -39,6 +41,8 @@ import { EmptyState } from '@/app/components/ui/EmptyState';
 import { LoadingState } from '@/app/components/ui/LoadingState';
 import { SkeletonText } from '@/app/components/ui/Skeleton';
 import { AdminLoadMore, useAdminPagedList, useSettledChange } from '../components/adminPagedList';
+import { DeletedTenants, type DeletedTenant } from './DeletedTenants';
+import { DEFAULT_TENANT_PURGE_GRACE_DAYS } from '../../../../../lib/db/tenant-purge';
 
 interface Tenant {
   id: string;
@@ -114,6 +118,12 @@ export default function TenantManagementClient() {
     ({ cursor }) => getAllUsers({ cursor, search: initialUserSearch }),
     'users',
   );
+  const deletedList = useAdminPagedList<DeletedTenant, { purgeAfterDays?: number }>(
+    ({ cursor }) => getDeletedTenants({ cursor }),
+    'tenants',
+  );
+  // The server's setting; the default only stands in until the first read answers.
+  const purgeAfterDays = deletedList.extra?.purgeAfterDays ?? DEFAULT_TENANT_PURGE_GRACE_DAYS;
   const tenants = tenantList.items;
   const tenantUsers = tenantUserList.items;
   const availableUsers = availableUserList.items;
@@ -146,6 +156,7 @@ export default function TenantManagementClient() {
   useEffect(() => {
     loadTenants();
     loadAllUsers();
+    void loadDeletedTenants();
   }, []);
 
   const loadTenants = async () => {
@@ -157,6 +168,14 @@ export default function TenantManagementClient() {
       showMessage('error', 'Failed to load tenants');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadDeletedTenants = async () => {
+    try {
+      await deletedList.reload();
+    } catch (error) {
+      console.error('Error loading deleted tenants:', error);
     }
   };
 
@@ -311,17 +330,20 @@ export default function TenantManagementClient() {
   const handleDeleteTenant = async (tenant: Tenant) => {
     // DESIGN.md §8 names tenants as a type-to-confirm case outright: this is the largest
     // blast radius in the admin console, and the row it sits in looks like any other.
-    const confirmed = await confirm(
-      destructiveConfirm({
+    const confirmed = await confirm({
+      ...destructiveConfirm({
         action: 'Delete',
         noun: 'tenant',
         name: tenant.name,
         consequence:
-          'Every member loses access, and the projects, versions and API keys belonging to this tenant go with it.',
+          'Every member loses access now, and its API keys and MCP keys are revoked for good. ' +
+          `Projects and versions are kept for ${purgeAfterDays} days, and you can restore the tenant from ` +
+          `Deleted tenants in that time. After ${purgeAfterDays} days its stored files are permanently deleted.`,
         typeToConfirm: true,
         confirmLabel: 'Delete tenant',
-      })
-    );
+      }),
+      consequence: 'Restoring the tenant does not bring its keys back.',
+    });
     if (!confirmed) return;
 
     try {
@@ -330,7 +352,7 @@ export default function TenantManagementClient() {
 
       if (data.success) {
         showMessage('success', 'Tenant deleted successfully');
-        await loadTenants();
+        await Promise.all([loadTenants(), loadDeletedTenants()]);
         if (selectedTenant?.id === tenant.id) {
           setSelectedTenant(null);
           selectedTenantIdRef.current = null;
@@ -343,6 +365,21 @@ export default function TenantManagementClient() {
     } catch (error) {
       console.error('Error deleting tenant:', error);
       showMessage('error', 'Failed to delete tenant');
+    }
+  };
+
+  const handleRestoreTenant = async (tenant: DeletedTenant) => {
+    try {
+      const data = JSON.parse(await restoreTenant(tenant.id));
+      if (data.success) {
+        showMessage('success', 'Tenant restored successfully');
+      } else {
+        showMessage('error', data.error || 'Failed to restore tenant');
+      }
+      await Promise.all([loadTenants(), loadDeletedTenants()]);
+    } catch (error) {
+      console.error('Error restoring tenant:', error);
+      showMessage('error', 'Failed to restore tenant');
     }
   };
 
@@ -528,7 +565,10 @@ export default function TenantManagementClient() {
           {/* Refresh Button */}
           <div className="flex justify-end">
             <button
-              onClick={loadTenants}
+              onClick={() => {
+                void loadTenants();
+                void loadDeletedTenants();
+              }}
               disabled={loading}
               className="flex items-center gap-2 px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-600 text-gray-700 dark:text-white rounded-lg transition-colors disabled:opacity-50"
             >
@@ -807,6 +847,8 @@ export default function TenantManagementClient() {
               </div>
             </div>
           </div>
+
+          <DeletedTenants list={deletedList} onRestore={handleRestoreTenant} />
         </div>
       </main>
 

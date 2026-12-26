@@ -34960,7 +34960,12 @@ class Database:
         return [row["id"] for row in rows or []]
 
     def list_unreferenced_document_objects(
-        self, *, cutoff: Any, object_ids: Optional[Sequence[str]] = None, limit: int = 500
+        self,
+        *,
+        cutoff: Any,
+        object_ids: Optional[Sequence[str]] = None,
+        tenant_cutoff: Optional[Any] = None,
+        limit: int = 500,
     ) -> List[Dict[str, Any]]:
         """Objects with no live reference since before ``cutoff``.
 
@@ -34970,6 +34975,8 @@ class Database:
         Args:
             cutoff: Only objects unreferenced at or before this time.
             object_ids: Only these objects (``None`` for any).
+            tenant_cutoff: Leave out the objects of tenants deleted after this time, which can
+                still be restored (``None`` to leave none out).
             limit: The most rows to return.
 
         Returns:
@@ -34982,6 +34989,13 @@ class Database:
                 return []
             only = "AND o.id = ANY(%s::uuid[])"
             params.append(list(object_ids))
+        kept = ""
+        if tenant_cutoff is not None:
+            kept = (
+                "AND NOT EXISTS (SELECT 1 FROM apiome.tenants t "
+                "WHERE t.id::text = o.tenant_id::text AND t.deleted_at > %s)"
+            )
+            params.append(tenant_cutoff)
         params.append(int(limit))
         return self.execute_query(
             f"""
@@ -34990,6 +35004,7 @@ class Database:
             WHERE o.ref_count = 0
               AND COALESCE(o.unreferenced_at, o.created_at) <= %s
               {only}
+              {kept}
             ORDER BY COALESCE(o.unreferenced_at, o.created_at), o.id
             LIMIT %s
             """,

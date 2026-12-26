@@ -170,7 +170,8 @@ All of these are set on the `rest` service.
 | `APIOME_DOCUMENT_STORE_TENANT_ALLOW_PRIVATE` | `false` | Allow a tenant's bucket endpoint on a private or loopback address. Leave it off on a shared installation. |
 | `APIOME_DOCUMENT_STORE_FALLBACK` | — | What startup does when the store cannot be used. Empty refuses to start; `db` starts on the database store instead. See [Check the store](#check-the-store). |
 | `APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS` | `3600` | How often the REST API runs [retention and the integrity check](#retention-and-integrity). `0` turns the schedule off. |
-| `APIOME_DOCUMENT_GC_GRACE_HOURS` | `24` | How long an unused object, a replaced rendered document or a deleted tenant's files wait before they are deleted. |
+| `APIOME_DOCUMENT_GC_GRACE_HOURS` | `24` | How long an unused object or a replaced rendered document waits before it is deleted. |
+| `APIOME_TENANT_PURGE_GRACE_DAYS` | `30` | How long a deleted tenant's files are kept, so that it can be [restored](./admin-tenants.mdx#delete-and-restore-a-tenant). At least `1`. Set the same value for the app. |
 | `APIOME_DOCUMENT_INTEGRITY_SAMPLE` | `100` | How many objects each run re-hashes, least recently checked first. `0` skips the check. |
 
 These variables are the only place the store is set. The admin console's **Document store** page
@@ -632,7 +633,7 @@ whichever screen or job made the change:
 | A version is deleted, or pruned by [version retention](../bring-in/library-item-refresh.mdx#version-retention) | Goes down |
 | A tenant is deleted | Goes to zero for all its objects |
 | A project is deleted (but not permanently) | Unchanged: the project can be restored |
-| A deleted version or tenant is restored in the database (`deleted_at` cleared) before the grace period ends | Goes back up |
+| A deleted version is restored (`deleted_at` cleared) before the grace period ends, or a deleted tenant inside its restore window | Goes back up |
 
 When the count reaches zero, `document_objects.unreferenced_at` records when.
 
@@ -647,7 +648,8 @@ When the count reaches zero, `document_objects.unreferenced_at` records when.
   - rendered documents a newer render of the same revision replaced longer than the grace period
     ago;
   - everything a deleted tenant had in the store, once the tenant has been deleted for longer than
-    the grace period: see [Deleted tenants](#deleted-tenants).
+    `APIOME_TENANT_PURGE_GRACE_DAYS` (30 days). Until then none of its objects are deleted for being
+    unused: see [Deleted tenants](#deleted-tenants).
 
 Each object is recounted under a lock just before it is deleted, so an import that starts using it
 again in the meantime keeps it. If the store refuses the delete, the index row is removed anyway and
@@ -655,8 +657,8 @@ an `object_purge_failed` audit row names the key, so you can remove it by hand.
 
 ### Deleted tenants
 
-Deleting a tenant in the [admin console](./admin-tenants.mdx#change-a-tenant) drops its objects' counts
-to zero. After the grace period the retention run deletes them, then deletes everything left under
+Deleting a tenant in the [admin console](./admin-tenants.mdx#delete-and-restore-a-tenant) drops its
+objects' counts to zero. After `APIOME_TENANT_PURGE_GRACE_DAYS` the retention run deletes them, then deletes everything left under
 the tenant's folder (`<prefix>/tenants/<tenant id>/`) and under its slug (`<prefix>/tenants/<slug>/`,
 where export downloads are kept), in the active store and in the database store. The slug folder is
 left alone when a live tenant now uses the same slug. Each tenant is purged once; the purge is

@@ -11,6 +11,7 @@ import {
   upsertCredentialAccountPassword,
   clearCredentialAccountPassword,
 } from './credential-account';
+import { tenantPurgeGraceDays } from './tenant-purge';
 
 import {
   InvalidCursorError,
@@ -663,26 +664,118 @@ export async function updateTenant(
 }
 
 /**
- * Delete a tenant (soft delete)
+ * Delete a tenant: a soft delete, with its keys revoked (RCU-7, #7811).
+ *
+ * In one transaction the workspace is stamped (`deleted_at`, `updated_at`, `enabled = false`) and its
+ * API keys and MCP keys are revoked for good — {@link restoreTenant} does not bring them back.
+ * Nothing else is written: projects, versions and memberships stay for a restore, and every reader
+ * leaves a deleted workspace out. A session keeps no current tenant of its own — it is derived from
+ * the live memberships on each read — so no session has to be changed.
+ *
+ * @param tenantId The workspace.
+ * @returns `{ success, message }`, or `{ success: false, error }` when it is missing or already deleted.
  */
 export async function deleteTenant(tenantId: string) {
   try {
-    const result = await connectionPool.query(
-      `UPDATE apiome.tenants 
-       SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND deleted_at IS NULL
-       RETURNING id`,
-      [tenantId]
-    );
+    return await withTransaction(async (client) => {
+      const result = await client.query(
+        `UPDATE apiome.tenants
+         SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id`,
+        [tenantId]
+      );
 
-    if (result.rowCount === 0) {
-      return errorResponse('Tenant not found or already deleted');
-    }
+      if (result.rowCount === 0) {
+        return rollbackWith(errorResponse('Tenant not found or already deleted'));
+      }
 
-    return successResponse({ message: 'Tenant deleted successfully' });
-  } catch (error: any) {
+      await client.query(
+        `UPDATE apiome.api_keys
+         SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = $1 AND deleted_at IS NULL`,
+        [tenantId]
+      );
+      await client.query(
+        'UPDATE apiome.mcp_api_keys SET revoked_at = CURRENT_TIMESTAMP WHERE tenant_id = $1 AND revoked_at IS NULL',
+        [tenantId]
+      );
+
+      return successResponse({ message: 'Tenant deleted successfully' });
+    });
+  } catch (error) {
     console.error('Error deleting tenant:', error);
-    return errorResponse(error.message);
+    return errorResponse(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/**
+ * One page of the deleted tenants, most recently deleted first.
+ *
+ * @param options Page size and cursor.
+ * @returns `{ success, tenants, hasMore, nextCursor, purgeAfterDays }`; each tenant carries
+ *   `deleted_at`, `purge_after` (when the restore window ends) and `restorable`.
+ */
+export async function getDeletedTenants(options: AdminListOptions = {}) {
+  try {
+    const days = tenantPurgeGraceDays();
+    const page = await readAdminPage(
+      {
+        select: `t.id,
+        t.name,
+        t.slug,
+        t.deleted_at,
+        t.deleted_at + make_interval(days => $1::int) AS purge_after,
+        t.deleted_at > CURRENT_TIMESTAMP - make_interval(days => $1::int) AS restorable`,
+        from: 'FROM apiome.tenants t',
+        where: ['t.deleted_at IS NOT NULL'],
+        params: [days],
+        searchColumns: ['t.name', 't.slug'],
+        order: { kind: 'time-id', timestamp: 't.deleted_at', id: 't.id' },
+      },
+      options
+    );
+    return pageResponse('tenants', page, { purgeAfterDays: days });
+  } catch (error) {
+    console.error('Error fetching deleted tenants:', error);
+    return listErrorResponse(error);
+  }
+}
+
+/**
+ * Restore a deleted tenant inside its restore window, enabled again.
+ *
+ * Clears `deleted_at` and re-stamps `updated_at`, so the window starts again if it is deleted again.
+ * Keys revoked by {@link deleteTenant} stay revoked. A record that the document store was emptied
+ * for this tenant is dropped, so that a later delete empties it again.
+ *
+ * @param tenantId The workspace.
+ * @returns `{ success, message }`, or `{ success: false, error }` when the tenant is not deleted or
+ *   its restore window has ended.
+ */
+export async function restoreTenant(tenantId: string) {
+  try {
+    return await withTransaction(async (client) => {
+      const result = await client.query(
+        `UPDATE apiome.tenants
+         SET deleted_at = NULL, enabled = true, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND deleted_at IS NOT NULL
+           AND deleted_at > CURRENT_TIMESTAMP - make_interval(days => $2::int)
+         RETURNING id`,
+        [tenantId, tenantPurgeGraceDays()]
+      );
+
+      if (result.rowCount === 0) {
+        return rollbackWith(errorResponse('Tenant is not deleted, or its restore window has ended'));
+      }
+
+      await client.query('DELETE FROM apiome.document_tenant_purges WHERE tenant_id = $1', [tenantId]);
+
+      return successResponse({ message: 'Tenant restored successfully' });
+    });
+  } catch (error) {
+    console.error('Error restoring tenant:', error);
+    return errorResponse(error instanceof Error ? error.message : String(error));
   }
 }
 

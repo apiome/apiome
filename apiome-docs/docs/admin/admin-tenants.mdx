@@ -63,13 +63,7 @@ Open a tenant's **⋮** menu in the list:
 | --- | --- |
 | **Edit Tenant** | Change the name, slug and description, then **click “Save Changes”** |
 | **Disable Tenant** / **Enable Tenant** | A disabled tenant is left out of **Active Tenants**, its workspace API keys stop authenticating against the REST API, its [MCP keys](#disabled-tenants-in-browse) stop working on the next call, and its public content leaves [Browse](#disabled-tenants-in-browse) until it is enabled again |
-| **Delete Tenant** | Deletes the tenant after you type its name to confirm. Every member loses access, and its projects, versions and API keys go with it |
-
-Deleting a tenant also deletes its files from the [document store](./document-store.mdx#deleted-tenants):
-the original documents of its imports, rendered and frozen documents, and export downloads. This
-happens `APIOME_DOCUMENT_GC_GRACE_HOURS` after the deletion (24 hours by default), when the REST
-API's retention run empties the tenant's folder in the bucket or directory. The run is audited in
-`apiome.document_lifecycle_events`.
+| **Delete Tenant** | [Deletes the tenant](#delete-and-restore-a-tenant) after you type its name to confirm |
 
 ### Disabled tenants in Browse
 
@@ -85,6 +79,28 @@ does, but keeps everything so you can enable it again:
 A Browse server remembers the home page rails and counts for up to two minutes
 (`BROWSE_CACHE_TTL_SECONDS`, at most five) and a Try It policy for 30 seconds, so the change can take
 that long to show everywhere. **Enable Tenant** brings everything back on the same schedule.
+
+## Delete and restore a tenant
+
+**Delete Tenant** takes effect at once:
+
+- Every member loses access, and the tenant leaves their workspace list.
+- Its public content leaves [Browse](../ship/browse-published-specs.md) and the MCP library.
+- Its API keys and MCP keys are revoked **for good**.
+- Its projects, versions and memberships are kept, so that it can be restored.
+
+The tenant then appears under **Deleted tenants** at the bottom of the screen, with the date it was
+deleted and the date its purge is due. The section is shown only when there is a deleted tenant.
+
+**Click “Restore”** to bring it back, enabled, with its projects, versions and members. Keys stay
+revoked: create new ones. A deleted tenant's slug cannot be used for another tenant.
+
+You can restore for 30 days. Set `APIOME_TENANT_PURGE_GRACE_DAYS` (whole days, at least 1) to change
+that, with **the same value for the app and the REST API**. After that, **Restore** is turned off and
+the REST API's retention run permanently deletes the tenant's files from the
+[document store](./document-store.mdx#deleted-tenants): the original documents of its imports,
+rendered and frozen documents, and export downloads. The tenant's database rows are not erased
+automatically yet.
 
 ## Manage members
 
@@ -107,8 +123,8 @@ the tenant administrator's, under **Document storage** in the
 [turned tenant buckets on](./document-store.mdx#turn-it-on). The **Document store** page of this
 console lists the tenants that use their own bucket and whether each bucket is answering.
 
-Deleting a tenant here removes Apiome's folder for that tenant from its bucket after the grace
-period. The bucket itself, and anything else in it, is never deleted.
+Deleting a tenant here removes Apiome's folder for that tenant from its bucket once it can no longer
+be [restored](#delete-and-restore-a-tenant). The bucket itself, and anything else in it, is never deleted.
 
 ## With the API
 
