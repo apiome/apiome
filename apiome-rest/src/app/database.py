@@ -929,7 +929,7 @@ class Database:
                 raise psycopg2.OperationalError(
                     f"{e}\n\n"
                     "PostgreSQL has no database with that name yet. Create it, then apply migrations "
-                    "from apiome-db/scripts (see apiome-db/docs/README.md). Example:\n"
+                    "with apiome-db migrate (see apiome-db/README.md). Example:\n"
                     f"  psql -U {settings.postgres_user} -h {settings.postgres_host} "
                     f"-p {settings.postgres_port} -c 'CREATE DATABASE {db_name};'\n"
                     "If you use DATABASE_URL, the database name is the path segment after the last '/'."
