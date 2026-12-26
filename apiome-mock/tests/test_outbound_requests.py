@@ -57,8 +57,10 @@ async def _capture_fetch(url: str, *, allow_private: bool = False, timeout: floa
 both_features = pytest.mark.parametrize("fetch", [_callback_fetch, _capture_fetch], ids=["callback", "capture"])
 
 
-def _answer_dns(monkeypatch: pytest.MonkeyPatch, *answers: str, delay: float = 0.0) -> list[str]:
+def _answer_dns(monkeypatch: pytest.MonkeyPatch, *answers: str | None, delay: float = 0.0) -> list[str]:
     """Make every lookup return the next of ``answers`` (the last one repeats) after ``delay``.
+
+    ``None`` is a lookup that fails.
 
     Returns:
         The hosts looked up, in order (filled in as the test runs).
@@ -70,6 +72,8 @@ def _answer_dns(monkeypatch: pytest.MonkeyPatch, *answers: str, delay: float = 0
         looked_up.append(name)
         time.sleep(delay)
         address = answers[min(len(looked_up), len(answers)) - 1]
+        if address is None:
+            raise socket.gaierror(socket.EAI_AGAIN, "temporary failure in name resolution")
         return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port or 0))]
 
     monkeypatch.setattr(socket, "getaddrinfo", _getaddrinfo)
@@ -323,3 +327,25 @@ def test_a_name_that_turns_private_between_attempts_is_rejected(monkeypatch: pyt
     assert len(record.attempts) == 1
     assert len(looked_up) == 2
     assert connected == [PUBLIC_IP]
+
+
+def test_a_dns_failure_on_a_retry_does_not_end_the_delivery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A lookup that fails is an attempt without an answer, not a refusal, so the third attempt is made."""
+    looked_up = _answer_dns(monkeypatch, PUBLIC_IP, None, PUBLIC_IP)
+    connected = _refuse_connections(monkeypatch)
+    record = _dispatch("https://flaky-dns.example/hook")
+    assert record.outcome == "failed"
+    assert [attempt.attempt for attempt in record.attempts] == [1, 2, 3]
+    assert record.attempts[1].error == "could not resolve host 'flaky-dns.example'"
+    assert len(looked_up) == 3
+    assert connected == [PUBLIC_IP, PUBLIC_IP]
+
+
+def test_a_name_that_never_resolves_fails_after_every_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
+    looked_up = _answer_dns(monkeypatch, None)
+    connected = _refuse_connections(monkeypatch)
+    record = _dispatch("https://missing.example/hook")
+    assert record.outcome == "failed"
+    assert "could not resolve host" in record.detail
+    assert len(record.attempts) == len(looked_up) == 3
+    assert connected == []

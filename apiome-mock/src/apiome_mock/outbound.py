@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import httpx
-from app.ssrf_guard import SSRFError, build_guarded_async_client
+from app.ssrf_guard import HostUnresolvedError, SSRFError, build_guarded_async_client
 
 __all__ = ["GuardedOutboundClient", "OutboundError", "OutboundRefusedError", "OutboundResponse"]
 
@@ -100,6 +100,8 @@ class GuardedOutboundClient:
                     method, url, headers=dict(headers), content=content, timeout=timeout_seconds
                 ) as response:
                     body, complete = await _read_body(response, max_body_bytes)
+        except HostUnresolvedError as exc:  # not a refusal: the next lookup may succeed
+            raise OutboundError(str(exc)) from exc
         except SSRFError as exc:
             raise OutboundRefusedError(str(exc)) from exc
         except TimeoutError as exc:

@@ -17,8 +17,10 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
+from unittest.mock import patch
 
 import httpx
+import pytest
 
 from app.contract_suite import PactProviderState
 from app.pact_provider_state import (
@@ -31,6 +33,7 @@ from app.pact_provider_state import (
     registry_of,
 )
 from app.pact_provider_state_handler import RegistryStateHandler
+from app.verification_target import NETWORK_CLASS_PRIVATE, NETWORK_CLASS_PUBLIC
 from tests.pact_verifier_fakes import target
 
 _NOW = datetime(2026, 11, 25, tzinfo=timezone.utc)
@@ -283,3 +286,21 @@ def test_close_closes_only_the_clients_it_created() -> None:
     handler._client(external=True)  # creates a guarded client of its own
     handler.close()
     assert not supplied.is_closed
+
+
+@pytest.mark.parametrize(
+    ("network_class", "external", "expected"),
+    [
+        (NETWORK_CLASS_PUBLIC, False, None),
+        (NETWORK_CLASS_PRIVATE, False, True),
+        (NETWORK_CLASS_PRIVATE, True, None),  # a URL off the target never gets the target's exception
+    ],
+)
+def test_the_deployment_setting_decides_unless_the_target_is_private(
+    network_class: str, external: bool, expected: Optional[bool]
+) -> None:
+    """``None`` leaves the choice to APIOME_SSRF_ALLOW_PRIVATE; ``False`` would override it (#7732)."""
+    handler = RegistryStateHandler(registry_of([]), target().model_copy(update={"network_class": network_class}), {})
+    with patch("app.pact_provider_state_handler.build_guarded_client") as guard:
+        handler._client(external=external)
+    assert guard.call_args.kwargs["allow_private"] is expected

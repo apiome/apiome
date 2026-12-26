@@ -64,6 +64,10 @@ class SSRFError(ValueError):
     """
 
 
+class HostUnresolvedError(SSRFError):
+    """A host did not resolve. No address was refused, and a later lookup may succeed."""
+
+
 #: The well-known NAT64 prefix (RFC 6052). A NAT64 gateway turns ``64:ff9b::a.b.c.d`` into a
 #: connection to ``a.b.c.d``, so such an address is judged by the IPv4 address it embeds.
 _NAT64_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
@@ -120,21 +124,21 @@ def is_disallowed_address(address: str) -> bool:
 def _resolve_host_ips(host: str) -> List[str]:
     """Resolve ``host`` to all of its A/AAAA records.
 
-    A bare IP literal resolves to itself. Raises :class:`SSRFError` when the host
-    cannot be resolved (an unresolvable host is treated as unsafe rather than
+    A bare IP literal resolves to itself. Raises :class:`HostUnresolvedError` when the
+    host cannot be resolved (an unresolvable host is treated as unsafe rather than
     silently allowed).
     """
     try:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
     except (socket.gaierror, UnicodeError) as exc:  # UnicodeError: a label too long to encode
-        raise SSRFError(f"could not resolve host '{host}'") from exc
+        raise HostUnresolvedError(f"could not resolve host '{host}'") from exc
     ips: List[str] = []
     for info in infos:
         sockaddr = info[4]
         if sockaddr and sockaddr[0]:
             ips.append(sockaddr[0])
     if not ips:
-        raise SSRFError(f"could not resolve host '{host}'")
+        raise HostUnresolvedError(f"could not resolve host '{host}'")
     return ips
 
 

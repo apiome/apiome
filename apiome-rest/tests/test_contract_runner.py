@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -415,6 +416,15 @@ def test_public_target_builds_without_allow_private_flag() -> None:
     result = run_suite(_manifest([_case()]), target, client=client)
     client.close()
     assert result.operations[0].outcome == OPERATION_OUTCOME_PASSED
+
+
+@pytest.mark.parametrize(("network_class", "expected"), [(NETWORK_CLASS_PUBLIC, None), (NETWORK_CLASS_PRIVATE, True)])
+def test_the_deployment_setting_decides_for_a_public_target(network_class: str, expected: bool | None) -> None:
+    """``None`` leaves the choice to APIOME_SSRF_ALLOW_PRIVATE; ``False`` would override it (#7732)."""
+    client = httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"id": 1, "name": "Rex"})))
+    with patch("app.contract_runner.build_guarded_client", return_value=client) as guard:
+        run_suite(_manifest([_case()]), _target().model_copy(update={"network_class": network_class}))
+    assert guard.call_args.kwargs["allow_private"] is expected
 
 
 # ---------------------------------------------------------------------------
