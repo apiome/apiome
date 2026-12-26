@@ -185,7 +185,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 90 | ✅ [#7642](https://github.com/apiome/apiome/issues/7642) | S | R23.1 · mcp | Y | Agents can reach the internal mock server, and other workspaces' mocks, by naming its address in a spec (RCM-11). |
-| 91 | ⬜ [#7640](https://github.com/apiome/apiome/issues/7640) | S | R23.2 · mcp | Y | Database and provider error text reaches the caller, on `tools/call` even before sign-in (RCM-9). |
+| 91 | ✅ [#7640](https://github.com/apiome/apiome/issues/7640) | S | R23.2 · mcp | Y | Database and provider error text reaches the caller, on `tools/call` even before sign-in (RCM-9). |
 | 92 | ✅ [#7669](https://github.com/apiome/apiome/issues/7669) | S | R23.3 · cli | Y | A server-supplied file name can write outside the chosen folder on export (RCC-4). |
 | 93 | ⬜ [#7670](https://github.com/apiome/apiome/issues/7670) | S | R23.4 · cli | Y | `pact migrate` sends the source broker's password to Apiome, and into a file and a report (RCC-5). |
 | 94 | ⬜ [#7671](https://github.com/apiome/apiome/issues/7671) | S | R23.5 · cli | Y | `pact setup --write-secrets` copies the caller's own key into every linked repository without asking (RCC-6). |

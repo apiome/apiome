@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID, uuid4
 
 import pytest
-from fastmcp.exceptions import NotFoundError
+from fastmcp.exceptions import ToolError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
@@ -133,7 +133,7 @@ def test_build_spec_list_components_not_found() -> None:
     async def run() -> None:
         await build_spec_list_components_response(pool, spec_id=str(uuid4()))
 
-    with pytest.raises(NotFoundError, match="Unknown or non-public"):
+    with pytest.raises(ToolError, match="Unknown or non-public"):
         asyncio.run(run())
 
 

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from fastmcp.exceptions import NotFoundError
+from fastmcp.exceptions import ToolError
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
@@ -16,6 +16,7 @@ from apiome_mcp.spec_authorization import (
     build_authorized_spec_sql_predicate,
     build_mcp_scope_sql_predicate,
 )
+from apiome_mcp.tool_errors import InvalidToolArgumentError, sanitize_upstream_errors
 
 _DESCRIBE_QUERY_ANONYMOUS = """
     SELECT
@@ -92,11 +93,11 @@ def _utc(dt: datetime) -> datetime:
 def _parse_spec_id(raw: str) -> UUID:
     s = str(raw).strip()
     if not s:
-        raise ValueError("spec_id is required.")
+        raise InvalidToolArgumentError("spec_id is required.")
     try:
         return UUID(s)
     except ValueError as exc:
-        raise ValueError("Invalid spec_id: expected a UUID.") from exc
+        raise InvalidToolArgumentError("Invalid spec_id: expected a UUID.") from exc
 
 
 def _row_to_metadata(row: dict[str, Any]) -> dict[str, Any]:
@@ -119,13 +120,14 @@ def _row_to_metadata(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+@sanitize_upstream_errors
 async def build_spec_describe_response(
     pool: AsyncConnectionPool,
     *,
     spec_id: str,
     auth_ctx: McpAuthContext | None = None,
 ) -> dict[str, Any]:
-    """Return canonical metadata for ``spec_id``, or raise ``NotFoundError``.
+    """Return canonical metadata for ``spec_id``, or raise ``ToolError``.
 
     Anonymous callers only resolve revisions present in ``apiome.mcp_v_public_specs``.
     Authenticated callers additionally resolve in-scope private published revisions
@@ -134,7 +136,7 @@ async def build_spec_describe_response(
     sid = _parse_spec_id(spec_id)
 
     if auth_ctx is not None and auth_ctx.scope.deny_all:
-        raise NotFoundError("Unknown or non-public spec.")
+        raise ToolError("Unknown or non-public spec.")
 
     async with pool.connection() as conn:
         async with conn.cursor(row_factory=dict_row) as cur:
@@ -161,7 +163,7 @@ async def build_spec_describe_response(
             row = await cur.fetchone()
 
     if row is None:
-        raise NotFoundError("Unknown or non-public spec.")
+        raise ToolError("Unknown or non-public spec.")
 
     if auth_ctx is not None and row.get("spec_visibility") == "private":
         schedule_mcp_private_access_audit(

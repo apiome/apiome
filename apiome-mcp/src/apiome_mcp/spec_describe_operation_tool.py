@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastmcp.exceptions import NotFoundError, ToolError
+from fastmcp.exceptions import ToolError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.settings import get_settings
 from apiome_mcp.spec_get_openapi_tool import build_spec_get_openapi_response
+from apiome_mcp.tool_errors import sanitize_upstream_errors
 
 _HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 
@@ -218,6 +219,7 @@ def extract_operation_detail(
     }
 
 
+@sanitize_upstream_errors
 async def build_spec_describe_operation_response(
     pool: AsyncConnectionPool,
     *,
@@ -226,7 +228,7 @@ async def build_spec_describe_operation_response(
     method: str,
     auth_ctx: McpAuthContext | None = None,
 ) -> dict[str, Any]:
-    """Return operation fragments for ``spec_id`` / ``path`` / ``method``, or raise ``NotFoundError``."""
+    """Return operation fragments for ``spec_id`` / ``path`` / ``method``, or raise ``ToolError``."""
     spec = await build_spec_get_openapi_response(
         pool,
         spec_id=spec_id,
@@ -238,5 +240,5 @@ async def build_spec_describe_operation_response(
     budget = _default_budget()
     detail = await asyncio.to_thread(extract_operation_detail, spec, str(path), str(method), budget)
     if detail is None:
-        raise NotFoundError("Unknown path or method for this spec.")
+        raise ToolError("Unknown path or method for this spec.")
     return detail
