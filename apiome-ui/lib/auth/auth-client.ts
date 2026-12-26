@@ -2,7 +2,6 @@ import { createAuthClient } from 'better-auth/react';
 import {
   twoFactorClient,
   customSessionClient,
-  genericOAuthClient,
   phoneNumberClient,
 } from 'better-auth/client/plugins';
 // Enterprise SSO (EID-1.1 #5011): adds `authClient.signIn.sso({ email, callbackURL })`.
@@ -39,9 +38,9 @@ import { browserNavigate } from './browser-navigate';
  * Profile → Security uses to add a verified number for SMS two-factor codes. The server allows both
  * only for the signed-in user's own account (`phone-number-guard.ts`).
  *
- * `genericOAuthClient()` is the browser counterpart of the server `genericOAuth` plugin (OLO-10.7): it
- * exposes `authClient.signIn.oauth2({ providerId, callbackURL })`, the client entry point the OAuth
- * sign-in / account-link buttons call after the swap (OLO-10.12).
+ * The OAuth sign-in and account-link buttons call the built-in
+ * `authClient.signIn.social({ provider, callbackURL })`; the server's `genericOAuth` providers need no
+ * client plugin since Better Auth 1.7 (#8251).
  */
 export const authClient = createAuthClient({
   basePath: '/api/auth',
@@ -55,7 +54,6 @@ export const authClient = createAuthClient({
       },
     }),
     customSessionClient<BetterAuthInstance>(),
-    genericOAuthClient(),
     phoneNumberClient(),
     ssoClient(),
   ],
