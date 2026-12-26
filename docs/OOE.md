@@ -195,7 +195,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 98 | ⬜ [#7734](https://github.com/apiome/apiome/issues/7734) | M | R23.9 · mock | N | Anyone can trigger callbacks with their own payload, and `..` escapes the allowed paths (RMK-10). After #7732, in the same code. |
 | 99 | ✅ [#7730](https://github.com/apiome/apiome/issues/7730) | M | R23.10 · mock | Y | Consumer capture needs an API key; without one, only from an allow-list that starts empty (RMK-6). Decided 2026-12-05. |
 | 100 | ✅ [#7531](https://github.com/apiome/apiome/issues/7531) | S | R23.11 · rest | Y | A cache purge accepts another workspace's release (RCH-8). |
-| 101 | ⬜ [#7552](https://github.com/apiome/apiome/issues/7552) | S | R23.12 · rest | Y | Deleting an MCP endpoint during a discovery brings back purged data, a credential row included (RCH-29). |
+| 101 | ✅ [#7552](https://github.com/apiome/apiome/issues/7552) | S | R23.12 · rest | Y | Deleting an MCP endpoint during a discovery brings back purged data, a credential row included (RCH-29). |
 | 102 | ⬜ [#7560](https://github.com/apiome/apiome/issues/7560) | S | R23.13 · rest | Y | The size limit on fetched documents is checked only after the whole answer is in memory (RCH-37). |
 | 103 | ⬜ [#7828](https://github.com/apiome/apiome/issues/7828) | M | R23.14 · ui | Y | Anyone can sign up with someone else's address and block their Google or GitHub sign-in (RCU-24). |
 | 104 | ⬜ [#7808](https://github.com/apiome/apiome/issues/7808) | M | R23.15 · ui | Y | Deleting a user can leave a workspace with no administrator (RCU-4). With the owner decisions on #7782 and #7776: accounts are disabled, not deleted. |

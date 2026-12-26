@@ -6,15 +6,19 @@ helpers in the DB layer, and the request/response model validation.
 """
 
 from datetime import datetime, timezone
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 from psycopg2 import errors as pg_errors
 
+from app import job_submit
 from app.auth import validate_authentication
 from app.database import Database
+from app.job_contract import JobState
 from app.main import app
+from app.mcp_discovery_jobs import MCP_DISCOVERY, discovery_payload
 from app.models import (
     MCP_DISCOVERY_CADENCE_MAX_SECONDS,
     MCP_DISCOVERY_CADENCE_MIN_SECONDS,
@@ -346,6 +350,52 @@ def test_delete_endpoint_ok_returns_teardown_summary():
     assert args[1] == "11111111-1111-1111-1111-111111111111"
 
 
+_ACTIVE_ROW = {
+    "id": "22222222-2222-2222-2222-222222222222",
+    "tenant_id": "33333333-3333-3333-3333-333333333333",
+    "endpoint_id": "11111111-1111-1111-1111-111111111111",
+    "trigger": "manual",
+    "state": "queued",
+}
+
+
+def _delete_with_active_discovery() -> Any:
+    with patch("app.mcp_catalog_routes.db") as mdb:
+        mdb.soft_delete_mcp_endpoint.return_value = {"jobs_deleted": 1, "active_jobs": [_ACTIVE_ROW]}
+        return client.delete(f"/v1/mcp/acme/endpoints/{_ACTIVE_ROW['endpoint_id']}")
+
+
+def test_delete_endpoint_cancels_the_in_flight_discovery():
+    submitted = job_submit.submit_job(
+        MCP_DISCOVERY,
+        discovery_payload(_ACTIVE_ROW),
+        tenant_id=_ACTIVE_ROW["tenant_id"],
+        key=_ACTIVE_ROW["id"],
+    )
+
+    assert _delete_with_active_discovery().status_code == 200
+
+    assert job_submit.get_job(submitted.id).state is JobState.CANCELLED
+
+
+def test_delete_endpoint_cancels_a_discovery_whose_job_was_not_submitted_yet():
+    assert _delete_with_active_discovery().status_code == 200
+
+    # The late submit of the same row finds its job already cancelled, so no worker runs it.
+    late = job_submit.submit_job(
+        MCP_DISCOVERY,
+        discovery_payload(_ACTIVE_ROW),
+        tenant_id=_ACTIVE_ROW["tenant_id"],
+        key=_ACTIVE_ROW["id"],
+    )
+    assert late.state is JobState.CANCELLED
+
+
+def test_delete_endpoint_succeeds_when_the_cancel_fails():
+    with patch("app.mcp_catalog_routes.cancel_deleted_discoveries", side_effect=RuntimeError("queue down")):
+        assert _delete_with_active_discovery().status_code == 200
+
+
 def test_delete_endpoint_scoped_to_token_tenant():
     """The delete is scoped by the token tenant, never the URL slug."""
     with patch("app.mcp_catalog_routes.db") as mdb:
@@ -665,6 +715,7 @@ class _FakeSeqCursor:
         self._rowcounts = list(delete_rowcounts or [])
         self.executed = []
         self.rowcount = 0
+        self.job_rows = []
 
     def __enter__(self):
         return self
@@ -680,6 +731,20 @@ class _FakeSeqCursor:
     def fetchone(self):
         return self._retire_row
 
+    def fetchall(self):
+        return list(self.job_rows)
+
+
+def test_soft_delete_mcp_endpoint_returns_only_unfinished_discoveries(monkeypatch):
+    cur = _FakeSeqCursor(retire_row={"id": "ep-1"}, delete_rowcounts=[0, 3, 0])
+    cur.job_rows = [{"id": state, "state": state} for state in ("queued", "running", "completed")]
+    db = Database()
+    monkeypatch.setattr(db, "connect", lambda: _FakeConn(cur))
+
+    summary = db.soft_delete_mcp_endpoint("t1", "ep-1")
+
+    assert [row["id"] for row in summary["active_jobs"]] == ["queued", "running"]
+
 
 def test_soft_delete_mcp_endpoint_retires_row_and_purges_children(monkeypatch):
     # rowcounts: credentials, jobs, versions (in deletion order).
@@ -694,6 +759,7 @@ def test_soft_delete_mcp_endpoint_retires_row_and_purges_children(monkeypatch):
         "credentials_purged": True,
         "versions_deleted": 2,
         "jobs_deleted": 3,
+        "active_jobs": [],
     }
     assert conn.committed is True
 

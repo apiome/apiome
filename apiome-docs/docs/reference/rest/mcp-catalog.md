@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.2**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `mcp-catalog` · 99 operations
 
@@ -1066,6 +1066,9 @@ critical purge), every discovery job, and every version snapshot — whose
 capability items, change logs and scores cascade away with it. Returns a
 teardown summary, or ``404`` when the endpoint is not the caller's tenant's
 (or was already deleted).
+
+A discovery still queued or running is cancelled, and whatever it does before it
+stops is not stored (#7552).
 
 Operation id: `delete_mcp_endpoint_v1_mcp__tenant_slug__endpoints__endpoint_id__delete`
 

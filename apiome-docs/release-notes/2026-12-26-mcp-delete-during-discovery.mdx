@@ -1,0 +1,20 @@
+---
+slug: mcp-delete-during-discovery
+title: "MCP catalog: a deleted endpoint stays deleted"
+description: "Deleting an MCP endpoint while a discovery runs no longer stores what the discovery found."
+authors: [apiome]
+---
+
+**Fixed.** Deleting an MCP endpoint while its discovery was running let that discovery finish afterwards. It
+stored a new version with its capabilities, and after a `401` a credential row holding OAuth metadata. (#7552)
+
+{/* truncate */}
+
+### Fixed
+
+- **A deleted endpoint takes no more writes** from a discovery or an OAuth metadata lookup.
+- **Deleting an endpoint cancels its discovery**, whether it is queued or running.
+
+### For operators
+
+- The fix does not remove rows that an earlier race left behind.
