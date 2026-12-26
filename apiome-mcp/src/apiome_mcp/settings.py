@@ -362,7 +362,7 @@ class Settings(BaseSettings):
         default=False,
         description=(
             "AGX-2.3: turn off the SSRF address rule for prod upstreams (local development against a private "
-            "API only). The configured mock root is always exempt."
+            "API only). Calls of mock-target toolsets to the configured mock root are always exempt."
         ),
     )
     agent_toolset_cache_size: int = Field(

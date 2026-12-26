@@ -119,7 +119,7 @@ wheels = [
 
 [[package]]
 name = "apiome-mcp"
-version = "0.23.8"
+version = "0.23.9"
 source = { editable = "." }
 dependencies = [
     { name = "apiome-rest" },
