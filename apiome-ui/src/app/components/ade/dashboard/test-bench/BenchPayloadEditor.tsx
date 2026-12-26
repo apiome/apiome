@@ -28,6 +28,7 @@ import {
   type BenchMarker,
   type EditorRange,
 } from '@/app/utils/schema-test-bench';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { CODE_EDITOR_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
 import { Badge } from '@/app/components/ui/Badge';
 
@@ -124,25 +125,27 @@ export const BenchPayloadEditor = forwardRef<BenchPayloadEditorHandle, BenchPayl
             Synthetic
           </Badge>
         ) : null}
-        <Editor
-          height={height}
-          language={language}
-          value={value}
-          onChange={(next) => onChange(next ?? '')}
-          onMount={(ed, monaco) => {
-            editorRef.current = ed;
-            monacoRef.current = monaco;
-            applyMarkers(markers);
-          }}
-          options={{
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            fontSize: CODE_EDITOR_FONT_SIZE,
-            tabSize: 2,
-            wordWrap: 'on',
-            ariaLabel: 'Payload editor',
-          }}
-        />
+        <PanelErrorBoundary what="the payload editor">
+          <Editor
+            height={height}
+            language={language}
+            value={value}
+            onChange={(next) => onChange(next ?? '')}
+            onMount={(ed, monaco) => {
+              editorRef.current = ed;
+              monacoRef.current = monaco;
+              applyMarkers(markers);
+            }}
+            options={{
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              fontSize: CODE_EDITOR_FONT_SIZE,
+              tabSize: 2,
+              wordWrap: 'on',
+              ariaLabel: 'Payload editor',
+            }}
+          />
+        </PanelErrorBoundary>
       </div>
     );
   },

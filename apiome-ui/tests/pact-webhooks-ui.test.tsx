@@ -41,6 +41,7 @@ jest.mock('next/link', () => ({
 }));
 
 import fixture from './fixtures/pact-webhooks.json';
+import { guardedPush } from '../src/app/hooks/leaveCheck';
 import WebhooksClient from '../src/app/components/ade/pactWebhooks/WebhooksClient';
 import WebhookDetailClient from '../src/app/components/ade/pactWebhooks/WebhookDetailClient';
 import DeliveryDetailClient from '../src/app/components/ade/pactWebhooks/DeliveryDetailClient';
@@ -184,6 +185,26 @@ describe('Webhooks page', () => {
       },
       signingSecret: 'a-shared-secret-of-16',
     });
+  });
+
+  it('asks before a changed editor is closed or left, and not before an untouched one (RCU-62, #7866)', async () => {
+    render(<WebhooksClient />);
+    fireEvent.click(await screen.findByTestId('pwx-new'));
+    fireEvent.click(within(await screen.findByTestId('pwx-editor')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('pwx-editor')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('pwx-new'));
+    const editor = await screen.findByTestId('pwx-editor');
+    fireEvent.change(within(editor).getByLabelText('URL'), { target: { value: 'https://ci.example.com/x' } });
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
+    expect(within(editor).getByLabelText('URL')).toHaveValue('https://ci.example.com/x');
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-discard'));
+    await waitFor(() => expect(screen.queryByTestId('pwx-editor')).not.toBeInTheDocument());
   });
 
   it('shows REST’s refusal of a new webhook and keeps the form', async () => {

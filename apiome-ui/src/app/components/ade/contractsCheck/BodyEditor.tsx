@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic';
 import * as React from 'react';
 import type { Monaco } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { CODE_EDITOR_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
 import type { BodyMarker } from '@lib/contracts-check';
 import type { JsonProblem } from '@lib/contracts-check-payload';
@@ -81,26 +82,28 @@ export function BodyEditor({ labelId, label, value, onChange, language, lint, ma
   return (
     <div className="ctk-editor" data-testid={testId}>
       <div className="ctk-editor__frame" role="group" aria-labelledby={labelId}>
-        <Editor
-          height={EDITOR_HEIGHT}
-          language={language}
-          value={value}
-          onChange={(next) => onChange(next ?? '')}
-          onMount={(mounted, monaco) => {
-            editorRef.current = mounted;
-            monacoRef.current = monaco;
-            apply(markers);
-          }}
-          options={{
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            fontSize: CODE_EDITOR_FONT_SIZE,
-            tabSize: 2,
-            wordWrap: 'on',
-            glyphMargin: true,
-            ariaLabel: label,
-          }}
-        />
+        <PanelErrorBoundary what="the body editor">
+          <Editor
+            height={EDITOR_HEIGHT}
+            language={language}
+            value={value}
+            onChange={(next) => onChange(next ?? '')}
+            onMount={(mounted, monaco) => {
+              editorRef.current = mounted;
+              monacoRef.current = monaco;
+              apply(markers);
+            }}
+            options={{
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              fontSize: CODE_EDITOR_FONT_SIZE,
+              tabSize: 2,
+              wordWrap: 'on',
+              glyphMargin: true,
+              ariaLabel: label,
+            }}
+          />
+        </PanelErrorBoundary>
       </div>
       {lint ? (
         <p className="ctk-editor__lint" role="status" data-testid={testId ? `${testId}-lint` : undefined}>

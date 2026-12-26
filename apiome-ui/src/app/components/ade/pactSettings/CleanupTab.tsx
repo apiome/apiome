@@ -24,6 +24,7 @@ import { Plus, RefreshCw, X } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button, CommandBlock, LoadingState } from '@/app/components/ui';
 import { Switch } from '@/app/components/ui/Switch';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
 import { formatWhen } from '@lib/pact-pacticipants';
 import {
@@ -698,21 +699,34 @@ export default function CleanupTab() {
     return () => clearTimeout(timer);
   }, [draftKey, saved, runPreview]);
 
-  const save = async () => {
-    if (!draft) return;
+  /** Save the rules. Resolves to whether they were stored; the message says why when not. */
+  const save = async (): Promise<boolean> => {
+    if (!draft) return false;
     setSaving(true);
     try {
       const stored = await savePolicy(draft);
       setPolicy({ data: stored, error: null });
       setFormState(formOf(stored));
       setMessage({ tone: 'ok', text: 'Clean-up rules saved.' });
+      return true;
     } catch (caught) {
       const text = describeFailure(caught, 'Could not save the clean-up rules');
       setMessage({ tone: 'error', text: text.includes(KEEPS_IN_USE) ? KEEPS_IN_USE : text });
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  /** Go back to the saved rules. */
+  const discard = () => {
+    if (saved) setFormState(formOf(saved));
+    setMessage(null);
+  };
+
+  // A form that cannot be saved yet (an empty count, a repeated tag) is unsaved work too.
+  const dirty = saved !== null && form !== null && !(draft && sameRules(draft, saved));
+  const leaveGuard = useUnsavedChangesGuard({ dirty, onSave: draft ? save : undefined, onDiscard: discard });
 
   const restore = async (item: DeletedItem) => {
     setRestoring(item.id);
@@ -771,10 +785,7 @@ export default function CleanupTab() {
               setForm={setForm}
               preview={preview}
               onSave={() => void save()}
-              onDiscard={() => {
-                setFormState(formOf(saved));
-                setMessage(null);
-              }}
+              onDiscard={discard}
               saving={saving}
               message={message}
             />
@@ -813,6 +824,7 @@ export default function CleanupTab() {
           ) : null}
         </aside>
       </div>
+      {leaveGuard.dialog}
     </div>
   );
 }

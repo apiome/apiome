@@ -5,6 +5,7 @@ import {
   SHORTCUT_SEQUENCE_TIMEOUT_MS,
   firesWhileTyping,
   formatShortcutKeys,
+  isOverlayTarget,
   isTypingTarget,
   matchesShortcutChord,
   type ShortcutBinding,
@@ -37,11 +38,13 @@ import {
  * Registration is a stack and the **most recent registration wins**, so a list page that
  * binds `/` to its own filter box takes the key from the shell's palette for as long as it
  * is mounted, and hands it back when it unmounts. That is the same rule the preferences and
- * command-palette buses already use for their hosts.
+ * command-palette buses already use for their hosts. The exception is a binding marked
+ * `fallback` (the shell's `N` and `I`), which yields to any other, however late it registered.
  *
  * ### Where a keystroke may fire
  *
- * Nothing fires while the reader is typing unless its declaration says so
+ * Nothing fires while the reader is typing, or while the focus is inside an open dialog, drawer,
+ * menu or listbox, unless its declaration says so
  * (`allowWhileTyping`, which only the three command-modifier chords set). A binding with no
  * `chord` and no `sequence` is documentation — see `lib/shortcuts.ts` — and the engine never
  * matches it, which is how `Esc` and a table's arrow keys appear in the sheet without this
@@ -117,21 +120,29 @@ export function resetShortcutSequence(): void {
  * hands out a new function on every render without ever re-registering. Reading live is what
  * makes the second press of `⌘\` the opposite of the first.
  *
- * @returns The registry, oldest registration first, as a fresh array the caller may reorder.
+ * Fallback bindings come before all others, as if registered first, so the engine and the sheet
+ * both let any other binding win over them whatever the mount order.
+ *
+ * @returns The registry, lowest precedence first, as a fresh array the caller may reorder.
  */
 function liveBindings(): ShortcutBinding[] {
-  return sources.flatMap((source) => source.read());
+  const bindings = sources.flatMap((source) => source.read());
+  return [
+    ...bindings.filter((binding) => binding.fallback),
+    ...bindings.filter((binding) => !binding.fallback),
+  ];
 }
 
 /**
  * The bindings to consider for this keystroke, most recent registration first.
  *
- * @param typing Whether the event came from somewhere the reader is composing text.
+ * @param reserved Whether the event came from a text field or an open overlay, where only a
+ *   binding that says so may fire.
  * @returns Candidate bindings, in precedence order.
  */
-function candidates(typing: boolean): readonly ShortcutBinding[] {
+function candidates(reserved: boolean): readonly ShortcutBinding[] {
   const ordered = liveBindings().reverse();
-  return typing ? ordered.filter(firesWhileTyping) : ordered;
+  return reserved ? ordered.filter(firesWhileTyping) : ordered;
 }
 
 /**
@@ -160,8 +171,9 @@ function handleKeyDown(event: KeyboardEvent): void {
   // type-ahead, a cmdk list. `repeat`: a held key is one gesture, not forty.
   if (event.defaultPrevented || event.repeat) return;
 
-  const typing = isTypingTarget(event.target);
-  const available = candidates(typing);
+  // Where a plain key is somebody else's: a field being typed in, an overlay in front.
+  const reserved = isTypingTarget(event.target) || isOverlayTarget(event.target);
+  const available = candidates(reserved);
 
   // A sequence in progress takes the keystroke first: `G` then `P` must reach the jump even
   // though `P` on its own might one day be a chord of its own.
@@ -191,8 +203,8 @@ function handleKeyDown(event: KeyboardEvent): void {
   }
 
   // Nothing matched outright: this may be the first key of a sequence. Sequences are always
-  // printable, so they never start while the reader is typing.
-  if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+  // printable, so they never start while the reader is typing or in an overlay.
+  if (reserved || event.metaKey || event.ctrlKey || event.altKey) return;
 
   const startsSequence = available.some(
     (binding) => binding.sequence !== undefined && sameKeyPress(binding.sequence[0], event.key)

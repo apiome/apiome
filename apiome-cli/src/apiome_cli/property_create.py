@@ -30,6 +30,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 from jsonschema.validators import extend
 
+from apiome_cli.schema_patterns import PatternUncheckedError, pattern_format_checker, pattern_safe
+
 #: The longest name the database accepts (``properties.name`` is ``VARCHAR(255)``).
 NAME_MAX = 255
 
@@ -208,8 +210,11 @@ def _multiple_of(validator: Any, divisor: Any, instance: Any, schema: Any):
         yield ValidationError(f"{instance!r} is not a multiple of {divisor}")
 
 
-#: Draft 2020-12 with :func:`_multiple_of` in place of the float check.
-ExampleValidator = extend(Draft202012Validator, {"multipleOf": _multiple_of})
+#: Draft 2020-12 with :func:`_multiple_of` in place of the float check, and ECMAScript patterns.
+ExampleValidator = extend(pattern_safe(Draft202012Validator), {"multipleOf": _multiple_of})
+
+#: How a schema itself is checked: its patterns are read as ECMAScript too.
+SCHEMA_FORMATS = pattern_format_checker(Draft202012Validator.FORMAT_CHECKER)
 
 
 def check_examples(schema: Mapping[str, Any], examples: Sequence[Any]) -> tuple[list[FieldError], list[str]]:
@@ -217,25 +222,29 @@ def check_examples(schema: Mapping[str, Any], examples: Sequence[Any]) -> tuple[
 
     Returns:
         ``(errors, warnings)``: one :class:`FieldError` per rejected example (``examples[1]: …``),
-        and a warning when the schema cannot be checked here (an invalid schema, or a ``$ref`` to
-        another document), in which case the server is left to judge.
+        and a warning when the schema cannot be checked here (an invalid schema, a ``$ref`` to
+        another document, or a pattern with no answer), in which case the server is left to judge.
     """
     # ``"required": true`` is Apiome's property-level flag, not the JSON Schema keyword (an array).
     body = {k: v for k, v in schema.items() if k != "examples" and not (k == "required" and isinstance(v, bool))}
     try:
-        Draft202012Validator.check_schema(body)
+        Draft202012Validator.check_schema(body, format_checker=SCHEMA_FORMATS)
     except SchemaError as exc:
         return [], [f"The primitive's schema is not valid JSON Schema ({exc.message}); examples were not checked."]
-    validator = ExampleValidator(body, format_checker=FormatChecker())
+    validator = ExampleValidator(body, format_checker=pattern_format_checker(FormatChecker()))
     errors: list[FieldError] = []
+    warnings: list[str] = []
     for index, example in enumerate(examples):
         try:
             problem = next(iter(validator.iter_errors(example)), None)
+        except PatternUncheckedError as exc:
+            warnings.append(f"examples[{index}] was not checked: {exc}.")
+            continue
         except Exception:  # noqa: BLE001 - an unresolvable $ref must not stop the command
-            return errors, ["The primitive's schema refers to other documents; examples were not fully checked."]
+            return errors, [*warnings, "The primitive's schema refers to other documents; examples were not fully checked."]
         if problem is not None:
             errors.append(FieldError(f"examples[{index}]", f"{json.dumps(example)} — {problem.message}"))
-    return errors, []
+    return errors, warnings
 
 
 def request_body(draft: PropertyDraft, primitive: Mapping[str, Any]) -> dict[str, Any]:

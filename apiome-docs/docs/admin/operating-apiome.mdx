@@ -2086,6 +2086,17 @@ every `APIOME_PACT_MIGRATION_SYNC_INTERVAL` seconds (default 60), at most
 broker; set `APIOME_PACT_MIGRATION_SYNC_ENABLED=false` to hold them. A sync whose source has not
 answered for 24 hours switches itself off and deletes the credentials.
 
+## Find an error by its id
+
+When a page or a panel of the web app fails, it shows an **Error id**. Search the `apiome-ui` log for that id:
+
+- An error in the browser is one `[client-error]` line: the id, who saw it (`user:` and the user's id, or
+  `admin`), the page's path, and the error with its stack.
+- An error on the server is logged with the id as its `digest`.
+
+The id is shown only once the error is in the log. A signed-out reader sees none for an error in the browser,
+and each person can log 20 a minute.
+
 ## Find slow queries
 
 Three tools show where database time goes: a statement counter in the apps, PostgreSQL's
