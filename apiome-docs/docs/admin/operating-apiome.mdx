@@ -1517,14 +1517,76 @@ a cold read is a few milliseconds.
 **What is cached on the browse site:** the **organizations**, **projects** and **versions** counts
 in the top bar, and the home page's organization list, **Recently published**, the project rail in
 each of its three orders, and **New organizations**. Each browse process refreshes them on its own
-clock, so two processes can show different counts for up to one interval. Everything else — an
-organization's page, a project, a version, search results — is read on each view.
+clock, so two processes can show different counts for up to one interval. The numbers on the
+**MCP library analytics** page are kept the same way. Everything else is read when its page is
+rendered; most pages are themselves cached, as described next.
 
-**What a visitor sees:** a version published a moment ago can take up to the interval to be counted
-and to appear on the home page. Its own page, and search, show it at once.
+#### How long a public page is cached
+
+The browse site renders a public page once and serves that copy to every visitor. A repeat visit runs no
+statement and renders nothing.
+
+| Page | Cached |
+| --- | --- |
+| Home, organization, project, version, API product, MCP index, MCP server, MCP collection | Yes, `Cache-Control: s-maxage=60, stale-while-revalidate=300` |
+| *Not found* for one of those addresses | Yes, the same |
+| Search, compare, changelog, MCP library analytics, sign-in, every `/api/…` route | No. They depend on the query or the reader, and are rendered for each request |
+
+- **For 60 seconds** the copy is served as it is.
+- **After 60 seconds** the next visitor still gets the old copy, and the page is rendered again behind it.
+  The visitor after that sees the new one.
+- **After 6 minutes** without a visit the old copy is never served: the next visitor waits for a new one.
+
+**How long a publish takes to appear:**
+
+| Where | How long |
+| --- | --- |
+| The page of a version nobody opened before | At once |
+| Search, the changelog, the compare page, the feeds | At once |
+| Its project's and organization's page | 1 to 2 minutes on a page that is visited, never more than 6 |
+| An address that was opened before it was published, and answered *Not found* | The same |
+| The home page and the counts in the top bar | The same, plus up to `BROWSE_CACHE_TTL_SECONDS` |
+
+**Unpublishing, deleting and disabling take as long.** The page can be served for up to 6 minutes more.
+To take something down at once, restart every browse site instance: the copies are kept in memory only
+(at most 50 MB for each process), so a restart empties them.
+
+**A CDN or a caching proxy** in front of the browse site may keep the pages too: the header above allows it.
+Three things to know:
+
+- It adds its own time: up to 6 minutes on top of the browse site's own.
+- After a restart to take something down, purge the CDN as well.
+- Set the same `BROWSE_TRY_IT_TOKEN_SECRET` on every browse site instance, and keep it across restarts. A
+  cached version page carries the token its **Try It** panel uses.
+
+**Signed-in readers** get the same copy as everybody. The browser then asks `GET /api/portal/reader` who
+is signed in, and that answer is never cached. A CDN must pass `/api/` and `/portal/` through, as the
+`no-store` on their answers says.
+
+To see what happened to a request, read the `x-nextjs-cache` response header: `HIT`, `STALE` (served, and
+being rendered again) or `MISS`. A page without the header is not cached.
+
+Measured with `next start` on the scale database (20,000 projects, 200,000 revisions; PostgreSQL 18 on the
+same machine), 20 requests one after another for each page. The time is the median response:
+
+| Page | Statements before | after | Time before | after |
+| --- | --- | --- | --- | --- |
+| Home | 5 | 5 | 3.3 ms | 1.2 ms |
+| Organization with 1,250 projects | 60 | 3 | 36.4 ms | 8.0 ms |
+| Organization with 19 projects or fewer | 60 | 3 | 2.5 ms | 0.7 ms |
+| Project | 40 | 2 | 2.5 ms | 0.7 ms |
+| Version | 20 | 1 | 2.6 ms | 0.7 ms |
+| MCP index | 20 | 1 | 6.5 ms | 1.1 ms |
+| MCP server | 20 | 1 | 1.7 ms | 0.6 ms |
+| MCP library analytics (rendered each time, its counts are kept) | 20 | 1 | 2.0 ms | 1.7 ms |
+
+The home page's lists were already kept between requests, so only its rendering is saved. Compare, changelog
+and search are as before.
 
 **When a refresh fails:** the browse site keeps showing the previous counts and lists and tries
-again on the next page view. A failed read is never kept. The REST API returns the error and reads
+again on the next page view. A failed read is never kept. A page whose own data
+could not be read is not cached either: a visitor gets the copy from before, for as long as it is asked for,
+until a render succeeds, or the error page when there is no copy. The REST API returns the error and reads
 again on the next request.
 
 **Filter facets in search:** the browse site computes the counts in the search page's filters rail
@@ -1572,7 +1634,8 @@ SELECT apiome.refresh_browse_public_projects(ARRAY(SELECT id FROM apiome.project
 
 **Statements per page.** Each page of the browse site reads through one function that runs a
 fixed number of statements, and a test holds every route to its number
-(`apiome-browse/lib/db/statementBudgets.json`):
+(`apiome-browse/lib/db/statementBudgets.json`). For a [cached page](#how-long-a-public-page-is-cached) this is what one
+render costs, not one visit:
 
 | Page or route | Statements | What changed |
 | --- | --- | --- |
@@ -1618,6 +1681,10 @@ a full connection pool told search engines that the pages they asked for were go
 | One statement ran past `DB_STATEMENT_TIMEOUT_MS` | `500` for that page (the error page, with **Try again**); other requests are not affected |
 | A feed, the Try It relay or a search API route could not read the database | `503` with `Retry-After: 5` |
 | The page really does not exist | `404`, as before |
+
+Search, compare, the changelog and MCP search send the outline of the page first, while their data is read. By
+the time a statement fails there, the response has started, so its status is `200` and the page then shows the
+error with **Try again**. The failure is in the browse site's log either way.
 
 A `503` from the first two rows carries the header `X-Apiome-Shed` (`saturated` or `unavailable`),
 so you can tell them apart in an access log. If you see `saturated`, raise `DB_POOL_MAX` or add a

@@ -17,6 +17,7 @@
  */
 
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppShell } from '../../../../components/AppShell';
@@ -38,7 +39,7 @@ import {
   type ChangelogPageSection,
   type ShownCounts,
 } from '../../../../../../lib/changelog/projectChangelog';
-import { basePath as configuredBasePath } from '../../../../../../lib/basePath';
+import { basePath as configuredBasePath, requestOrigin } from '../../../../../../lib/basePath';
 
 type PageParams = Promise<{ tenantSlug: string; projectSlug: string }>;
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -53,6 +54,10 @@ const FILTER_SELECT =
 
 /**
  * Page title plus `<link rel="alternate">` entries for the Markdown and feed variants.
+ *
+ * RCB-13 (#7592): `metadataBase` is the origin the request was addressed to, so those relative URLs
+ * resolve against this deployment rather than Next's `localhost` fallback. It holds no path: metadata
+ * URLs carry the base path themselves (`withBasePath`, `lib/basePath.ts`).
  */
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { tenantSlug, projectSlug } = await params;
@@ -60,6 +65,7 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   const project = await getPublicProjectIdentity(tenantSlug, projectSlug);
   if (!project) return {};
   return {
+    metadataBase: requestOrigin(await headers()),
     title: `${project.name} — API changelog`,
     description: `Every published version of ${project.name}, breaking changes first.`,
     alternates: { types: changelogAlternateTypes(tenantSlug, projectSlug) },

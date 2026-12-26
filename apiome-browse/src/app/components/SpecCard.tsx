@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import type { CardFacts, FactKind } from '../../../lib/cardFacts';
 import { FactsLine } from './FactsLine';
+import { IntentLink } from './IntentLink';
 
 type Variant = 'tenant' | 'project' | 'version';
 
@@ -71,7 +71,7 @@ export function SpecCard({
   factsOmit,
 }: SpecCardProps) {
   return (
-    <Link
+    <IntentLink
       href={href}
       className="group flex h-full flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md dark:hover:border-sky-800 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-950"
     >
@@ -121,6 +121,6 @@ export function SpecCard({
           ))}
         </div>
       )}
-    </Link>
+    </IntentLink>
   );
 }

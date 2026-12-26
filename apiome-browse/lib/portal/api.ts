@@ -8,10 +8,12 @@
  *
  * - {@link requestMagicLink} runs **in the reader's browser** against the public REST URL, so the
  *   per-address rate limit sees the reader's own address rather than the Browse server's.
+ * - {@link fetchReaderEmail} runs **in the browser** against Browse's own route, which reads the cookie.
  * - {@link exchangeToken}, {@link fetchReader} and {@link signOutReader} run **on the Browse server**,
  *   because the session token must only ever live in an `HttpOnly` cookie.
  */
 
+import { apiPath } from '../basePath';
 import { readerAuthHeader, refusalFromCode, type SignInRefusal } from './session';
 
 /** The signed-in reader (`GET …/auth/me`). */
@@ -173,6 +175,26 @@ export async function fetchReader(
       cache: 'no-store',
     });
     return response.ok ? ((await response.json()) as ReaderProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ask Browse who is signed in to a portal (`GET /api/portal/reader`). Runs in the browser.
+ *
+ * @param tenantSlug - The portal.
+ * @param fetchImpl - `fetch` (injectable for tests).
+ * @returns The reader's address, or null when nobody is signed in to it (or Browse cannot say).
+ */
+export async function fetchReaderEmail(tenantSlug: string, fetchImpl: Fetch = fetch): Promise<string | null> {
+  try {
+    const response = await fetchImpl(apiPath(`/api/portal/reader?tenant=${encodeURIComponent(tenantSlug)}`), {
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    const { email } = (await response.json()) as { email?: unknown };
+    return typeof email === 'string' && email ? email : null;
   } catch {
     return null;
   }

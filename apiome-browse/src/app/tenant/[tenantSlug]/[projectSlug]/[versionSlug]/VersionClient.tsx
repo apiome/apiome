@@ -41,6 +41,7 @@ import { pickCardFacts, type CardFacts } from '../../../../../../lib/cardFacts';
 import { MockCallout } from './MockCallout';
 import { FeedbackPanel } from './FeedbackPanel';
 import { basePath } from '../../../../../../lib/basePath';
+import { parseVersionUrl, type VersionTab } from './versionUrl';
 
 /** The version row, with its card facts (BDX-2.2). */
 interface Version extends Partial<CardFacts> {
@@ -62,8 +63,6 @@ interface SidebarVersion {
   published_at?: string;
 }
 
-type VersionTab = 'specification' | 'changes' | 'feedback';
-
 interface VersionClientProps {
   version: Version;
   versions: SidebarVersion[];
@@ -80,12 +79,6 @@ interface VersionClientProps {
   mockBaseUrl: string | null;
   /** The relay token and custom-host switch for this page's Try It panels (RCB-3, #7582). */
   tryItAccess: TryItAccess;
-  /** The signed-in reader of this portal, or null (COL-4.4: feedback needs a reader). */
-  readerEmail: string | null;
-  /** The tab to open first (`?tab=feedback` after reader sign-in returns here). */
-  initialTab?: VersionTab;
-  /** The "find in this version" query to open with (`?find=`, BDX-1.3). */
-  initialFind?: string;
 }
 
 export function VersionClient({
@@ -98,9 +91,6 @@ export function VersionClient({
   restApiBaseUrl,
   mockBaseUrl,
   tryItAccess,
-  readerEmail,
-  initialTab = 'specification',
-  initialFind = '',
 }: VersionClientProps) {
   // The changelog with its entries, once the Changes tab has fetched them (DBP-1.27).
   const [loadedChangelog, setLoadedChangelog] = useState<PublicVersionChangelogRow | null>(null);
@@ -110,9 +100,9 @@ export function VersionClient({
   const [format, setFormat] = useState<SpecFormat>('openapi');
   const [activeAnchor, setActiveAnchor] = useState<string | undefined>(undefined);
   const [showExport, setShowExport] = useState(false);
-  const [activeTab, setActiveTab] = useState<VersionTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<VersionTab>('specification');
   const [sdkInfo, setSdkInfo] = useState<PublicSdkInfoResponse | null>(null);
-  const [find, setFind] = useState(initialFind);
+  const [find, setFind] = useState('');
   const findInputRef = useRef<HTMLInputElement>(null);
 
   // BDX-1.3: find in this version. The matcher runs over the spec already loaded in the browser;
@@ -123,14 +113,26 @@ export function VersionClient({
     [spec, findItems, find]
   );
 
+  // The page is cached without its query (RCB-30, #7609), so the tab to open (`?tab=feedback` after
+  // reader sign-in returns here) and the find box's text (`?find=`, BDX-1.3) are read once here.
+  const [urlRead, setUrlRead] = useState(false);
+  useEffect(() => {
+    const initial = parseVersionUrl(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is not known to the server render
+    setActiveTab(initial.tab);
+    setFind(initial.find);
+    setUrlRead(true);
+  }, []);
+
   // Mirror the query to `?find=` so the narrowed page can be shared and reloaded. replaceState, not
   // push: each keystroke is not a history entry.
   useEffect(() => {
+    if (!urlRead) return;
     const next = withFindParam(window.location.href, find, window.location.origin);
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       history.replaceState(history.state, '', next);
     }
-  }, [find]);
+  }, [find, urlRead]);
 
   const coords = useMemo(
     () => ({ tenantSlug, projectSlug, versionSlug }),
@@ -459,7 +461,6 @@ export function VersionClient({
             projectSlug={projectSlug}
             versionSlug={versionSlug}
             tenantName={version.tenant_name || tenantSlug}
-            readerEmail={readerEmail}
             spec={spec}
           />
         )}

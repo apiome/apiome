@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CACHED_ROUTE_REWRITES, PAGE_EXPIRE_SECONDS, PAGE_REVALIDATE_SECONDS } from "./lib/cached-routes";
 import { securityHeaderRules } from "./lib/security-headers";
 
 // lib/tryit re-exports the shared Try-It modules in apiome-ui/lib/tryit (DWX-4.2), which sit outside
@@ -27,6 +28,28 @@ const nextConfig: NextConfig = {
 
   // Trailing slash configuration
   trailingSlash: false,
+
+  // RCB-30 (#7609): public pages are cached for PAGE_REVALIDATE_SECONDS (`revalidate` in
+  // src/app/layout.tsx) and never served older than this. Next sends the two as
+  // `Cache-Control: s-maxage=60, stale-while-revalidate=300`, so a CDN or the ingress may keep them too.
+  expireTime: PAGE_EXPIRE_SECONDS,
+  experimental: {
+    // Keep cached pages in memory only (at most `cacheMaxMemorySize`, 50 MB): a crawler asking for
+    // made-up addresses cannot fill the disk, and a restart empties the cache.
+    isrFlushToDisk: false,
+    // A page the visitor's browser prefetched is reused for no longer than the server would.
+    staleTimes: { static: PAGE_REVALIDATE_SECONDS },
+  },
+
+  /**
+   * The home page and the MCP index, whose one query parameter becomes a path segment so that Next can
+   * cache them (`lib/cached-routes.ts`).
+   *
+   * @returns The rewrites, applied before the file system is checked.
+   */
+  async rewrites() {
+    return { beforeFiles: CACHED_ROUTE_REWRITES, afterFiles: [], fallback: [] };
+  },
 
   /**
    * Security headers on every page and route (RCB-10, #7589): frame denial, HSTS, nosniff,

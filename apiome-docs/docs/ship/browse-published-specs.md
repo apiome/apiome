@@ -26,16 +26,23 @@ now; private versions for readers are coming next.
 
 The browse app's top bar counts the **organizations**, **projects** and **versions** in the public
 directory, and its home page lists organizations, **Recently published** versions, a rail of
-projects and **New organizations**. These are refreshed **every 2 minutes**, not on every page
-view. So after you publish a version:
+projects and **New organizations**.
 
-- its own page, its project's page and [search](#search-the-public-api-library) show it at once;
-- the counts in the top bar and the home page's lists can take up to 2 minutes to include it.
+Every visitor gets the same copy of a page, which is renewed about once a minute. So after you publish a
+version:
 
-The same applies when you unpublish or delete: the item's page is gone at once, and the counts
-follow within 2 minutes. Whoever runs your Apiome can change the interval; see
-[What the browse site and the public directory API cache](../admin/operating-apiome.mdx#what-the-browse-site-and-the-public-directory-api-cache).
-The REST API's `GET /v1/browse/tenants` follows the same rule and says so in its `Cache-Control`
+- its own page and [search](#search-the-public-api-library) show it at once;
+- its project's and your organization's page show it within a minute or two, and never later than 6 minutes;
+- the home page's lists and the counts in the top bar can take 2 minutes longer.
+
+If you opened the version's address before you published it, *Not found* can stay for as long as the
+project's page takes. Reload after a minute.
+
+The same applies when you unpublish or delete: search drops the item at once, and its page can stay up for
+as long as 6 minutes. Whoever runs your Apiome can take it down sooner, and a CDN in front of the site can
+add to these times; see
+[How long a public page is cached](../admin/operating-apiome.mdx#how-long-a-public-page-is-cached).
+The REST API's `GET /v1/browse/tenants` is refreshed every 2 minutes and says so in its `Cache-Control`
 header.
 
 ## API products {#api-products}

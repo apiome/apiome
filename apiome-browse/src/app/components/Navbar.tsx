@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { useSelectedLayoutSegments } from 'next/navigation';
 import { useState } from 'react';
 import { useTheme, specThemes, SpecTheme, Theme } from './ThemeProvider';
 import { DirectoryStatPills, type DirectoryStats } from './DirectoryStatPills';
@@ -13,14 +13,17 @@ import logoLight from '../../../public/Apiome-02.png';
 import logoDark from '../../../public/Apiome-05.png';
 
 export function Navbar({ stats }: { stats: DirectoryStats }) {
-  const pathname = usePathname();
+  // The route's own segments, not the URL: a cached page behind a rewrite (`lib/cached-routes.ts`) is
+  // rendered under another path than the visitor's, and both renders must agree.
+  const segments = useSelectedLayoutSegments();
+  const section = segments[0] === 'shared' ? segments[1] : segments[0];
   const { theme, specTheme, setTheme, setSpecTheme } = useTheme();
   const [showSettings, setShowSettings] = useState(false);
 
   const navItems = [
-    { href: '/', label: 'Discover', exact: true },
-    { href: '/search', label: 'Search', exact: false },
-    { href: '/mcp', label: 'MCP Library', exact: false },
+    { href: '/', label: 'Discover', section: 'home' },
+    { href: '/search', label: 'Search', section: 'search' },
+    { href: '/mcp', label: 'MCP Library', section: 'mcp' },
   ];
 
   return (
@@ -52,7 +55,7 @@ export function Navbar({ stats }: { stats: DirectoryStats }) {
 
           <div className="hidden items-center gap-1 md:flex">
             {navItems.map((item) => {
-              const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
+              const active = section === item.section;
               return (
                 <Link
                   key={item.href}

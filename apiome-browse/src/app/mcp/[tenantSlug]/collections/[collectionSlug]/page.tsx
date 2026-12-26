@@ -2,7 +2,10 @@ import { notFound } from 'next/navigation';
 import { loadMcpCollectionPage } from '../../../../../../lib/db/routeLoaders';
 import { McpCollectionClient } from './McpCollectionClient';
 
-export const dynamic = 'force-dynamic';
+/** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
+export function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({
   params,

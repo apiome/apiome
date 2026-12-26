@@ -153,7 +153,7 @@ describe('statement budget per route', () => {
   });
 
   it('version page: one statement, without the changelog entries', async () => {
-    const page = await loadVersionPage('acme', 'payments', '2.0.0', false);
+    const page = await loadVersionPage('acme', 'payments', '2.0.0');
     expect(page?.versions).toEqual([{ id: 'id-1', version_id: '2.0.0' }]);
     const statements = recorded();
     expect(statements).toHaveLength(budgets.versionPage);
@@ -162,14 +162,7 @@ describe('statement budget per route', () => {
     expect(JSON.parse(statements[0].slice(statements[0].lastIndexOf('\n') + 1))[3]).toBe(false);
   });
 
-  it('version page opened on the Changes tab: still one statement, with the entries', async () => {
-    await loadVersionPage('acme', 'payments', '2.0.0', true);
-    const statements = recorded();
-    expect(statements).toHaveLength(budgets.versionPage);
-    expect(JSON.parse(statements[0].slice(statements[0].lastIndexOf('\n') + 1))[3]).toBe(true);
-  });
-
-  it('Changes tab opened later: one statement for the entries', async () => {
+  it('Changes tab opened: one statement for the entries', async () => {
     await getPublicVersionChangelog('acme', 'payments', '2.0.0');
     expect(recorded()).toHaveLength(budgets.versionChanges);
   });
@@ -261,7 +254,7 @@ describe('a database failure is an error, never "not found"', () => {
   it.each([
     ['organization page', () => loadTenantPage('acme')],
     ['project page', () => loadProjectPage('acme', 'payments')],
-    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0', false)],
+    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0')],
     ['changelog page', () => loadChangelogPage('acme', 'payments', {})],
     ['compare page', () => loadComparePage('acme', 'payments')],
     ['product page', () => loadProductPage('acme', 'gold')],
@@ -277,7 +270,7 @@ describe('a database failure is an error, never "not found"', () => {
   it.each([
     ['organization page', () => loadTenantPage('acme')],
     ['project page', () => loadProjectPage('acme', 'payments')],
-    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0', false)],
+    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0')],
     ['changelog page', () => loadChangelogPage('acme', 'payments', {})],
     ['compare page', () => loadComparePage('acme', 'payments')],
     ['product page', () => loadProductPage('acme', 'gold')],

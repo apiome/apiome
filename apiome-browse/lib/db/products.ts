@@ -11,7 +11,7 @@
  * database failure is an error page and never "product not found".
  */
 
-import { unstable_noStore as noStore } from 'next/cache';
+import { skipDuringBuild } from './buildPhase';
 import { dbQuery } from './query';
 import {
   toPortalMember,
@@ -46,7 +46,7 @@ function logError(scope: string, err: unknown) {
  * @returns Its `portal` products that are published or deprecated, by name; empty on failure.
  */
 export async function getPortalProductsForTenant(tenantSlug: string): Promise<PortalProductSummary[]> {
-  noStore();
+  skipDuringBuild();
   try {
     const result = await dbQuery('getPortalProductsForTenant', PORTAL_PRODUCTS_FOR_TENANT_SQL, [tenantSlug]);
     return result.rows.map((row) => ({
@@ -72,7 +72,7 @@ export async function getPortalProductsForTenant(tenantSlug: string): Promise<Po
  * @throws DatabaseUnavailableError When the database fails.
  */
 export async function getPortalProduct(tenantSlug: string, productSlug: string): Promise<PortalProduct | null> {
-  noStore();
+  skipDuringBuild();
   const productResult = await dbQuery('getPortalProduct', PORTAL_PRODUCT_SQL, [tenantSlug, productSlug]);
   const product = productResult.rows[0];
   if (!product) return null;
@@ -132,7 +132,7 @@ export async function getPortalProduct(tenantSlug: string, productSlug: string):
  * @returns One notice per product; empty when there is nothing to say or the read fails.
  */
 export async function getProductLifecycleForProject(tenantSlug: string, projectId: string): Promise<LifecycleNotice[]> {
-  noStore();
+  skipDuringBuild();
   try {
     const result = await dbQuery<LifecycleRow>('getProductLifecycleForProject', PRODUCT_LIFECYCLE_FOR_PROJECT_SQL, [
       tenantSlug,

@@ -1,29 +1,25 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import "./globals.css";
 import { ClientLayout } from "./components/ClientLayout";
 import { getDirectoryStats } from "../../lib/db/helper";
-import { requestOrigin } from "../../lib/basePath";
 import { renderNow } from "../../lib/relativeTime";
 import { NowProvider } from "./components/NowProvider";
 
 /**
- * Site-wide metadata. RCB-13 (#7592): `metadataBase` is the origin the request was addressed to,
- * so relative metadata URLs (alternates, Open Graph images) resolve against this deployment rather
- * than Next's `localhost` fallback. It holds no path: metadata URLs carry the base path themselves
- * (`withBasePath`, `lib/basePath.ts`).
- *
- * @returns The root metadata.
+ * Site-wide metadata. It reads nothing from the request, so pages stay cacheable (RCB-30, #7609); a page
+ * with relative metadata URLs sets its own `metadataBase` (see the changelog page).
  */
-export async function generateMetadata(): Promise<Metadata> {
-  return {
-    metadataBase: requestOrigin(await headers()),
-    title: "Apiome Browse - API Specification Browser",
-    description: "Enterprise API specification browser for OpenAPI, Arazzo, and JSON Schema",
-  };
-}
+export const metadata: Metadata = {
+  title: "Apiome Browse - API Specification Browser",
+  description: "Enterprise API specification browser for OpenAPI, Arazzo, and JSON Schema",
+};
 
-export const dynamic = "force-dynamic";
+/**
+ * Every page is cached for this many seconds unless it reads the request: its query, a cookie or a
+ * header (RCB-30, #7609). Next needs a literal here; `PAGE_REVALIDATE_SECONDS` in
+ * `lib/cached-routes.ts` is the same number. A route with parameters also needs `generateStaticParams`.
+ */
+export const revalidate = 60;
 
 export default async function RootLayout({
   children,

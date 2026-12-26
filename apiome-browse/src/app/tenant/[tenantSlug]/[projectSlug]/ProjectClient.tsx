@@ -6,6 +6,7 @@ import { AppShell } from '../../../components/AppShell';
 import { Breadcrumb } from '../../../components/Breadcrumb';
 import { EntityHeader } from '../../../components/EntityHeader';
 import { VersionTimeline } from '../../../components/VersionTimeline';
+import { IntentLink } from '../../../components/IntentLink';
 import { useNow } from '../../../components/NowProvider';
 import { PactBadges } from './PactBadges';
 import type { Severity } from '../../../../../lib/changelog/types';
@@ -109,19 +110,19 @@ export function ProjectClient({
             {
               label: 'Organization',
               value: (
-                <Link
+                <IntentLink
                   href={`/tenant/${tenantSlug}`}
                   className="text-[var(--brand-soft-text)] hover:underline"
                 >
                   {project.tenant_name || tenantSlug}
-                </Link>
+                </IntentLink>
               ),
             },
           ]}
           actions={
             <>
               {latest && (
-                <Link
+                <IntentLink
                   href={`/tenant/${tenantSlug}/${projectSlug}/${latest.version_id}`}
                   className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[var(--brand-hover)]"
                 >
@@ -130,7 +131,7 @@ export function ProjectClient({
                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                   </svg>
                   View latest
-                </Link>
+                </IntentLink>
               )}
               {versions.length > 1 && (
                 <Link

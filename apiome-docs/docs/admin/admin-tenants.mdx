@@ -82,9 +82,10 @@ does, but keeps everything so you can enable it again:
 - Its MCP keys are refused on the next call (deleting the tenant does the same), and its specs leave the MCP library's `spec.list`, `project.list`, `spec.search` and `spec.list_tags` listings.
 - **Try It** stops relaying requests for its versions.
 
-A Browse server remembers the home page rails and counts for up to two minutes
-(`BROWSE_CACHE_TTL_SECONDS`, at most five) and a Try It policy for 30 seconds, so the change can take
-that long to show everywhere. **Enable Tenant** brings everything back on the same schedule.
+A Browse server serves a page it has already rendered for up to six minutes, remembers the home page rails and
+counts for up to two more (`BROWSE_CACHE_TTL_SECONDS`, at most five) and a Try It policy for 30 seconds, so the
+change can take that long to show everywhere. To take a tenant's pages down at once, restart Browse; see
+[How long a public page is cached](operating-apiome.mdx#how-long-a-public-page-is-cached). **Enable Tenant** brings everything back on the same schedule.
 
 ## Manage members
 

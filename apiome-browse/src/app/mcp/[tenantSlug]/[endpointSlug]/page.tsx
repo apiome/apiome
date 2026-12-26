@@ -2,7 +2,10 @@ import { notFound } from 'next/navigation';
 import { loadMcpEndpointPage } from '../../../../../lib/db/routeLoaders';
 import { McpEndpointDetailClient } from './McpEndpointDetailClient';
 
-export const dynamic = 'force-dynamic';
+/** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function McpEndpointDetailPage({
   params,

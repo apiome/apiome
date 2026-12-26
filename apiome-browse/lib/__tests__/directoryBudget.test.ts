@@ -26,6 +26,7 @@ import {
   getPublicTenants,
   getRecentlyPublishedVersions,
 } from '../db/helper';
+import { DatabaseUnavailableError } from '../db/errors';
 import { clearBrowseCache } from '../db/ttlCache';
 
 /** The SQL text of a recorded call, whether it was passed as text or as a named statement. */
@@ -102,6 +103,18 @@ describe('directory statement budget', () => {
     query.mockRejectedValueOnce(new Error('connection refused'));
     expect(await getDirectoryStats()).toEqual({ tenant_count: 0, project_count: 0, version_count: 0 });
     expect(await getDirectoryStats()).toEqual({ tenant_count: 3, project_count: 5, version_count: 8 });
+  });
+
+  it.each([
+    ['organizations', () => getPublicTenants()],
+    ['recent versions', () => getRecentlyPublishedVersions(8)],
+    ['project rail', () => getMostVersionedProjects(8)],
+    ['new organizations', () => getNewestTenants(8)],
+  ])('%s: a failed read is an error, so no empty home page is cached for everybody (#7609)', async (_name, read) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    query.mockRejectedValueOnce(new Error('connection refused'));
+    await expect(read()).rejects.toBeInstanceOf(DatabaseUnavailableError);
+    await expect(read()).resolves.toBeInstanceOf(Array);
   });
 });
 

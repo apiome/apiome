@@ -141,6 +141,34 @@ yarn workspace apiome-browse build
 yarn workspace apiome-browse start
 ```
 
+### Page caching
+
+Public pages are rendered once and served to everybody for a short while (RCB-30, #7609): Next's
+incremental static regeneration, `revalidate = 60` in `src/app/layout.tsx` and `expireTime` in
+`next.config.ts`. The response says `Cache-Control: s-maxage=60, stale-while-revalidate=300`, so a CDN may
+keep it too. What an operator needs to know is in
+[Operating Apiome](../apiome-docs/docs/admin/operating-apiome.mdx#how-long-a-public-page-is-cached).
+
+Rules for a page that should stay cached:
+
+- **Never read the request.** One `cookies()`, `headers()`, `searchParams`, `noStore()` or
+  `dynamic = 'force-dynamic'` anywhere in its tree makes it dynamic. `pageCaching.test.tsx` renders every cached
+  page and fails on one; add a new page to it.
+- **Export `generateStaticParams` returning `[]`** on a route with parameters. Without it Next renders the
+  route for every request.
+- **What depends on the visitor is read in the browser**: the signed-in reader through `ReaderProvider` or
+  `useReaderEmail` (`GET /api/portal/reader`), a version page's `?tab=` and `?find=` in `VersionClient`.
+- **One short, known query parameter can become a path segment**: `/?projects=` and `/mcp?page=` are rewritten to
+  `src/app/shared/…` by `lib/cached-routes.ts`. The visitor's URL does not change.
+- **Database reads start with `skipDuringBuild()`** (`lib/db/buildPhase.ts`): the build has no database, and must
+  not store a page without its data.
+- **Link to a cached page from a list with `IntentLink`**, which prefetches when the visitor points at the link.
+  A plain `<Link>` makes Next render every page in view.
+
+Pages that read their query (search, compare, changelog, MCP search) are rendered per request and have a
+`loading.tsx` (`PageSkeleton`). A page with one answers `200` before its data is read, so a check that must answer
+`404` belongs in its layout (`RequirePublicProject`). Never put a `loading.tsx` above a page that can answer `404`.
+
 ## Project Structure
 
 ```
@@ -168,8 +196,12 @@ apiome-browse/
 │       │           │   └── page.tsx                 # Version comparison
 │       │           └── [versionSlug]/
 │       │               └── page.tsx                 # Version details
-│       ├── layout.tsx      # Root layout
-│       └── page.tsx        # Home page (tenant list)
+│       ├── shared/
+│       │   ├── home/[rail]/page.tsx   # Home page: `/` is rewritten here (lib/cached-routes.ts)
+│       │   └── mcp/[page]/page.tsx    # MCP index: `/mcp` is rewritten here
+│       ├── layout.tsx         # Root layout
+│       ├── not-found.tsx      # The 404 page
+│       └── global-error.tsx   # The error page for a failure in the root layout
 └── ...
 ```
 
@@ -247,7 +279,8 @@ The pure modules under `lib/search/` are unit-tested; `lib/db/search.ts` runs th
 ## Database Functions
 
 Every page and route handler reads the database through **one loader**, so a route's database cost
-is one function (DBP-1.27). The loaders are internal — not exposed as REST endpoints:
+is one function (DBP-1.27). The loaders are internal — not exposed as REST endpoints. For a
+[cached page](#page-caching) the number is for one render, not one visit:
 
 | Route | Loader | Statements |
 |---|---|---|
@@ -260,6 +293,7 @@ is one function (DBP-1.27). The loaders are internal — not exposed as REST end
 | `/tenant/{t}/{p}/changelog.xml` · `.json` | `lib/feed/changelogFeedRoute.ts` — `serveChangelogFeed` | 1 unchanged, 2 otherwise |
 | `/tenant/{t}/products/{product}` | `loadProductPage` | 4 |
 | `/mcp` | `getPublicMcpEndpointsByHost(page)` | 1 |
+| `/mcp/analytics` | `getPublicCatalogInsight` (cached, `BROWSE_CACHE_TTL_SECONDS`) | 1 cold, 0 warm |
 | `/mcp/{t}/{endpoint}` | `loadMcpEndpointPage` | 2 |
 | `/mcp/{t}/collections/{c}` | `loadMcpCollectionPage` | 2 |
 | `POST /api/try-it` | `lib/db/tryIt.ts` — `getTryItVersion` (remembered 30 s) | 1, then 0 |
@@ -313,12 +347,14 @@ statement fails it throws `DatabaseUnavailableError` (`lib/db/errors.ts`), so a 
 never a 404:
 
 - a route handler answers `503` with `Retry-After`;
-- a page renders the error boundary (`500`);
+- a page renders the error boundary (`500`), and is not cached; a page that sent its skeleton first
+  (`loading.tsx`) has already answered `200`;
 - `src/proxy.ts` answers `503` with `Retry-After` before rendering while the pool is saturated —
   every client checked out and as many requests waiting — or for 5 seconds after a connection
   failure (`lib/db/availability.ts`).
 
-Lists that only decorate a page (home rails, an organization's products) log and render empty.
+Lists that only decorate a page (an organization's products, an API's lifecycle news) log and render empty. The home
+page's lists are the page: with none held from before, the home page is an error, which is not cached.
 
 ## REST API Integration
 
@@ -359,6 +395,7 @@ See the archived [TROUBLESHOOTING.md](../docs/archive/apiome-browse/TROUBLESHOOT
 ## Performance
 
 - Server-side rendering with React Server Components
+- Public pages cached for a minute and shared by every visitor (see [Page caching](#page-caching))
 - A fixed number of statements per route (see [Database Functions](#database-functions))
 - The directory's global reads cached in-process (`BROWSE_CACHE_TTL_SECONDS`)
 - Long lists bounded: 20 versions per changelog page, 200 versions on a project page, 100 MCP
