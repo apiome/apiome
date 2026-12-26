@@ -100,7 +100,11 @@ After the release pull request merges, publish the release on GitHub:
 4. For a release candidate, tick **Set as a pre-release**.
 5. Select **Publish release**. GitHub creates the tag.
 
-A released version can be installed straight from its tag:
+The installer at `get.apiome.dev` installs the highest `cli-vX.Y.Z` tag by default, so users get a new
+release as soon as its tag exists. Until the first tag exists, the default install stops with an error.
+Release candidates are never picked by default.
+
+A released version can also be installed straight from its tag:
 
 ```bash
 curl -fsSL https://get.apiome.dev | sh -s -- --version cli-v0.142.0
