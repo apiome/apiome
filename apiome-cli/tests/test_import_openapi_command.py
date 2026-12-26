@@ -325,6 +325,90 @@ def test_import_openapi_uploads_the_document_as_written(
     assert "[local_validation_failed]" in result.stdout
 
 
+def _path_item(operation_id: str, *parameters: dict[str, object]) -> dict[str, object]:
+    """A path item with one ``get`` that declares *parameters*."""
+    return {
+        "get": {
+            "operationId": operation_id,
+            "parameters": list(parameters),
+            "responses": {"200": {"description": "OK"}},
+        }
+    }
+
+
+_ID_IN_QUERY = {"name": "id", "in": "query", "schema": {"type": "string"}}
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        pytest.param(
+            {"/items?format=json&id={id}": _path_item("getItem", _ID_IN_QUERY)},
+            id="literal-query-pair",
+        ),
+        pytest.param(
+            {
+                "/items?type=a&id={id}": _path_item("getA", _ID_IN_QUERY),
+                "/items?type=b&id={id}": _path_item("getB", _ID_IN_QUERY),
+            },
+            id="keys-that-differ-in-a-literal-value",
+        ),
+        pytest.param(
+            {
+                "/x?user={userId}&q={q}": _path_item(
+                    "getX",
+                    {"name": "userId", "in": "path", "required": True, "schema": {"type": "string"}},
+                )
+            },
+            id="template-named-unlike-its-query-key",
+        ),
+        pytest.param(
+            {
+                "/users/{id}": _path_item("getUser", {"$ref": "#/components/parameters/Id"}),
+                "/users/{userId}": _path_item(
+                    "getUserById",
+                    {"$ref": "#/components/parameters/UserIdParam"},
+                    {"$ref": "#/components/parameters/Expand"},
+                ),
+            },
+            id="equivalent-templates-with-ref-parameters",
+        ),
+    ],
+)
+def test_import_openapi_uploads_path_keys_and_ref_parameters_as_written(
+    httpx_mock: object,
+    tmp_path: Path,
+    paths: dict[str, object],
+) -> None:
+    """Regression (#7687): no path key is rewritten or merged, so no operation or parameter is lost."""
+    spec = {
+        "openapi": "3.0.3",
+        "info": {"title": "Demo", "version": "1.0.0"},
+        "paths": paths,
+        "components": {
+            "parameters": {
+                "Id": {"name": "id", "in": "path", "required": True, "schema": {"type": "string"}},
+                "UserIdParam": {
+                    "name": "userId",
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": "string"},
+                },
+                "Expand": {"name": "expand", "in": "query", "schema": {"type": "string"}},
+            }
+        },
+    }
+    spec_path = tmp_path / "path-keys.json"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    _mock_import_completed(httpx_mock)
+
+    result = runner.invoke(app, ["import", "openapi", str(spec_path)])
+
+    assert result.exit_code == 0, result.output
+    post = httpx_mock.get_requests()[0]  # type: ignore[attr-defined]
+    assert _import_request_payload(post)["spec"] == spec
+
+
 def test_import_openapi_lists_the_servers_normalisation_warnings(
     httpx_mock: object,
     tmp_path: Path,
