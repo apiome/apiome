@@ -4,10 +4,15 @@ Both lookups are cached in process with **single flight** (#7207, DBP-1.24): whe
 expires under load, one request reloads it and the rest wait for that load instead of each taking a
 pooled connection. An unknown tenant slug is cached too (a negative entry), so a stream of 404s for
 a tenant that does not exist costs one query per TTL, not one per request.
+
+The tenant's capture allow-list (RMK-6, #7730) is read in the same statement and cached with the
+limits. Unlike them it is also dropped as soon as it changes (:func:`invalidate_tenant_limits`).
 """
 
 from __future__ import annotations
 
+import ipaddress
+from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -45,7 +50,12 @@ _RESOLVE_TENANT_LIMITS = """
           LIMIT 1
         ),
         '{}'::jsonb
-      ) AS seats
+      ) AS seats,
+      (
+        SELECT s.capture_allowed_cidrs::text[]
+        FROM apiome.mock_consumer_capture_settings s
+        WHERE s.tenant_id = t.id
+      ) AS capture_allowed_cidrs
     FROM apiome.tenants t
     WHERE t.slug = %(tenant)s
       AND t.deleted_at IS NULL
@@ -64,11 +74,24 @@ _MONTHLY_USAGE = """
 """
 
 
+IpNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
 @dataclass(frozen=True)
 class TenantLimits:
+    """What the mock reads about a tenant once per TTL.
+
+    Attributes:
+        tenant_id: The tenant.
+        mock_rps: Requests per second one address may make.
+        mock_requests_per_month: Monthly quota; ``0`` means none.
+        capture_allowed: Networks whose calls may be recorded for a consumer without an API key.
+    """
+
     tenant_id: UUID
     mock_rps: float
     mock_requests_per_month: int
+    capture_allowed: tuple[IpNetwork, ...] = ()
 
 
 @dataclass
@@ -111,6 +134,7 @@ def limits_from_seats(
     tenant_id: UUID,
     seats: object,
     settings: Settings,
+    capture_allowed_cidrs: Iterable[str] | None = None,
 ) -> TenantLimits:
     return TenantLimits(
         tenant_id=tenant_id,
@@ -120,6 +144,7 @@ def limits_from_seats(
             "mock_requests_per_month",
             settings.default_mock_requests_per_month,
         ),
+        capture_allowed=tuple(ipaddress.ip_network(cidr) for cidr in capture_allowed_cidrs or ()),
     )
 
 
@@ -149,9 +174,24 @@ async def resolve_tenant_limits(
                 row = await cur.fetchone()
         if row is None:
             return None
-        return limits_from_seats(tenant_id=row["tenant_id"], seats=row.get("seats"), settings=settings)
+        return limits_from_seats(
+            tenant_id=row["tenant_id"],
+            seats=row.get("seats"),
+            settings=settings,
+            capture_allowed_cidrs=row.get("capture_allowed_cidrs"),
+        )
 
     return await _limits_cache.get_or_load(tenant_slug, _load)
+
+
+def invalidate_tenant_limits(tenant_slug: str) -> None:
+    """Forget one tenant's cached limits and capture allow-list (its settings changed)."""
+    _limits_cache.invalidate(tenant_slug)
+
+
+def clear_tenant_limits() -> None:
+    """Forget every tenant's cached limits (the NOTIFY listener reconnected)."""
+    _limits_cache.clear()
 
 
 async def resolve_monthly_usage(

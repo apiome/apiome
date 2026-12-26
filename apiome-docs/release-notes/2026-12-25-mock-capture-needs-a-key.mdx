@@ -1,0 +1,46 @@
+---
+slug: mock-capture-needs-a-key
+title: "Recording mock calls needs an API key"
+description: "A call tagged X-Mock-Capture is recorded only with an API key of the workspace, or from an address you list."
+authors: [apiome]
+---
+
+**Security fix.** Anyone who could reach a public mock could tag a call for one of your consumers and write
+into its capture session, fill it, or use up the workspace's sessions. (#7730)
+
+{/* truncate */}
+
+### Changed
+
+- **A tagged call is recorded only when the caller may record**: it sends an API key of the workspace in
+  `X-Api-Key`, uses a private capture URL, or comes from an address on the workspace's new allow-list. The
+  list is empty until you fill it.
+- **Any other tagged call is served as before** and answered `X-Mock-Capture: refused; reason=not-allowed`.
+  A field-usage report is answered `403`. The rule is the same for REST, GraphQL, gRPC and events.
+- **One key or address opens at most 20 new sessions at a time.** Calls past that are counted as
+  `too-many-new-sessions`.
+
+### Added
+
+- **Pacts → Settings → Mock capture** lists the networks that may record without a key, and sets how long
+  captured calls are kept. A list that covers every address needs a confirmation.
+- `apiome pact capture-settings show` and `set` do the same from a terminal.
+- `GET` and `PUT /v1/tenants/{tenant}/pact-captures/settings` carry `allowed_cidrs`. `PUT` changes only the
+  fields it is sent.
+- apiome-mock 0.28.0, apiome-rest 1.987.0 (OpenAPI 1.799.0). Migration V511.
+
+### Fixed
+
+- **Saving how long captured calls are kept now works.** `PUT …/pact-captures/settings` answered `200` but
+  the change was undone, so every workspace kept the default of 7 days.
+
+### What to do
+
+- **If your tests send `X-Mock-Capture`, add an API key** of the workspace in `X-Api-Key`. This includes
+  tests run by `apiome pact record` and the GitHub Action's `record` command. Or add `--capture-url` and
+  point the tests at `APIOME_MOCK_CAPTURE_URL`, which needs no key.
+- **Browser apps** that use the field-usage recorder should call the mock through a capture URL.
+- If a network you control cannot send a key, add it to the allow-list. If your mock is behind a reverse
+  proxy, first check that `APIOME_MOCK_TRUSTED_PROXIES` names the proxy.
+
+See [Who may record](/reference/mock-runtime/mock-consumer-capture#who-may-record).

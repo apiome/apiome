@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.0] - 2026-12-25
+
+### Security
+- **Mock capture needs an API key or an allow-listed address (RMK-6, #7730).** OpenAPI 1.799.0.
+  - `GET …/pact-captures/settings` returns `allowed_cidrs`, and `PUT` saves it: the networks whose
+    tagged mock calls are recorded without an API key. It is empty until somebody fills it.
+  - `PUT` changes only the fields it is sent, so a body with only `retention_days` works as before.
+  - A list that covers every address needs `confirm_any_address: true`.
+
+### Fixed
+- `PUT …/pact-captures/settings` answered 200 but rolled the save back, so the retention never changed.
+
 ## [1.986.2] - 2026-12-25
 
 ### Security

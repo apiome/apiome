@@ -139,7 +139,8 @@ A consumer with no Pact tests can still publish a pact: run its ordinary tests a
 [hosted mock](./pact-from-mock.mdx) and let `record` turn the calls into the pact. The tests get
 `APIOME_MOCK_URL`, `APIOME_MOCK_CAPTURE_HEADER` and `APIOME_MOCK_CAPTURE` in their environment; point
 the HTTP client at the first and send the header (`X-Mock-Capture: <consumer>@<version>`) on every
-request.
+request, with an API key of the workspace in `X-Api-Key`. A tagged call without a key is
+[not recorded](../../reference/mock-runtime/mock-consumer-capture.md#who-may-record).
 
 ```yaml
       - uses: apiome/apiome/pact-action@main

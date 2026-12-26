@@ -72,8 +72,8 @@ jobs:
 
 `record` wraps the test command: the tests get `APIOME_MOCK_URL` (where the mock answers),
 `APIOME_MOCK_CAPTURE_HEADER` (`X-Mock-Capture`) and `APIOME_MOCK_CAPTURE` (`<consumer>@<version>`) in
-their environment. Point the HTTP client at the first and send the header on every request; the
-action then waits for the mock to store the calls, writes `pacts/<consumer>-<provider>.json`, and
+their environment. Point the HTTP client at the first and send the header on every request, with an API
+key of the workspace in `X-Api-Key` (a tagged call without one is not recorded); the action then waits for the mock to store the calls, writes `pacts/<consumer>-<provider>.json`, and
 publishes it when the tests passed (`publish: false` only writes it).
 
 ```yaml

@@ -500,6 +500,12 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // RMK-6 (#7730): Pacts settings → Mock capture, dumped by `tests/pact-settings-capture-ui.test.tsx`.
+    id: 'pact-settings-capture',
+    mockup: 'contracts/settings.html',
+    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['pact-settings-capture.html'] },
+  },
+  {
     // PFX-8.14 (#7311): Pacts settings → Clean-up (keep-rules, If it ran now, Recently deleted),
     // dumped by `tests/pact-settings-cleanup-ui.test.tsx`.
     id: 'pact-settings-cleanup',

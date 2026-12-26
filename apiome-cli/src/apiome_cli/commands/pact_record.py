@@ -10,14 +10,16 @@
    this run's calls only (``--append`` keeps it).
 2. **Run.** Runs the command with ``APIOME_MOCK_URL`` (the mock's address),
    ``APIOME_MOCK_CAPTURE_HEADER`` (``X-Mock-Capture``) and ``APIOME_MOCK_CAPTURE``
-   (``<consumer>@<version>``) added to its environment — and ``APIOME_MOCK_CAPTURE_URL``, a private
-   capture URL, with ``--capture-url`` for clients that cannot add a header.
+   (``<consumer>@<version>``) added to its environment. The mock records a tagged call only with an
+   API key of the workspace in ``X-Api-Key``, or from an allow-listed address (RMK-6, #7730).
+   ``--capture-url`` also adds ``APIOME_MOCK_CAPTURE_URL``, a private capture URL for clients that
+   cannot add a header or a key.
 3. **Stop.** Waits until the mock has written the calls (the count stops changing), and revokes
    the capture URL.
 4. **Generate.** ``POST …/pact-broker/pacts/generate`` (PFX-9.2) turns the session into a pact,
    written to ``--pact-dir`` (``pacts/<consumer>-<provider>.json``). ``--fields read`` (PFX-9.8)
    expects only the response fields the tests reported reading — wrap ``fetch`` with the SDK's
-   ``fieldUsage`` hook (``recordFieldUsage({mockUrl: $APIOME_MOCK_URL, capture: $APIOME_MOCK_CAPTURE})``);
+   ``fieldUsage`` hook (``recordFieldUsage({mockUrl: $APIOME_MOCK_CAPTURE_URL})``, with ``--capture-url``);
    without a report the generation is refused with the reason.
 5. **Publish** (``--publish``): ``POST …/pact-broker/pacts/record`` (PFX-9.6) hands the pact, the
    command's result, the branch, tags and build URL to the mock's standing recording policy, which
@@ -404,7 +406,7 @@ def record(
     capture_url: bool = typer.Option(
         False,
         "--capture-url",
-        help="Also export APIOME_MOCK_CAPTURE_URL, a private capture URL for clients that cannot add a header.",
+        help="Also export APIOME_MOCK_CAPTURE_URL, a private capture URL for clients that cannot add a header or an API key.",
     ),
     settle_timeout: float = typer.Option(
         DEFAULT_SETTLE_SECONDS,
@@ -420,7 +422,8 @@ def record(
 
     Runs the command after -- with APIOME_MOCK_URL, APIOME_MOCK_CAPTURE_HEADER (X-Mock-Capture) and
     APIOME_MOCK_CAPTURE (<consumer>@<version>) in its environment; point the tests at the mock and send
-    the header. Then turns the calls into a pact (pacts/<consumer>-<provider>.json) and, with --publish,
+    the header together with an API key of the workspace in X-Api-Key, or use --capture-url, which needs
+    neither. Then turns the calls into a pact (pacts/<consumer>-<provider>.json) and, with --publish,
     hands it to the mock's recording policy, which publishes it, holds it for review or skips it. Exits with
     the command's code when it failed, 1 when nothing was recorded or the generation or publish was refused,
     else 0.
@@ -600,7 +603,9 @@ def _finish_steps(
     if session is None or not session.get("call_count"):
         outcome.problems.append(
             f"no call was recorded for {outcome.consumer}@{outcome.consumer_version}: point the tests at "
-            "$APIOME_MOCK_URL and send the header $APIOME_MOCK_CAPTURE_HEADER: $APIOME_MOCK_CAPTURE on every request"
+            "$APIOME_MOCK_URL and send the header $APIOME_MOCK_CAPTURE_HEADER: $APIOME_MOCK_CAPTURE on every request, "
+            "with an API key of the workspace in X-Api-Key (or use --capture-url, which needs neither); the mock "
+            "answers X-Mock-Capture: refused when a call may not be recorded"
         )
         return
     answer = _generate(

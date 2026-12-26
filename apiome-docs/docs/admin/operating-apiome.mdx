@@ -499,7 +499,10 @@ sweep on every replica deletes them every `APIOME_MOCK_SESSION_PURGE_INTERVAL_SE
 of `APIOME_MOCK_SESSION_PURGE_BATCH_SIZE` taken with `SKIP LOCKED`. Until it runs, an expired
 session still counts toward the limits, unless the same token is used again.
 
-**Consumer captures.** A call tagged for a consumer ([Capture for a consumer](../reference/mock-runtime/mock-consumer-capture.md))
+**Consumer captures.** Only a caller that
+[may record](../reference/mock-runtime/mock-consumer-capture.md#who-may-record) is captured: an API key of the
+workspace, a capture URL, or an address on the workspace's allow-list (empty by default). The list is read
+with the workspace's limits, cached with them, and dropped from the cache when it changes. A call tagged for a consumer ([Capture for a consumer](../reference/mock-runtime/mock-consumer-capture.md))
 is queued in memory and costs the request no statement. Every
 `APIOME_MOCK_CONSUMER_CAPTURE_FLUSH_INTERVAL_SECONDS`, the runtime redacts what is queued and writes
 it in one transaction, however many calls arrived. A graceful shutdown writes what is waiting. A
