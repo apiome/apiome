@@ -4,7 +4,7 @@
   *checked address*, so a DNS answer that flips between check and connect (rebinding) never reaches
   the socket;
 * the guard is really installed in the client's connection pool (a real loopback server is refused),
-  and only the mock root's exact origin is exempt;
+  and only a request marked mock-routed, to the mock root's exact origin, is exempt;
 * a blocked host is not retried; an unresolvable one is an ordinary connect error;
 * a request may use only its tool's method, and no method-override header naming another;
 * annotations follow the AGX-1.2 ``write_op`` flag, with an idempotency note on write tools.
@@ -21,6 +21,7 @@ import httpx
 import pytest
 
 from apiome_mcp.agent_safety_rails import (
+    MOCK_ROUTE_EXTENSION,
     GuardedNetworkBackend,
     MethodNotAllowedError,
     RequestTooLargeError,
@@ -29,6 +30,7 @@ from apiome_mcp.agent_safety_rails import (
     described_with_idempotency,
     enforce_declared_method,
     enforce_request_size,
+    mock_route_extensions,
     system_resolver,
     tool_annotations,
 )
@@ -203,7 +205,9 @@ def test_a_slow_resolution_is_a_connect_timeout(monkeypatch: pytest.MonkeyPatch)
 # ============================================================================
 
 
-async def _serve_once(sock_port: int, client: httpx.AsyncClient, url: str) -> httpx.Response:
+async def _serve_once(
+    sock_port: int, client: httpx.AsyncClient, url: str, extensions: dict[str, bool] | None = None
+) -> httpx.Response:
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         await reader.readuntil(b"\r\n\r\n")
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
@@ -213,7 +217,7 @@ async def _serve_once(sock_port: int, client: httpx.AsyncClient, url: str) -> ht
     server = await asyncio.start_server(handle, "127.0.0.1", sock_port, reuse_address=True)
     try:
         async with client:
-            return await client.get(url)
+            return await client.get(url, extensions=extensions)
     finally:
         server.close()
         await server.wait_closed()
@@ -239,11 +243,21 @@ def test_the_real_client_refuses_localhost_by_name() -> None:
         asyncio.run(_serve_once(port, client, f"http://localhost:{port}/pets"))
 
 
-def test_the_mock_origin_is_exempt() -> None:
+MARKED = {MOCK_ROUTE_EXTENSION: True}
+
+
+def test_a_mock_routed_request_to_the_mock_origin_is_exempt() -> None:
     port = _free_port()
     client = build_upstream_client(mock_base_url=f"http://127.0.0.1:{port}/root", timeout_seconds=2.0)
-    response = asyncio.run(_serve_once(port, client, f"http://127.0.0.1:{port}/root/acme/pets"))
+    response = asyncio.run(_serve_once(port, client, f"http://127.0.0.1:{port}/root/acme/pets", MARKED))
     assert (response.status_code, response.text) == (200, "ok")
+
+
+def test_an_unmarked_request_to_the_mock_origin_is_guarded() -> None:
+    port = _free_port()
+    client = build_upstream_client(mock_base_url=f"http://127.0.0.1:{port}/root", timeout_seconds=2.0)
+    with pytest.raises(UpstreamBlockedError):
+        asyncio.run(_serve_once(port, client, f"http://127.0.0.1:{port}/root/acme/pets"))
 
 
 @pytest.mark.parametrize(
@@ -254,7 +268,25 @@ def test_only_the_exact_mock_origin_is_exempt(variant: str) -> None:
     client = build_upstream_client(mock_base_url=f"http://127.0.0.1:{port}", timeout_seconds=2.0)
     url = variant.format(port=port, other=_free_port())
     with pytest.raises(UpstreamBlockedError):
-        asyncio.run(_serve_once(port, client, url))
+        asyncio.run(_serve_once(port, client, url, MARKED))
+
+
+@pytest.mark.parametrize(
+    ("path", "marked"),
+    [
+        ("/acme/petstore/1.0.0/pets", True),
+        ("/acme/petstore/1.0.0/", True),
+        ("/acme/petstore/1.0.0/pets?next=/../..", True),
+        ("/acme/petstore/1.0.0/../../../globex/inventory/1.0.0/items", False),
+        ("/acme/petstore/1.0.0/pets/../../2.0.0/pets", False),
+        ("/acme/petstore/1.0.0/../1.0.0-rc1/pets", False),
+        ("/acme/petstore/1.0.0/..", False),
+    ],
+)
+def test_only_a_request_inside_its_mount_is_marked_mock_routed(path: str, marked: bool) -> None:
+    mount = "http://mock.internal:8775/acme/petstore/1.0.0"
+    url = f"http://mock.internal:8775{path}"
+    assert mock_route_extensions(url, mount) == (MARKED if marked else {})
 
 
 def test_allow_private_reaches_a_private_upstream() -> None:

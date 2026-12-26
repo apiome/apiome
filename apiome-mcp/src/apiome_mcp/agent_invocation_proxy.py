@@ -29,7 +29,8 @@ into the MCP layer: an unexpected error becomes an ``invocation_failed`` result,
 
 **Safety rails (AGX-2.3, #4535).** Between injecting and sending, the request must use the tool's
 declared method and fit the request-body cap (:mod:`apiome_mcp.agent_safety_rails`); the upstream
-client's SSRF guard then refuses a ``prod`` host that resolves to a non-public address. Each refusal is
+client's SSRF guard then refuses a ``prod`` host that resolves to a non-public address. Only a ``mock``
+route that stays under its version's mount is exempt, the mock's origin alone never is. Each refusal is
 its own result (``method_not_allowed``, ``request_too_large``, ``upstream_blocked``) and nothing is
 sent. Quotas (AGX-3.2) run before the tool, in ``AgentQuotaMiddleware``.
 
@@ -80,6 +81,7 @@ from apiome_mcp.agent_safety_rails import (
     UpstreamBlockedError,
     enforce_declared_method,
     enforce_request_size,
+    mock_route_extensions,
 )
 from apiome_mcp.agent_telemetry import NOOP_TELEMETRY, SPAN_UPSTREAM, SPAN_VAULT, AgentTelemetry
 from apiome_mcp.agent_toolset_source import ServedTool, ServedToolset
@@ -378,6 +380,8 @@ class InvocationProxy:
                 secrets = _secret_values(injection)
 
         policy = self._config.policy
+        # Only a mock route may mark the request: the mark is what skips the SSRF guard.
+        extensions = mock_route_extensions(url, route.base_url) if route.is_mock else {}
         # Only the method and the status are recorded on this span: never the URL, which can carry
         # an injected query credential, nor any header.
         with self._telemetry.child(
@@ -385,7 +389,13 @@ class InvocationProxy:
         ) as upstream:
             try:
                 response = await self._send(
-                    client, request.method, url, headers=headers, content=request.content, policy=policy
+                    client,
+                    request.method,
+                    url,
+                    headers=headers,
+                    content=request.content,
+                    policy=policy,
+                    extensions=extensions,
                 )
             except UpstreamBlockedError as exc:
                 upstream.fail("blocked")

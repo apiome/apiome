@@ -1,0 +1,24 @@
+---
+slug: mcp-mock-exemption-follows-the-route
+title: "MCP: a spec cannot open the internal mock server to agents"
+description: "Only calls of mock toolsets skip the address check, not every call to the mock's address."
+authors: [apiome]
+---
+
+**Security fix.** A `prod` toolset whose spec named the mock server's own address as its server could call
+that internal listener on any path, including other workspaces' mocks. (#7642)
+
+{/* truncate */}
+
+### Fixed
+
+- **The mock exemption follows the toolset's target.** Only a `mock` toolset's calls skip the private-address
+  check. A `prod` call to the mock's address is checked like any other, and refused with `upstream_blocked`
+  when that address is private.
+- **A `mock` call stays inside its own version's mock.** A spec path that climbs out of it with `..` is no
+  longer exempt.
+- apiome-mcp 0.23.8.
+
+### For operators
+
+- Nothing to set. A toolset that relied on `prod` reaching a private mock should use the `mock` target.
