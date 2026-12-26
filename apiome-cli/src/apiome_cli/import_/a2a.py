@@ -17,6 +17,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from apiome_cli.import_.fetch import fetch_external, redact_url
+
 #: The well-known card path since A2A 0.3.
 WELL_KNOWN_AGENT_CARD_PATH = "/.well-known/agent-card.json"
 
@@ -80,20 +82,11 @@ def discover_agent_card_url(
         OSError: On a network failure, a non-404 HTTP error, or when no candidate serves a card.
     """
     candidates = well_known_agent_card_urls(base_url)
-    owns_client = client is None
-    http = client or httpx.Client(timeout=timeout, verify=verify, follow_redirects=True)
-    try:
-        for url in candidates:
-            try:
-                response = http.get(url)
-            except httpx.RequestError as exc:
-                raise OSError(f"Failed to fetch {url!r}: {exc}") from exc
-            if response.status_code in _NOT_FOUND_STATUSES:
-                continue
-            if response.status_code >= 400:
-                raise OSError(f"Failed to fetch {url!r}: HTTP {response.status_code}")
-            return url
-    finally:
-        if owns_client:
-            http.close()
-    raise OSError("No Agent Card found; tried " + ", ".join(candidates))
+    for url in candidates:
+        response = fetch_external(url, timeout=timeout, verify=verify, client=client)
+        if response.status_code in _NOT_FOUND_STATUSES:
+            continue
+        if response.status_code >= 400:
+            raise OSError(f"Failed to fetch {redact_url(url)}: HTTP {response.status_code}")
+        return url
+    raise OSError("No Agent Card found; tried " + ", ".join(dict.fromkeys(map(redact_url, candidates))))

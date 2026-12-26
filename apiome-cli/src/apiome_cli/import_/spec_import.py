@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import json
-from pathlib import Path
 from typing import Any
 
 from apiome_cli.client import api_paths
@@ -125,9 +124,3 @@ def post_spec_import_multipart(
         files={"file": (filename, file_bytes, content_type)},
         **({"headers": extra} if extra else {}),
     )
-
-
-def source_basename(path: str) -> str:
-    if path.startswith(("http://", "https://")):
-        return Path(path.split("?", 1)[0]).name
-    return Path(path).name

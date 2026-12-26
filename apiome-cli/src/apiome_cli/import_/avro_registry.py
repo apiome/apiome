@@ -17,14 +17,57 @@ uses to infer a crawled subject's strategy (``app.schema_registry_connector_sour
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from apiome_cli.client.schema_registry import STRATEGIES
 
-__all__ = ["avro_registry_schema_url", "avro_subject_name"]
+__all__ = [
+    "REGISTRY_AUTHORIZATION_ENV",
+    "avro_registry_schema_url",
+    "avro_subject_name",
+    "registry_headers",
+]
+
+#: Environment variable holding the ``Authorization`` header value for ``--registry``.
+REGISTRY_AUTHORIZATION_ENV = "APIOME_REGISTRY_AUTHORIZATION"
 
 #: The default ``--version``: the subject's newest version.
 LATEST = "latest"
+
+
+def registry_headers(values: Sequence[str], environ: Mapping[str, str]) -> dict[str, str]:
+    """The headers that sign in to a schema registry.
+
+    Args:
+        values: ``--header`` options, each ``Name: value``.
+        environ: The environment; ``APIOME_REGISTRY_AUTHORIZATION`` becomes ``Authorization``
+            unless a ``--header`` names that header.
+
+    Returns:
+        Header names and values; empty when neither source gives one.
+
+    Raises:
+        ValueError: For a header with no colon, no name or no value, or with characters HTTP
+            cannot carry. The message never repeats what was given: it may be a credential.
+    """
+    headers: dict[str, str] = {}
+    for raw in values:
+        name, _, value = raw.partition(":")
+        name, value = name.strip(), value.strip()
+        if not name or not value or not _is_header_text(name + value):
+            raise ValueError("--header must be 'Name: value', in printable ASCII")
+        headers[name] = value
+    authorization = environ.get(REGISTRY_AUTHORIZATION_ENV, "").strip()
+    if authorization and not any(name.lower() == "authorization" for name in headers):
+        if not _is_header_text(authorization):
+            raise ValueError(f"{REGISTRY_AUTHORIZATION_ENV} must be printable ASCII")
+        headers["Authorization"] = authorization
+    return headers
+
+
+def _is_header_text(text: str) -> bool:
+    return text.isascii() and text.isprintable()
 
 
 def avro_subject_name(

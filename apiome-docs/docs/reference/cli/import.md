@@ -194,7 +194,7 @@ apiome import auto [OPTIONS] PATH
 
 Import an Avro schema from a file, URL, stdin, archive, or a Confluent schema registry.
 
-Exactly one of INPUT, ``--file``, ``--url`` or ``--registry`` names the document. With ``--registry`` the schema is read from the registry's raw-schema route (``…/subjects/<subject>/versions/<version>/schema`` or ``…/schemas/ids/<id>/schema``) and imported through the registered ``avro`` adapter like any other source (MFI-12.6). The subject is ``--subject``, or is named from ``--topic`` / ``--record`` by ``--strategy``.
+Exactly one of INPUT, ``--file``, ``--url`` or ``--registry`` names the document. With ``--registry`` the schema is read from the registry's raw-schema route (``…/subjects/<subject>/versions/<version>/schema`` or ``…/schemas/ids/<id>/schema``) and imported through the registered ``avro`` adapter like any other source (MFI-12.6). The subject is ``--subject``, or is named from ``--topic`` / ``--record`` by ``--strategy``. A registry that needs a sign-in takes APIOME_REGISTRY_AUTHORIZATION (the ``Authorization`` value), ``--header``, or ``user:password@`` in its URL.
 
 ```text
 apiome import avro [OPTIONS] [INPUT]
@@ -220,6 +220,7 @@ apiome import avro [OPTIONS] [INPUT]
 | `--key` | flag |  |  | Import the topic's key schema (``<topic>-key``). |
 | `--version` | text |  |  | Subject version: ``latest`` (the default) or a number. |
 | `--schema-id` | integer |  |  | Global schema id to import instead of a subject version. |
+| `--header` | text (repeatable) |  |  | Header to send to the --registry only, for its sign-in (repeatable). An argument is visible to other processes; for an ``Authorization`` value prefer APIOME_REGISTRY_AUTHORIZATION. |
 | `--root` | text |  |  | Root document path inside a .zip/.tar.gz archive or a directory (MFI-29.1). |
 | `--dry-run` | flag |  |  | Validate and preview the import without persisting changes. |
 | `--import-timeout` | float range |  |  | Max seconds to wait for an async import job to finish, and the per-request HTTP timeout used while waiting (default 120). Increase for large specs that take longer than the default to import. Overrides the global --timeout for this import. |

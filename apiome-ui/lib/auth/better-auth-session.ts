@@ -98,16 +98,24 @@ export function buildBetterAuthCrossSubDomainCookies():
 /**
  * Build the Better Auth `advanced` options block.
  *
- * Only cross-subdomain cookie scoping is set here; every other cookie attribute (`httpOnly`,
- * `sameSite=lax`, `secure` in production, and the `__Secure-`/`__Host-` prefixes) is already Better
+ * Of the cookie attributes, only cross-subdomain scoping is set here; the others (`httpOnly`,
+ * `sameSite=lax`, `secure` in production, and the `__Secure-`/`__Host-` prefixes) are already Better
  * Auth's default.
  *
+ * Better Auth 1.7 compares the database with the schema it expects and fails every request that
+ * reads a session when they differ (#8251). Apiome's `users` table differs on purpose: it has no
+ * `image` column, and its `password` is required and set by the SSO hook (`sso-resolution.ts`), not by
+ * Better Auth. The migrations in `apiome-db` own the schema, so the comparison is off.
+ *
  * @returns The `advanced` config, carrying `crossSubDomainCookies` only when a shared parent domain
- *   applies; an empty object otherwise.
+ *   applies.
  */
 export function buildBetterAuthAdvancedOptions() {
   const crossSubDomainCookies = buildBetterAuthCrossSubDomainCookies();
-  return crossSubDomainCookies ? { crossSubDomainCookies } : {};
+  return {
+    database: { validateSchema: false },
+    ...(crossSubDomainCookies ? { crossSubDomainCookies } : {}),
+  };
 }
 
 /**

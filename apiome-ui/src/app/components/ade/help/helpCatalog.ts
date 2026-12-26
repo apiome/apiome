@@ -2725,6 +2725,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['metrics', 'alert', 'runbook', 'backlog', 'stuck', 'dead letter'],
   },
   {
+    id: 'upgrade-to-rc10-database',
+    title: 'Upgrade notes: database (RC10)',
+    summary: 'Migrations V400 to V490: the maintenance window, the steps, and the bloat check.',
+    page: 'apiome-docs/docs/admin/upgrade-to-rc10-database.mdx',
+    section: 'reference',
+    keywords: ['migration', 'maintenance window', 'V400', 'V490', 'bloat', 'vacuum'],
+  },
+  {
     id: 'upgrade-to-rc10-jobs',
     title: 'Upgrade notes: job handling (RC10)',
     summary: 'New roles, the job table and the 202 answer: what changes when you upgrade.',
