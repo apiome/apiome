@@ -1,0 +1,28 @@
+---
+slug: unsaved-edits-ask-first
+title: "Leaving a page with unsaved edits asks first"
+description: "Links, Back, shortcuts and the command palette no longer drop your changes, and single keys stay out of open dialogs."
+authors: [apiome]
+---
+
+**Fixed.** Several settings pages and editors dropped unsaved edits without a word when you followed a link,
+and a key pressed in an open dialog could move the page behind it. (#7866)
+
+{/* truncate */}
+
+### Fixed
+
+- **Unsaved edits ask before you leave** on [Roles](/workspace/roles), [SDK settings](/ship/sdk-settings), the
+  style guide editor, the API product editor, pact webhooks, verification settings, clean-up rules and a
+  tenant's document storage.
+- **Every way out asks:** a link, the browser's Back, the `G` shortcuts and the command palette, on every page
+  that already asked about links too.
+- **Single-key shortcuts leave open dialogs, panes and menus alone.** `⌘ K`, `⌘ ,` and `⌘ \` still work there.
+- **`N` on Tenants opens New tenant**, not New project. On Primitives, `N` and `I` do what their buttons say.
+- When a second confirmation replaces one that is still open, the first now counts as cancelled, so the
+  screen that asked is no longer left waiting.
+
+### Good to know
+
+- The product editor and verification settings hold several forms, so their question offers **Discard** and
+  **Cancel** only. Save each form with its own button.

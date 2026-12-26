@@ -39,6 +39,7 @@ jest.mock('@lib/db/project-pins', () => ({
   listPinnedProjectsForSession: () => mockListPinned(),
 }));
 
+import { registerLeaveGuard } from '../src/app/hooks/leaveCheck';
 import CommandPaletteHost from '../src/app/components/shell/CommandPaletteHost';
 import {
   isCommandPaletteMounted,
@@ -299,6 +300,23 @@ describe('Favorites (#542)', () => {
 
     await waitFor(() => expect(mockListPinned).toHaveBeenCalled());
     expect(within(dialog).queryByTestId('palette-group-favorite')).not.toBeInTheDocument();
+  });
+});
+
+describe('over unsaved work (RCU-62, #7866)', () => {
+  it('asks the dirty screen instead of navigating past it', async () => {
+    const ask = jest.fn();
+    const unregister = registerLeaveGuard({ ask });
+    try {
+      const user = userEvent.setup();
+      renderHost();
+      const dialog = await openWithChord(user);
+      await user.click(within(dialog).getByTestId('palette-item-jump-catalog'));
+      expect(ask).toHaveBeenCalledWith({ kind: 'link', href: findPlatformNavItem('catalog')!.href });
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
   });
 });
 

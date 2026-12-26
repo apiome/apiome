@@ -59,6 +59,7 @@ import {
   type TenantDocumentStoreDraft,
   type TenantDocumentStoreProbe,
 } from '@lib/tenant-document-store';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
 import { cn } from '@lib/utils';
 import {
   cleanupTenantDocumentStore,
@@ -167,8 +168,9 @@ export default function TenantDocumentStorageSection({ isAdmin, onDirtyChange }:
   const locationLocked = store !== null && (store.mode === 'tenant' || store.cleanupPending);
   const modeChanges = store !== null && draft !== null && draft.mode !== store.mode;
 
-  const save = async () => {
-    if (!draft || !valid) return;
+  /** Save the settings. Resolves to whether they were stored; the alert says why when not. */
+  const save = async (): Promise<boolean> => {
+    if (!draft || !valid) return false;
     setSaving(true);
     setError(null);
     setSaved(false);
@@ -176,12 +178,23 @@ export default function TenantDocumentStorageSection({ isAdmin, onDirtyChange }:
     try {
       adopt(await saveTenantDocumentStore(draft));
       setSaved(true);
+      return true;
     } catch (caught) {
       setError(messageOf(caught, 'Could not save document storage'));
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  // Also asked when the drawer closes, through `requestLeave` (TenantManageDrawer). Save is offered
+  // only when the settings could be saved.
+  const leaveGuard = useUnsavedChangesGuard({
+    dirty,
+    description: 'You have unsaved changes to document storage. Save them before you go, or discard them.',
+    onSave: valid && !readOnly ? save : undefined,
+    onDiscard: () => store && setDraft(draftFromStore(store)),
+  });
 
   const test = async () => {
     if (!draft) return;
@@ -692,6 +705,7 @@ export default function TenantDocumentStorageSection({ isAdmin, onDirtyChange }:
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {leaveGuard.dialog}
     </section>
   );
 }

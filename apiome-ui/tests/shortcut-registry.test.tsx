@@ -293,6 +293,70 @@ describe('the registry', () => {
   });
 });
 
+describe('inside an open overlay (RCU-62, #7866)', () => {
+  const jump = JUMP_SHORTCUTS.find((entry) => entry.navItemId === 'projects')!;
+
+  /**
+   * Put a focused button inside an overlay.
+   *
+   * @param role The overlay's role.
+   * @returns The button, and how to take the overlay away again.
+   */
+  function overlayButton(role: string) {
+    const overlay = document.createElement('div');
+    overlay.setAttribute('role', role);
+    const button = document.createElement('button');
+    overlay.appendChild(button);
+    document.body.appendChild(overlay);
+    button.focus();
+    return { button, remove: () => overlay.remove() };
+  }
+
+  it.each(['dialog', 'alertdialog', 'menu', 'listbox'])(
+    'ignores single keys and sequences from a role="%s"',
+    (role) => {
+      const run = jest.fn();
+      render(
+        <Bound
+          bindings={[
+            ...LIST_ACTION_SHORTCUTS.map((entry) => ({ ...entry, run })),
+            { ...SEARCH_SHORTCUT, run },
+            { ...SHORTCUT_SHEET_SHORTCUT, run },
+            { ...jump, run },
+          ]}
+        />
+      );
+      const { button, remove } = overlayButton(role);
+
+      for (const key of ['n', 'i', '/', '?', 'g', 'p']) {
+        // Not taken either: the key still belongs to whatever is inside the overlay.
+        expect(fireEvent.keyDown(button, { key })).toBe(true);
+      }
+      expect(run).not.toHaveBeenCalled();
+      remove();
+    }
+  );
+
+  it('does not finish a sequence that began before the overlay opened', () => {
+    const run = jest.fn();
+    render(<Bound bindings={[{ ...jump, run }]} />);
+    fireEvent.keyDown(document.body, { key: 'g' });
+    const { button, remove } = overlayButton('dialog');
+    fireEvent.keyDown(button, { key: 'p' });
+    expect(run).not.toHaveBeenCalled();
+    remove();
+  });
+
+  it('still answers the command-modifier chords, which fire while typing too', () => {
+    const run = jest.fn();
+    render(<Bound bindings={[{ ...PALETTE_SHORTCUT, run }]} />);
+    const { button, remove } = overlayButton('dialog');
+    fireEvent.keyDown(button, { key: 'k', metaKey: true });
+    expect(run).toHaveBeenCalledTimes(1);
+    remove();
+  });
+});
+
 describe('a sequence — G, then a letter', () => {
   const projects = JUMP_SHORTCUTS.find((jump) => jump.navItemId === 'projects')!;
   const catalog = JUMP_SHORTCUTS.find((jump) => jump.navItemId === 'catalog')!;

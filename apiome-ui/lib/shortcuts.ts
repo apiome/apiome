@@ -147,7 +147,7 @@ export interface ShortcutDefinition {
    */
   keys?: readonly string[];
   /**
-   * Whether the chord fires while the reader is typing.
+   * Whether the chord fires while the reader is typing, or from inside an open overlay.
    *
    * Defaults to **false** for every printable shortcut, which is the acceptance criterion:
    * a bare `N` in a filter box types an N. The three command-modifier chords the shell
@@ -266,6 +266,22 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   // `type` is normalised by the DOM, so an unknown or missing value reads as `text`.
   const type = (target as HTMLInputElement).type;
   return !NON_TEXT_INPUT_TYPES.has(type);
+}
+
+/** The overlays that own the keyboard while they are open. */
+const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
+/**
+ * Whether an event target is inside an open overlay: a dialog, drawer, popover, menu or listbox.
+ *
+ * A single key pressed there belongs to the overlay (RCU-62, #7866). `N` answered by the shell
+ * would navigate the page *under* a modal and drop the modal's state.
+ *
+ * @param target The event target, as `EventTarget | null`.
+ * @returns `true` when only a command-modifier chord may fire.
+ */
+export function isOverlayTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OVERLAY_SELECTOR) !== null;
 }
 
 /** `<input type>` values that accept no typed text, so a printable shortcut is safe there. */

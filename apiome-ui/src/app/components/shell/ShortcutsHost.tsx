@@ -15,6 +15,7 @@ import {
   SHORTCUT_SHEET_SHORTCUT,
   type ShortcutBinding,
 } from '@lib/shortcuts';
+import { guardedPush } from '@/app/hooks/leaveCheck';
 import { useShortcuts } from '@/app/hooks/useShortcuts';
 import { PALETTE_ACTIONS } from './commandPaletteModel';
 import ShortcutSheet from './ShortcutSheet';
@@ -111,7 +112,8 @@ export default function ShortcutsHost({ groups, currentTenantId = null }: Shortc
         // The model's own label, so the sheet and the rail row read the same.
         description: item.label,
         disabledReason: item.disabled ? item.disabledReason : undefined,
-        run: () => router.push(item.href),
+        // Asks first when the screen holds unsaved work, as a click on the rail row does.
+        run: () => guardedPush(router, item.href),
       });
     }
 
@@ -126,7 +128,7 @@ export default function ShortcutsHost({ groups, currentTenantId = null }: Shortc
         ...declaration,
         description: action.label,
         disabledReason: gated ? platformNavGatedReason(action.label) : undefined,
-        run: () => router.push(href),
+        run: () => guardedPush(router, href),
       });
     }
 

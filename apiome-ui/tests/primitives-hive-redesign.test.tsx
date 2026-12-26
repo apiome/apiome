@@ -61,6 +61,7 @@ jest.mock('sonner', () => ({
 
 import { toast } from 'sonner';
 
+import ShortcutsHost from '../src/app/components/shell/ShortcutsHost';
 import PrimitivesManagementClient from '../src/app/ade/dashboard/primitives/PrimitivesManagementClient';
 
 const PRIMITIVES = [
@@ -252,6 +253,20 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+describe('the N and I chips (RCU-62, #7866)', () => {
+  it.each([
+    ['n', 'Create primitive'],
+    ['i', 'Import from schema'],
+  ])('%s does what the “%s” button does, not what the shell binds', async (key, label) => {
+    render(<ShortcutsHost currentTenantId="tenant-1" />);
+    await renderScreen();
+    expect(screen.getByRole('button', { name: new RegExp(label) })).toBeEnabled();
+    fireEvent.keyDown(document.body, { key });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});
 
 describe('the page chrome', () => {
   it('draws one breadcrumb, one h1 and the mockup’s two header actions', async () => {
