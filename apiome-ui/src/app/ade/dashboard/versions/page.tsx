@@ -33,6 +33,7 @@ import {
   Link2,
   Workflow,
 } from 'lucide-react';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { DependenciesPanel } from '@/app/components/ade/graph/DependenciesPanel';
 import ArazzoWorkflowsPanel from '@/app/components/ade/workflows/ArazzoWorkflowsPanel';
 import { useArazzoWorkflowCount } from '@/app/components/ade/workflows/useArazzoWorkflowCount';
@@ -4334,38 +4335,40 @@ const Versions = () => {
                       {GITLIKE.marked ? <GitlikeFlag enabled /> : null}
                       <span>Left-to-right lanes, merge parents dashed.</span>
                     </div>
-                    <VersionHistoryGraphPanel
-                      key={versionBranches.map((b) => b.id).sort().join('|') || 'graph-branches'}
-                      versions={displayVersions.map((v) => ({
-                        id: v.id,
-                        version_id: v.version_id,
-                        parent_version_id: v.parent_version_id ?? null,
-                        merge_parent_version_id: v.merge_parent_version_id ?? null,
-                        created_at: v.created_at,
-                        shortMessage: v.shortMessage,
-                        commitMessage: v.message ?? null,
-                        authorName: v.author ?? v.creator_name ?? null,
-                        creatorId: v.creator_id ?? null,
-                      }))}
-                      branches={versionBranches.map((b) => ({
-                        id: b.id,
-                        name: b.name,
-                        tip_version_id: b.tip_version_id,
-                      }))}
-                      tags={versionTags.map((t) => ({
-                        id: t.id,
-                        name: t.name,
-                        version_id: t.version_id,
-                        immutable: t.immutable,
-                        protected: t.protected,
-                      }))}
-                      headRevisionId={headRevisionId}
-                      windowSize={historyGraphWindowSize}
-                      onWindowSizeIncrease={setHistoryGraphWindowSize}
-                      onCompareToPrimaryParent={handleHistoryGraphCompareToParent}
-                      onViewSpec={handleHistoryGraphViewSpec}
-                      onBranchFromRevision={openBranchFromRevisionDialog}
-                    />
+                    <PanelErrorBoundary key={selectedProjectId} what="the revision history graph">
+                      <VersionHistoryGraphPanel
+                        key={versionBranches.map((b) => b.id).sort().join('|') || 'graph-branches'}
+                        versions={displayVersions.map((v) => ({
+                          id: v.id,
+                          version_id: v.version_id,
+                          parent_version_id: v.parent_version_id ?? null,
+                          merge_parent_version_id: v.merge_parent_version_id ?? null,
+                          created_at: v.created_at,
+                          shortMessage: v.shortMessage,
+                          commitMessage: v.message ?? null,
+                          authorName: v.author ?? v.creator_name ?? null,
+                          creatorId: v.creator_id ?? null,
+                        }))}
+                        branches={versionBranches.map((b) => ({
+                          id: b.id,
+                          name: b.name,
+                          tip_version_id: b.tip_version_id,
+                        }))}
+                        tags={versionTags.map((t) => ({
+                          id: t.id,
+                          name: t.name,
+                          version_id: t.version_id,
+                          immutable: t.immutable,
+                          protected: t.protected,
+                        }))}
+                        headRevisionId={headRevisionId}
+                        windowSize={historyGraphWindowSize}
+                        onWindowSizeIncrease={setHistoryGraphWindowSize}
+                        onCompareToPrimaryParent={handleHistoryGraphCompareToParent}
+                        onViewSpec={handleHistoryGraphViewSpec}
+                        onBranchFromRevision={openBranchFromRevisionDialog}
+                      />
+                    </PanelErrorBoundary>
                   </Card>
                 ) : null}
 
@@ -5502,14 +5505,16 @@ const Versions = () => {
                         data-testid="compare-canvas-error"
                       />
                     ) : (
-                      <VersionCanvasCompare
-                        left={canvasCompareLeft}
-                        right={canvasCompareRight}
-                        leftLabel={`v${versions.find((v) => v.id === compareVersion1Id)?.version_id ?? '?'} (base)`}
-                        rightLabel={`v${versions.find((v) => v.id === compareVersion2Id)?.version_id ?? '?'} (compare)`}
-                        mode={canvasCompareViewMode}
-                        diff={canvasCompareDiff}
-                      />
+                      <PanelErrorBoundary key={canvasComparePairKey} what="the canvas comparison">
+                        <VersionCanvasCompare
+                          left={canvasCompareLeft}
+                          right={canvasCompareRight}
+                          leftLabel={`v${versions.find((v) => v.id === compareVersion1Id)?.version_id ?? '?'} (base)`}
+                          rightLabel={`v${versions.find((v) => v.id === compareVersion2Id)?.version_id ?? '?'} (compare)`}
+                          mode={canvasCompareViewMode}
+                          diff={canvasCompareDiff}
+                        />
+                      </PanelErrorBoundary>
                     )}
                   </div>
                 ) : null}

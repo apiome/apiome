@@ -68,6 +68,7 @@ import {
 } from '@lib/repository-file-spec-metadata';
 import type { AnalysisResult } from '@/app/utils/openapi-analyzer';
 import { analyzeSpecificationInWorker } from '@/app/utils/spec-analysis-client';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { RepositoryFileSpecRelationshipFlow } from '@/app/components/ade/dashboard/repositories/RepositoryFileSpecRelationshipFlow';
 import type { RepositoryFileStagedImportTarget } from '@/app/components/ade/dashboard/repositories/repositoryFileStagedImport';
 import { CODE_BLOCK_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
@@ -1416,7 +1417,9 @@ export function RepositoryFileDetail({
                         </Alert>
                       ) : null}
                       <div className="min-h-0 flex-1">
-                        <RepositoryFileSpecRelationshipFlow document={vizAnalysis?.document} />
+                        <PanelErrorBoundary key={file.id} what="the relationship diagram">
+                          <RepositoryFileSpecRelationshipFlow document={vizAnalysis?.document} />
+                        </PanelErrorBoundary>
                       </div>
                     </>
                   )}

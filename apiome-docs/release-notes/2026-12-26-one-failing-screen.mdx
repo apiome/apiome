@@ -1,0 +1,25 @@
+---
+slug: one-failing-screen
+title: "One failing screen no longer takes down the whole app"
+description: "The menu stays, you can try again, and an error id finds the failure in the server's log."
+authors: [apiome]
+---
+
+**Fixed.** An error in one screen replaced the whole app with a blank error page: no menu, and every unsaved
+edit gone. (#7820)
+
+{/* truncate */}
+
+### Fixed
+
+- **A page that fails keeps the menu beside it**, in the app and in the admin console, with **Try again**.
+- **A graph, canvas or code editor that fails no longer takes its page with it.** The rest of the page, and
+  what you typed there, stays. This covers the graphs on Versions, the export pictures, the repository
+  diagram, the workflow and dependency graphs, and the primitive and style guide editors.
+- **A slow page shows its outline** while it loads, instead of nothing.
+- **An unknown address says "Page not found"** and keeps the menu.
+
+### Good to know
+
+- A failure shows an **Error id**. Give it to your administrator, who can
+  [find the error by its id](/admin/operating-apiome#find-an-error-by-its-id).
