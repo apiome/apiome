@@ -206,7 +206,7 @@
  *
  * **Lifecycle placement (the piece OLO-10.6 deferred to this ticket).** Better Auth's generic
  * callback fetches the profile through `getUserInfo(tokens)` *before* it creates or links any user
- * (`plugins/generic-oauth/routes.mjs`); a custom `getUserInfo` therefore fully owns the decision. On
+ * (`api/routes/callback.mjs`); a custom `getUserInfo` therefore fully owns the decision. On
  * a non-admit it returns `null`, which makes Better Auth redirect to its OAuth error URL — and the
  * handler wrapper in `auth.ts` rewrites that redirect's `Location` to the engine's byte-identical
  * `/login?error=<code>` / `/signup/oauth?…` / linked-accounts path (OLO-1.5 contract). The override
@@ -223,8 +223,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 
-import type { GenericOAuthConfig } from 'better-auth/plugins/generic-oauth';
-import type { OAuth2Tokens, OAuth2UserInfo } from 'better-auth/oauth2';
+import type { GenericOAuthConfig, GenericOAuthUserInfo } from 'better-auth/plugins/generic-oauth';
+import type { OAuth2Tokens } from 'better-auth/oauth2';
 
 import {
   AUTH_ERROR_CODES,
@@ -2936,14 +2936,14 @@ export async function resolveLinkIntentUserId(provider: string): Promise<string 
 export function makeOAuthGetUserInfo(
   provider: string,
   deps: OAuthRunnerDeps = {}
-): (tokens: OAuth2Tokens) => Promise<OAuth2UserInfo | null> {
+): (tokens: OAuth2Tokens) => Promise<GenericOAuthUserInfo | null> {
   const store = deps.store ?? resolutionStore;
   const fetchImpl = deps.fetchImpl ?? (fetch as unknown as FetchLike);
   const resolveLink = deps.resolveLinkToUserId ?? resolveLinkIntentUserId;
   const envForRun = deps.env ?? process.env;
   const normalize = NORMALIZERS[provider];
 
-  return async (tokens: OAuth2Tokens): Promise<OAuth2UserInfo | null> => {
+  return async (tokens: OAuth2Tokens): Promise<GenericOAuthUserInfo | null> => {
     if (!normalize) {
       // A provider without a normalizer can never sign in — refuse on the stable code rather than
       // letting Better Auth fall through to its own handling.

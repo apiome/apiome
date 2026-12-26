@@ -128,6 +128,7 @@ describe('better-auth-session builders (OLO-10.3)', () => {
       process.env.BETTER_AUTH_URL = 'https://main.apiome.dev';
 
       expect(buildBetterAuthAdvancedOptions()).toEqual({
+        database: { validateSchema: false },
         crossSubDomainCookies: { enabled: true, domain: '.apiome.dev' },
       });
     });
@@ -136,7 +137,7 @@ describe('better-auth-session builders (OLO-10.3)', () => {
       process.env.NODE_ENV = 'development';
       process.env.BETTER_AUTH_URL = 'http://localhost:3000';
 
-      expect(buildBetterAuthAdvancedOptions()).toEqual({});
+      expect(buildBetterAuthAdvancedOptions()).toEqual({ database: { validateSchema: false } });
     });
   });
 

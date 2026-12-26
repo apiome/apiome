@@ -1,0 +1,27 @@
+---
+slug: sign-in-library-upgrade
+title: "The web app builds and signs people in again"
+description: "The sign-in library upgrade is finished. Your provider apps and callback addresses stay as they are."
+authors: [apiome]
+---
+
+**Fix.** The web app on `main` did not build after its sign-in library, Better Auth, moved to 1.7. The rest
+of the app now matches that version, and signing in works as it did before. (#8251)
+
+{/* truncate */}
+
+### Fixed
+
+- **The app builds and starts again**, on the database you already have.
+- **Provider sign-in keeps its callback address**, `/api/auth/oauth2/callback/<id>`. You do not need to change
+  anything at Google, Microsoft, GitHub or any other provider.
+- **Two-factor still applies to provider sign-in.** The new library version could be sent a provider's ID token
+  directly, which would have skipped the second factor. Apiome refuses that.
+- **A first enterprise SSO sign-in still creates the account** and adds the person to the workspace.
+- apiome-ui 0.794.13.
+
+### What to do
+
+Nothing. If you deployed from `main` and the image failed to build, build it again.
+
+See [Sign-in providers](/admin/auth-providers).
