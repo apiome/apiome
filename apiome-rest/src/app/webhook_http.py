@@ -9,7 +9,8 @@ the replica.
 :func:`send_bounded` is the one way the three senders talk to a receiver now:
 
 * the response is **streamed**, and at most ``max_bytes`` of its body are kept (the senders only
-  ever show the first few thousand characters);
+  ever show the first few thousand characters). The reading itself is
+  :func:`app.bounded_http.send_bounded`, shared with live import discovery (#7560);
 * the body is read under one **total deadline** (``APIOME_WEBHOOK_DELIVERY_TIMEOUT_SECONDS``, 30 s
   by default), measured from the moment the request is sent. When it passes, reading stops and the
   part read so far is returned. The status line and headers have already arrived by then, so the
@@ -26,10 +27,12 @@ cannot bound that phase as a whole). The delivery tick's join timeout
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
 import httpx
+
+from . import bounded_http
+from .bounded_http import BoundedResponse
 
 __all__ = [
     "DEFAULT_DEADLINE_SECONDS",
@@ -48,38 +51,6 @@ DEFAULT_DEADLINE_SECONDS = 30.0
 MAX_RESPONSE_BYTES = 16 * 1024
 #: The longest the connection may take to open, whatever the deadline.
 _CONNECT_SECONDS = 10.0
-
-
-@dataclass(frozen=True)
-class BoundedResponse:
-    """The part of a receiver's answer a sender keeps.
-
-    Attributes:
-        status_code: The HTTP status.
-        reason_phrase: The status line's reason (``OK``, ``Not Found``…).
-        headers: The response headers.
-        content: At most ``max_bytes`` of the body, as received (decoded from gzip and the like).
-        truncated: True when the body was cut: it was longer than ``max_bytes``, or the deadline
-            passed before it ended.
-        encoding: The charset the headers name, or ``None``.
-        latency_ms: Milliseconds from sending the request to the end of the read.
-    """
-
-    status_code: int
-    reason_phrase: str
-    headers: httpx.Headers
-    content: bytes
-    truncated: bool
-    encoding: Optional[str]
-    latency_ms: int
-
-    @property
-    def text(self) -> str:
-        """The kept body as text; a character cut in half at the limit becomes ``U+FFFD``."""
-        try:
-            return self.content.decode(self.encoding or "utf-8", errors="replace")
-        except LookupError:  # an unknown charset name
-            return self.content.decode("utf-8", errors="replace")
 
 
 def delivery_deadline_seconds() -> float:
@@ -182,35 +153,13 @@ def send_bounded(
         httpx.HTTPError: No answer arrived (connect error, timeout before the status line…).
         ValueError: The SSRF guard refused the destination.
     """
-    deadline = float(deadline_seconds if deadline_seconds is not None else delivery_deadline_seconds())
-    limit = max(0, int(max_bytes))
-    started = clock()
-    with client.stream(method, url, content=content, headers=dict(headers)) as response:
-        kept = bytearray()
-        truncated = False
-        try:
-            for chunk in response.iter_bytes():
-                room = limit - len(kept)
-                if len(chunk) > room:
-                    kept += chunk[:room]
-                    truncated = True
-                    break
-                kept += chunk
-                if clock() - started >= deadline:
-                    # The answer is still coming: keep what arrived and stop waiting for the rest.
-                    truncated = True
-                    break
-        except httpx.TimeoutException:
-            # The status line already arrived; a body that stalls past the read timeout is cut
-            # like one that drips past the deadline, so the outcome keeps its status.
-            truncated = True
-        latency_ms = int((clock() - started) * 1000)
-        return BoundedResponse(
-            status_code=response.status_code,
-            reason_phrase=getattr(response, "reason_phrase", "") or "",
-            headers=response.headers,
-            content=bytes(kept),
-            truncated=truncated,
-            encoding=getattr(response, "charset_encoding", None),
-            latency_ms=latency_ms,
-        )
+    return bounded_http.send_bounded(
+        client,
+        method,
+        url,
+        content=content,
+        headers=headers,
+        deadline_seconds=float(deadline_seconds if deadline_seconds is not None else delivery_deadline_seconds()),
+        max_bytes=max_bytes,
+        clock=clock,
+    )
