@@ -365,6 +365,8 @@
         "--ci": "Gate deploys and tell people → Open pull requests (GitHub)",
         "--ci-environment": "Gate deploys and tell people → Environment",
         "--write-secrets": "Connect your pipelines → Write secrets to repositories",
+        "--ci-token": "Connect your pipelines → The key to store (or the key created there)",
+        "--yes": "Connect your pipelines → the Write secrets button is the confirmation",
         "--dry-run": "Gate deploys and tell people → Show the workflow (nothing is created until a section\u2019s own button)",
         "--output": "The page itself",
         "--broker-base-url": "The workspace you are signed in to",

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID, uuid4
 
 import pytest
-from fastmcp.exceptions import NotFoundError, ToolError
+from fastmcp.exceptions import ToolError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
@@ -89,7 +89,7 @@ def test_build_spec_get_openapi_not_found() -> None:
     async def run() -> None:
         await build_spec_get_openapi_response(pool, spec_id=str(uuid4()))
 
-    with pytest.raises(NotFoundError, match="Unknown or non-public"):
+    with pytest.raises(ToolError, match="Unknown or non-public"):
         asyncio.run(run())
 
 
@@ -293,7 +293,7 @@ def test_build_spec_get_openapi_deny_all_raises_without_query() -> None:
     async def run() -> None:
         await build_spec_get_openapi_response(pool, spec_id=str(uuid4()), auth_ctx=auth)
 
-    with pytest.raises(NotFoundError, match="Unknown or non-public"):
+    with pytest.raises(ToolError, match="Unknown or non-public"):
         asyncio.run(run())
     pool.connection.assert_not_called()
 

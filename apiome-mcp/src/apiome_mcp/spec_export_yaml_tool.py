@@ -9,15 +9,17 @@ from psycopg_pool import AsyncConnectionPool
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.settings import get_settings
 from apiome_mcp.spec_get_openapi_tool import build_spec_get_openapi_response
+from apiome_mcp.tool_errors import sanitize_upstream_errors
 
 
+@sanitize_upstream_errors
 async def build_spec_export_yaml_response(
     pool: AsyncConnectionPool,
     *,
     spec_id: str,
     auth_ctx: McpAuthContext | None = None,
 ) -> dict[str, str]:
-    """Return ``openapi_yaml`` text for ``spec_id``, or raise ``NotFoundError`` / ``ToolError``."""
+    """Return ``openapi_yaml`` text for ``spec_id``, or raise ``ToolError``."""
     spec = await build_spec_get_openapi_response(
         pool,
         spec_id=spec_id,

@@ -1,0 +1,23 @@
+---
+slug: cli-pact-setup-ci-token
+title: "apiome pact setup asks for a separate CI key"
+description: "--write-secrets stores only the key you pass with --ci-token, and asks before writing it."
+authors: [apiome]
+---
+
+**Security fix.** `apiome pact setup --write-secrets` copied the key it was running with, a login or
+admin key included, into every linked GitHub repository without asking. (#7671)
+
+{/* truncate */}
+
+## Fixed
+
+- **Your own key is no longer written to repositories.** Pass the key your pipelines will use as
+  `--ci-token`. The key the command runs with, and the one saved by `apiome login`, are refused.
+- **It asks first.** The repositories are listed, and nothing changes if you say no.
+
+## What changes for you
+
+- A script that runs `--write-secrets` must now pass `--ci-token` and `--yes`.
+- If you ran it before, check the `PACT_BROKER_TOKEN` secret in your repositories. Write a
+  **Pact: consumer + deploy** key over it, and revoke the old key under **API keys**.

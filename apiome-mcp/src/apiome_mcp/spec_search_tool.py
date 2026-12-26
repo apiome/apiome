@@ -19,13 +19,14 @@ from apiome_mcp.cursor_codec import (
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.spec_authorization import build_mcp_scope_named_predicate, is_unrestricted_predicate
 from apiome_mcp.spec_listing_sql import LISTED_PROJECT, listed_version
+from apiome_mcp.tool_errors import InvalidToolArgumentError, sanitize_upstream_errors
 
 SEARCH_CURSOR_VERSION = 1
 MAX_PAGE_SIZE = 100
 DEFAULT_PAGE_SIZE = 50
 
 
-class InvalidSpecSearchCursorError(ValueError):
+class InvalidSpecSearchCursorError(InvalidToolArgumentError):
     """Raised when ``cursor`` cannot be decoded or fails validation."""
 
 
@@ -173,10 +174,11 @@ def normalize_search_query(q: str) -> str:
     """Strip leading/trailing whitespace; reject empty queries."""
     s = str(q).strip()
     if not s:
-        raise ValueError("q must be a non-empty search string.")
+        raise InvalidToolArgumentError("q must be a non-empty search string.")
     return s
 
 
+@sanitize_upstream_errors
 async def build_spec_search_response(
     pool: AsyncConnectionPool,
     *,

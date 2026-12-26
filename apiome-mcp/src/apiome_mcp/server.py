@@ -93,7 +93,9 @@ async def database_lifespan(server: Any) -> Any:
             await pool.close()
 
 
-mcp = FastMCP("Apiome", lifespan=database_lifespan)
+# RCM-9 (#7640): an unexpected exception answers "Error calling tool 'x'" without its text. A message
+# meant for the client is a ToolError (see apiome_mcp.tool_errors).
+mcp = FastMCP("Apiome", lifespan=database_lifespan, mask_error_details=True)
 # Middleware run order is reversed on the way in (last added runs first).
 # Inbound: Stash Bearer → key gate → registry fail-closed → capability gate → tool.
 # The key gate refuses every request but ping (and a stdio initialize) without a valid MCP API key.

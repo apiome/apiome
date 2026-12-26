@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastmcp.exceptions import NotFoundError
+from fastmcp.exceptions import ToolError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.spec_describe_operation_tool import RefBudget, _default_budget, resolve_openapi_refs
 from apiome_mcp.spec_get_openapi_tool import build_spec_get_openapi_response
 from apiome_mcp.spec_list_components_tool import MCP_COMPONENT_KINDS
+from apiome_mcp.tool_errors import sanitize_upstream_errors
 
 
 def extract_resolved_component(
@@ -41,6 +42,7 @@ def extract_resolved_component(
     return resolve_openapi_refs(spec, raw, frozenset(), budget)
 
 
+@sanitize_upstream_errors
 async def build_spec_describe_component_response(
     pool: AsyncConnectionPool,
     *,
@@ -49,7 +51,7 @@ async def build_spec_describe_component_response(
     name: str,
     auth_ctx: McpAuthContext | None = None,
 ) -> Any:
-    """Return resolved component definition for ``spec_id`` / ``kind`` / ``name``, or raise ``NotFoundError``."""
+    """Return resolved component definition for ``spec_id`` / ``kind`` / ``name``, or raise ``ToolError``."""
     spec = await build_spec_get_openapi_response(
         pool,
         spec_id=spec_id,
@@ -60,5 +62,5 @@ async def build_spec_describe_component_response(
     # Expansion is CPU-bound; keep it off the event loop.
     resolved = await asyncio.to_thread(extract_resolved_component, spec, str(kind), str(name), _default_budget())
     if resolved is None:
-        raise NotFoundError("Unknown component kind or name for this spec.")
+        raise ToolError("Unknown component kind or name for this spec.")
     return resolved

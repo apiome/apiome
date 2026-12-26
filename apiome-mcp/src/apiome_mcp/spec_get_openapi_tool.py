@@ -21,7 +21,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from app.openapi_generator import generate_openapi_spec
-from fastmcp.exceptions import NotFoundError, ToolError
+from fastmcp.exceptions import ToolError
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
@@ -34,6 +34,7 @@ from apiome_mcp.spec_authorization import (
 )
 from apiome_mcp.spec_document_cache import DOCUMENT_CACHE, compact_json_size
 from apiome_mcp.spec_openapi_loaders import OpenApiPart, load_openapi_inputs
+from apiome_mcp.tool_errors import InvalidToolArgumentError, sanitize_upstream_errors
 
 _GET_OPENAPI_QUERY_ANONYMOUS = """
     SELECT
@@ -102,11 +103,11 @@ LIMIT 1
 def _parse_spec_id(raw: str) -> UUID:
     s = str(raw).strip()
     if not s:
-        raise ValueError("spec_id is required.")
+        raise InvalidToolArgumentError("spec_id is required.")
     try:
         return UUID(s)
     except ValueError as exc:
-        raise ValueError("Invalid spec_id: expected a UUID.") from exc
+        raise InvalidToolArgumentError("Invalid spec_id: expected a UUID.") from exc
 
 
 def _project_description(row: dict[str, Any]) -> str | None:
@@ -171,12 +172,12 @@ async def _load_spec_part(
 
     Raises:
         ValueError: ``spec_id`` is empty or not a UUID.
-        NotFoundError: The revision does not exist or the caller may not read it.
+        ToolError: The revision does not exist or the caller may not read it.
     """
     sid = _parse_spec_id(spec_id)
 
     if auth_ctx is not None and auth_ctx.scope.deny_all:
-        raise NotFoundError("Unknown or non-public spec.")
+        raise ToolError("Unknown or non-public spec.")
 
     cached: tuple[Any, int] | None = None
     full: tuple[Any, int] | None = None
@@ -185,7 +186,7 @@ async def _load_spec_part(
         async with conn.cursor(row_factory=dict_row) as cur:
             row = await _resolve_spec_row(cur, sid, auth_ctx)
         if row is None:
-            raise NotFoundError("Unknown or non-public spec.")
+            raise ToolError("Unknown or non-public spec.")
 
         freshness = _freshness(row)
         key = (part, row["id"], freshness)
@@ -253,7 +254,7 @@ async def build_spec_part_response(
 
     Raises:
         ValueError: ``spec_id`` is empty or not a UUID.
-        NotFoundError: The revision does not exist or the caller may not read it.
+        ToolError: The revision does not exist or the caller may not read it.
     """
     value, _ = await _load_spec_part(
         pool,
@@ -266,6 +267,7 @@ async def build_spec_part_response(
     return value
 
 
+@sanitize_upstream_errors
 async def build_spec_get_openapi_response(
     pool: AsyncConnectionPool,
     *,
@@ -274,7 +276,7 @@ async def build_spec_get_openapi_response(
     apply_json_payload_cap: bool = True,
     private_access_audit_tool: str = "spec.get_openapi",
 ) -> dict[str, Any]:
-    """Return OpenAPI 3.1 document dict for ``spec_id``, or raise ``NotFoundError`` / ``ToolError``.
+    """Return OpenAPI 3.1 document dict for ``spec_id``, or raise ``ToolError``.
 
     When ``apply_json_payload_cap`` is False, skip the compact JSON byte limit (used by YAML export,
     which applies its own UTF-8 cap). ``private_access_audit_tool`` names the tool stored when a private

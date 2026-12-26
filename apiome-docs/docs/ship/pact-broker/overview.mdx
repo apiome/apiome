@@ -116,7 +116,8 @@ export PACT_BROKER_TOKEN=$APIOME_API_KEY
 apiome pact setup                       # show the six sections and how far the set-up is
 apiome pact setup --from-projects \
   --environments production,staging --require-contract \
-  --ci github --write-secrets           # pacticipants, environments, pull requests, secrets
+  --ci github --write-secrets \
+  --ci-token "$PIPELINE_API_KEY"        # pacticipants, environments, pull requests, secrets
 apiome pact setup --from-projects --ci github --dry-run   # print what a run would do
 ```
 
@@ -127,13 +128,22 @@ apiome pact setup --from-projects --ci github --dry-run   # print what a run wou
 | `--require-contract` | With `--environments`: can-i-deploy to production requires a contract |
 | `--ci github` | Opens the pull requests of section 6 for every GitHub repository a pacticipant names, and prints the workflow for any it could not open one in. Other CI systems have recipes on [Run Pact in CI](./ci-pact.mdx) |
 | `--ci-environment name` | The environment the pipeline asks about (default: `production`, else the first) |
-| `--write-secrets` | Stores this command's own broker address and key as the two Actions secrets |
+| `--write-secrets` | Stores the broker address and the `--ci-token` key as the two Actions secrets in every registered GitHub repository with a linked account, after listing them and asking |
+| `--ci-token key` | With `--write-secrets`: the API key to store as `PACT_BROKER_TOKEN` |
+| `--yes`, `-y` | With `--write-secrets`: writes without asking. Needed where there is no terminal to ask on |
 | `--dry-run` | Prints what a run would do and changes nothing |
 
 Every pacticipant, environment and repository ends as one line — created, already there, opened,
 written, or skipped with the reason. The command exits `1` when anything failed; a repository
-skipped with a reason is not a failure. The command cannot create its own first key: create one on
-the page or under [API keys](../../workspace/api-keys.mdx).
+skipped with a reason is not a failure. The command cannot create a key: create one on the page or
+under [API keys](../../workspace/api-keys.mdx).
+
+`--write-secrets` never stores the key the command runs with, or the one saved in the CLI's config
+file (where `apiome login` puts its key): the first can do far more than a pipeline needs, and the
+second stops working after 14 days. Create a key with the **Pact: consumer + deploy** preset (add
+`pact:verify` for a provider) and pass it as `--ci-token`. The command lists every repository before
+it writes, and answering no changes nothing. Without a terminal it needs `--yes`, or it stops with
+exit `1`.
 
 The page reads `GET /v1/tenants/{t}/pact-setup` and saves its own marks with `PUT` on the same path;
 secrets and pull requests are `POST …/pact-setup/github/secrets` and

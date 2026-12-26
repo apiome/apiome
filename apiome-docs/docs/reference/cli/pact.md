@@ -727,7 +727,7 @@ apiome pact scaffold-provider-tests [OPTIONS]
 
 Set up pacts: pacticipants, environments and pipelines, or show how far the set-up is.
 
-With no flag, shows the six sections of the guided set-up (GET …/pact-setup). Each flag sets one part up and leaves what already exists alone, so the command can be run again. Reading needs pacts:view, creating pacts:create, --ci and --write-secrets pacts:delete. Exits 1 when anything failed; a repository skipped with a reason is not a failure.
+With no flag, shows the six sections of the guided set-up (GET …/pact-setup). Each flag sets one part up and leaves what already exists alone, so the command can be run again. Reading needs pacts:view, creating pacts:create, --ci and --write-secrets pacts:delete. --write-secrets needs --ci-token, a separate key for your pipelines, and lists the repositories before it writes; with no terminal to ask on, pass --yes. Exits 1 when anything failed; a repository skipped with a reason is not a failure.
 
 ```text
 apiome pact setup [OPTIONS]
@@ -742,7 +742,9 @@ apiome pact setup [OPTIONS]
 | `--require-contract` | flag |  |  | With --environments: can-i-deploy to production requires a contract. |
 | `--ci` | text |  |  | Open pull requests adding can-i-deploy and record-deployment. Only: github. |
 | `--ci-environment` | text |  |  | The environment the pipeline asks about (default: production, else the first). |
-| `--write-secrets` | flag |  |  | Store this command's broker address and key as Actions secrets in the workspace's GitHub repositories. |
+| `--write-secrets` | flag |  |  | Store the broker address and the --ci-token key as Actions secrets in every linked GitHub repository of the workspace. Lists them and asks first. |
+| `--ci-token` | text |  |  | With --write-secrets: the API key to store as PACT_BROKER_TOKEN. Not the key this command runs with, nor the saved one. |
+| `--yes`, `-y` | flag |  |  | With --write-secrets: write without asking. |
 | `--dry-run` | flag |  |  | Print what a run would do; change nothing. |
 | `--output`, `-o` | text | `table` |  | table, json or markdown. |
 | `--broker-base-url`, `-b` | text |  |  | Broker base URL, https://&lt;api&gt;/v1/tenants/&lt;tenant&gt;/pact-broker (overrides PACT_BROKER_BASE_URL). |
