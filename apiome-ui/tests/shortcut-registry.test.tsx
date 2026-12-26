@@ -214,6 +214,25 @@ describe('the registry', () => {
     expect(shell).toHaveBeenCalledTimes(1);
   });
 
+  it('lets a page keep its key from a fallback that registered later', () => {
+    const shell = jest.fn();
+    const page = jest.fn();
+    const declaration = LIST_ACTION_SHORTCUTS[0];
+
+    const first = render(<Bound bindings={[{ ...declaration, description: 'page', run: page }]} />);
+    render(<Bound bindings={[{ ...declaration, fallback: true, run: shell }]} />);
+
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(page).toHaveBeenCalledTimes(1);
+    expect(shell).not.toHaveBeenCalled();
+    // The sheet prints the binding that fires.
+    expect(groupShortcutsByScope(getActiveShortcuts())[0].shortcuts[0].description).toBe('page');
+
+    first.unmount();
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(shell).toHaveBeenCalledTimes(1);
+  });
+
   it('never fires a printable shortcut while the reader is typing', () => {
     const run = jest.fn();
     render(<Bound bindings={[{ ...SEARCH_SHORTCUT, run }]} />);

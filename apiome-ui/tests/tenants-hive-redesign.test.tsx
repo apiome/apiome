@@ -314,6 +314,20 @@ describe('the N chip on New tenant (RCU-62, #7866)', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('opens Create tenant on a direct load, when the shell registers after the page', async () => {
+    // `AppShell`'s order: the page, then the host, in one commit.
+    render(
+      <>
+        <TenantsPage />
+        <ShortcutsHost currentTenantId="t-acme" />
+      </>
+    );
+    expect(await screen.findByText('Acme Corp')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(await screen.findByTestId('create-tenant-dialog')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('does nothing from inside the manage drawer', async () => {
     render(<ShortcutsHost currentTenantId="t-acme" />);
     await renderPage();

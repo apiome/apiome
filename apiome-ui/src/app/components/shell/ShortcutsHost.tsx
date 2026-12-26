@@ -126,6 +126,8 @@ export default function ShortcutsHost({ groups, currentTenantId = null }: Shortc
       const href = action.href;
       actions.push({
         ...declaration,
+        // A page's own `N` or `I` wins, even when the page registered before this host did.
+        fallback: true,
         description: action.label,
         disabledReason: gated ? platformNavGatedReason(action.label) : undefined,
         run: () => guardedPush(router, href),

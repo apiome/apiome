@@ -38,7 +38,8 @@ import {
  * Registration is a stack and the **most recent registration wins**, so a list page that
  * binds `/` to its own filter box takes the key from the shell's palette for as long as it
  * is mounted, and hands it back when it unmounts. That is the same rule the preferences and
- * command-palette buses already use for their hosts.
+ * command-palette buses already use for their hosts. The exception is a binding marked
+ * `fallback` (the shell's `N` and `I`), which yields to any other, however late it registered.
  *
  * ### Where a keystroke may fire
  *
@@ -119,10 +120,17 @@ export function resetShortcutSequence(): void {
  * hands out a new function on every render without ever re-registering. Reading live is what
  * makes the second press of `⌘\` the opposite of the first.
  *
- * @returns The registry, oldest registration first, as a fresh array the caller may reorder.
+ * Fallback bindings come before all others, as if registered first, so the engine and the sheet
+ * both let any other binding win over them whatever the mount order.
+ *
+ * @returns The registry, lowest precedence first, as a fresh array the caller may reorder.
  */
 function liveBindings(): ShortcutBinding[] {
-  return sources.flatMap((source) => source.read());
+  const bindings = sources.flatMap((source) => source.read());
+  return [
+    ...bindings.filter((binding) => binding.fallback),
+    ...bindings.filter((binding) => !binding.fallback),
+  ];
 }
 
 /**

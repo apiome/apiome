@@ -156,6 +156,13 @@ export interface ShortcutDefinition {
    * half-way through a filter is a palette that fails at the one moment it is wanted.
    */
   allowWhileTyping?: boolean;
+  /**
+   * Whether this binding yields the key to any other binding that claims it.
+   *
+   * The shell sets it on `N` and `I`. Registration order alone cannot settle those: on a direct
+   * load the page's effects run before the shell's, so the shell would be the most recent.
+   */
+  fallback?: boolean;
 }
 
 /**
@@ -505,8 +512,9 @@ export interface ListActionShortcutDefinition extends ShortcutDefinition {
  * the chip beside it and the row a reader clicks instead all lead to one dialog.
  *
  * They are `list` scope because that is where a reader meets them, and because a list page
- * that owns a better `N` (its own "New…" dialog, no navigation) registers over the top of
- * this one for as long as it is mounted.
+ * that owns a better `N` (its own "New…" dialog, no navigation) takes the key from this one
+ * for as long as it is mounted, whichever of the two registered first
+ * ({@link ShortcutDefinition.fallback}).
  */
 export const LIST_ACTION_SHORTCUTS: readonly ListActionShortcutDefinition[] = [
   {

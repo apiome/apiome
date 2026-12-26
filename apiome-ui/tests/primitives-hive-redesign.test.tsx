@@ -259,8 +259,9 @@ describe('the N and I chips (RCU-62, #7866)', () => {
     ['n', 'Create primitive'],
     ['i', 'Import from schema'],
   ])('%s does what the “%s” button does, not what the shell binds', async (key, label) => {
-    render(<ShortcutsHost currentTenantId="tenant-1" />);
     await renderScreen();
+    // After the page, as on a direct load: `AppShell` mounts the host behind its children.
+    render(<ShortcutsHost currentTenantId="tenant-1" />);
     expect(screen.getByRole('button', { name: new RegExp(label) })).toBeEnabled();
     fireEvent.keyDown(document.body, { key });
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
