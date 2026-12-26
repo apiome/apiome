@@ -5,7 +5,7 @@ from typing import Annotated
 import click
 import typer
 
-from apiome_cli import __version__
+from apiome_cli import version_label
 from apiome_cli.client.errors import handle_cli_failure, is_verbose
 from apiome_cli.commands import (
     arazzo,
@@ -310,7 +310,7 @@ def main(
     ctx.obj["yes"] = yes
 
     if version:
-        typer.echo(f"apiome {__version__}")
+        typer.echo(f"apiome {version_label()}")
         raise typer.Exit(EXIT_SUCCESS)
 
     if ctx.invoked_subcommand is None:

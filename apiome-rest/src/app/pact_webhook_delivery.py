@@ -22,8 +22,9 @@ What is specific here:
   request is never sent with a reference left in it.
 * **Every attempt leaves an execution log** — the request and the response as text — in
   ``push_webhook_delivery_attempts.execution_log``. Secret header values are replaced by
-  ``**********`` and every secret value is scrubbed from the whole text, the response included, so
-  a receiver that echoes a token back does not get it stored.
+  ``**********`` and every secret value is scrubbed from the whole text: from a header with an
+  ordinary name (``X-Trigger-Auth: Bearer ${user.ci_token}``) as from the URL, the body and the
+  response, so a receiver that echoes a token back does not get it stored.
 
 :func:`execute_webhook` is the same send without the queue, for ``POST …/webhooks/{uuid}/execute``.
 """
@@ -32,7 +33,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -114,11 +115,19 @@ class ExecutionResult(BaseModel):
     logs: str = ""
 
 
-def _redacted_headers(headers: Mapping[str, str], secret_names: List[str]) -> Dict[str, str]:
-    """Headers as a log shows them: a secret header's value is ``**********``."""
-    hidden = {name.lower() for name in secret_names}
+def _redacted_headers(headers: Mapping[str, str], secrets: Sequence[str]) -> Dict[str, str]:
+    """Headers as a log shows them.
+
+    Args:
+        headers: The headers of a request or a response.
+        secrets: The secret values of the request.
+
+    Returns:
+        The headers: ``**********`` for one whose name says it is secret, and every other value
+        with the secrets in it scrubbed (``Bearer **********``).
+    """
     return {
-        name: REDACTED if name.lower() in hidden or is_secret_header(name) else value
+        name: REDACTED if is_secret_header(name) else scrub(value, secrets) or ""
         for name, value in headers.items()
     }
 
@@ -161,9 +170,8 @@ def send_request(
     if signing_secret:
         headers[SIGNATURE_HEADER] = _sign_payload(signing_secret, body)
         secrets.append(signing_secret)
-    secret_names = [name for name, value in rendered.headers.items() if value in rendered.secrets]
 
-    shown_headers = _redacted_headers(headers, secret_names)
+    shown_headers = _redacted_headers(headers, secrets)
     shown_url = scrub(rendered.url, secrets) or ""
     shown_body = scrub(body.decode("utf-8", "replace"), secrets) if rendered.body is not None else None
     lines = [f"INFO: HTTP/1.1 {rendered.method} {shown_url}"]
@@ -188,8 +196,7 @@ def send_request(
     else:
         result.status = response.status_code
         result.success = 200 <= response.status_code < 300
-        response_headers = {name: scrub(value, secrets) or "" for name, value in response.headers.items()}
-        result.response_headers = _redacted_headers(response_headers, [])
+        result.response_headers = _redacted_headers(response.headers, secrets)
         # Scrub a little past the limit before cutting, so the cut can not leave part of a secret.
         scrubbed = scrub(response.text[: _RESPONSE_BODY_LIMIT + _SECRET_MARGIN], secrets)
         result.response_body = _truncate(scrubbed, _RESPONSE_BODY_LIMIT)

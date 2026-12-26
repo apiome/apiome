@@ -974,7 +974,8 @@ def render_request(
             rendered["Content-Type"] = "application/json; charset=utf-8"
 
     for value in vault.values():
-        secrets.extend((value, quote_plus(value), json.dumps(value, ensure_ascii=False)[1:-1]))
+        # A header value is stripped, so one that ends in a secret ends in the secret stripped.
+        secrets.extend((value, value.strip(), quote_plus(value), json.dumps(value, ensure_ascii=False)[1:-1]))
 
     return RenderedRequest(
         method=method.upper(),

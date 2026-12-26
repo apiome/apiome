@@ -1,9 +1,10 @@
 /**
  * Browser calls for **Settings → Secrets**, **CI and commit statuses** and **Agents** (PFX-8.15,
- * #7312), through the `/api/pact/*` proxies. Each throws REST's message on a failure, so the tab can
+ * #7312) and **Mock capture** (RMK-6, #7730), through the `/api/pact/*` proxies. Each throws REST's message on a failure, so the tab can
  * show it (a 403 reads "Permission denied", a 409 names what uses a secret).
  */
 
+import type { CaptureSettings, CaptureSettingsBody } from '@lib/pact-capture-settings';
 import type {
   AgentSettings,
   CommitStatusSettings,
@@ -53,6 +54,27 @@ export async function saveAgents(switches: AgentSettings): Promise<ContractSetti
   return readJson<ContractSettings>(
     await fetch('/api/pact/contract-settings/agents', send('PUT', switches)),
     'Could not save what agents may do',
+  );
+}
+
+/** Who may record mock calls without an API key, and how long captures are kept. */
+export async function fetchCaptureSettings(): Promise<CaptureSettings> {
+  return readJson<CaptureSettings>(
+    await fetch('/api/pact/capture-settings', { cache: 'no-store' }),
+    'Could not load the mock capture settings',
+  );
+}
+
+/**
+ * Save the mock capture settings.
+ *
+ * @param body - The whole address list and the retention.
+ * @returns The settings as stored.
+ */
+export async function saveCaptureSettings(body: CaptureSettingsBody): Promise<CaptureSettings> {
+  return readJson<CaptureSettings>(
+    await fetch('/api/pact/capture-settings', send('PUT', body)),
+    'Could not save the mock capture settings',
   );
 }
 

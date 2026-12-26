@@ -27,7 +27,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
@@ -108,6 +108,13 @@ jest.mock('@/app/components/providers/DialogProvider', () => ({
   useDialog: () => ({ confirm: async () => true, alert: async () => undefined }),
 }));
 
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
+}));
+
+import ShortcutsHost from '@/app/components/shell/ShortcutsHost';
+import { registerLeaveGuard } from '../src/app/hooks/leaveCheck';
 import TenantsPage from '@/app/ade/dashboard/tenants/page';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
@@ -298,6 +305,39 @@ afterEach(() => {
    ------------------------------------------------------------------------- */
 
 
+describe('the N chip on New tenant (RCU-62, #7866)', () => {
+  it('opens Create tenant, not New project', async () => {
+    render(<ShortcutsHost currentTenantId="t-acme" />);
+    await renderPage();
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(await screen.findByTestId('create-tenant-dialog')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('opens Create tenant on a direct load, when the shell registers after the page', async () => {
+    // `AppShell`'s order: the page, then the host, in one commit.
+    render(
+      <>
+        <TenantsPage />
+        <ShortcutsHost currentTenantId="t-acme" />
+      </>
+    );
+    expect(await screen.findByText('Acme Corp')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(await screen.findByTestId('create-tenant-dialog')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('does nothing from inside the manage drawer', async () => {
+    render(<ShortcutsHost currentTenantId="t-acme" />);
+    await renderPage();
+    const drawer = await openDrawer('Acme Corp');
+    fireEvent.keyDown(within(drawer).getByRole('button', { name: 'Done' }), { key: 'n' });
+    expect(screen.queryByTestId('create-tenant-dialog')).not.toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
 describe('per-tenant isolation', () => {
   it('opens the drawer for the tenant whose Manage was pressed', async () => {
     await renderPage();
@@ -309,6 +349,20 @@ describe('per-tenant isolation', () => {
     expect(within(drawer).getByText('Grace Hopper')).toBeInTheDocument();
     // Acme's people are not in Globex's drawer, whatever the page loaded.
     expect(within(drawer).queryByText('Linus Torvalds')).not.toBeInTheDocument();
+  });
+
+  it('asks before Done closes the drawer over an unsaved section (RCU-62, #7866)', async () => {
+    await renderPage();
+    const drawer = await openDrawer('Acme Corp');
+    const ask = jest.fn();
+    const unregister = registerLeaveGuard({ ask });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Done' }));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('tenant-manage-drawer')).toBeInTheDocument();
+
+    unregister();
+    act(() => ask.mock.calls[0][0].proceed());
+    await waitFor(() => expect(screen.queryByTestId('tenant-manage-drawer')).not.toBeInTheDocument());
   });
 
   it('does not carry one tenant’s member filter over to another', async () => {

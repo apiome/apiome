@@ -24,6 +24,8 @@ A refusal is a JSON-RPC error with code :data:`MCP_KEY_REJECTED_CODE`. A failure
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import mcp.types as mt
@@ -46,7 +48,12 @@ from apiome_mcp.mcp_auth import (
 
 _log = structlog.get_logger(__name__)
 
-__all__ = ["MCP_KEY_REJECTED_CODE", "McpKeyRequiredError", "McpKeyRequiredMiddleware"]
+__all__ = [
+    "MCP_KEY_REJECTED_CODE",
+    "McpKeyRequiredError",
+    "McpKeyRequiredMiddleware",
+    "refusing_unverified_key",
+]
 
 #: JSON-RPC error code for a missing or unusable MCP API key (server-defined range).
 MCP_KEY_REJECTED_CODE = -32001
@@ -78,6 +85,36 @@ class McpKeyRequiredError(McpError):
         super().__init__(mt.ErrorData(code=code, message=message))
 
 
+@contextmanager
+def refusing_unverified_key(method: str | None) -> Iterator[None]:
+    """Turn any failure to verify a caller into the refusal a client may read; fail closed.
+
+    Both gates that verify a key run it inside this (this one and
+    :mod:`apiome_mcp.capability_middleware`), so neither lets exception text through (RCM-9, #7640).
+
+    Args:
+        method: The MCP method, for the log.
+
+    Raises:
+        McpKeyRequiredError: A missing key, a rejected key (with the validator's reason), or a
+            verification that failed for any other reason (fixed text, ``INTERNAL_ERROR``).
+    """
+    try:
+        yield
+    except McpKeyRequiredError:
+        _log.info("mcp_key_missing", method=method)
+        raise
+    except AuthorizationError as rejected:
+        _log.info("mcp_key_rejected", method=method, reason=str(rejected))
+        raise McpKeyRequiredError(str(rejected)) from None
+    except Exception:
+        _log.warning("mcp_key_verification_unavailable", method=method, exc_info=True)
+        raise McpKeyRequiredError(
+            "The MCP API key could not be verified; try again later.",
+            code=mt.INTERNAL_ERROR,
+        ) from None
+
+
 class McpKeyRequiredMiddleware(Middleware):
     """Refuse every API Library request but ``ping`` (and a stdio ``initialize``) without a valid MCP API key."""
 
@@ -96,25 +133,13 @@ class McpKeyRequiredMiddleware(Middleware):
         fc = context.fastmcp_context
         if _is_in_process(fc):
             return await call_next(context)
-        try:
+        with refusing_unverified_key(context.method):
             secret = await presented_mcp_api_key(
                 fc, headers=get_http_headers(include={"authorization"}), message=context.message
             )
             if secret is None or fc is None:
                 raise McpKeyRequiredError(MCP_KEY_REQUIRED_MESSAGE)
             auth = await validate_mcp_api_key(get_db_pool(fc), secret, tool_name=_called_tool(context))
-        except McpKeyRequiredError:
-            _log.info("mcp_key_missing", method=context.method)
-            raise
-        except AuthorizationError as rejected:
-            _log.info("mcp_key_rejected", method=context.method, reason=str(rejected))
-            raise McpKeyRequiredError(str(rejected)) from None
-        except Exception:
-            _log.warning("mcp_key_verification_unavailable", method=context.method, exc_info=True)
-            raise McpKeyRequiredError(
-                "The MCP API key could not be verified; try again later.",
-                code=mt.INTERNAL_ERROR,
-            ) from None
 
         token = bind_current_mcp_auth(auth)
         try:

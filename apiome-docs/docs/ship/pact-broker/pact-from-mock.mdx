@@ -51,7 +51,8 @@ from a mock** tab.
   on.
 - You need **Pacts** → **View** and **Versions** → **View** to record and review, and **Pacts** →
   **Create** to publish.
-- Your consumer must be able to send one extra header, `X-Mock-Capture`. If it cannot, use a
+- Your consumer must be able to send two extra headers: `X-Mock-Capture`, and `X-Api-Key` with an
+  [API key](../../workspace/api-keys.mdx) of the workspace. If it cannot, use a
   [capture URL](#when-the-consumer-cannot-add-a-header).
 
 ### 1. Choose the mock and the consumer
@@ -70,21 +71,25 @@ Under **Where the interactions come from**:
 
 ### 2. Record a session
 
-1. **Click “Start recording”**. The page shows two lines under **Point your consumer here**: the
-   mock's address, and the header to send.
+1. **Click “Start recording”**. The page shows three lines under **Point your consumer here**: the
+   mock's address, and the two headers to send.
 
    ```text
    API_BASE_URL=https://mock.apiome.dev/acme/billing-api/2.7.0
    X-Mock-Capture: Orders UI@3.4.0
+   X-Api-Key: <an API key of this workspace>
    ```
 
-2. **Click “Copy”**, point your consumer at the mock, and add the header to every request (or once,
-   in your HTTP client).
+2. **Click “Copy”**, point your consumer at the mock, put your API key in, and add both headers to
+   every request (or once, in your HTTP client).
 3. Run your app, or its tests. The counter shows how long the page has been recording and how many
    calls it has. New calls appear within a few seconds.
 4. **Click “Stop recording”** when you are done. **Click “Record more”** to carry on.
 
-Only calls that carry the header are captured. Other users of the same mock are not affected.
+Only calls that carry both headers are captured. Other users of the same mock are not affected. A
+tagged call without a valid key is still answered, with `X-Mock-Capture: refused; reason=not-allowed`. An
+admin can let a network record without a key: see
+[Who may record](../../reference/mock-runtime/mock-consumer-capture.md#who-may-record).
 
 Capturing happens in the mock, not in the page. Recording means the page is *watching* the calls
 for this mock version, consumer and consumer version. So you can close the page: choose the same
@@ -96,7 +101,7 @@ clean”** to delete them and begin again. That needs **Pacts** → **Delete**.
 
 Open **No way to add a header?** and **click “Create a capture URL”**. Every call made under that
 URL is served by the same mock and recorded for your consumer and version. The URL is shown once, so
-copy it then. It only tags calls: a private mock still needs its API key. Creating one needs
+copy it then. It needs no API key, except for a private mock, whose calls all need one. Creating one needs
 **Pacts** → **Create**.
 
 ### 3. Check the captured calls
@@ -178,10 +183,10 @@ pact is [pending](./pending-and-wip.mdx) until the provider has passed it once.
 | The page says | What to do |
 | --- | --- |
 | *Turn on the hosted mock for Billing API 2.7.0 to record against it.* | Use the **Hosted mock** switch beside it, or ask the version's creator. |
-| *Waiting for the first call. Check the URL and the X-Mock-Capture header.* | Check that the consumer calls the mock's address and sends the header, spelled as shown. |
+| *Waiting for the first call. Check the URL, the X-Mock-Capture header and the API key.* | Check that the consumer calls the mock's address and sends both headers, spelled as shown. The answer's `X-Mock-Capture` header reads `refused; reason=not-allowed` when the key is missing. |
 | *Nothing here matches the spec, so there is nothing to put in a pact.* | Every call went to a path the spec does not have. Check the base URL and the version. |
 | *This session's calls are gone (kept 7 days).* | Captures expire. Record again. An admin can change how long they are kept. |
-| *…is a draft, so its mock is private…* | Send a workspace API key with every call, as well as the capture header. |
+| *…is a draft, so its mock is private…* | Send a workspace API key with every call, also through a capture URL. |
 
 ## Report which fields the consumer reads
 
@@ -189,14 +194,20 @@ The mock sees what it returned, not what the consumer used. To get a pact that e
 fields the consumer relies on, let the consumer report what it read. Each report goes to the same
 capture session as the calls, and **Only what was read** uses every report the session holds.
 
+A browser app, and the SDK hook's reports, cannot send an API key. Use a
+[capture URL](#when-the-consumer-cannot-add-a-header) for both the calls and the reports.
+
 **In a browser app**, load the mock's recorder before your own code. It wraps `fetch` for calls to
 that mock and reports every second, and when the page is hidden:
 
 ```html
 <script
   src="https://mock.apiome.dev/acme/billing-api/2.7.0/__capture__/recorder.js"
+  data-mock="https://mock.apiome.dev/acme/billing-api/2.7.0/~capture/mcap_…"
   data-capture="Orders UI@3.4.0"></script>
 ```
+
+`data-mock` is the capture URL, which your app also uses as the API's base URL.
 
 **In Node, tests or a TypeScript app**, use the hook in the SDK's npm package (or the same file from
 the mock's `recorder.js`). Nothing is reported until you call it:
@@ -205,16 +216,14 @@ the mock's `recorder.js`). Nothing is reported until you call it:
 import { recordFieldUsage } from '@acme/billing-sdk/fieldUsage';
 
 const usage = recordFieldUsage({
-  mockUrl: process.env.APIOME_MOCK_URL!, // a capture URL works too
-  capture: process.env.APIOME_MOCK_CAPTURE, // "<consumer>@<version>", as in X-Mock-Capture
+  mockUrl: process.env.APIOME_MOCK_CAPTURE_URL!, // from apiome pact record --capture-url
 });
-const invoice = await (await usage.fetch(`${process.env.APIOME_MOCK_URL}/invoices/42`)).json();
+const invoice = await (await usage.fetch(`${process.env.APIOME_MOCK_CAPTURE_URL}/invoices/42`)).json();
 render(invoice.id, invoice.customer.name);
 await usage.stop(); // sends the last report
 ```
 
-Send the calls themselves with the `X-Mock-Capture` header as usual; `usage.fetch` adds nothing to
-them.
+`usage.fetch` adds nothing to the calls: the capture URL is what tags them.
 
 **What counts as read.** Every value your code reads from the parsed body (`response.json()`):
 `invoice.customer.name` reports `$.customer.name`, and reading any item of a list reports the field
@@ -222,12 +231,12 @@ for all items (`$.lines[*].amount`). Passing an object on without reading it doe
 serialising it (`JSON.stringify`) reads every field in it. For GraphQL the paths are under `$.data`.
 
 **From any other client**, post the report yourself. The body is plain JSON, sent as `text/plain` or
-`application/json`, tagged like a call (the `X-Mock-Capture` header, a `capture` member or a capture
-URL):
+`application/json`, tagged like a call (the `X-Mock-Capture` header or a `capture` member, with an API
+key of the workspace; or a capture URL). A report that may not be recorded is answered `403`:
 
 ```bash
 curl -X POST https://mock.apiome.dev/acme/billing-api/2.7.0/__capture__/field-usage \
-  -H "X-Mock-Capture: Orders UI@3.4.0" \
+  -H "X-Mock-Capture: Orders UI@3.4.0" -H "X-Api-Key: $APIOME_API_KEY" \
   -d '{"reports": [
         {"method": "GET", "path": "/invoices/42", "read": ["$.id", "$.lines[*].amount"]},
         {"graphql": {"query": "query GetInvoice { invoice { id } }"}, "read": ["$.data.invoice.id"]},
@@ -242,7 +251,8 @@ at most 500 read paths, and the reports expire with the session.
 ## GraphQL, gRPC and event channels
 
 The mock records every protocol it serves into the same capture session, and each becomes the
-matching kind of pact interaction:
+matching kind of pact interaction. Each needs an API key of the workspace beside the tag (`X-Api-Key`, or
+the `x-api-key` metadata entry for gRPC), unless it uses a capture URL:
 
 | The consumer | Tag it with | Becomes |
 | --- | --- | --- |
@@ -251,8 +261,8 @@ matching kind of pact interaction:
 | Subscribes over WebSocket or SSE (`…/events/ws/…`, `…/events/sse/…`) | The header, or `…/~capture/{token}/events/…` | An `Asynchronous/Messages` interaction per channel. The first 20 messages of each subscription are recorded. See [Message pacts](./message-pacts.mdx). |
 
 The mock says what it did on each answer: the `X-Mock-Capture` header on HTTP, WebSocket and SSE
-answers, and the `x-mock-capture` trailing metadata on a gRPC reply (`queued`, or `not-recorded` with
-`x-mock-capture-reason`). A record a consumer reads straight from Kafka cannot be told apart from any
+answers, and the `x-mock-capture` trailing metadata on a gRPC reply (`queued`; or `refused; reason=not-allowed` or
+`not-recorded`, with `x-mock-capture-reason`). A record a consumer reads straight from Kafka cannot be told apart from any
 other reader's, so it is not recorded: subscribe through the mock.
 
 Some calls cannot become an interaction and are listed in `report.excluded` with the reason: a
@@ -342,15 +352,16 @@ command and does the whole round trip:
    | `APIOME_MOCK_CAPTURE_HEADER` | `X-Mock-Capture`. |
    | `APIOME_MOCK_CAPTURE` | `<consumer>@<version>`, such as `Orders UI@3.4.0`. |
 
-   Point the tests' HTTP client at `APIOME_MOCK_URL` and send the header on every request. A client
-   that cannot add a header can use `--capture-url`: the command also exports
+   Point the tests' HTTP client at `APIOME_MOCK_URL` and send the header, with an API key of the
+   workspace in `X-Api-Key`, on every request. A client that cannot add headers, or should not hold a key,
+   can use `--capture-url`: the command also exports
    `APIOME_MOCK_CAPTURE_URL`, a private capture URL that is revoked when the run ends.
 3. **Stop.** It waits until the mock has stored the calls (at most `--settle-timeout` seconds, 15 by
    default).
 4. **Generate.** It generates the pact as the page does (`--matching exact|type|spec`) and writes it
    to `pacts/<consumer>-<provider>.json` (`--pact-dir` changes the folder). With `--fields read`, only
-   the fields the tests [reported reading](#report-which-fields-the-consumer-reads) are expected; give
-   `recordFieldUsage` the `APIOME_MOCK_URL` and `APIOME_MOCK_CAPTURE` variables. Without a report the
+   the fields the tests [reported reading](#report-which-fields-the-consumer-reads) are expected; add
+   `--capture-url` and give `recordFieldUsage` the `APIOME_MOCK_CAPTURE_URL` variable. Without a report the
    generation is refused, with the reason.
 5. **Publish.** With `--publish`, it hands the pact, the tests' result, the branch, tags and build
    URL to the mock's [recording policy](#keep-it-current-from-ci). By default the policy publishes
@@ -380,6 +391,7 @@ In GitHub Actions, the [pact-action](../../reference/ci/pact-action.md) runs the
     pacticipant: Orders UI
     run: npm test
     fields: read # only the fields the tests reported reading; all is the default
+    capture-url: true # gives the tests APIOME_MOCK_CAPTURE_URL, which the reports need
     broker-base-url: ${{ secrets.PACT_BROKER_BASE_URL }}
     broker-token: ${{ secrets.PACT_BROKER_TOKEN }}
 ```
@@ -564,7 +576,8 @@ First [capture the consumer's calls](../../reference/mock-runtime/mock-consumer-
 `scenarios` in place of `session`.
 
 1. Run your consumer, or its tests, against the hosted mock with
-   `X-Mock-Capture: <consumer>@<version>` on every request.
+   `X-Mock-Capture: <consumer>@<version>` and an API key of the workspace in `X-Api-Key` on every
+   request.
 2. Find the session: `GET …/pact-captures/sessions?consumer=<consumer>`.
 3. Generate the pact from it:
 

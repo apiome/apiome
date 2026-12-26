@@ -17,12 +17,13 @@ recording and reading back.
 
 ## Tag your calls
 
-Send `X-Mock-Capture: <consumer>@<version>` on every request, or set it once in your HTTP client:
+Send `X-Mock-Capture: <consumer>@<version>` and an API key of the mock's workspace (`X-Api-Key`) on
+every request, or set both once in your HTTP client:
 
 ```bash
 export BILLING_API_URL=https://mock.apiome.dev/acme/billing-api/2.7.0
 
-curl -H 'X-Mock-Capture: orders-ui@3.4.0' "$BILLING_API_URL/invoices/42"
+curl -H 'X-Mock-Capture: orders-ui@3.4.0' -H "X-Api-Key: $APIOME_API_KEY" "$BILLING_API_URL/invoices/42"
 ```
 
 - The **consumer** is the name before the last `@`. It can be a slug (`orders-ui`) or a display name
@@ -38,7 +39,7 @@ The answer is exactly what an untagged call gets, plus two headers:
 
 | Response header | Value |
 | --- | --- |
-| `X-Mock-Capture` | `queued` — the call will be written within a few seconds; or `not-recorded` |
+| `X-Mock-Capture` | `queued` — the call will be written within a few seconds; `refused; reason=not-allowed` — the caller [may not record](#who-may-record); or `not-recorded` |
 | `X-Mock-Capture-Session` | `<consumer>@<version>`, when queued |
 | `X-Mock-Capture-Reason` | Why the call was not recorded, when it was not |
 
@@ -46,9 +47,55 @@ A call is **not recorded** when the tag cannot be read (for example `orders-ui` 
 a capture URL is unknown, revoked, expired or belongs to another mock version, or when too many calls
 are waiting to be written. The mock still serves the call.
 
+## Who may record
+
+The tag only names a consumer; it does not prove who sends it. So the mock records a tagged call when
+one of these is true:
+
+| The caller | Recorded? |
+| --- | --- |
+| Sends a valid API key of the mock's workspace in `X-Api-Key` | Yes. Any active key counts, whatever its scopes. |
+| Uses a [capture URL](#use-a-capture-url-instead-of-a-header) | Yes, without a key. |
+| Sends no key, from an address on the workspace's allow-list | Yes. The list is **empty** until somebody fills it. |
+| Anyone else | No. The call is served as usual and answered `X-Mock-Capture: refused; reason=not-allowed`. |
+
+A key that is not valid for the workspace is never treated as "no key": the call is not recorded, even
+from a listed address.
+
+### Let a network record without a key
+
+In **Pacts**, click **Settings**, then the **Mock capture** tab. List one address or network (CIDR) per
+line and **click “Save capture settings”**. The mock applies the change within a second or two, at the
+latest after a minute.
+
+<Screenshot id="pact-settings-capture" alt="The Mock capture tab of Pacts settings: the text Who may record mock calls, a text area with two networks that may record without an API key, the number of days to keep captured calls, Save capture settings, and beside them the same change as an apiome command." />
+
+The same from a terminal, or with one request:
+
+```bash
+apiome pact capture-settings set --allow 203.0.113.0/24 --allow 198.51.100.7
+
+curl -X PUT https://api.apiome.dev/v1/tenants/acme/pact-captures/settings \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"allowed_cidrs": ["203.0.113.0/24", "198.51.100.7"]}'
+```
+
+- The list you send replaces the saved one. `[]` (or `--no-allowed`) empties it. It holds at most 100
+  entries.
+- An entry with host bits set, such as `10.0.0.1/24`, is refused: write `10.0.0.0/24`.
+- A list that covers every IPv4 or IPv6 address (`0.0.0.0/0`, `::/0`) lets anyone who can reach the mock
+  write into your consumers' sessions. It is saved only when you confirm it: the tab asks, the command
+  takes `--confirm-any-address`, and the request takes `"confirm_any_address": true`.
+- The mock compares **the address it sees**. Behind a reverse proxy that is the proxy's address, unless
+  your operator listed the proxy in
+  [`APIOME_MOCK_TRUSTED_PROXIES`](../../admin/operating-apiome.mdx#mock-rate-limits); listing the
+  proxy's address would let everyone behind it record. For gRPC it is always the address of the connection.
+- Calls that Apiome itself relays, such as **Try It** in Browse, never match the list: they carry
+  anybody's request.
+
 ## Use a capture URL instead of a header
 
-For a client that cannot add a header, create a private **capture URL**. Calls made under it are
+For a client that cannot add a header or an API key, create a private **capture URL**. Calls made under it are
 recorded for the consumer and version it names:
 
 ```bash
@@ -66,7 +113,9 @@ consumer's base URL. `…/~capture/mcap_…/invoices/42` is served as `/invoices
 - A link lasts `expires_in_days` (default 7, at most 30).
 - `DELETE …/pact-captures/links/{id}` revokes it. Calls through it are still served and, within 30
   seconds, answered `not-recorded`.
-- A capture URL tags calls; it does not open a private mock. A private draft mock still needs its
+- Calls through a capture URL need no API key to be recorded: the token in it is the permission. Treat it
+  like a password.
+- A capture URL does not open a private mock. A private draft mock still needs its
   API key.
 
 ## Read a session back
@@ -108,12 +157,12 @@ its calls, so the next tagged call starts a new one. The routes are listed under
 ## Other protocols
 
 GraphQL operations (`…/graphql`), unary gRPC calls and event-channel messages are recorded into the
-same session:
+same session, and [who may record](#who-may-record) is the same for each:
 
 - **GraphQL**: tag the request like a REST call, or send it through `…/~capture/{token}/graphql`.
   A document the mock refused is `rejected`; an error chaos injected is `chaos`.
-- **gRPC**: add the `x-mock-capture: <consumer>@<version>` metadata entry. The reply's trailing
-  metadata carries `x-mock-capture` (`queued` or `not-recorded`) and the session or the reason.
+- **gRPC**: add the `x-mock-capture: <consumer>@<version>` and `x-api-key` metadata entries. The reply's trailing
+  metadata carries `x-mock-capture` (`queued`, `refused; reason=not-allowed` or `not-recorded`) and the session or the reason.
   Streaming calls are not recorded.
 - **Events**: open a WebSocket or SSE subscription with the header, or through
   `…/~capture/{token}/events/ws/{channel}` (`…/events/sse/…`). The first 20 messages of each
@@ -134,7 +183,8 @@ lists the Pact paths `read`:
 ```
 
 The answer is `202` with `accepted` and every `refused` item with its index and reason, `422` when
-nothing could be used, or `400` when the report is not tagged or not JSON. Reports are merged per
+nothing could be used, `403` when the caller [may not record](#who-may-record), or `400` when the report
+is not tagged or not JSON. Reports are merged per
 operation (at most 500 paths each; more is counted as `field-usage-full`). A report for a consumer
 version with no session is counted in the settings' `refused_calls` as `usage-without-session`. The
 route and the recorder below answer cross-origin requests.
@@ -170,10 +220,12 @@ is counted on its session as `unstorable`. The other calls are stored, whatever 
 | Calls per session | 5,000 | Further calls are counted on the session as `session-full` |
 | Read paths per operation | 500 | Further paths are counted on the session as `field-usage-full` |
 | Live sessions per workspace | 500 | Calls that would open another are counted in the settings' `refused_calls` |
+| New sessions one API key, or one address without a key, may open at once (per write, about every 2 seconds; an IPv6 /64 counts as one address) | 20 | Calls that would open another are counted in the settings' `refused_calls`, with the reason `too-many-new-sessions` |
 | Retention | 7 days by default, 1–30 | Each call expires that long after it was recorded; a session expires that long after its last call |
 
-`GET /v1/tenants/{t}/pact-captures/settings` shows the retention, the limits and the refused count.
-`PUT` with `{"retention_days": 14}` changes the retention; the new value applies to calls recorded from
+`GET /v1/tenants/{t}/pact-captures/settings` shows the retention, the addresses that
+may record without a key (`allowed_cidrs`), the limits and the refused count. `PUT` changes the fields
+you send and keeps the others. `{"retention_days": 14}` changes the retention; the new value applies to calls recorded from
 then on. An expired session or call is never listed and reads as
 `404 capture-session-not-found`.
 
@@ -181,13 +233,13 @@ then on. An expired session or call is never listed and reads as
 
 | Action | Permission |
 | --- | --- |
-| Tag calls to a mock | Anyone who can call the mock |
+| Record tagged calls | Any active API key of the workspace, a capture URL, or an address on the allow-list ([Who may record](#who-may-record)) |
 | Read sessions, capture URLs and settings | **Pacts** → **View** |
 | Create a capture URL | **Pacts** → **Create** |
 | Revoke a capture URL | **Pacts** → **Edit** |
-| Delete a session; change the retention | **Pacts** → **Delete** |
+| Delete a session; change the retention or the allow-list | **Pacts** → **Delete** |
 
-Creating and revoking capture URLs, deleting sessions and changing the retention are recorded in the
+Creating and revoking capture URLs, deleting sessions and changing the settings are recorded in the
 [access audit](../../govern/access-audit.mdx) as `pacts.capture.link.create`,
 `pacts.capture.link.revoke`, `pacts.capture.session.delete` and `pacts.capture.settings`. The audit
 never holds a capture URL's token.

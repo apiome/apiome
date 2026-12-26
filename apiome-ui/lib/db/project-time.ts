@@ -29,6 +29,7 @@ const connectionPool = require('./db') as Pool;
 
 import { getAuthSession } from '../auth/server-session';
 import { isUuid } from '../comment-discussion';
+import { memberTenantsSql } from './member-tenants';
 
 /** Seconds each accepted heartbeat credits — the client's beat interval. */
 const HEARTBEAT_SECONDS = 60;
@@ -64,7 +65,7 @@ export async function recordProjectTimeForSession(projectId: string): Promise<bo
        FROM apiome.projects p
        WHERE p.id = $2::uuid
          AND p.deleted_at IS NULL
-         AND p.tenant_id IN (SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $1::uuid)
+         AND p.tenant_id IN ${memberTenantsSql('$1::uuid')}
        ON CONFLICT (user_id, project_id, day) DO UPDATE
        SET active_seconds = LEAST($5::int, apiome.project_time.active_seconds + $3::int),
            last_beat_at = CURRENT_TIMESTAMP

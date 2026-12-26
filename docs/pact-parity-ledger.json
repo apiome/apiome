@@ -13,6 +13,30 @@
       "rest": "GET /v1/tenants/{tenant}/pact-broker/matrix"
     },
     {
+      "cli": "capture-settings set",
+      "ui": "/ade/dashboard/pacts/settings",
+      "rest": "PUT /v1/tenants/{tenant}/pact-captures/settings",
+      "fields": {
+        "--allow": "Mock capture → Addresses that may record without an API key",
+        "--no-allowed": "Mock capture → Addresses that may record without an API key, left empty",
+        "--confirm-any-address": "Mock capture → the check box shown when the list covers every address",
+        "--retention-days": "Mock capture → Days to keep captured calls",
+        "--output": "The status line after Save capture settings",
+        "--broker-base-url": "The workspace you are signed in to",
+        "--broker-token": "Your session"
+      }
+    },
+    {
+      "cli": "capture-settings show",
+      "ui": "/ade/dashboard/pacts/settings",
+      "rest": "GET /v1/tenants/{tenant}/pact-captures/settings",
+      "fields": {
+        "--output": "The Mock capture tab itself (the CLI’s text, markdown or JSON output)",
+        "--broker-base-url": "The workspace you are signed in to",
+        "--broker-token": "Your session"
+      }
+    },
+    {
       "cli": "check",
       "ui": "/ade/dashboard/pacts/publish",
       "rest": "POST /v1/tenants/{tenant}/pact-broker/pacts/check",
@@ -365,6 +389,8 @@
         "--ci": "Gate deploys and tell people → Open pull requests (GitHub)",
         "--ci-environment": "Gate deploys and tell people → Environment",
         "--write-secrets": "Connect your pipelines → Write secrets to repositories",
+        "--ci-token": "Connect your pipelines → The key to store (or the key created there)",
+        "--yes": "Connect your pipelines → the Write secrets button is the confirmation",
         "--dry-run": "Gate deploys and tell people → Show the workflow (nothing is created until a section\u2019s own button)",
         "--output": "The page itself",
         "--broker-base-url": "The workspace you are signed in to",
@@ -750,6 +776,13 @@
       "rest": "PATCH /v1/tenants/{tenant}/pact-broker/deployed-versions/{deployment}",
       "ui": "/ade/dashboard/pacts/environments",
       "cli": "record-undeployment"
+    },
+    {
+      "method": "PUT",
+      "bff": "/api/pact/capture-settings",
+      "rest": "PUT /v1/tenants/{tenant}/pact-captures/settings",
+      "ui": "/ade/dashboard/pacts/settings",
+      "cli": "capture-settings set"
     },
     {
       "method": "PUT",

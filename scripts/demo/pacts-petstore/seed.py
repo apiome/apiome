@@ -706,7 +706,7 @@ def _session(api: Api, ctx: Dict[str, Any], consumer: str, version: str, *, call
 def _record_traffic(api: Api, ctx: Dict[str, Any], consumer: str, version: str, calls: List[tuple]) -> None:
     """Send tagged calls to the Pet Store mock: (method, path, scenario or None, body or None)."""
     base = _mock_base(api, ctx)
-    tag = {"X-Mock-Capture": f"{consumer}@{version}"}
+    tag = {"X-Mock-Capture": f"{consumer}@{version}", **api.headers}  # a tag alone is not recorded (#7730)
     for method, path, scenario, body in calls:
         headers = dict(tag)
         if scenario:
@@ -750,7 +750,7 @@ def step_captures(api: Api, ctx: Dict[str, Any], *, fresh: bool = False) -> None
         ],
     }
     answer = api.http.post(f"{_mock_base(api, ctx)}/__capture__/field-usage", content=json.dumps(report),
-                           headers={"content-type": "text/plain"})
+                           headers={"content-type": "text/plain", **api.headers})
     if answer.status_code == 404:
         api.warn("this mock has no field-usage route (needs apiome-mock 0.26.0+)")
     else:

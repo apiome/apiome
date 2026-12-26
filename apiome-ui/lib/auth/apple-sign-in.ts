@@ -13,8 +13,8 @@
  *     in the sealed, write-only client-secret slot (`APPLE_PRIVATE_KEY`); the Team ID and Key ID are
  *     plain admin extras (`APPLE_TEAM_ID`, `APPLE_KEY_ID`).
  *  2. **The callback is a cross-site `form_post`.** Requesting the `name` and `email` scopes obliges
- *     `response_mode=form_post`, so Apple POSTs `code`/`state`/`user` to the redirect URI. Better
- *     Auth's generic callback (`/oauth2/callback/:id`) answers GET only, so
+ *     `response_mode=form_post`, so Apple POSTs `code`/`state`/`user` to the redirect URI. The
+ *     registered callback (`/oauth2/callback/:id`) is served for GET only, so
  *     {@link appleFormPostRedirect} turns that POST into a same-path `303` GET — the same bridge
  *     Better Auth's own `/callback/:id` route performs. The browser follows it as a top-level GET,
  *     which carries the `SameSite=Lax` state cookie the cross-site POST could not.

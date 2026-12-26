@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -44,7 +45,6 @@ from apiome_cli.import_.spec_import import (
     infer_source_kind,
     post_spec_import_json,
     post_spec_import_multipart,
-    source_basename as spec_source_basename,
 )
 from apiome_cli.config import require_api_key
 from apiome_cli.extract.openapi_info import extract_info_metadata
@@ -86,7 +86,13 @@ from apiome_cli.import_.sources import (
 )
 from apiome_cli.import_.a2a import discover_agent_card_url
 from apiome_cli.import_.acp import acp_agents_url
-from apiome_cli.import_.avro_registry import avro_registry_schema_url, avro_subject_name
+from apiome_cli.import_.avro_registry import (
+    REGISTRY_AUTHORIZATION_ENV,
+    avro_registry_schema_url,
+    avro_subject_name,
+    registry_headers,
+)
+from apiome_cli.import_.fetch import redact_url
 from apiome_cli.import_.odata import odata_metadata_url
 from apiome_cli.import_.wsdl import discover_wsdl_url
 from apiome_cli.import_.openrpc import discover_openrpc_document
@@ -570,7 +576,7 @@ def import_preflight(
         raw_bytes,
         source_kind=source_format,
         filename=filename or source_basename(resolved_source) or None,
-        url=resolved_source if is_url else None,
+        url=redact_url(resolved_source) if is_url else None,
         input_kind="url" if is_url else ("paste" if resolved_source == "-" else "file"),
         import_target=import_target.strip().lower() if import_target else None,
         archive_root=archive_root,
@@ -682,7 +688,7 @@ def _run_openapi_import(
 
     tenant_slug = require_tenant_slug(settings, client)
     use_multipart = is_local_file_source(path)
-    upload_name = spec_source_basename(path) or "import.json"
+    upload_name = source_basename(path) or "import.json"
     source_kind = infer_source_kind(spec, filename=upload_name)
     try:
         metadata = build_spec_import_metadata(
@@ -711,7 +717,7 @@ def _run_openapi_import(
         source_kind=_OPENAPI_REGISTRY_KEY,
         filename=upload_name,
         content_type="application/json",
-        url=path if not is_local_file_source(path) and path != "-" else None,
+        url=redact_url(path) if not is_local_file_source(path) and path != "-" else None,
         input_kind="file" if is_local_file_source(path) else None,
     )
 
@@ -2017,7 +2023,7 @@ def _resolve_discover_url(
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_ERROR) from exc
     if not no_progress_from_context(ctx):
-        typer.echo(f"Discovered {found_label} at {url}", err=True)
+        typer.echo(f"Discovered {found_label} at {redact_url(url)}", err=True)
     return url
 
 
@@ -2221,6 +2227,16 @@ def import_avro(
     schema_id: int | None = typer.Option(
         None, "--schema-id", metavar="ID", help="Global schema id to import instead of a subject version."
     ),
+    header: list[str] | None = typer.Option(
+        None,
+        "--header",
+        metavar="'NAME: VALUE'",
+        help=(
+            "Header to send to the --registry only, for its sign-in (repeatable). An argument is "
+            "visible to other processes; for an ``Authorization`` value prefer "
+            f"{REGISTRY_AUTHORIZATION_ENV}."
+        ),
+    ),
     archive_root: str | None = typer.Option(
         None,
         "--root",
@@ -2254,13 +2270,16 @@ def import_avro(
     ``--registry`` the schema is read from the registry's raw-schema route
     (``…/subjects/<subject>/versions/<version>/schema`` or ``…/schemas/ids/<id>/schema``) and
     imported through the registered ``avro`` adapter like any other source (MFI-12.6). The subject
-    is ``--subject``, or is named from ``--topic`` / ``--record`` by ``--strategy``.
+    is ``--subject``, or is named from ``--topic`` / ``--record`` by ``--strategy``. A registry
+    that needs a sign-in takes APIOME_REGISTRY_AUTHORIZATION (the ``Authorization`` value),
+    ``--header``, or ``user:password@`` in its URL.
     """
-    registry_only = (subject, topic, strategy, record, version, schema_id)
+    registry_only = (subject, topic, strategy, record, version, schema_id, header or None)
     if registry is None:
         if key or any(value is not None for value in registry_only):
             typer.echo(
-                "--subject, --topic, --strategy, --record, --key, --version and --schema-id need --registry.",
+                "--subject, --topic, --strategy, --record, --key, --version, --schema-id and --header "
+                "need --registry.",
                 err=True,
             )
             raise typer.Exit(EXIT_USAGE)
@@ -2291,6 +2310,14 @@ def import_avro(
             found_label=f"Avro schema ({label})",
         )
 
+    fetch_headers: dict[str, str] = {}
+    if registry is not None:
+        try:
+            fetch_headers = registry_headers(header or [], os.environ)
+        except ValueError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(EXIT_USAGE) from exc
+
     _run_generic_adapter_import(
         ctx,
         source_format="avro",
@@ -2304,6 +2331,7 @@ def import_avro(
         poll_interval=poll_interval,
         min_grade=min_grade,
         fail_on=fail_on,
+        fetch_headers=fetch_headers,
     )
 
 
@@ -2441,9 +2469,9 @@ def import_openrpc(
     ``--discover`` the CLI calls the endpoint's ``rpc.discover`` method and imports the document
     it returns through the registered ``openrpc`` adapter like any other source (MFI-19.1).
     """
-    preloaded: tuple[str, bytes] | None = None
+    preloaded: bytes | None = None
     if discover is not None:
-        preloaded = _discover_openrpc(
+        _, preloaded = _discover_openrpc(
             ctx,
             discover,
             other_inputs=(source, file_path, url),
@@ -2504,7 +2532,7 @@ def _discover_openrpc(
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_ERROR) from exc
     if not no_progress_from_context(ctx):
-        typer.echo(f"Discovered OpenRPC document at {found[0]} (rpc.discover)", err=True)
+        typer.echo(f"Discovered OpenRPC document at {redact_url(found[0])} (rpc.discover)", err=True)
     return found
 
 
@@ -2840,7 +2868,8 @@ def _run_generic_adapter_import(
     poll_interval: float,
     min_grade: str | None = None,
     fail_on: str | None = None,
-    preloaded: tuple[str, bytes] | None = None,
+    preloaded: bytes | None = None,
+    fetch_headers: Mapping[str, str] | None = None,
 ) -> None:
     """Resolve ``source_format`` against the registry and run the adapter import.
 
@@ -2848,15 +2877,17 @@ def _run_generic_adapter_import(
     output stay consistent with the dedicated import verbs. The document bytes are
     sent verbatim so any format the adapter accepts survives the upload.
 
-    ``preloaded`` is ``(source URL, document bytes)`` for a document the verb already fetched
-    (``import openrpc --discover``, MFI-19.1); it is uploaded as ``_PRELOADED_FILENAME`` instead
-    of reading INPUT / ``--file`` / ``--url`` — never named after the URL, whose path may carry a
-    provider API key.
+    ``preloaded`` is the document the verb already fetched (``import openrpc --discover``,
+    MFI-19.1); it is uploaded as ``_PRELOADED_FILENAME`` instead of reading INPUT / ``--file`` /
+    ``--url``. The URL it came from is not passed here: its path may carry a provider API key.
+    ``fetch_headers`` are sent when the source URL is fetched (``import avro --header``).
     """
     settings = settings_from_context(ctx)
     require_api_key(settings)
     min_grade, fail_on = coerce_gate_flags(min_grade, fail_on)
-    resolved_source = preloaded[0] if preloaded is not None else _resolve_generic_source(source, file_path, url)
+    resolved_source = (
+        _PRELOADED_FILENAME if preloaded is not None else _resolve_generic_source(source, file_path, url)
+    )
     import_timeout = _resolve_import_timeout(ctx, import_timeout_override)
     no_progress = no_progress_from_context(ctx)
     verify = not insecure_from_context(ctx)
@@ -2871,7 +2902,7 @@ def _run_generic_adapter_import(
         raise typer.Exit(EXIT_USAGE)
 
     if preloaded is not None:
-        raw_bytes, filename = preloaded[1], _PRELOADED_FILENAME
+        raw_bytes, filename = preloaded, _PRELOADED_FILENAME
     elif is_local_file_source(resolved_source) and Path(resolved_source).is_dir():
         # MFI-14.5: a project directory is sent as the archive an upload would be.
         try:
@@ -2893,6 +2924,7 @@ def _run_generic_adapter_import(
                 resolved_source,
                 timeout=import_timeout,
                 verify=verify,
+                headers=fetch_headers,
             )
         except OSError as exc:
             typer.echo(str(exc), err=True)
@@ -2910,6 +2942,10 @@ def _run_generic_adapter_import(
     tenant_slug = require_tenant_slug(settings, client)
 
     is_url = not is_local_file_source(resolved_source) and resolved_source != "-"
+    if preloaded is not None:
+        input_kind = "discovery"
+    else:
+        input_kind = "url" if is_url else ("paste" if resolved_source == "-" else "file")
     gate_import_before_job(
         client,
         tenant_slug,
@@ -2918,8 +2954,8 @@ def _run_generic_adapter_import(
         fail_on=fail_on,
         source_kind=source_format,
         filename=source_label,
-        url=resolved_source if is_url else None,
-        input_kind="url" if is_url else ("paste" if resolved_source == "-" else "file"),
+        url=redact_url(resolved_source) if is_url else None,
+        input_kind=input_kind,
         archive_root=archive_root,
     )
 
@@ -2929,6 +2965,7 @@ def _run_generic_adapter_import(
                 document_label=source_format,
                 source=resolved_source,
                 dry_run=dry_run,
+                preloaded_size=len(preloaded) if preloaded is not None else None,
             ),
             err=True,
         )

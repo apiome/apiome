@@ -26,7 +26,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -44,6 +44,7 @@ jest.mock('next/link', () => ({
 
 import fixture from './fixtures/pact-remediation.json';
 import verification from './fixtures/pact-verification.json';
+import { currentLeaveGuard, guardedPush } from '../src/app/hooks/leaveCheck';
 import VerificationSettingsClient from '../src/app/components/ade/pactRemediation/VerificationSettingsClient';
 import RepublishRequestsClient from '../src/app/components/ade/pactRemediation/RepublishRequestsClient';
 import RepublishRequestClient from '../src/app/components/ade/pactRemediation/RepublishRequestClient';
@@ -170,6 +171,39 @@ describe('Verification settings', () => {
         },
       },
     ]);
+  });
+
+  it('asks before leaving with unsaved defaults, and not once they are saved (RCU-62, #7866)', async () => {
+    const push = jest.fn();
+    render(<VerificationSettingsClient />);
+    fireEvent.change(await screen.findByLabelText('Verification cadence'), { target: { value: 'hourly' } });
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Verification cadence')).toHaveValue('hourly');
+
+    fireEvent.click(screen.getByTestId('prx-settings-save'));
+    await screen.findByText('Saved.');
+    await waitFor(() => expect(currentLeaveGuard()).toBeUndefined());
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/ade/dashboard'));
+  });
+
+  it('asks before leaving or closing a changed override (RCU-62, #7866)', async () => {
+    const push = jest.fn();
+    render(<VerificationSettingsClient />);
+    fireEvent.click(await screen.findByTestId('prx-add-override'));
+    const dialog = await screen.findByTestId('prx-override-dialog');
+    fireEvent.change(within(dialog).getByLabelText('Cadence'), { target: { value: 'on-publish' } });
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Cadence')).toHaveValue('on-publish');
   });
 
   it('refuses an out-of-range value before sending, and shows a refusal from REST', async () => {

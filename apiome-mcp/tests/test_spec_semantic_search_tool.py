@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from fastmcp.exceptions import ToolError
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
@@ -81,7 +82,7 @@ def test_fetch_query_embedding_requires_api_key() -> None:
     async def call() -> None:
         await _fetch_query_embedding(s, "hello")
 
-    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+    with pytest.raises(ToolError, match="OPENAI_API_KEY"):
         asyncio.run(call())
 
 

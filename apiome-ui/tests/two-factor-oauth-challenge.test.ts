@@ -3,7 +3,7 @@
  *
  * The second factor after an OAuth sign-in (TFA-1.1, #5655).
  *
- * Better Auth 1.6.25 challenges password sign-ins only, so `oauthTwoFactorChallengeHandler`
+ * Better Auth 1.7.16 challenges password sign-ins only, so `oauthTwoFactorChallengeHandler`
  * recreates the plugin's challenge for the provider callback. Two things are pinned here:
  *
  * 1. **What the handler does** — driven with a faked Better Auth hook context: who is challenged,
@@ -388,7 +388,9 @@ describe('the Better Auth internals this module mirrors (re-check on upgrade)', 
     // If a Better Auth release adds the callback to its own matcher, both would challenge the
     // same sign-in: remove `two-factor-oauth-challenge.ts` rather than keep it beside the plugin.
     const matcher = pluginIndex.match(/matcher\(context\) \{\s*return ([^;]+);/)?.[1] ?? '';
-    expect(matcher).toContain('"/sign-in/email"');
-    expect(matcher).not.toMatch(/callback|oauth/i);
+    expect(matcher).toBe('signInPaths.has(context.path ?? "")');
+    const paths = pluginIndex.match(/const signInPaths = [^[]*\[([^\]]+)\]/)?.[1] ?? '';
+    expect(paths).toContain('"/sign-in/email"');
+    expect(paths).not.toMatch(/callback|oauth|social/i);
   });
 });

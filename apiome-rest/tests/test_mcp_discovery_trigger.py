@@ -843,6 +843,10 @@ def test_load_auth_headers_swallows_db_error(monkeypatch):
 # ===========================================================================
 
 
+#: What the live-endpoint lock at the start of a version write reads back (#7552).
+_LIVE_ROW = {"?column?": 1}
+
+
 class _FakeCursor:
     """Cursor double serving a queue of fetchone results and recording statements."""
 
@@ -954,8 +958,8 @@ def test_enqueue_job_dedups_to_active(monkeypatch):
 
 def test_record_version_assigns_next_seq_and_updates_endpoint(monkeypatch):
     surface = _surface([_tool("alpha")])
-    # fetchone queue: next_seq → version_tag collision check (no collision) → INSERT RETURNING id.
-    cur = _FakeCursor(fetchone_results=[{"next_seq": 1}, None, {"id": "ver-1"}])
+    # fetchone queue: live-endpoint lock → next_seq → version_tag collision check (no collision) → INSERT RETURNING id.
+    cur = _FakeCursor(fetchone_results=[_LIVE_ROW, {"next_seq": 1}, None, {"id": "ver-1"}])
     conn = _FakeConn(cur)
     db = Database()
     monkeypatch.setattr(db, "connect", lambda: conn)
@@ -993,7 +997,7 @@ def test_record_version_disambiguates_same_minute_tag_collision(monkeypatch):
     surface = _surface([_tool("alpha")])
     # The first collision probe finds an existing row (truthy), the second probe is clear (None).
     cur = _FakeCursor(
-        fetchone_results=[{"next_seq": 2}, {"exists": 1}, None, {"id": "ver-2"}]
+        fetchone_results=[_LIVE_ROW, {"next_seq": 2}, {"exists": 1}, None, {"id": "ver-2"}]
     )
     conn = _FakeConn(cur)
     db = Database()
@@ -1021,7 +1025,7 @@ def test_record_version_disambiguates_same_minute_tag_collision(monkeypatch):
 def test_record_version_persists_provenance_columns(monkeypatch):
     """The version INSERT carries the producing job's trigger and id (V2-MCP-34.5)."""
     surface = _surface([_tool("alpha")])
-    cur = _FakeCursor(fetchone_results=[{"next_seq": 1}, None, {"id": "ver-1"}])
+    cur = _FakeCursor(fetchone_results=[_LIVE_ROW, {"next_seq": 1}, None, {"id": "ver-1"}])
     conn = _FakeConn(cur)
     db = Database()
     monkeypatch.setattr(db, "connect", lambda: conn)

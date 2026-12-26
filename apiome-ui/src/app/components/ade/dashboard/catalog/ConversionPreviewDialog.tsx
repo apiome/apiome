@@ -71,6 +71,7 @@ import {
 import { ConversionProjectionGraphPanel } from './ConversionProjectionGraphPanel';
 import { CODE_BLOCK_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
 import { useReturnFocus } from '@/app/components/dialogs/useReturnFocus';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { resolveCatalogFormat } from '@/app/utils/catalog-format-registry';
 
 /** Offline fallback when Monaco cannot load — keeps the raw OpenAPI JSON visible.
@@ -583,30 +584,32 @@ export function ConversionPreviewDialog({
                       className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-surface dark:bg-[#1e1e1e]"
                       data-testid="conversion-raw-preview"
                     >
-                      <MonacoEditor
-                        height="100%"
-                        language="json"
-                        theme={isDark ? 'vs-dark' : 'light'}
-                        value={openapiJson}
-                        options={{
-                          readOnly: true,
-                          domReadOnly: true,
-                          minimap: { enabled: false },
-                          fontSize: CODE_BLOCK_FONT_SIZE,
-                          fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
-                          lineNumbers: 'on',
-                          scrollBeyondLastLine: false,
-                          wordWrap: 'off',
-                          padding: { top: 12, bottom: 12 },
-                          automaticLayout: true,
-                          renderLineHighlight: 'none',
-                          overviewRulerLanes: 0,
-                          hideCursorInOverviewRuler: true,
-                          contextmenu: false,
-                          links: false,
-                          scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 },
-                        }}
-                      />
+                      <PanelErrorBoundary what="the converted document">
+                        <MonacoEditor
+                          height="100%"
+                          language="json"
+                          theme={isDark ? 'vs-dark' : 'light'}
+                          value={openapiJson}
+                          options={{
+                            readOnly: true,
+                            domReadOnly: true,
+                            minimap: { enabled: false },
+                            fontSize: CODE_BLOCK_FONT_SIZE,
+                            fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
+                            lineNumbers: 'on',
+                            scrollBeyondLastLine: false,
+                            wordWrap: 'off',
+                            padding: { top: 12, bottom: 12 },
+                            automaticLayout: true,
+                            renderLineHighlight: 'none',
+                            overviewRulerLanes: 0,
+                            hideCursorInOverviewRuler: true,
+                            contextmenu: false,
+                            links: false,
+                            scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 },
+                          }}
+                        />
+                      </PanelErrorBoundary>
                     </div>
                   ) : (
                     <p

@@ -64,12 +64,21 @@ inert and say *Create an API key to access private versions*. With one, Apiome a
 <Screenshot id="published-api-key-dialog" alt="API key required: an API key field, Remember this key, and Open with key" />
 
 1. **Paste the key** (it starts `sk_`) into **API key**.
-2. Leave **Remember this key on this browser for the current tenant** ticked to skip the prompt next
-   time on this device, or untick it.
-3. **Click “Open with key”.** The URL opens with the key as the `api_key` query parameter.
+2. Tick **Remember this key in this tab until I sign out or switch workspace** to skip the prompt
+   next time. It starts unticked.
+3. **Click “Open with key”.** Apiome checks the key and opens the version in a new tab. When the key
+   is refused, the dialog stays open and says why.
 
-The key button beside a private row's menu always asks, which is how you replace a remembered key;
-**Clear saved key from this browser** forgets it.
+The key is never part of the address. The new tab's URL has a `preview_token` instead, which opens
+that one version for five minutes. Reload after that and the page answers *This preview link has
+expired or is not valid* — open the version again from Published. To give somebody lasting access,
+share the access URL (**Copy URL**) and let them use an API key of their own.
+
+A remembered key stays in the browser tab you typed it in. It is removed when you close the tab, sign
+out or switch workspace. Signing out in another tab removes it too, as soon as this tab notices: at once,
+or when you next return to it. The key button beside a private row's menu always asks, which is how you
+replace a remembered key; **Clear saved key from this tab** forgets it. If the browser blocks the new
+tab, allow pop-ups for Apiome and open the version again.
 
 ## The hosted mock
 
@@ -148,6 +157,9 @@ To try a mock without turning one on, see [Mock try-out](./mock-try-out.mdx).
 
 ## With the CLI or the API
 
+- REST: `POST /v1/preview-token/{tenant}/{project}/{version}`, with a full-access key in the
+  `X-API-Key` header, answers a `token` and its `expires_at`. Add it as `?preview_token=` to a
+  `/v1/schema`, `/v1/swagger`, `/v1/arazzo` or `/v1/json` URL to open a private version in a browser.
 - REST: `GET /v1/browse/tenants/{tenant}/projects/{project}/versions` lists published versions;
   `PUT /v1/versions/{tenant}/{project_id}/{version_record_id}/mock` turns the mock on or off;
   `GET` / `PUT …/mock/scenarios` and `…/mock/correlation` read and save scenarios and correlation —

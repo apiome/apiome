@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 import yaml
-from fastmcp.exceptions import NotFoundError, ToolError
+from fastmcp.exceptions import ToolError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
@@ -147,7 +147,7 @@ def test_build_spec_export_yaml_not_found() -> None:
     async def run() -> None:
         await build_spec_export_yaml_response(pool, spec_id=str(uuid4()))
 
-    with pytest.raises(NotFoundError, match="Unknown or non-public"):
+    with pytest.raises(ToolError, match="Unknown or non-public"):
         asyncio.run(run())
 
 

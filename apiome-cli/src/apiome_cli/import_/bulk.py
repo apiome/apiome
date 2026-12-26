@@ -32,6 +32,7 @@ from typing import Any, NamedTuple
 import typer
 
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_SUCCESS
+from apiome_cli.import_.source import display_source
 from apiome_cli.output import ListColumn, emit_json, emit_list_table
 from apiome_cli.taxonomy_exit import exit_code_for_category
 
@@ -187,12 +188,12 @@ def load_bulk_payload(source: str) -> BulkPayload:
     if path.is_file():
         if not is_archive_path(source):
             raise ValueError(
-                f"{source!r} is a single document. Bulk import takes an archive "
+                f"{display_source(source)!r} is a single document. Bulk import takes an archive "
                 "(.zip / .tar.gz) or a directory of specs; import one document with "
                 "'apiome import auto <path>'."
             )
         return BulkPayload(document=path.read_bytes(), filename=path.name, skipped=[])
-    raise ValueError(f"{source!r} is not a file or directory.")
+    raise ValueError(f"{display_source(source)!r} is not a file or directory.")
 
 
 # ---------------------------------------------------------------------------

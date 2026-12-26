@@ -216,6 +216,7 @@ async def _attempt(
     timeout: float,
     connect_timeout: float,
     max_bytes: int,
+    extensions: Mapping[str, object] | None,
 ) -> tuple[int, dict[str, str], bytes, bool, int | None]:
     """One attempt, bounded by ``timeout`` overall; returns ``(status, headers, body, truncated, total)``."""
     # Ask for an unencoded body; a hostile upstream may still compress, which is read bounded.
@@ -224,7 +225,12 @@ async def _attempt(
     request_timeout = httpx.Timeout(timeout, connect=min(connect_timeout, timeout))
     async with asyncio.timeout(timeout):
         async with client.stream(
-            method, url, headers=request_headers, content=content, timeout=request_timeout
+            method,
+            url,
+            headers=request_headers,
+            content=content,
+            timeout=request_timeout,
+            extensions=dict(extensions or {}),
         ) as resp:
             response_headers = {k.lower(): v for k, v in resp.headers.items()}
             try:
@@ -249,6 +255,7 @@ async def send_upstream(
     headers: Mapping[str, str],
     content: bytes | None,
     policy: UpstreamCallPolicy,
+    extensions: Mapping[str, object] | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> UpstreamResponse:
@@ -261,6 +268,7 @@ async def send_upstream(
         headers: The request headers, credentials already applied.
         content: The request body, or ``None``.
         policy: The limits.
+        extensions: ``httpx`` request extensions, set on every attempt (the proxy's mock-route mark).
         sleep: Pause function (tests).
         monotonic: Clock (tests).
 
@@ -299,6 +307,7 @@ async def send_upstream(
                 timeout=min(policy.timeout_seconds, left),
                 connect_timeout=policy.connect_timeout_seconds,
                 max_bytes=policy.max_response_bytes,
+                extensions=extensions,
             )
         except UpstreamEncodingError as exc:
             # Not transient: repeating would meet the same answer.

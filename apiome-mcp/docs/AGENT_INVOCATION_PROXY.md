@@ -120,8 +120,12 @@ refuses **before anything is sent**, with its own hint-carrying result.
   call is not retried → `upstream_blocked`. An unresolvable host is `upstream_unreachable`.
   Resolution counts against the call's time budget.
 - **Mock exemption.** The configured mock root (`APIOME_MCP_MOCK_INVOCATION_BASE_URL`, or the
-  public root) is deployment infrastructure and is exempt, for requests to exactly its origin
-  (scheme, host and port), as in SIM-3.2.
+  public root) is deployment infrastructure. The exemption belongs to the route, not the address:
+  the proxy marks a `mock` call's request (`extensions={"apiome_mock": True}`), and only a marked
+  request to exactly the root's origin (scheme, host and port) skips the guard. A `prod` toolset
+  whose spec names the mock as its server is guarded like any other host, so a private mock is
+  refused. A `mock` call whose spec path climbs out of its version's mount with `..` is not marked
+  either.
 - **No redirects, no environment proxies.** A `3xx` is returned as is. `HTTP(S)_PROXY` is ignored,
   because a proxy would resolve the host outside the guard.
 - **Declared method only.** The request must use the method the tool was compiled from, and no
@@ -240,4 +244,4 @@ Each call logs `agent_invocation` with `latency_ms`, `upstream_ms` and `overhead
 | `test_agent_invocation_proxy.py` | the call path: mock/prod routing, injection, validation never sent, audit rows |
 | `test_agent_runtime_http.py` | acceptance over streamable HTTP: list + create pets, 400/404/500/timeout, P95, tool annotations |
 | `test_agent_server.py` | middleware order, SDK cache off, settings, the guarded lifespan client |
-| `test_agent_safety_rails.py` | AGX-2.3: resolve-check-connect, rebinding, real loopback refusal, exact mock-origin exemption, no retry on a block, method/size rails, annotations |
+| `test_agent_safety_rails.py` | AGX-2.3: resolve-check-connect, rebinding, real loopback refusal, mock-route-only exemption, no retry on a block, method/size rails, annotations |

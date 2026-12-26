@@ -435,3 +435,82 @@ def test_a_prod_server_resolving_to_a_private_address_is_blocked(address: str) -
         "internal_error",
         "upstream_blocked",
     )
+
+
+# ============================================================================
+# The mock exemption belongs to the mock route, not to the mock's origin (RCM-11)
+# ============================================================================
+
+
+def _call_against_a_loopback_mock(target: str, path: str = "/pets") -> tuple[Any, list[str], Any]:
+    """Call ``listPets`` with the real client, the mock root and the spec server being one origin.
+
+    Args:
+        target: The toolset's target, ``mock`` or ``prod``.
+        path: The spec path of ``listPets``.
+
+    Returns:
+        ``(result, request lines the listener received, recording pool)``.
+    """
+    from agent_runtime_fakes import PETSTORE, source_item
+    from apiome_mcp.agent_safety_rails import build_upstream_client
+
+    received: list[str] = []
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        received.append(head.split(b"\r\n", 1)[0].decode())
+        writer.write(
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]"
+        )
+        await writer.drain()
+        writer.close()
+
+    async def run() -> Any:
+        server = await asyncio.start_server(handle, "127.0.0.1", 0)
+        origin = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        paths = {**PETSTORE["paths"], path: PETSTORE["paths"]["/pets"]}
+        if path != "/pets":
+            del paths["/pets"]
+        source = source_item({**PETSTORE, "servers": [{"url": origin}], "paths": paths})
+        manifest = manifest_row(target=target, exposed=[f"GET {path}"], write_ops=[])
+        pool = AgentDb(manifest=manifest, source=source).pool()
+        proxy = InvocationProxy(InvocationConfig(policy=CONFIG.policy, mock_base_url=origin), credentials=_Vault())
+        try:
+            served = await load_served_toolset(pool, ServedToolsetCache(), TENANT_ID, TOOLSET_ID)  # type: ignore[arg-type]
+            assert served is not None
+            async with build_upstream_client(mock_base_url=origin, timeout_seconds=1.0) as client:
+                result = await proxy.invoke(
+                    pool=pool,  # type: ignore[arg-type]
+                    client=client,
+                    key=KEY,
+                    toolset=served,
+                    tool=served.tools["listPets"],
+                    arguments={},
+                )
+        finally:
+            server.close()
+            await server.wait_closed()
+        return result, pool
+
+    result, pool = asyncio.run(run())
+    return result, received, pool
+
+
+def test_a_prod_server_naming_the_mock_origin_is_blocked() -> None:
+    result, received, pool = _call_against_a_loopback_mock("prod")
+    assert received == []
+    assert _mcp(result).structuredContent["reason"] == "upstream_blocked"
+    assert invocation_rows(pool)[0]["error_code"] == "upstream_blocked"
+
+
+def test_a_mock_call_still_reaches_a_private_mock() -> None:
+    result, received, _ = _call_against_a_loopback_mock("mock")
+    assert received == ["GET /acme/petstore/1.0.0/pets HTTP/1.1"]
+    assert result.structured_content["httpStatus"] == 200
+
+
+def test_a_mock_call_whose_spec_path_climbs_out_of_its_mount_is_blocked() -> None:
+    result, received, _ = _call_against_a_loopback_mock("mock", "/../../../globex/inventory/1.0.0/items")
+    assert received == []
+    assert _mcp(result).structuredContent["reason"] == "upstream_blocked"

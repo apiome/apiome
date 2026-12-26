@@ -14,6 +14,8 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from apiome_mcp.tool_errors import InvalidToolArgumentError
+
 __all__ = [
     "clamp_page_limit",
     "cursor_timestamp",
@@ -126,5 +128,5 @@ def clamp_page_limit(limit: int | None, *, default: int, maximum: int) -> int:
     if limit is None:
         return default
     if limit < 1:
-        raise ValueError(f"limit must be at least 1, got {limit}.")
+        raise InvalidToolArgumentError(f"limit must be at least 1, got {limit}.")
     return min(limit, maximum)

@@ -141,7 +141,7 @@ const VIEW_SEGMENT: Readonly<Record<PublishedViewKind, string>> = {
  * @param restApiBaseUrl The REST base resolved on the server, e.g. `https://api.example.com/v1`.
  * @param version The published revision.
  * @param kind Which viewer.
- * @returns The URL, without an API key.
+ * @returns The URL, with nothing in it that authenticates.
  */
 export function publishedViewUrl(
   restApiBaseUrl: string,
@@ -167,17 +167,17 @@ export function publishedAccessLabel(version: PublishedVersion): string {
 }
 
 /**
- * Append the tenant API key as the `api_key` query parameter REST reads.
+ * Append a short-lived preview token to a viewer URL (RCU-61, #7865).
  *
- * @param url The viewer URL.
- * @param apiKey The key, or nothing.
- * @returns The URL unchanged when there is no key, otherwise the URL with `api_key` appended.
+ * A new tab cannot send a header, so what opens a private version is in its URL. That is this
+ * token, which opens one version for a few minutes — never the API key it was exchanged for.
+ *
+ * @param url The viewer URL, from {@link publishedViewUrl}.
+ * @param token The token, or `null` for a public version.
+ * @returns The URL unchanged when there is no token, otherwise with `preview_token` appended.
  */
-export function withApiKey(url: string, apiKey: string | null | undefined): string {
-  const trimmed = apiKey?.trim();
-  if (!trimmed) return url;
-  const separator = url.includes('?') ? '&' : '?';
-  return `${url}${separator}api_key=${encodeURIComponent(trimmed)}`;
+export function withPreviewToken(url: string, token: string | null): string {
+  return token ? `${url}?preview_token=${encodeURIComponent(token)}` : url;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -414,7 +414,7 @@ export const VISIBILITY_UNKNOWN_ERROR = 'An error occurred while updating visibi
  * Everything a row can be asked to do.
  *
  * `key` is the mockup's *Private — needs an API key* button beside the kebab: it always
- * prompts, which is the only way a reader can replace a key this device already remembers.
+ * prompts, which is the only way a reader can replace a key this tab already remembers.
  * Every other action uses a remembered key without asking.
  */
 export type PublishedRowAction = PublishedViewKind | 'copy' | 'visibility' | 'key';
@@ -531,7 +531,7 @@ export const COPY_URL_SUCCESS = 'Published API URL copied to clipboard.';
 export const COPY_URL_FAILURE = 'Failed to copy URL to clipboard.';
 
 /** The toast clearing the remembered preview key raises. */
-export const PREVIEW_KEY_CLEARED = 'Saved API key removed from this browser.';
+export const PREVIEW_KEY_CLEARED = 'Saved API key removed from this tab.';
 
 // ---------------------------------------------------------------------------------------
 // The states with no rows

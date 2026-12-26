@@ -8,6 +8,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.spec_get_openapi_tool import build_spec_part_response
+from apiome_mcp.tool_errors import sanitize_upstream_errors
 
 # OpenAPI ``components`` kinds exposed by MCP list/describe tools (subset of the spec).
 MCP_COMPONENT_KINDS: tuple[str, ...] = ("schemas", "parameters", "responses", "securitySchemes")
@@ -30,6 +31,7 @@ def grouped_components_from_openapi(spec: dict[str, Any]) -> dict[str, list[str]
     return out
 
 
+@sanitize_upstream_errors
 async def build_spec_list_components_response(
     pool: AsyncConnectionPool,
     *,

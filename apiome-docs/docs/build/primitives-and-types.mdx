@@ -392,8 +392,10 @@ Without a terminal — in a script or a CI job — nothing is saved unless you p
 
 **What is checked.** Before anything is sent, each row is checked on your machine: it has a name
 no other row uses, `base` is a JSON Schema type, `pattern` is a regular expression, the schema is
-valid JSON Schema 2020-12 and every example matches it. A file with more than 50 rows shows a
-progress bar while it is checked. Apiome then reviews the rows the same way the **Import
+valid JSON Schema 2020-12, every number is finite and every example matches the schema. A `pattern`
+is an ECMAScript regular expression, so `^\p{L}+$` and `(?<year>\d{4})` are fine. An example whose
+pattern cannot be checked on your machine, or takes too long to match, is not a failure. A file with
+more than 50 rows shows a progress bar while it is checked. Apiome then reviews the rows the same way the **Import
 primitives** dialog does — see [Review and conflicts](#review-and-conflicts). A primitive identical
 to an existing one is left as it is.
 

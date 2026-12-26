@@ -14,6 +14,9 @@ import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
 
+// The webhook editor's unsaved-changes guard navigates through the router (RCU-62, #7866).
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
 import { COPY_FAILED, CommandBlock } from '../src/app/components/ui/CommandBlock';
 import { WebhookEditor } from '../src/app/components/ade/pactWebhooks/WebhookPanels';
 import { CommandBlockShowcase } from '../src/app/design-system/galleries/CommandBlockShowcase';

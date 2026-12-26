@@ -15,7 +15,8 @@
  * - `getDashboardStats` — Home's counters: the rollup refresh and the read, two statements
  *   (DBP-1.15, #7198; it was one statement that counted every class property).
  * - `getDashboardHomeForSession` — Home's other panels: one statement per section, ten in all
- *   (DBP-1.15, #7198), run at most three at a time.
+ *   (DBP-1.15, #7198), and an eleventh that names expiring keys once apiome-rest grants
+ *   `api_keys:view` (RCU-35, #7839); at most three run at a time.
  * - `getPropertiesForClassesBatch` — the relationship graph's properties for a 500-class version:
  *   the classes' workspace, the caller's membership and one batch read (DBP-1.15, #7198).
  */
@@ -26,7 +27,7 @@ import fs from 'fs';
 jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
 import path from 'path';
 import YAML from 'yaml';
-import { describe, test, expect, jest, beforeEach } from '@jest/globals';
+import { afterAll, describe, test, expect, jest, beforeEach } from '@jest/globals';
 
 /** The version the paths-export budget reads (DBP-1.6, #7189), answered by {@link exportAnswer}. */
 let exportFixture: Record<string, Record<string, unknown>[]> | null = null;
@@ -83,6 +84,8 @@ const GRAPH_CLASS_IDS = Array.from(
 /** Answers every statement: no classes, one generated id per insert. */
 function answer(sql: unknown): { rows: Record<string, unknown>[]; rowCount: number } {
   const text = String(sql);
+  // Home's workspaces with an expiring key (RCU-35, #7839); REST grants the key list below.
+  if (text.includes('MIN(ak.expires_at)')) return { rows: [{ tenant_id: 'tenant-1', slug: 'acme' }], rowCount: 1 };
   // `tenantOfClasses`: every asked-for class found in one workspace.
   if (text.includes('COUNT(DISTINCT c.id) OVER ()'))
     return { rows: [{ tenant_id: 'tenant-1', found: GRAPH_CLASS_IDS.length }], rowCount: 1 };
@@ -145,7 +148,13 @@ const SPEC = YAML.parse(
 );
 const VERSION_ID = '00000000-0000-4000-8000-000000000123';
 
+const originalFetch = global.fetch;
+afterAll(() => {
+  global.fetch = originalFetch;
+});
+
 beforeEach(() => {
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ is_admin: true }) })) as never;
   clearDashboardStatsCache();
   session.getAuthSession.mockResolvedValue({
     user: { user_id: 'user-1', current_tenant_id: 'tenant-1' },

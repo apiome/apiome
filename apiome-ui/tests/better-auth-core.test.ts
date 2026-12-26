@@ -22,7 +22,6 @@ const mockTwoFactorClient = jest.fn(() => ({ id: 'two-factor-client' }));
 // not pull the tenant-derivation deps (next/headers, membership store).
 const mockCustomSession = jest.fn((fn: unknown) => ({ id: 'custom-session', fn }));
 const mockCustomSessionClient = jest.fn(() => ({ id: 'custom-session-client' }));
-const mockGenericOAuthClient = jest.fn(() => ({ id: 'generic-oauth-client' }));
 // The OLO-10.13 one-time-code sign-in plugin — stubbed so importing auth.ts does not pull the endpoint
 // deps (better-auth/api, better-auth/cookies, the DB module). Its behaviour is covered by
 // `better-auth-one-time-code-actions.test.ts`.
@@ -48,7 +47,6 @@ jest.mock('@lib/auth/better-auth-session-shape', () => ({ augmentBetterAuthUser:
 jest.mock('better-auth/client/plugins', () => ({
   twoFactorClient: mockTwoFactorClient,
   customSessionClient: mockCustomSessionClient,
-  genericOAuthClient: mockGenericOAuthClient,
   phoneNumberClient: jest.fn(() => ({ id: 'phone-number-client' })),
 }));
 // `better-auth/plugins/generic-oauth` is ESM-only and is registered by auth.ts for the OLO-10.7 OAuth
@@ -121,7 +119,8 @@ describe('lib/auth/auth.ts (Better Auth server instance)', () => {
     expect(config.secret).toBe('test-secret');
     expect(config.baseURL).toBe('https://app.example.test');
     expect(config.basePath).toBe('/api/auth');
-    expect(config.database).toBeDefined();
+    // The SSO hooks read through the pool what the plugin just wrote, so no transactions (#8251).
+    expect(config.database).toMatchObject({ type: 'postgres', transaction: false });
     // Six plugins: the OLO-10.7 genericOAuth (the four OAuth providers), the OLO-10.10 twoFactor
     // plugin, the OLO-10.13 one-time-code sign-in plugin, the EID-1.1 enterprise SSO plugin, the
     // OLO-10.12 customSession (session shaping), then nextCookies — which must stay LAST so Better Auth
@@ -132,7 +131,9 @@ describe('lib/auth/auth.ts (Better Auth server instance)', () => {
     expect(mockCustomSession).toHaveBeenCalledTimes(1);
     expect(mockNextCookies).toHaveBeenCalledTimes(1);
     // Plus the OLO-9.51 phoneNumber plugin (verified numbers for SMS two-factor codes).
-    expect(config.plugins).toHaveLength(8);
+    expect(config.plugins).toHaveLength(9);
+    // The callback compatibility plugin settles the providers `genericOAuth` adds (#8251).
+    expect(config.plugins[1]).toMatchObject({ id: 'apiome-oauth-callback-compat' });
     expect(config.plugins[config.plugins.length - 1]).toEqual({ id: 'next-cookies' });
     // The last-sign-in recorder must follow twoFactor: plugin after-hooks run in array order, and
     // twoFactor clears the new session when it issues a challenge (`last-sign-in.ts`).
@@ -219,6 +220,7 @@ describe('lib/auth/auth.ts (Better Auth server instance)', () => {
     });
     // Cross-subdomain cookie scoping on the shared parent domain, matching the legacy engine.
     expect(config.advanced).toEqual({
+      database: { validateSchema: false },
       crossSubDomainCookies: { enabled: true, domain: '.apiome.dev' },
     });
     expect(config.trustedOrigins).toContain('https://*.apiome.dev');
@@ -443,18 +445,17 @@ describe('lib/auth/auth-client.ts (Better Auth browser client)', () => {
     jest.resetModules();
   });
 
-  it('creates the client on the /api/auth base path with the twoFactor, customSession, genericOAuth & SSO client plugins', async () => {
+  it('creates the client on the /api/auth base path with the twoFactor, customSession, phoneNumber & SSO client plugins', async () => {
     const { authClient } = await import('@lib/auth/auth-client');
 
     // Base path unchanged; the client mirrors the server plugins: twoFactorClient (OLO-10.10),
-    // customSessionClient (OLO-10.12, so useSession() typing carries user_id/current_tenant_id), and
-    // genericOAuthClient (OLO-10.12, exposes authClient.signIn.oauth2 for the OAuth sign-in swap).
+    // customSessionClient (OLO-10.12, so useSession() typing carries user_id/current_tenant_id).
+    // Provider sign-in is the built-in signIn.social since Better Auth 1.7 (#8251).
     expect(mockCreateAuthClient).toHaveBeenCalledWith({
       basePath: '/api/auth',
       plugins: [
         { id: 'two-factor-client' },
         { id: 'custom-session-client' },
-        { id: 'generic-oauth-client' },
         { id: 'phone-number-client' },
         { id: 'sso-client' },
       ],
@@ -464,7 +465,6 @@ describe('lib/auth/auth-client.ts (Better Auth browser client)', () => {
       expect.objectContaining({ onTwoFactorRedirect: expect.any(Function) })
     );
     expect(mockCustomSessionClient).toHaveBeenCalledTimes(1);
-    expect(mockGenericOAuthClient).toHaveBeenCalledTimes(1);
     expect(authClient).toBeDefined();
     expect(authClient.signIn).toBeDefined();
   });

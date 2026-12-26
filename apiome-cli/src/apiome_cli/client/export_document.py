@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from apiome_cli.client import api_paths
+from apiome_cli.client.disposition import filename_from_disposition
 from apiome_cli.client.errors import exit_on_api_error
 from apiome_cli.client.http import RestClient
 from apiome_cli.client.spec_download import SpecSerialization
@@ -30,21 +31,6 @@ class ExportDocument:
     content_type: str | None
     filename: str | None
     serialization: SpecSerialization | None
-
-
-def _filename_from_disposition(disposition: str | None) -> str | None:
-    """Extract the ``filename="…"`` hint from a ``Content-Disposition`` header, if present."""
-    if not disposition:
-        return None
-    marker = 'filename="'
-    start = disposition.find(marker)
-    if start == -1:
-        return None
-    start += len(marker)
-    end = disposition.find('"', start)
-    if end == -1:
-        return None
-    return disposition[start:end] or None
 
 
 def fetch_export_document(
@@ -103,6 +89,6 @@ def fetch_export_document(
     return ExportDocument(
         body=response.content,
         content_type=response.headers.get("Content-Type"),
-        filename=_filename_from_disposition(response.headers.get("Content-Disposition")),
+        filename=filename_from_disposition(response.headers.get("Content-Disposition")),
         serialization=serialization,
     )

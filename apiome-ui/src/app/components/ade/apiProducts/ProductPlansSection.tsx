@@ -47,6 +47,7 @@ import {
   SelectValue,
   Textarea,
 } from '@/app/components/ui';
+import { useReportDirty } from '@/app/hooks/useReportDirty';
 import type { ApiProduct } from '@lib/api-products';
 import {
   APPROVAL_LABELS,
@@ -88,7 +89,13 @@ type Editing = { mode: 'new' } | { mode: 'edit'; plan: ApiPlan } | null;
  * @param props - The product.
  * @returns The section.
  */
-export default function ProductPlansSection({ product }: { product: ApiProduct }) {
+export default function ProductPlansSection({
+  product,
+  onDirtyChange,
+}: {
+  product: ApiProduct;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const [plans, setPlans] = React.useState<ApiPlan[] | null>(null);
   const [gateways, setGateways] = React.useState<GatewayConfig[]>([]);
   const [error, setError] = React.useState<string | null>(null);
@@ -169,6 +176,7 @@ export default function ProductPlansSection({ product }: { product: ApiProduct }
           onSaved={saved}
           onMigrated={() => void load()}
           onClose={() => setEditing(null)}
+          onDirtyChange={onDirtyChange}
         />
       ) : null}
       <DeletePlanDialog product={product} plan={deleting} onDeleted={removed} onCancel={() => setDeleting(null)} />
@@ -273,7 +281,7 @@ function PlansTable({
  *
  * @param props - The product, the plan (or `null` for a new one), the product's plans (replacement
  *   candidates), the workspace's gateway configs, what to do with the saved plan, what to do after a
- *   migration, and how to close the editor.
+ *   migration, how to close the editor, and who to tell about unsaved changes.
  * @returns The editor.
  */
 function PlanEditor({
@@ -284,6 +292,7 @@ function PlanEditor({
   onSaved,
   onMigrated,
   onClose,
+  onDirtyChange,
 }: {
   product: ApiProduct;
   plan: ApiPlan | null;
@@ -292,6 +301,7 @@ function PlanEditor({
   onSaved: (plan: ApiPlan) => void;
   onMigrated: () => void;
   onClose: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [migrating, setMigrating] = React.useState(false);
   const retireBlocked = plan !== null && plan.state === 'deprecated' && !canRetireNow(plan.retire_at);
@@ -300,6 +310,7 @@ function PlanEditor({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>();
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  useReportDirty(dirty, onDirtyChange);
   const set = <K extends keyof PlanDraft>(key: K, value: PlanDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
 
   const save = async () => {

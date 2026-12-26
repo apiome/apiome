@@ -8,6 +8,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.spec_get_openapi_tool import build_spec_part_response
+from apiome_mcp.tool_errors import sanitize_upstream_errors
 
 # OpenAPI 3.x path item operation keys (exclude summary/description/parameters/servers/$ref).
 _HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
@@ -50,6 +51,7 @@ def sorted_operations_from_openapi(spec: dict[str, Any]) -> list[dict[str, Any]]
     return rows
 
 
+@sanitize_upstream_errors
 async def build_spec_list_operations_response(
     pool: AsyncConnectionPool,
     *,

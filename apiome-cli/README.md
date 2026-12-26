@@ -15,8 +15,9 @@ sh ./get-apiome.sh
 
 The script is [`install.sh`](install.sh) in this folder, served at `get.apiome.dev`; it is POSIX `sh`
 (dash on Debian/Ubuntu). It installs [uv](https://docs.astral.sh/uv/) if needed, then installs `apiome`
-as an isolated uv tool (its own Python 3.12+) with the exact dependency versions in `uv.lock`, and checks
-that the command starts. By default the install is system-wide — the tool in `/opt/apiome`, the command
+in its own environment (its own Python 3.12+) with the exact dependency versions and SHA-256 hashes in
+`uv.lock`, and checks that the command starts. It installs the newest `cli-vX.Y.Z` release unless
+`--version` names another ref; for anything but a release tag, `apiome --version` shows the commit. By default the install is system-wide — the tool in `/opt/apiome`, the command
 in `/usr/bin` (`/usr/local/bin` on macOS) — using `sudo` unless run as root; `--user` installs into
 `~/.local/bin` instead. Re-run it to upgrade. Options — `--version <tag|branch|commit>`, `--repo <url>`,
 `--user`, `--bin-dir <dir>`, `--no-modify-path`, `--uninstall` — go after the script name, or after
@@ -84,6 +85,7 @@ Settings resolve in this order (highest wins first):
 | `APIOME_TENANT_ID` | Tenant UUID (optional; some operations need tenant scope) |
 | `APIOME_API_KEY` | API key sent as `X-API-Key` (required for Tier 2 API-key-authenticated commands/routes, including list and import) |
 | `APIOME_SESSION_TOKEN` | UI session bearer token from `POST /auth/login` (required for `mcp policy` and `mcp key capabilities`; `auth` commands use it when set) |
+| `APIOME_REGISTRY_AUTHORIZATION` | `apiome import avro --registry` only: the `Authorization` header value for the schema registry (`Bearer …`, `Basic …`) |
 | `PACT_BROKER_BASE_URL` | `apiome pact` only: the broker base URL `https://<api>/v1/tenants/<tenant>/pact-broker` (names the API and the workspace); wins over `APIOME_BASE_URL` / `APIOME_TENANT_ID`, loses to the root `--base-url` and the command's `--broker-base-url` |
 | `PACT_BROKER_TOKEN` | `apiome pact` only: the workspace API key; wins over `APIOME_API_KEY`, loses to `--api-key` and `--broker-token` |
 | `NO_COLOR` | Set to any non-empty value to disable colour ([no-color.org](https://no-color.org)) |
@@ -330,6 +332,17 @@ files needs those resolved server-side. Importing from a **live gRPC Server
 Reflection endpoint** is a server-side crawl (not an HTTP document fetch), surfaced
 through the `grpc` source card's *discovery* input rather than this document seam.
 
+### Credentials in a source URL
+
+A URL you import from may carry a secret: `user:password@`, a query token or a provider API key in
+its path. The CLI never prints it. Messages show the scheme, the host and at most the first path
+segment (`https://mainnet.example.io/v3/…`), and the pre-flight of `--min-grade` / `--fail-on` sends
+Apiome no more than that. A URL fetch reads at most 64 MiB.
+
+A schema registry (`apiome import avro --registry`) also takes its sign-in outside the URL:
+`APIOME_REGISTRY_AUTHORIZATION` holds the `Authorization` value, and `--header 'Name: value'` adds
+any header. Both go to the registry only.
+
 ### Pre-flight and CI quality gates
 
 Score a payload **before** anything is created. `apiome import preflight` runs the same
@@ -406,6 +419,9 @@ Content markers always win; the ``*.arazzo.{yaml,yml,json}`` extension hint is a
 last resort applied only when no header matches (mirrors the REST repository
 scanner). Stdin (``-``) has no filename, so pipe Arazzo documents that omit the
 ``arazzo:`` line through ``import arazzo`` explicitly.
+
+The dedicated importers read a document as UTF-8, from a file or from stdin, whatever the
+console's code page is. A leading byte-order mark (as PowerShell ``Out-File`` writes) is removed.
 
 ### Bulk import a folder of specs
 
@@ -707,6 +723,8 @@ apiome pact describe-version -a "Billing Service" --latest
 apiome pact create-version-tag -a "Billing Service" -e "$GIT_COMMIT" -t prod
 apiome pact delete-version -a "Billing Service" -e 3.3.1 --reason "bad build"
 apiome pact restore-version -a "Billing Service" -e 3.3.1
+apiome pact capture-settings show
+apiome pact capture-settings set --allow 203.0.113.0/24 --retention-days 14
 apiome pact retention show
 apiome pact retention preview --main-branch-latest 5 --other-branch-latest 1 --other-branch-days 90
 apiome pact retention set --main-branch-latest 5 --other-branch-latest 1 --other-branch-days 90 \
@@ -717,7 +735,8 @@ apiome pact retention set --main-branch-latest 5 --other-branch-latest 1 --other
 command after `--` (as given, not through a shell) with three variables added to its environment —
 `APIOME_MOCK_URL` (the mock's address), `APIOME_MOCK_CAPTURE_HEADER` (`X-Mock-Capture`) and
 `APIOME_MOCK_CAPTURE` (`<consumer>@<version>`) — so the tests point their HTTP client at the mock and
-send the header. `--capture-url` also exports `APIOME_MOCK_CAPTURE_URL`, a private capture URL revoked
+send the header, with an API key of the workspace in `X-Api-Key` (a tag alone is not recorded, unless the
+address is on the workspace's allow-list: `apiome pact capture-settings`). `--capture-url` also exports `APIOME_MOCK_CAPTURE_URL`, a private capture URL revoked
 when the run ends. Afterwards it waits for the mock to store the calls (`--settle-timeout`, default 15 s),
 generates the pact (`POST …/pact-broker/pacts/generate`, `--matching exact|type|spec`), writes it to
 `--pact-dir` (default `pacts/<consumer>-<provider>.json`) and, with `--publish`, hands it to the mock's
@@ -766,6 +785,12 @@ restorable. `set` changes only the flags it is given (`0` removes a rule). `prev
 rules — or, with flags, a draft that is not saved — would remove if the clean-up ran now. `set` needs
 `pacts:delete`; `show` and `preview` need `pacts:view`.
 
+`apiome pact capture-settings show|set` (RMK-6) reads and changes who may record mock calls
+(`/v1/tenants/{t}/pact-captures/settings`). `--allow <CIDR>` (repeatable) replaces the addresses whose tagged
+calls are recorded without an API key, `--no-allowed` empties the list, and `--retention-days` sets how long
+captured calls are kept (1–30). A list that covers every address needs `--confirm-any-address`. `set` needs
+`pacts:delete`, `show` needs `pacts:view`.
+
 `record-undeployment` ends the deployment in the instance named by `--application-instance` (alias
 `--target`), or the environment's unnamed instance; when nothing matches it exits `1` and lists what is
 deployed. `record-support-ended` ends support for one released version, so can-i-deploy stops holding its
@@ -776,7 +801,9 @@ workspace — pacticipants and labels, versions with branches and tags, pacts, v
 environments, current deployments and releases, webhooks — into the workspace `PACT_BROKER_BASE_URL`
 names, keeping the source's timestamps (`POST /v1/tenants/{t}/pact-migration/import`, batches of
 ≤ 100 records). The source token comes from `--token` or `PACT_SOURCE_BROKER_TOKEN` (basic auth:
-`--username` / `--password`). `--dry-run` checks every record (`…/pact-migration/check`) and writes
+`--username` / `--password`, or `https://user:password@broker` in `--from`; credentials in the URL
+sign in to the source only and are left out of requests to Apiome, the state file, the report and
+the messages). `--dry-run` checks every record (`…/pact-migration/check`) and writes
 nothing. Progress is kept in `--state` (default `apiome-pact-migrate.state.json`), so a second run
 resumes; `--restart` sends everything again. The report lists what is not portable (PactFlow
 secrets for re-entry, redacted webhook credentials — imported disabled, unknown events, display
@@ -1810,7 +1837,9 @@ apiome --json types list | apiome primitives import --update --yes
   `types list --json` prints; its `description` / `tags` are copied into the schema, and
   `is_system` rows are skipped).
 - Rows are checked locally first (name, `base`, `pattern`, JSON Schema 2020-12, examples); a file
-  of more than 50 rows shows a progress bar on a terminal.
+  of more than 50 rows shows a progress bar on a terminal. A `pattern` is an ECMAScript regular
+  expression; an example whose pattern cannot be checked locally is left to the server. A `NaN` or
+  infinite number makes the row invalid.
 - Nothing is written with `--dry-run`, before the confirmation, or — without a terminal — unless
   `--yes` is passed.
 - Conflicts (same identity, different schema) are kept by default (`--skip-conflicts`); `--update`

@@ -23,13 +23,14 @@ from apiome_mcp.cursor_codec import (
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.spec_authorization import build_mcp_scope_sql_predicate
 from apiome_mcp.spec_listing_sql import LISTED_PROJECT, Where
+from apiome_mcp.tool_errors import InvalidToolArgumentError, sanitize_upstream_errors
 
 CURSOR_VERSION = 1
 MAX_PAGE_SIZE = 100
 DEFAULT_PAGE_SIZE = 50
 
 
-class InvalidProjectListCursorError(ValueError):
+class InvalidProjectListCursorError(InvalidToolArgumentError):
     """Raised when ``cursor`` cannot be decoded or fails validation."""
 
 
@@ -78,7 +79,7 @@ def _parse_optional_uuid(label: str, raw: str | None) -> UUID | None:
     try:
         return UUID(str(raw).strip())
     except ValueError as exc:
-        raise ValueError(f"Invalid {label}: expected a UUID.") from exc
+        raise InvalidToolArgumentError(f"Invalid {label}: expected a UUID.") from exc
 
 
 def _row_out(row: dict[str, Any]) -> dict[str, Any]:
@@ -194,6 +195,7 @@ LIMIT %s"""
     return sql, [*others_params, *own_params, limit]
 
 
+@sanitize_upstream_errors
 async def build_project_list_response(
     pool: AsyncConnectionPool,
     *,

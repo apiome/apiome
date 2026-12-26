@@ -67,6 +67,8 @@ const config: Config = {
     '^@better-auth/sso/client$': '<rootDir>/tests/__mocks__/better-auth-sso-client.ts',
     // ESM-only; reached through the SSO id-token check (`lib/auth/sso-resolution.ts`).
     '^jose$': '<rootDir>/tests/__mocks__/jose.ts',
+    // ESM-only; the server instance's database option (`lib/auth/better-auth-database.ts`, #8251).
+    '^kysely$': '<rootDir>/tests/__mocks__/kysely.ts',
   },
   transformIgnorePatterns: [
     'node_modules/(?!(react-markdown|remark-gfm|unified|bail|is-plain-obj|trough|vfile|unist-.*|unified|remark-.*|mdast-.*|micromark.*|decode-named-character-reference|character-entities|property-information|hast-util-whitespace|space-separated-tokens|comma-separated-tokens|pretty-bytes|uuid)/)',

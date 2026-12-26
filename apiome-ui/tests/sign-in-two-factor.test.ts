@@ -3,7 +3,7 @@
  */
 
 const mockSignInEmail = jest.fn();
-const mockSignInOauth2 = jest.fn();
+const mockSignInSocial = jest.fn();
 const mockSignOut = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockBrowserNavigate = jest.fn();
@@ -12,7 +12,7 @@ jest.mock('@lib/auth/auth-client', () => ({
   authClient: {
     signIn: {
       email: (...args: unknown[]) => mockSignInEmail(...args),
-      oauth2: (...args: unknown[]) => mockSignInOauth2(...args),
+      social: (...args: unknown[]) => mockSignInSocial(...args),
     },
     signOut: (...args: unknown[]) => mockSignOut(...args),
     updateUser: (...args: unknown[]) => mockUpdateUser(...args),

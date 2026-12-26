@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, renderHook, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
@@ -600,6 +600,70 @@ describe('useDialog', () => {
       expect(await screen.findByText('That name is taken')).toBeInTheDocument();
       expect(screen.getByRole('textbox')).toHaveValue('Editor');
     });
+  });
+
+  describe('a second call before the first is answered (RCU-62, #7866)', () => {
+    /** Mount a provider and hand back its API. */
+    function openApi(): ReturnType<typeof useDialog> {
+      return renderHook(() => useDialog(), { wrapper: DialogProvider }).result.current;
+    }
+
+    it('answers the replaced confirm false, and the new one still works', async () => {
+      const user = userEvent.setup();
+      const api = openApi();
+      const first = jest.fn();
+      const second = jest.fn();
+      act(() => void api.confirm({ message: 'First?' }).then(first));
+      act(() => void api.confirm({ message: 'Second?', confirmLabel: 'Yes' }).then(second));
+
+      await waitFor(() => expect(first).toHaveBeenCalledWith(false));
+      expect(second).not.toHaveBeenCalled();
+      await user.click(await screen.findByRole('button', { name: 'Yes' }));
+      await waitFor(() => expect(second).toHaveBeenCalledWith(true));
+      expect(first).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers the replaced prompt null, as a cancel does', async () => {
+      const api = openApi();
+      const first = jest.fn();
+      act(() => void api.prompt({ title: 'One', label: 'Name' }).then(first));
+      act(() => void api.prompt({ title: 'Two', label: 'Name' }));
+      await waitFor(() => expect(first).toHaveBeenCalledWith(null));
+    });
+
+    it('answers the replaced alert', async () => {
+      const api = openApi();
+      const first = jest.fn();
+      act(() => void api.alert({ message: 'One' }).then(first));
+      act(() => void api.alert({ message: 'Two' }));
+      await waitFor(() => expect(first).toHaveBeenCalledTimes(1));
+    });
+
+    it.each([
+      ['succeeds', true],
+      ['fails', false],
+    ])(
+      'lets work already running decide the replaced confirm when it %s, without closing the new one',
+      async (_label, succeeds) => {
+        const user = userEvent.setup();
+        const api = openApi();
+        const first = jest.fn();
+        let settle!: () => void;
+        const perform = () =>
+          new Promise<void>((resolve, reject) => {
+            settle = () => (succeeds ? resolve() : reject(new Error('Refused')));
+          });
+        act(() => void api.confirm({ message: 'First?', confirmLabel: 'Go', perform }).then(first));
+        await user.click(await screen.findByRole('button', { name: 'Go' }));
+        act(() => void api.confirm({ message: 'Second?' }));
+        expect(first).not.toHaveBeenCalled();
+
+        await act(async () => settle());
+        await waitFor(() => expect(first).toHaveBeenCalledWith(succeeds));
+        expect(screen.getByText('Second?')).toBeInTheDocument();
+        expect(screen.queryByText('Refused')).not.toBeInTheDocument();
+      }
+    );
   });
 
   describe('focus', () => {

@@ -2,6 +2,8 @@
 
 What only the real schema (apiome-db V461) and the real SQL prove:
 
+* the capture allow-list is empty by default, saves per workspace without touching the retention,
+  is audited, and tells the mock (V511, RMK-6);
 * retention defaults to 7 days, saves per workspace with an audit row, and the database refuses a
   value outside 1–30;
 * sessions and calls are read back per workspace only: another tenant's session is a 404 and never
@@ -38,7 +40,7 @@ from app.pact_capture_store import (
     read_session,
     read_settings,
     revoke_link,
-    save_retention,
+    save_settings,
 )
 from tests import test_pact_publication_db as publication_db
 
@@ -136,7 +138,7 @@ def test_retention_defaults_saves_per_workspace_and_is_audited(env: Dict[str, An
     db, seed, other = env["db"], env["seed"]["tenant"], env["other"]["tenant"]
     assert read_settings(db.execute_query, seed)["retention_days"] == 7
     assert read_settings(db.execute_query, seed)["configured"] is False
-    saved = save_retention(db, seed, 14, actor=ACTOR)
+    saved = save_settings(db, seed, retention_days=14, actor=ACTOR)
     assert saved["retention_days"] == 14 and saved["configured"] is True
     assert saved["updated_by_label"] == "ada@example.com"
     assert read_settings(db.execute_query, other)["retention_days"] == 7
@@ -152,6 +154,38 @@ def test_the_database_refuses_retention_outside_its_bounds(env: Dict[str, Any]) 
             (env["seed"]["tenant"],),
         )
     cursor.execute("ROLLBACK TO SAVEPOINT bounds")
+
+
+def test_the_allow_list_is_empty_until_saved_and_each_setting_keeps_the_other(env: Dict[str, Any]) -> None:
+    db, seed, other = env["db"], env["seed"]["tenant"], env["other"]["tenant"]
+    assert read_settings(db.execute_query, seed)["allowed_cidrs"] == []
+    save_settings(db, seed, retention_days=14, actor=ACTOR)
+    saved = save_settings(db, seed, allowed_cidrs=["203.0.113.0/24", "2001:db8::/32"], actor=ACTOR)
+    assert (saved["retention_days"], saved["allowed_cidrs"]) == (14, ["203.0.113.0/24", "2001:db8::/32"])
+    kept = save_settings(db, seed, retention_days=3, actor=ACTOR)
+    assert (kept["retention_days"], kept["allowed_cidrs"]) == (3, ["203.0.113.0/24", "2001:db8::/32"])
+    assert read_settings(db.execute_query, other)["allowed_cidrs"] == []
+    assert save_settings(db, other, allowed_cidrs=["198.51.100.7/32"], actor=ACTOR)["retention_days"] == 7
+    assert save_settings(db, seed, allowed_cidrs=[], actor=ACTOR)["allowed_cidrs"] == []
+    env["cursor"].execute(
+        "SELECT detail FROM apiome.access_audit WHERE tenant_id = %s::uuid AND action = 'pacts.capture.settings'",
+        (seed,),
+    )
+    details = [row["detail"] for row in env["cursor"].fetchall()]
+    assert any(detail.get("allowed_cidrs") == ["203.0.113.0/24", "2001:db8::/32"] for detail in details)
+
+
+@pytest.mark.parametrize("cidrs", ["ARRAY[NULL]::cidr[]", "array_fill('10.0.0.1/32'::cidr, ARRAY[101])"])
+def test_the_database_refuses_a_null_or_too_long_allow_list(env: Dict[str, Any], cidrs: str) -> None:
+    cursor = env["cursor"]
+    cursor.execute("SAVEPOINT allow_list")
+    with pytest.raises(psycopg2.errors.CheckViolation):
+        cursor.execute(
+            f"INSERT INTO apiome.mock_consumer_capture_settings (tenant_id, capture_allowed_cidrs) "
+            f"VALUES (%s::uuid, {cidrs})",
+            (env["seed"]["tenant"],),
+        )
+    cursor.execute("ROLLBACK TO SAVEPOINT allow_list")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -361,6 +395,11 @@ def test_the_routes_read_and_refuse_as_the_store_does(env: Dict[str, Any]) -> No
     saved = client.put(f"{base}/settings", json={"retention_days": 30})
     assert saved.status_code == 200 and saved.json()["retention_days"] == 30
     assert saved.json()["limits"]["max_calls_per_session"] == 5000
+
+    allowed = client.put(f"{base}/settings", json={"allowed_cidrs": ["203.0.113.7", "203.0.113.7/32"]})
+    assert allowed.status_code == 200, allowed.text
+    assert (allowed.json()["allowed_cidrs"], allowed.json()["retention_days"]) == (["203.0.113.7/32"], 30)
+    assert client.get(f"{base}/settings").json()["allowed_cidrs"] == ["203.0.113.7/32"]
 
     assert client.delete(f"{base}/sessions/{session}").status_code == 204
     assert client.get(f"{base}/sessions/{session}").status_code == 404

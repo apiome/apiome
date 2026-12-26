@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import type { OnMount } from '@monaco-editor/react';
 import { cn } from '@lib/utils';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { guardedEditorOptions } from './exportViewerGuards';
 import { CODE_EDITOR_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
 import {
@@ -200,35 +201,37 @@ export function ReadOnlyCodeViewer({
   const fillsParent = height === '100%';
 
   return (
-    <div
-      data-testid={editorTestId}
-      data-language={language}
-      role="group"
-      aria-label={ariaLabel}
-      className={cn('relative overflow-hidden', fillsParent && 'h-full min-h-[240px]', className)}
-      style={fillsParent ? undefined : { height }}
-    >
-      {overlay ? <div className="absolute right-2 top-2 z-10">{overlay}</div> : null}
-      <MonacoEditor
-        height={fillsParent ? '100%' : height}
-        language={language}
-        theme={theme === 'hive' ? hiveTheme.theme : isDark ? 'vs-dark' : 'vs'}
-        beforeMount={hiveTheme.beforeMount}
-        value={value}
-        fallbackTestId={fallbackTestId}
-        // The size-guarded options (MFX-43.5) are computed from the text actually being rendered —
-        // the guard upstream has already bounded that — so a big-but-admitted document drops the
-        // whole-model extras rather than stalling the editor.
-        options={{
-          ...READ_ONLY_OPTIONS,
-          ...guardedEditorOptions(value.length),
-          folding,
-          wordWrap,
-          ariaLabel,
-        }}
-        onMount={onMount}
-      />
-    </div>
+    <PanelErrorBoundary what="the code">
+      <div
+        data-testid={editorTestId}
+        data-language={language}
+        role="group"
+        aria-label={ariaLabel}
+        className={cn('relative overflow-hidden', fillsParent && 'h-full min-h-[240px]', className)}
+        style={fillsParent ? undefined : { height }}
+      >
+        {overlay ? <div className="absolute right-2 top-2 z-10">{overlay}</div> : null}
+        <MonacoEditor
+          height={fillsParent ? '100%' : height}
+          language={language}
+          theme={theme === 'hive' ? hiveTheme.theme : isDark ? 'vs-dark' : 'vs'}
+          beforeMount={hiveTheme.beforeMount}
+          value={value}
+          fallbackTestId={fallbackTestId}
+          // The size-guarded options (MFX-43.5) are computed from the text actually being rendered —
+          // the guard upstream has already bounded that — so a big-but-admitted document drops the
+          // whole-model extras rather than stalling the editor.
+          options={{
+            ...READ_ONLY_OPTIONS,
+            ...guardedEditorOptions(value.length),
+            folding,
+            wordWrap,
+            ariaLabel,
+          }}
+          onMount={onMount}
+        />
+      </div>
+    </PanelErrorBoundary>
   );
 }
 

@@ -15,6 +15,7 @@ from fastmcp.exceptions import AuthorizationError
 from mcp import McpError
 from pydantic import SecretStr
 
+from apiome_mcp.capability_middleware import CapabilityCallGateMiddleware
 from apiome_mcp.catalog_key_gate import MCP_KEY_REJECTED_CODE, McpKeyRequiredMiddleware
 from apiome_mcp.mcp_auth import McpAuthContext, require_mcp_auth
 
@@ -123,14 +124,40 @@ def test_an_invalid_key_is_refused_with_the_validators_reason() -> None:
 
 
 def test_verification_failure_fails_closed() -> None:
-    validate = AsyncMock(side_effect=OSError("database unreachable"))
+    """Both key-verifying gates, in the server's order: the capability gate runs first on tools/call."""
+    database_up = True
+
+    async def validate(*_args: object, **_kwargs: object) -> McpAuthContext:
+        if not database_up:
+            raise OSError("database unreachable")
+        return _auth()
+
+    server = FastMCP("gate-probe")
+    server.add_middleware(CapabilityCallGateMiddleware())
+    server.add_middleware(McpKeyRequiredMiddleware())
+
+    @server.tool
+    async def ping() -> str:
+        return "pong"
 
     async def run() -> None:
-        db, gate_validate = _gate_db(validate)
-        with _no_stdio_key(), db, gate_validate:
-            async with Client(_gated_server()) as client:
-                with pytest.raises(Exception, match="could not be verified"):
-                    await client.call_tool("public_probe", {}, meta={"apiome_api_key": _SECRET})
+        nonlocal database_up
+        db, gate_validate = _gate_db(AsyncMock(side_effect=validate))
+        with (
+            _no_stdio_key(),
+            db,
+            gate_validate,
+            patch("apiome_mcp.capability_middleware.get_db_pool", return_value=MagicMock()),
+            patch("apiome_mcp.mcp_auth.validate_mcp_api_key", new=validate),
+            patch("apiome_mcp.capability_middleware.load_tenant_mcp_policy_snapshot", new=AsyncMock(return_value=None)),
+        ):
+            async with Client(server) as client:
+                # Fill the SDK's tool cache, so the next call reaches tools/call without a tools/list.
+                await _raw_call(client, "ping", meta={"apiome_api_key": _SECRET})
+                database_up = False
+                result = await _raw_call(client, "ping", meta={"apiome_api_key": _SECRET})
+        assert result.isError
+        assert [block.text for block in result.content] == ["The MCP API key could not be verified; try again later."]
 
     asyncio.run(run())
 

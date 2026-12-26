@@ -59,6 +59,8 @@ from apiome_cli.client.pact_migration_source import (
     SourceReadError,
     fetch_document,
     read_source,
+    scrub_state_file,
+    split_source_url,
 )
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_SUCCESS
 from apiome_cli.output import emit_json, json_mode_from_context
@@ -1198,7 +1200,10 @@ def migrate(
     if not follow:
         summary = one_pass(True)
         raise typer.Exit(EXIT_ERROR if summary.refused else EXIT_SUCCESS)
-    raise typer.Exit(_follow(one_pass, source=source, interval_minutes=interval))
+    shown_source = split_source_url(source)[0]
+    raise typer.Exit(
+        _follow(one_pass, source=shown_source, interval_minutes=interval)
+    )
 
 
 def _migrate_pass(
@@ -1234,6 +1239,7 @@ def _migrate_pass(
         SourceReadError: When the source cannot be read.
         CliError: When Apiome's answer is not what an import answers.
     """
+    scrub_state_file(state)
     try:
         progress = MigrationState.load(
             state, source=broker.base_url, target=tenant, restart=restart
@@ -1288,7 +1294,7 @@ def _follow(one_pass: Any, *, source: str, interval_minutes: int) -> int:
 
     Args:
         one_pass: Runs one pass; ``one_pass(first)`` answers its summary.
-        source: The source URL, for the messages.
+        source: The source URL without credentials, for the messages.
         interval_minutes: Minutes between passes.
 
     Returns:

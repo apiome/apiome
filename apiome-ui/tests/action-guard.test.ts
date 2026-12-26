@@ -294,6 +294,29 @@ describe('requireTenantPermission', () => {
       guard.forbidden('projects:create')
     );
   });
+
+  test('gives up on a REST service that never answers, and fails closed (RCU-35)', async () => {
+    signIn();
+    stubDb();
+    const deadline = new AbortController();
+    const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    // Hangs until the request's own signal aborts it, as a real fetch does.
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('TimeoutError')));
+          deadline.abort();
+        })
+    );
+    try {
+      await expect(guard.requireTenantPermission('tenant-1', 'projects:create')).resolves.toBe(
+        guard.forbidden('projects:create')
+      );
+      expect(timeout).toHaveBeenCalledWith(5_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
 });
 
 describe('requireSuperAdmin', () => {

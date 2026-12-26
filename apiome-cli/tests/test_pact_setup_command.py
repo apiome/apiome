@@ -9,7 +9,8 @@ its exit code (``0`` unless something failed).
 * ``--environments`` creates the missing ones, ``production`` as production;
 * ``--ci github`` opens pull requests for repositories that belong to a pacticipant, prints the
   workflow of the ones it could not, and previews when no account is linked;
-* ``--write-secrets`` sends this command's own address and key, and never prints the key;
+* ``--write-secrets`` sends this command's own address and the ``--ci-token`` key, never its own
+  key or the saved one (#7671), lists the repositories and asks first, and never prints a key;
 * ``--dry-run`` writes nothing; a second run sets nothing up twice;
 * bad flags are refused before any request.
 """
@@ -17,11 +18,14 @@ its exit code (``0`` unless something failed).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 from typer.testing import CliRunner
 
+from apiome_cli import config as config_module
+from apiome_cli import terminal
 from apiome_cli.commands.pact_setup import (
     parse_environments,
     pull_request_repositories,
@@ -41,6 +45,8 @@ _ENVIRONMENTS = f"{_BROKER}/environments"
 _REPO = "22222222-2222-4222-8222-222222222222"
 _OTHER = "44444444-4444-4444-8444-444444444444"
 _KEY = "broker-token-0123456789"
+_CI_KEY = "ci-publish-key-9876543210"
+_WRITE = ["pact", "setup", "--write-secrets", "--ci-token", _CI_KEY, "--yes"]
 _WORKFLOW = "name: apiome-pacts\non:\n  pull_request:\n"
 
 
@@ -355,7 +361,7 @@ def test_ci_with_no_environment_fails_with_what_to_do(httpx_mock: Any) -> None:
     assert not httpx_mock.get_requests(method="POST")
 
 
-def test_write_secrets_sends_this_commands_address_and_key_and_never_prints_the_key(
+def test_write_secrets_sends_this_commands_address_and_the_ci_token_and_never_prints_a_key(
     httpx_mock: Any,
 ) -> None:
     httpx_mock.add_response(url=_SETUP, json=_state(), is_reusable=True)
@@ -373,17 +379,17 @@ def test_write_secrets_sends_this_commands_address_and_key_and_never_prints_the_
             ]
         },
     )
-    result = runner.invoke(app, ["pact", "setup", "--write-secrets"])
+    result = runner.invoke(app, _WRITE)
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert _bodies(httpx_mock, f"{_SETUP}/github/secrets") == [
-        {"repository_ids": [_REPO], "broker_base_url": _BROKER, "token": _KEY}
+        {"repository_ids": [_REPO], "broker_base_url": _BROKER, "token": _CI_KEY}
     ]
     assert "secrets acme/billing-service: written" in result.output
     assert (
         "secrets acme/scripts: skipped — registered without a linked GitHub account"
         in result.output
     )
-    assert _KEY not in result.output
+    assert _KEY not in result.output and _CI_KEY not in result.output
 
 
 def test_a_refused_secrets_call_exits_1(httpx_mock: Any) -> None:
@@ -394,11 +400,93 @@ def test_a_refused_secrets_call_exits_1(httpx_mock: Any) -> None:
         status_code=403,
         json={"detail": "Permission denied"},
     )
-    result = runner.invoke(app, ["pact", "setup", "--write-secrets"])
+    result = runner.invoke(app, _WRITE)
     assert (
         result.exit_code == EXIT_ERROR
         and "secrets GitHub: FAILED — Permission denied" in result.output
     )
+
+
+def _refused_before_any_request(httpx_mock: Any, args: list[str]) -> str:
+    """Run ``pact setup`` expecting a flag refusal; return its message on one line."""
+    result = runner.invoke(app, ["pact", "setup", *args])
+    assert result.exit_code == EXIT_ERROR, result.output
+    assert not httpx_mock.get_requests()
+    assert _KEY not in result.output and _CI_KEY not in result.output
+    return " ".join(result.output.replace("│", " ").split())
+
+
+def test_write_secrets_without_a_ci_token_never_sends_the_callers_key(
+    httpx_mock: Any,
+) -> None:
+    message = _refused_before_any_request(httpx_mock, ["--write-secrets"])
+    assert "--write-secrets needs --ci-token" in message
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["--write-secrets", "--ci-token", _KEY], "key this command runs with"),
+        (["--write-secrets", "--ci-token", f" {_KEY} "], "key this command runs with"),
+        (["--write-secrets", "--ci-token", _KEY, "--dry-run"], "key this command runs"),
+        (["--write-secrets", "--ci-token", "  "], "--ci-token is empty"),
+        (["--ci-token", _CI_KEY], "needs --write-secrets"),
+    ],
+)
+def test_a_ci_token_that_cannot_be_used_is_refused_before_any_request(
+    httpx_mock: Any, args: list[str], expected: str
+) -> None:
+    assert expected in _refused_before_any_request(httpx_mock, args)
+
+
+def test_the_saved_login_key_is_refused_as_the_ci_token(
+    httpx_mock: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The key `apiome login` saved is refused even when another key runs the command."""
+    saved = tmp_path / "config.toml"
+    saved.write_text(f'api_key = "{_CI_KEY}"\n', encoding="utf-8")
+    monkeypatch.setattr(config_module, "user_config_path", lambda: saved)
+    message = _refused_before_any_request(
+        httpx_mock, ["--write-secrets", "--ci-token", _CI_KEY, "--yes"]
+    )
+    assert "saved in the config file" in message
+
+
+def test_without_a_terminal_or_yes_it_lists_the_repositories_and_changes_nothing(
+    httpx_mock: Any,
+) -> None:
+    httpx_mock.add_response(url=_SETUP, json=_state())
+    result = runner.invoke(
+        app,
+        ["pact", "setup", "--from-projects", "--write-secrets", "--ci-token", _CI_KEY],
+    )
+    # The pact group exits 1 on a usage error, as pact-broker does.
+    assert result.exit_code == EXIT_ERROR, result.output
+    assert "acme/billing-service" in result.output
+    assert "acme/scripts" not in result.output
+    assert "--yes" in result.output
+    assert _CI_KEY not in result.output
+    assert not httpx_mock.get_requests(method="POST")
+
+
+@pytest.mark.parametrize(("answer", "writes"), [("y", 1), ("n", 0), ("", 0)])
+def test_on_a_terminal_it_asks_before_writing(
+    httpx_mock: Any, monkeypatch: pytest.MonkeyPatch, answer: str, writes: int
+) -> None:
+    monkeypatch.setattr(terminal, "interactive_enabled", lambda: True)
+    httpx_mock.add_response(url=_SETUP, json=_state(), is_reusable=True)
+    if writes:
+        httpx_mock.add_response(
+            url=f"{_SETUP}/github/secrets", method="POST", json={"results": []}
+        )
+    result = runner.invoke(
+        app,
+        ["pact", "setup", "--write-secrets", "--ci-token", _CI_KEY],
+        input=f"{answer}\n",
+    )
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "1 repository: acme/billing-service" in result.output
+    assert len(httpx_mock.get_requests(method="POST")) == writes
 
 
 def test_a_dry_run_writes_nothing_but_the_preview(httpx_mock: Any) -> None:

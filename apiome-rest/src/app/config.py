@@ -3655,6 +3655,21 @@ class Settings(BaseSettings):
                         hashlib.sha256).digest()
 
     @property
+    def effective_preview_token_key(self) -> bytes:
+        """
+        Get the key that signs private preview tokens (RCU-61, #7865).
+
+        An HMAC of a fixed label under the JWT secret, so no new configuration is needed and a preview
+        token can never double as another token. Fails closed in production exactly as
+        :attr:`effective_jwt_secret` does.
+
+        Returns:
+            The key bytes.
+        """
+        return hmac.new(self.effective_jwt_secret.encode("utf-8"), b"apiome-private-preview-v1",
+                        hashlib.sha256).digest()
+
+    @property
     def effective_slate_artifact_signing_key(self) -> str:
         """
         Get the key used to sign Slate deployment artifacts (APX-3.1, private-suite#2456).

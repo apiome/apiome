@@ -1,0 +1,22 @@
+---
+slug: cli-export-server-file-names
+title: "apiome export keeps files where you asked for them"
+description: "A file name or download address sent by the server can no longer write outside --out or send your API key to another host."
+authors: [apiome]
+---
+
+**Security fix.** `apiome export` trusted the file name and the download address the server sent. (#7669)
+
+{/* truncate */}
+
+## Fixed
+
+- **A file name could write outside the `--out` folder.** A name such as `../../.bashrc`, or an
+  absolute path, was joined to the folder as it came. Only the last part of the name is used now, and
+  `export` when nothing usable is left. The `filename*=` form of the header is read too.
+- **A download address could send your API key elsewhere.** The CLI now builds the address itself
+  from the workspace and the job.
+
+## What changes for you
+
+- Update the CLI. No command or flag changes.

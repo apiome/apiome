@@ -1,0 +1,23 @@
+---
+slug: migrators-no-longer-deadlock
+title: "Two migrations at once no longer block each other"
+description: "A second apiome-db migrate waits without holding up an index the first one is building."
+authors: [apiome]
+---
+
+When two `apiome-db migrate` runs met, for example the init containers of two replicas, the one that waited
+could deadlock with the one that worked, if a migration built an index without blocking writes. PostgreSQL then
+stopped one of the two with `deadlock detected`. No migration released so far builds an index that way. (#8259)
+
+{/* truncate */}
+
+### Fixed
+
+- **The second `migrate` waits without a statement open.** It asks for the migration lock four times a second,
+  so the first can finish its index. It still waits as long as it takes, unless you pass `--lock-wait <seconds>`.
+- apiome-db 0.339.3.
+
+### For operators
+
+- Nothing to change. See
+  [When `migrate` waits, or gives up on a lock](/admin/operating-apiome#when-migrate-waits-or-gives-up-on-a-lock).

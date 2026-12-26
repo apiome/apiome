@@ -3,18 +3,19 @@
 /**
  * The *API key required* dialog (HIVE-8.1, #5327).
  *
- * Authority: `docs/mockups/ship/published.html` §API key dialog — a violet key tile, the
- * sentence naming the `api_key` query parameter and the API Keys page, a password field, the
- * *Remember this key* checkbox (on by default), the *Clear saved key from this browser*
- * escape hatch, and an *Open with key* primary that stays inert until something is typed.
+ * Authority: `docs/mockups/ship/published.html` §API key dialog — a violet key tile, a sentence
+ * naming the API Keys page, a password field, the *Remember this key* checkbox, the *Clear saved
+ * key* escape hatch, and an *Open with key* primary that stays inert until something is typed.
+ * RCU-61 (#7865) departs from it twice: the key is not put in the opened URL, and the checkbox
+ * starts off.
  *
  * ### Why the key is asked for at all
  *
- * A private published revision is served only to a request carrying a tenant API key, and the
- * viewers this screen opens are ordinary browser tabs — so the key has to travel in the URL.
- * Remembering it is the reader's choice and never leaves the device: it is written to
- * `localStorage` under `apiome.previewApiKey.v1:<tenantId>` by `preview-api-key-storage`, and
- * a remembered key skips this dialog entirely next time.
+ * A private published revision is served only to a reader who holds a tenant API key, and the
+ * viewers this screen opens are ordinary browser tabs, which cannot send one in a header. The
+ * screen exchanges the key for a short-lived token and opens the tab with that. Remembering the
+ * key is the reader's choice: `preview-api-key-storage` keeps it in this tab's `sessionStorage`,
+ * and a remembered key skips this dialog next time.
  *
  * ### What this component owns
  *
@@ -51,7 +52,11 @@ export interface PublishedApiKeyDialogProps {
   value: string;
   /** Report each keystroke. */
   onValueChange: (next: string) => void;
-  /** Whether the key should be remembered on this device. */
+  /** Why the last key was refused, or `null`. */
+  error: string | null;
+  /** Whether a key is being checked: the primary is inert until the answer. */
+  pending: boolean;
+  /** Whether the key should be remembered in this tab. */
   remember: boolean;
   /** Report the checkbox. */
   onRememberChange: (next: boolean) => void;
@@ -79,13 +84,16 @@ export function PublishedApiKeyDialog({
   onClose,
   value,
   onValueChange,
+  error,
+  pending,
   remember,
   onRememberChange,
   hasSavedKey,
   onClearSavedKey,
   onSubmit,
 }: PublishedApiKeyDialogProps) {
-  const ready = Boolean(value.trim());
+  const typed = Boolean(value.trim());
+  const ready = typed && !pending;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -97,17 +105,15 @@ export function PublishedApiKeyDialog({
           <div className="pub-dialog__heading">
             <DialogTitle>API key required</DialogTitle>
             <DialogDescription>
-              This version is private. Enter your tenant API key so the opened URL includes
-              authentication (query <span className="mono">api_key</span>). Create or manage keys
-              on the <a href={API_KEYS_HREF}>API Keys</a> page. If you choose &quot;Remember this
-              key&quot; below, private OpenAPI, Swagger UI, Arazzo, and JSON Schema links skip
-              this prompt next time on this device.
+              This version is private. Enter your tenant API key to open it. The new tab gets a
+              link that works for five minutes; the key is not part of it. Create or manage keys on
+              the <a href={API_KEYS_HREF}>API Keys</a> page.
             </DialogDescription>
           </div>
         </DialogHeader>
 
         <div className="pub-key-dialog__body">
-          <FormField label="API key" htmlFor={FIELD_ID}>
+          <FormField label="API key" htmlFor={FIELD_ID} error={error ?? undefined}>
             <Input
               id={FIELD_ID}
               className="mono"
@@ -137,7 +143,7 @@ export function PublishedApiKeyDialog({
               data-testid="published-api-key-remember"
             />
             <Label htmlFor={REMEMBER_ID} className="pub-key-dialog__remember-label">
-              Remember this key on this browser for the current tenant (local storage only).
+              Remember this key in this tab until I sign out or switch workspace.
             </Label>
           </div>
 
@@ -151,7 +157,7 @@ export function PublishedApiKeyDialog({
               data-testid="published-api-key-clear"
             >
               <Eraser aria-hidden />
-              Clear saved key from this browser
+              Clear saved key from this tab
             </Button>
           ) : null}
         </div>
@@ -163,7 +169,7 @@ export function PublishedApiKeyDialog({
           <Button
             onClick={onSubmit}
             disabled={!ready}
-            title={ready ? undefined : 'Enter a key first'}
+            title={ready ? undefined : typed ? 'Checking the key' : 'Enter a key first'}
             data-testid="published-api-key-open"
           >
             Open with key

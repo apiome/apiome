@@ -22,13 +22,14 @@ from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.settings import setting_or_default
 from apiome_mcp.spec_authorization import build_mcp_scope_sql_predicate, is_unrestricted_predicate
 from apiome_mcp.spec_listing_sql import LISTED_PROJECT, listed_version
+from apiome_mcp.tool_errors import InvalidToolArgumentError, sanitize_upstream_errors
 
 CURSOR_VERSION = 1
 MAX_PAGE_SIZE = 100
 DEFAULT_PAGE_SIZE = 50
 
 
-class InvalidSpecListTagsCursorError(ValueError):
+class InvalidSpecListTagsCursorError(InvalidToolArgumentError):
     """Raised when ``cursor`` cannot be decoded or fails validation."""
 
 
@@ -191,6 +192,7 @@ def _page_response(rows: list[tuple[str, int]], lim: int) -> dict[str, Any]:
     }
 
 
+@sanitize_upstream_errors
 async def build_spec_list_tags_response(
     pool: AsyncConnectionPool,
     *,

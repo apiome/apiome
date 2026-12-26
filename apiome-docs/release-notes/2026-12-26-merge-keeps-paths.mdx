@@ -1,0 +1,26 @@
+---
+slug: merge-keeps-paths
+title: "Merging or rolling back a branch keeps its paths"
+description: "The new version now has the paths, servers and security schemes, not only the classes."
+authors: [apiome]
+---
+
+**Fixed.** Merging a branch, or rolling one back, made a new version with classes only: its document had no
+paths, servers or security schemes. (#7542)
+
+{/* truncate */}
+
+### Fixed
+
+- **A merge keeps the target branch's** paths, operations, shared parameters, request bodies and responses,
+  servers and security schemes. Classes are merged as before.
+- **A rollback brings all of them back** from the version you roll back to.
+- Merging a [merge request](/build/merge-requests) is fixed too: it uses the same merge.
+
+### Good to know
+
+- Only class and property changes are merged. An edit to a path on the source branch is still not carried over.
+- A merge that would delete a class the target branch's paths still use now stops with a conflict that names
+  the class.
+- Versions that an earlier merge or rollback made are not repaired. Rolling the branch
+  back to the version before it brings the paths back, and undoes the class changes of that merge.

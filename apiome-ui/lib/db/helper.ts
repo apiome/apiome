@@ -14,6 +14,7 @@ import { upsertCredentialAccountPassword } from './credential-account';
 import { deleteProviderAccountRow, syncProviderAccountRow } from './provider-account';
 import { bulkInsert } from './import-bulk';
 import { loadDashboardStats } from './dashboard-stats-query';
+import { memberTenantsSql } from './member-tenants';
 import { TtlCache } from './ttl-cache';
 import { PROJECT_COLUMNS, VERSION_COLUMNS, columnList } from './row-columns';
 import {
@@ -150,27 +151,39 @@ export async function getDashboardStats(userId: string) {
   }
 }
 
+/** The most rows {@link getRecentActivity} returns, whatever the caller asks for. */
+const MAX_ACTIVITY_ROWS = 50;
+
+/**
+ * The projects, versions, classes and properties the user created most recently, in the workspaces
+ * they are in now (`./member-tenants.ts`): work left behind in a workspace that removed or suspended
+ * them, or that is disabled or deleted, is not named (RCU-35, #7839).
+ *
+ * @param userId The user, already checked against the session by the action wrapper.
+ * @param limit How many rows to return; clamped to `[1, MAX_ACTIVITY_ROWS]`.
+ * @returns A JSON array of rows, newest first; empty when the read fails.
+ */
 export async function getRecentActivity(userId: string, limit: number = 10) {
   try {
     const result = await connectionPool.query(
       `SELECT * FROM (
         SELECT 'project' as type, p.id, p.name, p.description, p.created_at, t.name as tenant_name, t.slug as tenant_slug
         FROM apiome.projects p JOIN apiome.tenants t ON p.tenant_id = t.id
-        WHERE p.creator_id = $1 AND p.deleted_at IS NULL
+        WHERE p.creator_id = $1 AND p.tenant_id IN ${memberTenantsSql()} AND p.deleted_at IS NULL
         UNION ALL
         SELECT 'version' as type, v.id, v.version_id as name, v.description, v.created_at, t.name as tenant_name, t.slug as tenant_slug
         FROM apiome.versions v JOIN apiome.projects p ON v.project_id = p.id JOIN apiome.tenants t ON p.tenant_id = t.id
-        WHERE v.creator_id = $1 AND v.deleted_at IS NULL
+        WHERE v.creator_id = $1 AND p.tenant_id IN ${memberTenantsSql()} AND v.deleted_at IS NULL
         UNION ALL
         SELECT 'class' as type, c.id, c.name, c.description, c.created_at, t.name as tenant_name, t.slug as tenant_slug
         FROM apiome.classes c JOIN apiome.versions v ON c.version_id = v.id JOIN apiome.projects p ON v.project_id = p.id JOIN apiome.tenants t ON p.tenant_id = t.id
-        WHERE p.creator_id = $1 AND c.deleted_at IS NULL AND v.deleted_at IS NULL
+        WHERE p.creator_id = $1 AND p.tenant_id IN ${memberTenantsSql()} AND c.deleted_at IS NULL AND v.deleted_at IS NULL
         UNION ALL
         SELECT 'property' as type, pr.id, pr.name, pr.description, pr.created_at, t.name as tenant_name, t.slug as tenant_slug
         FROM apiome.properties pr JOIN apiome.projects p ON pr.project_id = p.id JOIN apiome.tenants t ON p.tenant_id = t.id
-        WHERE p.creator_id = $1 AND pr.deleted_at IS NULL
+        WHERE p.creator_id = $1 AND p.tenant_id IN ${memberTenantsSql()} AND pr.deleted_at IS NULL
       ) activities ORDER BY created_at DESC LIMIT $2`,
-      [userId, limit]
+      [userId, clampListLimit(limit, MAX_ACTIVITY_ROWS)]
     );
 
     return JSON.stringify(result.rows);

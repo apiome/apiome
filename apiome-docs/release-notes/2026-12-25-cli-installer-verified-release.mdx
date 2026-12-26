@@ -1,0 +1,21 @@
+---
+slug: cli-installer-verified-release
+title: The CLI installer installs a verified release
+description: get.apiome.dev now installs the newest CLI release, not main, and checks what it downloads.
+authors: [apiome]
+---
+
+The installer at `get.apiome.dev` now installs the newest released `apiome` CLI, and checks what it
+downloads before using it. See [Install the CLI](/reference/install-the-cli).
+
+{/* truncate */}
+
+- **Version:** the newest `cli-vX.Y.Z` tag, not the `main` branch. Pin one with
+  `--version cli-vX.Y.Z` or `APIOME_VERSION`. Until a release is tagged, the default install stops and
+  says so; `--version main` installs unreleased work.
+- **Telling builds apart:** the installer prints the tag and commit it resolved. For anything that is
+  not a release, `apiome --version` shows the commit.
+- **Verification:** every dependency must match the hash in the CLI's lock file, and uv is installed
+  only from a fixed version of its installer whose checksum matches.
+- **Layout:** a user install now lives in `~/.local/share/apiome-cli`. Run the installer again and it
+  replaces an earlier install.

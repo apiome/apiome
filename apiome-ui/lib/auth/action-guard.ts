@@ -220,6 +220,12 @@ export async function requireTenantAdmin(tenantId: string | null | undefined): P
   return (await isTenantAdministrator(tenantId as string, caller.userId)) ? null : forbidden('tenant:admin');
 }
 
+/**
+ * How long apiome-rest gets to answer a grants read. A REST service that accepts the connection but
+ * never answers then counts as one that cannot answer, instead of holding the page or action open.
+ */
+const GRANTS_TIMEOUT_MS = 5_000;
+
 /** apiome-rest's answer to `GET /v1/access/{tenant}/permissions/me`. */
 export interface TenantGrants {
   is_admin?: boolean;
@@ -248,7 +254,7 @@ export function fetchTenantGrants(
 }
 
 /**
- * The un-memoized REST read behind {@link fetchTenantGrants}.
+ * The un-memoized REST read behind {@link fetchTenantGrants}, given up after {@link GRANTS_TIMEOUT_MS}.
  *
  * @param caller The signed-in caller.
  * @param tenantId The workspace.
@@ -271,6 +277,7 @@ async function readTenantGrants(
           current_tenant_id: tenantId,
         }),
         cache: 'no-store',
+        signal: AbortSignal.timeout(GRANTS_TIMEOUT_MS),
       }
     );
     if (!response.ok) return null;

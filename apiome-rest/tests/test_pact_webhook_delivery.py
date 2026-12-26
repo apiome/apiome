@@ -251,6 +251,48 @@ def test_no_secret_reaches_the_log_even_when_the_receiver_echoes_it() -> None:
     assert kwargs["response_body_preview"] is not None and _TOKEN not in kwargs["response_body_preview"]
 
 
+def _innocent_header_hook(template: str) -> DeliveryWebhook:
+    """A webhook that writes a workspace secret in a header whose name does not look secret (#7532)."""
+    record = _record(
+        headers={"Content-Type": "application/json", "X-Trigger-Auth": template},
+        secret_fields=[],
+        secret_refs=["ci_token"],
+    )
+    return _hook(record, secrets={})
+
+
+@pytest.mark.parametrize(
+    ("template", "value", "sent", "shown"),
+    [
+        ("Bearer ${user.ci_token}", _TOKEN, f"Bearer {_TOKEN}", f"Bearer {REDACTED}"),
+        ("key=${user.ci_token};v=1", _TOKEN, f"key={_TOKEN};v=1", f"key={REDACTED};v=1"),
+        ("${user.ci_token}", _TOKEN, _TOKEN, REDACTED),
+        # A header value loses its outer spaces, so the secret is sent without the one it ends with.
+        ("Bearer ${user.ci_token}", f"{_TOKEN} ", f"Bearer {_TOKEN}", f"Bearer {REDACTED}"),
+    ],
+    ids=["after-a-scheme", "in-the-middle", "alone", "ending-in-a-space"],
+)
+def test_a_secret_in_an_innocently_named_header_is_not_shown(
+    template: str, value: str, sent: str, shown: str
+) -> None:
+    hook = _innocent_header_hook(template)
+    with patch(f"{_MODULE}.resolve_secrets", return_value={"ci_token": value}):
+        # The delivery log.
+        kwargs, client, _guard = _deliver(_response(500, "boom"), hook=hook)
+        assert client.requests[0]["headers"]["X-Trigger-Auth"] == sent
+        assert _TOKEN not in _all_text(kwargs)
+        assert f"INFO: X-Trigger-Auth: {shown}\n" in kwargs["execution_log"]
+        assert "INFO: Content-Type: application/json\n" in kwargs["execution_log"]
+
+        # The answer of a test run.
+        client = _Client(_response(200))
+        with patch(f"{_MODULE}.build_guarded_client", return_value=client):
+            result = execute_webhook(hook.record, hook.secrets, _PARAMETERS)
+    assert client.requests[0]["headers"]["X-Trigger-Auth"] == sent
+    assert result.request_headers["X-Trigger-Auth"] == shown
+    assert _TOKEN not in result.model_dump_json()
+
+
 def test_a_secret_cut_by_the_body_limit_leaves_nothing_behind() -> None:
     # The echoed token straddles the 4,096-character limit of the stored response body.
     echo = "x" * 4090 + _TOKEN + " tail"

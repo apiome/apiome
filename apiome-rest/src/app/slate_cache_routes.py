@@ -64,6 +64,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Mapping, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -115,7 +116,7 @@ from .slate_cdn_routes import CdnPurgeSummaryBody, purge_summary
 from .slate_cdn_store import get_provider as get_cdn_provider
 from .slate_cdn_store import record_dispatch as record_cdn_dispatch
 from .slate_cdn_store import verified_hosts
-from .slate_deployment_store import get_environment
+from .slate_deployment_store import get_environment, get_release
 
 router = APIRouter(prefix="/v1/slate", tags=["slate-cache"])
 
@@ -1139,6 +1140,33 @@ def trace_cache_request(
     )
 
 
+def _require_lane_release(tenant_id: str, environment: Mapping[str, Any], scope_value: str) -> str:
+    """Check that a release named by a purge is one of this lane's releases.
+
+    Args:
+        tenant_id: Caller's tenant.
+        environment: The lane's environment row.
+        scope_value: The release id as the caller typed it.
+
+    Returns:
+        The release id in canonical form.
+
+    Raises:
+        SlateCacheRefusedError: ``purge-release-not-found`` when the value is not a UUID, or
+            names no release of this tenant and lane. All cases answer alike, so the refusal
+            does not confirm that a release exists elsewhere.
+    """
+    refused = SlateCacheRefusedError(CacheRefusal.of("purge-release-not-found"))
+    try:
+        release_id = str(UUID(scope_value.strip()))
+    except ValueError:
+        raise refused from None
+    release = get_release(db, tenant_id=tenant_id, release_id=release_id)
+    if not release or str(release["environment_id"]) != str(environment["id"]):
+        raise refused
+    return release_id
+
+
 def _resolve_purge_routes(
     *, tenant_id: str, environment_id: str, environment: Mapping[str, Any], request: PurgeRequest
 ) -> tuple[List[str], str, Optional[str]]:
@@ -1154,18 +1182,19 @@ def _resolve_purge_routes(
         The candidate routes, the estimate basis, and the release the estimate is based on.
 
     Raises:
-        SlateCacheRefusedError: When a named release does not belong to this lane.
+        SlateCacheRefusedError: When a named release does not belong to this lane, or has no
+            changed pages.
     """
     active_release_id = environment.get("active_release_id")
     basis_release = str(active_release_id) if active_release_id else None
 
     if request.scope_kind == "release":
-        routes = routes_for_release(db, release_id=request.scope_value)
+        # The changed-pages table has no tenant or lane column, so ownership is checked first.
+        release_id = _require_lane_release(tenant_id, environment, request.scope_value)
+        routes = routes_for_release(db, release_id=release_id)
         if not routes:
-            # A release with no changed pages is indistinguishable here from a release on
-            # another lane. Both answer the same way, so the refusal leaks nothing.
             raise SlateCacheRefusedError(CacheRefusal.of("purge-release-not-found"))
-        return routes, "changed-pages", request.scope_value
+        return routes, "changed-pages", release_id
 
     if request.scope_kind == "host":
         return (

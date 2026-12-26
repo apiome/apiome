@@ -170,6 +170,11 @@ export PACT_SOURCE_BROKER_TOKEN=<read token for the source>
 
 Prefer the variable to `--token`: other users of the machine can read a command line.
 
+For a source with basic authentication, set `PACT_SOURCE_BROKER_USERNAME` and
+`PACT_SOURCE_BROKER_PASSWORD`. A `--from` URL of the form `https://user:password@broker` works too:
+the credentials sign in to the source only, and are left out of what is sent to Apiome, the state
+file, the report and the messages.
+
 ### Check first: the dry run
 
 ```bash

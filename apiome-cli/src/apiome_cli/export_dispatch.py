@@ -24,10 +24,10 @@ from apiome_cli.cli_context import (
     timeout_from_context,
 )
 from apiome_cli.client.browse_scope import resolve_tenant_slug
+from apiome_cli.client.disposition import filename_from_disposition, safe_filename
 from apiome_cli.client.export_delivery_profiles import report_job_deliveries, resolve_profile_ids
 from apiome_cli.client.export_jobs import (
     download_export_job_artifact,
-    filename_from_disposition,
     start_export_job,
     wait_for_export_job,
 )
@@ -139,15 +139,14 @@ def is_zip_bundle(*, content_type: str | None, body: bytes) -> bool:
 
 
 def _basename_from_files(files: Sequence[Mapping[str, Any]] | None) -> str | None:
+    """The bare name of the job manifest's first file, or ``None`` when it offers no usable one."""
     if not files:
         return None
     first = files[0]
     if not isinstance(first, Mapping):
         return None
     path = first.get("path")
-    if isinstance(path, str) and path.strip():
-        return Path(path).name
-    return None
+    return safe_filename(path) if isinstance(path, str) else None
 
 
 def _out_is_directory(out: str) -> bool:
@@ -195,6 +194,9 @@ def write_export_artifact(
 ) -> tuple[int, str]:
     """Write export bytes to ``--out`` (file, directory, stdout, or ``.zip``).
 
+    With a directory ``--out``, the file name comes from the server (the header, else the job
+    manifest) and is reduced to a bare name first, so it cannot leave that directory.
+
     Returns ``(bytes_written, effective_output_path)``.
     """
     if is_zip_bundle(content_type=content_type, body=body):
@@ -224,7 +226,7 @@ def write_export_artifact(
         return total, str(out_path)
 
     if _out_is_directory(out):
-        filename = disposition_filename or _basename_from_files(files) or "export"
+        filename = safe_filename(disposition_filename) or _basename_from_files(files) or "export"
         destination = str(Path(out) / filename)
         write_document_bytes(body, destination)
         return len(body), destination
@@ -390,7 +392,6 @@ def run_generic_export(
 
     body, content_type, disposition = download_export_job_artifact(
         client,
-        download_path=download_path,
         tenant_slug=tenant_slug,
         job_id=job_id,
     )

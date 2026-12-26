@@ -1,45 +1,86 @@
 /**
- * Persists a tenant-scoped API key on the device so the Published Versions dashboard
- * can open private schema / Swagger / Arazzo / JSON URLs without prompting every time.
- * Values live only in localStorage (never sent except as auth on REST requests the user opens).
+ * Remembers a workspace API key for one browser tab, so the Published page can open private
+ * versions without asking for it every time.
+ *
+ * The key is held in `sessionStorage` only, under the user and the workspace it was typed for
+ * (RCU-61, #7865): it ends with the tab, and {@link clearAllPreviewApiKeys} removes it on sign-out
+ * and on a workspace switch. Releases before that kept it in `localStorage`;
+ * {@link clearLegacyPreviewApiKeys} removes what they left behind.
  */
 
-const STORAGE_PREFIX = 'apiome.previewApiKey.v1:';
+/** What every version of the storage key starts with. */
+const STORAGE_FAMILY = 'apiome.previewApiKey.';
 
-export function previewApiKeyStorageKey(tenantId: string): string {
-  return `${STORAGE_PREFIX}${tenantId}`;
+const STORAGE_PREFIX = `${STORAGE_FAMILY}v2:`;
+
+type MaybeId = string | null | undefined;
+
+/** The storage key of one user's remembered API key for one workspace. */
+export function previewApiKeyStorageKey(userId: string, tenantId: string): string {
+  return `${STORAGE_PREFIX}${userId}:${tenantId}`;
 }
 
-export function getStoredPreviewApiKey(tenantId: string | null | undefined): string | null {
-  if (!tenantId || typeof window === 'undefined') return null;
+/**
+ * Read the remembered key.
+ *
+ * @param userId The signed-in user.
+ * @param tenantId The current workspace.
+ * @returns The key, or `null` when none is remembered or storage is unavailable.
+ */
+export function getStoredPreviewApiKey(userId: MaybeId, tenantId: MaybeId): string | null {
+  if (!userId || !tenantId || typeof window === 'undefined') return null;
   try {
-    const v = localStorage.getItem(previewApiKeyStorageKey(tenantId));
-    const t = v?.trim();
-    return t ? t : null;
+    return sessionStorage.getItem(previewApiKeyStorageKey(userId, tenantId))?.trim() || null;
   } catch {
     return null;
   }
 }
 
-export function setStoredPreviewApiKey(tenantId: string, apiKey: string): void {
+/** Remember a key for this tab. A blank key forgets the one there is. */
+export function setStoredPreviewApiKey(userId: string, tenantId: string, apiKey: string): void {
   if (typeof window === 'undefined') return;
-  const t = apiKey.trim();
-  if (!t) {
-    clearStoredPreviewApiKey(tenantId);
+  const key = apiKey.trim();
+  if (!key) {
+    clearStoredPreviewApiKey(userId, tenantId);
     return;
   }
   try {
-    localStorage.setItem(previewApiKeyStorageKey(tenantId), t);
+    sessionStorage.setItem(previewApiKeyStorageKey(userId, tenantId), key);
   } catch {
     /* quota / private mode */
   }
 }
 
-export function clearStoredPreviewApiKey(tenantId: string | null | undefined): void {
-  if (!tenantId || typeof window === 'undefined') return;
+/** Forget one user's key for one workspace. */
+export function clearStoredPreviewApiKey(userId: MaybeId, tenantId: MaybeId): void {
+  if (!userId || !tenantId || typeof window === 'undefined') return;
   try {
-    localStorage.removeItem(previewApiKeyStorageKey(tenantId));
+    sessionStorage.removeItem(previewApiKeyStorageKey(userId, tenantId));
   } catch {
     /* ignore */
   }
+}
+
+/** Remove every preview key, of any user, workspace and release, from one store. */
+function clearFamily(store: () => Storage): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const storage = store();
+    for (const name of Object.keys(storage)) {
+      if (name.startsWith(STORAGE_FAMILY)) storage.removeItem(name);
+    }
+  } catch {
+    /* storage unavailable: nothing is remembered there */
+  }
+}
+
+/** Remove the keys that earlier releases kept in `localStorage`. */
+export function clearLegacyPreviewApiKeys(): void {
+  clearFamily(() => localStorage);
+}
+
+/** Forget every preview key this tab remembers: when the session ends and on a workspace switch. */
+export function clearAllPreviewApiKeys(): void {
+  clearFamily(() => sessionStorage);
+  clearLegacyPreviewApiKeys();
 }

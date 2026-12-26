@@ -360,20 +360,33 @@ _jobs: Dict[str, _JobRecord] = {}
 _jobs_lock = asyncio.Lock()
 
 
+def _kill_importer(proc: asyncio.subprocess.Process) -> None:
+    """``SIGKILL`` the importer and everything it started. Safe from any thread.
+
+    The importer is a launcher (``yarn``, ``npm``) with ``node`` under it, and it is ``node`` that
+    writes to the database, so killing the launcher alone would leave the import running. The
+    importer leads a process group of its own (:func:`_run_subprocess_worker`); the whole group
+    is killed, also when its leader has already exited.
+
+    Args:
+        proc: The importer process, spawned with ``start_new_session=True``.
+    """
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:  # the group is already gone
+        pass
+
+
 def kill_import_subprocesses() -> None:
     """Kill the ``tsx`` importer of every import this process is running. Safe from any thread.
 
-    Called when the import must stop now: a cancel request seen by the cancel watcher, or the
+    Called when the import must stop now: a cancel request made on another process, or the
     worker stopping this child (``SIGTERM``).
     """
     for rec in list(_jobs.values()):
         proc = rec.proc
-        if proc is None or proc.returncode is not None:
-            continue
-        try:
-            os.kill(proc.pid, signal.SIGKILL)
-        except (OSError, ProcessLookupError):
-            pass
+        if proc is not None:
+            _kill_importer(proc)
 
 # Kind discriminator for the shared async-job store (apiome.async_job, migration V158).
 _SHARED_JOB_KIND = "spec_import"
@@ -507,6 +520,7 @@ async def _sync_cancel_flag(job_id: str) -> None:
     A ``DELETE …/imports/{job_id}`` may land on an instance that does not drive the job; it
     sets ``cancel_requested`` in the shared store. The driving instance calls this at stage
     boundaries so the flag it already checks (``rec.cancel_requested``) reflects that request.
+    A requested cancel also kills the running importer, which would otherwise go on writing.
     """
     try:
         from .database import db
@@ -521,6 +535,7 @@ async def _sync_cancel_flag(job_id: str) -> None:
             rec = _jobs.get(job_id)
             if rec is not None:
                 rec.cancel_requested = True
+                kill_import_subprocesses()
 
 
 def _default_result_status(
@@ -592,7 +607,36 @@ async def _apply_streaming_spec_import_status(job_id: str, status_raw: Dict[str,
     await _mirror_job(job_id)
 
 
+async def _discard_output(stream: asyncio.StreamReader) -> None:
+    """Read ``stream`` to its end and drop what it holds.
+
+    ``Process.wait`` returns only once every pipe has closed, and a pipe nobody reads never does.
+
+    Args:
+        stream: The stdout of an importer that has been killed.
+    """
+    while await stream.read(65536):
+        pass
+
+
 async def _run_subprocess_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Run the ``tsx`` importer for one job, applying the status lines it streams.
+
+    The importer is always reaped. When its output is not read to the end (a line that is not
+    JSON, a line over the stream limit, any other error) it is killed and drained first. Its
+    running time is bounded from outside, by the ``import.spec`` job's time limit
+    (``SPEC_IMPORT_TIME_LIMIT_SECONDS``).
+
+    Args:
+        payload: The job payload, sent to the importer on stdin; ``rest_job_id`` names the job.
+
+    Returns:
+        The importer's result object, or ``{"ok": False, "error": ...}`` when it gave none.
+
+    Raises:
+        FileNotFoundError: The importer's executable does not exist.
+        ValueError: A line of its output is over the stream limit.
+    """
     env = {**os.environ}
     db_url = os.environ.get("DATABASE_URL") or settings.effective_database_url
     env["DATABASE_URL"] = db_url
@@ -613,6 +657,8 @@ async def _run_subprocess_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
             stderr=asyncio.subprocess.PIPE,
             env=env,
             limit=stream_limit,
+            # A process group of its own, so a kill reaches what the launcher started.
+            start_new_session=True,
         )
     except OSError as exc:
         errno = getattr(exc, "errno", None)
@@ -624,6 +670,9 @@ async def _run_subprocess_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
         rec = _jobs.get(job_id)
         if rec is not None:
             rec.proc = proc
+            # The cancel watcher kills once, and may have done so before there was a process.
+            if rec.cancel_requested:
+                _kill_importer(proc)
 
     last: Dict[str, Any] = {}
     parse_error: Optional[str] = None
@@ -637,6 +686,7 @@ async def _run_subprocess_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
             stderr_chunks.append(chunk)
 
     stderr_task = asyncio.create_task(drain_stderr())
+    read_to_end = False
 
     try:
         assert proc.stdin is not None
@@ -648,6 +698,7 @@ async def _run_subprocess_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
         while True:
             line_b = await proc.stdout.readline()
             if not line_b:
+                read_to_end = True
                 break
             line = line_b.decode("utf-8", errors="replace").strip()
             if not line:
@@ -666,8 +717,11 @@ async def _run_subprocess_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
 
             last = parsed_line
     finally:
-        if proc.returncode is None:
-            await proc.wait()
+        if not read_to_end:
+            _kill_importer(proc)
+            assert proc.stdout is not None
+            await _discard_output(proc.stdout)
+        await proc.wait()
         await stderr_task
         async with _jobs_lock:
             r2 = _jobs.get(job_id)

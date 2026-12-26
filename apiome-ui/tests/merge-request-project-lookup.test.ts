@@ -64,8 +64,13 @@ describe('listReviewerCandidates', () => {
     await expect(listReviewerCandidates(TENANT, 'me', query)).resolves.toEqual([
       { user_id: 'rex', name: 'Rex', email: null },
     ]);
-    expect(calls).toEqual([{ sql: REVIEWER_CANDIDATES_SQL, params: [TENANT] }]);
+    expect(calls).toEqual([{ sql: REVIEWER_CANDIDATES_SQL, params: [TENANT, 1000] }]);
     expect(REVIEWER_CANDIDATES_SQL).toMatch(/status IN \('active', 'pending'\)/);
+  });
+
+  it('leaves out disabled and deleted accounts, and is bounded (RCU-35, #7839)', () => {
+    expect(REVIEWER_CANDIDATES_SQL).toMatch(/AND u\.enabled\s+AND u\.deleted_at IS NULL/);
+    expect(REVIEWER_CANDIDATES_SQL).toMatch(/LIMIT \$2$/);
   });
 
   it('answers nothing without a tenant', async () => {

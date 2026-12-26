@@ -28,6 +28,9 @@ dependencies = [
     # Round-trip YAML loader for `apiome lint --fix` file rewrites (GVM-3.3): keeps comments,
     # key order and quoting, which the yaml12 / PyYAML loaders drop.
     "ruamel.yaml>=0.18",
+    # Searches with a schema's `pattern` (#7686): reads ECMAScript syntax `re` does not, such as
+    # \p{L} and (?<name>…), and can stop a match that backtracks. apiome-rest uses it too.
+    "regex>=2024.4.16",
 ]
 
 [project.scripts]
@@ -41,11 +44,9 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
+# Everything under the package goes into the wheel, the vendored .json schemas included. Do not
+# force-include them again: that writes each file twice, and newer uv refuses such a wheel.
 packages = ["src/apiome_cli"]
-
-[tool.hatch.build.targets.wheel.force-include]
-"src/apiome_cli/import_/schemas" = "apiome_cli/import_/schemas"
-"src/apiome_cli/contract_schemas" = "apiome_cli/contract_schemas"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

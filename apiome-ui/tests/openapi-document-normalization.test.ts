@@ -126,6 +126,10 @@ describe('what the rules leave alone', () => {
     // #7686: rules that lose or change meaning are not ported.
     { name: 'a multi-type default', schema: { type: ['string', 'integer'], default: '5' }, openapi: '3.1.0' },
     { name: 'a multi-type enum', schema: { type: ['string', 'integer'], enum: ['auto', '1', '2'] }, openapi: '3.1.0' },
+    { name: 'a multi-type default of the second type', schema: { type: ['string', 'integer'], default: 5 }, openapi: '3.1.0' },
+    { name: 'a multi-type enum with members of both types', schema: { type: ['string', 'integer'], enum: ['auto', 1, 2] }, openapi: '3.1.0' },
+    { name: 'a required name no property declares', schema: { type: 'object', required: ['id', 'x'], properties: { x: {} } } },
+    { name: 'a named group in a pattern', schema: { type: 'string', pattern: '(?<year>\\d{4})', default: 'in 2020' } },
     { name: 'a mixed enum on an integer schema', schema: { type: 'integer', enum: ['auto', '1'] } },
     { name: 'enum members that differ only by type', schema: { enum: [1, true, '1', 'true'] } },
     { name: 'a non-finite default', schema: { type: 'number', default: 'NaN' } },
@@ -154,6 +158,24 @@ describe('what the rules leave alone', () => {
 
     expect(result.warnings).toEqual([]);
     // Unchanged: the very same object comes back.
+    expect(result.document).toBe(document);
+  });
+
+  it('leaves a required name declared in a referenced Swagger 2 definition as written', () => {
+    const document = {
+      swagger: '2.0',
+      info: { title: 't', version: '1' },
+      paths: {},
+      definitions: {
+        Base: { type: 'object', properties: { id: { type: 'string' } } },
+        Subject: {
+          allOf: [{ $ref: '#/definitions/Base' }, { type: 'object', required: ['id', 'x'], properties: { x: { type: 'string' } } }],
+        },
+      },
+    };
+    const result = normalizeOpenApiDocument(document);
+
+    expect(result.warnings).toEqual([]);
     expect(result.document).toBe(document);
   });
 });

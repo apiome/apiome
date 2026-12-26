@@ -54,6 +54,13 @@ inputs:
     description: record — all (default) or read, only the response fields the tests reported reading with the SDK's fieldUsage hook or the mock's browser recorder.
     required: false
     default: all
+  capture-url:
+    description: >
+      record — when true, the test command also gets APIOME_MOCK_CAPTURE_URL, a private capture URL
+      that needs neither the capture header nor an API key, revoked when the run ends. The SDK's
+      fieldUsage hook and the browser recorder need it for their reports (fields: read).
+    required: false
+    default: "false"
   publish:
     description: record — when true (default), hand the pact to the mock's recording policy (publishes when the tests pass by default; a looser pact is published with its owners told, or held for review).
     required: false
@@ -162,6 +169,7 @@ runs:
         INPUT_RUN: ${{ inputs.run }}
         INPUT_MATCHING: ${{ inputs.matching }}
         INPUT_FIELDS: ${{ inputs.fields }}
+        INPUT_CAPTURE_URL: ${{ inputs.capture-url }}
         INPUT_PUBLISH: ${{ inputs.publish }}
         INPUT_PROVIDER: ${{ inputs.provider }}
         INPUT_VERSION: ${{ inputs.version || github.event.pull_request.head.sha || github.sha }}

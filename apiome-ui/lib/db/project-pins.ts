@@ -14,7 +14,7 @@
  * - **The reader comes from the session, never from the caller.** The only argument is a
  *   project id, so a client cannot pin or unpin for anyone else.
  * - **Only live projects in the reader's workspaces can be pinned.** The project is looked up
- *   against `tenant_users`; an unknown, deleted or foreign id is `not_found` and writes nothing.
+ *   against `./member-tenants.ts`; an unknown, deleted or foreign id is `not_found` and writes nothing.
  * - **The limit cannot be raced.** Pinning runs in one transaction under the same
  *   per-(user, workspace) advisory lock key REST's `pin_project` takes, so two tabs pinning at
  *   once cannot both slip past the count.
@@ -34,6 +34,7 @@ import {
   type PinnedProject,
   type PinProjectStatus,
 } from './dashboard-home-model';
+import { memberTenantsSql } from './member-tenants';
 import { queryPinnedProjects } from './pinned-projects-query';
 import { withTransaction } from './with-transaction';
 
@@ -104,7 +105,7 @@ export async function pinProjectForSession(projectId: string): Promise<PinProjec
          FROM apiome.projects p
          WHERE p.id = $1::uuid
            AND p.deleted_at IS NULL
-           AND p.tenant_id IN (SELECT tenant_id FROM apiome.tenant_users WHERE user_id = $2::uuid)`,
+           AND p.tenant_id IN ${memberTenantsSql('$2::uuid')}`,
         [projectId, reader.userId],
       );
       if (project.rows.length === 0) {

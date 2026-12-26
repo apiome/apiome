@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastmcp.exceptions import AuthorizationError, ToolError
+from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import MiddlewareContext
 
 from apiome_mcp.capability_middleware import CapabilityCallGateMiddleware
@@ -17,6 +17,7 @@ from apiome_mcp.capability_policy import (
     capability_disabled_message,
     load_tenant_mcp_policy_snapshot,
 )
+from apiome_mcp.catalog_key_gate import McpKeyRequiredError
 from apiome_mcp.effective_policy import KeyCapabilitySnapshot, TenantMcpPolicySnapshot, TenantToolFlags
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.scope import Scope
@@ -93,7 +94,7 @@ def test_call_without_a_key_is_refused_never_passed_through() -> None:
                 return_value=None,
             ),
         ):
-            with pytest.raises(AuthorizationError, match="MCP API key required"):
+            with pytest.raises(McpKeyRequiredError, match="MCP API key required"):
                 await mw.on_call_tool(ctx, call_next)
 
     asyncio.run(run())

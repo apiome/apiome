@@ -32,9 +32,9 @@ from apiome_cli.cli_context import (
 from apiome_cli.client.export_delivery_profiles import report_job_deliveries, resolve_profile_ids
 from apiome_cli.client import api_paths
 from apiome_cli.client.browse_scope import resolve_tenant_slug
+from apiome_cli.client.disposition import filename_from_disposition
 from apiome_cli.client.export_jobs import (
     download_export_job_artifact,
-    filename_from_disposition,
     wait_for_export_job,
 )
 from apiome_cli.client.export_registry import (
@@ -284,7 +284,7 @@ def run_multi_export(
         raise typer.Exit(EXIT_ERROR)
 
     payload, content_type, disposition = download_export_job_artifact(
-        client, download_path=result["download_path"], tenant_slug=tenant_slug, job_id=job_id
+        client, tenant_slug=tenant_slug, job_id=job_id
     )
     _written, effective_out = write_export_artifact(
         payload,

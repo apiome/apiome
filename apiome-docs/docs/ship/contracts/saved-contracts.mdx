@@ -715,7 +715,7 @@ counted as `duplicate`; `calls` says how many it stands for.
 ### From the hosted mock
 
 `session` names a capture session of the contract's project: the calls one consumer made to the
-hosted mock, tagged as [Capture for a consumer](../../reference/mock-runtime/mock-consumer-capture.md)
+hosted mock, tagged and sent with an API key as [Capture for a consumer](../../reference/mock-runtime/mock-consumer-capture.md)
 describes, with the mock's answers. Calls of other protocols, chaos answers, requests the mock
 refused and calls that matched nothing in the mocked spec are left out and counted. The rest are
 collapsed per operation and status, like a HAR.
