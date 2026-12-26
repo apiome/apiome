@@ -34,9 +34,9 @@ Migrations follow Flyway conventions (a self-contained TypeScript engine — no 
   search_path`, …) are reset with `RESET ALL` after it, so every script must set its own search
   path; a fresh install and an upgrade run each script the same way.
 - **One migrator at a time** — `migrate` and `repair` take a session advisory lock
-  (`pg_advisory_lock(hashtext('apiome-db:migrate'))`) before they read the history. A second
-  migrator (another replica's init container, a manual run during a deploy) waits for the first
-  and then finds its scripts applied; `--lock-wait <seconds>` makes it give up (exit 1) instead of
+  (`pg_try_advisory_lock(hashtext('apiome-db:migrate'))`) before they read the history. A second
+  migrator (another replica's init container, a manual run during a deploy) waits for the first,
+  asking again every 250 ms, and then finds its scripts applied; `--lock-wait <seconds>` makes it give up (exit 1) instead of
   waiting without limit. The history table holds one successful row per version (unique index
   `flyway_schema_history_version_success_uidx`); if an earlier double run left two, `migrate`
   says so and `repair` keeps the first.

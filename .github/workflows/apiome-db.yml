@@ -84,7 +84,9 @@ jobs:
           for attempt in $(seq 1 10); do
             port="$(pick_free_port)"
             echo "Attempt ${attempt}: starting postgres on host port ${port}"
-            # Same image as docker-compose.yml; memory capped for the shared runner.
+            # Same image as docker-compose.yml; memory capped for the shared runner. The database is
+            # thrown away, so nothing waits for the disk: DROP DATABASE forces a checkpoint, which
+            # took longer than a test hook may (#8259).
             if docker run -d \
                 --name "$PG_CONTAINER" \
                 --memory 1g \
@@ -94,7 +96,9 @@ jobs:
                 -p "${port}:5432" \
                 --health-cmd "pg_isready -U postgres -d $POSTGRES_DB" \
                 --health-interval 5s --health-timeout 5s --health-retries 20 \
-                pgvector/pgvector:pg16-bookworm >/dev/null 2>docker-run.err; then
+                pgvector/pgvector:pg16-bookworm \
+                -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+                >/dev/null 2>docker-run.err; then
               echo "APIOME_DB_SCHEMA_TEST_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${port}/${POSTGRES_DB}" >> "$GITHUB_ENV"
               echo "PG_HOST_PORT=${port}" >> "$GITHUB_ENV"
               started="yes"
