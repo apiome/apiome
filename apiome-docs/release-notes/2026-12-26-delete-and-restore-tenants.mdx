@@ -1,0 +1,25 @@
+---
+slug: delete-and-restore-tenants
+title: "Deleted tenants can be restored, and their keys are revoked"
+description: "Deleting a tenant revokes its keys and keeps its data for 30 days, during which it can be restored."
+authors: [apiome]
+---
+
+**Delete Tenant** in the admin console said the tenant's projects, versions and API keys went with it.
+They did not. It now says what happens, and a deleted tenant can be restored. (#7811)
+
+{/* truncate */}
+
+### Changed
+
+- Deleting a tenant **revokes its API keys and MCP keys** for good.
+- Its projects, versions and memberships are kept for 30 days
+  (`APIOME_TENANT_PURGE_GRACE_DAYS`, the same value for the app and the REST API).
+- Its stored files are now deleted when that time ends, not after 24 hours.
+
+### Added
+
+- **Deleted tenants** on the admin console's [Tenants](/admin/admin-tenants#delete-and-restore-a-tenant)
+  screen, each with **Restore**. Restore revokes any key the tenant still has, and is off for a tenant
+  whose stored files were already deleted before this release.
+- apiome-ui 0.796.0, apiome-rest 1.987.3 (OpenAPI 1.799.3).

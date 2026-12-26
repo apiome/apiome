@@ -2049,8 +2049,8 @@ class Settings(BaseSettings):
     # Document lifecycle (COA-5.10, #7086). ``app.document_lifecycle`` runs every
     # ``document_lifecycle_interval_seconds`` (0 turns the schedule off): it deletes objects no
     # live revision has used for ``document_gc_grace_hours``, drops rendered documents replaced
-    # that long ago, empties the store prefix of tenants deleted that long ago, and re-hashes
-    # ``document_integrity_sample`` objects (the least recently verified first; 0 skips it).
+    # that long ago, empties the store prefix of tenants deleted ``tenant_purge_grace_days`` ago, and
+    # re-hashes ``document_integrity_sample`` objects (the least recently verified first; 0 skips it).
     document_lifecycle_interval_seconds: int = Field(
         default=3600,
         ge=0,
@@ -2062,6 +2062,13 @@ class Settings(BaseSettings):
         default=24.0,
         ge=0,
         validation_alias=AliasChoices("APIOME_DOCUMENT_GC_GRACE_HOURS", "document_gc_grace_hours"),
+    )
+    # How long a deleted tenant can be restored (RCU-7, #7811). Its stored files are kept that long.
+    # apiome-ui reads the same variable for its restore window.
+    tenant_purge_grace_days: int = Field(
+        default=30,
+        ge=1,
+        validation_alias=AliasChoices("APIOME_TENANT_PURGE_GRACE_DAYS", "tenant_purge_grace_days"),
     )
     document_integrity_sample: int = Field(
         default=100,
