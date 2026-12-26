@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.986.3] - 2026-12-25
+
+### Security
+- **Outbound fetches connect to the address that was checked (RMK-8, #7732).** OpenAPI 1.798.3.
+  - The guarded clients of `app.ssrf_guard` look a host up once and open the socket to a checked address, so a
+    DNS answer that changes after the check has no effect. `Host`, SNI and certificate checks still use the name.
+  - The async client looks hosts up on its own threads, never on the event loop.
+  - `allow_private=False` now always refuses private addresses; without the argument
+    `APIOME_SSRF_ALLOW_PRIVATE` decides, as before.
+  - Behind an outbound proxy (`HTTPS_PROXY`) the proxy looks hosts up; the name is checked before each request.
+
 ## [1.986.2] - 2026-12-25
 
 ### Security

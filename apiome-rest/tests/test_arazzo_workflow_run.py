@@ -63,6 +63,7 @@ from app.provider_verification import (
 from app.verification_evidence import VerificationRunInput, validate_run_input
 from app.verification_target import (
     NETWORK_CLASS_PRIVATE,
+    NETWORK_CLASS_PUBLIC,
     ResolvedTarget,
     TargetAuthReference,
     VerificationPolicy,
@@ -1026,6 +1027,29 @@ def test_service_runs_and_records_evidence():
     assert submitted.source["workflow_id"] == "adoptPet"
     assert [op.case_id for op in submitted.operations] == ["findPets", "getPet", "getOwner"]
     validate_run_input(submitted)
+
+
+@pytest.mark.parametrize(("network_class", "expected"), [(NETWORK_CLASS_PUBLIC, None), (NETWORK_CLASS_PRIVATE, True)])
+def test_the_deployment_setting_decides_for_a_public_target(network_class: str, expected: Optional[bool]):
+    """``None`` leaves the choice to APIOME_SSRF_ALLOW_PRIVATE; ``False`` would override it (#7732)."""
+    from app import arazzo_workflow_run_service as service
+    from app.verification_evidence_store import TargetActor
+
+    target = _target().model_copy(update={"network_class": network_class})
+    client = httpx.Client(transport=httpx.MockTransport(PetStoreMock()))
+    with patch.object(service, "db", _service_db(_three_step_workflow())), patch.object(
+        service, "resolve_target", return_value=target
+    ), patch.object(service, "record_run", return_value=MagicMock(record=None, created=True)), patch.object(
+        service, "build_guarded_client", return_value=client
+    ) as guard:
+        service.run_workflow_against_target(
+            _VERSION,
+            "adoptPet",
+            service.ArazzoWorkflowRunRequest(target_ref="pets-mock"),
+            tenant_id=_TENANT,
+            actor=TargetActor(),
+        )
+    assert guard.call_args.kwargs["allow_private"] is expected
 
 
 def test_service_refuses_mutating_run_without_sending_or_recording():

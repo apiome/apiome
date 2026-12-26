@@ -1,6 +1,6 @@
 [project]
 name = "apiome-rest"
-version = "1.986.2"
+version = "1.986.3"
 description = "REST API for serving OpenAPI specifications from the Apiome database"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -37,6 +37,7 @@ dependencies = [
     "cryptography>=50.0.0",
     "pynacl>=1.5.0",
     "httpx>=0.27.0",
+    "httpcore>=1.0.0",
     "email-validator==2.2.0",
     "pyjwt>=2.15.0",
     "numpy>=2.4.2",

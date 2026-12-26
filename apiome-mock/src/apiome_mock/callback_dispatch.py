@@ -12,8 +12,11 @@ this order, and stops at the first one that fails:
    to teach a consumer a shape the contract does not promise.
 3. **Authorize.** The target must match the definition's destination allowlist, and it must
    satisfy the SSRF policy (:mod:`app.ssrf_guard`): public addresses only, no credentials in the
-   URL, ``http``/``https`` only. Deployments that legitimately deliver to a local receiver (a CI
-   job's own listener) opt in explicitly with ``allow_private_destinations``.
+   URL, ``http``/``https`` only. The URL and a literal address are checked before anything is
+   sent; a host name is resolved and checked by the connection itself
+   (:mod:`apiome_mock.outbound`), which then uses the checked address. Deployments that
+   legitimately deliver to a local receiver (a CI job's own listener) opt in explicitly with
+   ``allow_private_destinations``.
 4. **Deliver.** Attempts follow the definition's :class:`~apiome_mock.callbacks.RetryPolicy`,
    whose delays are a pure function of the stored knobs — no jitter, no clock input — so the same
    fixture-driven event always produces the same attempt timeline.
@@ -29,6 +32,7 @@ not be the thing that writes it to a CI log.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import time
 from collections import OrderedDict, deque
@@ -36,14 +40,14 @@ from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Literal, Mapping, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
-import httpx
 import structlog
 from app.mock_match import MatchContext
 from app.mock_template import RenderBudget, RenderEnv, TemplateLimitError, make_rng, render_text, render_value
 from app.pact_capture import mock_session_digest
-from app.ssrf_guard import SSRFError, build_guarded_async_client, validate_url, validate_url_policy
+from app.ssrf_guard import SSRFError, is_disallowed_address, validate_url_policy
 
 from apiome_mock.callbacks import CallbackDefinition
+from apiome_mock.outbound import GuardedOutboundClient, OutboundError, OutboundRefusedError
 from apiome_mock.schema_synthesizer import validate_value
 
 __all__ = [
@@ -56,6 +60,7 @@ __all__ = [
     "DeliveryAttempt",
     "DeliveryLog",
     "DeliveryRecord",
+    "DestinationRefusedError",
     "HttpxCallbackTransport",
     "OutboundRequest",
     "TransportError",
@@ -81,6 +86,10 @@ CALLBACK_URL_HEADER = "X-Mock-Callback-Url"
 #: Delivery records held per runtime before the oldest is dropped.
 DEFAULT_DELIVERY_LOG_SIZE = 100
 
+#: Bytes of a receiver's answer that are read. Only its status is used; reading a short body to its
+#: end lets the connection be reused.
+MAX_RECEIVER_BODY_BYTES = 65_536
+
 #: Versions whose delivery logs are kept at once; the least recently used one is dropped first.
 MAX_LOGGED_SCOPES = 256
 
@@ -95,16 +104,20 @@ class TransportError(RuntimeError):
     """One delivery attempt never produced a response (timeout, DNS, connection refused)."""
 
 
+class DestinationRefusedError(TransportError):
+    """The outbound network policy refused the destination, so nothing was sent and no retry helps."""
+
+
 @dataclass(frozen=True)
 class OutboundRequest:
     """One outbound callback request, fully rendered and authorized.
 
     Attributes:
         method: HTTP method.
-        url: Absolute destination URL (already allowlist- and SSRF-checked).
+        url: Absolute destination URL (already allowlisted; its host name is checked on connect).
         headers: Header pairs to send, the runtime's own markers included.
         body: Serialized request body, or ``None`` when the definition declares none.
-        timeout_seconds: Per-attempt timeout.
+        timeout_seconds: Ceiling on the whole attempt.
     """
 
     method: str
@@ -131,6 +144,7 @@ class CallbackTransport(Protocol):
             The destination's HTTP response status.
 
         Raises:
+            DestinationRefusedError: The network policy refused the destination.
             TransportError: The attempt produced no response at all.
         """
         ...  # pragma: no cover - protocol declaration
@@ -350,7 +364,7 @@ class DeliveryLog:
 
 
 class HttpxCallbackTransport:
-    """The default transport: one guarded ``httpx.AsyncClient`` per dispatcher.
+    """The default transport: one :class:`~apiome_mock.outbound.GuardedOutboundClient` per dispatcher.
 
     Redirects are never followed. A webhook receiver that answers 302 is answering; chasing the
     redirect would deliver the payload to a URL no allowlist entry ever authorized.
@@ -360,43 +374,31 @@ class HttpxCallbackTransport:
         """Create the transport.
 
         Args:
-            allow_private_destinations: Relax the SSRF hook to shape checks only, for a
+            allow_private_destinations: Relax the SSRF guard to shape checks only, for a
                 deployment that delivers to a local receiver on purpose.
         """
-        self._allow_private = allow_private_destinations
-        self._client: httpx.AsyncClient | None = None
+        self._client = GuardedOutboundClient(allow_private=allow_private_destinations)
 
     async def send(self, request: OutboundRequest) -> int:
         """Send one request through the guarded client and return its status."""
-        client = self._ensure_client()
         try:
-            response = await client.request(
+            response = await self._client.send(
                 request.method,
                 request.url,
-                headers=dict(request.headers),
+                headers=request.headers,
                 content=request.body,
-                timeout=request.timeout_seconds,
+                timeout_seconds=request.timeout_seconds,
+                max_body_bytes=MAX_RECEIVER_BODY_BYTES,
             )
-        except SSRFError as exc:
+        except OutboundRefusedError as exc:
+            raise DestinationRefusedError(str(exc)) from exc
+        except OutboundError as exc:
             raise TransportError(str(exc)) from exc
-        except Exception as exc:  # httpx transport/timeout errors
-            raise TransportError(f"{type(exc).__name__}: {exc}") from exc
-        return int(response.status_code)
-
-    def _ensure_client(self) -> httpx.AsyncClient:
-        """Build the guarded client on first use, so a dispatcher that never delivers costs nothing."""
-        if self._client is None:
-            self._client = build_guarded_async_client(
-                allow_private=self._allow_private,
-                follow_redirects=False,
-            )
-        return self._client
+        return response.status
 
     async def aclose(self) -> None:
-        """Close the underlying client, if one was ever built."""
-        if self._client is not None:
-            await self._client.aclose()
-            self._client = None
+        """Close the underlying client."""
+        await self._client.aclose()
 
 
 @dataclass
@@ -426,6 +428,20 @@ class DispatchRequest:
     payload_override: Any = None
     has_payload_override: bool = False
     scope: Scope = ("", "", "")
+
+
+def _is_ip_literal(host: str) -> bool:
+    """Whether a URL's host is an IP address rather than a name."""
+    try:
+        ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        return False
+    return True
+
+
+def _refusal_detail(reason: object) -> str:
+    """The delivery record's sentence for a destination the network policy refused."""
+    return f"Destination failed the outbound network policy: {reason}"
 
 
 _EMPTY_CTX = MatchContext(method="", path_params={}, query={}, headers={}, body=None, body_present=False)
@@ -558,12 +574,12 @@ class CallbackDispatcher:
             if error is not None:
                 return _finish("invalid-payload", f"Rendered payload does not match the declared schema: {error}")
 
-        authorization_error = await self._authorize(target)
+        authorization_error = self._authorize(target)
         if authorization_error is not None:
             return _finish("rejected", authorization_error)
 
         try:
-            attempts, status = await self._deliver(
+            attempts, status, refusal = await self._deliver(
                 definition,
                 target=target,
                 payload=payload,
@@ -576,6 +592,8 @@ class CallbackDispatcher:
             # not ask about. The fault becomes an observable outcome instead.
             _log.warning("mock_callback_dispatch_error", callback=definition.name, error=str(exc))
             return _finish("error", f"Callback delivery failed unexpectedly: {type(exc).__name__}: {exc}")
+        if refusal is not None:
+            return _finish("rejected", refusal, attempts=attempts)
         if status is not None and 200 <= status < 400:
             return _finish(
                 "delivered",
@@ -630,11 +648,12 @@ class CallbackDispatcher:
             headers.append((name, rendered))
         return payload, tuple(headers), has_payload
 
-    async def _authorize(self, target: str) -> str | None:
-        """Apply the SSRF policy to an allowlisted target.
+    def _authorize(self, target: str) -> str | None:
+        """Apply the part of the SSRF policy that needs no DNS to an allowlisted target.
 
         The allowlist says which URLs an author *intended*; this says which of them the network
-        policy permits. Both must hold. DNS resolution runs off the event loop.
+        policy permits. Both must hold. A host name is checked when the transport connects, so that
+        the address checked is the address used; a refusal there is reported like one here.
 
         Args:
             target: The allowlisted delivery target.
@@ -643,13 +662,12 @@ class CallbackDispatcher:
             ``None`` when delivery may proceed, else the rejection detail.
         """
         try:
-            if self._allow_private:
-                validate_url_policy(target)
-            else:
-                await asyncio.to_thread(validate_url, target)
+            host = validate_url_policy(target)
         except SSRFError as exc:
-            return f"Destination failed the outbound network policy: {exc}"
-        return None
+            return _refusal_detail(exc)
+        if self._allow_private or not _is_ip_literal(host) or not is_disallowed_address(host):
+            return None
+        return _refusal_detail(f"{host} is a non-public address")
 
     async def _deliver(
         self,
@@ -659,12 +677,14 @@ class CallbackDispatcher:
         payload: Any,
         has_payload: bool,
         headers: tuple[tuple[str, str], ...],
-    ) -> tuple[tuple[DeliveryAttempt, ...], int | None]:
+    ) -> tuple[tuple[DeliveryAttempt, ...], int | None, str | None]:
         """Run the definition's attempt schedule against ``target``.
 
         Returns:
-            ``(attempts, final_status)`` — every attempt made, and the last status seen
-            (``None`` when the final attempt produced no response).
+            ``(attempts, final_status, refusal)`` — every attempt made, the last status seen
+            (``None`` when the final attempt produced no response), and why the network policy
+            refused the destination (``None`` when it did not). A refusal sends nothing, so it is
+            not an attempt, and it ends the delivery.
         """
         body = json.dumps(payload) if has_payload else None
         timeout = min(definition.retry.timeout_ms / 1000.0, self._timeout_seconds)
@@ -692,6 +712,8 @@ class CallbackDispatcher:
             error: str | None = None
             try:
                 status = await self._transport.send(outbound)
+            except DestinationRefusedError as exc:
+                return tuple(attempts), None, _refusal_detail(exc)
             except TransportError as exc:
                 status = None
                 error = str(exc)
@@ -717,7 +739,7 @@ class CallbackDispatcher:
             )
             if not definition.retry.should_retry(status):
                 break
-        return tuple(attempts), status
+        return tuple(attempts), status, None
 
 
 def build_dispatcher(
