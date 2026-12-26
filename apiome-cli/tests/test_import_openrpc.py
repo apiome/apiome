@@ -189,7 +189,7 @@ def test_discover_imports_the_returned_document(httpx_mock: object) -> None:
     assert json.loads(base64.b64decode(body["document_base64"])) == _DOCUMENT
     # The upload is never named after the endpoint, whose path carries the API key.
     assert "secret-key" not in json.dumps(body["metadata"])
-    assert f"Discovered OpenRPC document at {_ENDPOINT}" in strip_ansi(result.output)
+    assert "Discovered OpenRPC document at https://rpc.example.com/v3/…" in strip_ansi(result.output)
 
 
 def test_a_file_imports_without_discovery(httpx_mock: object) -> None:

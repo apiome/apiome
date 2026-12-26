@@ -151,7 +151,7 @@ def test_discover_imports_the_found_description(httpx_mock: object) -> None:
     body = _post_body(httpx_mock)
     assert body["metadata"]["source_kind"] == "wsdl"
     assert base64.b64decode(body["document_base64"]).decode("utf-8") == _WSDL
-    assert f"Discovered WSDL at {_SERVICE}?wsdl" in strip_ansi(result.output)
+    assert f"Discovered WSDL at {_SERVICE}\n" in strip_ansi(result.output)
 
 
 def test_discover_is_the_only_input() -> None:
@@ -190,7 +190,7 @@ def test_a_grammar_fixture_is_discovered_from_its_endpoint(httpx_mock: object, f
     assert result.exit_code == 0, result.output
 
     assert base64.b64decode(_post_body(httpx_mock)["document_base64"]).decode("utf-8") == description
-    assert f"Discovered WSDL at {_SERVICE}?singleWsdl" in strip_ansi(result.output)
+    assert f"Discovered WSDL at {_SERVICE}\n" in strip_ansi(result.output)
 
 
 def test_the_folder_set_is_sent_as_one_archive(httpx_mock: object) -> None:
