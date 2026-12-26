@@ -776,7 +776,9 @@ workspace — pacticipants and labels, versions with branches and tags, pacts, v
 environments, current deployments and releases, webhooks — into the workspace `PACT_BROKER_BASE_URL`
 names, keeping the source's timestamps (`POST /v1/tenants/{t}/pact-migration/import`, batches of
 ≤ 100 records). The source token comes from `--token` or `PACT_SOURCE_BROKER_TOKEN` (basic auth:
-`--username` / `--password`). `--dry-run` checks every record (`…/pact-migration/check`) and writes
+`--username` / `--password`, or `https://user:password@broker` in `--from`; credentials in the URL
+sign in to the source only and are left out of requests to Apiome, the state file, the report and
+the messages). `--dry-run` checks every record (`…/pact-migration/check`) and writes
 nothing. Progress is kept in `--state` (default `apiome-pact-migrate.state.json`), so a second run
 resumes; `--restart` sends everything again. The report lists what is not portable (PactFlow
 secrets for re-entry, redacted webhook credentials — imported disabled, unknown events, display
