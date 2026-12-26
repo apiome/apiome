@@ -10,19 +10,25 @@ read documents from a user-supplied service URL. They share three rules, kept he
 * an HTTP failure maps to the intake taxonomy: 404 → ``SOURCE_NOT_FOUND``, 401/403 →
   ``SOURCE_AUTH_REQUIRED``, a network error or any other status → ``SOURCE_UNREACHABLE``, a body
   over the limit → ``INPUT_TOO_LARGE``.
+
+The body is read by :func:`app.bounded_http.send_bounded`: streamed, never past the limit (compressed
+or not), and under one total deadline (#7560).
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, Mapping, Optional
 
 import httpx
 
+from .bounded_http import ACCEPT_ENCODING, send_bounded
 from .import_source import ImportSourceError
 from .mcp_auth import AUTH_TYPE_NONE, CredentialPayloadError, build_auth_headers
 from .ssrf_guard import SSRFError, build_guarded_client, validate_url
 
 __all__ = [
+    "LIVE_FETCH_DEADLINE_SECONDS",
     "LIVE_FETCH_TIMEOUT",
     "auth_headers",
     "check_public_url",
@@ -31,8 +37,10 @@ __all__ = [
     "guarded_post_json",
 ]
 
-#: Per-request timeout for live discovery.
+#: Per-read (and connect) timeout for live discovery.
 LIVE_FETCH_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
+#: The total time one fetch may take, redirects and body included.
+LIVE_FETCH_DEADLINE_SECONDS = 60.0
 
 _UA = "apiome-live-discovery/1.0"
 
@@ -160,12 +168,23 @@ def _send(
     Raises:
         ImportSourceError: As :func:`guarded_get`.
     """
-    request_headers = {"User-Agent": _UA, "Accept": accept, **dict(headers)}
+    request_headers = {"User-Agent": _UA, "Accept": accept, "Accept-Encoding": ACCEPT_ENCODING, **dict(headers)}
+    body = b""
+    if json_body is not None:
+        request_headers["Content-Type"] = "application/json"
+        body = json.dumps(json_body).encode("utf-8")
     try:
-        if json_body is None:
-            response = client.request(method, url, headers=request_headers)
-        else:
-            response = client.request(method, url, headers=request_headers, json=json_body)
+        response = send_bounded(
+            client,
+            method,
+            url,
+            content=body,
+            headers=request_headers,
+            deadline_seconds=LIVE_FETCH_DEADLINE_SECONDS,
+            # One byte more than allowed, to tell a body over the limit from one exactly at it.
+            max_bytes=max_bytes + 1,
+            follow_redirects=client.follow_redirects,
+        )
     except SSRFError as exc:
         raise ImportSourceError(f"The {what} URL is not allowed: {exc}") from exc
     except httpx.HTTPError as exc:
@@ -179,6 +198,13 @@ def _send(
         )
     if response.status_code >= 400:
         raise ImportSourceError(f"The {what} at {url} returned HTTP {response.status_code}.", code="SOURCE_UNREACHABLE")
+    if response.unsupported_encoding:
+        raise ImportSourceError(
+            f"The {what} at {url} uses a Content-Encoding that is not accepted ({response.unsupported_encoding}).",
+            code="SOURCE_UNREACHABLE",
+        )
     if len(response.content) > max_bytes:
         raise ImportSourceError(f"The {what} exceeds the {max_bytes}-byte limit.", code="INPUT_TOO_LARGE")
+    if response.truncated:
+        raise ImportSourceError(f"The {what} at {url} did not finish arriving in time.", code="SOURCE_UNREACHABLE")
     return response.content.decode("utf-8", errors="replace")

@@ -1,0 +1,22 @@
+---
+slug: imports-stop-at-the-size-limit
+title: "Imports from a live service stop reading at the size limit"
+description: "An oversized, endless or compression-bomb answer is refused without being held in memory, and one fetch has 60 seconds in all."
+authors: [apiome]
+---
+
+**Security fix.** When Apiome read a description from a live service, it took the whole answer into
+memory before it checked the size limit. A very large, endless or heavily compressed answer could
+use up the server's memory. (#7560)
+
+{/* truncate */}
+
+### Fixed
+
+- **Reading stops at the size limit.** This covers OData `$metadata`, WSDL and the documents it
+  refers to, OpenRPC `rpc.discover`, a FHIR CapabilityStatement and a provider contract fetched from
+  a URL.
+- **One fetch has 60 seconds in all**, redirects included. Before, only each single wait was limited.
+- **Only `gzip` and `deflate` compression is accepted.** A server that answers with Brotli, Zstandard
+  or more than one layer of compression is refused.
+- apiome-rest 1.987.2 (OpenAPI 1.799.2).
