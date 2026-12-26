@@ -15,8 +15,9 @@ sh ./get-apiome.sh
 
 The script is [`install.sh`](install.sh) in this folder, served at `get.apiome.dev`; it is POSIX `sh`
 (dash on Debian/Ubuntu). It installs [uv](https://docs.astral.sh/uv/) if needed, then installs `apiome`
-as an isolated uv tool (its own Python 3.12+) with the exact dependency versions in `uv.lock`, and checks
-that the command starts. By default the install is system-wide — the tool in `/opt/apiome`, the command
+in its own environment (its own Python 3.12+) with the exact dependency versions and SHA-256 hashes in
+`uv.lock`, and checks that the command starts. It installs the newest `cli-vX.Y.Z` release unless
+`--version` names another ref; for anything but a release tag, `apiome --version` shows the commit. By default the install is system-wide — the tool in `/opt/apiome`, the command
 in `/usr/bin` (`/usr/local/bin` on macOS) — using `sudo` unless run as root; `--user` installs into
 `~/.local/bin` instead. Re-run it to upgrade. Options — `--version <tag|branch|commit>`, `--repo <url>`,
 `--user`, `--bin-dir <dir>`, `--no-modify-path`, `--uninstall` — go after the script name, or after
