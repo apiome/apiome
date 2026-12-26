@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import textwrap
-from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -31,6 +30,7 @@ from apiome_cli.import_.json_schema import (
     source_basename,
     validate_json_schema_structure,
 )
+from helpers import utf8_stdin
 
 _VALID_PROPERTY = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -251,7 +251,7 @@ def test_load_json_schema_file_missing_file_raises_oserror(tmp_path: Path) -> No
 
 def test_load_json_schema_file_stdin_json() -> None:
     payload = json.dumps(_VALID_PROPERTY)
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(payload)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(payload)):
         assert load_json_schema_file("-") == _VALID_PROPERTY
 
 
@@ -262,24 +262,24 @@ def test_load_json_schema_file_stdin_yaml() -> None:
         title: StdinYaml
         """
     )
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(payload)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(payload)):
         document = load_json_schema_file("-")
     assert document["title"] == "StdinYaml"
 
 
 def test_load_json_schema_file_stdin_invalid_raises_value_error() -> None:
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO("<<< not json nor yaml >>>")):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin("<<< not json nor yaml >>>")):
         with pytest.raises(ValueError, match="could not be parsed"):
             load_json_schema_file("-")
 
 
 def test_load_json_schema_file_stdin_json_array_raises_value_error() -> None:
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(json.dumps([1, 2, 3]))):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(json.dumps([1, 2, 3]))):
         with pytest.raises(ValueError, match="Expected a JSON object"):
             load_json_schema_file("-")
 
 
 def test_load_json_schema_file_stdin_yaml_list_raises_value_error() -> None:
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO("- item1\n- item2\n")):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin("- item1\n- item2\n")):
         with pytest.raises(ValueError, match="top level"):
             load_json_schema_file("-")
