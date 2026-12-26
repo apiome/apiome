@@ -27,6 +27,7 @@ into its capture session, fill it, or use up the workspace's sessions. (#7730)
 - `apiome pact capture-settings show` and `set` do the same from a terminal.
 - `GET` and `PUT /v1/tenants/{tenant}/pact-captures/settings` carry `allowed_cidrs`. `PUT` changes only the
   fields it is sent.
+- The GitHub Action's `record` command has a `capture-url` input, which passes `--capture-url`.
 - apiome-mock 0.28.0, apiome-rest 1.987.0 (OpenAPI 1.799.0). Migration V511.
 
 ### Fixed
@@ -37,8 +38,10 @@ into its capture session, fill it, or use up the workspace's sessions. (#7730)
 ### What to do
 
 - **If your tests send `X-Mock-Capture`, add an API key** of the workspace in `X-Api-Key`. This includes
-  tests run by `apiome pact record` and the GitHub Action's `record` command. Or add `--capture-url` and
-  point the tests at `APIOME_MOCK_CAPTURE_URL`, which needs no key.
+  tests run by `apiome pact record` and the GitHub Action's `record` command. Or add `--capture-url`
+  (`capture-url: true` in the action) and point the tests at `APIOME_MOCK_CAPTURE_URL`, which needs no key.
+- **If you use `fields: read`**, set `capture-url: true` in the action, or `--capture-url` on the command
+  line, and give `recordFieldUsage` the `APIOME_MOCK_CAPTURE_URL` variable. Its reports cannot send a key.
 - **Browser apps** that use the field-usage recorder should call the mock through a capture URL.
 - If a network you control cannot send a key, add it to the allow-list. If your mock is behind a reverse
   proxy, first check that `APIOME_MOCK_TRUSTED_PROXIES` names the proxy.

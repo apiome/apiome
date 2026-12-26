@@ -391,6 +391,7 @@ In GitHub Actions, the [pact-action](../../reference/ci/pact-action.md) runs the
     pacticipant: Orders UI
     run: npm test
     fields: read # only the fields the tests reported reading; all is the default
+    capture-url: true # gives the tests APIOME_MOCK_CAPTURE_URL, which the reports need
     broker-base-url: ${{ secrets.PACT_BROKER_BASE_URL }}
     broker-token: ${{ secrets.PACT_BROKER_TOKEN }}
 ```

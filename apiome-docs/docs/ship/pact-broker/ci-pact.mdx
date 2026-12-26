@@ -141,6 +141,7 @@ A consumer with no Pact tests can still publish a pact: run its ordinary tests a
 the HTTP client at the first and send the header (`X-Mock-Capture: <consumer>@<version>`) on every
 request, with an API key of the workspace in `X-Api-Key`. A tagged call without a key is
 [not recorded](../../reference/mock-runtime/mock-consumer-capture.md#who-may-record).
+Tests that cannot send a key can use `capture-url: true` and call `APIOME_MOCK_CAPTURE_URL` instead.
 
 ```yaml
       - uses: apiome/apiome/pact-action@main
@@ -165,7 +166,8 @@ apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" --publish -- 
 ```
 
 The key needs **Pacts** → **View**, **Versions** → **View**, **Pacts** → **Delete** (an earlier
-capture of the same commit is deleted first) and the publish permission.
+capture of the same commit is deleted first) and the publish permission. `capture-url` also needs
+**Pacts** → **Create** and **Edit**.
 
 ## 2. The provider is verified
 

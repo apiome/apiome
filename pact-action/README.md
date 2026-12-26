@@ -79,8 +79,13 @@ publishes it when the tests passed (`publish: false` only writes it).
           broker-token: ${{ secrets.PACT_BROKER_TOKEN }}
 ```
 
+With `capture-url: true` the tests also get `APIOME_MOCK_CAPTURE_URL`, a private capture URL that is
+revoked when the run ends. Calls and field-usage reports sent there need neither the header nor a key.
+Set it with `fields: read`: the SDK's `fieldUsage` hook and the mock's browser recorder cannot send a key,
+so give them this URL.
+
 The key needs `pacts:view`, `versions:view`, `pacts:delete` (an earlier capture of the same commit
-is deleted first) and `pacts:create` to publish.
+is deleted first) and `pacts:create` to publish. `capture-url` needs `pacts:create` and `pacts:edit`.
 
 `PACT_BROKER_BASE_URL` is your workspace's broker base URL, such as
 `https://api.apiome.dev/v1/tenants/acme/pact-broker`. `PACT_BROKER_TOKEN` is an API key with the
@@ -105,7 +110,8 @@ GitLab CI, Bitbucket Pipelines, Jenkins and Azure Pipelines
 | `mock` | `record` | — | The mocked API, `<project>/<version>` (required) |
 | `run` | `record` | — | The test command, run with `bash -c`, such as `npm test` (required) |
 | `matching` | `record` | `type` | `exact` (the recorded values), `type` (any value of the same type) or `spec` (type plus the spec's formats) |
-| `fields` | `record` | `all` | `all` (every response field) or `read` (only the fields the tests reported reading with the SDK's `fieldUsage` hook or the mock's browser recorder; refused without a report) |
+| `fields` | `record` | `all` | `all` (every response field) or `read` (only the fields the tests reported reading with the SDK's `fieldUsage` hook or the mock's browser recorder; refused without a report). Both need `capture-url: true` |
+| `capture-url` | `record` | `false` | `true` also gives the tests `APIOME_MOCK_CAPTURE_URL`, a private capture URL that needs neither the capture header nor an API key |
 | `publish` | `record` | `true` | Hand the pact to the mock's recording policy (by default it publishes when the tests pass, and publishes a looser pact with its owners told or holds it for review); `false` only writes it |
 | `provider` | `record` | the pacticipant bound to the mocked project | The provider's name |
 | `version` | all | the PR's head commit, or the commit the workflow runs on | The application version |
@@ -155,7 +161,7 @@ Each refusal is an error annotation with the reason, exits `1`, and sends nothin
 | `can-i-deploy` or `record-deployment` without `pacticipant` or `environment` | The broker needs both to answer |
 | `retry-while-unknown`, `retry-interval`, `dry-run` or `comment` with a value of the wrong kind | No guessing what was meant |
 | An empty `pacts`, or a path that does not exist | Usually the Pact tests did not run before the step |
-| `record` without `mock` (or not `<project>/<version>`), `pacticipant` or `run`; a `matching`, `fields` or `publish` of the wrong kind | The step would record nothing, or the wrong thing |
+| `record` without `mock` (or not `<project>/<version>`), `pacticipant` or `run`; a `matching`, `fields`, `capture-url` or `publish` of the wrong kind | The step would record nothing, or the wrong thing |
 | `record-deployment` in a `pull_request` or `pull_request_target` run | Recording it would tell `can-i-deploy` the PR's commit is live; run it on push to your main branch |
 
 ## Tests
