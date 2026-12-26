@@ -150,7 +150,7 @@ dev = [
 
 [[package]]
 name = "apiome-mock"
-version = "0.27.3"
+version = "0.27.4"
 source = { editable = "." }
 dependencies = [
     { name = "aiokafka" },
@@ -213,7 +213,7 @@ dev = [
 
 [[package]]
 name = "apiome-rest"
-version = "1.986.2"
+version = "1.986.3"
 source = { editable = "../apiome-rest" }
 dependencies = [
     { name = "aiokafka" },
@@ -232,6 +232,7 @@ dependencies = [
     { name = "graphql-core" },
     { name = "grpcio" },
     { name = "grpcio-reflection" },
+    { name = "httpcore" },
     { name = "httpx" },
     { name = "jsonpath-ng" },
     { name = "jsonschema" },
@@ -277,6 +278,7 @@ requires-dist = [
     { name = "graphql-core", specifier = ">=3.2.3,<3.3" },
     { name = "grpcio", specifier = ">=1.66.0" },
     { name = "grpcio-reflection", specifier = ">=1.66.0" },
+    { name = "httpcore", specifier = ">=1.0.0" },
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27.0" },
     { name = "jsonpath-ng", specifier = ">=1.6.1" },

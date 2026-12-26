@@ -244,7 +244,8 @@ def run_workflow_against_target(
     own_client = client is None
     if client is None:
         client = build_guarded_client(
-            allow_private=resolved.network_class == NETWORK_CLASS_PRIVATE,
+            # Not a private target: APIOME_SSRF_ALLOW_PRIVATE decides, as for every other fetch.
+            allow_private=resolved.network_class == NETWORK_CLASS_PRIVATE or None,
             timeout=httpx.Timeout(resolved.policy.request_timeout_seconds),
             follow_redirects=resolved.policy.follow_redirects,
             verify=resolved.policy.verify_tls,

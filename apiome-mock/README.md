@@ -231,7 +231,9 @@ and no clock input — so replaying a fixture-driven event reproduces the attemp
 
 Outbound delivery is off by default in both runtimes; `--callbacks` (portable) or
 `APIOME_MOCK_CALLBACKS_ENABLED` (hosted) turns it on, and `--callback-allow-private` permits a
-loopback receiver in CI. The `__mock__` control plane grows three routes:
+loopback receiver in CI. Callbacks and captures share one outbound client
+([`outbound.py`](src/apiome_mock/outbound.py)): it connects to the address it checked, ignores proxy
+variables, and only the mock's own settings allow private addresses. The `__mock__` control plane grows three routes:
 
 ```bash
 # discover the outbound contract and pin its digests
@@ -257,7 +259,7 @@ its query string, header values, or payload. Full guide:
 keep a redacted copy as a reviewable fixture candidate. Five gates stand between a request and a
 stored record: the `X-Mock-Capture: on` opt-in, a live owner-issued grant plus a tenant API key,
 the upstream allowlist (path-normalized, so traversal cannot escape an entry), the SSRF policy
-(public addresses only, revalidated on every hop, redirects never followed), and redaction
+(public addresses only, connected to the address checked, redirects never followed), and redaction
 followed by a credential re-scan that refuses storage outright if anything still looks like a
 secret.
 

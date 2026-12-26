@@ -49,8 +49,10 @@ Every capture passes all five, in order, and stops at the first that refuses.
    normalized (`.`, `..`, duplicate separators) *before* the allowlist check, so traversal in the
    request cannot escape the entry it was built from.
 4. **Address policy.** The fetch runs through Apiome's SSRF guard: `http`/`https` only, no
-   credentials in the URL, public addresses only, re-validated on every hop, redirects never
-   followed, bounded timeout and body size. This one is not configurable per version.
+   credentials in the URL, public addresses only, redirects never followed. The mock connects to the
+   address it checked, and ignores outbound proxy variables (`HTTPS_PROXY`). The time limit covers
+   the whole fetch, and an answer over 10 MiB is refused with a `502`. This one is not
+   configurable per version.
 5. **Redaction and re-scan.** The exchange is reduced to a storable record, then the finished
    record is scanned again for credential-shaped content. **Anything still flagged is not stored
    at all.**
@@ -218,9 +220,9 @@ grant nor act on one.
 | Environment variable | Default | Meaning |
 |---|---|---|
 | `APIOME_MOCK_CAPTURE_ENABLED` | `false` | Whether this deployment may proxy and record at all |
-| `APIOME_MOCK_CAPTURE_ALLOW_PRIVATE_UPSTREAMS` | `false` | Permit loopback/private upstream addresses |
-| `APIOME_MOCK_CAPTURE_TIMEOUT_SECONDS` | `10` | Ceiling on one upstream fetch |
-| `APIOME_MOCK_CAPTURE_MAX_BODY_BYTES` | `65536` | Largest body a capture stores |
+| `APIOME_MOCK_CAPTURE_ALLOW_PRIVATE_UPSTREAMS` | `false` | Permit loopback/private upstream addresses. The REST API's `APIOME_SSRF_ALLOW_PRIVATE` has no effect here |
+| `APIOME_MOCK_CAPTURE_TIMEOUT_SECONDS` | `10` | Ceiling on one whole upstream fetch, DNS and body included |
+| `APIOME_MOCK_CAPTURE_MAX_BODY_BYTES` | `65536` | Largest body a capture stores; a larger one, up to 10 MiB, is still returned to the caller |
 | `APIOME_MOCK_CAPTURE_RETENTION_HOURS` | `168` | How long a recorded exchange survives |
 
 Enabling the deployment flag grants nothing on its own — every capture still needs a live

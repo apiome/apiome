@@ -1,0 +1,35 @@
+---
+slug: mock-outbound-requests-pinned
+title: "Mock: callbacks and captures connect only to the address that was checked"
+description: "A DNS answer that changes after the check has no effect, and a slow DNS server no longer stalls the mock."
+authors: [apiome]
+---
+
+**Security fix.** Before a callback or a capture, the mock checked that the host has a public address,
+and then looked the host up again to connect. A DNS server that changed its answer in between could
+steer the request to a private address. (#7732)
+
+{/* truncate */}
+
+### Fixed
+
+- **The mock connects to the address it checked.** The host is looked up once per connection. A name
+  that resolves to a private address ends a callback as `rejected`, also on a retry.
+- **A slow DNS server no longer stalls the mock.** Lookups ran where they blocked every other request.
+- **Only the mock's own settings allow private addresses:** `APIOME_MOCK_CALLBACK_ALLOW_PRIVATE` and
+  `APIOME_MOCK_CAPTURE_ALLOW_PRIVATE_UPSTREAMS`. The REST API's `APIOME_SSRF_ALLOW_PRIVATE` opened the
+  mock too.
+- **The time limit covers the whole request,** DNS and the answer's body included. A receiver that sent
+  one byte at a time could hold a request open.
+- **The REST API's own fetches,** such as import from a URL and webhooks, connect to the checked address
+  in the same way.
+
+### Changed
+
+- **A capture refuses an answer over 10 MiB** with a `502`. There was no limit.
+- **Callbacks and captures ignore outbound proxy variables** such as `HTTPS_PROXY`, because a proxy looks
+  the host up itself. The REST API still uses them.
+- apiome-mock 0.27.4, apiome-rest 1.986.3 (OpenAPI 1.798.3).
+
+See [Callbacks](/reference/mock-runtime/mock-callbacks) and
+[Proxy capture](/reference/mock-runtime/mock-proxy-capture).

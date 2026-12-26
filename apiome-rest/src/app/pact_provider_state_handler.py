@@ -244,7 +244,8 @@ class RegistryStateHandler:
         """A guarded client under the target's timeout, TLS and redirect rules."""
         policy = self.target.policy
         client = build_guarded_client(
-            allow_private=allow_private,
+            # Not a private target: APIOME_SSRF_ALLOW_PRIVATE decides, as for every other fetch.
+            allow_private=allow_private or None,
             timeout=httpx.Timeout(policy.request_timeout_seconds),
             follow_redirects=policy.follow_redirects,
             verify=policy.verify_tls,

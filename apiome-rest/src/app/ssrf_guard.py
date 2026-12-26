@@ -15,24 +15,34 @@ This module centralizes the vetting:
   reserved, and unspecified ranges are rejected, for both IPv4 and IPv6
   (including IPv4-mapped IPv6).
 
-The guard is installed as an httpx *request* event hook so it fires immediately
-before each request is sent — including every hop of a redirect chain — which
-closes redirect-based bypasses (a public URL that 302s to ``169.254.169.254``).
+The guarded clients (:func:`build_guarded_client`, :func:`build_guarded_async_client`)
+apply it to every request, including every hop of a redirect chain, in two places:
 
-Residual risk: a DNS-rebinding attacker could return a public IP at validation
-time and a private IP at connect time (TOCTOU). The hook minimizes the window
-by validating right before connect; pinning the resolved IP into the socket
-would close it fully and is tracked as a hardening follow-up. Set
-``APIOME_SSRF_ALLOW_PRIVATE=true`` to disable IP filtering for local
-development (the scheme/credential checks always apply).
+* an httpx *request* event hook checks the URL's shape;
+* the connection itself resolves the host **once**, checks every address, and opens the
+  socket to a checked address, never to the name (#7732). A DNS answer that changes
+  between the check and the connect (DNS rebinding) therefore cannot steer the socket.
+  The ``Host`` header, SNI and certificate check still use the name. The async client
+  resolves on a thread, so a slow DNS server does not stall the event loop.
+
+Residual risk: behind an outbound proxy (``HTTPS_PROXY``) the proxy resolves the host, so
+its connection cannot be pinned; the hook then checks the name just before the request.
+
+Set ``APIOME_SSRF_ALLOW_PRIVATE=true`` to disable IP filtering for local
+development (the scheme/credential checks always apply). It is the default for callers
+that say nothing; ``allow_private=True`` or ``False`` from the caller wins over it.
 """
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import socket
-from typing import List
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Iterable, List, Optional
 
+import httpcore
 import httpx
 
 from .config import settings
@@ -40,6 +50,10 @@ from .config import settings
 # Schemes we are willing to fetch. Everything else (file://, gopher://, ftp://,
 # data:, etc.) is rejected outright.
 _ALLOWED_SCHEMES = ("http", "https")
+
+#: Threads that resolve hosts for async callers. They are the guard's own, so lookups stuck on a
+#: tenant's slow DNS server never use up the event loop's shared thread pool.
+_DNS_THREADS = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ssrf-dns")
 
 
 class SSRFError(ValueError):
@@ -112,7 +126,7 @@ def _resolve_host_ips(host: str) -> List[str]:
     """
     try:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
-    except socket.gaierror as exc:
+    except (socket.gaierror, UnicodeError) as exc:  # UnicodeError: a label too long to encode
         raise SSRFError(f"could not resolve host '{host}'") from exc
     ips: List[str] = []
     for info in infos:
@@ -124,25 +138,28 @@ def _resolve_host_ips(host: str) -> List[str]:
     return ips
 
 
-def _assert_host_public(host: str, *, verb: str) -> None:
-    """Resolve ``host`` and reject it when any resolved address is non-public.
+def _private_allowed(allow_private: Optional[bool]) -> bool:
+    """Whether the address rule is off: the caller's choice, or the deployment setting for ``None``."""
+    return bool(settings.ssrf_allow_private) if allow_private is None else allow_private
 
-    Shared by :func:`validate_url` (HTTP fetches) and :func:`validate_host` (non-HTTP
-    targets such as a gRPC reflection channel). A no-op when IP filtering is disabled
-    (``APIOME_SSRF_ALLOW_PRIVATE``); the caller is responsible for the scheme/host
-    presence checks before calling this.
+
+def _public_addresses(host: str, *, verb: str) -> List[str]:
+    """Resolve ``host`` once and return its addresses, refusing it when any is non-public.
 
     Args:
         host: The already-extracted hostname (or IP literal) to vet.
         verb: The action word used in the rejection message (``"fetch"``/``"connect to"``),
             so the error reads naturally for the call site.
 
+    Returns:
+        The distinct checked addresses, in the resolver's order.
+
     Raises:
-        SSRFError: if ``host`` resolves to any non-public address (or an unparseable one).
+        SSRFError: if ``host`` does not resolve, or resolves to any non-public address (or an
+            unparseable one).
     """
-    if settings.ssrf_allow_private:
-        return
-    for ip in _resolve_host_ips(host):
+    addresses = list(dict.fromkeys(_resolve_host_ips(host)))
+    for ip in addresses:
         try:
             addr = ipaddress.ip_address(ip)
         except ValueError:
@@ -151,6 +168,7 @@ def _assert_host_public(host: str, *, verb: str) -> None:
             raise SSRFError(
                 f"host '{host}' resolves to non-public address {ip}; refusing to {verb}"
             )
+    return addresses
 
 
 def validate_url_policy(url: str) -> str:
@@ -204,7 +222,9 @@ def validate_url(url: str) -> None:
         SSRFError: if the URL is malformed, uses a disallowed scheme, embeds
             credentials, or resolves to a non-public address.
     """
-    _assert_host_public(validate_url_policy(url), verb="fetch")
+    host = validate_url_policy(url)
+    if not _private_allowed(None):
+        _public_addresses(host, verb="fetch")
 
 
 def validate_host(host: str) -> None:
@@ -227,43 +247,161 @@ def validate_host(host: str) -> None:
     host = (host or "").strip()
     if not host:
         raise SSRFError("target host is missing")
-    _assert_host_public(host, verb="connect to")
+    if not _private_allowed(None):
+        _public_addresses(host, verb="connect to")
 
 
-def _request_guard_hook(request: httpx.Request) -> None:
-    """httpx request event hook: validate every outbound request URL.
+class _PinnedBackend(httpcore.NetworkBackend):
+    """An httpcore network backend that connects only to addresses the SSRF rule has checked."""
 
-    Fires before the request is sent, for the initial request and for each
-    redirect hop, so a redirect to an internal address is blocked.
+    def __init__(self, inner: httpcore.NetworkBackend, allow_private: Optional[bool]) -> None:
+        """Wrap ``inner``, the backend that opens the sockets.
+
+        Args:
+            inner: The transport's own backend.
+            allow_private: As for :func:`build_guarded_client`.
+        """
+        self._inner = inner
+        self._allow_private = allow_private
+
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: Optional[float] = None,
+        local_address: Optional[str] = None,
+        socket_options: Optional[Iterable[httpcore.SOCKET_OPTION]] = None,
+    ) -> httpcore.NetworkStream:
+        """Resolve ``host`` once, check every address, and connect to the first that accepts.
+
+        Raises:
+            SSRFError: The host does not resolve, or an address is non-public.
+            httpcore.ConnectError: No address accepted the connection.
+            httpcore.ConnectTimeout: Connecting timed out.
+        """
+        options = {"local_address": local_address, "socket_options": socket_options}
+        if _private_allowed(self._allow_private):
+            return self._inner.connect_tcp(host, port, timeout=timeout, **options)
+        failure: Optional[Exception] = None
+        for address in _public_addresses(host, verb="fetch"):
+            try:
+                return self._inner.connect_tcp(address, port, timeout=timeout, **options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+                failure = exc
+        raise failure or httpcore.ConnectError(f"could not connect to host '{host}'")
+
+    def connect_unix_socket(self, path: str, *args: Any, **kwargs: Any) -> httpcore.NetworkStream:
+        """Refused: a user-supplied URL never names a local socket."""
+        raise SSRFError("connecting to a local socket is not allowed")
+
+    def sleep(self, seconds: float) -> None:
+        """Delegate to the inner backend."""
+        self._inner.sleep(seconds)
+
+
+class _AsyncPinnedBackend(httpcore.AsyncNetworkBackend):
+    """The async twin of :class:`_PinnedBackend`; hosts are resolved off the event loop."""
+
+    def __init__(self, inner: httpcore.AsyncNetworkBackend, allow_private: Optional[bool]) -> None:
+        """Wrap ``inner``; see :class:`_PinnedBackend`."""
+        self._inner = inner
+        self._allow_private = allow_private
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: Optional[float] = None,
+        local_address: Optional[str] = None,
+        socket_options: Optional[Iterable[httpcore.SOCKET_OPTION]] = None,
+    ) -> httpcore.AsyncNetworkStream:
+        """Resolve ``host`` once, check every address, and connect to the first that accepts.
+
+        ``timeout`` covers the lookup and every connection attempt together; each address gets an
+        equal share of what is left, so one that never answers cannot use up the others' time.
+
+        Raises:
+            SSRFError: The host does not resolve, or an address is non-public.
+            httpcore.ConnectError: No address accepted the connection.
+            httpcore.ConnectTimeout: Resolving or connecting timed out.
+        """
+        options = {"local_address": local_address, "socket_options": socket_options}
+        if _private_allowed(self._allow_private):
+            return await self._inner.connect_tcp(host, port, timeout=timeout, **options)
+        deadline = None if timeout is None else time.monotonic() + timeout
+        try:
+            addresses = await asyncio.wait_for(_public_addresses_off_loop(host), timeout)
+        except asyncio.TimeoutError as exc:
+            raise httpcore.ConnectTimeout(f"resolving host '{host}' timed out") from exc
+        failure: Optional[Exception] = None
+        for index, address in enumerate(addresses):
+            share = None
+            if deadline is not None:
+                share = max(deadline - time.monotonic(), 0.0) / (len(addresses) - index)
+            try:
+                return await self._inner.connect_tcp(address, port, timeout=share, **options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+                failure = exc
+        raise failure or httpcore.ConnectError(f"could not connect to host '{host}'")
+
+    async def connect_unix_socket(self, path: str, *args: Any, **kwargs: Any) -> httpcore.AsyncNetworkStream:
+        """Refused: a user-supplied URL never names a local socket."""
+        raise SSRFError("connecting to a local socket is not allowed")
+
+    async def sleep(self, seconds: float) -> None:
+        """Delegate to the inner backend."""
+        await self._inner.sleep(seconds)
+
+
+async def _public_addresses_off_loop(host: str) -> List[str]:
+    """:func:`_public_addresses` on the guard's own threads, so DNS never blocks the event loop."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(_DNS_THREADS, lambda: _public_addresses(host, verb="fetch"))
+
+
+def _pin_connections(transport: Any, allow_private: Optional[bool]) -> bool:
+    """Make ``transport`` connect only to checked addresses, when it opens its own connections.
+
+    httpx has no public way to give httpcore a network backend, so it is set on the transport's
+    pool. If those internals ever change this raises, rather than serving unguarded.
+
+    Args:
+        transport: The client's transport.
+        allow_private: As for :func:`build_guarded_client`.
+
+    Returns:
+        ``True`` when pinned; ``False`` for a proxy (which resolves hosts itself) or a transport
+        that is not httpx's own, such as ``httpx.MockTransport``.
     """
-    validate_url(str(request.url))
+    if not isinstance(transport, (httpx.HTTPTransport, httpx.AsyncHTTPTransport)):
+        return False
+    pool = getattr(transport, "_pool", None)
+    proxies = (
+        httpcore.HTTPProxy,
+        httpcore.SOCKSProxy,
+        httpcore.AsyncHTTPProxy,
+        httpcore.AsyncSOCKSProxy,
+    )
+    if isinstance(pool, proxies):
+        return False
+    inner = getattr(pool, "_network_backend", None)
+    if isinstance(inner, httpcore.AsyncNetworkBackend):
+        pool._network_backend = _AsyncPinnedBackend(inner, allow_private)
+    elif isinstance(inner, httpcore.NetworkBackend):
+        pool._network_backend = _PinnedBackend(inner, allow_private)
+    else:
+        raise RuntimeError("httpx/httpcore internals changed: cannot install the SSRF guard")
+    return True
 
 
-def _request_guard_hook_shape_only(request: httpx.Request) -> None:
-    """httpx request hook that enforces scheme/credential rules but not public IPs.
-
-    Used by the ECA-2.1 contract runner against an approved ``network_class: private``
-    verification target (for example a localhost Apiome mock). Shape rules still apply
-    on every hop so a ``file:`` or ``user:pass@`` redirect cannot slip through.
-    """
-    validate_url_policy(str(request.url))
+def _is_pinned(client: Any, pinned: bool, url: httpx.URL) -> bool:
+    """Whether a request to ``url`` goes through the client's pinned transport (not a proxy)."""
+    return pinned and client._transport_for_url(url) is client._transport
 
 
-async def _async_request_guard_hook(request: httpx.Request) -> None:
-    """Async httpx request event hook: validate every outbound request URL.
-
-    The async twin of :func:`_request_guard_hook`. ``httpx.AsyncClient`` only awaits its event
-    hooks, so a sync hook would be silently ignored (or raise) rather than guarding anything.
-    """
-    validate_url(str(request.url))
-
-
-async def _async_request_guard_hook_shape_only(request: httpx.Request) -> None:
-    """Async httpx request hook enforcing scheme/credential rules but not public IPs."""
-    validate_url_policy(str(request.url))
-
-
-def build_guarded_async_client(*, allow_private: bool = False, **kwargs) -> httpx.AsyncClient:
+def build_guarded_async_client(
+    *, allow_private: Optional[bool] = None, **kwargs: Any
+) -> httpx.AsyncClient:
     """Build an :class:`httpx.AsyncClient` whose every request is SSRF-validated.
 
     The async counterpart of :func:`build_guarded_client`, used by outbound work that runs on the
@@ -271,21 +409,24 @@ def build_guarded_async_client(*, allow_private: bool = False, **kwargs) -> http
     ``request`` event hooks are preserved and the guard is appended so it runs last.
 
     Args:
-        allow_private: When ``True``, only scheme and credential rules run on each hop (no
-            public-IP filter). Reserved for deployments that deliver to an approved private
-            target on purpose; the default remains fail-closed.
+        allow_private: As for :func:`build_guarded_client`.
         **kwargs: Forwarded to ``httpx.AsyncClient``.
     """
-    event_hooks = dict(kwargs.pop("event_hooks", {}) or {})
-    request_hooks = list(event_hooks.get("request", []))
-    request_hooks.append(
-        _async_request_guard_hook_shape_only if allow_private else _async_request_guard_hook
-    )
-    event_hooks["request"] = request_hooks
-    return httpx.AsyncClient(event_hooks=event_hooks, **kwargs)
+    client = httpx.AsyncClient(**kwargs)
+    pinned = _pin_connections(client._transport, allow_private)
+
+    async def _guard(request: httpx.Request) -> None:
+        """Check the URL; resolve the host here only when the connection cannot be pinned."""
+        validate_url_policy(str(request.url))
+        if not _private_allowed(allow_private) and not _is_pinned(client, pinned, request.url):
+            await _public_addresses_off_loop(request.url.host)
+
+    hooks = client.event_hooks
+    client.event_hooks = {**hooks, "request": [*hooks["request"], _guard]}
+    return client
 
 
-def build_guarded_client(*, allow_private: bool = False, **kwargs) -> httpx.Client:
+def build_guarded_client(*, allow_private: Optional[bool] = None, **kwargs: Any) -> httpx.Client:
     """Build an :class:`httpx.Client` whose every request is SSRF-validated.
 
     Drop-in replacement for ``httpx.Client(...)`` at the user-URL fetch sites.
@@ -293,15 +434,21 @@ def build_guarded_client(*, allow_private: bool = False, **kwargs) -> httpx.Clie
     appended so it runs last.
 
     Args:
-        allow_private: When ``True``, only scheme and credential rules run on each
-            hop (no public-IP filter). Reserved for approved private-network
-            verification targets (ECA-1.2 / ECA-2.1); default remains fail-closed.
+        allow_private: ``True`` leaves only the scheme and credential rules on each hop (no
+            public-IP filter), for approved private-network targets (ECA-1.2 / ECA-2.1).
+            ``False`` always filters. ``None``, the default, filters unless
+            ``APIOME_SSRF_ALLOW_PRIVATE`` is set.
         **kwargs: Forwarded to ``httpx.Client``.
     """
-    event_hooks = dict(kwargs.pop("event_hooks", {}) or {})
-    request_hooks = list(event_hooks.get("request", []))
-    request_hooks.append(
-        _request_guard_hook_shape_only if allow_private else _request_guard_hook
-    )
-    event_hooks["request"] = request_hooks
-    return httpx.Client(event_hooks=event_hooks, **kwargs)
+    client = httpx.Client(**kwargs)
+    pinned = _pin_connections(client._transport, allow_private)
+
+    def _guard(request: httpx.Request) -> None:
+        """Check the URL; resolve the host here only when the connection cannot be pinned."""
+        validate_url_policy(str(request.url))
+        if not _private_allowed(allow_private) and not _is_pinned(client, pinned, request.url):
+            _public_addresses(request.url.host, verb="fetch")
+
+    hooks = client.event_hooks
+    client.event_hooks = {**hooks, "request": [*hooks["request"], _guard]}
+    return client
