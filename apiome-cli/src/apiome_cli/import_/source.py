@@ -184,6 +184,9 @@ def read_document_text(
         timeout: HTTP connect + read timeout when fetching a URL.
         verify: Whether to verify TLS certificates for URL fetches.
 
+    The text is UTF-8 whatever the locale says, and a leading byte-order mark is not part
+    of it (#7688).
+
     Returns:
         Tuple of document text and an optional suffix (``.json``, ``.yaml``,
         ``.yml``). The suffix may come from the path, URL, or ``Content-Type``
@@ -191,12 +194,14 @@ def read_document_text(
 
     Raises:
         OSError: If a local file cannot be read or a URL fetch fails.
+        UnicodeDecodeError: If a local file or stdin is not UTF-8.
     """
     if source == "-":
-        return sys.stdin.read(), None
+        # Bytes, not ``sys.stdin.read()``: that decodes with the locale (cp1252 on Windows).
+        return sys.stdin.buffer.read().decode("utf-8-sig"), None
     if is_remote_source(source):
         return _fetch_url(source, timeout=timeout, verify=verify)
-    text = Path(source).read_text(encoding="utf-8")
+    text = Path(source).read_text(encoding="utf-8-sig")
     return text, suffix_from_source(source)
 
 
@@ -210,7 +215,7 @@ def _fetch_url(
     suffix = suffix_from_source(url)
     if suffix is None:
         suffix = _suffix_from_content_type(response.content_type)
-    return response.text, suffix
+    return response.text.removeprefix("\ufeff"), suffix
 
 
 def _suffix_from_content_type(content_type: str) -> str | None:
