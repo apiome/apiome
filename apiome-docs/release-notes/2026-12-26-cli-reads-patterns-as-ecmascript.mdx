@@ -1,0 +1,28 @@
+---
+slug: cli-reads-patterns-as-ecmascript
+title: "The CLI accepts every valid schema pattern"
+description: "Patterns are read as ECMAScript, a slow pattern no longer hangs an import, and NaN is refused with its place."
+authors: [apiome]
+---
+
+**Fixed.** The CLI's local checks judged a schema `pattern` as a Python regular expression, so valid
+patterns were refused. (#7686)
+
+{/* truncate */}
+
+### Fixed
+
+- **Valid patterns are accepted.** `apiome primitives import`, `import json-schema` and `import json-schema-type`
+  refused patterns such as `^\p{L}+$` and `(?<year>\d{4})`. `apiome import openapi` uploaded them, with a wrong
+  `local_validation_failed` warning, and could stop with an error on a Swagger 2.0 document.
+- **A slow pattern no longer hangs the command.** Matching a default or an example stops after a quarter of a
+  second. The value is then not judged on your machine.
+- **`NaN` and infinite numbers are refused with their place.** `default: .nan` in YAML was uploaded as invalid
+  JSON. The command now exits with **2**, or marks the row invalid in `primitives import`.
+
+### Good to know
+
+- A pattern that no dialect accepts, such as `^(a$`, `*abc` or `[z-a]`, is still reported.
+- The other faults of the same report were fixed when
+  [the server took over normalisation](/release-notes/import-normalisation-on-the-server): `required` names,
+  schemas with several types, and `1` next to `true` in an `enum` are stored as written.

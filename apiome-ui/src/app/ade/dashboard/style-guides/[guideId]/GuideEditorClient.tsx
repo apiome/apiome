@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, BookX, FileCode2, ListChecks, ShieldCheck } from 'lucide-react';
 
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { Alert } from '@/app/components/ui/Alert';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -293,7 +294,9 @@ export default function GuideEditorClient({ guideId }: { guideId: string }) {
                 data-testid="guide-panel-custom"
                 hidden={tab !== 'custom'}
               >
-                <CustomRulesTab state={custom} readOnlyReason={readOnlyReason} />
+                <PanelErrorBoundary what="the custom rules editor">
+                  <CustomRulesTab state={custom} readOnlyReason={readOnlyReason} />
+                </PanelErrorBoundary>
               </div>
             ) : null}
 

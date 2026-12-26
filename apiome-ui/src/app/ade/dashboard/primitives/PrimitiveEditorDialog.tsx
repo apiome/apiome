@@ -29,6 +29,7 @@
 
 import { useState, useMemo } from 'react';
 import { AlertCircle, CheckCircle, Code, Plus, Settings2, Shapes, X } from 'lucide-react';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { Alert } from '@/app/components/ui/Alert';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -905,20 +906,22 @@ export default function PrimitiveEditorDialog({ primitive, onClose, onSave, onMe
               </div>
 
               <div className="prm-editor" id="advanced-json">
-                <MonacoEditor
-                  height="52vh"
-                  language="json"
-                  theme={monacoTheme.theme}
-                  beforeMount={monacoTheme.beforeMount}
-                  value={advancedJson}
-                  onChange={handleAdvancedJsonChange}
-                  options={{
-                    minimap: { enabled: false },
-                    scrollBeyondLastLine: false,
-                    fontSize: CODE_EDITOR_FONT_SIZE,
-                    readOnly: saving,
-                  }}
-                />
+                <PanelErrorBoundary what="the JSON editor">
+                  <MonacoEditor
+                    height="52vh"
+                    language="json"
+                    theme={monacoTheme.theme}
+                    beforeMount={monacoTheme.beforeMount}
+                    value={advancedJson}
+                    onChange={handleAdvancedJsonChange}
+                    options={{
+                      minimap: { enabled: false },
+                      scrollBeyondLastLine: false,
+                      fontSize: CODE_EDITOR_FONT_SIZE,
+                      readOnly: saving,
+                    }}
+                  />
+                </PanelErrorBoundary>
               </div>
               {schemaError && (
                 <p className="prm-error" role="status">

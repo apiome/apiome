@@ -1837,7 +1837,9 @@ apiome --json types list | apiome primitives import --update --yes
   `types list --json` prints; its `description` / `tags` are copied into the schema, and
   `is_system` rows are skipped).
 - Rows are checked locally first (name, `base`, `pattern`, JSON Schema 2020-12, examples); a file
-  of more than 50 rows shows a progress bar on a terminal.
+  of more than 50 rows shows a progress bar on a terminal. A `pattern` is an ECMAScript regular
+  expression; an example whose pattern cannot be checked locally is left to the server. A `NaN` or
+  infinite number makes the row invalid.
 - Nothing is written with `--dry-run`, before the confirmation, or — without a terminal — unless
   `--yes` is passed.
 - Conflicts (same identity, different schema) are kept by default (`--skip-conflicts`); `--update`
