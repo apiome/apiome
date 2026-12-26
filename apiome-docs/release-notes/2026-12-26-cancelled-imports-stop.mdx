@@ -1,0 +1,23 @@
+---
+slug: cancelled-imports-stop
+title: "Imports: a cancelled or stuck OpenAPI import now stops"
+description: "Cancelling a running OpenAPI import, or reaching its time limit, now stops every importer process."
+authors: [apiome]
+---
+
+**Fixed.** Cancelling a running OpenAPI import could stop only the program that launched the importer. The
+importer itself carried on and could still write the project or version. Output the worker could not read could
+also leave an import hanging until its time limit. (#7549)
+
+{/* truncate */}
+
+### Fixed
+
+- **Cancel and the time limit stop every importer process**, so nothing is written after the stop.
+- **Unreadable importer output fails the import at once** instead of hanging.
+
+### For operators
+
+- What an importer wrote before it was stopped stays. Check the project after cancelling a running import.
+- An earlier stuck or cancelled import may have left a `node` process on a worker host. Restarting the worker's
+  container removes it.
