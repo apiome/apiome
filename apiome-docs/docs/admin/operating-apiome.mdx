@@ -275,6 +275,11 @@ and only a row that fails again is lost, logged as `audit_rows_failed`.
 **Daily quota counts.** Concurrent calls by one agent key share one count of the day's calls. A
 finished past day is counted from the daily rollup.
 
+**Unreadable quota caps.** If a workspace's agent key caps cannot be read, the last caps read for it
+stay in force. If none were ever read, only the Free rate limit (2 calls per second per key) applies
+and the daily cap is not checked. The caps are read again after at most 2 seconds, and the log line
+`agent_quota_limits_unavailable` names the workspace.
+
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `APIOME_MCP_DATABASE_POOL_MIN_SIZE` / `_MAX_SIZE` | `1` / `10` | Connections the API Library (`/mcp`) pool keeps open and may open |
