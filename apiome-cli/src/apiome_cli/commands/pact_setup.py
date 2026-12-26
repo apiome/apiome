@@ -12,8 +12,11 @@ The same six sections the **Set up pacts** page walks through
 * ``--ci github`` opens a pull request adding can-i-deploy and record-deployment in every registered
   GitHub repository that belongs to a pacticipant, and prints the workflow for the ones it could not
   open one in (``POST …/pact-setup/github/pull-requests``);
-* ``--write-secrets`` stores this command's own broker address and key as the two Actions secrets
-  in those repositories (``POST …/pact-setup/github/secrets``).
+* ``--write-secrets --ci-token KEY`` stores this command's broker address and ``KEY`` as the two
+  Actions secrets in every registered GitHub repository with a linked account
+  (``POST …/pact-setup/github/secrets``). It lists them and asks first (``--yes`` answers). The key
+  this command runs with, and the one saved in the config file (where ``apiome login`` puts its
+  key), are refused: neither belongs in a repository's secrets (#7671).
 
 Everything that already exists is reported as already there and left alone, so a second run sets
 nothing up twice. Nothing is dropped silently: every pacticipant, environment and repository ends as
@@ -44,13 +47,17 @@ from apiome_cli.commands.pact_broker import (
     _emit,
     _format,
 )
+from apiome_cli.config import read_user_config_file
 from apiome_cli.exit_codes import EXIT_ERROR
 from apiome_cli.pact_setup_output import setup_lines
+from apiome_cli.terminal import confirm_action
 
 __all__ = [
     "CI_SYSTEMS",
+    "check_ci_token",
     "parse_environments",
     "pull_request_repositories",
+    "secrets_repositories",
     "setup",
     "wanted_pacticipants",
 ]
@@ -142,6 +149,82 @@ def pull_request_repositories(
                 }
             )
     return rows, skipped
+
+
+def check_ci_token(
+    ci_token: Optional[str], *, running_key: Optional[str], required: bool
+) -> str:
+    """The key ``--write-secrets`` may store as ``PACT_BROKER_TOKEN``.
+
+    Args:
+        ci_token: ``--ci-token``, or ``None``.
+        running_key: The key this command sends its own requests with.
+        required: Whether the run writes (a dry run needs no key).
+
+    Returns:
+        The key, stripped; empty when none was given and none is required.
+
+    Raises:
+        ValueError: When a required key is missing, the value is empty, or it is the key this
+            command runs with or the one saved in the config file. The message never holds a key.
+    """
+    if ci_token is None:
+        if required:
+            raise ValueError(
+                "--write-secrets needs --ci-token: the API key your pipelines will use. Create one "
+                "with the 'Pact: consumer + deploy' preset (add pact:verify for a provider)"
+            )
+        return ""
+    token = ci_token.strip()
+    if not token:
+        raise ValueError("--ci-token is empty")
+    if token == running_key:
+        raise ValueError(
+            "--ci-token is the key this command runs with; create a separate key for CI"
+        )
+    if token == str(read_user_config_file().get("api_key") or "").strip():
+        raise ValueError(
+            "--ci-token is the key saved in the config file (`apiome login` keys expire); "
+            "create a separate key for CI"
+        )
+    return token
+
+
+def secrets_repositories(
+    state: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Which GitHub repositories ``--write-secrets`` writes to, and which it cannot.
+
+    Args:
+        state: The ``GET …/pact-setup`` document.
+
+    Returns:
+        The repositories with a linked account, and the ones without.
+    """
+    repositories = (state.get("github") or {}).get("repositories") or []
+    return (
+        [item for item in repositories if item.get("linked")],
+        [item for item in repositories if not item.get("linked")],
+    )
+
+
+def _confirm_secrets(repositories: list[dict[str, Any]], *, yes: bool) -> None:
+    """List the repositories the secrets go into, and ask before writing them.
+
+    Args:
+        repositories: The repositories about to be written to.
+        yes: ``--yes``: do not ask.
+
+    Raises:
+        typer.Exit: When the answer is no, or there is no terminal to ask on and ``yes`` is unset.
+    """
+    names = ", ".join(str(item.get("full_name")) for item in repositories)
+    noun = "repository" if len(repositories) == 1 else "repositories"
+    confirm_action(
+        "Write PACT_BROKER_BASE_URL and PACT_BROKER_TOKEN (the --ci-token key), replacing any "
+        f"existing values, into {len(repositories)} {noun}: {names}. Continue?",
+        skip=yes,
+    )
 
 
 def _read(conn: BrokerConnection) -> dict[str, Any]:
@@ -335,7 +418,17 @@ def setup(
     write_secrets: bool = typer.Option(
         False,
         "--write-secrets",
-        help="Store this command's broker address and key as Actions secrets in the workspace's GitHub repositories.",
+        help="Store the broker address and the --ci-token key as Actions secrets in every linked GitHub "
+        "repository of the workspace. Lists them and asks first.",
+    ),
+    ci_token: Optional[str] = typer.Option(
+        None,
+        "--ci-token",
+        help="With --write-secrets: the API key to store as PACT_BROKER_TOKEN. Not the key this command "
+        "runs with, nor the saved one.",
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="With --write-secrets: write without asking."
     ),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print what a run would do; change nothing."
@@ -348,8 +441,10 @@ def setup(
 
     With no flag, shows the six sections of the guided set-up (GET …/pact-setup). Each flag sets one
     part up and leaves what already exists alone, so the command can be run again. Reading needs
-    pacts:view, creating pacts:create, --ci and --write-secrets pacts:delete. Exits 1 when anything
-    failed; a repository skipped with a reason is not a failure.
+    pacts:view, creating pacts:create, --ci and --write-secrets pacts:delete. --write-secrets needs
+    --ci-token, a separate key for your pipelines, and lists the repositories before it writes; with
+    no terminal to ask on, pass --yes. Exits 1 when anything failed; a repository skipped with a
+    reason is not a failure.
     """
     fmt = _format(ctx, output)
     try:
@@ -372,8 +467,28 @@ def setup(
             "--ci-environment needs --ci github", param_hint="--ci-environment"
         )
 
+    if ci_token is not None and not write_secrets:
+        raise typer.BadParameter(
+            "--ci-token needs --write-secrets", param_hint="--ci-token"
+        )
+    token = ""
+    if write_secrets:
+        settings, _address = resolve_broker_settings(
+            ctx, broker_base_url=broker_base_url, broker_token=broker_token
+        )
+        try:
+            token = check_ci_token(
+                ci_token, running_key=settings.api_key_value(), required=not dry_run
+            )
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--ci-token") from exc
+
     conn = connect(ctx, broker_base_url=broker_base_url, broker_token=broker_token)
     state = _read(conn)
+    writable, left_out = secrets_repositories(state)
+    # Asked before anything is created, so that "no" changes nothing.
+    if write_secrets and writable and not dry_run:
+        _confirm_secrets(writable, yes=yes)
     actions: list[dict[str, Any]] = []
     pull_requests: list[dict[str, Any]] = []
 
@@ -388,21 +503,7 @@ def setup(
         state = _read(conn)
 
     if write_secrets:
-        settings, _address = resolve_broker_settings(
-            ctx, broker_base_url=broker_base_url, broker_token=broker_token
-        )
-        key = settings.api_key_value()
         address = f"{str(settings.base_url).rstrip('/')}/v1/tenants/{conn.tenant(command=_COMMAND)}/pact-broker"
-        writable = [
-            item
-            for item in (state.get("github") or {}).get("repositories") or []
-            if item.get("linked")
-        ]
-        left_out = [
-            item
-            for item in (state.get("github") or {}).get("repositories") or []
-            if not item.get("linked")
-        ]
         for repository in left_out:
             actions.append(
                 {
@@ -440,7 +541,7 @@ def setup(
                 json={
                     "repository_ids": [str(item["id"]) for item in writable],
                     "broker_base_url": address,
-                    "token": key,
+                    "token": token,
                 },
             )
             if response.status_code >= 300:

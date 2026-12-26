@@ -462,6 +462,8 @@
         "--ci",
         "--ci-environment",
         "--write-secrets",
+        "--ci-token",
+        "--yes",
         "--dry-run",
         "--output",
         "--broker-base-url",
