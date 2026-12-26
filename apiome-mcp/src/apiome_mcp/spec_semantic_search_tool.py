@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+from fastmcp.exceptions import ToolError
 from pgvector.psycopg import Vector  # type: ignore[import-untyped]
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -27,13 +28,14 @@ from apiome_mcp.spec_search_tool import (
     normalize_search_query,
     scope_exists_sql,
 )
+from apiome_mcp.tool_errors import InvalidToolArgumentError, logged_tool_error, sanitize_upstream_errors
 
 
 def _clamp_limit(limit: int | None) -> int:
     if limit is None:
         return DEFAULT_PAGE_SIZE
     if limit < 1:
-        raise ValueError(f"limit must be at least 1, got {limit}.")
+        raise InvalidToolArgumentError(f"limit must be at least 1, got {limit}.")
     return min(limit, MAX_PAGE_SIZE)
 
 
@@ -200,7 +202,7 @@ async def _post_embedding(
 async def _fetch_query_embedding(settings: Settings, q: str, client: httpx.AsyncClient | None = None) -> list[float]:
     key = settings.openai_api_key
     if key is None:
-        raise ValueError("spec.search_semantic requires APIOME_MCP_OPENAI_API_KEY for query embeddings.")
+        raise ToolError("spec.search_semantic requires APIOME_MCP_OPENAI_API_KEY for query embeddings.")
 
     payload: dict[str, Any] = {
         "model": settings.openai_embedding_model,
@@ -217,31 +219,52 @@ async def _fetch_query_embedding(settings: Settings, q: str, client: httpx.Async
         },
         payload=payload,
     )
-    try:
-        response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        detail = response.text[:500] if response.text else ""
-        raise ValueError(
-            f"Embedding HTTP {response.status_code} from {settings.openai_embedding_url}: {detail}"
-        ) from exc
+    if not response.is_success:
+        raise _embedding_failed(
+            settings, f"HTTP {response.status_code}", status_code=response.status_code, body=response.text[:500]
+        )
 
-    body = response.json()
-    data = body.get("data")
+    try:
+        body = response.json()
+    except ValueError:
+        raise _embedding_failed(settings, "the answer is not JSON", body=response.text[:500]) from None
+    data = body.get("data") if isinstance(body, dict) else None
     if not isinstance(data, list) or not data:
-        raise ValueError("Embedding response missing data[0].")
+        raise _embedding_failed(settings, "missing data[0]")
     first = data[0]
     if not isinstance(first, dict):
-        raise ValueError("Embedding response data[0] is not an object.")
+        raise _embedding_failed(settings, "data[0] is not an object")
     emb = first.get("embedding")
     if not isinstance(emb, list):
-        raise ValueError("Embedding response missing numeric embedding vector.")
+        raise _embedding_failed(settings, "missing numeric embedding vector")
     out = [float(x) for x in emb]
     exp = settings.openai_embedding_dimensions
     if len(out) != exp:
-        raise ValueError(f"Embedding length {len(out)} does not match configured dimensions {exp}.")
+        raise _embedding_failed(settings, f"length {len(out)} does not match configured dimensions {exp}")
     return out
 
 
+def _embedding_failed(settings: Settings, reason: str, **log_fields: Any) -> ToolError:
+    """The client's error for an unusable embeddings answer; the URL, ``reason`` and body are only logged.
+
+    Args:
+        settings: Supplies the embeddings URL, for the log.
+        reason: What was wrong with the answer.
+        **log_fields: More for the log (``status_code``, ``body``).
+
+    Returns:
+        The ``ToolError`` to raise.
+    """
+    return logged_tool_error(
+        "spec.search_semantic failed: the embedding service did not give a usable answer. Try again later",
+        event="mcp_embedding_failed",
+        url=str(settings.openai_embedding_url),
+        reason=reason,
+        **log_fields,
+    )
+
+
+@sanitize_upstream_errors
 async def build_spec_semantic_search_response(
     pool: AsyncConnectionPool,
     *,

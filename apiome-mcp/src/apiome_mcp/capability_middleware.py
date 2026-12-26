@@ -25,7 +25,7 @@ from typing import Any
 
 import mcp.types as mt
 import structlog
-from fastmcp.exceptions import AuthorizationError, ToolError
+from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import Tool
@@ -36,6 +36,7 @@ from apiome_mcp.capability_policy import (
     capability_disabled_message,
     load_tenant_mcp_policy_snapshot,
 )
+from apiome_mcp.catalog_key_gate import McpKeyRequiredError, refusing_unverified_key
 from apiome_mcp.database_pool import get_db_pool
 from apiome_mcp.effective_policy import resolve_tool_effective
 from apiome_mcp.mcp_auth import (
@@ -83,13 +84,15 @@ class CapabilityCallGateMiddleware(Middleware):
         if fc is None:
             return await call_next(context)
 
-        pool = get_db_pool(fc)
-        # Match CurrentHeaders(): include Authorization; empty when not on HTTP.
-        headers = get_http_headers(include={"authorization"})
-        already_verified = current_mcp_auth() is not None
-        auth = await resolve_optional_mcp_auth(fc, pool, headers=headers, tool_name=name)
-        if auth is None:
-            raise AuthorizationError(MCP_KEY_REQUIRED_MESSAGE)
+        # RCM-9: this gate is outermost, so a failure here would otherwise reach the client verbatim.
+        with refusing_unverified_key(context.method):
+            pool = get_db_pool(fc)
+            # Match CurrentHeaders(): include Authorization; empty when not on HTTP.
+            headers = get_http_headers(include={"authorization"})
+            already_verified = current_mcp_auth() is not None
+            auth = await resolve_optional_mcp_auth(fc, pool, headers=headers, tool_name=name)
+            if auth is None:
+                raise McpKeyRequiredError(MCP_KEY_REQUIRED_MESSAGE)
         token = None if already_verified else bind_current_mcp_auth(auth)
         try:
             return await self._gate(context, call_next, auth=auth, pool=pool)
@@ -114,7 +117,8 @@ class CapabilityCallGateMiddleware(Middleware):
             # DBP-1.21: read with the key in the gate's one statement — no query here.
             tenant = prefetched.tenant
         else:
-            tenant = await load_tenant_mcp_policy_snapshot(pool, auth.tenant_id)
+            with refusing_unverified_key(context.method):
+                tenant = await load_tenant_mcp_policy_snapshot(pool, auth.tenant_id)
         enabled, deny_reason = resolve_tool_effective(name, key=key, tenant=tenant)
         if enabled:
             return await call_next(context)

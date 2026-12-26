@@ -21,7 +21,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from fastmcp.exceptions import NotFoundError
+from fastmcp.exceptions import ToolError
 
 from agent_invocation_fakes import RecordingPool
 from apiome_mcp.mcp_auth import McpAuthContext
@@ -177,7 +177,7 @@ def test_the_cache_is_read_only_after_the_caller_is_authorized() -> None:
     _run("spec.get_openapi", db, pool)
 
     refusing = RecordingPool(lambda sql, params: [])
-    with pytest.raises(NotFoundError):
+    with pytest.raises(ToolError):
         asyncio.run(build_spec_get_openapi_response(refusing, spec_id=str(db.spec_id)))
     assert len(refusing.statements) == 1
 
