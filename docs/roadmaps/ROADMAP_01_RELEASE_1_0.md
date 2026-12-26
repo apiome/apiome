@@ -33,7 +33,7 @@ The MVP is the whole roadmap: 1.0 is cut when every ticket below is closed. Each
 | 16 | CLI correctness |  the CLI's tenant, export, operations, backup and import commands do what they say, or fail loudly. | Y |
 | 17 | Errors, performance and availability |  no single request can freeze a service, hang a tab or take a mock offline. | Y |
 | 19 | Tested, patched and closed |  every change is tested before it merges, no shipped dependency has a known critical or high vulnerability, and the worst open security, data and upgrade findings are fixed. | Y |
-| 21 | Security and network | an anonymous caller cannot exhaust, script or see into what belongs to someone else, and a break-in at one service does not open the others. | Y |
+| 21 | Security and network | an anonymous caller cannot exhaust, script or see into what belongs to someone else. | Y |
 | 20 | Browse, ready for the public | an anonymous visitor cannot see what is private, reach what is internal or stall the site, and Browse can be deployed from the runbook. | Y |
 | 23 | Findings that can't wait | no open finding leaks a secret, crosses workspaces, loses data or breaks a documented flow. | Y |
 | 22 | Proven and operable | tests prove every night that Apiome works as a whole, and the people who run it know when it doesn't. | Y |
@@ -221,7 +221,7 @@ Done when every change is tested before it merges, no shipped dependency has a k
 
 ## Epic 21: Security and network
 
-Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else, and a break-in at one service does not open the others.
+Done when an anonymous caller cannot exhaust, script or see into what belongs to someone else.
 
 | # | Issue | Key | Summary | Size | Parallel | Area |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -236,13 +236,12 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 21.9 | [#7562](https://github.com/apiome/apiome/issues/7562) | RCH-39 | A webhook test run gives any member with `pacts:create` the stored secrets | S | Y | rest |
 | 21.10 | [#7532](https://github.com/apiome/apiome/issues/7532) | RCH-9 | Webhook delivery logs show secrets sent in headers with ordinary names | S | N | rest |
 | 21.11 | [#8100](https://github.com/apiome/apiome/issues/8100) | REL-11 | The public proxy forwards internal endpoints, sets no limits, and sends HSTS for customers' subdomains | S | Y | deploy |
-| 21.12 | [#8101](https://github.com/apiome/apiome/issues/8101) | REL-12 | Containers share one network and run with default privileges and no limits | M | N | deploy |
 
 - **21.3 (#7731):** Mock data stays temporary and bounded, as decided on #7759.
 - **21.9 (#7562):** Decided 2026-12-05: saved webhooks only.
 - **21.10 (#7532):** After #7562, in the same code.
 - **21.11 (#8100):** **Needs you:** the same rules on the proxy in front of the UI and Browse.
-- **21.12 (#8101):** After #8100, in the same files. **Needs you:** the firewall rules on the production host.
+- **21.12 ([#8101](https://github.com/apiome/apiome/issues/8101)):** Moved to [1.1](../NEXT_ROADMAPS.md#what-is-in-11) on 2026-12-25, not built. Apiome's own production runs nginx and a managed database, not the Compose stack this ticket hardens; people who host Apiome with that stack still need it.
 
 **Checkpoint:** No caller can use up another workspace's mock, quota or MCP server; no key or secret reaches a URL or a log; from outside, only the public endpoints answer.
 
