@@ -12,9 +12,11 @@ HTTP request to a host the *spec* names. These rails fence it:
   sees a checked address. TLS still verifies the certificate against the host *name* (httpcore sends
   the origin host as SNI). The address rule is apiome-rest's
   :func:`app.ssrf_guard.is_disallowed_address`, the same rule as the SIM-3.2 Try It relay
-  (``apiome-ui/lib/tryit/relay.ts``). The operator-configured mock root is the one exemption, as in
-  SIM-3.2: it is deployment infrastructure (``http://mock:8775`` inside compose) and is exempt only
-  for requests to exactly its origin (:func:`build_upstream_client`).
+  (``apiome-ui/lib/tryit/relay.ts``). The one exemption is a mock-routed call, as in SIM-3.2: the
+  operator-configured mock root is deployment infrastructure (``http://mock:8775`` inside compose).
+  A request is exempt only when the proxy marked it as mock-routed (:func:`mock_route_extensions`)
+  *and* it goes to exactly the mock root's origin (:func:`build_upstream_client`). The origin alone
+  exempts nothing: a spec that names the mock as its ``prod`` server is guarded like any other.
 * **Declared method only** (:func:`enforce_declared_method`): the request must use the method the
   tool was compiled from, and may not carry a method-override header naming another one. A tool
   compiled from a ``GET`` can never send anything but a ``GET``, whatever the arguments say.
@@ -49,6 +51,7 @@ _log = structlog.get_logger(__name__)
 
 __all__ = [
     "METHOD_OVERRIDE_HEADERS",
+    "MOCK_ROUTE_EXTENSION",
     "GuardedNetworkBackend",
     "MethodNotAllowedError",
     "RequestTooLargeError",
@@ -58,12 +61,16 @@ __all__ = [
     "described_with_idempotency",
     "enforce_declared_method",
     "enforce_request_size",
+    "mock_route_extensions",
     "system_resolver",
     "tool_annotations",
 ]
 
 #: Headers some servers honour to run a different method than the request line's.
 METHOD_OVERRIDE_HEADERS = frozenset({"x-http-method-override", "x-http-method", "x-method-override"})
+
+#: ``httpx`` request extension that says the proxy routed the request to the SIM mock.
+MOCK_ROUTE_EXTENSION = "apiome_mock"
 
 #: Resolves ``(host, port, timeout)`` to the addresses to connect to, in preference order.
 Resolver = Callable[[str, int, float | None], Awaitable[list[str]]]
@@ -238,8 +245,27 @@ def _origin(url: httpx.URL) -> tuple[str, str, int | None]:
     return url.scheme, url.host, url.port or default
 
 
-class _ExemptOriginTransport(httpx.AsyncBaseTransport):
-    """Sends requests for one exact origin through ``exempt``, everything else through ``guarded``."""
+def mock_route_extensions(url: str, mount_url: str) -> dict[str, bool]:
+    """The request extensions for a call the proxy routed to the SIM mock.
+
+    The mark is what :func:`build_upstream_client`'s client exempts from the SSRF guard. It is given
+    only when the request stays under its version's mount: ``..`` segments in a spec's path are
+    collapsed when the URL is parsed, and could otherwise climb into another workspace's mount or
+    onto the mock's internal routes.
+
+    Args:
+        url: The absolute URL about to be requested.
+        mount_url: The version's mock base URL (``{mock root}/{tenant}/{project}/{version}``).
+
+    Returns:
+        ``{MOCK_ROUTE_EXTENSION: True}``, or nothing when ``url`` left the mount.
+    """
+    mount = httpx.URL(mount_url).path.rstrip("/")
+    return {MOCK_ROUTE_EXTENSION: True} if httpx.URL(url).path.startswith(f"{mount}/") else {}
+
+
+class _ExemptMockTransport(httpx.AsyncBaseTransport):
+    """Sends mock-routed requests to the mock's origin through ``exempt``, all others through ``guarded``."""
 
     def __init__(
         self, *, guarded: httpx.AsyncBaseTransport, exempt: httpx.AsyncBaseTransport, origin: httpx.URL | None
@@ -249,8 +275,12 @@ class _ExemptOriginTransport(httpx.AsyncBaseTransport):
         self._origin = _origin(origin) if origin is not None else None
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        """Route by exact origin (scheme, host and effective port)."""
-        exempt = self._origin is not None and _origin(request.url) == self._origin
+        """Exempt a request that is both marked mock-routed and for the mock's exact origin."""
+        exempt = (
+            request.extensions.get(MOCK_ROUTE_EXTENSION) is True
+            and self._origin is not None
+            and _origin(request.url) == self._origin
+        )
         return await (self._exempt if exempt else self._guarded).handle_async_request(request)
 
     async def aclose(self) -> None:
@@ -273,8 +303,9 @@ def build_upstream_client(
     proxies are ignored (a proxy would resolve the host itself, outside the guard).
 
     Args:
-        mock_base_url: The SIM mock root the proxy sends ``mock`` traffic to; its exact origin is
-            exempt from the address rule. ``None`` exempts nothing.
+        mock_base_url: The SIM mock root the proxy sends ``mock`` traffic to. Requests marked
+            mock-routed (:func:`mock_route_extensions`) for its exact origin are exempt from the
+            address rule; unmarked ones are not. ``None`` exempts nothing.
         timeout_seconds: The client's default timeout (each call sets its own).
         allow_private: Turn the address rule off (``APIOME_MCP_AGENT_UPSTREAM_ALLOW_PRIVATE``).
         backend: The guard (tests); default: a :class:`GuardedNetworkBackend`.
@@ -288,7 +319,7 @@ def build_upstream_client(
     exempt = httpx.AsyncHTTPTransport(limits=limits, trust_env=False)
     origin = httpx.URL(mock_base_url) if mock_base_url else None
     return httpx.AsyncClient(
-        transport=_ExemptOriginTransport(guarded=guarded, exempt=exempt, origin=origin),
+        transport=_ExemptMockTransport(guarded=guarded, exempt=exempt, origin=origin),
         follow_redirects=False,
         trust_env=False,
         timeout=httpx.Timeout(timeout_seconds),
