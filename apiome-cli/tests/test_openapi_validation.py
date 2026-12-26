@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import textwrap
-from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -28,6 +27,7 @@ from apiome_cli.import_.openapi import (
     load_and_validate_openapi_file,
     validate_openapi_structure,
 )
+from helpers import utf8_stdin
 
 # ---------------------------------------------------------------------------
 # Helpers — minimal valid specs per OpenAPI minor version
@@ -338,7 +338,7 @@ def test_load_and_validate_invalid_file_raises_structure_error(
 def test_load_and_validate_stdin() -> None:
     """stdin specs are parsed and validated when path is '-'."""
     content = json.dumps(_openapi_doc("3.0.0"))
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(content)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(content)):
         _spec, version_info = load_and_validate_openapi_file("-")
 
     assert version_info.family == "3.0.x"
