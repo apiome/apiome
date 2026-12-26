@@ -67,6 +67,7 @@ from .version_notes import (
 )
 from .published_immutability import IMMUTABLE_DETAIL, revision_is_published_immutable
 from .permissions import enforce_permission, Resource, Action
+from .version_path_copy import copy_api_surface_between_versions
 
 
 router = APIRouter(prefix="/v1/versions", tags=["versions"])
@@ -922,6 +923,8 @@ def version_branch_merge(
 ) -> Dict[str, Any]:
     """
     Execute merge into target branch: new revision with two parents, three-way materialization.
+
+    Schemas are merged; paths, servers and security schemes are copied from the target tip.
     """
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.EDIT)
     tenant_id = auth_data["tenant_id"]
@@ -1243,6 +1246,10 @@ def version_branch_merge(
                         status_code=500,
                         detail="Merge materialization invariant violated",
                     )
+
+            # The schemas are the merged part; paths, servers and security schemes come from the
+            # target tip (#7542). After the class changes, so references reach the final classes.
+            copy_api_surface_between_versions(cursor, target_tip, new_id)
 
             # Compare-and-set on the tip read above: the stale-head check does not lock the branch,
             # so a concurrent write may have advanced it since (#7541). Raising rolls back the
@@ -1787,6 +1794,7 @@ def version_branch_rollback(
             new_id = str(new_row["id"])
 
             db.copy_classes_from_version_for_merge(cursor, tgt_id, new_id)
+            copy_api_surface_between_versions(cursor, tgt_id, new_id)
 
             cursor.execute(
                 """
