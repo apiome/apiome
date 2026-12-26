@@ -108,8 +108,13 @@ branch** until the path no longer overlaps — for example, take over the line's
 class and re-apply your change. The **Mine** / **Theirs** marks help you track which side each path
 should keep. Then **click “Check for conflicts”** again.
 
-A merge carries **class and property changes** — the schema components the merge session merges. Path
-edits on the branch are not merged.
+A merge carries **class and property changes** — the schema components the merge session merges. The
+new version keeps the line's own paths, operations, servers and security schemes. Edits to those on
+the branch are not merged.
+
+Because the line keeps its paths, a class that the branch **deleted or renamed** is a conflict while a
+path on the line still uses it. Put the class back on the branch, or first change the line's paths so
+that they no longer use it.
 
 ## API
 
