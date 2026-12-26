@@ -1793,6 +1793,13 @@ moment; those servers are just slower to list until they are done.
 Snapshots stay write-once: the database refuses every update of a snapshot, except filling the
 facts of one that has none.
 
+## What a migration locks, and how to undo it
+
+Before an upgrade, read the comment block at the top of each pending script in `apiome-db/scripts/`
+(`apiome-db migrate status` lists them). Every script from `V512` on states its ticket, its **lock
+impact** and its **rollback**. Earlier scripts were released without that rule: some state less, or
+nothing. Take a full backup before you migrate, as the way back that does not depend on the header.
+
 ## When `migrate` refuses a database with no history
 
 `apiome-db migrate` keeps its history in `public.flyway_schema_history`. Without that history every
