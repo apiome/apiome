@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  ALL_ROUTES_SOURCE,
   PERMISSIONS_POLICY,
   SECURITY_HEADERS_SOURCE,
   reportOnlyContentSecurityPolicy,
@@ -107,8 +108,11 @@ describe('reportOnlyContentSecurityPolicy', () => {
 });
 
 describe('securityHeaderRules', () => {
-  it('returns one rule carrying every header', () => {
-    expect(securityHeaderRules()).toEqual([{ source: SECURITY_HEADERS_SOURCE, headers: securityHeaders() }]);
+  it('sends the security headers, and X-Robots-Tag on every route', () => {
+    expect(securityHeaderRules()).toEqual([
+      { source: SECURITY_HEADERS_SOURCE, headers: securityHeaders() },
+      { source: ALL_ROUTES_SOURCE, headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+    ]);
   });
 
   it.each(['/', '/login', '/ade/dashboard', '/admin/tenants', '/api/auth/session', '/design-system'])(
