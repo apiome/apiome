@@ -104,7 +104,9 @@ def merge_env():
         f"{db_path}.connect", side_effect=fake.connection
     ), patch(f"{db_path}._begin_tx", return_value=True), patch(
         f"{db_path}.copy_classes_from_version_for_merge"
-    ), patch(f"{db_path}.insert_workflow_audit") as audit, patch(
+    ), patch("app.version_merge_routes.copy_api_surface_between_versions"), patch(
+        f"{db_path}.insert_workflow_audit"
+    ) as audit, patch(
         "app.version_merge_routes.openapi_for_revision", return_value=SPEC
     ):
         yield fake, audit

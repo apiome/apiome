@@ -67,6 +67,7 @@ from .version_notes import (
 )
 from .published_immutability import IMMUTABLE_DETAIL, revision_is_published_immutable
 from .permissions import enforce_permission, Resource, Action
+from .version_path_copy import copy_api_surface_between_versions
 
 
 router = APIRouter(prefix="/v1/versions", tags=["versions"])
@@ -342,6 +343,20 @@ def _enrich_rollback_audit_detail(
 
 def _extract_schemas(spec: Dict[str, Any]) -> Dict[str, Any]:
     return (spec.get("components") or {}).get("schemas") or {}
+
+
+def _dropped_schema_paths_in_use(target_spec: Dict[str, Any], merged: Dict[str, Any]) -> List[str]:
+    """Conflict paths of the target's schemas that a merge drops but the target's paths still use.
+
+    A merge keeps the target tip's paths (#7542), so dropping such a schema would leave them with a
+    ``$ref`` to nothing.
+    """
+    paths_json = json.dumps(target_spec.get("paths") or {})
+    return [
+        f"schemas.{name}"
+        for name in sorted(_extract_schemas(target_spec))
+        if name not in merged and json.dumps(f"#/components/schemas/{name}") in paths_json
+    ]
 
 
 def _diff_summary_counts(summary: Any) -> Dict[str, int]:
@@ -834,6 +849,9 @@ def version_branch_merge_preview(
     t = _extract_schemas(source_spec)
 
     merged, conflicts = merge_components_schemas_three_way(b, o, t)
+    if merged is not None and not conflicts:
+        # The merge refuses these too, so the preview must not call it clean.
+        conflicts = _dropped_schema_paths_in_use(target_spec, merged)
     ok_mat, blend_paths = schema_merge_materializable_paths(merged or {}, o, t) if merged else (False, [])
 
     two_way = compare_schemas(json.dumps(target_spec), json.dumps(source_spec))
@@ -922,6 +940,8 @@ def version_branch_merge(
 ) -> Dict[str, Any]:
     """
     Execute merge into target branch: new revision with two parents, three-way materialization.
+
+    Schemas are merged; paths, servers and security schemes are copied from the target tip.
     """
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.EDIT)
     tenant_id = auth_data["tenant_id"]
@@ -1129,6 +1149,29 @@ def version_branch_merge(
             detail=d,
         )
 
+    dropped_in_use = _dropped_schema_paths_in_use(target_spec, merged)
+    if dropped_in_use:
+        names = ", ".join(p.removeprefix("schemas.") for p in dropped_in_use)
+        d = {
+            "message": f"Merge blocked: the target branch's paths still use removed schema(s): {names}",
+            "code": "MERGE_UNRESOLVED_CONFLICTS",
+            "reason": "MERGE_CONFLICT",
+            "unresolvedCount": len(dropped_in_use),
+            "conflictPaths": dropped_in_use,
+        }
+        _workflow_audit_merge(
+            tenant_id,
+            project_id,
+            target_tip,
+            "failure",
+            creator_id,
+            {"httpStatus": 409, "detail": d},
+        )
+        raise HTTPException(
+            status_code=409,
+            detail=d,
+        )
+
     gate = gate_active and not body.skip_compat_gate
     if gate:
         merged_spec = _merge_openapi_components(target_spec, merged)
@@ -1243,6 +1286,10 @@ def version_branch_merge(
                         status_code=500,
                         detail="Merge materialization invariant violated",
                     )
+
+            # The schemas are the merged part; paths, servers and security schemes come from the
+            # target tip (#7542). After the class changes, so references reach the final classes.
+            copy_api_surface_between_versions(cursor, target_tip, new_id)
 
             # Compare-and-set on the tip read above: the stale-head check does not lock the branch,
             # so a concurrent write may have advanced it since (#7541). Raising rolls back the
@@ -1787,6 +1834,7 @@ def version_branch_rollback(
             new_id = str(new_row["id"])
 
             db.copy_classes_from_version_for_merge(cursor, tgt_id, new_id)
+            copy_api_surface_between_versions(cursor, tgt_id, new_id)
 
             cursor.execute(
                 """
