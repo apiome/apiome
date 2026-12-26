@@ -99,9 +99,9 @@ describe('directory statement budget', () => {
     expect(query).toHaveBeenCalledTimes(10);
   });
 
-  it('does not cache a failed read: zeros now, the real counts on the next page view', async () => {
+  it('does not cache a failed read: no counts now, the real ones on the next page view', async () => {
     query.mockRejectedValueOnce(new Error('connection refused'));
-    expect(await getDirectoryStats()).toEqual({ tenant_count: 0, project_count: 0, version_count: 0 });
+    expect(await getDirectoryStats()).toBeNull();
     expect(await getDirectoryStats()).toEqual({ tenant_count: 3, project_count: 5, version_count: 8 });
   });
 

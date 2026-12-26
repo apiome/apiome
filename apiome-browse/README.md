@@ -353,8 +353,10 @@ never a 404:
   every client checked out and as many requests waiting — or for 5 seconds after a connection
   failure (`lib/db/availability.ts`).
 
-Lists that only decorate a page (an organization's products, an API's lifecycle news) log and render empty. The home
-page's lists are the page: with none held from before, the home page is an error, which is not cached.
+A list on a cached page (the home page's lists, an organization's products) is no exception: an error is not
+cached, but a page with an empty list would be, for everybody. An API's lifecycle news decorates the changelog page,
+which is rendered per request, so it logs and renders empty. The counts in the top bar are left out when they cannot
+be read and none are held from before.
 
 ## REST API Integration
 

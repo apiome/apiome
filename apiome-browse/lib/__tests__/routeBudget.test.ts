@@ -58,6 +58,7 @@ import {
 import { clearTryItCache, getTryItVersion } from '../db/tryIt';
 import { renderChangelogRss } from '../feed/changelog-feed';
 import { serveChangelogFeed, type FeedFormat } from '../feed/changelogFeedRoute';
+import { PORTAL_PRODUCTS_FOR_TENANT_SQL } from '../products/sql';
 
 /** One row with every column any loader reads, so each statement finds what it looks for. */
 const ROW = {
@@ -265,6 +266,17 @@ describe('a database failure is an error, never "not found"', () => {
   ])('%s throws DatabaseUnavailableError with the pool exhausted', async (_name, load) => {
     failing();
     await expect(load()).rejects.toBeInstanceOf(DatabaseUnavailableError);
+  });
+
+  it('organization page throws when only its products fail, so no page without them is cached (#7609)', async () => {
+    query.mockImplementation(async (text: string) => {
+      if (text === PORTAL_PRODUCTS_FOR_TENANT_SQL) throw new Error('canceling statement due to statement timeout');
+      return { rows: [ROW] };
+    });
+    await expect(loadTenantPage('acme')).rejects.toMatchObject({
+      name: 'DatabaseUnavailableError',
+      scope: 'getPortalProductsForTenant',
+    });
   });
 
   it.each([

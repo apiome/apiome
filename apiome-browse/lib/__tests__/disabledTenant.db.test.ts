@@ -104,6 +104,7 @@ describe.skipIf(!DATABASE_URL)('a disabled organization leaves Browse (real PG)'
   /** The catalog-wide totals a disable must lower by one: directory counters and MCP tiles. */
   async function totals(): Promise<number[]> {
     const stats = await getDirectoryStats();
+    if (!stats) throw new Error('the directory counts could not be read');
     return [
       stats.tenant_count,
       stats.project_count,

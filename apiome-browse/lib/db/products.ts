@@ -5,10 +5,11 @@
  *
  * Runs the statements in `lib/products/sql.ts` and maps their rows with `lib/products/portalProducts.ts`.
  *
- * Failure handling (DBP-1.27, #7210; `lib/db/errors.ts`): the two lists that decorate another page —
- * an organization's products, an API's lifecycle news — log a failing statement and read as empty.
- * {@link getPortalProduct} is the product page itself: it throws `DatabaseUnavailableError`, so a
- * database failure is an error page and never "product not found".
+ * Failure handling (DBP-1.27, #7210; `lib/db/errors.ts`): {@link getPortalProduct} is the product page
+ * itself: it throws `DatabaseUnavailableError`, so a database failure is an error page and never
+ * "product not found". {@link getPortalProductsForTenant} throws too (RCB-30, #7609): the organization
+ * page is cached for every visitor, and an empty list would be kept where an error is not. An API's
+ * lifecycle news decorates the changelog page, which is rendered per request: it logs and reads as empty.
  */
 
 import { skipDuringBuild } from './buildPhase';
@@ -43,24 +44,20 @@ function logError(scope: string, err: unknown) {
  * The portal products of one tenant, for the tenant page.
  *
  * @param tenantSlug - The tenant.
- * @returns Its `portal` products that are published or deprecated, by name; empty on failure.
+ * @returns Its `portal` products that are published or deprecated, by name.
+ * @throws DatabaseUnavailableError When the database fails.
  */
 export async function getPortalProductsForTenant(tenantSlug: string): Promise<PortalProductSummary[]> {
   skipDuringBuild();
-  try {
-    const result = await dbQuery('getPortalProductsForTenant', PORTAL_PRODUCTS_FOR_TENANT_SQL, [tenantSlug]);
-    return result.rows.map((row) => ({
-      slug: row.slug,
-      name: row.name,
-      summary: row.summary ?? null,
-      state: row.state as PortalState,
-      memberCount: Number(row.member_count) || 0,
-      planCount: Number(row.plan_count) || 0,
-    }));
-  } catch (err) {
-    logError('getPortalProductsForTenant', err);
-    return [];
-  }
+  const result = await dbQuery('getPortalProductsForTenant', PORTAL_PRODUCTS_FOR_TENANT_SQL, [tenantSlug]);
+  return result.rows.map((row) => ({
+    slug: row.slug,
+    name: row.name,
+    summary: row.summary ?? null,
+    state: row.state as PortalState,
+    memberCount: Number(row.member_count) || 0,
+    planCount: Number(row.plan_count) || 0,
+  }));
 }
 
 /**

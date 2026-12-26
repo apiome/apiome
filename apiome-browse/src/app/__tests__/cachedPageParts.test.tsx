@@ -204,6 +204,18 @@ describe('the navigation bar', () => {
     const active = [...container.querySelectorAll('nav a')].filter((a) => a.className.includes('bg-[var(--brand-soft)]'));
     expect(active.map((a) => a.textContent)).toEqual(label ? [label] : []);
   });
+
+  it.each([
+    ['shows the directory totals', { tenant_count: 1, project_count: 1, version_count: 1 }, 2],
+    ['leaves the totals out when they could not be read, and never says 0', null, 0],
+  ])('%s', async (_name, stats, strips) => {
+    await mount(
+      <ThemeProvider>
+        <Navbar stats={stats} />
+      </ThemeProvider>
+    );
+    expect(container.querySelectorAll('[aria-label="Directory totals"]')).toHaveLength(strips);
+  });
 });
 
 describe('IntentLink', () => {

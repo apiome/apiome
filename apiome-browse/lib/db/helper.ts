@@ -270,9 +270,12 @@ interface DirectoryStatsRow {
  * count. The root layout awaits this on every page, so it is also read through the directory
  * cache (DBP-1.16): one count per refresh interval and Browse process, not one per page view. The
  * counts can therefore trail a publish by up to that interval (`BROWSE_CACHE_TTL_SECONDS`, 120 s
- * by default). When a refresh fails the previous counts stay up; with none to show, zeros.
+ * by default). When a refresh fails the previous counts stay up.
+ *
+ * @returns The counts, or null when the database fails and no earlier counts are held. The layout then
+ *   leaves them out: zeros would be cached with the page for every visitor (RCB-30, #7609).
  */
-export async function getDirectoryStats(): Promise<DirectoryStatsRow> {
+export async function getDirectoryStats(): Promise<DirectoryStatsRow | null> {
   skipDuringBuild();
   try {
     return await cachedRead<DirectoryStatsRow>('directory-stats', async () => {
@@ -288,7 +291,7 @@ export async function getDirectoryStats(): Promise<DirectoryStatsRow> {
     });
   } catch (err) {
     logError('getDirectoryStats', err);
-    return { tenant_count: 0, project_count: 0, version_count: 0 };
+    return null;
   }
 }
 

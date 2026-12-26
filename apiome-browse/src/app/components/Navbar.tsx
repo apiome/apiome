@@ -12,7 +12,8 @@ import { openSearchPalette } from './search/searchPaletteBus';
 import logoLight from '../../../public/Apiome-02.png';
 import logoDark from '../../../public/Apiome-05.png';
 
-export function Navbar({ stats }: { stats: DirectoryStats }) {
+/** The top bar. `stats` is null when the directory totals could not be read: they are left out. */
+export function Navbar({ stats }: { stats: DirectoryStats | null }) {
   // The route's own segments, not the URL: a cached page behind a rewrite (`lib/cached-routes.ts`) is
   // rendered under another path than the visitor's, and both renders must agree.
   const segments = useSelectedLayoutSegments();
@@ -73,7 +74,7 @@ export function Navbar({ stats }: { stats: DirectoryStats }) {
           </div>
         </div>
 
-        <DirectoryStatPills stats={stats} className="hidden min-w-0 flex-1 lg:flex" />
+        {stats && <DirectoryStatPills stats={stats} className="hidden min-w-0 flex-1 lg:flex" />}
 
         {/* Right: Search trigger + Tutorials + Login + Settings */}
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -204,9 +205,11 @@ export function Navbar({ stats }: { stats: DirectoryStats }) {
           </div>
         </div>
       </div>
-      <div className="border-t border-zinc-200/80 px-4 py-2 dark:border-zinc-800/80 lg:hidden">
-        <DirectoryStatPills stats={stats} />
-      </div>
+      {stats && (
+        <div className="border-t border-zinc-200/80 px-4 py-2 dark:border-zinc-800/80 lg:hidden">
+          <DirectoryStatPills stats={stats} />
+        </div>
+      )}
     </nav>
   );
 }

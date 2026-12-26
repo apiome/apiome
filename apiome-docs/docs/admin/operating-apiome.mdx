@@ -1686,6 +1686,10 @@ Search, compare, the changelog and MCP search send the outline of the page first
 the time a statement fails there, the response has started, so its status is `200` and the page then shows the
 error with **Try again**. The failure is in the browse site's log either way.
 
+An error is never cached, so a failed list cannot be kept as an empty one: an organization's page whose API
+products could not be read is an error, or the copy from before. Only the counts in the top bar are left out
+instead, when they cannot be read and none are held from before.
+
 A `503` from the first two rows carries the header `X-Apiome-Shed` (`saturated` or `unavailable`),
 so you can tell them apart in an access log. If you see `saturated`, raise `DB_POOL_MAX` or add a
 browse site instance; see [Database connections](#database-connections).
