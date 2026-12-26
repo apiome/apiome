@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.1] - 2026-12-25
+
+### Security
+- **A cache purge only takes a release of its own lane (RCH-8, #7531).** OpenAPI 1.799.1.
+  - `scopeKind=release` with another workspace's or lane's release id, or a value that is not a
+    UUID (before: a 500), is refused `purge-release-not-found`.
+
 ## [1.987.0] - 2026-12-25
 
 ### Security
