@@ -97,7 +97,7 @@ directly, and kept current on every publish.
 ### 3. Pacts from the mock
 
 Only Apiome does this. A consumer that already runs against Apiome's hosted mock shows what it
-relies on. Tag its calls with `X-Mock-Capture`, and Apiome
+relies on. Tag its calls with `X-Mock-Capture`, send an API key, and Apiome
 [writes the consumer's pact](./pact-from-mock.mdx) from them: grouped by operation, with provider
 states taken from the mock scenario behind each answer, and values matched by type or by the spec.
 It can also build a pact from past mock traffic, or from operations × scenarios with no traffic at

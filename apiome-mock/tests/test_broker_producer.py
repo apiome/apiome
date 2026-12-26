@@ -383,7 +383,7 @@ def mock_app(monkeypatch, mock_pool):
     get_settings.cache_clear()
     from apiome_mock.server import create_app
 
-    limits = SimpleNamespace(tenant_id=_TENANT_ID)
+    limits = SimpleNamespace(tenant_id=_TENANT_ID, capture_allowed=())
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=limits)),

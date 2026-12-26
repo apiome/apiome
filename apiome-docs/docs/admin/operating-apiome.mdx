@@ -499,7 +499,10 @@ sweep on every replica deletes them every `APIOME_MOCK_SESSION_PURGE_INTERVAL_SE
 of `APIOME_MOCK_SESSION_PURGE_BATCH_SIZE` taken with `SKIP LOCKED`. Until it runs, an expired
 session still counts toward the limits, unless the same token is used again.
 
-**Consumer captures.** A call tagged for a consumer ([Capture for a consumer](../reference/mock-runtime/mock-consumer-capture.md))
+**Consumer captures.** Only a caller that
+[may record](../reference/mock-runtime/mock-consumer-capture.md#who-may-record) is captured: an API key of the
+workspace, a capture URL, or an address on the workspace's allow-list (empty by default). The list is read
+with the workspace's limits, cached with them, and dropped from the cache when it changes. A call tagged for a consumer ([Capture for a consumer](../reference/mock-runtime/mock-consumer-capture.md))
 is queued in memory and costs the request no statement. Every
 `APIOME_MOCK_CONSUMER_CAPTURE_FLUSH_INTERVAL_SECONDS`, the runtime redacts what is queued and writes
 it in one transaction, however many calls arrived. A graceful shutdown writes what is waiting. A
@@ -2076,6 +2079,17 @@ every `APIOME_PACT_MIGRATION_SYNC_INTERVAL` seconds (default 60), at most
 `APIOME_PACT_MIGRATION_SYNC_BATCH_SIZE` (default 2) per tick, each an incremental copy from the old
 broker; set `APIOME_PACT_MIGRATION_SYNC_ENABLED=false` to hold them. A sync whose source has not
 answered for 24 hours switches itself off and deletes the credentials.
+
+## Find an error by its id
+
+When a page or a panel of the web app fails, it shows an **Error id**. Search the `apiome-ui` log for that id:
+
+- An error in the browser is one `[client-error]` line: the id, who saw it (`user:` and the user's id, or
+  `admin`), the page's path, and the error with its stack.
+- An error on the server is logged with the id as its `digest`.
+
+The id is shown only once the error is in the log. A signed-out reader sees none for an error in the browser,
+and each person can log 20 a minute.
 
 ## Find slow queries
 

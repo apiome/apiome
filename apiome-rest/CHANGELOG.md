@@ -6,16 +6,60 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.986.3] - 2026-12-25
+## [1.987.6] - 2026-12-26
 
 ### Security
-- **Outbound fetches connect to the address that was checked (RMK-8, #7732).** OpenAPI 1.798.3.
+- **Outbound fetches connect to the address that was checked (RMK-8, #7732).** OpenAPI 1.799.6.
   - The guarded clients of `app.ssrf_guard` look a host up once and open the socket to a checked address, so a
     DNS answer that changes after the check has no effect. `Host`, SNI and certificate checks still use the name.
   - The async client looks hosts up on its own threads, never on the event loop.
   - `allow_private=False` now always refuses private addresses; without the argument
     `APIOME_SSRF_ALLOW_PRIVATE` decides, as before.
   - Behind an outbound proxy (`HTTPS_PROXY`) the proxy looks hosts up; the name is checked before each request.
+
+## [1.987.5] - 2026-12-26
+
+### Fixed
+- A hung or cancelled OpenAPI import now stops its whole importer (#7549).
+  OpenAPI 1.799.5.
+
+## [1.987.4] - 2026-12-26
+
+### Fixed
+- Merge and rollback keep paths, servers and security schemes (#7542).
+  A merge that drops a schema the target's paths still use is refused as a conflict.
+  OpenAPI 1.799.4.
+
+## [1.987.3] - 2026-12-26
+
+### Security
+- **Live discovery stops reading at the size limit (RCH-37, #7560).** OpenAPI 1.799.3. Compressed
+  bodies and redirects are bounded too, and one fetch may take 60 seconds in all.
+
+## [1.987.2] - 2026-12-26
+
+### Fixed
+- Deleting an MCP endpoint mid-discovery no longer restores purged data (#7552).
+  OpenAPI 1.799.2.
+
+## [1.987.1] - 2026-12-25
+
+### Security
+- **A cache purge only takes a release of its own lane (RCH-8, #7531).** OpenAPI 1.799.1.
+  - `scopeKind=release` with another workspace's or lane's release id, or a value that is not a
+    UUID (before: a 500), is refused `purge-release-not-found`.
+
+## [1.987.0] - 2026-12-25
+
+### Security
+- **Mock capture needs an API key or an allow-listed address (RMK-6, #7730).** OpenAPI 1.799.0.
+  - `GET …/pact-captures/settings` returns `allowed_cidrs`, and `PUT` saves it: the networks whose
+    tagged mock calls are recorded without an API key. It is empty until somebody fills it.
+  - `PUT` changes only the fields it is sent, so a body with only `retention_days` works as before.
+  - A list that covers every address needs `confirm_any_address: true`.
+
+### Fixed
+- `PUT …/pact-captures/settings` answered 200 but rolled the save back, so the retention never changed.
 
 ## [1.986.2] - 2026-12-25
 

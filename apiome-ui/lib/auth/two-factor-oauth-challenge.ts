@@ -21,7 +21,7 @@
  * ### Coupling to Better Auth internals — re-check on every upgrade
  *
  * Steps 1 and 2 mirror `better-auth/dist/plugins/two-factor/index.mjs` (its `hooks.after`) and are
- * read back by `verify-two-factor.mjs`. The contract this module depends on, as of 1.6.25:
+ * read back by `verify-two-factor.mjs`. The contract this module depends on, as of 1.7.16:
  *
  * - cookie names `two_factor` and `trust_device` (`constant.mjs`), signed with the auth secret;
  * - a verification record `2fa-<random>` whose value is the user id, and a sibling

@@ -24,6 +24,8 @@ from app.pact_generate import GenerateOptions, generate_pact
 from app.pact_generate_spec import SpecView
 from fastapi.testclient import TestClient
 
+from apiome_mock.api_key import ValidatedApiKey
+from apiome_mock.capture_access import CaptureCaller
 from apiome_mock.consumer_capture import (
     CaptureLink,
     ConsumerCaptureRecorder,
@@ -43,7 +45,8 @@ from apiome_mock.protocol_capture import (
     consumer_for,
     submit_protocol_call,
 )
-from test_consumer_capture import NOW, VERSION_ID, CaptureWorld, _pending, _recorder, app_env  # noqa: F401
+from test_consumer_capture import KEY as API_KEY
+from test_consumer_capture import NOW, TAGGED, VERSION_ID, CaptureWorld, _pending, _recorder, app_env  # noqa: F401
 from test_request_path_no_db import TENANT_ID, CountingPool
 
 TAG = ConsumerTag("orders-ui", "3.4.0")
@@ -234,9 +237,10 @@ class TestSubmitOutcomes:
 
     def test_consumer_for_prefers_the_link_and_ignores_proxy_values(self) -> None:
         link = CaptureLink(uuid4(), VERSION_ID, TAG, NOW)
-        assert consumer_for("other@1", link) is link
-        assert consumer_for("record") is None and consumer_for(None) is None
-        assert consumer_for("a@1") == ConsumerTag("a", "1")
+        caller = CaptureCaller(api_key_id=uuid4())
+        assert consumer_for("other@1", link, caller=None) is link
+        assert consumer_for("record", caller=caller) is None and consumer_for(None, caller=caller) is None
+        assert consumer_for("a@1", caller=caller) == ConsumerTag("a", "1")
 
 
 def test_a_subscription_records_only_its_first_messages() -> None:
@@ -386,7 +390,7 @@ def test_a_report_is_queued_resolved_to_its_template_and_written_with_the_calls(
     world = UsageWorld()
 
     def requests(client: TestClient, pool: CountingPool) -> list[Any]:
-        call = client.get("/demo/petstore/1.0.0/pets", headers={"X-Mock-Capture": "orders-ui@3.4.0"})
+        call = client.get("/demo/petstore/1.0.0/pets", headers=TAGGED)
         report = client.post(
             URL,
             content=json.dumps(
@@ -400,7 +404,7 @@ def test_a_report_is_queued_resolved_to_its_template_and_written_with_the_calls(
                     ],
                 }
             ),
-            headers={"content-type": "text/plain"},
+            headers={"content-type": "text/plain", **API_KEY},
         )
         return [call, report]
 
@@ -421,11 +425,13 @@ def test_an_untagged_or_unreadable_report_is_refused(app_env: None) -> None:  # 
     def requests(client: TestClient, pool: CountingPool) -> list[Any]:
         return [
             client.post(URL, json={"reports": [{"operation": "GET /pets", "read": []}]}),
-            client.post(URL, content=b"{", headers={"X-Mock-Capture": "a@1"}),
+            client.post(URL, content=b"{", headers={"X-Mock-Capture": "a@1", **API_KEY}),
             client.post(
-                URL, json={"reports": [{"operation": "GET /pets", "read": []}]}, headers={"X-Mock-Capture": "bad"}
+                URL,
+                json={"reports": [{"operation": "GET /pets", "read": []}]},
+                headers={"X-Mock-Capture": "bad", **API_KEY},
             ),
-            client.post(URL, json={"reports": []}, headers={"X-Mock-Capture": "a@1"}),
+            client.post(URL, json={"reports": []}, headers={"X-Mock-Capture": "a@1", **API_KEY}),
         ]
 
     _, (untagged, not_json, bad_tag, empty) = _run(UsageWorld(), requests)
@@ -442,7 +448,9 @@ def test_a_report_for_a_disabled_mock_is_refused(app_env: None) -> None:  # noqa
     def requests(client: TestClient, pool: CountingPool) -> list[Any]:
         return [
             client.post(
-                URL, json={"reports": [{"operation": "GET /pets", "read": []}]}, headers={"X-Mock-Capture": "a@1"}
+                URL,
+                json={"reports": [{"operation": "GET /pets", "read": []}]},
+                headers={"X-Mock-Capture": "a@1", **API_KEY},
             )
         ]
 
@@ -522,9 +530,13 @@ def test_a_recorder_with_no_pending_work_flushes_nothing() -> None:
 class _GrpcContext:
     """The parts of a ``grpc.aio.ServicerContext`` the capture reads and writes."""
 
-    def __init__(self, metadata: dict[str, str]) -> None:
+    def __init__(self, metadata: dict[str, str], peer: str = "ipv4:203.0.113.7:5000") -> None:
+        self._peer = peer
         self._metadata = tuple(metadata.items())
         self.trailing: tuple[tuple[str, str], ...] = ()
+
+    def peer(self) -> str:
+        return self._peer
 
     def invocation_metadata(self) -> tuple[tuple[str, str], ...]:
         return self._metadata
@@ -557,7 +569,8 @@ def test_round_trip_a_tagged_grpc_call_becomes_a_plugin_pact_the_reader_replays(
     context = _GrpcContext({"x-mock-capture": "orders-ui@3.4.0"})
 
     # The handler passes the service as the call's path names it: fully qualified.
-    runtime._capture(context, compiled, route, pool, request, reply, "echo.v1.EchoService", route.method_name, None)  # type: ignore[arg-type]
+    key = ValidatedApiKey(id=uuid4(), tenant_id=TENANT_ID, tenant_slug="demo")
+    runtime._capture(context, compiled, route, pool, request, reply, "echo.v1.EchoService", route.method_name, key)  # type: ignore[arg-type]
     assert dict(context.trailing)["x-mock-capture"] == "queued"
     asyncio.run(recorder.flush())
     stored = world.calls[0]

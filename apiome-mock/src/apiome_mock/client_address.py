@@ -8,6 +8,9 @@ The address is, in order:
 2. the ``X-Forwarded-For`` hop uvicorn read, when the peer is in ``APIOME_MOCK_TRUSTED_PROXIES``;
 3. the socket peer.
 
+A relayed request is also marked (:func:`is_relayed`): Apiome's own relays carry anybody's requests,
+so a tenant's capture allow-list never applies to them (RMK-6, #7730).
+
 The header's format and its signature are in ``app.mock_client_address`` (apiome-rest).
 """
 
@@ -16,13 +19,15 @@ from __future__ import annotations
 import hmac
 import ipaddress
 import time
-from typing import Any, Awaitable, Callable, MutableMapping
+from typing import Any, Awaitable, Callable, Mapping, MutableMapping
 
 from app.mock_client_address import CLIENT_ADDRESS_HEADER, client_address_signature
 
 __all__ = [
     "MAX_AGE_SECONDS",
     "ClientAddressMiddleware",
+    "client_ip",
+    "is_relayed",
     "rate_limit_address",
     "verify_client_address",
 ]
@@ -31,6 +36,8 @@ __all__ = [
 MAX_AGE_SECONDS = 300
 
 _IPV6_PREFIX = 64
+
+_RELAYED_SCOPE_KEY = "apiome_mock.relayed"
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -62,6 +69,29 @@ def verify_client_address(value: bytes, secret: str, *, now: float | None = None
     return address if abs(age) <= MAX_AGE_SECONDS else None
 
 
+def client_ip(address: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """Parse a client address; an IPv4-mapped IPv6 address (``::ffff:192.0.2.1``) is returned as IPv4.
+
+    Args:
+        address: The client address (or a placeholder such as ``unknown``).
+
+    Returns:
+        The address, or ``None`` when the value is not one.
+    """
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return None
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
+    return ip
+
+
+def is_relayed(scope: Mapping[str, Any]) -> bool:
+    """Whether an Apiome relay sent this request on somebody's behalf (or it claims to be one)."""
+    return bool(scope.get(_RELAYED_SCOPE_KEY))
+
+
 def rate_limit_address(address: str) -> str:
     """The part of an address a rate-limit bucket is keyed by.
 
@@ -75,19 +105,19 @@ def rate_limit_address(address: str) -> str:
     Returns:
         The IPv4 address, the IPv6 /64 network, or the value itself when it is not an address.
     """
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
+    ip = client_ip(address)
+    if ip is None:
         return address
     if isinstance(ip, ipaddress.IPv4Address):
         return str(ip)
-    if ip.ipv4_mapped is not None:
-        return str(ip.ipv4_mapped)
     return str(ipaddress.IPv6Network((int(ip), _IPV6_PREFIX), strict=False))
 
 
 class ClientAddressMiddleware:
     """Pure-ASGI: make a verified relay's caller the request's ``client``, and drop the header.
+
+    A request with the header is marked as relayed even when the signature does not verify: the
+    mark only takes something away, and a relay without the shared secret must not pass for a caller.
 
     The header is removed whether or not it verifies, so no later code can read (or forward to a
     capture upstream) an unchecked claim.
@@ -109,6 +139,7 @@ class ClientAddressMiddleware:
         values = [value for key, value in headers if key.lower() == name]
         if values:
             scope = {**scope, "headers": [(key, value) for key, value in headers if key.lower() != name]}
+            scope[_RELAYED_SCOPE_KEY] = True
             secret = self._secret()
             address = verify_client_address(values[0], secret) if secret and len(values) == 1 else None
             if address is not None:

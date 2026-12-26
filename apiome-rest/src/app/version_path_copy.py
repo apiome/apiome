@@ -19,6 +19,10 @@ caller's cursor, inside the caller's transaction: a failure rolls back the whole
 
 ``property_id`` columns are left alone — properties are a project-level library, shared by
 every version of the project.
+
+A branch merge or rollback makes a revision that must render the whole document again (#7542), so
+it also needs the servers and security schemes, which hang off the version itself:
+:func:`copy_api_surface_between_versions` copies those along with the paths.
 """
 
 from __future__ import annotations
@@ -122,6 +126,14 @@ CHILD_TABLES: Tuple[ChildTable, ...] = (
         class_columns=("class_id",),
     ),
 )
+
+#: Rows that belong to the version itself, and the columns copied verbatim (#7542).
+VERSION_TABLES: Mapping[str, Tuple[str, ...]] = {
+    "version_server": ("name", "url", "description", "sort_order", "variables", "environment"),
+    "version_security_scheme": (
+        "scheme_name", "scheme_type", "in_location", "param_name", "http_scheme", "description", "data",
+    ),
+}
 
 
 def _class_expr(column: str) -> str:
@@ -253,6 +265,31 @@ def copy_paths_between_versions(cursor: Any, source_version_id: str, target_vers
 
     _copy_canvases(cursor)
     return {"paths": path_count, "operations": operation_count}
+
+
+def copy_api_surface_between_versions(cursor: Any, source_version_id: str, target_version_id: str) -> Dict[str, int]:
+    """Copy everything a version's document has besides its classes: paths, servers, security schemes.
+
+    Call it **after** the target's classes are final, so class references can be re-pointed by
+    name. The target must be a new version with no paths, servers or security schemes of its own.
+
+    Args:
+        cursor: An open cursor (``RealDictCursor``) on the caller's transaction.
+        source_version_id: The version copied from.
+        target_version_id: The new version copied into.
+
+    Returns:
+        ``{"paths": n, "operations": m}``, as :func:`copy_paths_between_versions` returns it.
+    """
+    counts = copy_paths_between_versions(cursor, source_version_id, target_version_id)
+    for table, columns in VERSION_TABLES.items():
+        names = ", ".join(columns)
+        cursor.execute(
+            f"INSERT INTO apiome.{table} (version_id, {names}) "
+            f"SELECT %s, {names} FROM apiome.{table} WHERE version_id = %s",
+            (target_version_id, source_version_id),
+        )
+    return counts
 
 
 def _copy_canvases(cursor: Any) -> None:

@@ -8,6 +8,10 @@
  * Header value: `<unix seconds>;<address>;<hex HMAC-SHA256 of "<unix seconds>;<address>">`, keyed
  * with `APIOME_MOCK_CLIENT_ADDRESS_SECRET` (the same value as on the mock). apiome-rest's
  * `app/mock_client_address.py` signs the same way; the tests of both assert one test vector.
+ *
+ * When there is nothing to sign, the header is sent as {@link UNSIGNED}. The mock ignores the value but
+ * still knows that a relay sent the request, so a workspace's capture allow-list, which may name this
+ * server's network, never lets a visitor record (#7730, RMK-6).
  * Server-only (`node:crypto`).
  */
 
@@ -17,6 +21,9 @@ import type { RelayHttpRequest } from './relay';
 
 /** Header a trusted relay names its caller in. */
 export const CLIENT_ADDRESS_HEADER = 'X-Apiome-Client-Address';
+
+/** The header's value when there is no secret or no address: it names nobody. */
+export const UNSIGNED = 'unsigned';
 
 /**
  * Build the header value that names an address as the caller.
@@ -39,7 +46,7 @@ export function signClientAddress(address: string, secret: string, now = Date.no
  *
  * @param httpRequest - The client to wrap.
  * @param address - The visitor's address; anything that is not an IP address (`unknown`) is not sent.
- * @param secret - The shared secret; unset or blank sends no address.
+ * @param secret - The shared secret; unset or blank sends no address, only {@link UNSIGNED}.
  * @returns The wrapped client.
  */
 export function withClientAddress(
@@ -55,7 +62,7 @@ export function withClientAddress(
       )
     );
     const key = secret?.trim();
-    if (key && isIP(address)) headers[CLIENT_ADDRESS_HEADER] = signClientAddress(address, key);
+    headers[CLIENT_ADDRESS_HEADER] = key && isIP(address) ? signClientAddress(address, key) : UNSIGNED;
     return httpRequest(url, { ...init, headers });
   };
 }

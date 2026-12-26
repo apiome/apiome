@@ -30,6 +30,7 @@ from apiome_mock.canonical_compiler import CompiledCanonicalSpec, EventChannelRo
 from apiome_mock.canonical_loader import get_canonical_access_status, load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
+from apiome_mock.client_address import rate_limit_address
 from apiome_mock.guard import _client_ip, record_mock_transport_event
 from apiome_mock.message_resolver import message_schema
 from apiome_mock.problems import not_found, too_many_requests
@@ -263,8 +264,9 @@ async def handle_event_websocket(
         return
 
     seed = _parse_seed(websocket.query_params)
-    recording = _message_capture(capture, capture_recorder, resolved, route, "ws", project, version, api_key)
-    stream = open_stream(tenant=tenant, address=_client_ip(websocket), pool=pool, settings=cfg)
+    address = _client_ip(websocket)
+    recording = _message_capture(capture, capture_recorder, resolved, route, "ws", project, version, api_key, address)
+    stream = open_stream(tenant=tenant, address=address, pool=pool, settings=cfg)
     if stream is None:
         await websocket.close(code=WS_TRY_AGAIN_LATER, reason=TOO_MANY_STREAMS)
         return
@@ -395,12 +397,13 @@ async def handle_event_sse(
         return not_found("Event channel not found.", instance=request.url.path)
 
     seed = _parse_seed(request.query_params)
-    recording = _message_capture(capture, capture_recorder, resolved, route, "sse", project, version, api_key)
+    address = _client_ip(request)
+    recording = _message_capture(capture, capture_recorder, resolved, route, "sse", project, version, api_key, address)
 
     headers = dict(recording.header_pairs()) if recording is not None else None
 
     # Nothing is awaited between taking the slot and handing it to the response that releases it.
-    stream = open_stream(tenant=tenant, address=_client_ip(request), pool=pool, settings=cfg)
+    stream = open_stream(tenant=tenant, address=address, pool=pool, settings=cfg)
     if stream is None:
         return too_many_requests(
             "Too many event streams are open for this tenant or client address.",
@@ -440,6 +443,7 @@ def _message_capture(
     project: str,
     version: str,
     api_key: ValidatedApiKey | None,
+    client_address: str,
 ) -> MessageCapture | None:
     """The recorder of one tagged subscription, or ``None`` when it is not tagged (PFX-9.8)."""
     if capture is None:
@@ -454,4 +458,5 @@ def _message_capture(
         address=route.address,
         transport=transport,
         api_key_id=api_key.id if api_key is not None else None,
+        client_address=rate_limit_address(client_address),
     )

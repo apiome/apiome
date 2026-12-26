@@ -123,7 +123,7 @@ def test_discover_imports_the_services_metadata(httpx_mock: object) -> None:
     body = _post_body(httpx_mock)
     assert body["metadata"]["source_kind"] == "odata"
     assert base64.b64decode(body["document_base64"]).decode("utf-8") == _METADATA
-    assert "Discovered OData $metadata at https://odata.example.com/trippin/$metadata" in strip_ansi(result.output)
+    assert "Discovered OData $metadata at https://odata.example.com/trippin/…" in strip_ansi(result.output)
 
 
 def test_discover_is_the_only_input(httpx_mock: object) -> None:

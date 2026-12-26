@@ -551,6 +551,11 @@ def _persist_outcome(
         discovery_trigger=trigger,
         discovery_job_id=job_id,
     )
+    if persisted is None:
+        # Deleted while the discovery ran (#7552): nothing was written, so there is nothing to
+        # score or announce. The delete also removed the job row, so there is none to finish.
+        logger.info("discovery job=%s endpoint=%s deleted mid-run; result discarded", job_id, endpoint_id)
+        return {"changed": False, "skipped": "endpoint_deleted", "fingerprint": fingerprint, "counts": counts}
     # Auto-capture the lint score for the new snapshot (best-effort; never blocks the job).
     _capture_mcp_version_score(persisted["version_id"], surface)
     # …and the redacted protocol transcript + conformance evidence (CLX-3.1). Only on the changed

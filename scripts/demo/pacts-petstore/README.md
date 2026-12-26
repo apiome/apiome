@@ -83,13 +83,13 @@ Labels: `pets`, `backend`, `frontend`, `mobile`, `events`, `partners`. Environme
 MOCK=http://localhost:8775/acme-corp/petstore-api/1.0.0
 KEY=sk_devseed00000000000000000000000000000000000000000000000000000000
 
-# Record calls for a new consumer version (video 9)
-curl -s -H "X-Mock-Capture: Pet Store Web@2.9.0" "$MOCK/pets?limit=5" -D - -o /dev/null | grep -i x-mock-capture
-curl -s -H "X-Mock-Capture: Pet Store Web@2.9.0" "$MOCK/pets/1"
-curl -s -H "X-Mock-Capture: Pet Store Web@2.9.0" -H "X-Mock-Scenario: not-found" "$MOCK/pets/42"
+# Record calls for a new consumer version (video 9); without the key they are answered but not recorded
+curl -s -H "X-Api-Key: $KEY" -H "X-Mock-Capture: Pet Store Web@2.9.0" "$MOCK/pets?limit=5" -D - -o /dev/null | grep -i x-mock-capture
+curl -s -H "X-Api-Key: $KEY" -H "X-Mock-Capture: Pet Store Web@2.9.0" "$MOCK/pets/1"
+curl -s -H "X-Api-Key: $KEY" -H "X-Mock-Capture: Pet Store Web@2.9.0" -H "X-Mock-Scenario: not-found" "$MOCK/pets/42"
 
 # Report which fields the app read (switches "Only what was read" on)
-curl -s -X POST -H "X-Mock-Capture: Pet Store Web@2.9.0" "$MOCK/__capture__/field-usage" \
+curl -s -X POST -H "X-Api-Key: $KEY" -H "X-Mock-Capture: Pet Store Web@2.9.0" "$MOCK/__capture__/field-usage" \
   -d '{"source":"browser","reports":[{"method":"GET","path":"/pets/1","read":["$.id","$.name"]}]}'
 
 # Call the pact stub (video 11): answered from the pacts, X-Mock-Stub says so

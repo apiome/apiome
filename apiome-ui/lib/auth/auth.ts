@@ -6,6 +6,7 @@ import { twoFactor } from 'better-auth/plugins/two-factor';
 import { phoneNumber } from 'better-auth/plugins/phone-number';
 import { customSession } from 'better-auth/plugins';
 import { sso } from '@better-auth/sso';
+import { betterAuthDatabase } from './better-auth-database';
 import { augmentBetterAuthUser } from './better-auth-session-shape';
 import {
   buildBetterAuthAdvancedOptions,
@@ -63,6 +64,7 @@ import {
   ssoUserCreateBefore,
   takeOutOfSeatsRedirect,
 } from './sso-resolution';
+import { oauthCallbackCompatPlugin, toCoreCallback } from './oauth-callback-compat';
 import type { GenericOAuthConfig } from 'better-auth/plugins/generic-oauth';
 
 // The Better Auth server instance shares the same Postgres pool the rest of apiome-ui uses, so a
@@ -114,6 +116,11 @@ export const DISABLED_AUTH_PATHS = [
   '/sso/providers',
   '/sso/request-domain-verification',
   '/sso/verify-domain',
+  // The SSO callback shared by all providers. Apiome's providers return to `/sso/callback/<id>`; the
+  // hooks that admit an SSO sign-in and ask for the second factor go by that path (#8251).
+  '/sso/callback',
+  // Linking starts from Apiome's own signed intent (`oauth-link-intent.ts`), never here (#8251).
+  '/link-social',
   // The phoneNumber plugin's sign-in-by-phone and reset-by-phone routes (OLO-9.51 #5071): a number
   // is only ever a place to send two-factor codes, never a way in (`phone-number-guard.ts`).
   ...DISABLED_PHONE_NUMBER_PATHS,
@@ -152,7 +159,7 @@ function buildBetterAuthConfig(
   const baseURL = resolveBetterAuthBaseUrl();
   return {
   appName: APP_NAME,
-  database: connectionPool,
+  database: betterAuthDatabase(connectionPool),
   secret: resolveBetterAuthSecret(),
   baseURL: resolveBetterAuthBaseUrl(),
   basePath: '/api/auth',
@@ -204,8 +211,8 @@ function buildBetterAuthConfig(
   // is identical to the NextAuth path and unsetting a provider's env removes its sign-in route. Each
   // provider's `getUserInfo` re-attaches verified-email normalization (OLO-2.5), the Google `hd` gate
   // (OLO-9.2), the azure nOAuth claims (OLO-1.4), and the account-resolution decision (OLO-10.6) —
-  // see `better-auth-oauth-providers.ts`. `genericOAuth` mounts the `/oauth2/callback/:id` route the
-  // 10.6 resolution adapter already recognises; it must come before `nextCookies()` (which stays
+  // see `better-auth-oauth-providers.ts`. Providers return to `/oauth2/callback/:id`,
+  // which `oauth-callback-compat.ts` serves through Better Auth's core callback; both must come before `nextCookies()` (which stays
   // last so Better Auth can set cookies from Next.js server actions).
   //
   // 2FA (OLO-10.10 #5005 + OLO-9.13/9.15/9.50):
@@ -246,6 +253,8 @@ function buildBetterAuthConfig(
   // from the Next.js server action that calls it (`better-auth-one-time-code-actions.ts`).
   plugins: [
     genericOAuth({ config: oauthConfigs }),
+    // Right after `genericOAuth`, whose providers it settles (#8251).
+    oauthCallbackCompatPlugin(oauthConfigs.map((config) => config.providerId)),
     twoFactor({
       issuer: APP_NAME,
       twoFactorTable: TWO_FACTOR_TABLE,
@@ -532,7 +541,7 @@ export async function betterAuthHandler(request: Request): Promise<Response> {
     // The SSO hooks read this request's routable set (EID-1.1 #5011) from the scope; the Apple
     // normalizer reads the first-consent name the bridged callback carries.
     const response = await runWithSsoRequest(ssoProviders, () =>
-      runWithAppleCallbackScope(request, () => instance.handler(request))
+      runWithAppleCallbackScope(request, () => instance.handler(toCoreCallback(request)))
     );
     return applyOauthRedirectOverride(response);
   });

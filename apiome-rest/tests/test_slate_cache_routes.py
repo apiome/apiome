@@ -665,6 +665,10 @@ class TestPurge:
 
     def test_a_release_scope_that_names_no_pages_is_refused(self) -> None:
         with (
+            patch(
+                "app.slate_cache_routes.get_release",
+                return_value={"id": RELEASE, "environment_id": ENV},
+            ),
             patch("app.slate_cache_routes.routes_for_release", return_value=[]),
             patch("app.slate_cache_routes.record_purge", return_value={"id": "p"}),
             patch("app.slate_cache_routes.append_audit"),
@@ -675,6 +679,80 @@ class TestPurge:
             )
         assert response.status_code == 409
         assert response.json()["detail"]["reason"] == "purge-release-not-found"
+
+    @pytest.mark.parametrize(
+        "release",
+        [None, {"id": RELEASE, "environment_id": "66666666-6666-6666-6666-666666666666"}],
+        ids=["another-tenant", "another-lane"],
+    )
+    @pytest.mark.parametrize("dry_run", [False, True])
+    def test_a_foreign_release_is_refused_before_its_pages_are_read(
+        self, release, dry_run
+    ) -> None:
+        """A release id from elsewhere must not pick the paths sent to this lane's CDN."""
+        with (
+            patch("app.slate_cache_routes.get_release", return_value=release) as load,
+            patch(
+                "app.slate_cache_routes.routes_for_release", return_value=["/secret/page"]
+            ) as pages,
+            patch("app.slate_cache_routes.record_purge", return_value={"id": "p"}) as record,
+            patch("app.slate_cache_routes.append_audit"),
+        ):
+            response = client.post(
+                f"/v1/slate/environments/{ENV}/cache/purge",
+                json={
+                    "scopeKind": "release",
+                    "scopeValue": RELEASE,
+                    "reason": "x",
+                    "dryRun": dry_run,
+                },
+            )
+        assert response.status_code == 409
+        assert response.json()["detail"]["reason"] == "purge-release-not-found"
+        assert "/secret/page" not in response.text
+        assert load.call_args.kwargs == {"tenant_id": TENANT, "release_id": RELEASE}
+        assert not pages.called
+        if dry_run:
+            assert not record.called
+        else:
+            assert record.call_args.kwargs["release_id"] is None
+            assert record.call_args.kwargs["sample_routes"] == []
+
+    @pytest.mark.parametrize("value", ["not-a-uuid", "", f"{RELEASE}'--"])
+    def test_a_release_scope_that_is_not_a_uuid_never_reaches_the_database(self, value) -> None:
+        with (
+            patch("app.slate_cache_routes.get_release") as load,
+            patch("app.slate_cache_routes.routes_for_release", return_value=["/docs/a"]) as pages,
+            patch("app.slate_cache_routes.record_purge", return_value={"id": "p"}),
+            patch("app.slate_cache_routes.append_audit"),
+        ):
+            response = client.post(
+                f"/v1/slate/environments/{ENV}/cache/purge",
+                json={"scopeKind": "release", "scopeValue": value, "reason": "x"},
+            )
+        assert response.status_code == 409
+        assert response.json()["detail"]["reason"] == "purge-release-not-found"
+        assert not load.called
+        assert not pages.called
+
+    def test_a_release_of_this_lane_is_purged_by_its_changed_pages(self) -> None:
+        with (
+            patch(
+                "app.slate_cache_routes.get_release",
+                return_value={"id": RELEASE, "environment_id": ENV},
+            ),
+            patch("app.slate_cache_routes.routes_for_release", return_value=["/docs/a"]) as pages,
+            patch("app.slate_cache_routes.record_purge", return_value={"id": "p"}) as record,
+            patch("app.slate_cache_routes.append_audit"),
+        ):
+            response = client.post(
+                f"/v1/slate/environments/{ENV}/cache/purge",
+                json={"scopeKind": "release", "scopeValue": f" {RELEASE.upper()} ", "reason": "x"},
+            )
+        assert response.status_code == 200
+        assert response.json()["estimate"]["sampleRoutes"] == ["/docs/a"]
+        assert pages.call_args.kwargs == {"release_id": RELEASE}
+        assert record.call_args.kwargs["release_id"] == RELEASE
 
     def test_a_host_scope_uses_the_domain_inventory_as_its_basis(self) -> None:
         with (

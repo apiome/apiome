@@ -696,7 +696,11 @@ def _case_component_upgrade_audit(n: int):
 def _discovery(n: int) -> RecordingCursor:
     """Record a discovery snapshot with ``n`` capability items and ``n`` change rows."""
     cursor = RecordingCursor(
-        [("AS next_seq", [{"next_seq": 1}]), ("INSERT INTO apiome.mcp_endpoint_versions", [{"id": _id(1)}])]
+        [
+            ("deleted_at IS NULL FOR UPDATE", [{"live": 1}]),
+            ("AS next_seq", [{"next_seq": 1}]),
+            ("INSERT INTO apiome.mcp_endpoint_versions", [{"id": _id(1)}]),
+        ]
     )
     database, _ = _database(cursor)
     database._next_mcp_version_tag = lambda cur, endpoint, base: base  # type: ignore[method-assign]

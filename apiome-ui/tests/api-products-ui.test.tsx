@@ -14,7 +14,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -41,6 +41,7 @@ jest.mock('@lib/auth/session-client', () => ({
 
 import ProductsClient from '../src/app/ade/dashboard/products/ProductsClient';
 import ProductEditorClient from '../src/app/ade/dashboard/products/[slug]/ProductEditorClient';
+import { currentLeaveGuard, guardedPush } from '../src/app/hooks/leaveCheck';
 import {
   memberInputError,
   memberVersionText,
@@ -265,6 +266,22 @@ describe('Product editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save product' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Payments platform' });
+  });
+
+  it('asks before leaving with unsaved details, and not once they are saved (RCU-62, #7866)', async () => {
+    await renderEditor();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Payments platform' } });
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Payments platform');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save product' }));
+    await waitFor(() => expect(currentLeaveGuard()).toBeUndefined());
+    act(() => guardedPush({ push }, '/ade/dashboard'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/ade/dashboard'));
+    expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument();
   });
 
   it('adds a member by slug', async () => {

@@ -582,6 +582,7 @@ def test_no_recorded_call_exits_1_with_what_to_check(
     assert result.exit_code == 1
     assert "no call was recorded for Orders UI@3.4.0" in result.output
     assert "$APIOME_MOCK_CAPTURE_HEADER" in result.output
+    assert "X-Api-Key" in result.output and "--capture-url" in result.output
     assert not api.calls("POST", r".*/pacts/generate")
 
 

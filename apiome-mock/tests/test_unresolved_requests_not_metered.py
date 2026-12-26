@@ -44,7 +44,7 @@ def harness(monkeypatch: pytest.MonkeyPatch, mock_pool: object):
     get_settings.cache_clear()
     from apiome_mock.server import create_app
 
-    limits = SimpleNamespace(tenant_id=uuid4())
+    limits = SimpleNamespace(tenant_id=uuid4(), capture_allowed=())
     record = MagicMock()
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),

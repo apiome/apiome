@@ -12,6 +12,7 @@ What only the real SQL proves:
 * calls go to the tenant that owns the version, never another;
 * an expired session is closed before its key is used again, so a new recording starts empty;
 * the tenant's live-session cap counts the overflow on the tenant's settings row;
+* the capture allow-list comes with the tenant's limits, and a change to it is notified (V511);
 * the sweeper deletes expired calls and sessions only.
 """
 
@@ -21,9 +22,11 @@ import asyncio
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
+from ipaddress import ip_network
 from typing import Any
 from unittest.mock import patch
 
+import psycopg
 import pytest
 from app.pact_capture import ConsumerTag
 from psycopg.rows import dict_row
@@ -31,6 +34,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from apiome_mock import consumer_capture
 from apiome_mock.consumer_capture import ConsumerCaptureRecorder, PendingCall, sweep_expired_captures
+from apiome_mock.settings import Settings
+from apiome_mock.tenant_limits import invalidate_tenant_limits, resolve_tenant_limits
 
 DB_URL = os.environ.get("APIOME_MOCK_TEST_DATABASE_URL")
 
@@ -301,5 +306,35 @@ def test_the_sweeper_deletes_only_what_expired() -> None:
         )
         assert [s["consumer"] for s in sessions] == ["kept"]
         assert [c["path"] for c in calls] == ["/b"]
+
+    _run(body)
+
+
+def test_the_allow_list_is_read_with_the_limits_and_a_change_is_notified() -> None:
+    async def body(pool: AsyncConnectionPool, seed: dict[str, Any], other: dict[str, Any]) -> None:
+        assert DB_URL is not None
+        slug = (await _fetch(pool, "SELECT slug FROM apiome.tenants WHERE id = %s", (seed["tenant"],)))[0]["slug"]
+        settings = Settings(database_url=DB_URL)
+        limits = await resolve_tenant_limits(pool, tenant_slug=slug, settings=settings)
+        assert limits is not None and limits.capture_allowed == ()
+
+        async with await psycopg.AsyncConnection.connect(DB_URL, autocommit=True) as listener:
+            await listener.execute("LISTEN apiome_mock_spec_published")
+            insert = (
+                "INSERT INTO apiome.mock_consumer_capture_settings (tenant_id, capture_allowed_cidrs) "
+                "VALUES (%s, %s::cidr[])"
+            )
+            await _fetch(pool, insert, (seed["tenant"], "{203.0.113.0/24,2001:db8::/32}"))
+            await _fetch(pool, insert, (other["tenant"], "{}"))
+            update = "UPDATE apiome.mock_consumer_capture_settings SET {} WHERE tenant_id = %s"
+            await _fetch(pool, update.format("refused_calls = 3"), (seed["tenant"],))
+            await _fetch(pool, update.format("capture_allowed_cidrs = '{203.0.113.0/24}'"), (seed["tenant"],))
+            heard = [notify.payload async for notify in listener.notifies(timeout=1)]
+        # The two changes to the list; not an empty list, nor a count of refused calls.
+        assert heard == [f"{slug}/~capture/settings"] * 2
+
+        invalidate_tenant_limits(slug)
+        limits = await resolve_tenant_limits(pool, tenant_slug=slug, settings=settings)
+        assert limits is not None and limits.capture_allowed == (ip_network("203.0.113.0/24"),)
 
     _run(body)

@@ -163,7 +163,7 @@ export function RecordPanel(props: RecordPanelProps) {
           </Button>
         )}
         <span className="ppub-hint">
-          Only calls carrying the header are captured. Others using this mock are untouched.
+          Only calls carrying both headers are captured. Others using this mock are untouched.
         </span>
       </div>
       {copied === 'failed' ? (
@@ -199,8 +199,8 @@ export function RecordPanel(props: RecordPanelProps) {
         <div className="ppub-more__body">
           <p className="ppub-hint">
             Use a private capture URL instead: every call made under it is served by this mock and
-            recorded for {consumer} {consumerVersion}. It tags calls only — a private mock still
-            needs its API key.
+            recorded for {consumer} {consumerVersion}, without an API key. Only a private mock still
+            needs one.
           </p>
           {link ? (
             <>

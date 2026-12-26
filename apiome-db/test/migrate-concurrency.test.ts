@@ -117,12 +117,8 @@ class FakeClient {
       this.onLockBusy?.();
       return { rows: [{ locked: false }] };
     }
-    if (text.includes("pg_advisory_lock(")) {
-      // A blocking wait: the test arranges for the holder to be gone by now.
-      while (this.server.lockHolder !== null && this.server.lockHolder !== this) this.onLockBusy?.();
-      this.server.lockHolder = this;
-      return { rows: [{}] };
-    }
+    // A blocking wait deadlocks with the holder's CREATE INDEX CONCURRENTLY (#8259).
+    if (text.includes("pg_advisory_lock(")) throw pgError("40P01", "deadlock detected");
     if (text.includes("pg_advisory_unlock")) {
       if (this.server.lockHolder === this) this.server.lockHolder = null;
       return { rows: [{}] };
@@ -233,6 +229,23 @@ describe("migration lock", () => {
     expect(result.applied).toEqual([]);
     expect(second.ran).toEqual([]);
     expect(server.history.filter((h) => h.version === "002")).toHaveLength(1);
+  });
+
+  it("without --lock-wait, keeps asking until the holder lets go", async () => {
+    const dir = await scriptsDirWith({ "V001__init.sql": V1 });
+    const server = new FakeServer();
+    server.lockHolder = new FakeClient(server);
+    const client = new FakeClient(server);
+    let tries = 0;
+    let notices = 0;
+    client.onLockBusy = () => {
+      tries += 1;
+      if (tries === 3) server.lockHolder = null;
+    };
+    const result = await apply(client, dir, { onLockWait: () => (notices += 1) });
+    expect(result.applied).toEqual(["V001__init.sql"]);
+    expect(tries).toBe(3);
+    expect(notices).toBe(1);
   });
 
   it("gives up with exit 1 when --lock-wait runs out", async () => {

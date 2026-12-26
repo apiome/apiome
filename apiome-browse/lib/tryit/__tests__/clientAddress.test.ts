@@ -1,7 +1,7 @@
 /** The signed visitor address on Try It requests to the mock (#7736, RMK-12). */
 
 import { describe, expect, it, vi } from 'vitest';
-import { CLIENT_ADDRESS_HEADER, signClientAddress, withClientAddress } from '../clientAddress';
+import { CLIENT_ADDRESS_HEADER, UNSIGNED, signClientAddress, withClientAddress } from '../clientAddress';
 import type { RelayHttpRequest } from '../relay';
 
 const SECRET = 'k'.repeat(32);
@@ -51,11 +51,13 @@ describe('withClientAddress', () => {
   it('drops a header the visitor composed', async () => {
     const composed = { 'x-apiome-client-address': VECTOR };
     expect(Object.keys(await sentHeaders({ headers: composed }))).toEqual([CLIENT_ADDRESS_HEADER]);
-    expect(await sentHeaders({ headers: composed, secret: ' ' })).toEqual({});
+    expect(await sentHeaders({ headers: composed, secret: ' ' })).toEqual({
+      [CLIENT_ADDRESS_HEADER]: UNSIGNED,
+    });
   });
 
-  it('sends nothing without a secret or a real address', async () => {
-    expect(await sentHeaders({ secret: '' })).not.toHaveProperty(CLIENT_ADDRESS_HEADER);
-    expect(await sentHeaders({ address: 'unknown' })).not.toHaveProperty(CLIENT_ADDRESS_HEADER);
+  it('names nobody, but still says it is a relay, without a secret or a real address', async () => {
+    expect((await sentHeaders({ secret: '' }))[CLIENT_ADDRESS_HEADER]).toBe(UNSIGNED);
+    expect((await sentHeaders({ address: 'unknown' }))[CLIENT_ADDRESS_HEADER]).toBe(UNSIGNED);
   });
 });

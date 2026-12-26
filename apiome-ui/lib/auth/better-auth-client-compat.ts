@@ -108,7 +108,7 @@ export async function signInWithSso(email: string, callbackUrl?: string): Promis
 /**
  * Sign in via Better Auth and navigate on completion, matching the `signIn(provider, …)` contract.
  *
- * - OAuth provider → `authClient.signIn.oauth2` (generic-OAuth plugin) initiates the redirect flow.
+ * - OAuth provider → `authClient.signIn.social` initiates the redirect flow.
  * - credentials with a password → `authClient.signIn.email`; on `twoFactorRedirect` stop and let the
  *   `twoFactorClient` hook send the user to `/login/2fa` (OLO-9.13); otherwise navigate to
  *   `callbackUrl` on success or `/login?error=CredentialsSignin` on failure.
@@ -127,7 +127,7 @@ export async function signInBetterAuth(
   const callbackUrl = options.callbackUrl ?? window.location.href;
 
   if (provider !== 'credentials') {
-    const res = await authClient.signIn.oauth2({ providerId: provider, callbackURL: callbackUrl });
+    const res = await authClient.signIn.social({ provider, callbackURL: callbackUrl });
     const url = (res?.data as { url?: string } | undefined)?.url;
     if (url) {
       browserNavigate(url);

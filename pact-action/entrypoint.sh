@@ -26,6 +26,7 @@
 #   INPUT_RUN                   record: the test command, run with bash -c
 #   INPUT_MATCHING              record: exact | type | spec
 #   INPUT_FIELDS                record: all | read (read needs field-usage reports, PFX-9.8)
+#   INPUT_CAPTURE_URL           record: true | false (true also exports APIOME_MOCK_CAPTURE_URL, #7730)
 #   INPUT_PUBLISH               record: true | false
 #   INPUT_PROVIDER              record: optional provider name
 #   INPUT_VERSION               the application version (action.yml defaults it to the commit)
@@ -98,6 +99,7 @@ esac
 COMMENT="$(bool_input comment "${INPUT_COMMENT:-true}")" || refuse "${COMMENT}"
 DRY_RUN="$(bool_input dry-run "${INPUT_DRY_RUN:-false}")" || refuse "${DRY_RUN}"
 PUBLISH="$(bool_input publish "${INPUT_PUBLISH:-true}")" || refuse "${PUBLISH}"
+CAPTURE_URL="$(bool_input capture-url "${INPUT_CAPTURE_URL:-false}")" || refuse "${CAPTURE_URL}"
 
 VERSION="${INPUT_VERSION:-}"
 PACTICIPANT="${INPUT_PACTICIPANT:-}"
@@ -174,6 +176,7 @@ case "${COMMAND}" in
     esac
     args+=(--mock "${MOCK}" --consumer "${PACTICIPANT}" --consumer-app-version "${VERSION}" --matching "${MATCHING}")
     [[ "${FIELDS}" == "all" ]] || args+=(--fields "${FIELDS}")
+    [[ "${CAPTURE_URL}" != "true" ]] || args+=(--capture-url)
     [[ -z "${INPUT_BRANCH:-}" ]] || args+=(--branch "${INPUT_BRANCH}")
     while IFS= read -r tag; do args+=(--tag "${tag}"); done < <(input_lines "${INPUT_TAGS:-}")
     [[ -z "${BUILD_URL:-}" ]] || args+=(--build-url "${BUILD_URL}")

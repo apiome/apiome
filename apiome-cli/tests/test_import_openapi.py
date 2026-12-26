@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import json
 import textwrap
-from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
 from apiome_cli.import_.openapi import load_openapi_file
+from helpers import utf8_stdin
 
 # ---------------------------------------------------------------------------
 # Fixtures — minimal but valid-enough OpenAPI snippets
@@ -191,7 +191,7 @@ def test_missing_file_raises_oserror(tmp_path: Path) -> None:
 
 def test_stdin_json_returns_dict() -> None:
     """JSON piped to stdin is detected and parsed."""
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(_OPENAPI_JSON)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(_OPENAPI_JSON)):
         result = load_openapi_file("-")
 
     assert isinstance(result, dict)
@@ -200,7 +200,7 @@ def test_stdin_json_returns_dict() -> None:
 
 def test_stdin_yaml_returns_dict() -> None:
     """Pure YAML piped to stdin falls back from JSON and is parsed as YAML."""
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(_OPENAPI_YAML)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(_OPENAPI_YAML)):
         result = load_openapi_file("-")
 
     assert isinstance(result, dict)
@@ -210,21 +210,21 @@ def test_stdin_yaml_returns_dict() -> None:
 def test_stdin_invalid_raises_value_error() -> None:
     """Content that cannot be parsed as JSON or YAML raises ValueError."""
     garbage = "<<< not json nor yaml >>>"
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(garbage)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(garbage)):
         with pytest.raises(ValueError, match="could not be parsed"):
             load_openapi_file("-")
 
 
 def test_stdin_top_level_array_json_raises_value_error() -> None:
     """JSON array (not object) on stdin raises the JSON top-level type error."""
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(_ARRAY_JSON)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(_ARRAY_JSON)):
         with pytest.raises(ValueError, match="Expected a JSON object"):
             load_openapi_file("-")
 
 
 def test_stdin_top_level_list_yaml_raises_value_error() -> None:
     """YAML list (not mapping) on stdin raises ValueError."""
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(_ARRAY_YAML)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(_ARRAY_YAML)):
         with pytest.raises(ValueError):
             load_openapi_file("-")
 
@@ -235,7 +235,7 @@ def test_stdin_json_preferred_over_yaml() -> None:
     # means the returned dict is identical regardless, but we verify no error
     # occurs and the data is correct.
     content = '{"openapi": "3.1.0", "info": {"title": "T", "version": "1"}, "paths": {}}'
-    with patch("apiome_cli.import_.source.sys.stdin", StringIO(content)):
+    with patch("apiome_cli.import_.source.sys.stdin", utf8_stdin(content)):
         result = load_openapi_file("-")
 
     assert result["openapi"] == "3.1.0"

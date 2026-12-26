@@ -90,10 +90,11 @@ describe('the capture tag', () => {
     expect(nameProblem('a\u0007b', 'consumer')).toContain('control character');
   });
 
-  it('writes the two lines a consumer needs', () => {
+  it('writes the three lines a consumer needs', () => {
     expect(setupSnippet(LIVE.mockBaseUrl as string, 'Orders UI', '3.4.0').split('\n')).toEqual([
       'API_BASE_URL=https://mock.apiome.dev/acme/billing-api/2.7.0',
       'X-Mock-Capture: Orders UI@3.4.0     # on every request, or once in your HTTP client',
+      'X-Api-Key: <an API key of this workspace>',
     ]);
   });
 });
@@ -586,7 +587,7 @@ describe('the status line', () => {
     });
     expect(statusLine({ ...base, phase: 'recording' })).toMatchObject({
       id: 'waiting',
-      text: 'Waiting for the first call. Check the URL and the X-Mock-Capture header.',
+      text: 'Waiting for the first call. Check the URL, the X-Mock-Capture header and the API key.',
     });
     expect(statusLine({ ...base, phase: 'stopped', expired: true })).toMatchObject({
       id: 'expired',

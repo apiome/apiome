@@ -8,6 +8,10 @@ needs: method, path, the spec's path template, status, and where the answer came
 a scenario, a stateful session, chaos, a forced status, nothing in the spec (off-spec), or a
 refusal of the request itself.
 
+A tag alone is not enough (RMK-6, #7730): the call must also carry an API key of the mock's
+workspace, or come from an address on the workspace's allow-list, which is empty by default. A
+capture URL's token is its own permission.
+
 This module is pure (no I/O) so both sides apply the same rules:
 
 * :func:`classify_capture_header` reads the header: the guarded upstream proxy's opt-in values
@@ -36,6 +40,7 @@ from .mock_capture import MAX_CAPTURE_BODY_BYTES, redact_exchange, residual_cred
 
 __all__ = [
     "CAPTURE_HEADER",
+    "CAPTURE_REFUSED",
     "CAPTURE_SESSION_HEADER",
     "CAPTURE_URL_SEGMENT",
     "CaptureHeaderProblem",
@@ -43,10 +48,12 @@ __all__ = [
     "DEFAULT_LINK_DAYS",
     "DEFAULT_RETENTION_DAYS",
     "LINK_TOKEN_PREFIX",
+    "MAX_ALLOWED_CIDRS",
     "MAX_CALLS_PER_SESSION",
     "MAX_LINK_DAYS",
     "MAX_LIVE_SESSIONS_PER_TENANT",
     "MAX_NAME_CHARS",
+    "MAX_NEW_SESSIONS_PER_CALLER",
     "MAX_RETENTION_DAYS",
     "MIN_RETENTION_DAYS",
     "ORIGINS",
@@ -66,6 +73,9 @@ __all__ = [
 
 #: The request header that tags a call, and the response header that says what happened to it.
 CAPTURE_HEADER = "X-Mock-Capture"
+
+#: The ``X-Mock-Capture`` response value of a tagged call whose caller may not record (#7730).
+CAPTURE_REFUSED = "refused; reason=not-allowed"
 
 #: Response header naming the session a tagged call was queued for (``<consumer>@<version>``).
 CAPTURE_SESSION_HEADER = "X-Mock-Capture-Session"
@@ -87,6 +97,12 @@ MAX_CALLS_PER_SESSION = 5000
 #: Live sessions one tenant may have; a call that would open another is counted on the tenant.
 MAX_LIVE_SESSIONS_PER_TENANT = 500
 
+#: Sessions one API key, or one allow-listed address, may open in one flush of the mock (#7730).
+MAX_NEW_SESSIONS_PER_CALLER = 20
+
+#: Entries a workspace's capture allow-list may hold (the database checks the same bound).
+MAX_ALLOWED_CIDRS = 100
+
 #: Private capture URLs: the token prefix, and how many days a link lasts by default and at most.
 LINK_TOKEN_PREFIX = "mcap_"
 DEFAULT_LINK_DAYS = 7
@@ -98,11 +114,18 @@ ORIGINS = ("spec", "scenario", "session", "chaos", "forced", "off-spec", "reject
 #: Why a tagged call was not stored, by code; each is said on the response or counted on a session.
 REFUSAL_REASONS: Dict[str, str] = {
     "invalid-tag": "X-Mock-Capture must be <consumer>@<version>, e.g. orders-ui@3.4.0.",
+    "not-allowed": (
+        "Recording needs an API key of this workspace in X-Api-Key, a capture URL, or an address on the "
+        "workspace's capture allow-list."
+    ),
     "unknown-link": "This capture URL is unknown, revoked or expired.",
     "link-mismatch": "This capture URL belongs to another mock version.",
     "queue-full": "Too many calls are waiting to be written; this one was not recorded.",
     "session-full": f"The session already holds {MAX_CALLS_PER_SESSION} calls.",
     "too-many-sessions": f"The workspace already has {MAX_LIVE_SESSIONS_PER_TENANT} live capture sessions.",
+    "too-many-new-sessions": (
+        f"One API key or address opened more than {MAX_NEW_SESSIONS_PER_CALLER} capture sessions at once."
+    ),
     "credential-residual": "Something credential-shaped survived redaction, so the call was not stored.",
     "write-failed": "The call could not be written.",
     "unstorable": "The database refused this call's data, so it was not stored; the other calls were.",

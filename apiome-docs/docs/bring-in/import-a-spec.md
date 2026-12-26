@@ -192,8 +192,9 @@ types all stay.
 written** and print the server's warnings with the result (`warnings` under `--json`). The CLI
 still checks the document against the OpenAPI schema before uploading, but only to tell you: a
 document that does not satisfy it gets a `local_validation_failed` warning on stderr and is
-uploaded anyway. The CLI stops before uploading (exit code 2) only when it cannot read the
-document, the document has no supported `openapi` / `swagger` version, a `$ref` inside it points
+uploaded anyway. A `pattern` is read as ECMAScript, and a default whose pattern cannot be checked
+on your machine is not reported. The CLI stops before uploading (exit code 2) only when it cannot
+read the document, the document holds a number JSON cannot carry (`.nan` or `.inf` in YAML), it has no supported `openapi` / `swagger` version, a `$ref` inside it points
 nowhere, or no project name and version can be read from `info`.
 
 ## Check quality before importing

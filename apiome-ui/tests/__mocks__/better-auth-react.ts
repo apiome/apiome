@@ -18,7 +18,7 @@ export function createAuthClient(): unknown {
     }),
     signIn: {
       email: async () => ({ data: null, error: null }),
-      oauth2: async () => ({ data: null, error: null }),
+      social: async () => ({ data: null, error: null }),
       social: async () => ({ data: null, error: null }),
       sso: async () => ({ data: null, error: null }),
     },
