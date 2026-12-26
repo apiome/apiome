@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { FileText, CheckCircle2, AlertTriangle, FileCode, Copy, Trash2 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import type { FileMetadataPreview } from '../../../utils/openapi-analyzer';
 import { extractFileMetadataInWorker } from '../../../utils/spec-analysis-client';
 import dynamic from 'next/dynamic';
@@ -301,37 +302,39 @@ export const ClipboardImportPanel: React.FC<ClipboardImportPanelProps> = ({
           Specification Content
         </label>
         <div className="rounded-lg overflow-hidden border border-border-strong">
-          <Editor
-            height="300px"
-            language={getEditorLanguage()}
-            value={content}
-            onChange={handleEditorChange}
-            onMount={handleEditorMount}
-            theme="vs-dark"
-            options={{
-              minimap: { enabled: false },
-              scrollBeyondLastLine: false,
-              fontSize: CODE_EDITOR_FONT_SIZE,
-              lineNumbers: 'on',
-              folding: true,
-              wordWrap: 'on',
-              wrappingIndent: 'indent',
-              automaticLayout: true,
-              tabSize: 2,
-              insertSpaces: true,
-              formatOnPaste: true,
-              renderWhitespace: 'selection',
-              scrollbar: {
-                verticalScrollbarSize: 10,
-                horizontalScrollbarSize: 10,
-              },
-              padding: {
-                top: 8,
-                bottom: 8,
-              },
-              placeholder: 'Paste your OpenAPI, Swagger, or JSON Schema content here...',
-            }}
-          />
+          <PanelErrorBoundary what="the specification editor">
+            <Editor
+              height="300px"
+              language={getEditorLanguage()}
+              value={content}
+              onChange={handleEditorChange}
+              onMount={handleEditorMount}
+              theme="vs-dark"
+              options={{
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                fontSize: CODE_EDITOR_FONT_SIZE,
+                lineNumbers: 'on',
+                folding: true,
+                wordWrap: 'on',
+                wrappingIndent: 'indent',
+                automaticLayout: true,
+                tabSize: 2,
+                insertSpaces: true,
+                formatOnPaste: true,
+                renderWhitespace: 'selection',
+                scrollbar: {
+                  verticalScrollbarSize: 10,
+                  horizontalScrollbarSize: 10,
+                },
+                padding: {
+                  top: 8,
+                  bottom: 8,
+                },
+                placeholder: 'Paste your OpenAPI, Swagger, or JSON Schema content here...',
+              }}
+            />
+          </PanelErrorBoundary>
         </div>
         <div className="flex items-center justify-between text-xs text-fg-muted">
           <span>{content.length.toLocaleString()} characters</span>

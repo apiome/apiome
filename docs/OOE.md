@@ -207,7 +207,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 110 | ✅ [#7688](https://github.com/apiome/apiome/issues/7688) | S | R23.22 · cli | Y | Import: text and tabs inside YAML strings are changed, and JSON with a byte-order mark is refused (RCC-23). |
 | 111 | ⬜ [#7645](https://github.com/apiome/apiome/issues/7645) | M | R23.23 · mcp | Y | Audit rows are lost in a database outage, and shutdown hangs (RCM-14). |
 | 112 | ⬜ [#7646](https://github.com/apiome/apiome/issues/7646) | S | R23.24 · mcp | Y | One failed read gives a paying workspace the Free limits, for up to a day (RCM-15). |
-| 113 | ⬜ [#7820](https://github.com/apiome/apiome/issues/7820) | M | R23.25 · ui | Y | No error, loading or not-found page: one failing screen takes down the whole application (RCU-16). |
+| 113 | ✅ [#7820](https://github.com/apiome/apiome/issues/7820) | M | R23.25 · ui | Y | No error, loading or not-found page: one failing screen takes down the whole application (RCU-16). |
 | 114 | ⬜ [#7866](https://github.com/apiome/apiome/issues/7866) | M | R23.26 · ui | Y | Unsaved edits are thrown away without asking (RCU-62). |
 | 115 | ⬜ [#7609](https://github.com/apiome/apiome/issues/7609) | M | R23.27 · browse | Y | Browse pages are never cached, and have no not-found page, so a traffic spike goes straight to the database (RCB-30). |
 | 116 | ⬜ [#7797](https://github.com/apiome/apiome/issues/7797) | S | R23.28 · db · docs | Y | The database README's instructions would destroy the database (RDB-28). |

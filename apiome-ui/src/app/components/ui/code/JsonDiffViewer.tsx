@@ -3,6 +3,7 @@
 import * as React from 'react';
 import dynamic from 'next/dynamic';
 import { cn } from '../../../../../lib/utils';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import {
   CODE_BLOCK_FONT_SIZE,
   CODE_BLOCK_LINE_HEIGHT,
@@ -107,47 +108,49 @@ export function JsonDiffViewer({
         className,
       )}
     >
-      <MonacoDiffEditor
-        height={height}
-        language={language}
-        theme={isDark ? DIFF_DARK_THEME_ID : 'light'}
-        beforeMount={(monaco) => monaco.editor.defineTheme(DIFF_DARK_THEME_ID, DIFF_DARK_THEME)}
-        original={original}
-        modified={modified}
-        // Each side is an ARIA input field; the diff-level label options do not reach them.
-        onMount={(editor) => {
-          editor.getOriginalEditor().updateOptions({ ariaLabel: originalAriaLabel });
-          editor.getModifiedEditor().updateOptions({ ariaLabel: modifiedAriaLabel });
-        }}
-        options={{
-          readOnly: true,
-          domReadOnly: true,
-          renderSideBySide: mode === 'split',
-          minimap: { enabled: false },
-          lineNumbers: 'on',
-          lineNumbersMinChars: 3,
-          folding: false,
-          fontSize: CODE_BLOCK_FONT_SIZE,
-          lineHeight: CODE_BLOCK_LINE_HEIGHT,
-          padding: { top: 8, bottom: 8 },
-          scrollBeyondLastLine: false,
-          diffWordWrap: 'on',
-          wordWrap: 'on',
-          renderLineHighlight: 'none',
-          renderOverviewRuler: false,
-          hideCursorInOverviewRuler: true,
-          enableSplitViewResizing: false,
-          hideUnchangedRegions: { enabled: hideUnchangedRegions },
-          scrollbar: {
-            verticalScrollbarSize: 8,
-            horizontalScrollbarSize: 8,
-            alwaysConsumeMouseWheel: false,
-          },
-          contextmenu: false,
-          links: false,
-          automaticLayout: true,
-        }}
-      />
+      <PanelErrorBoundary what="the comparison">
+        <MonacoDiffEditor
+          height={height}
+          language={language}
+          theme={isDark ? DIFF_DARK_THEME_ID : 'light'}
+          beforeMount={(monaco) => monaco.editor.defineTheme(DIFF_DARK_THEME_ID, DIFF_DARK_THEME)}
+          original={original}
+          modified={modified}
+          // Each side is an ARIA input field; the diff-level label options do not reach them.
+          onMount={(editor) => {
+            editor.getOriginalEditor().updateOptions({ ariaLabel: originalAriaLabel });
+            editor.getModifiedEditor().updateOptions({ ariaLabel: modifiedAriaLabel });
+          }}
+          options={{
+            readOnly: true,
+            domReadOnly: true,
+            renderSideBySide: mode === 'split',
+            minimap: { enabled: false },
+            lineNumbers: 'on',
+            lineNumbersMinChars: 3,
+            folding: false,
+            fontSize: CODE_BLOCK_FONT_SIZE,
+            lineHeight: CODE_BLOCK_LINE_HEIGHT,
+            padding: { top: 8, bottom: 8 },
+            scrollBeyondLastLine: false,
+            diffWordWrap: 'on',
+            wordWrap: 'on',
+            renderLineHighlight: 'none',
+            renderOverviewRuler: false,
+            hideCursorInOverviewRuler: true,
+            enableSplitViewResizing: false,
+            hideUnchangedRegions: { enabled: hideUnchangedRegions },
+            scrollbar: {
+              verticalScrollbarSize: 8,
+              horizontalScrollbarSize: 8,
+              alwaysConsumeMouseWheel: false,
+            },
+            contextmenu: false,
+            links: false,
+            automaticLayout: true,
+          }}
+        />
+      </PanelErrorBoundary>
     </div>
   );
 }

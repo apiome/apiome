@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useMemo, useState } from 'react';
+import { PanelErrorBoundary } from '../../../errors/PanelErrorBoundary';
 import { EmptyState } from '../../../ui/EmptyState';
 import { ExportErdView } from './ExportErdView';
 import { isStudioViz, trackStudioEvent } from './studioTelemetry';
@@ -160,12 +161,14 @@ export function ArtifactVizPanel({
   if (view === 'erd') {
     if (relational && relational.tables.length === 0) return nothing;
     return relational ? (
-      <ExportErdView
-        schema={relational}
-        selectedEntityKey={selectedEntityKey}
-        onSelectEntityKey={onSelectEntityKey}
-        className={className}
-      />
+      <PanelErrorBoundary key={view} what="this picture">
+        <ExportErdView
+          schema={relational}
+          selectedEntityKey={selectedEntityKey}
+          onSelectEntityKey={onSelectEntityKey}
+          className={className}
+        />
+      </PanelErrorBoundary>
     ) : (
       nothing
     );
@@ -174,12 +177,14 @@ export function ArtifactVizPanel({
   if (!graph || graph.nodes.length === 0) return nothing;
   const title = modes.find((mode) => mode.kind === view)?.label ?? view;
   return (
-    <ExportVizGraphView
-      graph={graph}
-      title={title}
-      selectedEntityKey={selectedEntityKey}
-      onSelectEntityKey={onSelectEntityKey}
-      className={className}
-    />
+    <PanelErrorBoundary key={view} what="this picture">
+      <ExportVizGraphView
+        graph={graph}
+        title={title}
+        selectedEntityKey={selectedEntityKey}
+        onSelectEntityKey={onSelectEntityKey}
+        className={className}
+      />
+    </PanelErrorBoundary>
   );
 }

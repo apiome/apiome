@@ -68,6 +68,7 @@ import {
 } from '@lib/repository-file-spec-metadata';
 import type { AnalysisResult } from '@/app/utils/openapi-analyzer';
 import { analyzeSpecificationInWorker } from '@/app/utils/spec-analysis-client';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { RepositoryFileSpecRelationshipFlow } from '@/app/components/ade/dashboard/repositories/RepositoryFileSpecRelationshipFlow';
 import type { RepositoryFileStagedImportTarget } from '@/app/components/ade/dashboard/repositories/repositoryFileStagedImport';
 import { CODE_BLOCK_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
@@ -1043,25 +1044,27 @@ export function RepositoryFileDetail({
         ) : null}
       </div>
       <div className="repo-file-viewer__code">
-        <MonacoEditor
-          height="100%"
-          path={file.path}
-          language={monacoLanguage}
-          value={payload?.content ?? ''}
-          theme={isDark ? 'vs-dark' : 'light'}
-          options={{
-            readOnly: true,
-            minimap: { enabled: true },
-            scrollBeyondLastLine: false,
-            fontSize: CODE_BLOCK_FONT_SIZE,
-            wordWrap: 'on',
-            lineNumbers: 'on',
-            folding: true,
-            padding: { top: 8, bottom: 8 },
-            renderWhitespace: 'selection',
-            automaticLayout: true,
-          }}
-        />
+        <PanelErrorBoundary key={file.id} what="the file’s source">
+          <MonacoEditor
+            height="100%"
+            path={file.path}
+            language={monacoLanguage}
+            value={payload?.content ?? ''}
+            theme={isDark ? 'vs-dark' : 'light'}
+            options={{
+              readOnly: true,
+              minimap: { enabled: true },
+              scrollBeyondLastLine: false,
+              fontSize: CODE_BLOCK_FONT_SIZE,
+              wordWrap: 'on',
+              lineNumbers: 'on',
+              folding: true,
+              padding: { top: 8, bottom: 8 },
+              renderWhitespace: 'selection',
+              automaticLayout: true,
+            }}
+          />
+        </PanelErrorBoundary>
       </div>
       {payload?.truncated ? (
         <Alert variant="warn" bar>
@@ -1416,7 +1419,9 @@ export function RepositoryFileDetail({
                         </Alert>
                       ) : null}
                       <div className="min-h-0 flex-1">
-                        <RepositoryFileSpecRelationshipFlow document={vizAnalysis?.document} />
+                        <PanelErrorBoundary key={file.id} what="the relationship diagram">
+                          <RepositoryFileSpecRelationshipFlow document={vizAnalysis?.document} />
+                        </PanelErrorBoundary>
                       </div>
                     </>
                   )}

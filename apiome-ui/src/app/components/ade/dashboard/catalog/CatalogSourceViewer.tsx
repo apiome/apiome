@@ -28,6 +28,7 @@ import { monacoLanguageForCatalogFormat } from '@/app/utils/catalog-source-langu
 import type { CatalogSource } from '@/app/utils/catalog-format-registry';
 import { Card } from '@/app/components/ui/Card';
 import { ErrorState } from '@/app/components/ui/ErrorState';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { cn } from '@lib/utils';
 import { CatalogCodeSkeleton } from '@/app/components/ade/catalog/CatalogSkeletons';
 import { CODE_EDITOR_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
@@ -381,31 +382,33 @@ export function CatalogSourceViewer({
             className="cid-code-pane mt-3 overflow-hidden rounded-xl border border-border"
           >
             {status === 'loaded' ? (
-              <MonacoEditor
-                height="100%"
-                language={language}
-                value={raw}
-                theme="vs-dark"
-                options={{
-                  // The editor's input names the pane for assistive technology (RC6-H2, #6209).
-                  ariaLabel: 'Source code',
-                  readOnly: true,
-                  domReadOnly: true,
-                  minimap: { enabled: true },
-                  fontSize: CODE_EDITOR_FONT_SIZE,
-                  fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
-                  lineNumbers: 'on',
-                  scrollBeyondLastLine: false,
-                  wordWrap: wrap ? 'on' : 'off',
-                  padding: { top: 14, bottom: 14 },
-                  automaticLayout: true,
-                }}
-                onMount={(editor: RevealableEditor) => {
-                  editorRef.current = editor;
-                  revealLine(highlightLine);
-                  revealRange(highlightRange);
-                }}
-              />
+              <PanelErrorBoundary what="the source">
+                <MonacoEditor
+                  height="100%"
+                  language={language}
+                  value={raw}
+                  theme="vs-dark"
+                  options={{
+                    // The editor's input names the pane for assistive technology (RC6-H2, #6209).
+                    ariaLabel: 'Source code',
+                    readOnly: true,
+                    domReadOnly: true,
+                    minimap: { enabled: true },
+                    fontSize: CODE_EDITOR_FONT_SIZE,
+                    fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
+                    lineNumbers: 'on',
+                    scrollBeyondLastLine: false,
+                    wordWrap: wrap ? 'on' : 'off',
+                    padding: { top: 14, bottom: 14 },
+                    automaticLayout: true,
+                  }}
+                  onMount={(editor: RevealableEditor) => {
+                    editorRef.current = editor;
+                    revealLine(highlightLine);
+                    revealRange(highlightRange);
+                  }}
+                />
+              </PanelErrorBoundary>
             ) : status === 'error' ? (
               // RC6-H3 (#6210): the shared error state; its retry re-arms the one-shot read.
               <ErrorState

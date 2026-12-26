@@ -40,6 +40,7 @@ import {
   type GraphNodeLabel,
 } from '@lib/graph';
 import { BlastRadiusDrawer } from './BlastRadiusDrawer';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { DependencyGraphSvg } from './DependencyGraphSvg';
 import { GraphOwnerBadge } from './GraphOwnerBadge';
 import { SuggestedConsumers } from './SuggestedConsumers';
@@ -263,7 +264,9 @@ export function DependenciesPanel({ kind, id, active, label, showGraphLink = tru
               <figcaption className="dg-figure__caption">
                 Graph · depth 2 · press + on a node to draw its own dependencies
               </figcaption>
-              <DependencyGraphSvg layout={layout} onToggle={toggle} loadingIds={loadingIds} />
+              <PanelErrorBoundary key={id} what="the dependency graph">
+                <DependencyGraphSvg layout={layout} onToggle={toggle} loadingIds={loadingIds} />
+              </PanelErrorBoundary>
             </figure>
           ) : null}
           {loaded && loaded.edges.length >= EDGE_PAGE_LIMIT ? (

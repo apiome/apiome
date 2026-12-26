@@ -35,6 +35,7 @@ import { findReferenceConflicts } from '../../../utils/reference-conflict-detect
 import { TAB_LIST_CLASS, tabTriggerClass } from '../../ui/tabStyles';
 import { CODE_BLOCK_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
 import { SVG_TEXT_SIZE } from '@/app/components/ui/svgTypography';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 
 interface PreviewPanelProps {
   analysis: AnalysisResult;
@@ -1011,29 +1012,31 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
             </p>
           </div>
           <div className="h-[500px]">
-            <ReactFlowProvider>
-              <ReactFlow
-                nodes={chartNodes}
-                edges={chartEdges}
-                nodeTypes={previewNodeTypes}
-                fitView
-                fitViewOptions={{ padding: 0.2 }}
-                nodesDraggable={true}
-                nodesConnectable={false}
-                elementsSelectable={true}
-                minZoom={0.2}
-                maxZoom={2}
-                proOptions={{ hideAttribution: true }}
-              >
-                <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-                <Controls showInteractive={false} />
-                <MiniMap
-                  nodeColor={(node) => node.data?.selected ? '#6366f1' : '#9ca3af'}
-                  maskColor="rgba(0, 0, 0, 0.1)"
-                  className="bg-inset"
-                />
-              </ReactFlow>
-            </ReactFlowProvider>
+            <PanelErrorBoundary what="the relationship diagram">
+              <ReactFlowProvider>
+                <ReactFlow
+                  nodes={chartNodes}
+                  edges={chartEdges}
+                  nodeTypes={previewNodeTypes}
+                  fitView
+                  fitViewOptions={{ padding: 0.2 }}
+                  nodesDraggable={true}
+                  nodesConnectable={false}
+                  elementsSelectable={true}
+                  minZoom={0.2}
+                  maxZoom={2}
+                  proOptions={{ hideAttribution: true }}
+                >
+                  <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+                  <Controls showInteractive={false} />
+                  <MiniMap
+                    nodeColor={(node) => node.data?.selected ? '#6366f1' : '#9ca3af'}
+                    maskColor="rgba(0, 0, 0, 0.1)"
+                    className="bg-inset"
+                  />
+                </ReactFlow>
+              </ReactFlowProvider>
+            </PanelErrorBoundary>
           </div>
         </div>
       )}
@@ -1461,41 +1464,45 @@ export function PreviewPanel({ analysis, onImportOptionsChange }: PreviewPanelPr
                   </>
                 ) : viewMode === 'json' ? (
                   <div className="rounded-lg overflow-hidden border border-border">
-                    <Editor
-                      height="350px"
-                      defaultLanguage="json"
-                      value={JSON.stringify(selectedSchema, null, 2)}
-                      theme="vs-dark"
-                      options={{
-                        readOnly: true,
-                        minimap: { enabled: false },
-                        scrollBeyondLastLine: false,
-                        fontSize: CODE_BLOCK_FONT_SIZE,
-                        lineNumbers: 'on',
-                        folding: true,
-                        wordWrap: 'on',
-                        wrappingIndent: 'indent',
-                      }}
-                    />
+                    <PanelErrorBoundary key={`json:${selectedSchemaName}`} what="the schema’s JSON">
+                      <Editor
+                        height="350px"
+                        defaultLanguage="json"
+                        value={JSON.stringify(selectedSchema, null, 2)}
+                        theme="vs-dark"
+                        options={{
+                          readOnly: true,
+                          minimap: { enabled: false },
+                          scrollBeyondLastLine: false,
+                          fontSize: CODE_BLOCK_FONT_SIZE,
+                          lineNumbers: 'on',
+                          folding: true,
+                          wordWrap: 'on',
+                          wrappingIndent: 'indent',
+                        }}
+                      />
+                    </PanelErrorBoundary>
                   </div>
                 ) : (
                   <div className="rounded-lg overflow-hidden border border-border">
-                    <Editor
-                      height="350px"
-                      defaultLanguage="yaml"
-                      value={YAML.stringify(selectedSchema)}
-                      theme="vs-dark"
-                      options={{
-                        readOnly: true,
-                        minimap: { enabled: false },
-                        scrollBeyondLastLine: false,
-                        fontSize: CODE_BLOCK_FONT_SIZE,
-                        lineNumbers: 'on',
-                        folding: true,
-                        wordWrap: 'on',
-                        wrappingIndent: 'indent',
-                      }}
-                    />
+                    <PanelErrorBoundary key={`yaml:${selectedSchemaName}`} what="the schema’s YAML">
+                      <Editor
+                        height="350px"
+                        defaultLanguage="yaml"
+                        value={YAML.stringify(selectedSchema)}
+                        theme="vs-dark"
+                        options={{
+                          readOnly: true,
+                          minimap: { enabled: false },
+                          scrollBeyondLastLine: false,
+                          fontSize: CODE_BLOCK_FONT_SIZE,
+                          lineNumbers: 'on',
+                          folding: true,
+                          wordWrap: 'on',
+                          wrappingIndent: 'indent',
+                        }}
+                      />
+                    </PanelErrorBoundary>
                   </div>
                 )}
               </div>

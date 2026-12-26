@@ -25,6 +25,7 @@ import { Button } from '@/app/components/ui/Button';
 import { Dialog, DialogContent, DialogFooter } from '@/app/components/ui/Dialog';
 import { ErrorState } from '@/app/components/ui/ErrorState';
 import { CatalogCodeSkeleton } from '@/app/components/ade/catalog/CatalogSkeletons';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { LoadingState } from '@/app/components/ui/LoadingState';
 import { Segmented, SegmentedItem } from '@/app/components/ui/Segmented';
 import { CODE_EDITOR_FONT_SIZE } from '@/app/components/ui/code/editorTypography';
@@ -170,14 +171,16 @@ export default function SpecViewerDialog({
                 data-testid="spec-viewer-error"
               />
             ) : (
-              <Editor
-                height="100%"
-                language={format}
-                value={renderSpec(spec, format)}
-                theme={monaco.theme}
-                beforeMount={monaco.beforeMount}
-                options={{ readOnly: true, minimap: { enabled: true }, fontSize: CODE_EDITOR_FONT_SIZE }}
-              />
+              <PanelErrorBoundary key={version?.id} what="the specification">
+                <Editor
+                  height="100%"
+                  language={format}
+                  value={renderSpec(spec, format)}
+                  theme={monaco.theme}
+                  beforeMount={monaco.beforeMount}
+                  options={{ readOnly: true, minimap: { enabled: true }, fontSize: CODE_EDITOR_FONT_SIZE }}
+                />
+              </PanelErrorBoundary>
             )}
           </div>
 
