@@ -41,6 +41,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Alert, AlertTitle } from '@/app/components/ui/Alert';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { Badge, type BadgeTone } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
@@ -1253,19 +1254,21 @@ function SourceMethodInput(props: SourceStepProps) {
         <div className="prm-field">
           <Label htmlFor="paste-schema">Paste JSON or YAML</Label>
           <div className="prm-editor" id="paste-schema">
-            <MonacoEditor
-              height="20rem"
-              language="json"
-              theme={monacoTheme.theme}
-              beforeMount={monacoTheme.beforeMount}
-              value={schemaText}
-              onChange={onSchemaTextChange}
-              options={{
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                fontSize: CODE_EDITOR_FONT_SIZE,
-              }}
-            />
+            <PanelErrorBoundary what="the schema editor">
+              <MonacoEditor
+                height="20rem"
+                language="json"
+                theme={monacoTheme.theme}
+                beforeMount={monacoTheme.beforeMount}
+                value={schemaText}
+                onChange={onSchemaTextChange}
+                options={{
+                  minimap: { enabled: false },
+                  scrollBeyondLastLine: false,
+                  fontSize: CODE_EDITOR_FONT_SIZE,
+                }}
+              />
+            </PanelErrorBoundary>
           </div>
           <div className="prm-editor__bar">
             {hasDocument ? <p className="prm-hint">Document parsed.</p> : <span />}

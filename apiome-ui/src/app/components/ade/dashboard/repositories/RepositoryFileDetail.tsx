@@ -1044,25 +1044,27 @@ export function RepositoryFileDetail({
         ) : null}
       </div>
       <div className="repo-file-viewer__code">
-        <MonacoEditor
-          height="100%"
-          path={file.path}
-          language={monacoLanguage}
-          value={payload?.content ?? ''}
-          theme={isDark ? 'vs-dark' : 'light'}
-          options={{
-            readOnly: true,
-            minimap: { enabled: true },
-            scrollBeyondLastLine: false,
-            fontSize: CODE_BLOCK_FONT_SIZE,
-            wordWrap: 'on',
-            lineNumbers: 'on',
-            folding: true,
-            padding: { top: 8, bottom: 8 },
-            renderWhitespace: 'selection',
-            automaticLayout: true,
-          }}
-        />
+        <PanelErrorBoundary key={file.id} what="the file’s source">
+          <MonacoEditor
+            height="100%"
+            path={file.path}
+            language={monacoLanguage}
+            value={payload?.content ?? ''}
+            theme={isDark ? 'vs-dark' : 'light'}
+            options={{
+              readOnly: true,
+              minimap: { enabled: true },
+              scrollBeyondLastLine: false,
+              fontSize: CODE_BLOCK_FONT_SIZE,
+              wordWrap: 'on',
+              lineNumbers: 'on',
+              folding: true,
+              padding: { top: 8, bottom: 8 },
+              renderWhitespace: 'selection',
+              automaticLayout: true,
+            }}
+          />
+        </PanelErrorBoundary>
       </div>
       {payload?.truncated ? (
         <Alert variant="warn" bar>

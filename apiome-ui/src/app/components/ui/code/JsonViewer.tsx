@@ -4,6 +4,7 @@ import * as React from 'react';
 import dynamic from 'next/dynamic';
 import { Braces, Check, Copy } from 'lucide-react';
 import { cn } from '../../../../../lib/utils';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import {
   CODE_BLOCK_FONT_SIZE,
   CODE_BLOCK_LINE_HEIGHT,
@@ -103,32 +104,34 @@ export function JsonViewer({ value, label, language = 'json', maxLines = 24, cla
       ) : null}
       <div className="relative bg-white dark:bg-[#1e1e1e]">
         {!label ? <div className="absolute right-1.5 top-1.5 z-raised">{copyButton}</div> : null}
-        <MonacoEditor
-          height={height}
-          language={language}
-          theme={isDark ? 'vs-dark' : 'light'}
-          value={value}
-          options={{
-            readOnly: true,
-            domReadOnly: true,
-            minimap: { enabled: false },
-            lineNumbers: 'on',
-            lineNumbersMinChars: 3,
-            folding: true,
-            fontSize: CODE_BLOCK_FONT_SIZE,
-            lineHeight: CODE_BLOCK_LINE_HEIGHT,
-            padding: { top: 8, bottom: 8 },
-            scrollBeyondLastLine: false,
-            wordWrap: 'on',
-            renderLineHighlight: 'none',
-            overviewRulerLanes: 0,
-            hideCursorInOverviewRuler: true,
-            scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, alwaysConsumeMouseWheel: false },
-            contextmenu: false,
-            links: false,
-            automaticLayout: true,
-          }}
-        />
+        <PanelErrorBoundary what="the code">
+          <MonacoEditor
+            height={height}
+            language={language}
+            theme={isDark ? 'vs-dark' : 'light'}
+            value={value}
+            options={{
+              readOnly: true,
+              domReadOnly: true,
+              minimap: { enabled: false },
+              lineNumbers: 'on',
+              lineNumbersMinChars: 3,
+              folding: true,
+              fontSize: CODE_BLOCK_FONT_SIZE,
+              lineHeight: CODE_BLOCK_LINE_HEIGHT,
+              padding: { top: 8, bottom: 8 },
+              scrollBeyondLastLine: false,
+              wordWrap: 'on',
+              renderLineHighlight: 'none',
+              overviewRulerLanes: 0,
+              hideCursorInOverviewRuler: true,
+              scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, alwaysConsumeMouseWheel: false },
+              contextmenu: false,
+              links: false,
+              automaticLayout: true,
+            }}
+          />
+        </PanelErrorBoundary>
       </div>
     </div>
   );
