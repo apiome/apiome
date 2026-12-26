@@ -13,10 +13,11 @@ the rules the command applies to the response, so they can be tested without a s
 from __future__ import annotations
 
 import hashlib
-import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import quote
+
+from apiome_cli.client.disposition import filename_from_disposition
 
 __all__ = [
     "digest_problem",
@@ -26,10 +27,6 @@ __all__ = [
     "original_suffix",
     "target_path",
 ]
-
-_FILENAME_STAR = re.compile(r"filename\*\s*=\s*UTF-8''([^;]+)", re.IGNORECASE)
-_FILENAME = re.compile(r'filename\s*=\s*"([^"]*)"', re.IGNORECASE)
-
 
 def original_suffix(part: str | None) -> str:
     """The path after ``…/{version_record_id}``: ``/original`` or ``/original/<part>`` (URL-quoted).
@@ -55,16 +52,7 @@ def download_name(disposition: str | None, fallback: str = "original") -> str:
     Returns:
         A bare file name: any directory part (``../``, ``a/b``) is dropped.
     """
-    name = None
-    if disposition:
-        star = _FILENAME_STAR.search(disposition)
-        plain = _FILENAME.search(disposition)
-        if star:
-            name = unquote(star.group(1).strip())
-        elif plain:
-            name = plain.group(1)
-    name = (name or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
-    return name if name not in ("", ".", "..") else fallback
+    return filename_from_disposition(disposition) or fallback
 
 
 def target_path(output: Path, offered_name: str) -> Path:

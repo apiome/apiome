@@ -113,7 +113,8 @@ Follow [Command Line Interface Guidelines](https://clig.dev/):
 | `src/apiome_cli/output_diff.py` | Against-ref parse, `--fail-on` threshold, text/json formatting for `diff` (CTG-2.1) |
 | `src/apiome_cli/client/conversion_output.py` | Fidelity summary + mandatory-warning formatting and low-tier detection for `convert` (MFI-22.6) |
 | `src/apiome_cli/client/export_registry.py` | Emitter-registry export client: targets discovery (`GET /export/targets`) + dry-run fidelity preview (`POST /export/preview`) + projection evidence paging (`POST /export/projection-evidence`, EFP-2.1) + target resolution for generic export (MFX-9.4 / MFX-8.1) |
-| `src/apiome_cli/client/export_jobs.py` | Async export job client: submit (`POST /export/jobs`), poll (`GET …/jobs/{id}`), download (`GET …/download`) for generic `export <format>` (MFX-8.1) |
+| `src/apiome_cli/client/export_jobs.py` | Async export job client: submit (`POST /export/jobs`), poll (`GET …/jobs/{id}`), download (`GET …/download`, the path built from `api_paths` — never the job result's `download_path`) for generic `export <format>` (MFX-8.1) |
+| `src/apiome_cli/client/disposition.py` | The one `Content-Disposition` parser; `safe_filename` reduces every server-sent file name to a bare name before it is joined to a local folder |
 | `src/apiome_cli/export_dispatch.py` | Generic export runner: resolve target, poll job, write single file or unzip bundle to `--out` (MFX-8.1) |
 | `src/apiome_cli/client/export_document.py` | Emit-document client: `POST /export/document` → emitted bytes for `export asyncapi`, `export grpc`, `export graphql`, `export avro`, and other non-OpenAPI targets (MFX-11.5, MFX-12.5, MFX-13.5, MFX-19.5) |
 | `src/apiome_cli/export_output.py` | Export fidelity advisory + loss table formatting, lossy gating (`--force` or TTY confirm), and targets-table rows for `export` (MFX-8.2 / MFX-9.4) |
