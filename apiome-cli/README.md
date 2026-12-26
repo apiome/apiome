@@ -84,6 +84,7 @@ Settings resolve in this order (highest wins first):
 | `APIOME_TENANT_ID` | Tenant UUID (optional; some operations need tenant scope) |
 | `APIOME_API_KEY` | API key sent as `X-API-Key` (required for Tier 2 API-key-authenticated commands/routes, including list and import) |
 | `APIOME_SESSION_TOKEN` | UI session bearer token from `POST /auth/login` (required for `mcp policy` and `mcp key capabilities`; `auth` commands use it when set) |
+| `APIOME_REGISTRY_AUTHORIZATION` | `apiome import avro --registry` only: the `Authorization` header value for the schema registry (`Bearer …`, `Basic …`) |
 | `PACT_BROKER_BASE_URL` | `apiome pact` only: the broker base URL `https://<api>/v1/tenants/<tenant>/pact-broker` (names the API and the workspace); wins over `APIOME_BASE_URL` / `APIOME_TENANT_ID`, loses to the root `--base-url` and the command's `--broker-base-url` |
 | `PACT_BROKER_TOKEN` | `apiome pact` only: the workspace API key; wins over `APIOME_API_KEY`, loses to `--api-key` and `--broker-token` |
 | `NO_COLOR` | Set to any non-empty value to disable colour ([no-color.org](https://no-color.org)) |
@@ -329,6 +330,17 @@ document (the REST service compiles it with `buf`); a proto that `import`s sibli
 files needs those resolved server-side. Importing from a **live gRPC Server
 Reflection endpoint** is a server-side crawl (not an HTTP document fetch), surfaced
 through the `grpc` source card's *discovery* input rather than this document seam.
+
+### Credentials in a source URL
+
+A URL you import from may carry a secret: `user:password@`, a query token or a provider API key in
+its path. The CLI never prints it. Messages show the scheme, the host and at most the first path
+segment (`https://mainnet.example.io/v3/…`), and the pre-flight of `--min-grade` / `--fail-on` sends
+Apiome no more than that. A URL fetch reads at most 64 MiB.
+
+A schema registry (`apiome import avro --registry`) also takes its sign-in outside the URL:
+`APIOME_REGISTRY_AUTHORIZATION` holds the `Authorization` value, and `--header 'Name: value'` adds
+any header. Both go to the registry only.
 
 ### Pre-flight and CI quality gates
 

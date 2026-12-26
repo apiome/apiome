@@ -15,6 +15,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from apiome_cli.import_.fetch import fetch_external, redact_url, redact_urls
+
 #: The JSON-RPC 2.0 ``rpc.discover`` call.
 DISCOVER_REQUEST = {"jsonrpc": "2.0", "id": 1, "method": "rpc.discover", "params": []}
 
@@ -53,7 +55,7 @@ def openrpc_document_from_reply(body: str, *, url: str) -> bytes:
 
     Args:
         body: The HTTP response body.
-        url: The endpoint, for messages.
+        url: The endpoint, for messages (shown redacted).
 
     Returns:
         The reply's ``result`` as indented UTF-8 JSON.
@@ -62,28 +64,29 @@ def openrpc_document_from_reply(body: str, *, url: str) -> bytes:
         OSError: When the reply is not JSON-RPC, carries an error (``-32601`` = the service does
             not implement ``rpc.discover``), or its ``result`` is not an object.
     """
+    shown = redact_url(url)
     try:
         reply = json.loads(body)
     except ValueError as exc:
-        raise OSError(f"{url} did not answer rpc.discover with JSON") from exc
+        raise OSError(f"{shown} did not answer rpc.discover with JSON") from exc
     if isinstance(reply, list) and len(reply) == 1:
         reply = reply[0]
     if not isinstance(reply, dict):
-        raise OSError(f"{url} did not answer rpc.discover with a JSON-RPC response")
+        raise OSError(f"{shown} did not answer rpc.discover with a JSON-RPC response")
     error = reply.get("error")
     if error is not None:
         code = error.get("code") if isinstance(error, dict) else None
         message = error.get("message") if isinstance(error, dict) else None
         if code == _METHOD_NOT_FOUND:
             raise OSError(
-                f"The JSON-RPC service at {url} does not implement rpc.discover"
+                f"The JSON-RPC service at {shown} does not implement rpc.discover"
             )
         raise OSError(
-            f"The JSON-RPC service at {url} answered rpc.discover with an error: {message or code}"
+            f"The JSON-RPC service at {shown} answered rpc.discover with an error: {redact_urls(str(message or code))}"
         )
     result = reply.get("result")
     if not isinstance(result, dict):
-        raise OSError(f"{url} returned no OpenRPC document from rpc.discover")
+        raise OSError(f"{shown} returned no OpenRPC document from rpc.discover")
     return json.dumps(result, indent=2, ensure_ascii=False).encode("utf-8")
 
 
@@ -110,18 +113,16 @@ def discover_openrpc_document(
         OSError: On a network failure, an HTTP error, or a reply with no document.
     """
     url = openrpc_endpoint_url(endpoint)
-    owns_client = client is None
-    http = client or httpx.Client(timeout=timeout, verify=verify, follow_redirects=True)
-    try:
-        try:
-            response = http.post(
-                url, json=DISCOVER_REQUEST, headers={"Accept": "application/json"}
-            )
-        except httpx.RequestError as exc:
-            raise OSError(f"Failed to call rpc.discover on {url!r}: {exc}") from exc
-    finally:
-        if owns_client:
-            http.close()
+    response = fetch_external(
+        url,
+        method="POST",
+        json_body=DISCOVER_REQUEST,
+        accept="application/json",
+        timeout=timeout,
+        verify=verify,
+        client=client,
+        action="call rpc.discover on",
+    )
     if response.status_code >= 400:
-        raise OSError(f"rpc.discover on {url} returned HTTP {response.status_code}")
+        raise OSError(f"rpc.discover on {redact_url(url)} returned HTTP {response.status_code}")
     return url, openrpc_document_from_reply(response.text, url=url)

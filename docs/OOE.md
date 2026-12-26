@@ -189,7 +189,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 92 | ✅ [#7669](https://github.com/apiome/apiome/issues/7669) | S | R23.3 · cli | Y | A server-supplied file name can write outside the chosen folder on export (RCC-4). |
 | 93 | ✅ [#7670](https://github.com/apiome/apiome/issues/7670) | S | R23.4 · cli | Y | `pact migrate` sends the source broker's password to Apiome, and into a file and a report (RCC-5). |
 | 94 | ⬜ [#7671](https://github.com/apiome/apiome/issues/7671) | S | R23.5 · cli | Y | `pact setup --write-secrets` copies the caller's own key into every linked repository without asking (RCC-6). |
-| 95 | ⬜ [#7673](https://github.com/apiome/apiome/issues/7673) | S | R23.6 · cli | Y | URLs that carry secrets are printed and sent to Apiome (RCC-8). |
+| 95 | ✅ [#7673](https://github.com/apiome/apiome/issues/7673) | S | R23.6 · cli | Y | URLs that carry secrets are printed and sent to Apiome (RCC-8). |
 | 96 | ⬜ [#7675](https://github.com/apiome/apiome/issues/7675) | S | R23.7 · cli | Y | `install.sh` installs whatever is on `main`, not the latest release (RCC-10). Before the gate: 1.0 is installed with it. |
 | 97 | ⬜ [#7732](https://github.com/apiome/apiome/issues/7732) | M | R23.8 · mock | Y | Outbound calls: DNS can change after the check, and a slow DNS server stalls the mock (RMK-8). |
 | 98 | ⬜ [#7734](https://github.com/apiome/apiome/issues/7734) | M | R23.9 · mock | N | Anyone can trigger callbacks with their own payload, and `..` escapes the allowed paths (RMK-10). After #7732, in the same code. |

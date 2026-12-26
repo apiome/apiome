@@ -193,7 +193,7 @@ def test_registry_imports_a_subjects_latest_schema(httpx_mock: object) -> None:
     body = _post_body(httpx_mock)
     assert body["metadata"]["source_kind"] == "avro"
     assert base64.b64decode(body["document_base64"]).decode("utf-8") == _SCHEMA
-    assert f"Discovered Avro schema (subject orders-value) at {schema_url}" in strip_ansi(result.output)
+    assert f"Discovered Avro schema (subject orders-value) at {_REGISTRY}/subjects/…" in strip_ansi(result.output)
 
 
 def test_registry_names_the_subject_by_strategy(httpx_mock: object) -> None:

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-import httpx
-
+from apiome_cli.import_.fetch import FetchedResponse, fetch_external, is_safe_segment, redact_url
 from apiome_cli.import_.yaml_load import safe_load_mapping
 
 _ACCEPTED_SUFFIXES = frozenset({".json", ".yaml", ".yml"})
@@ -37,11 +37,17 @@ def read_document_bytes(source: str) -> tuple[bytes, str | None]:
     return path.read_bytes(), path.name
 
 
+def display_source(source: str) -> str:
+    """Return *source* as it may be printed: a URL redacted, anything else unchanged."""
+    return redact_url(source) if is_remote_source(source) else source
+
+
 def load_document_bytes(
     source: str,
     *,
     timeout: float = 30.0,
     verify: bool = True,
+    headers: Mapping[str, str] | None = None,
 ) -> tuple[bytes, str | None]:
     """Read raw document bytes from a local path, stdin (``-``), or an HTTP(S) URL.
 
@@ -53,6 +59,7 @@ def load_document_bytes(
         source: Local path, ``-`` for stdin, or an ``http``/``https`` URL.
         timeout: HTTP connect + read timeout when fetching a URL.
         verify: Whether to verify TLS certificates for URL fetches.
+        headers: Extra request headers for a URL fetch (see :func:`fetch_external`).
 
     Returns:
         Tuple of raw bytes and an optional filename hint (``None`` for stdin).
@@ -61,34 +68,37 @@ def load_document_bytes(
         OSError: If a local file cannot be read or a URL fetch fails.
     """
     if is_remote_source(source):
-        return _fetch_url_bytes(source, timeout=timeout, verify=verify)
+        response = _fetch_ok(source, timeout=timeout, verify=verify, headers=headers)
+        return response.content, source_basename(source)
     return read_document_bytes(source)
 
 
-def _fetch_url_bytes(
+def _fetch_ok(
     url: str,
     *,
     timeout: float,
     verify: bool,
-) -> tuple[bytes, str | None]:
-    try:
-        with httpx.Client(timeout=timeout, verify=verify) as client:
-            response = client.get(url, follow_redirects=True)
-    except httpx.RequestError as exc:
-        raise OSError(f"Failed to fetch {url!r}: {exc}") from exc
+    headers: Mapping[str, str] | None = None,
+) -> FetchedResponse:
+    """Fetch *url*, raising ``OSError`` (with the URL redacted) for an HTTP error status."""
+    response = fetch_external(url, timeout=timeout, verify=verify, headers=headers)
     if response.status_code >= 400:
-        raise OSError(f"Failed to fetch {url!r}: HTTP {response.status_code}")
-    return response.content, source_basename(url)
+        raise OSError(f"Failed to fetch {redact_url(url)}: HTTP {response.status_code}")
+    return response
 
 
 def source_basename(source: str) -> str | None:
-    """Return a filename hint for *source*, or ``None`` for stdin."""
+    """Return a filename hint for *source*, or ``None`` when it has none.
+
+    Stdin has none, and neither does a URL whose last path segment may be a key: the hint is
+    printed and uploaded.
+    """
     if source == "-":
         return None
     if is_remote_source(source):
         path = unquote(urlparse(source).path or "")
         name = PurePosixPath(path).name
-        return name or None
+        return name if name and is_safe_segment(name) else None
     return Path(source).name
 
 
@@ -99,9 +109,7 @@ def format_import_source_label(source: str) -> str:
     basename = source_basename(source)
     if basename:
         return basename
-    if is_remote_source(source):
-        return source
-    return source
+    return display_source(source)
 
 
 def source_byte_size(source: str) -> int | None:
@@ -117,10 +125,23 @@ def format_document_import_progress(
     source: str,
     dry_run: bool,
     target_label: str | None = None,
+    preloaded_size: int | None = None,
 ) -> str:
-    """Build a one-line stderr message before uploading or fetching a document."""
+    """Build a one-line stderr message before uploading or fetching a document.
+
+    Args:
+        document_label: The format or document kind being imported.
+        source: Local path, ``-`` for stdin, or a URL (shown redacted).
+        dry_run: Whether the import only plans.
+        target_label: What the document is imported into, when known.
+        preloaded_size: The byte length of a document the CLI already holds; ``source`` is then
+            the name it is uploaded as, not a file to read.
+
+    Returns:
+        The progress line.
+    """
     source_label = format_import_source_label(source)
-    byte_size = source_byte_size(source)
+    byte_size = source_byte_size(source) if preloaded_size is None else preloaded_size
     if byte_size is not None:
         source_label = f"{source_label} ({byte_size} bytes)"
     target_suffix = f" for {target_label}" if target_label else ""
@@ -185,22 +206,10 @@ def _fetch_url(
     timeout: float,
     verify: bool,
 ) -> tuple[str, str | None]:
-    try:
-        with httpx.Client(timeout=timeout, verify=verify) as client:
-            response = client.get(url, follow_redirects=True)
-    except httpx.RequestError as exc:
-        raise OSError(f"Failed to fetch {url!r}: {exc}") from exc
-
-    if response.status_code >= 400:
-        raise OSError(
-            f"Failed to fetch {url!r}: HTTP {response.status_code}"
-        )
-
+    response = _fetch_ok(url, timeout=timeout, verify=verify)
     suffix = suffix_from_source(url)
     if suffix is None:
-        suffix = _suffix_from_content_type(
-            response.headers.get("content-type", "")
-        )
+        suffix = _suffix_from_content_type(response.content_type)
     return response.text, suffix
 
 
@@ -272,7 +281,7 @@ def _parse_json(text: str, *, source: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"Failed to parse JSON from {source!r}: {exc}") from exc
+        raise ValueError(f"Failed to parse JSON from {display_source(source)!r}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(
             f"Expected a JSON object at the top level, got {type(data).__name__}."
@@ -284,7 +293,7 @@ def _parse_yaml(text: str, *, source: str) -> dict[str, Any]:
     try:
         return safe_load_mapping(text)
     except ValueError as exc:
-        raise ValueError(f"Failed to parse YAML from {source!r}: {exc}") from exc
+        raise ValueError(f"Failed to parse YAML from {display_source(source)!r}: {exc}") from exc
 
 
 def _parse_auto(text: str, *, source: str) -> dict[str, Any]:
@@ -302,5 +311,5 @@ def _parse_auto(text: str, *, source: str) -> dict[str, Any]:
         return _parse_yaml(text, source=source)
     except ValueError as exc:
         raise ValueError(
-            f"Content from {source!r} could not be parsed as JSON or YAML: {exc}"
+            f"Content from {display_source(source)!r} could not be parsed as JSON or YAML: {exc}"
         ) from exc

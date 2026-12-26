@@ -119,6 +119,27 @@ same names a mirrored registry records for each subject. `--registry` replaces t
 input: use one or the other. See the [CLI reference](../reference/cli/import.md#import-avro) for every
 option.
 
+### Sign in to the registry
+
+The CLI signs in to a registry that needs it in one of these ways:
+
+```bash
+export APIOME_REGISTRY_AUTHORIZATION="Bearer $REGISTRY_TOKEN"   # sent as the Authorization header
+apiome import avro --registry https://registry.example.com:8081 --subject orders-value
+apiome import avro --registry https://registry.example.com:8081 --subject orders-value \
+  --header "X-Api-Key: $REGISTRY_KEY"                            # any other header, repeatable
+```
+
+For HTTP Basic sign-in, put `user:password@` before the host in the `--registry` URL.
+
+These go to the registry only, never to Apiome, and a redirect to another host is followed without
+the headers. An argument is visible to other processes on the machine, so prefer
+`APIOME_REGISTRY_AUTHORIZATION` for a token.
+
+The CLI never prints the password, the query string or a long path segment of a URL: it shows the
+scheme, the host and at most the first path segment, such as
+`https://registry.example.com:8081/subjects/…`.
+
 ## What the library item holds
 
 Both surfaces map the same way. Each named type becomes an API Library type, keyed by its full name
