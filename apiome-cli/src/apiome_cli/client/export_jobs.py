@@ -209,11 +209,14 @@ def wait_for_export_job(
 def download_export_job_artifact(
     client: RestClient,
     *,
-    download_path: str | None,
     tenant_slug: str,
     job_id: str,
 ) -> tuple[bytes, str | None, str | None]:
     """Fetch the emitted artifact bytes for a completed export job.
+
+    The path is built here from ``tenant_slug`` and ``job_id``. The job result's
+    ``download_path`` is never used as a URL: a value such as ``@host/…`` appended to the
+    base URL would send the API key to another host.
 
     Returns
     -------
@@ -226,25 +229,10 @@ def download_export_job_artifact(
         When the download answers a non-success HTTP status (404, 410, 403, 500, …);
         the error is printed to stderr and nothing is returned for the caller to write.
     """
-    path = download_path or api_paths.export_job_download(tenant_slug, job_id)
+    path = api_paths.export_job_download(tenant_slug, job_id)
     response = client.get(path)  # exits non-zero on 4xx/5xx: never write an error body as the artifact
     return (
         response.content,
         response.headers.get("Content-Type"),
         response.headers.get("Content-Disposition"),
     )
-
-
-def filename_from_disposition(disposition: str | None) -> str | None:
-    """Extract the ``filename="…"`` hint from a ``Content-Disposition`` header."""
-    if not disposition:
-        return None
-    marker = 'filename="'
-    start = disposition.find(marker)
-    if start == -1:
-        return None
-    start += len(marker)
-    end = disposition.find('"', start)
-    if end == -1:
-        return None
-    return disposition[start:end] or None
