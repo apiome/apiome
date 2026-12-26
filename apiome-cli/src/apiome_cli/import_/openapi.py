@@ -41,6 +41,7 @@ from openapi_spec_validator.versions.exceptions import OpenAPIVersionNotFound
 from openapi_spec_validator.versions.shortcuts import get_spec_version
 
 from apiome_cli.exit_codes import EXIT_USAGE
+from apiome_cli.import_.openapi_validators import spec_validator_for
 from apiome_cli.import_.source import (
     is_local_file_source,
     is_remote_source,
@@ -282,7 +283,9 @@ def validate_openapi_structure(
 
     Runs ``openapi-spec-validator`` locally. *spec* is only read, never changed: a
     document is uploaded as it was written, and the server's import pipeline is what
-    normalises it (the same way for every import path).
+    normalises it (the same way for every import path). A ``pattern`` is read as
+    ECMAScript, and a ``default`` whose pattern cannot be checked here is not reported
+    (:mod:`apiome_cli.import_.openapi_validators`).
 
     Args:
         spec: Parsed top-level OpenAPI document mapping. Not modified.
@@ -306,7 +309,7 @@ def validate_openapi_structure(
     version_info = detect_openapi_version(spec)
     base_uri = validation_base_uri(source)
     try:
-        validate_openapi_spec(spec, base_uri=base_uri)
+        validate_openapi_spec(spec, base_uri=base_uri, cls=spec_validator_for(spec))
     except OpenAPIValidationError as exc:
         if notices is None:
             raise OpenApiStructureError(str(exc).strip()) from exc

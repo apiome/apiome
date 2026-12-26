@@ -1,0 +1,18 @@
+---
+slug: cli-import-reads-utf8
+title: "CLI: import reads UTF-8 documents as written"
+description: "The CLI imports a JSON file that starts with a byte-order mark and reads piped documents as UTF-8."
+authors: [apiome]
+---
+
+**Fixed.** The CLI refused a `.json` document saved with a UTF-8 byte-order mark, and on Windows it could
+garble non-ASCII text in a document piped to it. (#7688)
+
+{/* truncate */}
+
+### Fixed
+
+- **A byte-order mark is removed**, from a file, from stdin and from a URL.
+- **Stdin is read as UTF-8** whatever the console's code page is.
+
+This covers `apiome import openapi`, `swagger`, `arazzo`, `json-schema`, `json-schema-type` and `auto`.

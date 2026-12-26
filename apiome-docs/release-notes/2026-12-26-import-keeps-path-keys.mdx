@@ -1,0 +1,18 @@
+---
+slug: import-keeps-path-keys
+title: "CLI imports keep every path key, operation and parameter"
+description: "Query strings in path keys and templates that differ only by parameter name are imported as written."
+authors: [apiome]
+---
+
+**Fixed.** `apiome import openapi` used to rewrite some path keys before uploading, and lost operations and
+parameters when it did. Path keys are now imported as written.
+
+{/* truncate */}
+
+- `/items?format=json&id={id}` keeps `format=json`. It was stored as `/items`.
+- `/items?type=a&id={id}` and `/items?type=b&id={id}` stay two paths, each with its own operations. The second
+  one's `get` was dropped.
+- `/users/{id}` and `/users/{userId}` stay two paths, and each keeps all its `$ref` parameters.
+- A version imported with an earlier CLI may still lack what was dropped. To correct it, import the source file
+  again. See [What an import normalises](/bring-in/import-a-spec#what-an-import-normalises-and-who-does-it).

@@ -27,6 +27,7 @@ import {
   type Edge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { Dialog, DialogContent } from '../../../components/ui/Dialog';
 import { Alert } from '../../../components/ui/Alert';
 import { ErrorState } from '../../../components/ui/ErrorState';
@@ -151,23 +152,25 @@ export default function RelationshipGraphDialog({
                 </Alert>
               )}
               <div className="vdlg-relgraph__stage">
-              <ReactFlow
-                key={version?.id ?? 'graph'}
-                nodes={nodes}
-                edges={edges}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                nodesDraggable={false}
-                nodesConnectable={false}
-                elementsSelectable={true}
-                fitView
-                fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
-                className="vdlg-flow"
-              >
-                <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
-                <Controls />
-                <MiniMap />
-              </ReactFlow>
+              <PanelErrorBoundary key={version?.id ?? 'graph'} what="the relationship graph">
+                <ReactFlow
+                  key={version?.id ?? 'graph'}
+                  nodes={nodes}
+                  edges={edges}
+                  onNodesChange={onNodesChange}
+                  onEdgesChange={onEdgesChange}
+                  nodesDraggable={false}
+                  nodesConnectable={false}
+                  elementsSelectable={true}
+                  fitView
+                  fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+                  className="vdlg-flow"
+                >
+                  <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
+                  <Controls />
+                  <MiniMap />
+                </ReactFlow>
+              </PanelErrorBoundary>
               </div>
             </div>
           )}

@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlparse
 
 from apiome_cli.import_.fetch import FetchedResponse, fetch_external, is_safe_segment, redact_url
 from apiome_cli.import_.yaml_load import safe_load_mapping
+from apiome_cli.json_numbers import non_finite_number
 
 _ACCEPTED_SUFFIXES = frozenset({".json", ".yaml", ".yml"})
 
@@ -184,6 +185,9 @@ def read_document_text(
         timeout: HTTP connect + read timeout when fetching a URL.
         verify: Whether to verify TLS certificates for URL fetches.
 
+    The text is UTF-8 whatever the locale says, and a leading byte-order mark is not part
+    of it (#7688).
+
     Returns:
         Tuple of document text and an optional suffix (``.json``, ``.yaml``,
         ``.yml``). The suffix may come from the path, URL, or ``Content-Type``
@@ -191,12 +195,14 @@ def read_document_text(
 
     Raises:
         OSError: If a local file cannot be read or a URL fetch fails.
+        UnicodeDecodeError: If a local file or stdin is not UTF-8.
     """
     if source == "-":
-        return sys.stdin.read(), None
+        # Bytes, not ``sys.stdin.read()``: that decodes with the locale (cp1252 on Windows).
+        return sys.stdin.buffer.read().decode("utf-8-sig"), None
     if is_remote_source(source):
         return _fetch_url(source, timeout=timeout, verify=verify)
-    text = Path(source).read_text(encoding="utf-8")
+    text = Path(source).read_text(encoding="utf-8-sig")
     return text, suffix_from_source(source)
 
 
@@ -210,7 +216,7 @@ def _fetch_url(
     suffix = suffix_from_source(url)
     if suffix is None:
         suffix = _suffix_from_content_type(response.content_type)
-    return response.text, suffix
+    return response.text.removeprefix("\ufeff"), suffix
 
 
 def _suffix_from_content_type(content_type: str) -> str | None:
@@ -269,12 +275,24 @@ def parse_mapping_document(
 
     When *suffix* is ``None`` (stdin or URL without a format hint), JSON is
     tried first, then YAML.
+
+    Raises:
+        ValueError: The text cannot be parsed, is no mapping, or holds ``NaN`` or an
+            infinity, which cannot be sent as JSON.
     """
     if suffix == ".json":
-        return _parse_json(text, source=source)
-    if suffix in {".yaml", ".yml"}:
-        return _parse_yaml(text, source=source)
-    return _parse_auto(text, source=source)
+        document = _parse_json(text, source=source)
+    elif suffix in {".yaml", ".yml"}:
+        document = _parse_yaml(text, source=source)
+    else:
+        document = _parse_auto(text, source=source)
+    found = non_finite_number(document)
+    if found:
+        raise ValueError(
+            f"{display_source(source)!r} holds a number JSON cannot carry: {found}. "
+            "Use a finite number, or a string."
+        )
+    return document
 
 
 def _parse_json(text: str, *, source: str) -> dict[str, Any]:

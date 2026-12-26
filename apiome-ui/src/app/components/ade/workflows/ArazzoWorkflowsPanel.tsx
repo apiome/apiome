@@ -21,6 +21,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GitBranch, Workflow } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
+import { PanelErrorBoundary } from '@/app/components/errors/PanelErrorBoundary';
 import { EmptyState } from '@/app/components/ui/EmptyState';
 import { ErrorState } from '@/app/components/ui/ErrorState';
 import { LoadingState } from '@/app/components/ui/LoadingState';
@@ -342,7 +343,9 @@ export default function ArazzoWorkflowsPanel({ endpoint, active, onLoaded }: Ara
             <h4 id="awf-graph-heading" className="awf-subheading">
               Step graph
             </h4>
-            <ArazzoStepGraph workflow={workflow} onOpenStep={setOpenStepId} onOpenWorkflow={openWorkflow} />
+            <PanelErrorBoundary key={workflow.workflowId} what="the step graph">
+              <ArazzoStepGraph workflow={workflow} onOpenStep={setOpenStepId} onOpenWorkflow={openWorkflow} />
+            </PanelErrorBoundary>
           </section>
         </section>
       ) : null}
