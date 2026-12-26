@@ -8,18 +8,25 @@ configured, unreachable, a refusal, an unexpected payload — becomes a :class:`
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import httpx
+import structlog
 from fastmcp.exceptions import ToolError
 
 from apiome_mcp.settings import Settings
+from apiome_mcp.tool_errors import logged_tool_error
 
 __all__ = ["post_internal", "rest_error_message"]
 
+_log = structlog.get_logger(__name__)
+
 
 def rest_error_message(response: httpx.Response, *, with_code: bool = False) -> str:
-    """The REST refusal's message, in one line (``detail.message``, a validation list, or the text).
+    """The REST refusal's message, in one line (``detail.message``, a validation list, or the status).
+
+    A body that is not JSON (a proxy's error page, a traceback) is logged, never returned.
 
     Args:
         response: The refused response.
@@ -31,7 +38,14 @@ def rest_error_message(response: httpx.Response, *, with_code: bool = False) -> 
     try:
         detail = response.json().get("detail")
     except (ValueError, AttributeError):
-        return response.text[:500] or f"HTTP {response.status_code}"
+        correlation_id = uuid.uuid4().hex
+        _log.warning(
+            "mcp_rest_error_body_not_json",
+            correlation_id=correlation_id,
+            status_code=response.status_code,
+            body=response.text[:500],
+        )
+        return f"HTTP {response.status_code} (correlation id: {correlation_id})"
     if isinstance(detail, dict):
         message = str(detail.get("message") or detail.get("detail") or detail)
         code = detail.get("code")
@@ -82,7 +96,9 @@ async def post_internal(
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
             response = await client.post(f"{base}{path}", json=body, headers={"X-Internal-Service-Token": token})
     except httpx.HTTPError as exc:
-        raise ToolError(f"apiome-rest could not be reached for the {what}: {exc.__class__.__name__}.") from exc
+        raise logged_tool_error(
+            f"apiome-rest could not be reached for the {what}", event="mcp_rest_unreachable", what=what, exc_info=exc
+        ) from None
     if response.status_code >= 400:
         message = rest_error_message(response, with_code=with_code)
         raise ToolError(f"{label} refused ({response.status_code}): {message}")

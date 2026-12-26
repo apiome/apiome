@@ -1,0 +1,25 @@
+---
+slug: mcp-errors-keep-their-cause
+title: "MCP: a failed call no longer shows the server's error text"
+description: "Database and upstream error messages stay in the MCP server's log, not in tools/call answers."
+authors: [apiome]
+---
+
+**Security fix.** When the database was slow or down, or a statement failed, anybody calling an MCP tool
+with a Bearer token could read the driver's message, before the key was checked. A failing tool could also
+repeat the embeddings address and part of an upstream answer. (#7640)
+
+{/* truncate */}
+
+### Fixed
+
+- **A key that cannot be checked** answers `The MCP API key could not be verified; try again later.`
+- **A database or upstream failure** answers with fixed text and a correlation id.
+- **Any other unexpected failure** answers `Error calling tool '<name>'`.
+- **Messages written for you are unchanged:** a wrong argument, an unknown spec, a refused scope. They no
+  longer start with `Error calling tool '<name>':`.
+- apiome-mcp 0.23.8.
+
+### For operators
+
+- Search the MCP server's log for the correlation id to find the cause.
