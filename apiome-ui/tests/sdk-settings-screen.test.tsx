@@ -8,17 +8,20 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import { writeA11yFixture } from './helpers/a11y-fixture-dump';
 
 // The screen is Export studio's SDK & branding tab (HIVE-12.2); its tab strip reads the route.
+const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
   usePathname: () => '/ade/dashboard/export/studio',
   useSearchParams: () => new URLSearchParams('tab=sdk'),
 }));
 import SdkSettingsClient from '@/app/ade/dashboard/sdk-settings/SdkSettingsClient';
+import { guardedPush } from '@/app/hooks/leaveCheck';
 import { ExportStudioTabs } from '@/app/components/ade/export-studio';
 import {
   SDK_FIELD_KEYS,
@@ -175,6 +178,51 @@ describe('the scope picker', () => {
         SDK_FIELD_KEYS.length + 1,
       ),
     );
+  });
+});
+
+describe('leaving with unsaved settings (RCU-62, #7866)', () => {
+  /** Mount the screen and edit one field. */
+  async function edit() {
+    render(<SdkSettingsClient />);
+    await screen.findByTestId('sdk-settings-form');
+    fireEvent.change(screen.getByLabelText('User agent'), { target: { value: 'acme-sdk/{version}' } });
+  }
+
+  beforeEach(() => mockPush.mockReset());
+
+  it('saves the draft, then leaves', async () => {
+    mockFetch();
+    await edit();
+    act(() => guardedPush({ push: mockPush }, '/ade/dashboard'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-save'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard'));
+    expect(lastBody()).toEqual({ settings: { userAgent: 'acme-sdk/{version}' } });
+  });
+
+  it('stays, with the reason, when the save is refused', async () => {
+    mockFetch({ saveError: { error: 'Not a valid user agent' } });
+    await edit();
+    act(() => guardedPush({ push: mockPush }, '/ade/dashboard'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-save'));
+    expect(await screen.findByText('Not a valid user agent')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('User agent')).toHaveValue('acme-sdk/{version}');
+  });
+
+  it('asks before another scope replaces the draft', async () => {
+    mockFetch();
+    await edit();
+    const read = () => calls.some((call) => call.url === `/api/sdk-settings/${PROJECT_ID}`);
+    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: PROJECT_ID } });
+    fireEvent.click(await screen.findByTestId('unsaved-changes-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument());
+    expect(read()).toBe(false);
+    expect(screen.getByLabelText('User agent')).toHaveValue('acme-sdk/{version}');
+
+    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: PROJECT_ID } });
+    fireEvent.click(await screen.findByTestId('unsaved-changes-discard'));
+    await waitFor(() => expect(read()).toBe(true));
   });
 });
 

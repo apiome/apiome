@@ -39,6 +39,7 @@ import TenantMembersSection from './TenantMembersSection';
 import TenantOwnershipPolicySection from './TenantOwnershipPolicySection';
 import TenantTwoFactorPolicySection from './TenantTwoFactorPolicySection';
 import TenantDocumentStorageSection from './TenantDocumentStorageSection';
+import { requestLeave } from '@/app/hooks/leaveCheck';
 import { isFeatureReleased } from '@lib/feature-release';
 import {
   TENANT_MANAGE_SECTIONS,
@@ -184,6 +185,15 @@ export default function TenantManageDrawer({
     setPolicyRevision((revision) => revision + 1);
   }, []);
 
+  // Closing unmounts every section, so a section that guards its draft is asked first.
+  const handleOpenChange = React.useCallback(
+    (open: boolean) => {
+      if (open) onOpenChange(true);
+      else requestLeave(() => onOpenChange(false));
+    },
+    [onOpenChange]
+  );
+
   if (!tenant) {
     return <Drawer open={false} onOpenChange={onOpenChange} />;
   }
@@ -209,7 +219,7 @@ export default function TenantManageDrawer({
   };
 
   return (
-    <Drawer open onOpenChange={onOpenChange}>
+    <Drawer open onOpenChange={handleOpenChange}>
       <DrawerContent
         size="xl"
         data-testid="tenant-manage-drawer"
@@ -371,7 +381,7 @@ export default function TenantManageDrawer({
           <DrawerOpenFullPageLink href={membersPageHref} className="mr-0">
             Open full page
           </DrawerOpenFullPageLink>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>
             Done
           </Button>
         </DrawerFooter>

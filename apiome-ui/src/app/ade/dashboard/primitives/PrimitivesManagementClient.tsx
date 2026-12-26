@@ -40,6 +40,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { ShortcutBinding } from '@lib/shortcuts';
+import { useShortcuts } from '@/app/hooks/useShortcuts';
 import { useAuthSession } from '@lib/auth/session-client';
 import { CircleHelp, FolderTree, GitFork, Library, Plus, Settings2, Upload } from 'lucide-react';
 import { toast } from '../../../components/ui/toast';
@@ -322,10 +324,36 @@ export default function PrimitivesManagementClient() {
     filterPrimitives();
   }, [filterPrimitives]);
 
-  const handleCreatePrimitive = () => {
+  const handleCreatePrimitive = useCallback(() => {
     setEditingPrimitive(null);
     setShowEditorDialog(true);
-  };
+  }, []);
+
+  // The header's `N` and `I` chips, registered over the shell's while this page is mounted. With no
+  // workspace the buttons are disabled, and the shell's own bindings say why.
+  const listShortcuts = useMemo<readonly ShortcutBinding[]>(
+    () =>
+      currentTenantId
+        ? [
+            {
+              id: 'primitives-new',
+              scope: 'list',
+              description: 'Create primitive',
+              chord: { key: 'n' },
+              run: handleCreatePrimitive,
+            },
+            {
+              id: 'primitives-import',
+              scope: 'list',
+              description: 'Import from schema',
+              chord: { key: 'i' },
+              run: () => setShowImportDialog(true),
+            },
+          ]
+        : [],
+    [currentTenantId, handleCreatePrimitive]
+  );
+  useShortcuts(listShortcuts);
 
   const handleEditPrimitive = useCallback(
     (primitive: { id: string }) => {

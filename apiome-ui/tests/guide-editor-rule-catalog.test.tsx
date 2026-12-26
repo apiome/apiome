@@ -14,15 +14,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 
-const mockConfirm = jest.fn<Promise<boolean>, [unknown]>(() => Promise.resolve(true));
 const mockPush = jest.fn();
-
-jest.mock('@/app/components/providers/DialogProvider', () => ({
-  useDialog: () => ({
-    confirm: (opts: unknown) => mockConfirm(opts),
-    alert: jest.fn(),
-  }),
-}));
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -130,8 +122,6 @@ beforeEach(() => {
   isAdmin = true;
   guideSource = 'custom';
   calls = [];
-  mockConfirm.mockClear();
-  mockConfirm.mockResolvedValue(true);
   mockPush.mockClear();
   mockFetch();
 });
@@ -286,13 +276,15 @@ describe('GuideEditorClient — editing and the dirty-state save bar', () => {
   });
 
   it('warns before navigating back with unsaved changes and stays when declined', async () => {
-    mockConfirm.mockResolvedValue(false);
     await renderEditor();
 
     fireEvent.click(screen.getByLabelText('Enable naming.schema-pascal-case'));
     fireEvent.click(screen.getByLabelText('Back to style guides'));
 
-    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+    fireEvent.click(await screen.findByTestId('unsaved-changes-cancel'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument(),
+    );
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -301,9 +293,9 @@ describe('GuideEditorClient — editing and the dirty-state save bar', () => {
 
     fireEvent.click(screen.getByLabelText('Enable naming.schema-pascal-case'));
     fireEvent.click(screen.getByLabelText('Back to style guides'));
+    fireEvent.click(await screen.findByTestId('unsaved-changes-discard'));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/style-guides'));
-    expect(mockConfirm).toHaveBeenCalled();
   });
 
   it('navigates back without a warning when nothing changed', async () => {
@@ -312,7 +304,7 @@ describe('GuideEditorClient — editing and the dirty-state save bar', () => {
     fireEvent.click(screen.getByLabelText('Back to style guides'));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/style-guides'));
-    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument();
   });
 });
 

@@ -15,7 +15,7 @@ import { Switch } from '@/app/components/ui/Switch';
 import { Textarea } from '@/app/components/ui/Textarea';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
-import { useUnsavedChangesPrompt } from '@/app/hooks/useUnsavedChangesPrompt';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
 
 import {
   SdkSettingsError,
@@ -171,7 +171,6 @@ export default function SdkSettingsClient({ tabs }: SdkSettingsClientProps = {})
   const disabled = readOnly || saving;
 
   const dirty = useMemo(() => isDraftDirty(draft, baseline), [draft, baseline]);
-  useUnsavedChangesPrompt(dirty);
 
   // The pickers and the read-only gate are loaded once; the settings reload per scope.
   useEffect(() => {
@@ -226,7 +225,8 @@ export default function SdkSettingsClient({ tabs }: SdkSettingsClientProps = {})
     }));
   }, []);
 
-  const save = useCallback(async () => {
+  /** Save the draft. Resolves to whether it was stored; the notice says why when it was not. */
+  const save = useCallback(async (): Promise<boolean> => {
     setSaving(true);
     setError(null);
     setProblems([]);
@@ -236,11 +236,13 @@ export default function SdkSettingsClient({ tabs }: SdkSettingsClientProps = {})
       setSettings(next);
       setDraft(nextDraft);
       setBaseline(nextDraft);
+      return true;
     } catch (cause) {
       // A 422 lists every problem at once; showing one and hiding the rest would make fixing
       // them a sequence of round trips.
       setProblems(cause instanceof SdkSettingsError ? cause.errors : []);
       setError(cause instanceof Error ? cause.message : 'Could not save these settings');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -262,6 +264,9 @@ export default function SdkSettingsClient({ tabs }: SdkSettingsClientProps = {})
       setSaving(false);
     }
   }, [projectRef]);
+
+  const discard = useCallback(() => setDraft(baseline), [baseline]);
+  const leaveGuard = useUnsavedChangesGuard({ dirty, onSave: save, onDiscard: discard });
 
   const scopeLabel =
     scope === 'tenant'
@@ -296,7 +301,11 @@ export default function SdkSettingsClient({ tabs }: SdkSettingsClientProps = {})
             className="hive-control sdks-scope__select"
             value={scopeRef}
             disabled={saving}
-            onChange={(event) => setScopeRef(event.target.value)}
+            onChange={(event) => {
+              // Another scope loads another draft over this one, so it asks like leaving does.
+              const next = event.target.value;
+              leaveGuard.confirmLeave(() => setScopeRef(next));
+            }}
           >
             <option value={WORKSPACE}>Workspace defaults</option>
             {projects.map((project) => (
@@ -555,6 +564,7 @@ export default function SdkSettingsClient({ tabs }: SdkSettingsClientProps = {})
           </>
         )}
       </PageBody>
+      {leaveGuard.dialog}
     </Page>
   );
 }
