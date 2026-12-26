@@ -1,0 +1,19 @@
+---
+slug: cache-purge-own-releases
+title: "A cache purge only takes releases of its own environment"
+description: "A release purge can no longer be scoped by another workspace's or environment's release."
+authors: [apiome]
+---
+
+**Security fix.** A Slate cache purge by release accepted the id of a release from another environment or
+workspace. It listed that release's changed pages, sent those paths to your CDN and recorded the foreign
+release id. (#7531)
+
+{/* truncate */}
+
+### Fixed
+
+- **A release purge only accepts a release of the environment being purged.** Any other id is refused with
+  `purge-release-not-found`, and no page of that release is read.
+- A release id that is not a UUID is refused the same way. Before, the request failed with a server error.
+- apiome-rest 1.986.3 (OpenAPI 1.798.3).
