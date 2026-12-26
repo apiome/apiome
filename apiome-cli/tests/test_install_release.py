@@ -1,8 +1,9 @@
 """What ``install.sh`` installs and how it verifies it (#7675).
 
 The whole script runs, for a ``--user`` install, against a local git repository standing in for
-GitHub (git's ``url.<path>.insteadOf``) and a stub ``uv`` that records its calls. Nothing touches
-the network, and nothing is written outside ``tmp_path``.
+GitHub (git's ``url.<path>.insteadOf``) and a stub ``uv`` that records its calls. A system install runs a copy of
+the script whose ``/opt/apiome`` is a folder of the sandbox. Nothing touches the network, and
+nothing is written outside ``tmp_path``.
 """
 
 from __future__ import annotations
@@ -131,8 +132,33 @@ class Sandbox:
         self, *args: str, path: str | None = None, **env: str
     ) -> subprocess.CompletedProcess[str]:
         """Run the installer with ``--user`` and the given options and environment."""
+        return self._run(SCRIPT, "--user", *args, path=path, **env)
+
+    @property
+    def system_home(self) -> Path:
+        return self.root / "opt" / "apiome"
+
+    def system_install(
+        self, *args: str, path: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        """Run a system install as "root", with ``/opt/apiome`` moved into the sandbox."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        pinned = 'APIOME_SYSTEM_HOME="/opt/apiome"'
+        # Without the redirect the script would write to, and remove, the real folder.
+        assert pinned in text
+        script = self.root / "install-system.sh"
+        script.write_text(
+            text.replace(pinned, f'APIOME_SYSTEM_HOME="{self.system_home}"'),
+            encoding="utf-8",
+        )
+        self.stub("id", "#!/bin/sh\necho 0\n")
+        return self._run(script, *args, path=path)
+
+    def _run(
+        self, script: Path, *args: str, path: str | None = None, **env: str
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [SH, str(SCRIPT), "--user", "--repo", REPO_URL, *args],
+            [SH, str(script), "--repo", REPO_URL, *args],
             capture_output=True,
             text=True,
             timeout=60,
@@ -273,6 +299,45 @@ def test_uninstall_removes_the_command_and_its_environment(box: Sandbox) -> None
     again = box.install("--uninstall")
     assert again.returncode == 1
     assert "does not appear to be installed" in again.stderr
+
+
+@pytest.mark.parametrize("suffix", ["", "/"])
+def test_another_bin_dir_leaves_no_dangling_command(box: Sandbox, suffix: str) -> None:
+    first, second = box.root / "bin-one", box.root / "bin-two"
+    assert box.system_install("--bin-dir", str(first)).returncode == 0
+
+    result = box.system_install("--bin-dir", f"{second}{suffix}")
+
+    assert result.returncode == 0, result.stderr
+    assert not (first / "apiome").is_symlink()
+    assert (second / "apiome").exists()
+    # The same folder spelled another way must not remove the command just linked.
+    again = box.system_install("--bin-dir", f"{second}/")
+    assert again.returncode == 0, again.stderr
+    assert (second / "apiome").exists()
+
+
+def test_uninstalling_an_old_layout_without_uv_removes_the_command(
+    box: Sandbox,
+) -> None:
+    tool_bin = box.system_home / "tools" / "apiome-cli" / "bin"
+    tool_bin.mkdir(parents=True)
+    (tool_bin / "apiome").write_text("#!/bin/sh\n", encoding="utf-8")
+    command = box.root / "bin" / "apiome"
+    command.parent.mkdir()
+    command.symlink_to(tool_bin / "apiome")
+    (box.stubs / "uv").unlink()
+
+    result = box.system_install(
+        "--uninstall",
+        "--bin-dir",
+        str(command.parent),
+        path=f"{box.stubs}{os.pathsep}/usr/bin{os.pathsep}/bin",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not command.is_symlink()
+    assert not box.system_home.exists()
 
 
 def _without_uv(box: Sandbox, checksum: str) -> subprocess.CompletedProcess[str]:

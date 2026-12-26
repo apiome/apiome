@@ -122,7 +122,8 @@ curl -fsSL https://get.apiome.dev | APIOME_VERSION=main sh
 
 Run the installer again, with the same `--user` or `--bin-dir` you installed with. It replaces the
 installed version with the one you ask for (the newest release unless you pass `--version`). If the new
-version fails to install, the old one keeps working.
+version fails to install, the old one keeps working. If you pass a different `--bin-dir`, the `apiome`
+command in the earlier folder is removed.
 
 An install made by an earlier installer, as a uv tool, is replaced by the new layout on the next run.
 

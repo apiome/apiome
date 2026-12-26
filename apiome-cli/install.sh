@@ -351,7 +351,7 @@ install_cli() {
   step "Fetching the Apiome CLI from ${REPO} (${VERSION})"
   fetch_source "${WORK_DIR}/src"
   step "Resolved ${VERSION} to commit ${COMMIT}"
-  local project requirements home env_dir bin_dir
+  local project requirements home env_dir bin_dir previous
   project="${WORK_DIR}/src/${APIOME_SUBDIRECTORY}"
   # A release is known by its version number. Anything else records its commit for --version.
   if [ "$RELEASE" = "0" ] && [ -d "${project}/src/apiome_cli" ]; then
@@ -390,6 +390,14 @@ install_cli() {
   bin_dir="$(command_dir)"
   in_scope mkdir -p "$bin_dir" || die "Could not create ${bin_dir}."
   in_scope ln -sfn "${env_dir}/bin/apiome" "${bin_dir}/apiome" || die "Could not link ${bin_dir}/apiome."
+  # An earlier command in another folder would be left pointing at an environment removed below.
+  # The target is compared, not the path: "/dir/" and "/dir" name the link just written.
+  if [ -f "${home}/link" ]; then
+    previous="$(cat "${home}/link")"
+    if [ "$(readlink "$previous")" != "${env_dir}/bin/apiome" ]; then
+      remove_link "$previous"
+    fi
+  fi
   # Remembered for --uninstall, which may not be given the same --bin-dir.
   in_scope sh -c 'printf "%s\n" "$1" >"$2"' apiome-install "${bin_dir}/apiome" "${home}/link" \
     || die "Could not write ${home}/link."
@@ -439,6 +447,8 @@ uninstall_cli() {
     rmdir "$home" 2>/dev/null || true
   else
     # The environment, its Python and uv's cache all live under the installer's own folder.
+    # An earlier uv tool install records no link, and without uv nothing has removed it yet.
+    remove_link "${BIN_DIR}/apiome"
     as_root rm -rf "$APIOME_SYSTEM_HOME"
   fi
   say "${GREEN}Removed.${RESET} uv itself was left in place (remove it with: uv self uninstall)."
