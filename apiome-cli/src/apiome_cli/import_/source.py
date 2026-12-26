@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlparse
 
 from apiome_cli.import_.fetch import FetchedResponse, fetch_external, is_safe_segment, redact_url
 from apiome_cli.import_.yaml_load import safe_load_mapping
+from apiome_cli.json_numbers import non_finite_number
 
 _ACCEPTED_SUFFIXES = frozenset({".json", ".yaml", ".yml"})
 
@@ -274,12 +275,24 @@ def parse_mapping_document(
 
     When *suffix* is ``None`` (stdin or URL without a format hint), JSON is
     tried first, then YAML.
+
+    Raises:
+        ValueError: The text cannot be parsed, is no mapping, or holds ``NaN`` or an
+            infinity, which cannot be sent as JSON.
     """
     if suffix == ".json":
-        return _parse_json(text, source=source)
-    if suffix in {".yaml", ".yml"}:
-        return _parse_yaml(text, source=source)
-    return _parse_auto(text, source=source)
+        document = _parse_json(text, source=source)
+    elif suffix in {".yaml", ".yml"}:
+        document = _parse_yaml(text, source=source)
+    else:
+        document = _parse_auto(text, source=source)
+    found = non_finite_number(document)
+    if found:
+        raise ValueError(
+            f"{display_source(source)!r} holds a number JSON cannot carry: {found}. "
+            "Use a finite number, or a string."
+        )
+    return document
 
 
 def _parse_json(text: str, *, source: str) -> dict[str, Any]:
