@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.4] - 2026-12-26
+
+### Fixed
+- A hung or cancelled OpenAPI import now stops its whole importer (#7549).
+  OpenAPI 1.799.4.
+
 ## [1.987.3] - 2026-12-26
 
 ### Security

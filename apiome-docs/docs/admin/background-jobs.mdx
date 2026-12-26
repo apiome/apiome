@@ -521,6 +521,11 @@ the payload from the queue: `canceled`, or `failed` with the queue's error
 child reads every two seconds: the child stops its importer and records `canceled`. The worker's
 heartbeat stops a child that does not.
 
+Stopping the importer stops its whole process group: the launcher (`yarn`, `npm`) and the Node
+process under it that writes to the database. The same happens at the time limit, and when the
+importer prints output the child cannot read. A cancel does not undo what the importer had already
+written, so check the project after cancelling a running import.
+
 ### An import runs once
 
 An import writes projects and versions as it goes, so it is never repeated:

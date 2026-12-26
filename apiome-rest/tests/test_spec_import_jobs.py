@@ -478,7 +478,8 @@ def test_a_cancel_made_while_queued_is_honoured_when_the_job_starts(monkeypatch)
 def test_the_cancel_watcher_marks_the_run_and_kills_its_importer(monkeypatch):
     monkeypatch.setattr(sie, "_CANCEL_POLL_SECONDS", 0.01)
     job_id = _start()
-    importer = subprocess.Popen(["sleep", "30"])  # noqa: S603, S607 - a stand-in child process
+    # A stand-in importer, leading its own process group as the real one does.
+    importer = subprocess.Popen(["sleep", "30"], start_new_session=True)  # noqa: S603, S607
     try:
         sie._jobs[job_id] = sie._JobRecord(
             tenant_slug="acme",
