@@ -13,6 +13,10 @@
 * ``/webhooks`` — every webhook, each read from its link;
 * ``/secrets`` (PactFlow only; a ``404`` from an open-source broker is expected) — names only.
 
+**Credentials in the ``--from`` URL go no further than the source.** ``https://user:pass@broker``
+is split by :func:`split_source_url`: the credentials sign in to the source, and only the URL
+without them is kept, sent to Apiome, written to the state file or printed.
+
 **The token stays on the source host.** A link the source returns is followed on the ``--from``
 host even when it names another origin (a broker behind a proxy often advertises its internal
 address), so the token is never sent anywhere else.
@@ -20,8 +24,18 @@ address), so the token is never sent anywhere else.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Callable, Optional
-from urllib.parse import quote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import (
+    SplitResult,
+    quote,
+    unquote,
+    urlencode,
+    urljoin,
+    urlsplit,
+    urlunsplit,
+)
 
 import httpx
 
@@ -68,12 +82,83 @@ class SourceReadError(CliError):
     """
 
 
+def _without_userinfo(parts: SplitResult) -> str:
+    """The URL's ``host[:port]`` as written, without any ``user:password@``."""
+    return parts.netloc.rpartition("@")[2]
+
+
+def split_source_url(url: str) -> tuple[str, str, str]:
+    """Take the credentials out of the ``--from`` URL.
+
+    Args:
+        url: What ``--from`` was given.
+
+    Returns:
+        The base URL (scheme, host, port and path prefix only), then the user name and password
+        the URL carried, percent-decoded (``""`` when it carried none).
+
+    Raises:
+        CliError: When the value is not an http(s) URL. A value holding an ``@`` is never
+            repeated in the message, as it may hold a password.
+    """
+    value = url.strip()
+    try:
+        parts = urlsplit(value)
+        parts.port  # noqa: B018 - raises for a port that is not a number
+        # An "@" after the host is a password with an unencoded "/", "?" or "#" cut in two.
+        valid = (
+            parts.scheme in ("http", "https")
+            and bool(_without_userinfo(parts))
+            and "@" not in parts.path + parts.query + parts.fragment
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        hint = (
+            " (percent-encode any /, ?, # or @ in its user name or password)"
+            if "@" in value
+            else f", not {url!r}"
+        )
+        raise CliError(
+            f"--from must be an http(s) URL of the source broker{hint}",
+            exit_code=EXIT_ERROR,
+        )
+    base_url = urlunsplit(
+        (parts.scheme, _without_userinfo(parts), parts.path.rstrip("/"), "", "")
+    )
+    return base_url, unquote(parts.username or ""), unquote(parts.password or "")
+
+
+def scrub_state_file(path: Path) -> None:
+    """Remove credentials an earlier version wrote into a state file's ``source``.
+
+    The progress is kept, so the run resumes. A file that is missing or is not a state file is
+    left alone (loading it says what is wrong).
+
+    Args:
+        path: The state file.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        parts = urlsplit(data["source"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return
+    if "@" not in parts.netloc:
+        return
+    data["source"] = urlunsplit(parts._replace(netloc=_without_userinfo(parts)))
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    temporary.replace(path)
+
+
 class SourceBroker:
     """A read-only client for the source broker.
 
     Args:
         base_url: The source's base URL (``https://broker.example.com`` or a PactFlow
-            ``https://<team>.pactflow.io``), optionally with a path prefix.
+            ``https://<team>.pactflow.io``), optionally with a path prefix. Credentials in it
+            are removed from :attr:`base_url`, and sign in when neither ``token`` nor ``username``
+            is given (``password``, when given, replaces the URL's).
         token: A bearer token (PactFlow read token, or a Pact Broker token).
         username: Basic-auth user for an open-source broker without tokens.
         password: Basic-auth password.
@@ -93,16 +178,12 @@ class SourceBroker:
         timeout: float = 60.0,
         transport: Optional[httpx.BaseTransport] = None,
     ) -> None:
-        parts = urlsplit(base_url.strip())
-        if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise CliError(
-                f"--from must be an http(s) URL of the source broker, not {base_url!r}",
-                exit_code=EXIT_ERROR,
-            )
-        self.base_url = urlunsplit(
-            (parts.scheme, parts.netloc, parts.path.rstrip("/"), "", "")
-        )
+        self.base_url, url_username, url_password = split_source_url(base_url)
+        parts = urlsplit(self.base_url)
         self._origin = (parts.scheme, parts.netloc)
+        if not username:
+            username = url_username
+            password = password or url_password
         headers = {"Accept": "application/hal+json, application/json"}
         auth = None
         if token:
