@@ -420,6 +420,9 @@ last resort applied only when no header matches (mirrors the REST repository
 scanner). Stdin (``-``) has no filename, so pipe Arazzo documents that omit the
 ``arazzo:`` line through ``import arazzo`` explicitly.
 
+The dedicated importers read a document as UTF-8, from a file or from stdin, whatever the
+console's code page is. A leading byte-order mark (as PowerShell ``Out-File`` writes) is removed.
+
 ### Bulk import a folder of specs
 
 A `specs/` folder usually holds several **unrelated** documents. `--bulk` imports all of

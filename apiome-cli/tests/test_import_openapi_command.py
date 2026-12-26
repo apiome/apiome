@@ -1030,3 +1030,19 @@ def test_import_auto_passes_allow_breaking_to_the_openapi_publish(
     assert result.exit_code == 0, result.output
     [body] = _publish_bodies(httpx_mock)
     assert body["allowBreaking"] is True
+
+
+def test_import_openapi_stdin_uploads_utf8_text_as_import_json(httpx_mock: object) -> None:
+    """``import openapi -`` on a cp1252 console keeps UTF-8 text and names the upload (#7688)."""
+    title = "Caf\u00e9 \u2014 \u65e5\u672c"
+    spec = {**_VALID_SPEC, "info": {"title": title, "version": "1.0.0"}}
+    piped = b"\xef\xbb\xbf" + json.dumps(spec, ensure_ascii=False).encode("utf-8")
+    _mock_import_completed(httpx_mock, url=_JSON_IMPORT_URL)
+
+    result = CliRunner(charset="cp1252").invoke(app, ["import", "openapi", "-"], input=piped)
+
+    assert result.exit_code == 0, result.output
+    [request] = httpx_mock.get_requests(method="POST")  # type: ignore[attr-defined]
+    body = json.loads(request.content)
+    assert body["filename"] == "import.json"
+    assert json.loads(base64.b64decode(body["document_base64"]))["info"]["title"] == title
