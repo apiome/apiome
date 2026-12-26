@@ -589,7 +589,7 @@ async function checkBaseline(
 /** Text whose `hashtext` is the session advisory lock key every migrator takes (#7777). */
 export const MIGRATION_LOCK_NAME = "apiome-db:migrate";
 
-/** How often a bounded `--lock-wait` asks for the lock again. */
+/** How often a waiting migrator asks for the lock again. */
 const LOCK_POLL_MS = 250;
 
 export type MigrationLockOptions = {
@@ -620,6 +620,10 @@ async function tryMigrationLock(client: pg.Client): Promise<boolean> {
  * Take the session advisory lock that serialises migrators: two replicas' init containers, or a
  * manual run during a deploy. The second waits for the first and then finds nothing pending.
  *
+ * It waits by asking again, never in a blocking `pg_advisory_lock` (#8259): that statement keeps a
+ * snapshot open while it waits, and the holder's `CREATE INDEX CONCURRENTLY` waits for every older
+ * snapshot in the database, so the two would deadlock.
+ *
  * @param client - Open connection, outside a transaction (the lock lasts until released or the
  *   session ends).
  * @param opts - How long to wait, and what to call when waiting starts.
@@ -628,11 +632,7 @@ async function tryMigrationLock(client: pg.Client): Promise<boolean> {
 export async function acquireMigrationLock(client: pg.Client, opts: MigrationLockOptions = {}): Promise<void> {
   if (await tryMigrationLock(client)) return;
   opts.onLockWait?.();
-  if (opts.lockWaitSeconds === undefined) {
-    await client.query("SELECT pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_NAME]);
-    return;
-  }
-  const deadline = Date.now() + opts.lockWaitSeconds * 1000;
+  const deadline = opts.lockWaitSeconds === undefined ? Infinity : Date.now() + opts.lockWaitSeconds * 1000;
   while (Date.now() < deadline) {
     await sleep(Math.min(LOCK_POLL_MS, Math.max(0, deadline - Date.now())));
     if (await tryMigrationLock(client)) return;

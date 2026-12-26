@@ -211,6 +211,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 114 | ⬜ [#7866](https://github.com/apiome/apiome/issues/7866) | M | R23.26 · ui | Y | Unsaved edits are thrown away without asking (RCU-62). |
 | 115 | ⬜ [#7609](https://github.com/apiome/apiome/issues/7609) | M | R23.27 · browse | Y | Browse pages are never cached, and have no not-found page, so a traffic spike goes straight to the database (RCB-30). |
 | 116 | ⬜ [#7797](https://github.com/apiome/apiome/issues/7797) | S | R23.28 · db · docs | Y | The database README's instructions would destroy the database (RDB-28). |
+| 145 | ✅ [#8259](https://github.com/apiome/apiome/issues/8259) | S | R23.30 · db | Y | Two migrators at once deadlock when a script builds an index concurrently, which also keeps the database checks red on `main`. Added 2026-12-25. |
 | 144 | ✅ [#8251](https://github.com/apiome/apiome/issues/8251) | M | R23.29 · ui | Y | The UI on `main` does not build since Better Auth moved to 1.7, and with only the build fixed no page that reads a session would answer. Added 2026-12-25: nothing can be deployed without it. |
 
 > **Checkpoint:** Every finding of this epic is closed, with a test that failed before the fix.
