@@ -147,12 +147,18 @@ export function SpecViewer({
     [restApiBaseUrl, tenantSlug, projectSlug, versionSlug]
   );
 
-  const loadSpec = useCallback(async () => {
+  /**
+   * Load the document of the chosen format. Once `signal` is aborted a newer load is running, or the
+   * viewer is gone, so this one changes nothing: not the spec, the error or the loading state (RCB-19, #7598).
+   *
+   * @param signal Aborted when the load is no longer wanted; also cancels the request.
+   */
+  const loadSpec = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
       const url = buildUrl(format);
-      const response = await fetch(url);
+      const response = await fetch(url, { signal });
       if (!response.ok) {
         const errorText = await response.text();
         throw new Error(
@@ -162,9 +168,11 @@ export function SpecViewer({
         );
       }
       const data: unknown = await response.json();
+      if (signal.aborted) return;
       setSpec(data);
       onSpecChange?.(data, format);
     } catch (err) {
+      if (signal.aborted) return;
       if (err instanceof TypeError) {
         // `fetch` got no answer; each browser words it differently.
         setError('The specification did not arrive. Check your connection, then reload the page.');
@@ -174,12 +182,14 @@ export function SpecViewer({
       setSpec(null);
       onSpecChange?.(null, format);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [buildUrl, format, onSpecChange]);
 
   useEffect(() => {
-    loadSpec();
+    const controller = new AbortController();
+    loadSpec(controller.signal);
+    return () => controller.abort();
   }, [loadSpec]);
 
   /**
