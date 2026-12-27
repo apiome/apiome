@@ -344,8 +344,9 @@ class BrowseTests(CaddyCase):
         self.assertNotIn("Strict-Transport-Security", self.proxy.request(BROWSE, "/")[1])
 
     def test_an_install_without_browse_asks_for_no_public_certificate(self) -> None:
-        with unittest.mock.patch.dict(ENV):
+        with unittest.mock.patch.dict(ENV), unittest.mock.patch.dict(os.environ):
             del ENV["DEPLOY_BROWSE_DOMAIN"]
+            os.environ.pop("DEPLOY_BROWSE_DOMAIN", None)  # the workflow sets it
             hosts = [host for node in walk(adapt(CADDYFILE)) for host in node.get("host", []) if "browse" in host]
         self.assertEqual(hosts, ["browse.localhost"])
 
