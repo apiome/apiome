@@ -1,5 +1,7 @@
 # Roadmap — Pact Broker & PactFlow Parity (Contract Testing Hub)
 
+> **Frozen on 2026-12-27 (owner).** Pacts are frozen for release 1.1: nothing new is added, open faults are fixed, and the feature is proved end to end on a clean install with a guide that matches ([#8306](https://github.com/apiome/apiome/issues/8306), [OOE_1_1.md](OOE_1_1.md#epic-ctp-contract-testing-and-pacts-frozen-and-working)). Parity work not yet built stays not built until the owner says otherwise.
+
 _Drafted 2026-11-19 against `main` @ `e952b7d0c`. Release: **RC10** (see [`RC10_PLAN.md`](RC10_PLAN.md)). Priority: **extremely high**._
 _Status: **issues filed 2026-11-19** (numbers in the tables below). Companion roadmap: [`ROADMAP_CONTRACT_AGREEMENTS.md`](ROADMAP_CONTRACT_AGREEMENTS.md) (the SLA / data-sharing agreement half, moved from private-suite)._
 

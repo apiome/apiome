@@ -6,7 +6,8 @@ On 2026-12-22 every open finding of the hardening reviews that was not in the [o
 | --- | --- | --- | --- |
 | **Fix for 1.0** | 29 | A security problem, lost data, a leak between workspaces, or a broken documented flow. In the order, as Epic 23, and #7600 in Epic 20. | `release:1.0` |
 | **First after 1.0** | 28 | A real fault that has a workaround or a small reach. Taken into 1.1 first. | `triage:deferred` |
-| **After 1.0** | 157 | Speed, tidiness, tests, consistency. | `triage:deferred` |
+| **Taken into 1.1** | 22 | The faults of import, export, contract testing and pacts, moved from *After 1.0* on 2026-12-27. | `triage:deferred` |
+| **After 1.0** | 135 | Speed, tidiness, tests, consistency. | `triage:deferred` |
 | **Closed** | 1 | No longer true, or replaced. | |
 
 The decisions come from each ticket's text, and the owner's comments on it. A few were checked in the code; most were not, so confirm a finding with a failing test before fixing it, as every ticket asks. A finding can be moved: change its label, and move its line here.
@@ -70,9 +71,47 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7700](https://github.com/apiome/apiome/issues/7700) `schema diff --exit-code` reports "identical" when anything outside paths and `components.schemas` changed (RCC-35)
 - [#7719](https://github.com/apiome/apiome/issues/7719) `primitives import` without `--yes` in CI writes nothing and exits 0 (RCC-54)
 
+## Taken into 1.1 on 2026-12-27
+
+The owner's definition of a finished 1.1 (2026-12-27) puts import and export of the stable formats first, and freezes contract testing and pacts as fully working features. These 22 findings were *After 1.0* and are the faults of those four areas, so they are built in 1.1, in the first four epics of [the prepared order](OOE_1_1.md) with the tickets of [#8306](https://github.com/apiome/apiome/issues/8306). Speed and tidiness findings in the same areas stay below.
+
+**Import**
+
+- [#7840](https://github.com/apiome/apiome/issues/7840) Version-label and project-slug checks in the import path ignore soft-deleted rows that still hold the unique key (RCU-36)
+- [#7689](https://github.com/apiome/apiome/issues/7689) `import json-schema`, `import json-schema-type` and single-file `import arazzo` are stubs that hide working server adapters (RCC-24)
+- [#7691](https://github.com/apiome/apiome/issues/7691) Job waits (import, export, MCP discovery, deliveries): one transient error aborts, the job id is never printed, nothing is cancelled on timeout or Ctrl-C (RCC-26)
+- [#7677](https://github.com/apiome/apiome/issues/7677) Local files named by untrusted inputs are read and uploaded: `schema test --suite` manifests, symlinks in bulk imports; gzip bodies inflate without bound (RCC-12)
+
+**Export**
+
+- [#7546](https://github.com/apiome/apiome/issues/7546) Releasing a halted auto-export is check-then-act: concurrent releases deliver twice, and a late worker can overwrite a reaped run (RCH-23)
+- [#7851](https://github.com/apiome/apiome/issues/7851) Studio "Download .zip" rebuilds the archive from decoded text instead of serving the generated artifact (RCU-47)
+- [#7850](https://github.com/apiome/apiome/issues/7850) Job polling: the export tracker never stops, overlapping polls can regress a finished job, and seven poll loops have seven policies (RCU-46)
+- [#7706](https://github.com/apiome/apiome/issues/7706) Output files are written non-atomically and overwritten silently; `--out` guesses file-or-directory; bundles are unpacked over existing directories (RCC-41)
+- [#7649](https://github.com/apiome/apiome/issues/7649) `spec.get_openapi` omits project metadata, so the document does not match the REST export (RCM-18)
+- [#7653](https://github.com/apiome/apiome/issues/7653) `version.export` waits as long as common client timeouts, so the job id is lost (RCM-22)
+- [#7605](https://github.com/apiome/apiome/issues/7605) Export, SDK and contract-check clients read `Content-Disposition` and `Retry-After`, which REST's CORS does not expose (RCB-26)
+- [#7714](https://github.com/apiome/apiome/issues/7714) The generated CLI reference omits the generic `export <format>` and `import <format>` commands and lists exit codes twice (RCC-49)
+
+**Contract testing**
+
+- [#7720](https://github.com/apiome/apiome/issues/7720) `compat` / `diff` / pre-flight gates: `--format json` prints text, a typo exits with the "gate failed" code, unknown verdicts are handled four ways, and `--fail-on` passes with no lint verdict (RCC-55)
+- [#7744](https://github.com/apiome/apiome/issues/7744) `apiome-mock attest` records "verified" for an empty or unrelated conformance report (RMK-20)
+
+**Pacts**
+
+- [#7534](https://github.com/apiome/apiome/issues/7534) Pact Broker host-alias base URL is built from the raw `Host` header and flows into webhook payloads and commit-status links (RCH-11)
+- [#7694](https://github.com/apiome/apiome/issues/7694) `apiome pact`: every command ignores the root `--timeout`, and `--tenant` is silently overridden by `PACT_BROKER_BASE_URL` (RCC-29)
+- [#7695](https://github.com/apiome/apiome/issues/7695) `pact publish` across several consumers is not atomic and reports nothing about the part that succeeded (RCC-30)
+- [#7696](https://github.com/apiome/apiome/issues/7696) `pact migrate --follow` never copies changes to records it already imported, and one transient error ends a pass or the follower (RCC-31)
+- [#7697](https://github.com/apiome/apiome/issues/7697) pact-broker CLI compatibility gaps that change CI behaviour (RCC-32)
+- [#7702](https://github.com/apiome/apiome/issues/7702) `mock run` and `pact record`: the child is killed 0.25 s after Ctrl-C, SIGTERM is not forwarded, and exit codes are lost (RCC-37)
+- [#7743](https://github.com/apiome/apiome/issues/7743) A capture URL for a consumer with a non-Latin-1 name returns 500 on every call (RMK-19)
+- [#7745](https://github.com/apiome/apiome/issues/7745) Cache correctness: a cancelled loader fails every waiter, a NOTIFY mid-compile leaves a stale pact stub, and validation merges the `$ref` root into the schema (RMK-21)
+
 ## After 1.0
 
-### UI (35)
+### UI (32)
 
 - [#7810](https://github.com/apiome/apiome/issues/7810) Workspace slug availability ignores soft-deleted workspaces, and the admin console does not validate slugs (RCU-6)
 - [#7813](https://github.com/apiome/apiome/issues/7813) Operator and tenant-administration actions done by direct SQL leave no audit trail (RCU-9)
@@ -86,14 +125,11 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7830](https://github.com/apiome/apiome/issues/7830) Every authenticated request runs the membership query, some three times; the provider configuration is rebuilt and hashed on every auth request (RCU-26)
 - [#7831](https://github.com/apiome/apiome/issues/7831) Dead and duplicated auth plumbing (RCU-27)
 - [#7834](https://github.com/apiome/apiome/issues/7834) Branch, tag and revision routes write SQL with no role check (RCU-30)
-- [#7840](https://github.com/apiome/apiome/issues/7840) Version-label and project-slug checks in the import path ignore soft-deleted rows that still hold the unique key (RCU-36)
 - [#7845](https://github.com/apiome/apiome/issues/7845) One REST client for the BFF: the service token is hand-minted in ~66 route files, the base URL is resolved three ways, and tenant resolution is duplicated (RCU-41)
 - [#7846](https://github.com/apiome/apiome/issues/7846) `lib/db/helper.ts`: dead functions with no tenant scoping, and SQL writes that duplicate apiome-rest (RCU-42)
 - [#7847](https://github.com/apiome/apiome/issues/7847) MCP catalog shows "empty" when the read fails, and the failed read wipes the "changed since last view" marks (RCU-43)
 - [#7848](https://github.com/apiome/apiome/issues/7848) "Print / Save as PDF" on the MCP Insight report can never work (RCU-44)
 - [#7849](https://github.com/apiome/apiome/issues/7849) List loaders do not discard stale responses; the repository file filter's debounce does nothing (RCU-45)
-- [#7850](https://github.com/apiome/apiome/issues/7850) Job polling: the export tracker never stops, overlapping polls can regress a finished job, and seven poll loops have seven policies (RCU-46)
-- [#7851](https://github.com/apiome/apiome/issues/7851) Studio "Download .zip" rebuilds the archive from decoded text instead of serving the generated artifact (RCU-47)
 - [#7852](https://github.com/apiome/apiome/issues/7852) Repository screens ship unwired controls with developer-facing text and an invented per-format breakdown (RCU-48)
 - [#7853](https://github.com/apiome/apiome/issues/7853) Write controls on the MCP, repositories, connectors and export screens are not role-gated (RCU-49)
 - [#7855](https://github.com/apiome/apiome/issues/7855) Catalog list: the whole catalog is fetched, then the whole quality-history store is re-parsed once per item (RCU-51)
@@ -110,13 +146,12 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7876](https://github.com/apiome/apiome/issues/7876) Detect a newer deployed UI version and force a refresh when the open session is out of date (RCU-72)
 - [#8004](https://github.com/apiome/apiome/issues/8004) Admin console: named operator accounts with two-factor sign-in, so admin actions have an actor (RCU-73)
 
-### Browse (22)
+### Browse (21)
 
 - [#7594](https://github.com/apiome/apiome/issues/7594) Dark theme flashes: the `.dark` class is applied only after hydration (RCB-15)
 - [#7595](https://github.com/apiome/apiome/issues/7595) "Latest" means three different orders: the summary table, the version lists, and REST disagree (RCB-16)
 - [#7597](https://github.com/apiome/apiome/issues/7597) Compare page pushes a duplicate history entry, drops `focus`, and re-renders on the server on every load (RCB-18)
 - [#7604](https://github.com/apiome/apiome/issues/7604) Try It auth and snippets: cookie apiKey schemes can never be sent, header overwrite is case-sensitive, query placeholders are percent-encoded (RCB-25)
-- [#7605](https://github.com/apiome/apiome/issues/7605) Export, SDK and contract-check clients read `Content-Disposition` and `Retry-After`, which REST's CORS does not expose (RCB-26)
 - [#7606](https://github.com/apiome/apiome/issues/7606) Changelog feed and page: control characters break the RSS, severity is matched three ways, feed ETag ignores renderer changes (RCB-27)
 - [#7607](https://github.com/apiome/apiome/issues/7607) Small UI bugs: snippet tabs refetch per keystroke, stale date filters, mobile drawer, key handler, smooth scroll, out-of-range MCP page (RCB-28)
 - [#7611](https://github.com/apiome/apiome/issues/7611) Spec overview and outline re-derive and re-render everything per keystroke, unvirtualised; operations with two tags get duplicate ids (RCB-32)
@@ -135,15 +170,13 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7629](https://github.com/apiome/apiome/issues/7629) Environment documentation drift: `.env.example` states the database precedence backwards; README, compose and roadmap disagree with the code (RCB-50)
 - [#7630](https://github.com/apiome/apiome/issues/7630) Test gaps, and tests that pin wrong behaviour (RCB-51)
 
-### MCP (15)
+### MCP (13)
 
 - [#7644](https://github.com/apiome/apiome/issues/7644) Agent results: upstream text is spliced into Apiome-voiced `message` / `hint`; redaction misses split and re-encoded secrets; the method rail ignores `_method` (RCM-13)
 - [#7647](https://github.com/apiome/apiome/issues/7647) Agent proxy: request-side failures and client cancellations are reported and audited as `internal_error` (RCM-16)
 - [#7648](https://github.com/apiome/apiome/issues/7648) The compiled-toolset cache never notices a changed version source (RCM-17)
-- [#7649](https://github.com/apiome/apiome/issues/7649) `spec.get_openapi` omits project metadata, so the document does not match the REST export (RCM-18)
 - [#7650](https://github.com/apiome/apiome/issues/7650) Wire semantic search to Ollama: embedding writer in apiome-rest and query embedding for `spec.search_semantic` (RCM-19)
 - [#7651](https://github.com/apiome/apiome/issues/7651) Agent results: binary responses are returned as replacement-character text; JSON success bodies are sent twice (RCM-20)
-- [#7653](https://github.com/apiome/apiome/issues/7653) `version.export` waits as long as common client timeouts, so the job id is lost (RCM-22)
 - [#7654](https://github.com/apiome/apiome/issues/7654) Spec document generation, size counting and YAML dump run synchronously on the event loop, with no single-flight; `spec.get_openapi` sends the document twice (RCM-23)
 - [#7655](https://github.com/apiome/apiome/issues/7655) Agent runtime: no single-flight on toolset compile, the whole canonical model is retained, and validators and tool lists are rebuilt per call (RCM-24)
 - [#7656](https://github.com/apiome/apiome/issues/7656) Small performance items: a new httpx client per REST-backed tool call, unbounded per-spec index tools, tag-histogram stampede, high-cardinality metric labels (RCM-25)
@@ -153,10 +186,8 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7663](https://github.com/apiome/apiome/issues/7663) `uv sync --frozen` hides a stale lockfile; base images float; `run.sh` does not `exec` (RCM-32)
 - [#7664](https://github.com/apiome/apiome/issues/7664) Test gaps, and tests that cannot catch the behaviours found in this review (RCM-33)
 
-### REST (19)
+### REST (17)
 
-- [#7534](https://github.com/apiome/apiome/issues/7534) Pact Broker host-alias base URL is built from the raw `Host` header and flows into webhook payloads and commit-status links (RCH-11)
-- [#7546](https://github.com/apiome/apiome/issues/7546) Releasing a halted auto-export is check-then-act: concurrent releases deliver twice, and a late worker can overwrite a reaped run (RCH-23)
 - [#7551](https://github.com/apiome/apiome/issues/7551) Check-then-insert races: tenant cap in `provision_first_tenant`, and forked hash chains in the access / auth audit logs (RCH-28)
 - [#7553](https://github.com/apiome/apiome/issues/7553) Document-object GC can delete bytes a concurrent writer just deduplicated onto (RCH-30)
 - [#7554](https://github.com/apiome/apiome/issues/7554) `rateLimitPerMinute` on mock provisioning has no upper bound (RCH-31)
@@ -191,14 +222,11 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7802](https://github.com/apiome/apiome/issues/7802) A project touch rewrites every listed revision, and the project / revision triggers can deadlock each other (RDB-33)
 - [#7803](https://github.com/apiome/apiome/issues/7803) Conventions that changed inside the RC10 migrations: `users` FK indexes, tenant-crossing references, sequence and id styles (RDB-34)
 
-### Mock (20)
+### Mock (17)
 
 - [#7737](https://github.com/apiome/apiome/issues/7737) Low-severity leaks and header handling: disabled-vs-missing oracle, CR/LF in `X-Mock-Stub-Reason`, unvalidated header names (RMK-13)
 - [#7739](https://github.com/apiome/apiome/issues/7739) The Postgres session store returns 500 where the memory store succeeds, and a Unicode-digit id crashes both (RMK-15)
 - [#7741](https://github.com/apiome/apiome/issues/7741) Spec constructs that break mocking: path parameters not matching `\w+`, duplicate or adjacent templates, ECMA-only `pattern`s (RMK-17)
-- [#7743](https://github.com/apiome/apiome/issues/7743) A capture URL for a consumer with a non-Latin-1 name returns 500 on every call (RMK-19)
-- [#7744](https://github.com/apiome/apiome/issues/7744) `apiome-mock attest` records "verified" for an empty or unrelated conformance report (RMK-20)
-- [#7745](https://github.com/apiome/apiome/issues/7745) Cache correctness: a cancelled loader fails every waiter, a NOTIFY mid-compile leaves a stale pact stub, and validation merges the `$ref` root into the schema (RMK-21)
 - [#7748](https://github.com/apiome/apiome/issues/7748) Spec cache: one NOTIFY for any version discards every in-flight load, and failed or empty loads are never cached (RMK-24)
 - [#7749](https://github.com/apiome/apiome/issues/7749) Session stores: the memory store scans every session per operation under a lock; the Postgres store serialises all session creation on one row (RMK-25)
 - [#7750](https://github.com/apiome/apiome/issues/7750) Per-request work that belongs at compile time: routing scans, CRUD resource tables, default bodies, capture redaction (RMK-26)
@@ -214,38 +242,27 @@ The list is [Epic 23](OOE.md#epic-23-findings-that-cant-wait) of the order, and 
 - [#7767](https://github.com/apiome/apiome/issues/7767) Settings vs README vs `.env.example` vs Dockerfile vs CLI: about 28 undocumented settings, gRPC unreachable in the image, protocols missing from the README (RMK-43)
 - [#7768](https://github.com/apiome/apiome/issues/7768) The conformance corpus and the tests cannot see most of the defects in this review (RMK-44)
 
-### CLI (33)
+### CLI (22)
 
-- [#7677](https://github.com/apiome/apiome/issues/7677) Local files named by untrusted inputs are read and uploaded: `schema test --suite` manifests, symlinks in bulk imports; gzip bodies inflate without bound (RCC-12)
 - [#7678](https://github.com/apiome/apiome/issues/7678) Control characters from servers and third-party MCP tools are printed raw to the terminal and written into JUnit XML (RCC-13)
 - [#7679](https://github.com/apiome/apiome/issues/7679) Secrets on the command line are refused on principle in some commands and required in others (RCC-14)
-- [#7689](https://github.com/apiome/apiome/issues/7689) `import json-schema`, `import json-schema-type` and single-file `import arazzo` are stubs that hide working server adapters (RCC-24)
-- [#7691](https://github.com/apiome/apiome/issues/7691) Job waits (import, export, MCP discovery, deliveries): one transient error aborts, the job id is never printed, nothing is cancelled on timeout or Ctrl-C (RCC-26)
 - [#7692](https://github.com/apiome/apiome/issues/7692) Usage errors exit 1 instead of 2, `--verbose` never shows a traceback, and malformed inputs surface as a generic `Error:` (RCC-27)
 - [#7693](https://github.com/apiome/apiome/issues/7693) Prompts and status lines are written to stdout, corrupting piped and `--json` output (RCC-28)
-- [#7694](https://github.com/apiome/apiome/issues/7694) `apiome pact`: every command ignores the root `--timeout`, and `--tenant` is silently overridden by `PACT_BROKER_BASE_URL` (RCC-29)
-- [#7695](https://github.com/apiome/apiome/issues/7695) `pact publish` across several consumers is not atomic and reports nothing about the part that succeeded (RCC-30)
-- [#7696](https://github.com/apiome/apiome/issues/7696) `pact migrate --follow` never copies changes to records it already imported, and one transient error ends a pass or the follower (RCC-31)
-- [#7697](https://github.com/apiome/apiome/issues/7697) pact-broker CLI compatibility gaps that change CI behaviour (RCC-32)
 - [#7699](https://github.com/apiome/apiome/issues/7699) `apiome mcp`: `key capabilities set --tool` silently drops the tools in `inherit` mode; `--output` is validated after the mutation; a failed credential PUT leaves an orphan endpoint (RCC-34)
 - [#7701](https://github.com/apiome/apiome/issues/7701) `lint suggest` loses suggestions and shows wrong snippets for ordinary JSON files (RCC-36)
-- [#7702](https://github.com/apiome/apiome/issues/7702) `mock run` and `pact record`: the child is killed 0.25 s after Ctrl-C, SIGTERM is not forwarded, and exit codes are lost (RCC-37)
 - [#7703](https://github.com/apiome/apiome/issues/7703) `repository refresh --path` sees only the first page; `connectors sync` uses the 30 s timeout for a synchronous sync; `catalog refresh set` resets fields the user did not pass (RCC-38)
 - [#7704](https://github.com/apiome/apiome/issues/7704) `usage upload` is neither idempotent nor resumable (RCC-39)
 - [#7705](https://github.com/apiome/apiome/issues/7705) Path segments and query strings are built without encoding in a dozen places (RCC-40)
-- [#7706](https://github.com/apiome/apiome/issues/7706) Output files are written non-atomically and overwritten silently; `--out` guesses file-or-directory; bundles are unpacked over existing directories (RCC-41)
 - [#7707](https://github.com/apiome/apiome/issues/7707) Small defects: device-login polling, dead stubs that cannot be reached, `types` round trips (RCC-42)
 - [#7708](https://github.com/apiome/apiome/issues/7708) A new `httpx.Client` — a new TCP + TLS handshake — for every request, and no retry policy (RCC-43)
 - [#7709](https://github.com/apiome/apiome/issues/7709) All command modules and their heavy dependencies are imported for `apiome --version` and `--help` (RCC-44)
 - [#7710](https://github.com/apiome/apiome/issues/7710) N+1 request loops: paths and operations, project export, schema suites, delivery profiles (RCC-45)
 - [#7711](https://github.com/apiome/apiome/issues/7711) Local processing costs: the OpenAPI preparation copies and walks the document ~25 times; quadratic readers; whole-tree scans (RCC-46)
 - [#7713](https://github.com/apiome/apiome/issues/7713) Flag and output conventions differ per command: machine output, destination files, confirmations, `--timeout`, `--tenant`, `--option` (RCC-48)
-- [#7714](https://github.com/apiome/apiome/issues/7714) The generated CLI reference omits the generic `export <format>` and `import <format>` commands and lists exit codes twice (RCC-49)
 - [#7715](https://github.com/apiome/apiome/issues/7715) Test gaps, and tests that hide the defects found in this review (RCC-50)
 - [#7716](https://github.com/apiome/apiome/issues/7716) Rich markup is parsed in every table cell: bracketed text vanishes and `[/…]` crashes the command (RCC-51)
 - [#7717](https://github.com/apiome/apiome/issues/7717) Human tables read fields REST does not return, so columns are blank; the tests feed invented payloads (RCC-52)
 - [#7718](https://github.com/apiome/apiome/issues/7718) `paths list --method / --tag` and `operations show --method / --tag` filter nothing; other flags are accepted and ignored (RCC-53)
-- [#7720](https://github.com/apiome/apiome/issues/7720) `compat` / `diff` / pre-flight gates: `--format json` prints text, a typo exits with the "gate failed" code, unknown verdicts are handled four ways, and `--fail-on` passes with no lint verdict (RCC-55)
 - [#7721](https://github.com/apiome/apiome/issues/7721) `properties`: the in-use guard on delete is client-only, `update --from-file` skips the breaking-change gate, and examples are coerced by JSON syntax (RCC-56)
 - [#7722](https://github.com/apiome/apiome/issues/7722) `versions` and neighbours: invisible tag-copy failures on fork, unpublish-before-precondition on delete, public-by-default publish, replace-all writes without confirmation (RCC-57)
 - [#7723](https://github.com/apiome/apiome/issues/7723) README examples that cannot work, and commands missing from the README and AGENTS.md (RCC-58)
