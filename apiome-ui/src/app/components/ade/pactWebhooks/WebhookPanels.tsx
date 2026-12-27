@@ -34,6 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/app/components/ui/AlertDialog';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
 import { formatWhen, shortVersion } from '@lib/pact-pacticipants';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
 import { webhookCommandAction } from '@lib/pact-webhook-command';
@@ -474,7 +475,8 @@ export function WebhookCommandBlock({ form, webhookId }: { form: WebhookForm; we
  * The editor: a new webhook (`webhook` null) or an existing one. **Save** creates or replaces it.
  * With `onTest`, **Test** sends what the form holds once without saving it — offered for a new
  * webhook only: an unsaved request cannot use a stored secret, so an existing webhook is tested
- * from its page, as saved.
+ * from its page, as saved. Closing the editor, or leaving the page under it, asks first when the
+ * form was changed.
  *
  * @param props - The webhook to edit, what saving (and testing) does, and how to close.
  * @returns The dialog.
@@ -490,7 +492,8 @@ export function WebhookEditor({
   onTest?: (body: Record<string, unknown>) => Promise<ExecutionResult>;
   onClose: () => void;
 }) {
-  const [form, setForm] = React.useState<WebhookForm>(() => (webhook ? formFromWebhook(webhook) : emptyWebhookForm()));
+  const [initial] = React.useState<WebhookForm>(() => (webhook ? formFromWebhook(webhook) : emptyWebhookForm()));
+  const [form, setForm] = React.useState<WebhookForm>(initial);
   const [busy, setBusy] = React.useState<'save' | 'test' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [tested, setTested] = React.useState<ExecutionResult | null>(null);
@@ -500,6 +503,11 @@ export function WebhookEditor({
   const toggleEvent = (name: string, on: boolean) =>
     set('events', on ? [...form.events, name] : form.events.filter((event) => event !== name));
   const disabled = busy !== null;
+  const leaveGuard = useUnsavedChangesGuard({
+    dirty: JSON.stringify(form) !== JSON.stringify(initial),
+    description: 'You have unsaved changes to this webhook. Closing the editor discards them.',
+  });
+  const close = () => leaveGuard.confirmLeave(onClose);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -529,7 +537,7 @@ export function WebhookEditor({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !disabled && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !disabled && close()}>
       <DialogContent data-testid="pwx-editor" size="lg">
         <DialogHeader>
           <DialogTitle>{webhook ? 'Edit webhook' : 'New webhook'}</DialogTitle>
@@ -776,7 +784,7 @@ export function WebhookEditor({
             <WebhookCommandBlock form={form} webhookId={webhook?.uuid ?? null} />
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={disabled} title={disabled ? 'Wait for the current action to finish' : undefined}>
+            <Button type="button" variant="outline" onClick={close} disabled={disabled} title={disabled ? 'Wait for the current action to finish' : undefined}>
               Cancel
             </Button>
             {onTest ? (
@@ -798,6 +806,7 @@ export function WebhookEditor({
           </DialogFooter>
         </form>
       </DialogContent>
+      {leaveGuard.dialog}
     </Dialog>
   );
 }

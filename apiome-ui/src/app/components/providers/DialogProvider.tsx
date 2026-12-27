@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useRef, useState, useCallback, ReactNode } from 'react';
 import { UNKNOWN_FAILURE, voiceFailure } from '../../../../lib/copy-voice';
 import ConfirmDialog, { type ConfirmDialogProps } from '../dialogs/ConfirmDialog';
 import AlertDialog, { type AlertDialogProps } from '../dialogs/AlertDialog';
@@ -15,8 +15,10 @@ import PromptDialog, { type PromptDialogProps } from '../dialogs/PromptDialog';
  * and an optional `perform` hook on both, so the dialog can stay open and marked busy while
  * the request it authorised is in flight instead of vanishing and reappearing as a toast.
  *
- * The provider owns exactly one of each dialog at a time. A second `confirm()` while one is
- * open would strand the first promise, so the API is: ask, await, then ask again.
+ * The provider owns exactly one of each dialog at a time: ask, await, then ask again. A second
+ * call while one is open replaces it, and the replaced one is answered as if it was cancelled —
+ * `false`, or `null` for a prompt — so its caller is never left waiting (RCU-62, #7866). If its
+ * `perform` was already running, that work decides the answer instead.
  */
 
 /** What the caller passes to `confirm()`. The component's own wiring is not its business. */
@@ -95,6 +97,48 @@ interface DialogState<TOptions, TResult> {
   error: string | null;
 }
 
+/** The question one dialog is asking, as the next call has to see it. */
+interface DialogSlot<TResult> {
+  /** Settles the caller's promise. Settling twice is harmless: the first answer stands. */
+  resolve: (value: TResult) => void;
+  /** Its `perform` is running, and will settle the promise itself. */
+  running: boolean;
+}
+
+/**
+ * Hand a dialog to a new question, answering the one it replaces.
+ *
+ * @param slot The dialog's current question.
+ * @param resolve Settles the new question.
+ * @param dismissed The answer a cancelled dialog gives.
+ */
+function takeSlot<TResult>(
+  slot: React.RefObject<DialogSlot<TResult> | null>,
+  resolve: (value: TResult) => void,
+  dismissed: TResult
+): void {
+  if (slot.current && !slot.current.running) slot.current.resolve(dismissed);
+  slot.current = { resolve, running: false };
+}
+
+/**
+ * Mark whether the question on screen has its `perform` running.
+ *
+ * @param slot The dialog's current question.
+ * @param resolve The question meant; ignored when another has replaced it.
+ * @param running Whether the work is under way.
+ * @returns Whether that question is still the one on screen.
+ */
+function markRunning<TResult>(
+  slot: React.RefObject<DialogSlot<TResult> | null>,
+  resolve: (value: TResult) => void,
+  running: boolean
+): boolean {
+  if (slot.current?.resolve !== resolve) return false;
+  slot.current.running = running;
+  return true;
+}
+
 /**
  * Read a thrown value as a sentence for the dialog.
  *
@@ -117,9 +161,14 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     null
   );
 
+  const confirmSlot = useRef<DialogSlot<boolean> | null>(null);
+  const alertSlot = useRef<DialogSlot<void> | null>(null);
+  const promptSlot = useRef<DialogSlot<string | null> | null>(null);
+
   const confirm = useCallback(
     (options: ConfirmOptions) =>
       new Promise<boolean>((resolve) => {
+        takeSlot(confirmSlot, resolve, false);
         setConfirmState({ options, resolve, busy: false, error: null });
       }),
     []
@@ -128,6 +177,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
   const alert = useCallback(
     (options: AlertOptions) =>
       new Promise<void>((resolve) => {
+        takeSlot(alertSlot, resolve, undefined);
         setAlertState({ options, resolve, busy: false, error: null });
       }),
     []
@@ -136,6 +186,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
   const prompt = useCallback(
     (options: PromptOptions) =>
       new Promise<string | null>((resolve) => {
+        takeSlot(promptSlot, resolve, null);
         setPromptState({ options, resolve, busy: false, error: null });
       }),
     []
@@ -156,11 +207,17 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
       return;
     }
     setConfirmState({ ...confirmState, busy: true, error: null });
+    markRunning(confirmSlot, resolve, true);
     try {
       await options.perform();
-      setConfirmState(null);
+      if (markRunning(confirmSlot, resolve, false)) setConfirmState(null);
       resolve(true);
     } catch (cause) {
+      if (!markRunning(confirmSlot, resolve, false)) {
+        // Replaced while it ran: there is no dialog left to retry in.
+        resolve(false);
+        return;
+      }
       setConfirmState((current) =>
         current ? { ...current, busy: false, error: failureMessage(cause) } : current
       );
@@ -193,11 +250,16 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
       return;
     }
     setPromptState({ ...promptState, busy: true, error: null });
+    markRunning(promptSlot, resolve, true);
     try {
       await options.perform(value);
-      setPromptState(null);
+      if (markRunning(promptSlot, resolve, false)) setPromptState(null);
       resolve(value);
     } catch (cause) {
+      if (!markRunning(promptSlot, resolve, false)) {
+        resolve(null);
+        return;
+      }
       setPromptState((current) =>
         current ? { ...current, busy: false, error: failureMessage(cause) } : current
       );

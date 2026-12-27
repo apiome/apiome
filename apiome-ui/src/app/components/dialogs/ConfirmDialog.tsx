@@ -73,6 +73,8 @@ export interface ConfirmDialogProps {
   typeToConfirm?: string;
   /** Label above the type-to-confirm field. Defaults to a sentence naming the phrase. */
   typeToConfirmLabel?: string;
+  /** Hint under the type-to-confirm field. Override it when the action can be undone. */
+  typeToConfirmHelp?: string;
   /**
    * A request is in flight: both buttons are disabled, and `Esc`, the scrim and the cancel
    * button no longer dismiss — a half-finished delete must not lose its dialog.
@@ -100,6 +102,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelLabel = 'Cancel',
   typeToConfirm,
   typeToConfirmLabel,
+  typeToConfirmHelp = 'This cannot be undone.',
   busy = false,
   error = null,
   onConfirm,
@@ -165,7 +168,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         {gated && (
           <FormField
             label={typeToConfirmLabel ?? `Type ${typeToConfirm} to confirm`}
-            helperText="This cannot be undone."
+            helperText={typeToConfirmHelp}
           >
             <Input
               ref={gateRef}

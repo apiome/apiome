@@ -8,6 +8,7 @@ import {
   SEARCH_SHORTCUT,
   type ShortcutBinding,
 } from '@lib/shortcuts';
+import { guardedPush } from '@/app/hooks/leaveCheck';
 import { useShortcuts } from '@/app/hooks/useShortcuts';
 import CommandPalette from './CommandPalette';
 import {
@@ -213,7 +214,8 @@ export default function CommandPaletteHost({
             icon: command.icon,
           });
         }
-        router.push(command.href);
+        // Asks first when the screen holds unsaved work, as a click on a link does.
+        guardedPush(router, command.href);
         return;
       }
 

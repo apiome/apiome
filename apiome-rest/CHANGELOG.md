@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.8] - 2026-12-26
+
+### Fixed
+- **A deleted workspace keeps its files while it can be restored (#7811).** OpenAPI 1.799.8.
+
+## [1.987.7] - 2026-12-26
+
+### Security
+- **Search engines are kept out of the REST API (#8244).** OpenAPI 1.799.7.
+  - `GET /robots.txt` disallows everything but the three paths Browse loads content from.
+  - Every response carries `X-Robots-Tag: noindex, nofollow`.
+
+## [1.987.6] - 2026-12-26
+
+### Security
+- **Outbound fetches connect to the address that was checked (RMK-8, #7732).** OpenAPI 1.799.6.
+  - The guarded clients of `app.ssrf_guard` look a host up once and open the socket to a checked address, so a
+    DNS answer that changes after the check has no effect. `Host`, SNI and certificate checks still use the name.
+  - The async client looks hosts up on its own threads, never on the event loop.
+  - `allow_private=False` now always refuses private addresses; without the argument
+    `APIOME_SSRF_ALLOW_PRIVATE` decides, as before.
+  - Behind an outbound proxy (`HTTPS_PROXY`) the proxy looks hosts up; the name is checked before each request.
+
 ## [1.987.5] - 2026-12-26
 
 ### Fixed

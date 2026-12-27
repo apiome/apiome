@@ -5,7 +5,7 @@ import { Plus, Users } from 'lucide-react';
 
 import type { ShortcutBinding } from '@lib/shortcuts';
 import { useShortcuts } from '@/app/hooks/useShortcuts';
-import { useUnsavedChangesPrompt } from '@/app/hooks/useUnsavedChangesPrompt';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
 
 import { Alert } from '@/app/components/ui/Alert';
 import { Button } from '@/app/components/ui/Button';
@@ -143,8 +143,6 @@ export default function RolesClient() {
   );
   const diff = React.useMemo(() => diffRole(selectedRole, draft), [draft, selectedRole]);
   const dirty = diff.count > 0;
-
-  useUnsavedChangesPrompt(dirty);
 
   // ---- load -------------------------------------------------------------------------
 
@@ -356,12 +354,25 @@ export default function RolesClient() {
     });
   }, [draft, runWrite, selectedRole]);
 
-  /** Save from the sticky bar or the header, where there is no dialog to report into. */
-  const handleSaveFromPage = React.useCallback(async () => {
+  /**
+   * Save from the sticky bar or the leave guard, where there is no dialog to report into.
+   *
+   * @returns Whether the role was saved; the page's banner says why when it was not.
+   */
+  const handleSaveFromPage = React.useCallback(async (): Promise<boolean> => {
     setError('');
     const failure = await handleSave();
     if (failure) setError(failure);
+    return failure === null;
   }, [handleSave]);
+
+  // Leaving the *page*: links, Back, the G-jumps, the palette and closing the tab. Moves within it
+  // (another role, New, Duplicate) go through `requestIntent`, whose dialog names both roles.
+  const leaveGuard = useUnsavedChangesGuard({
+    dirty,
+    onSave: handleSaveFromPage,
+    onDiscard: handleDiscard,
+  });
 
   const handleCreate = React.useCallback(
     async (input: { name: string; copyFromId: string }): Promise<string | null> => {
@@ -554,6 +565,8 @@ export default function RolesClient() {
         onDiscard={handleDiscardAndContinue}
         onSave={handleSaveAndContinue}
       />
+
+      {leaveGuard.dialog}
     </Page>
   );
 }

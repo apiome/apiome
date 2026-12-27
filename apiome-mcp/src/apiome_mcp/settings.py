@@ -125,7 +125,19 @@ class Settings(BaseSettings):
         default=500,
         ge=1,
         le=10_000,
-        description="DBP-1.21: most rows one multi-row INSERT of the audit writer carries.",
+        description=(
+            "DBP-1.21: most rows one transaction of the audit writer carries, as one multi-row INSERT per "
+            "table (split when it would pass PostgreSQL's 65,535 bind parameters)."
+        ),
+    )
+    audit_close_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        le=600.0,
+        description=(
+            "RCM-14: longest a shutdown waits, per pool, for the queued audit rows to be written. Rows "
+            "left at the end are counted and logged (audit_rows_unwritten_at_close)."
+        ),
     )
     openapi_document_cache_bytes: int = Field(
         default=67_108_864,

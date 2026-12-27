@@ -18,6 +18,9 @@
  * The test-drive viewers (`/test-drive/*`) are left out: Export studio frames them from this
  * origin, and their route handlers set their own, stricter CSP (`frame-ancestors 'self'`,
  * `connect-src 'none'`) and `Referrer-Policy: no-referrer`.
+ *
+ * `X-Robots-Tag` (#8244) goes on every route, the viewers included: no page of the application
+ * belongs in search results. `src/app/robots.ts` asks crawlers not to fetch them at all.
  */
 
 /** One response header, in the shape Next's `headers()` takes. */
@@ -40,6 +43,12 @@ export type SecurityHeaderOptions = {
  * Matches `/`, so the root page is covered.
  */
 export const SECURITY_HEADERS_SOURCE = '/((?!test-drive/).*)';
+
+/** Path pattern for every route, `/` included. */
+export const ALL_ROUTES_SOURCE = '/:path*';
+
+/** Keeps a page a crawler fetched anyway out of search results (#8244). */
+export const ROBOTS_TAG = 'noindex, nofollow';
 
 /** HSTS: two years, all subdomains. Browsers ignore it on plain-HTTP (local) responses. */
 export const STRICT_TRANSPORT_SECURITY = 'max-age=63072000; includeSubDomains';
@@ -115,8 +124,11 @@ export function securityHeaders(options: SecurityHeaderOptions = {}): SecurityHe
  * The rules `next.config.ts` returns from `headers()`.
  *
  * @param options `dev` loosens the report-only policy for `next dev`.
- * @returns One rule covering every route except `/test-drive/*`.
+ * @returns The security headers for every route except `/test-drive/*`, and `X-Robots-Tag` for all.
  */
 export function securityHeaderRules(options: SecurityHeaderOptions = {}): SecurityHeaderRule[] {
-  return [{ source: SECURITY_HEADERS_SOURCE, headers: securityHeaders(options) }];
+  return [
+    { source: SECURITY_HEADERS_SOURCE, headers: securityHeaders(options) },
+    { source: ALL_ROUTES_SOURCE, headers: [{ key: 'X-Robots-Tag', value: ROBOTS_TAG }] },
+  ];
 }

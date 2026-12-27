@@ -4,6 +4,8 @@ import * as React from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from '../../../components/ui/toast';
 
+import type { ShortcutBinding } from '@lib/shortcuts';
+import { useShortcuts } from '@/app/hooks/useShortcuts';
 import { useAuthSession } from '@lib/auth/session-client';
 import { describeTenantSwitchFailure } from '@lib/auth/tenant-switch-error';
 import {
@@ -82,6 +84,9 @@ const HOME_ROUTE = '/ade/dashboard';
 
 /** The `#create` deep link the workspace switcher's "Create workspace" uses. */
 const CREATE_HASH = '#create';
+
+/** The page's own `N`, registered over the shell's "New project" while the page is mounted. */
+const NEW_TENANT_SHORTCUT_ID = 'tenants-new';
 
 /** Which overlay, if any, is open over the page. */
 type TenantOverlay = 'none' | 'create' | 'edit-tenant' | 'add-member' | 'edit-roles' | 'remove-member';
@@ -358,6 +363,20 @@ export default function TenantsPage() {
   );
 
   const closeOverlay = React.useCallback(() => setOverlay('none'), []);
+
+  const newTenantShortcuts = React.useMemo<readonly ShortcutBinding[]>(
+    () => [
+      {
+        id: NEW_TENANT_SHORTCUT_ID,
+        scope: 'list',
+        description: 'New tenant',
+        chord: { key: 'n' },
+        run: () => setOverlay('create'),
+      },
+    ],
+    []
+  );
+  useShortcuts(newTenantShortcuts);
 
   return (
     <Page>

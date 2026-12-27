@@ -35,6 +35,7 @@ import pytest
 from fastmcp import Client, Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
+from structlog.testing import capture_logs
 
 from agent_invocation_fakes import RecordingPool
 from apiome_mcp import agent_quotas
@@ -701,6 +702,39 @@ def test_a_key_over_its_rps_limit_gets_the_limit_error_end_to_end() -> None:
     [(_, params)] = pool.sql_containing("INSERT INTO apiome.agent_invocations")
     assert (params[3], params[7], params[8]) == ("getPetById", "quota_rejected", "agent_rate_limited")
     assert params[10] == len('{"pet_id":1}')
+
+
+def test_a_retry_loop_records_one_refusal_a_second_and_leaves_room_for_real_rows() -> None:
+    """RCM-14 (#7645): refusals must not fill the audit queue that real invocations share."""
+    from dataclasses import replace
+
+    from apiome_mcp.audit_writer import AuditWriter, register_audit_writer, unregister_audit_writer
+
+    guard, _ = _guard(AgentQuotaLimits(rps=None, daily_calls=5), count=5)
+    pool = RecordingPool(_insert_id)
+    writer = AuditWriter(pool, max_queue_rows=10)  # type: ignore[arg-type]
+    register_audit_writer(pool, writer)
+    try:
+        results = _run(_calls(_agent_surface(guard, pool), *[("listPets", {})] * 30))
+        assert all(r.isError for r in results)  # every call is still refused
+        assert writer.queued_rows <= 3  # one, plus one per second a slow machine takes
+        assert writer.stats.dropped == 0
+        other = replace(_KEY, key_id=str(uuid.uuid4()), toolset_target="prod")
+        _run(record_quota_rejection(pool, other, "listPets", _RPS))
+        assert writer.stats.dropped == 0
+    finally:
+        unregister_audit_writer(pool)
+
+
+def test_refusals_are_recorded_once_per_key_per_second_with_the_rest_counted() -> None:
+    guard, _ = _guard(AgentQuotaLimits(rps=None, daily_calls=5))
+    with capture_logs() as logs:
+        first = [guard.should_record_refusal("k1", monotonic=100.0 + i / 10) for i in range(10)]
+        assert first == [True] + [False] * 9
+        assert guard.should_record_refusal("k2", monotonic=100.5) is True  # each key on its own
+        assert guard.should_record_refusal("k1", monotonic=101.0) is True
+        assert guard.should_record_refusal("k1", monotonic=102.0) is True
+    assert [(e["event"], e["key_id"], e["unrecorded"]) for e in logs] == [("agent_quota_refusals_coalesced", "k1", 9)]
 
 
 def test_a_key_over_its_daily_cap_gets_the_limit_error_end_to_end() -> None:

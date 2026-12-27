@@ -16,7 +16,7 @@ Skips when no database with V406 is reachable. These tests commit; the fixture r
 from __future__ import annotations
 
 import hashlib
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator
 
 import pytest
@@ -137,7 +137,7 @@ def test_a_deleted_tenant_leaves_nothing_under_its_prefix(ctx) -> None:
     assert _object(ctx, stored.object_id)["ref_count"] == 0
 
     report = LifecycleReport()
-    lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(grace=timedelta(hours=1)), report)
+    lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(tenant_grace=timedelta(hours=1)), report)
     assert report.tenants_purged == 1
     folder = ctx["store"].root / ctx["store"].tenant_prefix(ctx["tenant"])
     assert not folder.exists()
@@ -149,7 +149,7 @@ def test_a_deleted_tenant_leaves_nothing_under_its_prefix(ctx) -> None:
 
     # Purged once: a second run does not list the tenant again.
     again = LifecycleReport()
-    lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(grace=timedelta(hours=1)), again)
+    lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(tenant_grace=timedelta(hours=1)), again)
     assert again.tenants_purged == 0
 
 
@@ -157,8 +157,26 @@ def test_a_tenant_inside_the_grace_period_is_kept(ctx) -> None:
     stored = _store_original(ctx, ctx["version"])
     _one(ctx, "UPDATE apiome.tenants SET deleted_at = now() WHERE id = %s::uuid", (ctx["tenant"],))
     report = LifecycleReport()
-    lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(grace=timedelta(hours=1)), report)
+    lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(tenant_grace=timedelta(hours=1)), report)
     assert report.tenants_purged == 0 and _object(ctx, stored.object_id) != {}
+
+
+def test_a_restorable_tenants_unreferenced_objects_are_not_collected(ctx) -> None:
+    """A tenant delete drops every count to zero; the files still wait for the restore window (#7811)."""
+    stored = _store_original(ctx, ctx["version"])
+    _one(ctx, "UPDATE apiome.tenants SET deleted_at = now() - interval '2 days' WHERE id = %s::uuid", (ctx["tenant"],))
+    assert _object(ctx, stored.object_id)["ref_count"] == 0
+
+    now = datetime.now(timezone.utc)
+    soon = now + timedelta(minutes=1)
+    ids = [stored.object_id]
+    kept = ctx["db"].list_unreferenced_document_objects(
+        cutoff=soon, object_ids=ids, tenant_cutoff=now - timedelta(days=30)
+    )
+    due = ctx["db"].list_unreferenced_document_objects(
+        cutoff=soon, object_ids=ids, tenant_cutoff=now - timedelta(days=1)
+    )
+    assert kept == [] and [row["id"] for row in due] == ids
 
 
 def test_replaced_renders_and_never_linked_rows_are_collected(ctx) -> None:

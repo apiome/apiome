@@ -108,18 +108,10 @@ jest.mock('@monaco-editor/react', () => {
   return { __esModule: true, default: MockEditor };
 });
 
-const mockConfirm = jest.fn<Promise<boolean>, [unknown]>(() => Promise.resolve(true));
 const mockPush = jest.fn();
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
-}));
-
-jest.mock('@/app/components/providers/DialogProvider', () => ({
-  useDialog: () => ({
-    confirm: (options: unknown) => mockConfirm(options),
-    alert: jest.fn(),
-  }),
 }));
 
 import GuideEditorClient from '../src/app/ade/dashboard/style-guides/[guideId]/GuideEditorClient';
@@ -320,8 +312,6 @@ beforeEach(() => {
   guideSource = 'custom';
   rulesFound = true;
   ruleErrors = {};
-  mockConfirm.mockClear();
-  mockConfirm.mockResolvedValue(true);
   mockPush.mockClear();
   mockFetch();
 });
@@ -570,7 +560,6 @@ describe('unsaved changes', () => {
   });
 
   it('warns before leaving, naming both drafts, and stays when declined', async () => {
-    mockConfirm.mockResolvedValue(false);
     await openCustomRules();
 
     fireEvent.change(screen.getByLabelText('Custom rules YAML'), {
@@ -581,15 +570,25 @@ describe('unsaved changes', () => {
 
     fireEvent.click(screen.getByLabelText('Back to style guides'));
 
-    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
-    expect(mockConfirm.mock.calls[0][0]).toMatchObject({
-      title: 'Discard unsaved changes?',
-      message:
-        'You have unsaved 1 rule change and edits to the custom rules. ' +
-        'Leaving this page discards them.',
-      confirmLabel: 'Discard and leave',
-    });
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toHaveTextContent(
+      'You have unsaved 1 rule change and edits to the custom rules.'
+    );
+    fireEvent.click(screen.getByTestId('unsaved-changes-cancel'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument()
+    );
     expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Enable schema-names-pascal-case')).toBeChecked();
+  });
+
+  it('saves the edited tab from the question, then leaves', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByLabelText('Enable schema-names-pascal-case'));
+    fireEvent.click(screen.getByLabelText('Back to style guides'));
+
+    fireEvent.click(await screen.findByTestId('unsaved-changes-save'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/style-guides'));
+    expect(calls.some((call) => call.method === 'PUT')).toBe(true);
   });
 
   it('leaves without asking when nothing is unsaved', async () => {
@@ -597,7 +596,7 @@ describe('unsaved changes', () => {
     fireEvent.click(screen.getByLabelText('Back to style guides'));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/style-guides'));
-    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument();
   });
 });
 

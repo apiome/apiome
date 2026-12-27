@@ -1,0 +1,34 @@
+---
+slug: mcp-audit-rows-survive-an-outage
+title: "MCP: audit rows survive a database outage"
+description: "The MCP server keeps its audit rows until the database is back, and a shutdown no longer hangs."
+authors: [apiome]
+---
+
+**Fixed.** When the database was unreachable, the MCP server threw away the audit rows it was writing, and a
+shutdown could hang until the process was killed. (#7645)
+
+{/* truncate */}
+
+### Fixed
+
+- **An outage keeps the rows.** They wait in the queue, up to its limit, and are written when the database
+  is back.
+- **A shutdown ends in time.** It waits at most 5 seconds per pool for the last rows, then logs how many it
+  could not write.
+- **Large batches work.** With `APIOME_MCP_AUDIT_BATCH_MAX_ROWS` above 4,681, a full batch was always refused
+  and written row by row.
+- **A client retrying in a loop** no longer pushes other agents' calls out of the queue: an agent key over its
+  limit writes at most one `quota_rejected` row per second.
+- apiome-mcp 0.23.10.
+
+### Good to know
+
+- The number of quota refusals in agent usage now counts the seconds in which a key was refused, not every
+  refused call.
+
+### For operators
+
+- New setting `APIOME_MCP_AUDIT_CLOSE_TIMEOUT_SECONDS` (default `5`).
+- New log lines: `audit_flush_deferred`, `audit_rows_unwritten_at_close` and `audit_writer_stats`. See
+  [Operating Apiome](/admin/operating-apiome).

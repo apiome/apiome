@@ -27,13 +27,13 @@
   "dependencies": {
     "bcrypt": "^6.0.0",
     "commander": "^13.0.0",
-    "pg": "^8.20.0"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/node": "^22.10.0",
-    "@types/pg": "^8.20.0",
-    "tsx": "^4.21.0",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^4.1.11"
   }

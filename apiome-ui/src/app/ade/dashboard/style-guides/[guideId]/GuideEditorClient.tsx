@@ -12,8 +12,8 @@ import { EmptyState } from '@/app/components/ui/EmptyState';
 import { TAB_COUNT_CLASS, TAB_LIST_CLASS, tabTriggerClass } from '@/app/components/ui/tabStyles';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
-import { useDialog } from '@/app/components/providers/DialogProvider';
-import { useUnsavedChangesPrompt } from '@/app/hooks/useUnsavedChangesPrompt';
+import { guardedPush } from '@/app/hooks/leaveCheck';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
 import { cn } from '@lib/utils';
 
 import {
@@ -49,13 +49,11 @@ import { fetchMyPermissions } from '../api';
  *
  * ### Leaving with unsaved work
  *
- * Two guards, because there are two ways to leave. `useUnsavedChangesPrompt` covers what
- * leaves the document — a reload, a close, an external link — with the browser's own
- * prompt, which is the only thing that can stop those. The back arrow is an in-app route
- * change, which `beforeunload` never sees, so it asks first through the shared confirm
- * (HIVE-2.7) with the mockup's own copy. Both count all three tabs: a reader with edits on
- * the catalog and in the YAML is about to lose both, and a warning that mentioned one of
- * them would be worse than none.
+ * One guard, `useUnsavedChangesGuard`, over every way out: a reload or a close, a link, Back, a
+ * `G` jump, the command palette, and the back arrow, which goes through `guardedPush`
+ * (RCU-62, #7866). It counts all three tabs: a reader with edits on the catalog and in the YAML is
+ * about to lose both, and a warning that mentioned one of them would be worse than none. Save
+ * saves each edited tab, and stops on the first one that is refused, with that tab in front.
  *
  * ### One permissions read for the page
  *
@@ -89,7 +87,6 @@ const SECTIONS: ReadonlyArray<{
  */
 export default function GuideEditorClient({ guideId }: { guideId: string }) {
   const router = useRouter();
-  const { confirm } = useDialog();
 
   const [tab, setTab] = React.useState<GuideTab>('catalog');
   /**
@@ -135,22 +132,36 @@ export default function GuideEditorClient({ guideId }: { guideId: string }) {
   );
   const dirty = unsavedSentence !== null;
 
-  useUnsavedChangesPrompt(dirty);
-
-  /** In-app back navigation: confirm first when changes would be lost. */
-  const handleBack = React.useCallback(async () => {
-    if (unsavedSentence) {
-      const leave = await confirm({
-        title: 'Discard unsaved changes?',
-        message: unsavedSentence,
-        variant: 'warning',
-        confirmLabel: 'Discard and leave',
-        cancelLabel: 'Keep editing',
-      });
-      if (!leave) return;
+  /**
+   * Save every tab that has edits, for the guard's Save.
+   *
+   * @returns Whether all of them were stored. A refusal is shown by the tab it belongs to.
+   */
+  const saveAll = async (): Promise<boolean> => {
+    const drafts = [
+      { id: 'catalog', state: catalog },
+      { id: 'custom', state: custom },
+      { id: 'policy', state: policy },
+    ] as const;
+    for (const { id, state } of drafts) {
+      if (state.dirty && !(await state.save())) {
+        openTab(id);
+        return false;
+      }
     }
-    router.push(LIST_ROUTE);
-  }, [confirm, router, unsavedSentence]);
+    return true;
+  };
+
+  const leaveGuard = useUnsavedChangesGuard({
+    dirty,
+    description: unsavedSentence ?? undefined,
+    onSave: saveAll,
+    onDiscard: () => {
+      catalog.discard();
+      custom.discard();
+      policy.discard();
+    },
+  });
 
   const notFound = !catalog.loading && !catalog.view;
 
@@ -169,7 +180,7 @@ export default function GuideEditorClient({ guideId }: { guideId: string }) {
             size="icon"
             aria-label="Back to style guides"
             data-testid="guide-back"
-            onClick={() => void handleBack()}
+            onClick={() => guardedPush(router, LIST_ROUTE)}
           >
             <ArrowLeft aria-hidden />
           </Button>
@@ -303,6 +314,7 @@ export default function GuideEditorClient({ guideId }: { guideId: string }) {
           </>
         )}
       </PageBody>
+      {leaveGuard.dialog}
     </Page>
   );
 }
