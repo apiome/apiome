@@ -1788,6 +1788,11 @@ exception is a request to the version's own mock, under
 **Set `APIOME_MOCK_PUBLIC_BASE_URL` on the browse site in production.** Without it the site has no mock:
 version pages do not show one, and the relay refuses requests to it.
 
+One relayed request takes at most 10 seconds, DNS included; then the reader sees a `504` notice. The
+relay asks the DNS servers of the browse site's machine directly, so names that are only in its hosts
+file do not resolve, except the mock's. When a server redirects to another origin, only the `Accept`,
+`Accept-Language`, `Content-Type` and `User-Agent` headers the reader sent go along, never an API key.
+
 ### Browse site database role
 
 The browse site is public and only reads, so give it a database role that can do nothing else.

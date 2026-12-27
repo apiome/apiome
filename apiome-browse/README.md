@@ -397,6 +397,11 @@ See the archived [TROUBLESHOOTING.md](../docs/archive/apiome-browse/TROUBLESHOOT
   of a request to the version's own mock, under
   `{APIOME_MOCK_PUBLIC_BASE_URL}/{tenant}/{project}/{version}/`. In production, an unset
   `APIOME_MOCK_PUBLIC_BASE_URL` means the site has no mock (RCB-6, #7585)
+- The relay's 10 seconds include DNS, which it asks the DNS servers for itself
+  (`lib/tryit/dns.ts`), and a redirect to another origin carries only `Accept`, `Accept-Language`,
+  `Content-Type` and `User-Agent` of the composed headers (RCB-7, #7586)
+- Routes that take a body read it with `readBodyCapped` (`lib/http/readBodyCapped.ts`), which counts
+  bytes as they arrive: a chunked request has no `Content-Length` to check
 
 ## Performance
 

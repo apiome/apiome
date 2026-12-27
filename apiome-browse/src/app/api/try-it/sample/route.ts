@@ -6,6 +6,7 @@
  * schema-valid sample body. Repeated calls with different seeds produce different samples.
  */
 
+import { readBodyCapped } from '../../../../../lib/http/readBodyCapped';
 import { generateExample, parseMockSeed } from '../../../../../lib/tryit/synthesis';
 
 export const runtime = 'nodejs';
@@ -18,14 +19,11 @@ function problem(status: number, detail: string): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const contentLength = Number(request.headers.get('content-length') ?? '0');
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    return problem(413, 'The synthesis request is too large.');
-  }
-
   let raw: unknown;
   try {
-    raw = await request.json();
+    const text = await readBodyCapped(request, MAX_BODY_BYTES);
+    if (text === null) return problem(413, 'The synthesis request is too large.');
+    raw = JSON.parse(text);
   } catch {
     return problem(400, 'The synthesis request body is not valid JSON.');
   }
