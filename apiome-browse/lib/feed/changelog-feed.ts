@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto';
 import type { PublicVersionChangelogRow, Severity } from '../changelog/types';
 import { groupChangelogEntries, severityLabel } from '../changelog/group';
+import { escapeXml } from '../escapeXml';
 
 /** Feed-level metadata shared by both serializations. All URLs are absolute. */
 export interface ChangelogFeedMeta {
@@ -69,16 +70,6 @@ export function feedUpdatedFromRows(rows: readonly PublicVersionChangelogRow[]):
     if (!Number.isNaN(t) && t > max) max = t;
   }
   return new Date(max);
-}
-
-/** Escape the five XML-significant characters in interpolated text. */
-function escapeXml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
 }
 
 /** Coerce a row's `publishedAt` (Date, ISO string, or null) to a Date, else the fallback. */

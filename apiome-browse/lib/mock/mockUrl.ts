@@ -12,12 +12,15 @@
  * `APIOME_MOCK_PUBLIC_BASE_URL` and apiome-mock serves `/{tenant}/{project}/{version}/{path}`.
  */
 
+import { shellQuote } from '../tryit/snippet';
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
- * Build the public mock base URL for a published version.
+ * Build the public mock base URL for a published version. The slugs and the version label are
+ * percent-encoded, so none of them can add a path segment, a query or a fragment.
  *
  * @param mockHost - The browser-reachable mock host (`APIOME_MOCK_PUBLIC_BASE_URL`), with or
  *   without a trailing slash.
@@ -35,20 +38,26 @@ export function buildMockBaseUrl(
 ): string | null {
   const host = (mockHost || '').replace(/\/+$/, '');
   if (!host || !tenantSlug || !projectSlug || !versionId) return null;
-  return `${host}/${tenantSlug}/${projectSlug}/${versionId}`;
+  const segments = [tenantSlug, projectSlug, versionId].map(encodeURIComponent);
+  return `${host}/${segments.join('/')}`;
 }
 
 /**
  * Build the copyable curl one-liner that hits the mock.
  *
+ * RCB-11 (#7590): the path is the publisher's text and the command is pasted into a visitor's
+ * shell, so the URL is single-quoted, and whitespace and control characters (which no URL carries,
+ * and a terminal may act on) are percent-encoded. `-g` stops curl from globbing `{id}` and `[…]`.
+ *
  * @param mockBaseUrl - The version's mock base URL (from {@link buildMockBaseUrl}).
  * @param samplePath - An operation path to request (default `/`); a missing leading slash is added.
- * @returns A `curl <url>` command string.
+ * @returns A `curl -g '<url>'` command string.
  */
 export function mockCurlCommand(mockBaseUrl: string, samplePath: string = '/'): string {
   const base = mockBaseUrl.replace(/\/+$/, '');
   const path = samplePath.startsWith('/') ? samplePath : `/${samplePath}`;
-  return `curl ${base}${path}`;
+  const url = `${base}${path}`.replace(/[\s\p{Cc}]/gu, encodeURIComponent);
+  return `curl -g ${shellQuote(url)}`;
 }
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace'];
