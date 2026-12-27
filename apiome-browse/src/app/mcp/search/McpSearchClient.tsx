@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { IntentLink } from '../../components/IntentLink';
 import { AppShell } from '../../components/AppShell';
 import { sanitizeSearchInput } from '../../utils/searchValidation';
 import { MCP_SORT_LABELS, type McpSortMode } from '../../../../lib/mcpSort';
@@ -308,7 +309,7 @@ export function McpSearchClient({
                 ) : null}
                 {initialResults.map((hit) => (
                   <li key={`${hit.item_id}`}>
-                    <Link
+                    <IntentLink
                       href={`/mcp/${hit.tenant_slug}/${hit.endpoint_slug}`}
                       className="block rounded-lg border border-zinc-200 bg-white p-4 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-sky-700"
                     >
@@ -342,7 +343,7 @@ export function McpSearchClient({
                           ) : null}
                         </div>
                       </div>
-                    </Link>
+                    </IntentLink>
                   </li>
                 ))}
                 {registryEntries.map((entry) => (

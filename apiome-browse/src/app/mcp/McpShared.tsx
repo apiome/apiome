@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import type { McpPublicEndpoint } from '../../../lib/types';
+import { IntentLink } from '../components/IntentLink';
 
 /**
  * Shared visual atoms for the public MCP catalog pages (MCAT-9.6/9.7): the grade glyph (the lead
@@ -83,7 +83,7 @@ export function CapabilityCounts({ endpoint }: { endpoint: McpPublicEndpoint }) 
 /** A grade-led endpoint card linking to its detail page. */
 export function McpEndpointCard({ endpoint }: { endpoint: McpPublicEndpoint }) {
   return (
-    <Link
+    <IntentLink
       href={`/mcp/${endpoint.tenant_slug}/${endpoint.slug}`}
       className="group flex h-full flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700"
     >
@@ -105,6 +105,6 @@ export function McpEndpointCard({ endpoint }: { endpoint: McpPublicEndpoint }) {
       <div className="mt-auto border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
         <CapabilityCounts endpoint={endpoint} />
       </div>
-    </Link>
+    </IntentLink>
   );
 }

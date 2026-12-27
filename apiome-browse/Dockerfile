@@ -105,6 +105,7 @@ COPY --from=builder /app/apiome-browse/public ./public
 # Copy next.config.ts and the module it imports: `next start` compiles and loads the config again, so
 # every relative import in it must exist here too (dockerImageLockfile.test.ts checks this).
 COPY --from=builder /app/apiome-browse/next.config.ts ./next.config.ts
+COPY --from=builder /app/apiome-browse/lib/cached-routes.ts ./lib/cached-routes.ts
 COPY --from=builder /app/apiome-browse/lib/security-headers.ts ./lib/security-headers.ts
 
 # Set ownership to non-root user

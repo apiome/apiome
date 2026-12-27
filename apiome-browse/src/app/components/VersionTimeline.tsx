@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { sanitizeSearchInput, SAFE_SEARCH_HTML_PATTERN } from '../utils/searchValidation';
 import type { Severity } from '../../../lib/changelog/types';
@@ -12,6 +11,7 @@ import {
 import { formatDate } from '../../../lib/format';
 import { relativeTime } from '../../../lib/relativeTime';
 import { useNow } from './NowProvider';
+import { IntentLink } from './IntentLink';
 
 interface Version {
   id: string;
@@ -116,7 +116,7 @@ export function VersionTimeline({
                 />
               </div>
 
-              <Link
+              <IntentLink
                 href={`/tenant/${tenantSlug}/${projectSlug}/${v.version_id}`}
                 className="group block rounded-xl border border-zinc-200 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700"
               >
@@ -176,7 +176,7 @@ export function VersionTimeline({
                     </p>
                   </div>
                 )}
-              </Link>
+              </IntentLink>
             </li>
           );
         })}

@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { VersionMenuEntry } from '../../../../lib/search/compare';
+import { IntentLink } from '../IntentLink';
 
 /** The versions a menu did not list with the page, and how to get them (DBP-1.27). */
 export interface VersionMenuMore {
@@ -93,7 +93,7 @@ export function HitVersionMenu({
         <span id={menuId} role="menu" className="hit-version-menu" aria-label="Other published versions">
           <span className="hit-version-menu-heading block">Other versions</span>
           {shown.map((entry) => (
-            <Link
+            <IntentLink
               key={entry.versionSlug}
               href={entry.href}
               role="menuitem"
@@ -102,7 +102,7 @@ export function HitVersionMenu({
             >
               <span>v{entry.versionSlug}</span>
               {entry.missing && <span className="hit-version-menu-note">not in this version</span>}
-            </Link>
+            </IntentLink>
           ))}
           {canLoadMore && (
             <button

@@ -373,6 +373,38 @@ a.table-row:hover {
   border-radius: var(--radius-sm);
 }
 
+/* The outline of a page while its data is read (`PageSkeleton`, RCB-30 #7609). */
+.page-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.page-skeleton-title {
+  width: 16rem;
+  max-width: 60%;
+  height: 1.75rem;
+}
+
+.page-skeleton-line {
+  width: 28rem;
+  max-width: 85%;
+  height: 1rem;
+}
+
+.page-skeleton-row {
+  height: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 *:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--focus-ring);

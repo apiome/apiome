@@ -6,9 +6,9 @@
  * move to. Server-rendered; the words come from `lib/products/lifecycle.ts`.
  */
 
-import Link from 'next/link';
 import { productHref } from '../../../lib/products/portalProducts';
 import { planSentence, productSentence, type LifecycleNotice } from '../../../lib/products/lifecycle';
+import { IntentLink } from './IntentLink';
 
 /**
  * Render the notices, or nothing when there are none.
@@ -29,9 +29,9 @@ export function ProductLifecycleNotice({ tenantSlug, notices }: { tenantSlug: st
           <div key={notice.productSlug} className="product-lifecycle-item">
             <p>
               This API is part of{' '}
-              <Link href={productHref(tenantSlug, notice.productSlug)} className="product-lifecycle-link">
+              <IntentLink href={productHref(tenantSlug, notice.productSlug)} className="product-lifecycle-link">
                 {notice.productName}
-              </Link>
+              </IntentLink>
               .{own ? ` ${own}` : ''}
             </p>
             {notice.message ? <p className="product-section-hint">{notice.message}</p> : null}

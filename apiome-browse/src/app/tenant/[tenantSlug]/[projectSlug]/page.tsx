@@ -3,6 +3,11 @@ import { loadProjectPage } from "../../../../../lib/db/routeLoaders";
 import type { Severity } from "../../../../../lib/changelog/types";
 import { ProjectClient } from "./ProjectClient";
 
+/** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
+export function generateStaticParams() {
+  return [];
+}
+
 export default async function ProjectPage({
   params,
 }: {

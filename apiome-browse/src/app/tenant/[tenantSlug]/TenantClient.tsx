@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import type { BrowseFacetAxis, BrowseFacetSelection } from '../../../../lib/browseFacets';
 import {
@@ -18,6 +17,7 @@ import { Breadcrumb } from '../../components/Breadcrumb';
 import { DataTable } from '../../components/DataTable';
 import { EntityHeader } from '../../components/EntityHeader';
 import { FacetFilter, FacetValueChips } from '../../components/FacetFilter';
+import { IntentLink } from '../../components/IntentLink';
 import { SpecCard } from '../../components/SpecCard';
 import { useStoredPref } from '../../components/search/useStoredPref';
 import { formatCount, formatDate } from '../../../../lib/format';
@@ -468,7 +468,7 @@ function ProductsSection({ products, tenantSlug }: { products: PortalProductSumm
       <ul className="product-cards">
         {products.map((product) => (
           <li key={product.slug}>
-            <Link href={productHref(tenantSlug, product.slug)} className="product-card" data-testid="tenant-product-card">
+            <IntentLink href={productHref(tenantSlug, product.slug)} className="product-card" data-testid="tenant-product-card">
               <span className="flex items-center justify-between gap-2">
                 <span className="product-card-name">{product.name}</span>
                 {product.state === 'deprecated' && (
@@ -480,7 +480,7 @@ function ProductsSection({ products, tenantSlug }: { products: PortalProductSumm
                 {product.memberCount} {product.memberCount === 1 ? 'member' : 'members'} · {product.planCount}{' '}
                 {product.planCount === 1 ? 'plan' : 'plans'}
               </span>
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ul>

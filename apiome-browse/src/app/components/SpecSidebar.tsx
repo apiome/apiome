@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { HTTP_METHOD_TONE } from './search/httpMethodTone';
 import { Highlight } from './search/Highlight';
 import type { FindResult } from '../../../lib/search/findInVersion';
@@ -48,6 +47,7 @@ interface SpecSidebarProps {
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'trace'];
 
 import { operationAnchorId, schemaAnchorId } from '../../../lib/search/anchors';
+import { IntentLink } from './IntentLink';
 
 export { operationAnchorId, schemaAnchorId };
 
@@ -294,7 +294,7 @@ export function SpecSidebar({
               const active = v.version_id === versionSlug;
               return (
                 <li key={v.id}>
-                  <Link
+                  <IntentLink
                     href={`/tenant/${tenantSlug}/${projectSlug}/${v.version_id}`}
                     className={`flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] transition-colors ${
                       active
@@ -315,7 +315,7 @@ export function SpecSidebar({
                         Latest
                       </span>
                     )}
-                  </Link>
+                  </IntentLink>
                 </li>
               );
             })}

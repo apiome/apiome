@@ -58,6 +58,7 @@ import {
 import { clearTryItCache, getTryItVersion } from '../db/tryIt';
 import { renderChangelogRss } from '../feed/changelog-feed';
 import { serveChangelogFeed, type FeedFormat } from '../feed/changelogFeedRoute';
+import { PORTAL_PRODUCTS_FOR_TENANT_SQL } from '../products/sql';
 
 /** One row with every column any loader reads, so each statement finds what it looks for. */
 const ROW = {
@@ -153,7 +154,7 @@ describe('statement budget per route', () => {
   });
 
   it('version page: one statement, without the changelog entries', async () => {
-    const page = await loadVersionPage('acme', 'payments', '2.0.0', false);
+    const page = await loadVersionPage('acme', 'payments', '2.0.0');
     expect(page?.versions).toEqual([{ id: 'id-1', version_id: '2.0.0' }]);
     const statements = recorded();
     expect(statements).toHaveLength(budgets.versionPage);
@@ -162,14 +163,7 @@ describe('statement budget per route', () => {
     expect(JSON.parse(statements[0].slice(statements[0].lastIndexOf('\n') + 1))[3]).toBe(false);
   });
 
-  it('version page opened on the Changes tab: still one statement, with the entries', async () => {
-    await loadVersionPage('acme', 'payments', '2.0.0', true);
-    const statements = recorded();
-    expect(statements).toHaveLength(budgets.versionPage);
-    expect(JSON.parse(statements[0].slice(statements[0].lastIndexOf('\n') + 1))[3]).toBe(true);
-  });
-
-  it('Changes tab opened later: one statement for the entries', async () => {
+  it('Changes tab opened: one statement for the entries', async () => {
     await getPublicVersionChangelog('acme', 'payments', '2.0.0');
     expect(recorded()).toHaveLength(budgets.versionChanges);
   });
@@ -261,7 +255,7 @@ describe('a database failure is an error, never "not found"', () => {
   it.each([
     ['organization page', () => loadTenantPage('acme')],
     ['project page', () => loadProjectPage('acme', 'payments')],
-    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0', false)],
+    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0')],
     ['changelog page', () => loadChangelogPage('acme', 'payments', {})],
     ['compare page', () => loadComparePage('acme', 'payments')],
     ['product page', () => loadProductPage('acme', 'gold')],
@@ -274,10 +268,21 @@ describe('a database failure is an error, never "not found"', () => {
     await expect(load()).rejects.toBeInstanceOf(DatabaseUnavailableError);
   });
 
+  it('organization page throws when only its products fail, so no page without them is cached (#7609)', async () => {
+    query.mockImplementation(async (text: string) => {
+      if (text === PORTAL_PRODUCTS_FOR_TENANT_SQL) throw new Error('canceling statement due to statement timeout');
+      return { rows: [ROW] };
+    });
+    await expect(loadTenantPage('acme')).rejects.toMatchObject({
+      name: 'DatabaseUnavailableError',
+      scope: 'getPortalProductsForTenant',
+    });
+  });
+
   it.each([
     ['organization page', () => loadTenantPage('acme')],
     ['project page', () => loadProjectPage('acme', 'payments')],
-    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0', false)],
+    ['version page', () => loadVersionPage('acme', 'payments', '2.0.0')],
     ['changelog page', () => loadChangelogPage('acme', 'payments', {})],
     ['compare page', () => loadComparePage('acme', 'payments')],
     ['product page', () => loadProductPage('acme', 'gold')],

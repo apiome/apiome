@@ -1,15 +1,19 @@
+'use client';
+
 /**
  * The reader's sign-in state on a portal (tenant) page — PCX-1.1 (#5889).
  *
- * A Server Component: the session cookie is `HttpOnly`, so only the server can read it. Signed in to
- * *this* tenant, it shows the reader's address and a **Sign out** button; otherwise a **Sign in** link
- * that returns here afterwards. A session for another tenant counts as signed out here.
+ * Signed in to *this* tenant, it shows the reader's address and a **Sign out** button; otherwise a
+ * **Sign in** link that returns here afterwards. A session for another tenant counts as signed out here.
+ * The page is cached, so it arrives signed out and the reader comes from the surrounding
+ * `ReaderProvider` (RCB-30, #7609).
  */
 
 import Link from 'next/link';
 
+import { withBasePath } from '../../../lib/basePath';
 import { portalPath } from '../../../lib/portal/session';
-import { getReaderSession, withBasePath } from '../portal/readerSession';
+import { useReader } from './ReaderProvider';
 
 interface ReaderStatusProps {
   /** The portal the page belongs to. */
@@ -18,10 +22,10 @@ interface ReaderStatusProps {
   returnTo: string;
 }
 
-export async function ReaderStatus({ tenantSlug, returnTo }: ReaderStatusProps) {
-  const session = await getReaderSession(tenantSlug);
+export function ReaderStatus({ tenantSlug, returnTo }: ReaderStatusProps) {
+  const email = useReader();
 
-  if (!session) {
+  if (!email) {
     return (
       <Link
         className="reader-chip"
@@ -37,7 +41,7 @@ export async function ReaderStatus({ tenantSlug, returnTo }: ReaderStatusProps) 
   return (
     <form method="post" action={withBasePath('/portal/sign-out')} className="reader-chip" data-testid="reader-chip">
       <span>
-        Signed in as <strong>{session.reader.email}</strong>
+        Signed in as <strong>{email}</strong>
       </span>
       <button type="submit" className="reader-chip-action">
         Sign out

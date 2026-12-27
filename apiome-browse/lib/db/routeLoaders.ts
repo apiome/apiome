@@ -70,16 +70,15 @@ export async function loadProjectPage(
 }
 
 /**
- * `/tenant/{tenant}/{project}/{version}` — one statement. The changelog's entries are read with it
- * only when the page opens on the Changes tab.
+ * `/tenant/{tenant}/{project}/{version}` — one statement, without the changelog's entries: the page is
+ * cached for every tab (RCB-30, #7609), and the Changes tab fetches them from `changes.json`.
  */
 export function loadVersionPage(
   tenantSlug: string,
   projectSlug: string,
-  versionSlug: string,
-  onChangesTab: boolean
+  versionSlug: string
 ): Promise<PublicVersionPage | null> {
-  return getPublicVersionPage(tenantSlug, projectSlug, versionSlug, onChangesTab);
+  return getPublicVersionPage(tenantSlug, projectSlug, versionSlug, false);
 }
 
 /** `/tenant/{tenant}/{project}/changelog` — the project, one page of its changelog, lifecycle news. */

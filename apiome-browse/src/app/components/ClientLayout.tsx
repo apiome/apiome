@@ -10,7 +10,7 @@ export function ClientLayout({
   stats,
 }: {
   children: React.ReactNode;
-  stats: DirectoryStats;
+  stats: DirectoryStats | null;
 }) {
   return (
     <ThemeProvider>
