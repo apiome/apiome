@@ -50,7 +50,7 @@ ENV DOCS_URL=${DOCS_URL} \
 RUN yarn workspace apiome-docs check
 
 # Stage 2: serve the static build as a non-root user on :8080.
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runner
 
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 
