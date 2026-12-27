@@ -6,44 +6,44 @@
       "source_bytes": 1567976,
       "stages": {
         "analyze-fidelity": {
-          "peak_bytes": 265173699,
-          "wall_ms": 1925.9
+          "peak_bytes": 262800034,
+          "wall_ms": 3582.8
         },
         "emit": {
-          "peak_bytes": 4065400,
-          "wall_ms": 50.3
+          "peak_bytes": 4001623,
+          "wall_ms": 148.4
         },
         "fingerprint": {
-          "peak_bytes": 14064342,
-          "wall_ms": 167.8
+          "peak_bytes": 16570969,
+          "wall_ms": 421.0
         },
         "lint": {
-          "peak_bytes": 22200,
-          "wall_ms": 8.6
+          "peak_bytes": 22832,
+          "wall_ms": 19.8
         },
         "load-source": {
-          "peak_bytes": 50632989,
-          "wall_ms": 4967.8
+          "peak_bytes": 51512969,
+          "wall_ms": 533.2
         },
         "normalize": {
-          "peak_bytes": 45441521,
-          "wall_ms": 363.4
+          "peak_bytes": 46334570,
+          "wall_ms": 3239.0
         },
         "package": {
-          "peak_bytes": 1442878,
-          "wall_ms": 176.2
+          "peak_bytes": 1733715,
+          "wall_ms": 652.5
         },
         "parse": {
-          "peak_bytes": 8246613,
-          "wall_ms": 2911.0
+          "peak_bytes": 8316461,
+          "wall_ms": 1538.6
         },
         "persist": {
-          "peak_bytes": 3362,
-          "wall_ms": 487.4
+          "peak_bytes": 4467,
+          "wall_ms": 671.6
         },
         "validate": {
-          "peak_bytes": 373857,
-          "wall_ms": 13.7
+          "peak_bytes": 433133,
+          "wall_ms": 20.1
         }
       }
     },
@@ -52,44 +52,44 @@
       "source_bytes": 1444169,
       "stages": {
         "analyze-fidelity": {
-          "peak_bytes": 1296886,
-          "wall_ms": 12.9
+          "peak_bytes": 1303038,
+          "wall_ms": 92.5
         },
         "emit": {
-          "peak_bytes": 3281259,
-          "wall_ms": 56.4
+          "peak_bytes": 11388503,
+          "wall_ms": 259.5
         },
         "fingerprint": {
-          "peak_bytes": 24290751,
-          "wall_ms": 327.3
+          "peak_bytes": 27018251,
+          "wall_ms": 677.7
         },
         "lint": {
-          "peak_bytes": 22406351,
-          "wall_ms": 249.2
+          "peak_bytes": 22176479,
+          "wall_ms": 475.7
         },
         "load-source": {
-          "peak_bytes": 84000850,
-          "wall_ms": 5127.5
+          "peak_bytes": 81959419,
+          "wall_ms": 835.6
         },
         "normalize": {
-          "peak_bytes": 77917219,
-          "wall_ms": 578.8
+          "peak_bytes": 75999043,
+          "wall_ms": 1526.6
         },
         "package": {
-          "peak_bytes": 2387759,
-          "wall_ms": 3.6
+          "peak_bytes": 2389267,
+          "wall_ms": 7.0
         },
         "parse": {
-          "peak_bytes": 7527924,
-          "wall_ms": 2937.4
+          "peak_bytes": 7576248,
+          "wall_ms": 1366.1
         },
         "persist": {
-          "peak_bytes": 3404,
-          "wall_ms": 597.0
+          "peak_bytes": 4903,
+          "wall_ms": 596.6
         },
         "validate": {
-          "peak_bytes": 7246,
-          "wall_ms": 0.3
+          "peak_bytes": 81995257,
+          "wall_ms": 2763.4
         }
       }
     },
@@ -98,44 +98,44 @@
       "source_bytes": 576193,
       "stages": {
         "analyze-fidelity": {
-          "peak_bytes": 230520,
-          "wall_ms": 38.3
+          "peak_bytes": 242800,
+          "wall_ms": 3.3
         },
         "emit": {
-          "peak_bytes": 5462,
-          "wall_ms": 0.2
+          "peak_bytes": 5750,
+          "wall_ms": 0.4
         },
         "fingerprint": {
-          "peak_bytes": 49143052,
-          "wall_ms": 648.9
+          "peak_bytes": 63895915,
+          "wall_ms": 1550.0
         },
         "lint": {
-          "peak_bytes": 24021,
-          "wall_ms": 0.5
+          "peak_bytes": 99076,
+          "wall_ms": 11.5
         },
         "load-source": {
-          "peak_bytes": 86922425,
-          "wall_ms": 1439.3
+          "peak_bytes": 86610848,
+          "wall_ms": 949.4
         },
         "normalize": {
-          "peak_bytes": 58574358,
-          "wall_ms": 501.6
+          "peak_bytes": 59393864,
+          "wall_ms": 2330.8
         },
         "package": {
-          "peak_bytes": 303235,
-          "wall_ms": 0.2
+          "peak_bytes": 307702,
+          "wall_ms": 0.5
         },
         "parse": {
-          "peak_bytes": 31740349,
-          "wall_ms": 902.7
+          "peak_bytes": 30710037,
+          "wall_ms": 2365.6
         },
         "persist": {
-          "peak_bytes": 2697,
-          "wall_ms": 193.8
+          "peak_bytes": 3168,
+          "wall_ms": 181.0
         },
         "validate": {
-          "peak_bytes": 42413,
-          "wall_ms": 0.7
+          "peak_bytes": 47037,
+          "wall_ms": 1.8
         }
       }
     },
@@ -144,44 +144,44 @@
       "source_bytes": 1545684,
       "stages": {
         "analyze-fidelity": {
-          "peak_bytes": 13102510,
-          "wall_ms": 110.1
+          "peak_bytes": 12939936,
+          "wall_ms": 221.6
         },
         "emit": {
-          "peak_bytes": 7375735,
-          "wall_ms": 80.2
+          "peak_bytes": 7773952,
+          "wall_ms": 997.1
         },
         "fingerprint": {
-          "peak_bytes": 13647274,
-          "wall_ms": 180.6
+          "peak_bytes": 20456581,
+          "wall_ms": 469.0
         },
         "lint": {
-          "peak_bytes": 11659314,
-          "wall_ms": 256.5
+          "peak_bytes": 11447588,
+          "wall_ms": 612.7
         },
         "load-source": {
-          "peak_bytes": 58487425,
-          "wall_ms": 2884.7
+          "peak_bytes": 61121473,
+          "wall_ms": 830.8
         },
         "normalize": {
-          "peak_bytes": 53404510,
-          "wall_ms": 413.9
+          "peak_bytes": 52413800,
+          "wall_ms": 1534.8
         },
         "package": {
-          "peak_bytes": 3955986,
-          "wall_ms": 88.9
+          "peak_bytes": 10117162,
+          "wall_ms": 474.9
         },
         "parse": {
-          "peak_bytes": 6198983,
-          "wall_ms": 2415.4
+          "peak_bytes": 6206649,
+          "wall_ms": 1442.4
         },
         "persist": {
-          "peak_bytes": 3498,
-          "wall_ms": 589.6
+          "peak_bytes": 4675,
+          "wall_ms": 606.5
         },
         "validate": {
-          "peak_bytes": 71678873,
-          "wall_ms": 14615.4
+          "peak_bytes": 80638790,
+          "wall_ms": 26808.5
         }
       }
     },
@@ -190,53 +190,54 @@
       "source_bytes": 1456538,
       "stages": {
         "analyze-fidelity": {
-          "peak_bytes": 82213998,
-          "wall_ms": 757.9
+          "peak_bytes": 21599435,
+          "wall_ms": 406.1
         },
         "emit": {
-          "peak_bytes": 7579931,
-          "wall_ms": 100.1
+          "peak_bytes": 14258837,
+          "wall_ms": 344.2
         },
         "fingerprint": {
-          "peak_bytes": 15978330,
-          "wall_ms": 186.0
+          "peak_bytes": 18643316,
+          "wall_ms": 440.3
         },
         "lint": {
-          "peak_bytes": 6426003,
-          "wall_ms": 72.4
+          "peak_bytes": 7186473,
+          "wall_ms": 175.0
         },
         "load-source": {
-          "peak_bytes": 43458390,
-          "wall_ms": 2903.8
+          "peak_bytes": 43199115,
+          "wall_ms": 539.0
         },
         "normalize": {
-          "peak_bytes": 38954960,
-          "wall_ms": 306.4
+          "peak_bytes": 38590368,
+          "wall_ms": 906.5
         },
         "package": {
-          "peak_bytes": 2116328,
-          "wall_ms": 3.2
+          "peak_bytes": 2030794,
+          "wall_ms": 6.5
         },
         "parse": {
-          "peak_bytes": 8592239,
-          "wall_ms": 2544.6
+          "peak_bytes": 8695239,
+          "wall_ms": 1446.1
         },
         "persist": {
-          "peak_bytes": 3402,
-          "wall_ms": 515.8
+          "peak_bytes": 4571,
+          "wall_ms": 601.6
         },
         "validate": {
-          "peak_bytes": 7474,
-          "wall_ms": 0.3
+          "peak_bytes": 43651417,
+          "wall_ms": 5146.4
         }
       }
     }
   },
   "measured_on": {
-    "cpu_count": 20,
+    "cpu_count": 16,
+    "host": "ai-server",
     "machine": "x86_64",
-    "platform": "Linux-6.17.0-20-generic-x86_64-with-glibc2.39",
-    "python": "3.14.4"
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "python": "3.12.16"
   },
   "memory_margin": 1.5,
   "peak_floor_bytes": 16777216,

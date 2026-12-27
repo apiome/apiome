@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.15] - 2026-12-27
+
+### Fixed
+- **The nightly speed checks can be green, and red again when something slows (REL-15, #8105).** OpenAPI 1.799.15.
+  - The budgets come from the nightly runner, and a run on any other machine is refused.
+  - A canonical model is serialized once, not twice: a fingerprint takes about 30% less time.
+  - Needs `pydantic` 2.12 or later (the lockfile already had 2.14).
+
 ## [1.987.14] - 2026-12-26
 
 ### Fixed
