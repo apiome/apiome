@@ -1,0 +1,36 @@
+---
+slug: browse-health-checks
+title: "The browse site has health checks, and a smaller image"
+description: "The browse site answers /livez and /readyz, its Docker image checks its own health, and the image holds only what the site needs to run."
+authors: [apiome]
+---
+
+The browse site had no address for a health check. A check on one of its pages failed while the database was busy, so a
+healthy container could be restarted. Its image also held every development tool. (#7623)
+
+{/* truncate */}
+
+### Added
+
+- **`/livez`** answers `200` while the browse site is running. It never looks at the database.
+- **`/readyz`** answers `503`, with the reason, while the site refuses pages because the database is busy or away.
+- **The Docker image checks itself**: `docker ps` shows the container as `healthy` or `unhealthy`.
+
+### Changed
+
+- **A smaller image.** It holds the site and only the packages it runs with. The compiler, linter and test tools are gone.
+- **No `.env` file goes into the image build.** `apiome-browse/.env.production` used to, so a secret in it stayed in the
+  build cache.
+
+### Before you upgrade
+
+- **Point liveness probes at `/livez`** and readiness probes at `/readyz`, not at a page. Under a sub-path, that is
+  `/browse/livez`.
+- **Check `PORT` in the browse site's container environment.** The image used to ignore it. Now the site listens on that
+  port, so remove it, or set it to `3003`.
+- **If `apiome-browse/.env.production` held a secret** when an image was built, replace that secret and clear the build
+  cache.
+
+See [Browse site health checks](/admin/operating-apiome#browse-site-health-checks).
+
+This is in `apiome-browse` 0.74.9.

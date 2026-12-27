@@ -38,24 +38,38 @@ export function signClientAddress(address: string, secret: string, now = Date.no
   return `${message};${createHmac('sha256', secret).update(message).digest('hex')}`;
 }
 
+/** The origin of a URL, or null when it is not a valid URL. */
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Wrap the relay's HTTP client so requests to the mock origin name the visitor.
+ * Wrap the relay's HTTP client so requests to the mock server name the visitor.
  *
- * Only hops exempt from the IP guard go to the mock origin (`relay.ts`); no other host is told the
- * visitor's address. A header of the same name composed by the visitor is dropped on those hops.
+ * Decided by origin, not by the IP-guard exemption: a spec server or a redirect may lead to a public
+ * mock on a guarded hop (RCB-6, #7585), and the mock must still know that a relay sent it. No other
+ * host is told the visitor's address. A header of the same name composed by the visitor is dropped
+ * on those hops.
  *
  * @param httpRequest - The client to wrap.
  * @param address - The visitor's address; anything that is not an IP address (`unknown`) is not sent.
+ * @param mockServerUrl - The site's mock server URL; empty when it has none.
  * @param secret - The shared secret; unset or blank sends no address, only {@link UNSIGNED}.
  * @returns The wrapped client.
  */
 export function withClientAddress(
   httpRequest: RelayHttpRequest,
   address: string,
+  mockServerUrl: string,
   secret = process.env.APIOME_MOCK_CLIENT_ADDRESS_SECRET
 ): RelayHttpRequest {
+  const mockOrigin = originOf(mockServerUrl);
   return (url, init) => {
-    if (init.ipGuard) return httpRequest(url, init);
+    if (mockOrigin === null || originOf(url) !== mockOrigin) return httpRequest(url, init);
     const headers = Object.fromEntries(
       Object.entries(init.headers).filter(
         ([name]) => name.toLowerCase() !== CLIENT_ADDRESS_HEADER.toLowerCase()

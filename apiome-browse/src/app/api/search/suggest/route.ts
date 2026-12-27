@@ -8,11 +8,22 @@
  * palette can offer "see all operations". A count marked `capped` is a floor.
  *
  * Public, read-only, never cached: the catalog changes whenever someone publishes. A statement
- * that runs past the database statement timeout answers `503` with `Retry-After`, never a hung
- * request and never a false "no matches".
+ * that runs past the search time limit, one that finds too many searches running (RCB-36, #7615), or a database that cannot answer (RCB-22, #7601),
+ * is a `503` with `Retry-After`, never a hung request and never a false "no matches". A request the palette gave up on (the visitor typed on) cancels its
+ * statement.
+ *
+ * Each address has a budget (`BROWSE_SUGGEST_PER_MINUTE`; REL-9, #8097): over it, `429` with `Retry-After`,
+ * which the palette waits out.
  */
 
+import {
+  DatabaseUnavailableError,
+  RETRY_AFTER_SECONDS,
+  abandonedResponse,
+  unavailableProblem,
+} from '../../../../../lib/db/errors';
 import { SearchTimeoutError, runCatalogSuggest } from '../../../../../lib/db/search';
+import { DEFAULT_SUGGEST_PER_MINUTE, tooManyRequests, visitorLimiterFromEnv } from '../../../../../lib/http/visitorLimit';
 import { resolveSearchRequest } from '../../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../../utils/searchValidation';
 
@@ -21,10 +32,15 @@ export const dynamic = 'force-dynamic';
 
 const SUGGEST_PAGE_SIZE = 8;
 
-/** Seconds a client should wait before asking again after a timeout. */
-const RETRY_AFTER_SECONDS = 5;
+/** Suggestion requests per minute from one address. */
+const limiter = visitorLimiterFromEnv('BROWSE_SUGGEST_PER_MINUTE', DEFAULT_SUGGEST_PER_MINUTE);
 
 export async function GET(request: Request): Promise<Response> {
+  const decision = limiter.take(request.headers);
+  if (!decision.allowed) {
+    return tooManyRequests(decision.retryAfterSeconds, 'Too many searches from your address. Wait a moment and try again.');
+  }
+
   const url = new URL(request.url);
   const q = sanitizeSearchInput(url.searchParams.get('q') ?? '').trim();
   const scope = url.searchParams.get('scope') ?? undefined;
@@ -39,7 +55,7 @@ export async function GET(request: Request): Promise<Response> {
 
   const resolved = resolveSearchRequest({ q, scope });
   try {
-    const response = await runCatalogSuggest({ ...resolved, perPage: SUGGEST_PAGE_SIZE, page: 1 });
+    const response = await runCatalogSuggest({ ...resolved, perPage: SUGGEST_PAGE_SIZE, page: 1 }, request.signal);
     return Response.json(
       {
         q,
@@ -55,12 +71,14 @@ export async function GET(request: Request): Promise<Response> {
       { headers }
     );
   } catch (err) {
+    if (request.signal.aborted) return abandonedResponse();
     if (err instanceof SearchTimeoutError) {
       return Response.json(
         { q, error: err.message },
         { status: 503, headers: { ...headers, 'Retry-After': String(RETRY_AFTER_SECONDS) } }
       );
     }
+    if (err instanceof DatabaseUnavailableError) return unavailableProblem();
     throw err;
   }
 }

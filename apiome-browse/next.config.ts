@@ -13,13 +13,25 @@ const monorepoRoot = path.resolve(packageRoot, "..");
 const nextConfig: NextConfig = {
   // RCB-10 (#7589): don't advertise the framework (`X-Powered-By: Next.js`).
   poweredByHeader: false,
+  // RCB-44 (#7623): the image ships `.next/standalone`, a server with only the packages it uses. With the
+  // tracing root above this package, the server is `.next/standalone/apiome-browse/server.js`.
+  output: "standalone",
   outputFileTracingRoot: monorepoRoot,
+  // The Monaco route reads these files by a path the build cannot see (lib/monaco/vendor.ts). The manifest
+  // lets the CI check compare the editor's version with yarn.lock.
+  outputFileTracingIncludes: {
+    "/monaco-editor/**": [
+      "../node_modules/monaco-editor/min/vs/**/*",
+      "../node_modules/monaco-editor/package.json",
+    ],
+  },
   turbopack: {
     root: monorepoRoot,
   },
 
   // Base path for hosting at a sub-path (e.g., /browse)
-  // Set NEXT_PUBLIC_BASE_PATH environment variable to configure
+  // Set NEXT_PUBLIC_BASE_PATH environment variable to configure. It is fixed when the site is built.
+  // `next start` reads it here again and must see the same value; the image's standalone server does not.
   // Example: NEXT_PUBLIC_BASE_PATH=/browse
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
 
@@ -53,14 +65,14 @@ const nextConfig: NextConfig = {
 
   /**
    * Security headers on every page and route (RCB-10, #7589): frame denial, HSTS, nosniff,
-   * referrer and permissions policies, and a report-only CSP whose `connect-src` names the REST and
-   * mock origins (plus `BROWSE_CSP_CONNECT_SRC`). `lib/security-headers.ts` is the one source of
-   * truth. Next stores the result in the build, so the environment is read at build time.
+   * referrer and permissions policies. `lib/security-headers.ts` is the one source of truth. Next stores
+   * the result in the build, so the report-only CSP, which names this deployment's REST and mock
+   * origins, is sent by `src/proxy.ts` instead (RCB-29, #7608).
    *
    * @returns The header rules Next applies to responses.
    */
   async headers() {
-    return securityHeaderRules(process.env);
+    return securityHeaderRules();
   },
 };
 

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { loadProjectPage } from "../../../../../lib/db/routeLoaders";
+import { publicConfig } from "../../../../../lib/publicConfig";
 import type { Severity } from "../../../../../lib/changelog/types";
 import { ProjectClient } from "./ProjectClient";
 
@@ -39,6 +40,7 @@ export default async function ProjectPage({
       changelogSeverities={changelogSeverities}
       tenantSlug={tenantSlug}
       projectSlug={projectSlug}
+      restApiBaseUrl={publicConfig().restApiBaseUrl}
     />
   );
 }

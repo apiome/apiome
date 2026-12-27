@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { loadComparePage } from "../../../../../../lib/db/routeLoaders";
+import { publicConfig } from "../../../../../../lib/publicConfig";
 import { CompareClient } from "./CompareClient";
 
 export default async function ComparePage({
@@ -20,8 +21,6 @@ export default async function ComparePage({
     notFound();
   }
 
-  const restApiBaseUrl = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
-
   return (
     <CompareClient
       project={data.project}
@@ -29,7 +28,7 @@ export default async function ComparePage({
       changelogs={data.changelogs}
       tenantSlug={tenantSlug}
       projectSlug={projectSlug}
-      restApiBaseUrl={restApiBaseUrl}
+      restApiBaseUrl={publicConfig().restApiBaseUrl}
       initialV1={v1}
       initialV2={v2}
       initialFocus={focus}

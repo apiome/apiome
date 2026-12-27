@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { loadVersionPage } from '../../../../../../lib/db/routeLoaders';
 import { buildMockBaseUrl } from '../../../../../../lib/mock/mockUrl';
+import { publicConfig } from '../../../../../../lib/publicConfig';
 import { readTryItRelaySettings } from '../../../../../../lib/tryit/relayGuard';
 import { mintRelayToken } from '../../../../../../lib/tryit/relayToken';
 import { VersionClient } from './VersionClient';
@@ -30,15 +31,12 @@ export default async function VersionPage({
   }
   const { version, versions, changelog } = data;
 
-  const restApiBaseUrl =
-    process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
+  const { restApiBaseUrl, mockBaseUrl: mockServerUrl } = publicConfig();
 
-  // Public mock base URL for this version — only when its mock is enabled (SIM-2.3, #4444).
-  // Rendered server-side into props, mirroring the Control Panel's use of the same variable.
-  const mockPublicBaseUrl =
-    process.env.APIOME_MOCK_PUBLIC_BASE_URL || 'http://localhost:8775';
+  // Public mock base URL for this version — only when its mock is enabled (SIM-2.3, #4444) and the
+  // site has a mock server. The Try It relay reads the same setting.
   const mockBaseUrl = version.mock_enabled
-    ? buildMockBaseUrl(mockPublicBaseUrl, tenantSlug, projectSlug, version.version_id)
+    ? buildMockBaseUrl(mockServerUrl, tenantSlug, projectSlug, version.version_id)
     : null;
 
   // RCB-3 (#7582): the Try It relay serves only visitors of this page, for this version.

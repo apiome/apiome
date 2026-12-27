@@ -39,7 +39,8 @@ import {
   type ChangelogPageSection,
   type ShownCounts,
 } from '../../../../../../lib/changelog/projectChangelog';
-import { basePath as configuredBasePath, requestOrigin } from '../../../../../../lib/basePath';
+import { basePath as configuredBasePath } from '../../../../../../lib/basePath';
+import { publicOrigin } from '../../../../../../lib/publicUrl';
 
 type PageParams = Promise<{ tenantSlug: string; projectSlug: string }>;
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -55,20 +56,24 @@ const FILTER_SELECT =
 /**
  * Page title plus `<link rel="alternate">` entries for the Markdown and feed variants.
  *
- * RCB-13 (#7592): `metadataBase` is the origin the request was addressed to, so those relative URLs
+ * RCB-9 (#7588): `metadataBase` is Browse's public origin (`BROWSE_PUBLIC_URL`), so those relative URLs
  * resolve against this deployment rather than Next's `localhost` fallback. It holds no path: metadata
- * URLs carry the base path themselves (`withBasePath`, `lib/basePath.ts`).
+ * URLs carry the base path themselves (`withBasePath`, `lib/basePath.ts`). When the origin is not known
+ * the entries are left out, because Next would point them at `localhost`.
  */
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { tenantSlug, projectSlug } = await params;
   // Shared with the page through React's cache(): one lookup per request.
   const project = await getPublicProjectIdentity(tenantSlug, projectSlug);
   if (!project) return {};
+  const origin = publicOrigin({ headers: await headers() });
   return {
-    metadataBase: requestOrigin(await headers()),
     title: `${project.name} — API changelog`,
     description: `Every published version of ${project.name}, breaking changes first.`,
-    alternates: { types: changelogAlternateTypes(tenantSlug, projectSlug) },
+    ...(origin && {
+      metadataBase: new URL(origin),
+      alternates: { types: changelogAlternateTypes(tenantSlug, projectSlug) },
+    }),
   };
 }
 

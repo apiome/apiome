@@ -2,36 +2,36 @@
  * `POST /portal/sign-out` — sign the reader out, PCX-1.1 (#5889).
  *
  * Revokes the session in apiome-rest (so it is refused from the next request on, on every device that
- * holds the cookie value) and clears the cookie, then returns to the tenant's page. Only a same-origin
- * post is accepted.
+ * holds the cookie value) and clears the cookie, then returns to the tenant's page. The cookie is
+ * cleared even when apiome-rest fails or does not answer in time. Only a same-origin post is accepted.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { serverRestBase, signOutReader } from '../../../../lib/portal/api';
+import { signOutReader } from '../../../../lib/portal/api';
 import {
   isSameOriginPost,
   parseReaderCookie,
   READER_SESSION_COOKIE,
   readerCookieOptions,
 } from '../../../../lib/portal/session';
+import { publicOrigin } from '../../../../lib/publicUrl';
+import { serverRestBase } from '../../../../lib/rest/restFetch';
+import { seeOther } from '../seeOther';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!isSameOriginPost(request.headers.get('origin'), request.url)) {
+  if (!isSameOriginPost(request.headers.get('origin'), publicOrigin(request))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
   const session = parseReaderCookie(request.cookies.get(READER_SESSION_COOKIE)?.value);
   if (session) {
-    await signOutReader(serverRestBase(process.env), session.tenantSlug, session.token);
+    await signOutReader(serverRestBase(), session.tenantSlug, session.token);
   }
 
-  const url = request.nextUrl.clone();
-  url.pathname = session ? `/tenant/${session.tenantSlug}` : '/';
-  url.search = '';
-  const response = NextResponse.redirect(url, 303);
+  const response = seeOther(session ? `/tenant/${session.tenantSlug}` : '/');
   response.cookies.set(
     READER_SESSION_COOKIE,
     '',

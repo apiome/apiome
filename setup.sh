@@ -625,6 +625,16 @@ printf '\n'
 info "Browse app (apiome-browse)"
 prompt NEXT_PUBLIC_BASE_PATH "Base path for sub-path hosting (leave empty for root)" ""
 
+# The browse URL is the address visitors open, so it has to end with the base path. It was asked
+# for before the base path was known; add the path when the answer left it out.
+browse_base_path="${NEXT_PUBLIC_BASE_PATH#/}"
+browse_base_path="${browse_base_path%/}"
+browse_address="${NEXT_PUBLIC_BROWSE_URL%/}"
+if [[ -n "$browse_base_path" && "${browse_address#*://}" != */"$browse_base_path" ]]; then
+  NEXT_PUBLIC_BROWSE_URL="${browse_address}/${browse_base_path}"
+  ok "  public browse URL, with the base path: $NEXT_PUBLIC_BROWSE_URL"
+fi
+
 printf '\n'
 info "OAuth providers (optional — required only for GitHub/GitLab sign-in)"
 prompt_yes_no configure_github "Configure GitHub OAuth?" "n"
@@ -854,6 +864,10 @@ NEXT_PUBLIC_REST_API_BASE_URL=$(format_env_value "$NEXT_PUBLIC_REST_API_BASE_URL
 
 # Base path for sub-path hosting (optional)
 NEXT_PUBLIC_BASE_PATH=$(format_env_value "$NEXT_PUBLIC_BASE_PATH")
+
+# The address visitors open, origin plus base path. Required in production: without it, portal
+# sign-in, sign-out and feedback answer 403.
+BROWSE_PUBLIC_URL=$(format_env_value "$NEXT_PUBLIC_BROWSE_URL")
 
 # Public mock runtime URL (must match apiome-rest and apiome-ui)
 APIOME_MOCK_PUBLIC_BASE_URL=$(format_env_value "$APIOME_MOCK_PUBLIC_BASE_URL")

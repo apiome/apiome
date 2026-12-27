@@ -80,6 +80,38 @@ describe('badgeSnippet', () => {
   it('returns the bare image url for the url format', () => {
     expect(badgeSnippet('url', image, link, alt)).toBe(image);
   });
+
+  it('escapes a hostile name in the html alt attribute (RCB-11)', () => {
+    const hostile = badgeAltText(`x" onerror="alert('1')"><script>&`, 'grade');
+    expect(badgeSnippet('html', image, link, hostile)).toBe(
+      `<a href="${link}"><img src="${image}" alt="x&quot; onerror=&quot;alert(&apos;1&apos;)&quot;&gt;&lt;script&gt;&amp; MCP grade" /></a>`
+    );
+  });
+
+  it('escapes the html urls (RCB-11)', () => {
+    expect(badgeSnippet('html', `${image}?metric=health&theme=dark`, `${link}"x`, alt)).toBe(
+      `<a href="${link}&quot;x"><img src="${image}?metric=health&amp;theme=dark" alt="${alt}" /></a>`
+    );
+  });
+
+  it('escapes a hostile name in the markdown alt text (RCB-11)', () => {
+    const hostile = badgeAltText('x](https://evil.example)[\\ `<img src=y onerror=z>', 'grade');
+    expect(badgeSnippet('markdown', image, link, hostile)).toBe(
+      `[![x\\](https://evil.example)\\[\\\\ \\\`\\<img src=y onerror=z> MCP grade](${image})](${link})`
+    );
+  });
+
+  it('keeps parentheses in a slug from ending the markdown url (RCB-11)', () => {
+    expect(badgeSnippet('markdown', image, `${link})(x`, alt)).toBe(
+      `[![${alt}](${image})](${link}%29%28x)`
+    );
+  });
+
+  it('keeps a name with line breaks on one line (RCB-11)', () => {
+    const hostile = badgeAltText('x\n\n# Heading', 'grade');
+    expect(badgeSnippet('markdown', image, link, hostile)).toContain('![x # Heading MCP grade]');
+    expect(badgeSnippet('html', image, link, hostile)).toContain('alt="x # Heading MCP grade"');
+  });
 });
 
 describe('vocabularies', () => {

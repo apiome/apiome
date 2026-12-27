@@ -23,6 +23,7 @@ import {
   type PortalMember,
   type PortalPlan,
 } from '../../../../../../lib/products/portalProducts';
+import { publicConfig } from '../../../../../../lib/publicConfig';
 import { relativeTime, renderNow } from '../../../../../../lib/relativeTime';
 import { AppShell } from '../../../../components/AppShell';
 import { Breadcrumb } from '../../../../components/Breadcrumb';
@@ -167,7 +168,12 @@ function MemberRow({ member, tenantSlug }: { member: PortalMember; tenantSlug: s
       </span>
       {member.projectSlug ? (
         <div className="product-member-pacts">
-          <PactBadges tenantSlug={tenantSlug} projectSlug={member.projectSlug} compact />
+          <PactBadges
+            tenantSlug={tenantSlug}
+            projectSlug={member.projectSlug}
+            restApiBaseUrl={publicConfig().restApiBaseUrl}
+            compact
+          />
         </div>
       ) : null}
     </li>

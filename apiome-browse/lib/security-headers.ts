@@ -2,7 +2,7 @@
  * Security response headers for every apiome-browse page and route (RCB-10, #7589).
  *
  * This module is the single source of truth: `next.config.ts` hands {@link securityHeaderRules}
- * to Next's `headers()`. It mirrors apiome-ui's `lib/security-headers.ts` (RCU-15, #7819), with a
+ * to Next's `headers()`, and `src/proxy.ts` sends {@link reportOnlyPolicyHeader}. It mirrors apiome-ui's `lib/security-headers.ts` (RCU-15, #7819), with a
  * policy fitted to the public site: no third-party scripts, and the browser talks only to this site,
  * the REST API (portal sign-in, search, exports) and the mock server.
  *
@@ -16,8 +16,9 @@
  * - `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
  *   `Referrer-Policy: strict-origin-when-cross-origin` and a restrictive `Permissions-Policy`.
  *
- * Next writes the result of `headers()` into the build (`routes-manifest.json`), so the origins are
- * read from the environment **when the site is built**, not when it starts.
+ * Next writes the result of `headers()` into the build (`routes-manifest.json`), so nothing in it may
+ * depend on the deployment. The report-only policy names the REST and mock origins, so the proxy sends it
+ * and reads them from the environment **when the site runs** (RCB-29, #7608).
  */
 
 /** One response header, in the shape Next's `headers()` takes. */
@@ -34,7 +35,7 @@ export type SecurityHeaderEnv = {
   APIOME_MOCK_PUBLIC_BASE_URL?: string;
   /** Extra `connect-src` sources, separated by spaces or commas. */
   BROWSE_CSP_CONNECT_SRC?: string;
-  /** `development` under `next dev`. */
+  /** `development` under `next dev`, `production` under `next start`. */
   NODE_ENV?: string;
 };
 
@@ -58,10 +59,10 @@ export const SECURITY_HEADERS_SOURCE = '/:path*';
 /** HSTS: two years, all subdomains. Browsers ignore it on plain-HTTP (local) responses. */
 export const STRICT_TRANSPORT_SECURITY = 'max-age=63072000; includeSubDomains';
 
-/** The REST root the site uses when `NEXT_PUBLIC_REST_API_BASE_URL` is unset. */
+/** The REST root a development site uses when `NEXT_PUBLIC_REST_API_BASE_URL` is unset. */
 export const DEFAULT_REST_API_BASE_URL = 'http://localhost:8000/v1';
 
-/** The mock server the site uses when `APIOME_MOCK_PUBLIC_BASE_URL` is unset. */
+/** The mock server a development site uses when `APIOME_MOCK_PUBLIC_BASE_URL` is unset. */
 export const DEFAULT_MOCK_PUBLIC_BASE_URL = 'http://localhost:8775';
 
 /** Browser features the site never uses, each switched off for every origin. */
@@ -113,15 +114,17 @@ export function isSafeCspSource(source: string): boolean {
 /**
  * The sources the browser may connect to besides this site: the REST API's origin, the mock
  * server's origin and any extra sources in `BROWSE_CSP_CONNECT_SRC`, each once, in that order.
- * An extra source that is not a plain host source is dropped.
+ * An extra source that is not a plain host source is dropped. In production an unset URL adds nothing:
+ * a visitor has no use for `localhost`.
  *
- * @param env The environment (normally `process.env`), read when the site is built.
+ * @param env The environment (normally `process.env`), read when the site runs.
  * @returns The `connect-src` sources, without `'self'`.
  */
 export function connectSources(env: SecurityHeaderEnv): string[] {
+  const production = env.NODE_ENV === 'production';
   const sources = [
-    urlOrigin(env.NEXT_PUBLIC_REST_API_BASE_URL || DEFAULT_REST_API_BASE_URL),
-    urlOrigin(env.APIOME_MOCK_PUBLIC_BASE_URL || DEFAULT_MOCK_PUBLIC_BASE_URL),
+    urlOrigin(env.NEXT_PUBLIC_REST_API_BASE_URL || (production ? '' : DEFAULT_REST_API_BASE_URL)),
+    urlOrigin(env.APIOME_MOCK_PUBLIC_BASE_URL || (production ? '' : DEFAULT_MOCK_PUBLIC_BASE_URL)),
     ...(env.BROWSE_CSP_CONNECT_SRC ?? '').split(/[\s,]+/).filter((s) => s && isSafeCspSource(s)),
   ].filter((s): s is string => Boolean(s));
   return [...new Set(sources)];
@@ -163,16 +166,24 @@ export function reportOnlyContentSecurityPolicy(options: SecurityHeaderOptions =
 }
 
 /**
- * The security headers sent on every page and route.
+ * The report-only policy of this deployment, for `src/proxy.ts` to send.
  *
- * @param options `dev` loosens the report-only policy for `next dev`; `connectSrc` lists the
- *   REST and mock origins.
+ * @param env The environment (normally `process.env`), read when the site runs.
+ * @returns The `Content-Security-Policy-Report-Only` header.
+ */
+export function reportOnlyPolicyHeader(env: SecurityHeaderEnv): SecurityHeader {
+  const options = { dev: env.NODE_ENV === 'development', connectSrc: connectSources(env) };
+  return { key: 'Content-Security-Policy-Report-Only', value: reportOnlyContentSecurityPolicy(options) };
+}
+
+/**
+ * The security headers that are the same for every deployment, sent on every page and route.
+ *
  * @returns The headers, in the order they are sent.
  */
-export function securityHeaders(options: SecurityHeaderOptions = {}): SecurityHeader[] {
+export function securityHeaders(): SecurityHeader[] {
   return [
     { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-    { key: 'Content-Security-Policy-Report-Only', value: reportOnlyContentSecurityPolicy(options) },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'Strict-Transport-Security', value: STRICT_TRANSPORT_SECURITY },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -182,12 +193,10 @@ export function securityHeaders(options: SecurityHeaderOptions = {}): SecurityHe
 }
 
 /**
- * The rules `next.config.ts` returns from `headers()`, built from the environment.
+ * The rules `next.config.ts` returns from `headers()`.
  *
- * @param env The environment (normally `process.env`), read when the site is built.
  * @returns One rule covering every route.
  */
-export function securityHeaderRules(env: SecurityHeaderEnv): SecurityHeaderRule[] {
-  const options = { dev: env.NODE_ENV === 'development', connectSrc: connectSources(env) };
-  return [{ source: SECURITY_HEADERS_SOURCE, headers: securityHeaders(options) }];
+export function securityHeaderRules(): SecurityHeaderRule[] {
+  return [{ source: SECURITY_HEADERS_SOURCE, headers: securityHeaders() }];
 }

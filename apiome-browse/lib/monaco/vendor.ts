@@ -4,7 +4,8 @@
  *
  * The files are `monaco-editor/min/vs/**` of the installed `monaco-editor` package, found by walking
  * up from the server's working directory to the nearest `node_modules` holding them: the monorepo
- * root in development, `/app/node_modules` in the Docker image. Only plain file names with a known
+ * root in development, `/app/node_modules` in the Docker image, where `outputFileTracingIncludes` in
+ * `next.config.ts` puts them. Only plain file names with a known
  * extension are served, so a request cannot leave that folder.
  */
 
@@ -51,7 +52,7 @@ export function monacoAssetRequest(segments: readonly string[]): { relative: str
  * @returns The absolute path, or `null` when no ancestor has it.
  */
 export async function findInNodeModules(relative: string, start?: string): Promise<string | null> {
-  // turbopackIgnore: a runtime lookup, not a file the build should trace (Browse ships all of node_modules).
+  // turbopackIgnore: a runtime lookup, not a file the build should trace (next.config.ts lists the files).
   let dir = path.resolve(/*turbopackIgnore: true*/ start ?? process.cwd());
   for (;;) {
     const candidate = path.join(/*turbopackIgnore: true*/ dir, 'node_modules', relative);

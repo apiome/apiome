@@ -1,0 +1,35 @@
+---
+slug: browse-public-address
+title: "The browse site has a public address of its own"
+description: "Feeds, agent manifests and portal sign-in use BROWSE_PUBLIC_URL, never the request's Host."
+authors: [apiome]
+---
+
+**Security.** The browse site took its own address from each request. A forged `Host` could put another
+site's address in a feed or manifest that a shared cache then kept. It now uses the address you set. (#7588)
+
+{/* truncate */}
+
+### Added
+
+- **`BROWSE_PUBLIC_URL`** on the browse site: the address visitors open, origin plus base path.
+  `./setup.sh` writes it for new installs, and the compose file from `apiome-browse/build-docker.sh` passes
+  it to the container.
+
+### Fixed
+
+- **Links in the changelog feeds, `llms.txt` and `agents.json`** always start with that address.
+- **Portal sign-in, sign-out and feedback work behind a proxy** that does not pass on the host and scheme.
+  They were refused with `403`.
+- **Signing in or out keeps readers on the address they are using.** The redirect could name an internal
+  host.
+
+### What to do
+
+- **Set `BROWSE_PUBLIC_URL` before you upgrade the browse site**, for example
+  `BROWSE_PUBLIC_URL=https://browse.example.com`. Without it a production site refuses portal sign-in,
+  sign-out and feedback with `403`, and its feeds have no absolute links.
+- **If a CDN or a caching proxy keeps the feeds or manifests**, purge them once after the upgrade.
+- See [Browse site public address](/admin/operating-apiome#browse-site-public-address).
+
+This is in `apiome-browse` 0.75.0.

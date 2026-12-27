@@ -44,6 +44,8 @@ interface ProjectClientProps {
   changelogSeverities: Record<string, Severity>;
   tenantSlug: string;
   projectSlug: string;
+  /** The REST root browsers reach, from the server (`publicConfig()`). */
+  restApiBaseUrl: string;
 }
 
 export function ProjectClient({
@@ -53,6 +55,7 @@ export function ProjectClient({
   changelogSeverities,
   tenantSlug,
   projectSlug,
+  restApiBaseUrl,
 }: ProjectClientProps) {
   const now = useNow();
   const latest = versions[0];
@@ -191,7 +194,7 @@ export function ProjectClient({
           }
         />
 
-        <PactBadges tenantSlug={tenantSlug} projectSlug={projectSlug} />
+        <PactBadges tenantSlug={tenantSlug} projectSlug={projectSlug} restApiBaseUrl={restApiBaseUrl} />
 
         <section className="space-y-4">
           <header className="flex items-end justify-between gap-3">

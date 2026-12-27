@@ -15,7 +15,21 @@ import { isConnectionFailure, noteConnectionFailure } from './availability';
 import { DatabaseUnavailableError } from './errors';
 
 /**
- * Run one statement.
+ * Log a failed statement, and report it when no connection could be had.
+ *
+ * @param scope - The loader's name, for the log line.
+ * @param err - What the pool or the statement rejected with.
+ * @returns The error to throw.
+ */
+export function databaseFailure(scope: string, err: unknown): DatabaseUnavailableError {
+  const message = (err as { message?: string } | null)?.message ?? String(err);
+  console.error(`[db] ${scope}:`, message);
+  if (isConnectionFailure(err)) noteConnectionFailure();
+  return new DatabaseUnavailableError(scope, err);
+}
+
+/**
+ * Run one statement. A search statement runs through `searchQuery` (`lib/db/searchQuery.ts`) instead.
  *
  * @param scope - The loader's name, for the log line.
  * @param statement - SQL text, or a `pg` query config (a named statement).
@@ -35,10 +49,7 @@ export async function dbQuery<R extends QueryResultRow = any>(
       ? await connectionPool.query<R>(statement, values)
       : await connectionPool.query<R>(statement);
   } catch (err) {
-    const message = (err as { message?: string } | null)?.message ?? String(err);
-    console.error(`[db] ${scope}:`, message);
-    if (isConnectionFailure(err)) noteConnectionFailure();
-    throw new DatabaseUnavailableError(scope, err);
+    throw databaseFailure(scope, err);
   }
 }
 

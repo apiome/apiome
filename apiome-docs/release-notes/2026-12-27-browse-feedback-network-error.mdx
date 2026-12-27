@@ -1,0 +1,19 @@
+---
+slug: browse-feedback-network-error
+title: "Feedback no longer hangs after a network error"
+description: "On the browse site, a dropped connection while sending feedback or answering a thread now shows an error and keeps what you typed."
+authors: [apiome]
+---
+
+If the connection drops while you send feedback on the browse site, you now see an error and can try again. (#7599)
+
+{/* truncate */}
+
+### Fixed
+
+- **Send feedback:** the button could stay on **Sending…** with no message, and reloading the page lost what you had
+  written. The page now says the feedback could not be sent, keeps your message and lets you send it again.
+- **Reply**, **Resolve** and **Reopen:** a dropped connection left the thread's buttons unavailable. They now work again,
+  and your reply stays in the box.
+
+This is in `apiome-browse` 0.74.12.

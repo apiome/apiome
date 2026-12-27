@@ -1,0 +1,21 @@
+---
+slug: browse-search-paging
+title: "Search pages no longer repeat or skip results"
+description: "On the browse site, search results keep one order from page to page, and the pager ends at the last page you can open."
+authors: [apiome]
+---
+
+Search results on the browse site now keep the same order on every page, and the pager only offers pages you can open. (#7600)
+
+{/* truncate */}
+
+### Fixed
+
+- **Repeated and missing results:** results that tied, such as properties with the same name, could change places between
+  pages, so a page could repeat a result or skip one. They now keep one order in every sort.
+- **Best matches dropped:** when a kind of result had more than 1,000 matches, the ones kept were arbitrary. Search now
+  keeps the 1,000 most relevant.
+- **Pages that could not be opened:** a broad search could offer hundreds of pages, but every page after 40 showed page 40
+  again. The pager now ends at page 40, and a line under it says when there are more results than you can open.
+
+This is in `apiome-browse` 0.74.13.

@@ -22,7 +22,7 @@ const DATABASE_URL = process.env.BROWSE_TEST_DATABASE_URL;
 const ROLE = 'apiome_browse_ro';
 const LIB_DIR = path.resolve(__dirname, '..');
 
-/** What the loaders ran: every statement, every failure and every `dbQuery` scope. */
+/** What the loaders ran: every statement, every failure and every `dbQuery` or `searchQuery` scope. */
 const { holder } = vi.hoisted(() => ({
   holder: {
     client: null as Client | null,
@@ -33,7 +33,8 @@ const { holder } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../db/db', () => {
+vi.mock('../db/db', async () => {
+  const { searchPoolMock } = await import('./searchPoolMock');
   /** Run one statement in a savepoint, so a refused one does not abort the seeded transaction. */
   const run = async (statement: string | { text: string; values?: unknown[] }, values?: unknown[]) => {
     const client = holder.client!;
@@ -50,14 +51,12 @@ vi.mock('../db/db', () => {
     }
   };
   return {
-    default: {
-      // One at a time: loaders that query in parallel would interleave their savepoints.
-      query: (statement: string, values?: unknown[]) => {
-        const result = holder.tail.then(() => run(statement, values));
-        holder.tail = result.catch(() => undefined);
-        return result;
-      },
-    },
+    // One at a time: loaders that query in parallel would interleave their savepoints.
+    default: searchPoolMock((statement, values) => {
+      const result = holder.tail.then(() => run(statement, values));
+      holder.tail = result.catch(() => undefined);
+      return result;
+    }),
     isStatementTimeout: () => false,
   };
 });
@@ -69,6 +68,16 @@ vi.mock('../db/query', async (importActual) => {
     dbQuery: (scope: string, statement: string, values?: unknown[]) => {
       holder.scopes.add(scope);
       return actual.dbQuery(scope, statement, values);
+    },
+  };
+});
+
+vi.mock('../db/searchQuery', async (importActual) => {
+  const actual = await importActual<typeof import('../db/searchQuery')>();
+  return {
+    searchQuery: (scope: string, text: string, values: unknown[], signal?: AbortSignal) => {
+      holder.scopes.add(scope);
+      return actual.searchQuery(scope, text, values, signal);
     },
   };
 });
@@ -212,13 +221,14 @@ describe.skipIf(!DATABASE_URL)('Browse as apiome_browse_ro (real PG)', () => {
       { q: 'zephyr', format: 'openapi', paradigm: 'rest', after: '2026-01-01', before: '2027-01-01' },
       { q: 'zephyr', severity: 'breaking' },
       { q: 'zephyr', page: '2' },
+      // One value as text and as a date, and filters without a word (RCB-22, #7601).
+      { q: '2026-01-01', after: '2026-01-01' },
+      { q: '2026-01-01 before:2026-01-01' },
+      { q: `org:${tag}` },
     ];
     for (const search of searches) {
       const request = resolveSearchRequest(search);
       await runCatalogSearch(request);
-      // A palette request for one of these two kinds alone fails for any role: its statement leaves a
-      // parameter unused, so PostgreSQL cannot type it. The requests for every kind cover their SQL.
-      if (search.type === 'organization' || search.type === 'product') continue;
       await runCatalogSuggest(request);
     }
     const hits = (['version', 'operation', 'schema'] as const).map((hit_type) => ({
@@ -280,7 +290,7 @@ describe.skipIf(!DATABASE_URL)('Browse as apiome_browse_ro (real PG)', () => {
       const name = path.relative(LIB_DIR, file).split(path.sep).join('/');
       // The wrappers pass their caller's scope on; every other call names its own.
       if (name !== 'db/query.ts') {
-        const calls = [...source.matchAll(/(?<!function )\b(?:dbQuery|queryPrepared)(?:<[^(]*>)?\(\s*(?:'([^']+)'|(\w+))/g)];
+        const calls = [...source.matchAll(/(?<!function )\b(?:dbQuery|searchQuery|queryPrepared)(?:<[^(]*>)?\(\s*(?:'([^']+)'|(\w+))/g)];
         for (const call of calls) {
           if (call[1]) scopes.push(call[1]);
           else expect(`${name}: ${call[0]}`).toBe('db/helper.ts: dbQuery(scope');
@@ -290,11 +300,9 @@ describe.skipIf(!DATABASE_URL)('Browse as apiome_browse_ro (real PG)', () => {
     }
     expect(scopes.length).toBeGreaterThan(20);
     expect(scopes.filter((scope) => !holder.scopes.has(scope)), 'was never run by this test').toEqual([]);
-    // Statements sent to the pool directly have no scope to look for: these are the known ones (the
-    // three search runners, called above; `dbQuery` itself; the start-up check, below).
-    expect(direct.sort()).toEqual([
-      'db/query.ts', 'db/query.ts', 'db/roleCheck.ts', 'db/search.ts', 'db/search.ts', 'db/search.ts',
-    ]);
+    // Statements sent to the pool directly have no scope to look for: these are the known ones
+    // (`dbQuery` and `searchQuery` themselves; the start-up check, below).
+    expect(direct.sort()).toEqual(['db/query.ts', 'db/query.ts', 'db/roleCheck.ts', 'db/searchQuery.ts']);
   });
 
   it('holds no grant on a table Browse does not read', async () => {

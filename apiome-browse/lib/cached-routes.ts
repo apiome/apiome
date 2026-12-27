@@ -1,7 +1,6 @@
 /**
  * How long public pages are cached, and the routes the query-dependent ones are served from
- * (RCB-30, #7609). `next.config.ts` reads this module, and `next start` loads that again in the
- * Docker image: it imports nothing, and the Dockerfile copies it.
+ * (RCB-30, #7609). `next.config.ts` reads this module, so it imports nothing.
  *
  * A page that reads `searchParams` is rendered for every request. The home page (`?projects=`) and the
  * MCP index (`?page=`) take one short, known parameter each, so a rewrite turns it into a path segment

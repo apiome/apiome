@@ -94,23 +94,27 @@ jobs:
             < apiome-browse/scripts/image-lockfile-check.mjs > "$installed"
           node apiome-browse/scripts/image-lockfile-check.mjs compare "$installed" yarn.lock
 
-      # `next start` loads next.config.ts again, so an image can build and still not start. Any HTTP
-      # answer passes: there is no database here, so a page may answer 500.
+      # An image can build and still not start: a file missing from the standalone output shows only here.
+      # The image's own HEALTHCHECK command must pass (RCB-44): it asks /livez, which needs no database. The
+      # editor's loader is read from node_modules by a path the build cannot trace, so it is asked for too.
+      # Browse does not start without its public REST address (RCB-29), which the image does not carry.
       - name: Check the image starts
         env:
           IMAGE: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
         run: |
           set -euo pipefail
-          container=$(docker run -d "$IMAGE")
+          container=$(docker run -d -e NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 "$IMAGE")
           trap 'docker rm -f "$container" > /dev/null' EXIT
+          healthcheck=$(docker image inspect --format '{{index .Config.Healthcheck.Test 1}}' "$IMAGE")
+          monaco=$(docker exec "$container" node -p 'require("/app/node_modules/monaco-editor/package.json").version')
           for _ in $(seq 1 30); do
-            if docker exec "$container" node -e \
-              'fetch("http://127.0.0.1:3003/", { signal: AbortSignal.timeout(5000) }).then(() => process.exit(0), () => process.exit(1))'; then
+            if docker exec "$container" sh -c "$healthcheck"; then
+              docker exec "$container" wget -q -O /dev/null "http://127.0.0.1:3003/monaco-editor/$monaco/vs/loader.js"
               exit 0
             fi
             sleep 1
           done
-          echo "::error::The apiome-browse image does not start or answer on port 3003."
+          echo "::error::The apiome-browse image does not start, or its health check fails."
           docker logs "$container"
           exit 1
 
