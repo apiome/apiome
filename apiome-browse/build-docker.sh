@@ -313,12 +313,6 @@ services:
       - PGPASSWORD=\${PGPASSWORD}
     networks:
       - apiome-network
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
 networks:
   apiome-network:

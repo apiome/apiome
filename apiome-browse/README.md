@@ -142,8 +142,24 @@ docker run -d -p 3003:3003 \
   apiome-browse:latest
 ```
 
-The image keeps the base path for `next start`, which reads it again. Do not set `NEXT_PUBLIC_BASE_PATH` on the
-container: another value, or an empty one, breaks the links and scripts.
+The image keeps the base path for its health check. Do not set `NEXT_PUBLIC_BASE_PATH` on the container: the site
+keeps the path it was built with, and the health check would ask another one.
+
+**What the image holds:** Next's standalone server (`output: 'standalone'` in `next.config.ts`), which is
+`/app/apiome-browse/server.js` and only the packages it uses. A file the code reads by a path it computes, such as
+the Monaco editor's, is not found by the build: list it in `outputFileTracingIncludes`. No `.env` file goes into the
+build, `.env.production` included; give settings to the container.
+
+### Health checks
+
+| Route | Answers |
+| --- | --- |
+| `GET /livez` | `200` while the process is up. Never looks at the database. The image's `HEALTHCHECK` asks here. |
+| `GET /readyz` | `200` when pages are being rendered, `503` with a `reason` while `src/proxy.ts` refuses them. Runs no statement. |
+
+`src/proxy.ts` does not run before either (its `matcher` leaves them out), so a busy database never makes `/livez` fail.
+Point no probe at a page. Probe settings are in
+[Operating Apiome](../apiome-docs/docs/admin/operating-apiome.mdx#browse-site-health-checks).
 
 ### Development
 
@@ -160,7 +176,8 @@ yarn workspace apiome-browse build
 yarn workspace apiome-browse start
 ```
 
-`start` needs `NEXT_PUBLIC_REST_API_BASE_URL`, and the `NEXT_PUBLIC_BASE_PATH` the site was built with.
+`start` needs `NEXT_PUBLIC_REST_API_BASE_URL`, and the `NEXT_PUBLIC_BASE_PATH` the site was built with. It serves the
+build in the checkout, and Next warns that the build is a standalone one. A deployment runs the Docker image.
 
 ### Page caching
 

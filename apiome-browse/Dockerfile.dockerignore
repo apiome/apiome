@@ -31,12 +31,9 @@ apiome-browse/.nyc_output
 **/yarn-debug.log*
 **/yarn-error.log*
 
-# Environment files (.env.production is kept on purpose: the build reads it)
-apiome-browse/.env
-apiome-browse/.env.local
-apiome-browse/.env.development.local
-apiome-browse/.env.test.local
-apiome-browse/.env.production.local
+# Environment files, .env.production too (RCB-44, #7623): a secret in one would stay in the builder layer
+# and the build cache. The one build-time setting is a build argument (NEXT_PUBLIC_BASE_PATH).
+**/.env*
 
 # Editor, OS and Docker files
 **/.vscode
