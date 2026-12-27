@@ -68,7 +68,7 @@ POSTGRES_DB=apiome
 POSTGRES_PASSWORD=password
 POSTGRES_PORT=5432
 
-# REST API Base URL (for fetching specifications)
+# REST API Base URL as visitors' browsers reach it. Required in production: Browse does not start without it.
 NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:8000/v1
 
 # REST API Base URL the Browse *server* uses for /tenant/{slug}/agents.json and /llms.txt (optional;
@@ -80,10 +80,24 @@ APIOME_REST_INTERNAL_BASE_URL=
 # Example: NEXT_PUBLIC_BASE_PATH=/browse
 NEXT_PUBLIC_BASE_PATH=
 
+# The address visitors open, origin plus base path. Required in production: see "Public address" below.
+# Example: BROWSE_PUBLIC_URL=https://browse.example.com
+BROWSE_PUBLIC_URL=
+
 # Extra origins the browser may connect to, besides this site and the REST and mock origins
-# (optional; the content security policy's connect-src). Read at build time.
+# (optional; the content security policy's connect-src).
 BROWSE_CSP_CONNECT_SRC=
 ```
+
+**Build time or run time.** `NEXT_PUBLIC_BASE_PATH` is the only setting fixed when Browse is built. Everything else,
+`NEXT_PUBLIC_REST_API_BASE_URL` and `APIOME_MOCK_PUBLIC_BASE_URL` included, is read when the server runs, so one image
+serves every deployment (RCB-29, #7608):
+
+- Server components read the addresses with `publicConfig()` (`lib/publicConfig.ts`) and pass them to client
+  components as props. Never read `process.env.NEXT_PUBLIC_…` for an address: Next.js replaces it with the
+  value it had at build time. `publicConfig.test.ts` fails on one.
+- The `localhost` defaults are for development. A production server without `NEXT_PUBLIC_REST_API_BASE_URL` logs
+  why and exits with code `1`.
 
 ### Security headers and the editor
 
@@ -91,8 +105,8 @@ Every response carries security headers (`lib/security-headers.ts`, set from `ne
 `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, HSTS,
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a
 `Permissions-Policy`, and the full policy as `Content-Security-Policy-Report-Only`. `X-Powered-By` is
-not sent. Next stores the headers in the build, so `NEXT_PUBLIC_REST_API_BASE_URL`,
-`APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC` must be set when you build.
+not sent. Next stores the headers of `next.config.ts` in the build, so the report-only policy, which names
+the REST and mock origins, is sent by `src/proxy.ts` with the values Browse was started with.
 
 The Monaco editor (Code view, Try It, response viewer) is served by Browse itself from
 `/monaco-editor/<version>/vs/…`, out of the installed `monaco-editor` package
@@ -122,9 +136,52 @@ NEXT_PUBLIC_BASE_PATH=/browse
 # From the repository root: the image installs from the root yarn.lock
 docker build -f apiome-browse/Dockerfile \
   --build-arg NEXT_PUBLIC_BASE_PATH=/browse \
-  --build-arg NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
   -t apiome-browse:latest .
+
+# The addresses are given to the container, not to the build
+docker run -d -p 3003:3003 \
+  -e NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
+  -e BROWSE_PUBLIC_URL=https://example.com/browse \
+  -e APIOME_MOCK_PUBLIC_BASE_URL=https://mock.example.com \
+  -e DATABASE_URL='postgresql://apiome_browse_ro:<password>@<host>:5432/apiome' \
+  apiome-browse:latest
 ```
+
+The image keeps the base path for its health check. Do not set `NEXT_PUBLIC_BASE_PATH` on the container: the site
+keeps the path it was built with, and the health check would ask another one.
+
+**What the image holds:** Next's standalone server (`output: 'standalone'` in `next.config.ts`), which is
+`/app/apiome-browse/server.js` and only the packages it uses. A file the code reads by a path it computes, such as
+the Monaco editor's, is not found by the build: list it in `outputFileTracingIncludes`. No `.env` file goes into the
+build, `.env.production` included; give settings to the container.
+
+### Health checks
+
+| Route | Answers |
+| --- | --- |
+| `GET /livez` | `200` while the process is up. Never looks at the database. The image's `HEALTHCHECK` asks here. |
+| `GET /readyz` | `200` when pages are being rendered, `503` with a `reason` while `src/proxy.ts` refuses them. Runs no statement. |
+
+`src/proxy.ts` does not run before either (its `matcher` leaves them out), so a busy database never makes `/livez` fail.
+Point no probe at a page. Probe settings are in
+[Operating Apiome](../apiome-docs/docs/admin/operating-apiome.mdx#browse-site-health-checks).
+
+### Public address
+
+`BROWSE_PUBLIC_URL` is the address visitors open: origin plus base path, for example
+`https://example.com/browse`. It is the only source of absolute Browse URLs (`lib/publicUrl.ts`):
+
+- the links in the changelog feeds, `llms.txt` and `agents.json`, and `metadataBase`;
+- the origin that portal sign-in, sign-out and feedback posts must come from.
+
+It is read at runtime, so a change needs a restart, not a build. **Set it in production.** Without it a
+production server logs an error when it starts, refuses those posts with `403`, writes site-relative links
+in the feeds, and leaves the manifests' links to apiome-rest (`APIOME_PUBLIC_BROWSE_URL`). In development
+the address the request was sent to is used.
+
+Never build a URL from `request.url`, `request.nextUrl` or `Host`: a client can send any host, and behind a
+proxy they hold an internal address (RCB-9, #7588). Use `siteRoot()` or `publicOrigin()`, and `seeOther()`
+(`src/app/portal/seeOther.ts`) for a redirect, whose `Location` is relative.
 
 ### Development
 
@@ -140,6 +197,9 @@ The application will be available at `http://localhost:3000` (or next available 
 yarn workspace apiome-browse build
 yarn workspace apiome-browse start
 ```
+
+`start` needs `NEXT_PUBLIC_REST_API_BASE_URL`, and the `NEXT_PUBLIC_BASE_PATH` the site was built with. It serves the
+build in the checkout, and Next warns that the build is a standalone one. A deployment runs the Docker image.
 
 ### Page caching
 
@@ -260,8 +320,10 @@ Compare two versions side-by-side or in unified diff mode:
   operation or schema exists in each, for the version chip's quick-switch menu; the menu's
   **Show all versions** loads the rest from `GET /api/search/hit-versions`
 - Scope and caps (DBP-1.27): `org:` / `project:` are resolved inside the statement's scope, which
-  starts from `apiome.browse_public_projects`; each kind is capped at 1,000 hits on its own; only
+  starts from `apiome.browse_public_projects`; each kind is capped at its 1,000 best hits; only
   the kinds a page lists produce rows, and the MCP library is searched on its own tab only
+- Paging (RCB-21): 25 hits a page, at most `SEARCH_MAX_PAGE` (40) pages. Every sort ends in `hit_id`,
+  so hits that tie keep one order on every page
 
 ### Card facts (BDX-2.2)
 
@@ -298,11 +360,19 @@ is one function (DBP-1.27). The loaders are internal — not exposed as REST end
 | `/mcp/{t}/collections/{c}` | `loadMcpCollectionPage` | 2 |
 | `POST /api/try-it` | `lib/db/tryIt.ts` — `getTryItVersion` (remembered 30 s) | 1, then 0 |
 | `/search` | `lib/db/search.ts` — `runCatalogSearch`, `runHitVersionsLookup` | 2 |
+| `GET /api/search/suggest` | `lib/db/search.ts` — `runCatalogSuggest` | 1 |
 
 The `load*` functions are in `lib/db/routeLoaders.ts`. The numbers are in
 `lib/db/statementBudgets.json` and enforced by `lib/__tests__/routeBudget.test.ts`, which also fails
 when a route runs the same statement twice. A page and its `generateMetadata` share a loader through
 React's `cache()`.
+
+A search statement runs through `searchQuery` (`lib/db/searchQuery.ts`), not `dbQuery`, so that slow searches
+cannot hold the whole pool (RCB-36): it is stopped after 3 seconds (or `DB_STATEMENT_TIMEOUT_MS` when that is
+shorter), at most half of `DB_POOL_MAX` run at once, one beyond that waits up to 3 seconds for its turn, and a
+route that passes `request.signal` has its statement cancelled when the visitor's request is dropped. This covers
+the search page, the suggestions, the version menus and the MCP search. The transaction around the statement
+is not counted in the numbers above.
 
 The library-wide reads use `apiome.browse_public_projects` (migration V431): one row per public
 project, kept current by the database when a version is published, unpublished, changed,
@@ -340,6 +410,28 @@ DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
     yarn workspace apiome-browse test lib/__tests__/readOnlyRole.db.test.ts
   ```
 
+### Requests per visitor
+
+Anyone can call the search routes and "Generate sample", so each address has a budget per route (REL-9, #8097 —
+`lib/http/visitorLimit.ts`). It refills evenly over the minute and is counted per Browse process.
+
+| Setting | Default a minute | Route |
+| --- | --- | --- |
+| `BROWSE_SUGGEST_PER_MINUTE` | 300 | `GET /api/search/suggest` |
+| `BROWSE_SEARCH_PER_MINUTE` | 120 | `/search` |
+| `BROWSE_HIT_VERSIONS_PER_MINUTE` | 120 | `GET /api/search/hit-versions` |
+| `BROWSE_TRY_IT_SAMPLE_PER_MINUTE` | 60 | `POST /api/try-it/sample` |
+| `BROWSE_TRY_IT_CLIENT_PER_MINUTE` | 30 | `POST /api/try-it` |
+
+- Over it, the answer is `429` with `Retry-After`. The palette keeps what it shows and asks again after that time.
+- `/search` counts in the page and is refused in `src/proxy.ts`: a prefetched link does not run the page, and a
+  page cannot set a status. Searches that pass the proxy at the same moment get the page's own **Too many
+  searches.**, with status `200`.
+- **The address** is the `X-Forwarded-For` entry `APIOME_TRUSTED_PROXY_HOPS` places from the right (default `1`),
+  then `X-Real-IP`. A new route that needs it calls `callerAddress` (`lib/http/callerAddress.ts`).
+- **No address:** those visitors share one budget, 20 times as large, and Browse logs it once. Next.js would
+  fill in the proxy's own address, so `src/instrumentation.ts` marks such a request before Next.js sees it.
+
 ### When the database cannot answer
 
 A loader returns `null` only when the thing is not public or does not exist (→ 404). When a
@@ -349,6 +441,8 @@ never a 404:
 - a route handler answers `503` with `Retry-After`;
 - a page renders the error boundary (`500`), and is not cached; a page that sent its skeleton first
   (`loading.tsx`) has already answered `200`;
+- a search is no exception: "no results" only ever means that nothing matches. The suggestion route
+  answers `503`, and the search page renders its own error page (`src/app/search/error.tsx`);
 - `src/proxy.ts` answers `503` with `Retry-After` before rendering while the pool is saturated —
   every client checked out and as many requests waiting — or for 5 seconds after a connection
   failure (`lib/db/availability.ts`).
@@ -393,6 +487,15 @@ See the archived [TROUBLESHOOTING.md](../docs/archive/apiome-browse/TROUBLESHOOT
 - The Try It relay (`POST /api/try-it`) answers only Browse's own pages with the version page's
   token, within per-address, per-version and concurrency limits; custom hosts are off unless
   `BROWSE_TRY_IT_CUSTOM_HOSTS=on` (RCB-3, #7582 — `lib/tryit/relayGuard.ts`, `lib/tryit/relayToken.ts`)
+- The relay refuses private and loopback addresses on every hop. The one exception is the first hop
+  of a request to the version's own mock, under
+  `{APIOME_MOCK_PUBLIC_BASE_URL}/{tenant}/{project}/{version}/`. In production, an unset
+  `APIOME_MOCK_PUBLIC_BASE_URL` means the site has no mock (RCB-6, #7585)
+- The relay's 10 seconds include DNS, which it asks the DNS servers for itself
+  (`lib/tryit/dns.ts`), and a redirect to another origin carries only `Accept`, `Accept-Language`,
+  `Content-Type` and `User-Agent` of the composed headers (RCB-7, #7586)
+- Routes that take a body read it with `readBodyCapped` (`lib/http/readBodyCapped.ts`), which counts
+  bytes as they arrive: a chunked request has no `Content-Length` to check
 
 ## Performance
 

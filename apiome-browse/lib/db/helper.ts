@@ -3,6 +3,7 @@
 import { cachedRead } from './ttlCache';
 import { skipDuringBuild } from './buildPhase';
 import { dbQuery } from './query';
+import { searchQuery } from './searchQuery';
 import { LIVE_OWNER_GATES, LIVE_TENANT_GATES } from './gates';
 import { MCP_INDEX_PAGE_SIZE, mcpSortOrderSql, type McpSortMode } from '../mcpSort';
 import {
@@ -585,6 +586,11 @@ export async function getPublicMcpCollection(
  * Ordering (MCAT-9.7): relevance-first while a query is present, grade-led when idle, with the
  * caller able to override the mode. The mode is resolved/validated upstream and passed in; an empty
  * query short-circuits to no results (the browse index handles idle browsing).
+ *
+ * @param query - The search words.
+ * @param sortMode - The resolved order.
+ * @returns The hits; empty only when nothing matches or `query` is blank.
+ * @throws DatabaseUnavailableError When the database fails (RCB-22, #7601).
  */
 export async function searchPublicMcpCatalog(
   query: string,
@@ -593,28 +599,23 @@ export async function searchPublicMcpCatalog(
   skipDuringBuild();
   const q = query.trim();
   if (!q) return [];
-  try {
-    const result = await dbQuery(
-      'searchPublicMcpCatalog',
-      `SELECT e.id AS endpoint_id, e.tenant_id, t.slug AS tenant_slug,
-              e.name AS endpoint_name, e.slug AS endpoint_slug,
-              e.host, e.category, e.transport, e.score, e.grade,
-              ci.item_type, ci.id AS item_id, ci.name AS item_name, ci.title AS item_title,
-              ci.description,
-              ts_rank(${MCP_CAPABILITY_FTS}, websearch_to_tsquery('english', $1)) AS relevance
-       FROM apiome.mcp_v_public_endpoints e
-       JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
-       JOIN apiome.mcp_capability_items ci ON ci.version_id = e.current_version_id
-       WHERE ${MCP_CAPABILITY_FTS} @@ websearch_to_tsquery('english', $1)
-       ORDER BY ${mcpSortOrderSql(sortMode, 'endpoint_name')}, ci.ordinal ASC
-       LIMIT 200`,
-      [q]
-    );
-    return result.rows as McpPublicSearchHit[];
-  } catch (err) {
-    logError('searchPublicMcpCatalog', err);
-    return [];
-  }
+  const result = await searchQuery(
+    'searchPublicMcpCatalog',
+    `SELECT e.id AS endpoint_id, e.tenant_id, t.slug AS tenant_slug,
+            e.name AS endpoint_name, e.slug AS endpoint_slug,
+            e.host, e.category, e.transport, e.score, e.grade,
+            ci.item_type, ci.id AS item_id, ci.name AS item_name, ci.title AS item_title,
+            ci.description,
+            ts_rank(${MCP_CAPABILITY_FTS}, websearch_to_tsquery('english', $1)) AS relevance
+     FROM apiome.mcp_v_public_endpoints e
+     JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
+     JOIN apiome.mcp_capability_items ci ON ci.version_id = e.current_version_id
+     WHERE ${MCP_CAPABILITY_FTS} @@ websearch_to_tsquery('english', $1)
+     ORDER BY ${mcpSortOrderSql(sortMode, 'endpoint_name')}, ci.ordinal ASC
+     LIMIT 200`,
+    [q]
+  );
+  return result.rows as McpPublicSearchHit[];
 }
 
 /**

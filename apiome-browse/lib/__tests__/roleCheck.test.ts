@@ -53,6 +53,7 @@ describe('the start-up role check', () => {
     expect(query).not.toHaveBeenCalled();
     vi.stubEnv('NEXT_RUNTIME', 'nodejs');
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_REST_API_BASE_URL', 'https://api.example.com/v1');
     await register();
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
   });

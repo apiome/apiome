@@ -147,12 +147,18 @@ export function SpecViewer({
     [restApiBaseUrl, tenantSlug, projectSlug, versionSlug]
   );
 
-  const loadSpec = useCallback(async () => {
+  /**
+   * Load the document of the chosen format. Once `signal` is aborted a newer load is running, so
+   * this one changes nothing: not the spec, the error or the loading state (RCB-19, #7598).
+   *
+   * @param signal Aborted when the load is no longer wanted; also cancels the request.
+   */
+  const loadSpec = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
       const url = buildUrl(format);
-      const response = await fetch(url);
+      const response = await fetch(url, { signal });
       if (!response.ok) {
         const errorText = await response.text();
         throw new Error(
@@ -162,26 +168,31 @@ export function SpecViewer({
         );
       }
       const data: unknown = await response.json();
+      if (signal.aborted) return;
       setSpec(data);
       onSpecChange?.(data, format);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      if (message.includes('Failed to fetch')) {
-        setError(
-          `Cannot connect to API. Please ensure the REST API is running at ${restApiBaseUrl} and CORS is configured.`
-        );
+      if (signal.aborted) return;
+      if (err instanceof TypeError) {
+        // `fetch` got no answer; each browser words it differently.
+        setError('The specification did not arrive. Check your connection, then reload the page.');
       } else {
-        setError(message);
+        setError(err instanceof Error ? err.message : 'Unknown error');
       }
       setSpec(null);
       onSpecChange?.(null, format);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, [buildUrl, format, restApiBaseUrl, onSpecChange]);
+  }, [buildUrl, format, onSpecChange]);
 
+  // Only a newer load aborts one. Unmounting does not: the version page still needs the answer when it
+  // opens on another tab and removes the viewer while the first load is running.
+  const loadController = useRef<AbortController | null>(null);
   useEffect(() => {
-    loadSpec();
+    loadController.current?.abort();
+    loadController.current = new AbortController();
+    loadSpec(loadController.current.signal);
   }, [loadSpec]);
 
   /**

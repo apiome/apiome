@@ -1,0 +1,25 @@
+---
+slug: browse-search-limits
+title: "Slow searches no longer hold up the browse site"
+description: "A search on the browse site is stopped after 3 seconds and never uses more than half the database connections."
+authors: [apiome]
+---
+
+Ten slow searches could use every database connection of the browse site for up to 30 seconds, and every
+other page waited or answered `503`. Searches now have limits of their own. (#7615)
+
+{/* truncate */}
+
+### Fixed
+
+- **A search is stopped after 3 seconds**, not 30. The page says **This search did not finish.**, and the search
+  palette says **Suggestions are not available right now.**
+- **Searches use at most half of the browse site's database connections** (`DB_POOL_MAX`), so other pages keep
+  loading. A search beyond that waits up to 3 seconds for its turn.
+- **Typing on in the search palette stops the search before it.** Its statement used to run to the end in the
+  database.
+
+There is nothing to set. See
+[Search on the browse site](/admin/operating-apiome#search-on-the-browse-site).
+
+This is in `apiome-browse` 0.74.6.

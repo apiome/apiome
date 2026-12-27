@@ -123,29 +123,29 @@ type Tier = 'name' | 'recent';
 interface Build {
   request: SearchRequest;
   params: Params;
-  /** The `$n` slot holding {@link SUGGEST_CANDIDATE_CAP}. */
-  candidateCap: string;
 }
 
 /**
  * The candidate rows of a name sub-select: the exact pass, then the contains pass, each reading at
  * most {@link SUGGEST_CANDIDATE_CAP} rows. Exact rows come first, so the sub-select's own LIMIT
  * keeps them. A row both passes find appears twice; the statement de-duplicates hits at the end.
+ * A query with no words has no exact pass, and then binds nothing for it: PostgreSQL refuses a
+ * statement with a parameter it never mentions (RCB-22, #7601).
  *
  * @param build - The statement being built.
  * @param columns - The SELECT list (table-qualified columns the outer query reads).
  * @param from - The FROM clause, with any predicate every row must pass (ending in `WHERE …`).
- * @param exact - The exact-name predicate, or null when the member has no exact pass.
+ * @param exact - Builds the exact-name predicate.
  * @param contains - The contains predicate.
  * @returns A parenthesized row source; the caller gives it the table's alias.
  */
-function candidatesSql(build: Build, columns: string, from: string, exact: string | null, contains: string): string {
+function candidatesSql(build: Build, columns: string, from: string, exact: () => string, contains: string): string {
   const pass = (predicate: string) =>
     `SELECT ${columns}
                   ${from} ${predicate}
-                 LIMIT ${build.candidateCap}`;
-  if (!exact || needles(build.request).length === 0) return `(${pass(contains)})`;
-  return `((${pass(exact)})
+                 LIMIT ${build.params.add(SUGGEST_CANDIDATE_CAP)}`;
+  if (needles(build.request).length === 0) return `(${pass(contains)})`;
+  return `((${pass(exact())})
                 UNION ALL
                 (${pass(contains)}))`;
 }
@@ -288,7 +288,7 @@ const projectMember: Member = (build, tier) => {
   const { request, params } = build;
   // Exact: the slug is the text after the last space of the indexed expression; the name is the
   // text before it, which the index narrows by prefix and the name comparison then confirms.
-  const exact = `(${PROJECT_NAME_EXPR} ILIKE ${exactSlot(build, '% ')} ESCAPE '\\'
+  const exact = () => `(${PROJECT_NAME_EXPR} ILIKE ${exactSlot(build, '% ')} ESCAPE '\\'
                     OR (${PROJECT_NAME_EXPR} ILIKE ${exactSlot(build, '', ' %')} ESCAPE '\\' AND ${exactSql('p.name', build)}))`;
   const filters = scopeFilterClauses(request, params, VERSION_ROW_COLUMNS);
   return `SELECT 'project:' || p.id::text AS hit_id, 'project' AS hit_type,
@@ -334,7 +334,7 @@ const operationByPathMember: Member = (build, tier) =>
             build,
             'vp.id, vp.version_id, vp.pathname',
             'FROM apiome.version_path vp WHERE',
-            exactSql('vp.pathname', build),
+            () => exactSql('vp.pathname', build),
             containsSql('vp.pathname', build)
           )} vp
           JOIN apiome.path_operation po ON po.version_path_id = vp.id
@@ -355,7 +355,7 @@ const operationByNameMember: Member = (build, tier) =>
             build,
             'pod.path_operation_id, pod.summary, pod.description, pod.operation_id',
             'FROM apiome.path_operation_description pod WHERE',
-            `${OPERATION_NAME_EXPR} ILIKE ${exactSlot(build, '% ')} ESCAPE '\\'`,
+            () => `${OPERATION_NAME_EXPR} ILIKE ${exactSlot(build, '% ')} ESCAPE '\\'`,
             containsSql(OPERATION_NAME_EXPR, build)
           )} pod
           JOIN apiome.path_operation po ON po.id = pod.path_operation_id
@@ -403,7 +403,7 @@ const schemaMember: Member = (build, tier) =>
             build,
             'c.id, c.version_id, c.name, c.description, c.schema',
             'FROM apiome.classes c WHERE c.deleted_at IS NULL AND',
-            exactSql('c.name', build),
+            () => exactSql('c.name', build),
             containsSql('c.name', build)
           )} c
         ${versionJoinsSql('c.version_id')}
@@ -435,7 +435,7 @@ const propertyMember: Member = (build, tier) =>
             build,
             'cp.id, cp.class_id, cp.name, cp.description, cp.data',
             'FROM apiome.class_properties cp WHERE',
-            exactSql('cp.name', build),
+            () => exactSql('cp.name', build),
             containsSql('cp.name', build)
           )} cp
           JOIN apiome.classes c ON c.id = cp.class_id AND c.deleted_at IS NULL
@@ -540,8 +540,7 @@ export function buildSuggestSql(request: SearchRequest): SqlStatement | null {
   if (kinds.length === 0) return null;
 
   const params = new Params();
-  const build: Build = { request, params, candidateCap: '' };
-  build.candidateCap = params.add(SUGGEST_CANDIDATE_CAP);
+  const build: Build = { request, params };
   const words = needles(request);
   const indexable = words.some((needle) => needle.length >= MIN_TRIGRAM_LENGTH);
   const memberCap = params.add(SUGGEST_MEMBER_CAP);

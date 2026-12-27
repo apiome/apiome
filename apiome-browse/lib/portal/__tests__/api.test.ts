@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { exchangeToken, fetchReader, portalAuthUrl, requestMagicLink, serverRestBase, signOutReader } from '../api';
+import { exchangeToken, fetchReader, portalAuthUrl, requestMagicLink, signOutReader } from '../api';
 
 const REST = 'https://api.example/v1/';
 const TOKEN = 'prs_' + 'b'.repeat(43);
@@ -93,15 +93,5 @@ describe('fetchReader / signOutReader', () => {
       throw new Error('offline');
     });
     await expect(signOutReader(REST, 'acme', TOKEN, fetchImpl)).resolves.toBeUndefined();
-  });
-});
-
-describe('serverRestBase', () => {
-  it('prefers the internal URL', () => {
-    expect(serverRestBase({ APIOME_REST_INTERNAL_BASE_URL: 'http://rest:8000/v1', NEXT_PUBLIC_REST_API_BASE_URL: 'x' })).toBe(
-      'http://rest:8000/v1',
-    );
-    expect(serverRestBase({ NEXT_PUBLIC_REST_API_BASE_URL: 'https://api.example/v1' })).toBe('https://api.example/v1');
-    expect(serverRestBase({})).toBe('http://localhost:8000/v1');
   });
 });

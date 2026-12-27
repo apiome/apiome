@@ -10,10 +10,12 @@
  *   per-address rate limit sees the reader's own address rather than the Browse server's.
  * - {@link fetchReaderEmail} runs **in the browser** against Browse's own route, which reads the cookie.
  * - {@link exchangeToken}, {@link fetchReader} and {@link signOutReader} run **on the Browse server**,
- *   because the session token must only ever live in an `HttpOnly` cookie.
+ *   because the session token must only ever live in an `HttpOnly` cookie. They give up after
+ *   {@link REST_SESSION_TIMEOUT_MS}, so a stalled REST API does not hold the reader's request.
  */
 
 import { apiPath } from '../basePath';
+import { REST_SESSION_TIMEOUT_MS, restFetch } from '../rest/restFetch';
 import { readerAuthHeader, refusalFromCode, type SignInRefusal } from './session';
 
 /** The signed-in reader (`GET …/auth/me`). */
@@ -128,7 +130,7 @@ export async function requestMagicLink(
  * @param token - The token from the link.
  * @param userAgent - The reader's `User-Agent`, forwarded so REST can record the browser family.
  * @param fetchImpl - `fetch` (injectable for tests).
- * @returns The grant, or the reason the link was refused (a network fault reads as `invalid`).
+ * @returns The grant, or the reason the link was refused (a network fault or a timeout reads as `invalid`).
  */
 export async function exchangeToken(
   restBase: string,
@@ -138,11 +140,13 @@ export async function exchangeToken(
   fetchImpl: Fetch = fetch,
 ): Promise<ExchangeOutcome> {
   try {
-    const response = await fetchImpl(`${portalAuthUrl(restBase, tenantSlug)}/exchange`, {
+    const response = await restFetch(`${portalAuthUrl(restBase, tenantSlug)}/exchange`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(userAgent ? { 'User-Agent': userAgent } : {}) },
       body: JSON.stringify({ token }),
       cache: 'no-store',
+      timeoutMs: REST_SESSION_TIMEOUT_MS,
+      fetchImpl,
     });
     if (response.ok) {
       return { ok: true, grant: (await response.json()) as ReaderSessionGrant };
@@ -161,7 +165,7 @@ export async function exchangeToken(
  * @param tenantSlug - The session's tenant.
  * @param token - The session token.
  * @param fetchImpl - `fetch` (injectable for tests).
- * @returns The reader, or null when the session is not live (or REST is unreachable).
+ * @returns The reader, or null when the session is not live (or REST is unreachable or too slow).
  */
 export async function fetchReader(
   restBase: string,
@@ -170,9 +174,11 @@ export async function fetchReader(
   fetchImpl: Fetch = fetch,
 ): Promise<ReaderProfile | null> {
   try {
-    const response = await fetchImpl(`${portalAuthUrl(restBase, tenantSlug)}/me`, {
+    const response = await restFetch(`${portalAuthUrl(restBase, tenantSlug)}/me`, {
       headers: readerAuthHeader(token),
       cache: 'no-store',
+      timeoutMs: REST_SESSION_TIMEOUT_MS,
+      fetchImpl,
     });
     return response.ok ? ((await response.json()) as ReaderProfile) : null;
   } catch {
@@ -202,7 +208,7 @@ export async function fetchReaderEmail(tenantSlug: string, fetchImpl: Fetch = fe
 
 /**
  * Revoke a session. Runs on the Browse server; never throws, since signing out must always clear
- * the cookie whatever REST answers.
+ * the cookie whatever REST answers, and even when it does not.
  *
  * @param restBase - The REST root.
  * @param tenantSlug - The session's tenant.
@@ -216,23 +222,14 @@ export async function signOutReader(
   fetchImpl: Fetch = fetch,
 ): Promise<void> {
   try {
-    await fetchImpl(`${portalAuthUrl(restBase, tenantSlug)}/sign-out`, {
+    await restFetch(`${portalAuthUrl(restBase, tenantSlug)}/sign-out`, {
       method: 'POST',
       headers: readerAuthHeader(token),
       cache: 'no-store',
+      timeoutMs: REST_SESSION_TIMEOUT_MS,
+      fetchImpl,
     });
   } catch {
     // The cookie is cleared regardless.
   }
-}
-
-/**
- * The REST root as the Browse **server** reaches it: the internal URL when one is configured, else
- * the public one, else the local default (the same precedence `lib/agentic/siteManifest` uses).
- *
- * @param env - The environment.
- * @returns The REST root ending in `/v1`.
- */
-export function serverRestBase(env: Record<string, string | undefined>): string {
-  return env.APIOME_REST_INTERNAL_BASE_URL || env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 }

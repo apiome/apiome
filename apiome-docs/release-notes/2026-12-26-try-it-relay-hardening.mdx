@@ -1,0 +1,30 @@
+---
+slug: try-it-relay-hardening
+title: "Try It: API keys stay with the server you sent them to"
+description: "The browse site's Try It relay no longer passes credential headers to another origin, and its time and size limits hold for slow DNS and chunked requests."
+authors: [apiome]
+---
+
+The browse site's Try It relay closes five gaps in how it treats credentials, slow DNS, large requests and
+internal addresses. (#7586)
+
+{/* truncate */}
+
+### Fixed
+
+- **A redirect to another origin no longer carries your API key**, whatever header it is in. Only `Accept`,
+  `Accept-Language`, `Content-Type` and `User-Agent` go along.
+- **The 10-second limit includes DNS.** A host whose DNS never answers gives a `504` notice, and no longer
+  holds up the site's other lookups.
+- **Size limits count the bytes received**, also for requests without a `Content-Length`: Try It, **Generate
+  sample** and portal feedback.
+- **More IPv6 addresses are refused**: IPv4-compatible, local-use NAT64, Teredo and documentation addresses.
+- **A failed connection is described in fixed words**, without internal addresses, and a header value that
+  cannot be sent answers `400` instead of "could not reach".
+
+### For operators
+
+- The relay asks the DNS servers directly. A specification's server that is only in the browse site's hosts
+  file no longer resolves; the mock is not affected. See
+  [Try It relay limits](/admin/operating-apiome#try-it-relay-limits).
+- apiome-browse 0.74.3, apiome-ui 0.796.8.

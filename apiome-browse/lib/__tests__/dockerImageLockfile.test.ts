@@ -2,12 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import nextConfig from '../../next.config';
 import { parseYarnLock } from '../../scripts/image-lockfile-check.mjs';
 
 // RCB-41 (#7620): the apiome-browse image installs from the root yarn.lock with Yarn 4, on a base
 // image pinned to a Node major and a digest, and CI checks the result against the lockfile. Building
 // the image needs Docker, which a unit suite cannot assume; these tests pin the contract the
-// Dockerfile, its context rules and the workflow must keep.
+// Dockerfile, its context rules, next.config.ts and the workflow must keep.
 
 const BROWSE_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(BROWSE_ROOT, '..');
@@ -76,40 +77,71 @@ describe('apiome-browse image install', () => {
     expect(focus).toBeGreaterThan(gate);
   });
 
-  it('ships the root node_modules the focused install produced', () => {
+  it('builds with the root node_modules the focused install produced', () => {
     expect(instructions).toContain('COPY --from=deps /app/node_modules /app/node_modules');
-    expect(instructions).toContain('COPY --from=builder /app/node_modules /app/node_modules');
-    expect(instructions).toContain('CMD ["node", "/app/node_modules/next/dist/bin/next", "start"');
   });
 });
 
-describe('apiome-browse image runtime config', () => {
+describe('apiome-browse image runner (RCB-44, #7623)', () => {
   const runner = instructions.slice(instructions.search(/^FROM .* AS runner$/m));
 
-  /**
-   * Every file `entry` reaches through relative imports, itself included.
-   *
-   * @param entry - A TypeScript file, relative to apiome-browse.
-   * @param seen - The files found so far.
-   * @returns The files, relative to apiome-browse.
-   */
-  const relativeImports = (entry: string, seen = new Set<string>()): Set<string> => {
-    if (seen.has(entry)) return seen;
-    seen.add(entry);
-    const source = read(`apiome-browse/${entry}`);
-    for (const [, target] of source.matchAll(/(?:from|import)\s+['"](\.{1,2}\/[^'"]+)['"]/g)) {
-      relativeImports(`${path.posix.join(path.posix.dirname(entry), target)}.ts`, seen);
-    }
-    return seen;
-  };
+  it('is built as a standalone server below the monorepo root', () => {
+    expect(nextConfig.output).toBe('standalone');
+    expect(nextConfig.outputFileTracingRoot).toBe(REPO_ROOT);
+  });
 
-  // `next start` loads next.config.ts again, so a module it imports must be in the runner stage too.
-  it('ships next.config.ts and every module it imports', () => {
-    const files = relativeImports('next.config.ts');
-    expect(files).toContain('lib/security-headers.ts');
-    for (const file of files) {
-      expect(runner).toContain(`COPY --from=builder /app/apiome-browse/${file} ./${file}`);
-    }
+  it('ships the standalone output and the browser files, and no other part of the build', () => {
+    const copies = [...runner.matchAll(/^COPY --from=builder --chown=nextjs:nodejs (\S+) (\S+)$/gm)];
+    expect(copies.map(([, from, to]) => [from, to])).toEqual([
+      ['/app/apiome-browse/.next/standalone', '/app'],
+      ['/app/apiome-browse/.next/static', './.next/static'],
+      ['/app/apiome-browse/public', './public'],
+    ]);
+    expect(runner.match(/^COPY /gm)).toHaveLength(copies.length);
+  });
+
+  it('traces the Monaco files, which the build cannot find by itself', () => {
+    const included = nextConfig.outputFileTracingIncludes?.['/monaco-editor/**'] ?? [];
+    expect(included).toContain('../node_modules/monaco-editor/min/vs/**/*');
+    // Without its manifest the CI check would not see the package.
+    expect(included).toContain('../node_modules/monaco-editor/package.json');
+  });
+
+  it('runs the server itself as PID 1, not a package manager or a shell', () => {
+    expect(runner).toMatch(/^WORKDIR \/app\/apiome-browse$/m);
+    expect(runner).toMatch(/^CMD \["node", "server\.js"\]$/m);
+    expect(runner).not.toMatch(/^ENTRYPOINT/m);
+  });
+
+  it('checks its health on /livez, under the base path, never on a page', () => {
+    const check = /^HEALTHCHECK [^\n]*\\\n\s+CMD (.+)$/m.exec(runner)?.[1];
+    expect(check).toContain('"http://127.0.0.1:${PORT}${NEXT_PUBLIC_BASE_PATH}/livez"');
+  });
+});
+
+describe('apiome-browse image settings (RCB-29, #7608)', () => {
+  const builder = instructions.slice(
+    instructions.search(/^FROM .* AS builder$/m),
+    instructions.search(/^FROM .* AS runner$/m)
+  );
+  const runner = instructions.slice(instructions.search(/^FROM .* AS runner$/m));
+
+  it('takes the base path, and nothing else, as a build argument', () => {
+    const names = [...instructions.matchAll(/^ARG\s+(\w+)/gm)].map((m) => m[1]);
+    expect(new Set(names)).toEqual(new Set(['NEXT_PUBLIC_BASE_PATH']));
+  });
+
+  it('builds and starts with the same base path', () => {
+    const setting = 'ARG NEXT_PUBLIC_BASE_PATH=""\nENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH';
+    expect(builder).toContain(setting);
+    expect(builder.indexOf(setting)).toBeLessThan(builder.indexOf('next build'));
+    expect(runner).toContain(setting);
+  });
+
+  it('is started in CI and by Compose with a REST address, never a localhost default', () => {
+    expect(workflow).toMatch(/docker run -d -e NEXT_PUBLIC_REST_API_BASE_URL=https:\/\/\S+ "\$IMAGE"/);
+    const compose = read('apiome-browse/docker-compose.yml');
+    expect(compose).toContain('NEXT_PUBLIC_REST_API_BASE_URL=${NEXT_PUBLIC_REST_API_BASE_URL:?');
   });
 });
 
@@ -129,6 +161,13 @@ describe('apiome-browse image context', () => {
       expect(allowed).toContain(`${workspace}/package.json`);
     }
     expect(allowed).toContain('apiome-browse/**');
+  });
+
+  it('leaves out every environment file, .env.production too (RCB-44, #7623)', () => {
+    const rules = dockerignore.split('\n').filter((line) => line && !line.startsWith('#'));
+    // The last rule that matches a file wins, so nothing may let one back in.
+    expect(rules.indexOf('**/.env*')).toBeGreaterThan(rules.indexOf('!apiome-browse/**'));
+    expect(rules.filter((rule) => rule.startsWith('!') && rule.includes('.env'))).toEqual([]);
   });
 });
 
@@ -163,6 +202,11 @@ describe('apiome-browse workflow', () => {
     const start = workflow.indexOf('Check the image starts');
     expect(start).toBeGreaterThan(-1);
     expect(start).toBeLessThan(workflow.indexOf('docker-push-with-retry.sh'));
+  });
+
+  it("runs the image's own health check, not a request for a page (RCB-44, #7623)", () => {
+    expect(workflow).toContain('.Config.Healthcheck.Test');
+    expect(workflow).not.toContain('http://127.0.0.1:3003/"');
   });
 
   it('runs when the root lockfile changes', () => {

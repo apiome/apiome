@@ -287,11 +287,10 @@ describe('renderChangelogJsonFeed', () => {
 });
 
 describe('buildProjectFeedMeta', () => {
-  it('builds absolute URLs from the request origin plus the base path', () => {
+  it('builds URLs under the site root', () => {
     const now = new Date('2026-07-01T00:00:00Z');
     const meta = buildProjectFeedMeta(
-      'https://browse.example.com/tenant/acme/petstore/changelog.xml?x=1',
-      '/browse',
+      'https://browse.example.com/browse',
       'Petstore',
       'acme',
       'petstore',
@@ -307,8 +306,7 @@ describe('buildProjectFeedMeta', () => {
 
   it('encodes slugs', () => {
     const meta = buildProjectFeedMeta(
-      'https://x.example/tenant/a b/p',
-      '',
+      'https://x.example',
       'P',
       'a b',
       'p/q',

@@ -7,6 +7,8 @@
  * `site_url` so every link in them points back at this site's version pages.
  */
 
+import { restFetch } from '../rest/restFetch';
+
 /** The two manifests Browse serves for a tenant. */
 export type SiteManifestKind = 'agents.json' | 'llms.txt';
 
@@ -42,104 +44,79 @@ export function siteManifestLinks(tenantSlug: string, basePath: string): SiteMan
   }));
 }
 
-/** The local REST API root used when `NEXT_PUBLIC_REST_API_BASE_URL` is unset. */
-const DEFAULT_REST_API_BASE_URL = 'http://localhost:8000/v1';
-
 /**
  * The tenant's public, read-only xRegistry (MFX-34.2, #4307): the root of the xRegistry core API the
  * REST service serves over the tenant's published, public artifacts. An xRegistry client is pointed
  * here directly; it follows the registry's own `*url` links from there.
  *
  * @param tenantSlug - The tenant's slug (encoded into the path).
- * @param restApiBaseUrl - The REST API root ending in `/v1` (`NEXT_PUBLIC_REST_API_BASE_URL`).
+ * @param restApiBaseUrl - The REST API root browsers reach, ending in `/v1` (`publicConfig()`).
  * @returns The absolute registry URL, `…/v1/browse/tenants/{slug}/xregistry`.
  */
-export function xregistryRegistryUrl(tenantSlug: string, restApiBaseUrl?: string): string {
-  const root = (restApiBaseUrl || DEFAULT_REST_API_BASE_URL).replace(/\/+$/, '');
+export function xregistryRegistryUrl(tenantSlug: string, restApiBaseUrl: string): string {
+  const root = restApiBaseUrl.replace(/\/+$/, '');
   return `${root}/browse/tenants/${encodeURIComponent(tenantSlug)}/xregistry`;
 }
 
 /** What the route handlers need to reach the REST API (injectable for tests). */
 export interface SiteManifestDeps {
-  /** The REST API root, ending in `/v1` (`NEXT_PUBLIC_REST_API_BASE_URL`). */
+  /** The REST API root this server reaches, ending in `/v1` (`serverRestBase()`). */
   restApiBaseUrl: string;
-  /** The Browse base path (`NEXT_PUBLIC_BASE_PATH`), `''` when served at the root. */
-  basePath: string;
   /** `fetch`, or a stand-in in tests. */
   fetchImpl?: typeof fetch;
-}
-
-/**
- * The REST API root this server reaches, ending in `/v1`.
- *
- * The manifests are fetched by the Browse **server**, not the browser, so a server-side address wins:
- * `APIOME_REST_INTERNAL_BASE_URL` (for example `http://rest:8000/v1` inside a container network), else
- * the browser-facing `NEXT_PUBLIC_REST_API_BASE_URL`, else the local default.
- *
- * @param env - The environment to read (`process.env` by default).
- * @returns The REST API root.
- */
-export function serverRestApiBaseUrl(env: Record<string, string | undefined> = process.env): string {
-  return env.APIOME_REST_INTERNAL_BASE_URL || env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 }
 
 /** How long a client or CDN may reuse a manifest (matches the REST route and the feeds). */
 export const SITE_MANIFEST_CACHE_CONTROL = 'public, max-age=300';
 
 /**
- * The Browse site root the manifest's links use: the request's origin plus the base path.
- *
- * @param requestUrl - The incoming request's URL.
- * @param basePath - The Browse base path, `''` at the root.
- * @returns For example `https://browse.example.com/apis`, without a trailing slash.
- */
-export function siteRoot(requestUrl: string, basePath: string): string {
-  return `${new URL(requestUrl).origin}${basePath.replace(/\/+$/, '')}`;
-}
-
-/**
  * The REST URL that builds one manifest for a tenant.
  *
  * @param kind - `agents.json` or `llms.txt`.
  * @param tenantSlug - The tenant's slug (encoded here).
- * @param site - The Browse site root (see {@link siteRoot}).
+ * @param site - The Browse site root (`siteRoot` in `lib/publicUrl.ts`). When it is not known, no `site_url` is
+ *   sent, and the REST API uses its own `APIOME_PUBLIC_BROWSE_URL`, or site-relative links.
  * @param restApiBaseUrl - The REST API root, ending in `/v1`.
  * @returns The absolute URL to fetch.
  */
 export function siteManifestRestUrl(
   kind: SiteManifestKind,
   tenantSlug: string,
-  site: string,
+  site: string | undefined,
   restApiBaseUrl: string
 ): string {
   const root = restApiBaseUrl.replace(/\/+$/, '');
-  const query = new URLSearchParams({ site_url: site });
-  return `${root}/browse/tenants/${encodeURIComponent(tenantSlug)}/${kind}?${query.toString()}`;
+  const query = site ? `?${new URLSearchParams({ site_url: site }).toString()}` : '';
+  return `${root}/browse/tenants/${encodeURIComponent(tenantSlug)}/${kind}${query}`;
 }
 
 /**
  * Fetch one manifest from the REST API and answer the browser with it.
  *
- * A `404` (unknown tenant) is passed on as `404`; any other failure, or an unreachable API, is a
+ * A `404` (unknown tenant) is passed on as `404`; any other failure, or an unreachable or stalled API, is a
  * `502` with a plain-text reason, so a crawler never caches an error page as a manifest.
  *
  * @param kind - `agents.json` or `llms.txt`.
  * @param tenantSlug - The tenant's slug.
- * @param requestUrl - The incoming request's URL (its origin becomes the links' site).
- * @param deps - The REST root, base path and `fetch`.
+ * @param site - The Browse site root the links start with, if known.
+ * @param deps - The REST root and `fetch`.
  * @returns The response to send.
  */
 export async function serveSiteManifest(
   kind: SiteManifestKind,
   tenantSlug: string,
-  requestUrl: string,
+  site: string | undefined,
   deps: SiteManifestDeps
 ): Promise<Response> {
-  const fetchImpl = deps.fetchImpl ?? fetch;
-  const url = siteManifestRestUrl(kind, tenantSlug, siteRoot(requestUrl, deps.basePath), deps.restApiBaseUrl);
+  const url = siteManifestRestUrl(kind, tenantSlug, site, deps.restApiBaseUrl);
   let upstream: Response;
+  let body: string;
   try {
-    upstream = await fetchImpl(url, { headers: { Accept: kind === 'agents.json' ? 'application/json' : 'text/plain' } });
+    upstream = await restFetch(url, {
+      headers: { Accept: kind === 'agents.json' ? 'application/json' : 'text/plain' },
+      fetchImpl: deps.fetchImpl,
+    });
+    body = await upstream.text();
   } catch {
     return new Response(`The ${kind} could not be built right now.`, { status: 502 });
   }
@@ -149,7 +126,6 @@ export async function serveSiteManifest(
   if (!upstream.ok) {
     return new Response(`The ${kind} could not be built right now.`, { status: 502 });
   }
-  const body = await upstream.text();
   return new Response(body, {
     headers: {
       'Content-Type': kind === 'agents.json' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',

@@ -17,7 +17,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { serverRestBase } from '../../../../../lib/portal/api';
+import { readBodyCapped } from '../../../../../lib/http/readBodyCapped';
 import { feedbackRestUrl, isFeedbackSegment, isThreadId, type FeedbackAction } from '../../../../../lib/portal/feedback';
 import {
   isSameOriginPost,
@@ -26,6 +26,8 @@ import {
   readerAuthHeader,
   READER_SESSION_COOKIE,
 } from '../../../../../lib/portal/session';
+import { publicOrigin } from '../../../../../lib/publicUrl';
+import { restFetch, serverRestBase } from '../../../../../lib/rest/restFetch';
 
 /** Where a call is going. */
 export interface FeedbackRoute {
@@ -73,7 +75,7 @@ export async function forwardFeedback(
   ) {
     return refuse(404, 'feedback-not-found', 'Not found.');
   }
-  if (method === 'POST' && !isSameOriginPost(request.headers.get('origin'), request.url)) {
+  if (method === 'POST' && !isSameOriginPost(request.headers.get('origin'), publicOrigin(request))) {
     return refuse(403, 'feedback-cross-site', 'Forbidden.');
   }
   const session = parseReaderCookie(request.cookies.get(READER_SESSION_COOKIE)?.value);
@@ -83,14 +85,14 @@ export async function forwardFeedback(
 
   let body: string | undefined;
   if (method === 'POST') {
-    body = await request.text();
-    if (body.length > MAX_BODY_BYTES) return refuse(413, 'feedback-too-large', 'That message is too long.');
-    if (!body) body = '{}';
+    const text = await readBodyCapped(request, MAX_BODY_BYTES);
+    if (text === null) return refuse(413, 'feedback-too-large', 'That message is too long.');
+    body = text || '{}';
   }
 
   try {
-    const upstream = await fetch(
-      feedbackRestUrl(serverRestBase(process.env), tenant, project, version, threadId, action),
+    const upstream = await restFetch(
+      feedbackRestUrl(serverRestBase(), tenant, project, version, threadId, action),
       {
         method,
         headers: { ...readerAuthHeader(session.token), ...(body ? { 'Content-Type': 'application/json' } : {}) },

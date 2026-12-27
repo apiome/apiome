@@ -10,7 +10,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 
-vi.mock('../db/db', () => ({ default: { query }, isStatementTimeout: () => false }));
+vi.mock('../db/db', async () => ({
+  default: (await import('./searchPoolMock')).searchPoolMock(query),
+  isStatementTimeout: () => false,
+}));
 
 import { getFeedValidator, getPublicVersionChangelog } from '../db/changelogs';
 import { LIVE_OWNER_GATES, LIVE_TENANT_GATES } from '../db/gates';

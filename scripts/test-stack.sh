@@ -367,6 +367,7 @@ start_browse() {
     "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:$REST_PORT/v1" \
     "APIOME_MOCK_PUBLIC_BASE_URL=http://localhost:$MOCK_PORT" \
     "APIOME_MOCK_CLIENT_ADDRESS_SECRET=$MOCK_TOKEN" \
+    "BROWSE_PUBLIC_URL=http://localhost:$BROWSE_PORT" \
     node "$next" dev --port "$BROWSE_PORT" --hostname 127.0.0.1
   wait_for browse "http://127.0.0.1:$BROWSE_PORT/"
 }

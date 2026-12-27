@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSearchRequest } from '../params';
-import { SEARCH_KIND_CAP, applicableKinds, buildCatalogSearchSql, escapeLikePattern, orderBySql } from '../sql';
+import { SEARCH_SORTS, resolveSearchRequest } from '../params';
+import { Params, SEARCH_KIND_CAP, applicableKinds, buildCatalogSearchSql, escapeLikePattern, orderBySql } from '../sql';
 import { HIT_KINDS } from '../kinds';
 import { publicChangelogBaselineGate } from '../../db/gates';
 
@@ -32,7 +32,31 @@ describe('applicableKinds', () => {
   });
 });
 
+describe('Params', () => {
+  it('reuses the slot of a repeated value, but never across two SQL types (RCB-22, #7601)', () => {
+    const params = new Params();
+    expect(params.add('2026-01-01')).toBe('$1');
+    expect(params.add('2026-01-01')).toBe('$1');
+    expect(params.add('2026-01-01', 'date')).toBe('$2');
+    expect(params.add('2026-01-01', 'date')).toBe('$2');
+    expect(params.values).toEqual(['2026-01-01', '2026-01-01']);
+  });
+});
+
 describe('buildCatalogSearchSql', () => {
+  it.each([
+    { q: '2026-01-01', after: '2026-01-01' },
+    { q: '2026-01-01', before: '2026-01-01' },
+    { q: '2026-01-01 after:2026-01-01' },
+  ])('binds a date filter apart from the same text in the query: %o (RCB-22, #7601)', (state) => {
+    const { text } = build(state);
+    const dateSlots = new Set([...text.matchAll(/(\$\d+)::date/g)].map((m) => m[1]));
+    const textSlots = new Set([...text.matchAll(/LOWER\([^\n]*?\) = (\$\d+) THEN/g)].map((m) => m[1]));
+    expect(dateSlots.size).toBe(1);
+    expect(textSlots.size).toBe(1);
+    expect([...textSlots].filter((slot) => dateSlots.has(slot))).toEqual([]);
+  });
+
   it('returns null when the scope and the filters leave nothing to run', () => {
     expect(buildCatalogSearchSql(resolveSearchRequest({ q: 'x method:GET', scope: 'schemas' }))).toBeNull();
   });
@@ -155,7 +179,8 @@ describe('buildCatalogSearchSql', () => {
     const cap = `$${values.indexOf(SEARCH_KIND_CAP) + 1}`;
     expect(values.filter((v) => v === SEARCH_KIND_CAP)).toHaveLength(1);
     // One capped sub-select per kind — twelve of them — and no cap on their union.
-    const members = rowsPart(text).split(`) member LIMIT ${cap})`);
+    // Each cap is ordered, so it keeps the best matches and the same ones on every page (#7600).
+    const members = rowsPart(text).split(`) member ORDER BY rank DESC, hit_id ASC LIMIT ${cap})`);
     expect(members).toHaveLength(HIT_KINDS.length + 1);
     for (const kind of HIT_KINDS) expect(rowsPart(text)).toContain(`'${kind}' AS hit_type`);
     expect(rowsPart(text)).not.toMatch(/\) members\s+LIMIT/);
@@ -187,11 +212,18 @@ describe('buildCatalogSearchSql', () => {
   });
 
   it('orders per sort mode', () => {
-    expect(orderBySql('relevance')).toBe('rank DESC, published_at DESC NULLS LAST, title ASC');
-    expect(orderBySql('newest')).toBe('published_at DESC NULLS LAST, rank DESC, title ASC');
-    expect(orderBySql('oldest')).toBe('published_at ASC NULLS LAST, rank DESC, title ASC');
-    expect(orderBySql('name')).toBe('LOWER(name_key) ASC, rank DESC, published_at DESC NULLS LAST');
+    expect(orderBySql('relevance')).toBe('rank DESC, published_at DESC NULLS LAST, title ASC, hit_id ASC');
+    expect(orderBySql('newest')).toBe('published_at DESC NULLS LAST, rank DESC, title ASC, hit_id ASC');
+    expect(orderBySql('oldest')).toBe('published_at ASC NULLS LAST, rank DESC, title ASC, hit_id ASC');
+    expect(orderBySql('name')).toBe('LOWER(name_key) ASC, rank DESC, published_at DESC NULLS LAST, hit_id ASC');
     expect(build({ q: 'x', sort: 'name' }).text).toContain('ORDER BY LOWER(name_key) ASC');
+  });
+
+  it.each(SEARCH_SORTS)('breaks every tie of the %s sort by hit_id, so pages never overlap (RCB-21, #7600)', (sort) => {
+    const { text } = build({ q: 'id', sort, page: '2' });
+    const page = text.slice(text.indexOf('page AS ('), text.indexOf('page_facts AS ('));
+    expect(page).toMatch(/, hit_id ASC\) AS ord/);
+    expect(page).toMatch(/, hit_id ASC\s+LIMIT/);
   });
 
   it('reuses a parameter slot for a repeated value', () => {

@@ -12,6 +12,7 @@ import Link from 'next/link';
 
 import { getPublicTenantIdentity } from '../../../../lib/db/identity';
 import { softly } from '../../../../lib/db/query';
+import { publicConfig } from '../../../../lib/publicConfig';
 import { isTenantSlug, portalPath, safeReturnTo } from '../../../../lib/portal/session';
 import { SignInForm } from './SignInForm';
 
@@ -89,7 +90,7 @@ export default async function ReaderSignInPage({ searchParams }: { searchParams:
         <SignInForm
           tenantSlug={tenant}
           returnTo={returnTo}
-          restBase={process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1'}
+          restBase={publicConfig().restApiBaseUrl}
         />
         <p className="portal-fineprint">
           Building APIs in Apiome? <a className="portal-link" href="https://app.apiome.dev/">Sign in to the workspace</a>{' '}
