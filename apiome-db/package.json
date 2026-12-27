@@ -1,6 +1,6 @@
 {
   "name": "apiome-db",
-  "version": "0.341.0",
+  "version": "0.342.0",
   "license": "Apache-2.0",
   "description": "Apiome database migrations and the direct-to-database admin CLI (apiome-db).",
   "author": "Apiome",
@@ -25,6 +25,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.2.0",
     "bcrypt": "^6.0.0",
     "commander": "^15.1.0",
     "pg": "^8.23.1"

@@ -12,12 +12,14 @@
  *      failed history row; then status is clean again.
  *   4. `backup create --full` → `backup decrypt` → `pg_restore` into a second scratch database
  *      brings back every table's rows and the migration history.
- *   5. `clean` drops the schema and the history.
+ *   5. `backup keys` and `backup drill --full` fail, naming the key version, when a key that the
+ *      rows need is missing or is another key, and pass with the right one (#8109).
+ *   6. `clean` drops the schema and the history.
  *
  * The steps share the database and run in order (vitest runs a file's tests sequentially).
  *
  * Needs `APIOME_DB_SCHEMA_TEST_URL` (any database on a server where the role may CREATE DATABASE;
- * CI's `schema` job sets it) and `pg_dump` / `pg_restore` on PATH for step 4 (CI puts shims there
+ * CI's `schema` job sets it) and `pg_dump` / `pg_restore` on PATH for steps 4 and 5 (CI puts shims there
  * that run the container's own). Without the variable the file is skipped — and the `schema` job
  * fails on that, see `schema-test-database-guard.test.ts`. Locally:
  *
@@ -31,6 +33,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { KEY_SETTINGS } from "../src/backup/encryption-keys.js";
 import { countTables, readSchemaHistory, runPgRestore } from "../src/backup/full.js";
 import { listMigrationFiles, parseMigrationName } from "../src/migrate.js";
 import { listSeedFiles } from "../src/seed.js";
@@ -211,6 +214,55 @@ describe.skipIf(!SCHEMA_TEST_URL)("database lifecycle through the CLI (RDB-26)",
       // The restored database is at the head as far as the migrator is concerned.
       const status = await runCliJson<StatusOutput>(["migrate", "status", "--database-url", restored.url]);
       expect(status.pending).toEqual([]);
+    },
+    MIGRATE_TIMEOUT_MS,
+  );
+
+  it(
+    "`backup keys` and the full drill fail until the settings hold the keys the rows need",
+    async () => {
+      const fixture = JSON.parse(
+        await fs.readFile(path.join(PACKAGE_ROOT, "test", "fixtures", "sealed-values.json"), "utf8"),
+      );
+      await withDatabase(db.url, (c) =>
+        c.query(
+          `INSERT INTO apiome.two_factor ("id", "userId", "secret", "backupCodes")
+           VALUES ('rel19', '00000000-0000-4000-8000-000000000001', $1, $1)`,
+          [fixture.betterAuth.version2],
+        ),
+      );
+      // The check skips columns a database lacks (older backups), so a misspelt one would go unnoticed.
+      const columns = await withDatabase(db.url, (c) =>
+        c.query<{ name: string }>(
+          "SELECT table_name || '.' || column_name AS name FROM information_schema.columns WHERE table_schema = 'apiome'",
+        ),
+      );
+      const present = new Set(columns.rows.map((row) => row.name));
+      const listed = KEY_SETTINGS.flatMap((entry) => entry.columns.map((c) => `${c.table}.${c.column}`));
+      expect(listed.filter((name) => !present.has(name))).toEqual([]);
+
+      const out = path.join(work, "keys");
+      const none = { BETTER_AUTH_SECRET: "", BETTER_AUTH_SECRETS: "" };
+      const held = { ...none, BETTER_AUTH_SECRETS: "2:apiome-db-test-secret-2" };
+      const keys = ["backup", "keys", "--database-url", db.url];
+
+      const missing = await runCli(keys, none);
+      expect(missing.code, missing.stderr).toBe(1);
+      expect(missing.stdout).toMatch(/BETTER_AUTH_SECRET +2 +2 +missing from the settings/);
+      const wrong = await runCli(keys, { ...none, BETTER_AUTH_SECRETS: "2:another-secret" });
+      expect(wrong.code).toBe(1);
+      expect(wrong.stdout).toContain("a different key is set");
+      expect(wrong.stdout + wrong.stderr).not.toContain("another-secret");
+      expect(await runCliJson(keys, held)).toMatchObject({ ok: true, keys: [{ version: "2", status: "ok" }] });
+
+      await runCliJson(["backup", "create", "--full", "--out", out, "--database-url", db.url]);
+      const drill = ["backup", "drill", "--full", "--out", out, "--database-url", db.url];
+      const failed = await runCli(drill, none);
+      expect(failed.code, failed.stderr).toBe(1);
+      expect(failed.stderr).toContain("FAIL encryption key BETTER_AUTH_SECRET version 2");
+      const passed = await runCli(drill, held);
+      expect(passed.code, passed.stderr).toBe(0);
+      expect(passed.stderr).toContain("ok   encryption keys: expected 1 needed, got 1 held");
     },
     MIGRATE_TIMEOUT_MS,
   );

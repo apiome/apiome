@@ -2,7 +2,7 @@
 
 **Status:** RC1 baseline (RC1-1.3 / #3613), full-backup decrypt and restore drill (RDB-3 / #7772),
 streamed backups, per-scope retention and off-site pruning (RDB-4 / #7773), data-record export told
-apart from database recovery (RDB-11 / #7780)
+apart from database recovery (RDB-11 / #7780), encryption keys and stored documents (REL-19 / #8109)
 · **Owner:** Platform / on-call · **Scope:** `apiome-db`
 
 Apiome is the **source of truth** for an organization's schemas, contracts, and data. This
@@ -18,6 +18,10 @@ RPO/RTO targets.
 | **WAL archiving with base backups**, or a managed service's PITR (§3.5, §4.4) | The whole database at any instant you choose | The last few minutes |
 
 A **data-record export** (`backup create --tenant`) is neither: it holds three tables (§2).
+
+**A database backup is not enough by itself.** Two more things must survive the loss of the server, and
+no backup contains them: the **encryption keys** in `.env` (§3.6), and the **stored documents** when
+they are kept outside the database (§3.7).
 
 Every step uses a command that ships in the `apiome-db` CLI (`backup` command group), the
 [`scheduled-backup.sh`](../../apiome-db/scripts/backup/scheduled-backup.sh) wrapper, or the
@@ -72,7 +76,8 @@ verified the restore — and grades it `pass` / `warn` / `fail` against these ta
      (`backup-YYYY-MM-DD.dump.enc`), one per calendar day: running it again the same day replaces
      the day's backup only after the new one has been written completely.
 
-**Not in any backup:** cluster-wide objects — roles, role passwords, tablespaces — and other
+**Not in any backup:** the encryption keys (§3.6); stored documents kept in a bucket or a directory
+(§3.7); and cluster-wide objects — roles, role passwords, tablespaces — and other
 databases on the same server. In the Docker Compose deployment there are four roles: the
 `POSTGRES_USER` the Postgres container creates on first start, so a new container recreates it;
 `apiome_browse_ro`, the read-only role of Browse, which migration V510 creates; and `apiome_mcp` and
@@ -118,7 +123,8 @@ export APIOME_BACKUP_OFFSITE_DIR=/mnt/offsite/apiome    # off-site mirror
 
 > The encryption key is **the** recovery dependency. If it is lost, encrypted backups are
 > unrecoverable. Store it in a managed secret store (and aligned with the BYOK/key-management
-> workstream), separate from the backup artifacts.
+> workstream), separate from the backup artifacts. It opens the backup file only: the values inside the
+> database are sealed with other keys, which you must save too (§3.6).
 
 ### 3.2 Cron schedule (recommended baseline)
 
@@ -242,6 +248,112 @@ fails until you need it. Check two things:
 
 Practise the recovery (§4.4) as often as the full drill (§5). `backup drill` does not cover it.
 
+### 3.6 The keys a restore needs
+
+Apiome encrypts credentials before it writes them to the database. A backup holds the encrypted
+values; the keys are only in the services' settings (`.env`). Restore a backup without them and
+everything looks normal, but every value in this table is lost for good.
+
+**Save each of these in a secrets manager, away from the backups**, when you first set it and each time
+you change it. Whoever has a backup and its keys can read every credential in it.
+
+| Setting | Encrypts | Without it |
+|---------|----------|------------|
+| `APIOME_BACKUP_KEY` | The backup files | No encrypted backup can be opened |
+| `BETTER_AUTH_SECRET` (and `BETTER_AUTH_SECRETS`, if set) | Two-factor secrets and recovery codes. Also signs sessions | Users with two-factor sign-in cannot sign in until it is reset for them; everybody signs in again |
+| `AUTH_CONFIG_ENC_KEY` (and `AUTH_CONFIG_ENC_ACTIVE_KEY_ID`, if set) | Client secrets of sign-in providers and single sign-on, and SAML private keys | Those sign-in methods fail until each secret is entered again |
+| `APIOME_LINKED_ACCOUNT_TOKEN_ENCRYPTION_KEYS` | Tokens of linked accounts (GitHub, GitLab, …). Also hashes the values that identify API consumers | Every user links their accounts again; consumer bindings are made again |
+| `APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS` | Credentials of MCP servers, catalog connectors and refreshes, export storage and delivery, Slate Git connections; pact secrets, webhook secrets and migration sync | Each one is entered again |
+| `APIOME_UPSTREAM_CREDENTIAL_ENCRYPTION_KEYS` | Credentials that agent toolsets present to your APIs | Each one is entered again; agent calls fail until then |
+| `APIOME_SDK_REGISTRY_CREDENTIAL_ENCRYPTION_KEYS` | npm and PyPI publish tokens | Each one is entered again |
+| `APIOME_SLATE_CDN_CREDENTIAL_ENCRYPTION_KEYS` | CDN purge credentials | Each one is entered again |
+| `APIOME_BROKER_CREDENTIAL_ENCRYPTION_KEYS` | Kafka credentials of mock broker bindings | Each one is entered again |
+| `APIOME_WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` | Signing secrets of push and repository webhooks | Webhooks are not signed or accepted until each secret is replaced on both sides |
+
+Three more settings encrypt nothing, but a new value breaks something that already exists. Save them too,
+if you set them:
+
+| Setting | With a new value |
+|---------|------------------|
+| `APIOME_SLATE_DOMAIN_VERIFICATION_SECRET` | The DNS records that prove customers own their domains no longer match |
+| `APIOME_LINT_ATTESTATION_SIGNING_SECRET` | Signatures on earlier attestations cannot be checked |
+| `APIOME_MOCK_BUNDLE_SIGNING_SECRET` | Signatures on earlier mock bundles cannot be checked |
+
+The other secrets in `.env` (database passwords, service tokens, OAuth client secrets) can be replaced
+with new ones after a loss. API keys and passwords are stored as hashes and need no key.
+
+**Keep old key versions.** A `…_KEYS` setting maps versions to keys, and each row names the version that
+sealed it. Rotating adds a version; it does not re-encrypt every row, and older backups always need the
+older ones. Keep a version until no backup that uses it is left.
+
+**Check what the database needs.** `backup keys` lists each key version the rows were sealed with, how
+many values need it, and whether the current settings hold it. It opens a few of the rows with each key,
+so a different key under the same version is found too. It prints versions, never a key:
+
+```bash
+docker compose --profile ops run --rm --entrypoint node backup dist/cli.js backup keys
+```
+
+| Status | Meaning |
+|--------|---------|
+| `held` | The key opens the rows |
+| `missing from the settings` | No key of that version is set. Put it back from the secrets manager |
+| `a different key is set…` | There is a key of that version, but not the one that sealed the rows |
+| `not readable: …` | The setting is malformed |
+
+It exits with code 1 unless every key is held. The full drill (§5) makes the same check on the restored
+rows. Outside Docker Compose, run both with the services' settings in the environment: a setting the
+command cannot see is reported as missing.
+
+This shows that the **running** settings are right, not that you saved them. Once a quarter, run the
+drill with the values taken from the secrets manager instead of `.env`.
+
+### 3.7 Stored documents
+
+Uploaded originals, frozen schemas, rendered documents and large exports are in the **document store**.
+`APIOME_DOCUMENT_STORE` says where that is, and so what covers it:
+
+| Value | Documents are in | Backed up by |
+|-------|------------------|--------------|
+| `db` (default) | The database | Every full backup. Nothing more to do |
+| `s3` | Your bucket | **Nothing in Apiome.** Set it up as below |
+| `filesystem` | The directory `APIOME_DOCUMENT_STORE_PATH` | **Nothing in Apiome.** Set it up as below |
+
+After a move from `db` to a bucket, documents can be in both places. A workspace that keeps its documents
+in a bucket of its own backs that bucket up itself.
+
+A restored database with no documents still lists them, but opening an original or a frozen version
+fails. Rendered documents are made again when needed.
+
+**A bucket.** Do both:
+
+1. Turn on **versioning**, and expire old versions only after more days than your oldest full backup is
+   kept (30 by default, or the off-site value of §3.4). Apiome deletes a document when no version uses
+   it any more, and a backup from before that still needs it:
+   ```bash
+   aws s3api put-bucket-versioning --bucket acme-apiome-documents \
+     --versioning-configuration Status=Enabled
+   ```
+   Not every S3-compatible service has versioning. Without it, rely on the copy below.
+2. **Copy** it to another account or provider, after each full backup. Leave out `--delete`, so that the
+   copy keeps what Apiome has deleted since:
+   ```bash
+   aws s3 sync s3://acme-apiome-documents/apiome s3://acme-apiome-documents-copy/apiome
+   ```
+   `apiome` is `APIOME_DOCUMENT_STORE_PREFIX`. Stored documents never change, so each run copies only new
+   ones.
+
+If the bucket is encrypted with your own KMS key (`APIOME_DOCUMENT_STORE_KMS_KEY_ID`), that key is needed to
+read it: never delete it while the bucket or a copy that uses it exists.
+
+**A directory.** Copy it to another host after each full backup, also without deleting:
+
+```bash
+rsync -a /var/lib/apiome/documents/ backup-host:/backups/apiome-documents/
+```
+
+The drill (§5) does not read the bucket or the directory. After a restore, check them as in §4.3, step 6.
+
 ---
 
 ## 4. Restore procedures
@@ -300,8 +412,10 @@ the instant you chose, compare with a replay from before it started.
    apiome-db backup list
    apiome-db backup drill --backup-id <full-backup-id>
    ```
-   The drill (§5) restores it into a scratch database, checks it, and drops it. A `FAIL` means
-   this backup cannot be trusted; drill the previous one.
+   The drill (§5) restores it into a scratch database, checks it, and drops it. On a new server, first
+   put the encryption keys from the secrets manager into `.env` (§3.6). A `FAIL` on an `encryption key` line
+   means a key is missing or is not the right one: the backup is good, find the key. Any other `FAIL`
+   means this backup cannot be trusted; drill the previous one.
 2. **Decrypt** the artifact into a `pg_restore` archive:
    ```bash
    apiome-db backup decrypt <full-backup-id> --to /secure/restore/apiome.dump
@@ -340,7 +454,19 @@ the instant you chose, compare with a replay from before it started.
    ```bash
    apiome-db migrate status --database-url postgresql://…/apiome_restore
    ```
-6. **Switch over**: stop the app (`rest`, `mcp`, `caddy`), point `POSTGRES_DB` / the database URL at
+6. **Check the keys and the documents.** The settings must hold every key (§3.6):
+   ```bash
+   apiome-db backup keys --database-url postgresql://…/apiome_restore
+   ```
+   With documents in a bucket or a directory (§3.7), bring those back too if they were lost (for a bucket,
+   the same `aws s3 sync` with the two addresses swapped). Then read every one, with `POSTGRES_DB` /
+   the database URL already pointing at the restored database:
+   ```bash
+   docker compose run --rm --no-deps -v ./apiome-rest/scripts:/app/scripts:ro rest \
+     python scripts/document_lifecycle.py --integrity-only --all
+   ```
+   It prints a report and exits with code 1 when a document is missing or changed.
+7. **Switch over**: stop the app (`rest`, `mcp`, `caddy`), point `POSTGRES_DB` / the database URL at
    the restored database (or rename it to the live name), start the app, and take a new full backup.
 
 The archive includes `public.flyway_schema_history`, so `migrate` recognizes the restored database.
@@ -377,7 +503,8 @@ time*, which makes a new instance, and go on from step 4.
    ```
 4. **Check it**: `apiome-db migrate status --database-url postgresql://…:5433/apiome`, and the data you
    came for.
-5. **Switch over** as in §4.3, step 6. Then turn archiving on again with a **new, empty** archive
+5. **Check the keys and the documents** as in §4.3, step 6.
+6. **Switch over** as in §4.3, step 7. Then turn archiving on again with a **new, empty** archive
    directory, and take a new base backup and a new full backup.
 
 ---
@@ -404,7 +531,7 @@ What each drill checks:
 
 | Backup | Restored into | Checks against the manifest |
 |--------|---------------|-----------------------------|
-| **Full** | A scratch database `dr_drill_<backup id>` (override with `--scratch-database <name>`), created on the same server, restored with `pg_restore --no-owner --no-privileges --exit-on-error`, then dropped | The migration history (`schema history`: row count, newest version and a digest of every row) and the row count of **every** table (`table counts`; each table that differs is listed) |
+| **Full** | A scratch database `dr_drill_<backup id>` (override with `--scratch-database <name>`), created on the same server, restored with `pg_restore --no-owner --no-privileges --exit-on-error`, then dropped | The migration history (`schema history`: row count, newest version and a digest of every row) and the row count of **every** table (`table counts`; each table that differs is listed). Also that the current settings hold every encryption key the restored rows need (`encryption keys`; each key that is missing or wrong is listed by setting and version, §3.6) |
 | **Data-record export** | A sandbox schema `dr_drill_<backup id>` (override with `--sandbox <schema>`), then dropped | The `class_schema`, `data_record` and `data_snapshot` row counts of the dataset read back, and that the sandbox holds every record the event fold produced |
 
 Before anything is restored, the artifact's SHA-256 and the encryption key are checked, so a
@@ -418,8 +545,8 @@ Output grades the drill, and lists each check as `ok` or `FAIL` (`--json` return
 
 - **pass** — restored, every check agrees with the manifest, and within both targets.
 - **warn** — restored and verified, but RPO or RTO exceeded its target (investigate cadence/sizing).
-- **fail** — the restore failed, or a check disagrees with the manifest (exit code 1; page the
-  owner). A full backup taken before RDB-3 recorded no table counts or history, so its drill
+- **fail** — the restore failed, a check disagrees with the manifest, or an encryption key is missing
+  or wrong (exit code 1; page the owner). A full backup taken before RDB-3 recorded no table counts or history, so its drill
   fails: take a new full backup.
 
 RTO is measured from before the drill reads the backup until verification ends, so it includes
@@ -445,6 +572,8 @@ availability).
 | List backups | `apiome-db backup list` |
 | Replay a data-record export into a sandbox | `apiome-db backup restore <id> --sandbox <schema>` |
 | Replay it up to an instant | `apiome-db backup restore <id> --sandbox <schema> --as-of <iso8601>` |
+| Check that the settings hold the database's encryption keys | `apiome-db backup keys` |
+| Back up stored documents | §3.7 |
 | Decrypt a backup for `pg_restore` | `apiome-db backup decrypt <id> --to <file>` |
 | Restore a full backup | `createdb <db> && pg_restore --exit-on-error --dbname=<db> <file>` |
 | Drill the newest full backup | `apiome-db backup drill --full --rto-target-minutes 30` |

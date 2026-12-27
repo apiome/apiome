@@ -13,11 +13,12 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import pg from "pg";
 
 /** The package root (`apiome-db/`). */
-export const PACKAGE_ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
+export const PACKAGE_ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 /** `APIOME_DB_SCHEMA_TEST_URL`, trimmed; empty when the schema tests are not configured. */
 export const SCHEMA_TEST_URL = process.env.APIOME_DB_SCHEMA_TEST_URL?.trim() ?? "";

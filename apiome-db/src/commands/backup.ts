@@ -11,6 +11,7 @@ import type { ConnectionOptions } from "../db.js";
 import type { BackupManifest } from "../backup/manifest.js";
 import { CliError } from "../errors.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
+import { checkEncryptionKeys, describeKeyStatus } from "../backup/encryption-keys.js";
 import { decryptBackupToFile, defaultScratchDatabase } from "../backup/full.js";
 import {
   createBackupArtifacts,
@@ -330,8 +331,47 @@ export async function runBackupDrill(
   note(`  recovery-point:   ${result.summary.rpoLabel ?? "n/a"}`);
   note(`  result:           ${result.summary.result.toUpperCase()}`);
   if (result.summary.result === "fail") {
-    note("Drill FAILED: the restored data does not match the backup's manifest.");
+    note("Drill FAILED: see the lines marked FAIL above.");
+    if (result.checks.some((check) => !check.ok && check.name.startsWith("encryption key "))) note(KEYS_HINT);
   }
+}
+
+/** Printed when a key is missing or wrong. */
+const KEYS_HINT =
+  "Put the key back from your secrets manager. Without it, the values it encrypts cannot be read: " +
+  "docs/runbooks/BACKUP_AND_DR.md, section 3.6.";
+
+/**
+ * `backup keys` — list the encryption keys the database's rows need and whether the current settings
+ * hold them. Prints setting names, key versions and counts, never a key. Exits 1 when one is not held.
+ */
+export async function runBackupKeys(client: pg.Client, mode: OutputMode): Promise<void> {
+  const keys = await checkEncryptionKeys(client);
+  const ok = keys.every((key) => key.status === "ok");
+  if (!ok) process.exitCode = 1;
+  if (mode.json) {
+    printRecord(mode, { ok, keys });
+    return;
+  }
+  note(`Encryption keys the database's rows need: ${keys.length}`);
+  printRows(
+    mode,
+    keys.map((key) => ({
+      setting: key.setting,
+      version: key.version,
+      values: key.values,
+      status: describeKeyStatus(key),
+      columns: key.columns.join(", "),
+    })),
+    [
+      { key: "setting", label: "setting" },
+      { key: "version", label: "key-version" },
+      { key: "values", label: "values" },
+      { key: "status", label: "status" },
+      { key: "columns", label: "used-by" },
+    ],
+  );
+  if (!ok) note(KEYS_HINT);
 }
 
 export type DecryptOptions = {

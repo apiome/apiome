@@ -108,7 +108,7 @@ address counted from the right of that header, one place for each proxy (`APIOME
 | Public **DNS** records | `A`/`AAAA` for `DEPLOY_API_DOMAIN`, `DEPLOY_MCP_DOMAIN`, and `DEPLOY_STUDIO_DOMAIN` (and `DEPLOY_BROWSE_DOMAIN` with the `browse` profile) pointing at this host **before** first boot — Caddy needs them resolvable to pass the ACME challenge. |
 | Inbound **firewall** | Allow **80/tcp** and **443/tcp** (+ **443/udp** for HTTP/3). Block everything else; the app and DB ports are intentionally not published. |
 | Outbound 443 | For Let's Encrypt + pulling images. |
-| A **secret manager** | To hold the values in §3 and especially the backup encryption key. |
+| A **secret manager** | To hold the values in §3: the backup encryption key and every key that encrypts what is in the database (§3.2). |
 
 ---
 
@@ -180,6 +180,38 @@ calls it from inside the container, where `localhost` is the container itself. S
 environment — the resolver prefers it. `NEXT_PUBLIC_REST_API_BASE_URL` is only the fallback, and
 it is inlined into the server bundle when the image is **built**, so setting it on a running
 container does not change an image that was built without it.
+
+### 3.2 Save the keys
+
+Do this **before the first start**. `.env` is the only place these keys exist, and no backup contains
+them. If the host is lost and they were not saved, a restored database cannot read its stored
+credentials, and nothing can bring them back.
+
+1. **Copy each of these from `.env` into the secret manager**, in an entry named after the setting.
+   Skip those you did not set:
+   - `APIOME_BACKUP_KEY`
+   - `BETTER_AUTH_SECRET`, `BETTER_AUTH_SECRETS`
+   - `AUTH_CONFIG_ENC_KEY`, `AUTH_CONFIG_ENC_ACTIVE_KEY_ID`
+   - `APIOME_LINKED_ACCOUNT_TOKEN_ENCRYPTION_KEYS`
+   - `APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS`
+   - `APIOME_UPSTREAM_CREDENTIAL_ENCRYPTION_KEYS`
+   - `APIOME_SDK_REGISTRY_CREDENTIAL_ENCRYPTION_KEYS`
+   - `APIOME_SLATE_CDN_CREDENTIAL_ENCRYPTION_KEYS`
+   - `APIOME_BROKER_CREDENTIAL_ENCRYPTION_KEYS`
+   - `APIOME_WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY`
+   - `APIOME_SLATE_DOMAIN_VERIFICATION_SECRET`, `APIOME_LINT_ATTESTATION_SIGNING_SECRET`,
+     `APIOME_MOCK_BUNDLE_SIGNING_SECRET`
+2. **Keep them away from the backups**: whoever has both can read every credential.
+3. **Check that a second person can open the entries**, and that they do not depend on this host.
+4. **Do it again whenever you add or rotate a key.** Keep the old versions.
+
+What each key protects is in [`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.6. Once the stack runs,
+`backup keys` lists the keys the database needs and whether `.env` holds them (§6).
+
+If documents go to a bucket or a directory (`APIOME_DOCUMENT_STORE`), set up their backup now too:
+[`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.7.
+
+### 3.3 Check the settings
 
 > The `.env` file holds live secrets and is git-ignored — never commit it. Only the
 > `*.env.example` templates are tracked.
@@ -573,6 +605,16 @@ scratch database, checks it against its manifest, and drops it:
 dc --profile ops run --rm --entrypoint node backup dist/cli.js backup drill --full --rto-target-minutes 30 --rpo-target-minutes 60
 ```
 
+The drill also fails when `.env` lacks a key that the restored rows need, and names the setting and the key
+version. To check only the keys, at any time and without a restore:
+
+```bash
+dc --profile ops run --rm --entrypoint node backup dist/cli.js backup keys
+```
+
+A backup contains neither the keys (§3.2) nor documents kept in a bucket or a directory
+([`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.7).
+
 > Replace the `apiome_backups_offsite` named volume with a bind mount to genuine off-host
 > storage (NFS / object-store gateway) so losing the host does not lose the off-site copy.
 
@@ -774,6 +816,7 @@ point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BAC
 | Status / health | `dc ps` · `curl https://$DEPLOY_API_DOMAIN/readyz` |
 | Check Browse | `python3 deploy/check_browse.py https://browse.example.com <organization>/<project>/<version>` |
 | Manual backup | `dc --profile ops run --rm backup full` |
+| Check the encryption keys | `dc --profile ops run --rm --entrypoint node backup dist/cli.js backup keys` |
 | Bootstrap tenant/user/key | `dc --profile migrate run --rm migrate tenants create …` |
 | Tail logs | `dc logs -f rest` |
 | Tear down (keep data) | `dc down` |
