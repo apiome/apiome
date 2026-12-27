@@ -68,6 +68,14 @@ export async function deleteTenant(...args: Parameters<typeof admin.deleteTenant
   return asSuperAdmin(() => admin.deleteTenant(...args));
 }
 
+export async function getDeletedTenants(...args: Parameters<typeof admin.getDeletedTenants>) {
+  return asSuperAdmin(() => admin.getDeletedTenants(...args));
+}
+
+export async function restoreTenant(...args: Parameters<typeof admin.restoreTenant>) {
+  return asSuperAdmin(() => admin.restoreTenant(...args));
+}
+
 export async function addUserToTenant(...args: Parameters<typeof admin.addUserToTenant>) {
   return asSuperAdmin(() => admin.addUserToTenant(...args));
 }

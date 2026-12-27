@@ -38,8 +38,11 @@ either limit before the tool runs. The refusal is a ``tools/call`` result with `
   ``daily_calls``), ``cap``, ``used``, ``retryAfterSeconds``, ``retryAt`` and ``httpStatus: 429``.
 
 A result is used, not a raised error, because the MCP SDK turns any error raised during
-``tools/call`` into a text-only result and drops its data. Each refusal is recorded as one
-``quota_rejected`` invocation (AGX-3.3), so the rollups count refusals as well.
+``tools/call`` into a text-only result and drops its data. Refusals are recorded as
+``quota_rejected`` invocations (AGX-3.3), at most one per key per second (RCM-14, #7645), so a client
+retrying in a tight loop cannot fill the audit queue and push out real calls. The refusals between two
+rows are only logged. The rollups' ``quota_rejections`` therefore count the seconds in which a key was
+refused, not every refusal.
 
 **Mount order.** This middleware runs after :class:`~apiome_mcp.agent_access.AgentAccessMiddleware`
 and reads the key that middleware verified (:func:`~apiome_mcp.agent_access.current_agent_access`).
@@ -47,8 +50,13 @@ Add it after the access middleware, so it is the inner one. Without a verified k
 Like the access middleware, it belongs on the **AGX agent surface only** and never on the API Library
 server.
 
-**Database trouble does not stop calls.** If the caps cannot be read, the last known caps are used,
-or the Free caps when none are known. If the counter cannot be refreshed, the last count is kept.
+**Database trouble does not stop calls.** If the caps cannot be read, the last known caps are used.
+When none are known, only the Free RPS limit applies: the daily cap is not checked, since a paying
+tenant's key may well be past the Free one. Either stand-in is kept for at most 2 s before the caps
+are read again. If the counter cannot be refreshed, the last count is kept.
+
+**One caps read per tenant.** Concurrent calls share the read in flight. Those that already have caps
+for the tenant use them meanwhile instead of waiting.
 """
 
 from __future__ import annotations
@@ -110,16 +118,24 @@ __all__ = [
 #: is not used by the MCP SDKs.
 AGENT_QUOTA_EXCEEDED_CODE = -32012
 
-#: Free-tier caps (V272). Used when a tenant's caps cannot be read and none are cached.
+#: Free-tier caps (V272). The RPS one is also used when a tenant's caps cannot be read and none are
+#: cached.
 FREE_AGENT_KEY_RPS = 2.0
 FREE_AGENT_KEY_DAILY_CALLS = 1000
 
 #: The HTTP status a refusal corresponds to (``Too Many Requests``).
 _HTTP_TOO_MANY_REQUESTS = 429
 
+#: How long the stand-in for unreadable caps is kept before they are read again (never longer than
+#: ``limits_cache_seconds``).
+_LIMITS_RETRY_SECONDS = 2.0
+
 #: Buckets idle this long are dropped, and at most this many are kept.
 _BUCKET_TTL_SECONDS = 300.0
 _MAX_BUCKETS = 50_000
+
+#: Audit rows one key's refusals may write per second (RCM-14).
+_REFUSAL_ROWS_PER_SECOND = 1.0
 
 
 class QuotaLimit(str, Enum):
@@ -157,8 +173,11 @@ class AgentQuotaLimits:
     license_type: str | None = None
 
 
-#: The Free caps, for a tenant whose caps cannot be read.
+#: The Free caps, for a tenant the caps function returns no row for.
 _FREE_LIMITS = AgentQuotaLimits(rps=FREE_AGENT_KEY_RPS, daily_calls=FREE_AGENT_KEY_DAILY_CALLS, license_type=None)
+
+#: Stands in for a tenant whose caps have never been read: the Free RPS limit and no daily check.
+_UNREAD_LIMITS = AgentQuotaLimits(rps=FREE_AGENT_KEY_RPS, daily_calls=None, license_type=None)
 
 
 @dataclass(frozen=True)
@@ -461,8 +480,11 @@ class AgentQuotaGuard:
         self._load_limits = load_limits
         self._count_calls = count_calls
         self._limits: dict[str, _CachedLimits] = {}
+        self._limits_reads: dict[str, asyncio.Task[AgentQuotaLimits]] = {}
         self._usage: dict[str, _DailyUsage] = {}
         self._buckets = TokenBuckets()
+        self._refusal_buckets = TokenBuckets()
+        self._unrecorded_refusals: dict[str, int] = {}
 
     @classmethod
     def from_settings(cls, settings: Settings) -> AgentQuotaGuard:
@@ -483,24 +505,59 @@ class AgentQuotaGuard:
     async def limits_for(self, pool: AsyncConnectionPool, tenant_id: str, now: float) -> AgentQuotaLimits:
         """Return a tenant's caps, cached for ``limits_cache_seconds``.
 
+        Single-flight: at most one read per tenant is in flight. A call that finds one waits for it
+        only when nothing is cached for the tenant; otherwise it uses the cached caps.
+
         Args:
             pool: The shared Postgres pool.
             tenant_id: The tenant.
             now: A monotonic clock reading.
 
         Returns:
-            The caps. On a read failure: the last known caps, else the Free caps.
+            The caps. On a read failure: the last known caps, else the Free RPS limit with no daily
+            cap.
         """
         cached = self._limits.get(tenant_id)
         if cached is not None and now < cached.expires:
             return cached.limits
+        read = self._limits_reads.get(tenant_id)
+        if read is None:
+            read = self._limits_reads[tenant_id] = asyncio.ensure_future(self._read_limits(pool, tenant_id, now))
+        elif cached is not None:
+            return cached.limits
+        # Shielded: a caller that is cancelled must not cancel the read the others are waiting for.
+        return await asyncio.shield(read)
+
+    async def _read_limits(self, pool: AsyncConnectionPool, tenant_id: str, now: float) -> AgentQuotaLimits:
+        """Read a tenant's caps and cache them; the body of the read :meth:`limits_for` shares.
+
+        A failed read is not cached like a real one: its stand-in expires ``_LIMITS_RETRY_SECONDS``
+        after the failure (sooner when ``limits_cache_seconds`` is shorter).
+
+        Args:
+            pool: The shared Postgres pool.
+            tenant_id: The tenant.
+            now: The monotonic clock reading of the call that started the read.
+
+        Returns:
+            The caps read, or the stand-in for them. Never raises for a failed read.
+        """
+        started = time.monotonic()
         try:
-            limits = await self._load_limits(pool, tenant_id)
-        except Exception:
-            _log.warning("agent_quota_limits_unavailable", tenant_id=tenant_id, exc_info=True)
-            limits = cached.limits if cached is not None else _FREE_LIMITS
-        self._limits[tenant_id] = _CachedLimits(limits=limits, expires=now + self._limits_ttl)
-        return limits
+            try:
+                limits = await self._load_limits(pool, tenant_id)
+                expires = now + self._limits_ttl
+            except Exception:
+                _log.warning("agent_quota_limits_unavailable", tenant_id=tenant_id, exc_info=True)
+                cached = self._limits.get(tenant_id)
+                limits = cached.limits if cached is not None else _UNREAD_LIMITS
+                # Counted from the failure: a read that timed out must not be retried at once.
+                failed_at = now + (time.monotonic() - started)
+                expires = failed_at + min(_LIMITS_RETRY_SECONDS, self._limits_ttl)
+            self._limits[tenant_id] = _CachedLimits(limits=limits, expires=expires)
+            return limits
+        finally:
+            del self._limits_reads[tenant_id]
 
     async def _usage_for(self, pool: AsyncConnectionPool, key_id: str, today: date, now: float) -> _DailyUsage:
         """Return a key's usage today, re-reading the database count when it is due.
@@ -588,6 +645,28 @@ class AgentQuotaGuard:
             usage.admitted_today += 1
         return None
 
+    def should_record_refusal(self, key_id: str, *, monotonic: float | None = None) -> bool:
+        """Whether a refusal of this key gets an audit row: at most one per key per second.
+
+        The refusals left out since the key's previous row are logged with the next one, as
+        ``agent_quota_refusals_coalesced``.
+
+        Args:
+            key_id: The refused agent key.
+            monotonic: A monotonic clock reading (tests); defaults to :func:`time.monotonic`.
+
+        Returns:
+            ``True`` when the refusal is to be recorded.
+        """
+        now = monotonic if monotonic is not None else time.monotonic()
+        if self._refusal_buckets.take(key_id, _REFUSAL_ROWS_PER_SECOND, now):
+            self._unrecorded_refusals[key_id] = self._unrecorded_refusals.get(key_id, 0) + 1
+            return False
+        unrecorded = self._unrecorded_refusals.pop(key_id, 0)
+        if unrecorded:
+            _log.info("agent_quota_refusals_coalesced", key_id=key_id, unrecorded=unrecorded)
+        return True
+
 
 # --------------------------------------------------------------------------------------------------
 # Recording refusals (AGX-3.3)
@@ -619,8 +698,8 @@ async def record_quota_rejection(
 ) -> None:
     """Write the ``quota_rejected`` invocation row for a refused call (never raises).
 
-    With the agent lifespan's batched writer the row is only queued (DBP-1.21): a client retrying in
-    a tight loop costs memory, not a database round trip per refusal.
+    With the agent lifespan's batched writer the row is only queued (DBP-1.21). The caller limits how
+    often a key's refusals are recorded (:meth:`AgentQuotaGuard.should_record_refusal`).
 
     Args:
         pool: The shared Postgres pool.
@@ -675,7 +754,10 @@ class AgentQuotaMiddleware(Middleware):
         context: MiddlewareContext[mt.CallToolRequestParams],
         call_next: CallNext[mt.CallToolRequestParams, Any],
     ) -> Any:
-        """Admit the call, or return a :class:`QuotaRefusalResult` and record the refusal."""
+        """Admit the call, or return a :class:`QuotaRefusalResult` and record the refusal.
+
+        A key's refusals are recorded at most once per second; each one is still answered and logged.
+        """
         access = current_agent_access()
         if access is None or context.fastmcp_context is None:
             raise AgentAccessDeniedError(AgentAccessReason.KEY_MISSING)
@@ -692,7 +774,8 @@ class AgentQuotaMiddleware(Middleware):
             tenant_id=access.key.tenant_id,
             retry_after_seconds=refusal.retry_after_seconds,
         )
-        await record_quota_rejection(
-            pool, access.key, name, refusal, request_bytes=_request_bytes(context.message.arguments)
-        )
+        if self._guard.should_record_refusal(access.key.key_id):
+            await record_quota_rejection(
+                pool, access.key, name, refusal, request_bytes=_request_bytes(context.message.arguments)
+            )
         return QuotaRefusalResult(refusal)
