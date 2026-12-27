@@ -282,7 +282,7 @@ Browse is released with Apiome 1.0 in January. On 2026-12-21 its 45 open finding
 - **20.5 (#7586):** After #7585, in the same file.
 - **20.11 (#7615):** After #7601, in the same file.
 - **20.14 (#7623):** The start command was fixed by #7620; the rest remains.
-- **20.15 (#8098):** After #7588, #7608, #7623 and #8096. **Needs you:** how Browse is hosted today, and its public address.
+- **20.15 (#8098):** After #7588, #7608, #7623 and #8096.
 - **20.16 (#7602):** With #8097: the size cap and the limit are set together.
 - **20.20 (#7600):** After #7615, in the same file. Moved into 1.0 on 2026-12-22: finding an API is the first thing Apiome promises.
 

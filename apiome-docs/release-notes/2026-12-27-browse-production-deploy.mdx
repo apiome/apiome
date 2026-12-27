@@ -1,0 +1,36 @@
+---
+slug: browse-production-deploy
+title: "Run the browse site in production"
+description: "The deploy runbook covers the browse site, the production Compose file can run it, and one command checks it. Try It works again on a site without a token key."
+authors: [apiome]
+---
+
+The deploy runbook now covers the browse site from start to finish, and one command checks a deploy. That check
+found a fault in Try It, which is fixed. (#8098)
+
+{/* truncate */}
+
+### Added
+
+- **A runbook section for the browse site** (`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.8): the database role, every
+  setting, what the proxy must do, upgrades and rollback.
+- **An optional `browse` service** in `docker-compose.prod.yml`. Set `COMPOSE_PROFILES=browse`,
+  `DEPLOY_BROWSE_DOMAIN` and `APIOME_BROWSE_DB_PASSWORD` in `.env` to run the site behind the stack's Caddy.
+- **A check to run after a deploy:** `python3 deploy/check_browse.py <address> <organization>/<project>/<version>`.
+- **`APIOME_PUBLIC_BROWSE_URL` in the production Compose file.** Portal sign-in e-mails sent by that stack can
+  now link to the browse site.
+
+### Fixed
+
+- **Try It works when `BROWSE_TRY_IT_TOKEN_SECRET` is not set.** A production site refused every Try It request with
+  "Send Try It requests from the version’s page". One instance needs no key now; several still need the same one.
+- **The nginx example no longer sends the browse site's security headers twice.**
+
+### Before you upgrade
+
+- **With nginx in front of the browse site**, remove the three `add_header` lines from its site, as
+  `deploy/nginx/apiome.conf` does.
+
+See [Deploy the browse site](/admin/operating-apiome#deploy-the-browse-site).
+
+This is in `apiome-browse` 0.75.4.

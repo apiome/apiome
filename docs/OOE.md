@@ -234,7 +234,7 @@ Done when an anonymous visitor cannot see what is private, reach what is interna
 | 125 | ✅ [#8097](https://github.com/apiome/apiome/issues/8097) | M | R20.12 · browse | Y | Search and "Generate sample" have no per-visitor limit, and the Try It limit can be side-stepped (REL-9). |
 | 126 | ✅ [#7608](https://github.com/apiome/apiome/issues/7608) | S | R20.13 · browse | Y | `localhost` fallbacks reach visitors; production must refuse to start without its addresses (RCB-29). |
 | 127 | ✅ [#7623](https://github.com/apiome/apiome/issues/7623) | S | R20.14 · browse | Y | No health check, and a full development install in the image (RCB-44). The start command was fixed by #7620; the rest remains. |
-| 128 | ⬜ [#8098](https://github.com/apiome/apiome/issues/8098) | S | R20.15 · browse · docs | N | Nothing says how Browse runs in production (REL-10). After #7588, #7608, #7623 and #8096. **Needs you:** how Browse is hosted today, and its public address. |
+| 128 | ✅ [#8098](https://github.com/apiome/apiome/issues/8098) | S | R20.15 · browse · docs | N | Nothing says how Browse runs in production (REL-10). After #7588, #7608, #7623 and #8096. |
 | 129 | ✅ [#7602](https://github.com/apiome/apiome/issues/7602) | S | R20.16 · browse | Y | "Generate sample" fails for any spec over 256 KB (RCB-23). With #8097: the size cap and the limit are set together. |
 | 130 | ✅ [#7596](https://github.com/apiome/apiome/issues/7596) | S | R20.17 · browse | Y | Landing on the feedback or changes tab never loads the spec (RCB-17). |
 | 131 | ✅ [#7598](https://github.com/apiome/apiome/issues/7598) | S | R20.18 · browse | Y | A slow earlier response can show the wrong document (RCB-19). |
@@ -293,6 +293,6 @@ Done when the release passes its end-to-end check on a clean deploy, and 1.0 is 
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 141 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
+| 141 | ⬜ [#8039](https://github.com/apiome/apiome/issues/8039) | M | R18.1 · all | N | Release gate for 1.0: check the release end to end on a clean deploy, MCP included, and cut 1.0 (REL-1). After every ticket above. The clean deploy follows the [runbook](runbooks/PRODUCTION_DEPLOY.md), with the `browse` profile and its check (§4.8). The findings were sorted on 2026-12-22 ([TRIAGE_1_0.md](TRIAGE_1_0.md)). **Needs you:** the release sign-off. |
 
 > **Checkpoint:** Apiome 1.0 is tagged and published.

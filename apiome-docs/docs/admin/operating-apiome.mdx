@@ -37,6 +37,10 @@ builds from `private-suite/designer/Dockerfile` with the `private-suite` reposit
 beside `apiome-ui` in the same tree, so `docker compose build` leaves the web app and Studio on the
 same sign-in code; rebuild both whenever you move the checkout.
 
+The browse site is optional there. Set `COMPOSE_PROFILES=browse`, `DEPLOY_BROWSE_DOMAIN` and
+`APIOME_BROWSE_DB_PASSWORD` in `.env` to run it behind the same Caddy, or run its image elsewhere; see
+[Deploy the browse site](#deploy-the-browse-site).
+
 `redpanda` is off by default: it starts only with `docker compose --profile broker up`, and no
 other service waits for it. `rest` and `mock` are already wired to it as `redpanda:9092`
 (`APIOME_MOCK_DEV_BROKER_BOOTSTRAP`). Production doesn't use the profile. There, tenants bind their
@@ -1835,6 +1839,28 @@ relay asks the DNS servers of the browse site's machine directly, so names that 
 file do not resolve, except the mock's. When a server redirects to another origin, only the `Accept`,
 `Accept-Language`, `Content-Type` and `User-Agent` headers the reader sent go along, never an API key.
 
+### Deploy the browse site
+
+`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.8, has the steps: the database role, every setting, starting the site in
+the production Compose stack or on its own, what the proxy in front must do, upgrades and rollback.
+
+**Upgrade in this order:** migrate the database, then the REST API, then the web app and the browse site. The browse
+site reads the database directly, so a new one can fail on an old schema.
+
+**Check it after every deploy**, from a checkout of the repository. Name a published version whose mock is on:
+
+```bash
+python3 deploy/check_browse.py https://browse.example.com acme-corp/orders-api/1.1.0
+```
+
+It checks the health routes, the home page, a version page, search, Try It, the changelog feed, `llms.txt` and
+the portal. It prints a line for each, names the setting to look at when one fails, and changes nothing. The exit
+status is `0` when none failed.
+
+**The proxy must replace `X-Forwarded-For`**, not append to what the caller sent, because the site
+[limits requests by that address](#requests-per-visitor-on-the-browse-site). The site's own port, `3003`, must not be
+reachable around the proxy.
+
 ### Browse site addresses
 
 One browse site image serves every deployment. Only the base path is fixed when the image is built; the
@@ -1961,7 +1987,7 @@ DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
   migration has run. After a restore with `--no-privileges`, run
   `apiome-db/scripts/V510__browse_read_only_role_8096.sql` again.
 
-The production deployment runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.8) has the full steps.
+The production deployment runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.8) has the full steps, with a check.
 
 ### Browse site security headers
 

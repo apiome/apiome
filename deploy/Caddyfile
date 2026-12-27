@@ -11,6 +11,8 @@
 #   DEPLOY_API_DOMAIN   public hostname for the REST API   (e.g. api.example.com)
 #   DEPLOY_MCP_DOMAIN   public hostname for the MCP server (e.g. mcp.example.com)
 #   DEPLOY_MOCK_DOMAIN  public hostname for the mock runtime (e.g. mock.example.com)
+#   DEPLOY_BROWSE_DOMAIN  public hostname for Browse, only with the `browse` Compose profile
+#                       (e.g. browse.example.com; default browse.localhost, which nobody can reach)
 #   ACME_EMAIL          contact address Let's Encrypt uses for expiry notices
 #
 # Optional, for Slate custom documentation domains (Slate 10.1, private-suite#119):
@@ -180,6 +182,28 @@
 		health_uri /
 		health_interval 15s
 		health_timeout 5s
+	}
+}
+
+# ─────────────────────────────── Browse (public site) ──────────────────────
+# Answers 502 unless the `browse` Compose profile runs (REL-10, #8098).
+{$DEPLOY_BROWSE_DOMAIN:browse.localhost} {
+	# The largest request is a Try It call: a 1 MiB body in JSON.
+	request_body {
+		max_size 2MiB
+	}
+
+	encode gzip zstd
+
+	# Browse sends its own security headers, HSTS included; adding them here would send them twice.
+	header -Server
+
+	reverse_proxy browse:3003 {
+		# Replace what the caller sent: Browse's limits count visitors by this address.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+		# No active health check: it would log a failure every few seconds where Browse does not run.
 	}
 }
 
