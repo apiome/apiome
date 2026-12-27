@@ -2762,7 +2762,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'What the nightly speed checks measure, what to do when one fails, and how to refresh the budgets.',
     page: 'apiome-docs/docs/admin/speed-checks.mdx',
     section: 'reference',
-    keywords: ['benchmark', 'performance', 'budget', 'slow', 'nightly', 'github actions'],
+    keywords: ['benchmark', 'performance', 'budget', 'slow', 'github actions'],
   },
   {
     id: 'end-to-end-tests',
