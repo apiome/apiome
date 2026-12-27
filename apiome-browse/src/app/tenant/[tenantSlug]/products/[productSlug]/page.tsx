@@ -11,7 +11,6 @@
  */
 
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { loadProductPage } from '../../../../../../lib/db/routeLoaders';
@@ -28,12 +27,16 @@ import { relativeTime, renderNow } from '../../../../../../lib/relativeTime';
 import { AppShell } from '../../../../components/AppShell';
 import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { EntityHeader } from '../../../../components/EntityHeader';
+import { IntentLink } from '../../../../components/IntentLink';
+import { ReaderProvider } from '../../../../components/ReaderProvider';
 import { ReaderStatus } from '../../../../components/ReaderStatus';
 import { PactBadges } from '../../[projectSlug]/PactBadges';
 import { RequestAccess } from '../../../../components/RequestAccess';
-import { getReaderSession } from '../../../../portal/readerSession';
 
-export const dynamic = 'force-dynamic';
+/** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
+export function generateStaticParams() {
+  return [];
+}
 
 /** One product read per request, shared by the metadata and the page (`cache()` in the loader). */
 const loadProduct = loadProductPage;
@@ -57,81 +60,82 @@ export default async function ProductPage({ params }: ProductPageParams) {
   const product = await loadProduct(tenantSlug, productSlug);
   if (!product) notFound();
 
-  const session = await getReaderSession(tenantSlug);
   const returnTo = productHref(tenantSlug, product.slug);
   const apiCount = product.members.filter((m) => m.kind !== 'mcp_server').length;
 
   return (
     <AppShell containerSize="wide">
-      <div className="space-y-8 py-8" data-testid="product-page">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Breadcrumb
-            items={[
-              { label: product.tenantName, href: `/tenant/${tenantSlug}` },
-              { label: 'Products', href: `/tenant/${tenantSlug}#products` },
-              { label: product.name },
+      <ReaderProvider tenantSlug={tenantSlug}>
+        <div className="space-y-8 py-8" data-testid="product-page">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Breadcrumb
+              items={[
+                { label: product.tenantName, href: `/tenant/${tenantSlug}` },
+                { label: 'Products', href: `/tenant/${tenantSlug}#products` },
+                { label: product.name },
+              ]}
+            />
+            <ReaderStatus tenantSlug={tenantSlug} returnTo={returnTo} />
+          </div>
+
+          <EntityHeader
+            variant="product"
+            title={product.name}
+            subtitle={`/${tenantSlug}/products/${product.slug}`}
+            description={product.summary ?? undefined}
+            badges={
+              product.state === 'deprecated' ? (
+                <span className="product-badge product-badge-warning">Deprecated</span>
+              ) : (
+                <span className="product-badge">API product</span>
+              )
+            }
+            meta={[
+              { label: 'APIs', value: apiCount },
+              { label: 'Plans', value: product.plans.length },
+              { label: 'Owner', value: product.ownerTeam ?? '—' },
+              { label: 'Last updated', value: relativeTime(product.updatedAt, renderNow()) ?? '—' },
             ]}
           />
-          <ReaderStatus tenantSlug={tenantSlug} returnTo={returnTo} />
-        </div>
 
-        <EntityHeader
-          variant="product"
-          title={product.name}
-          subtitle={`/${tenantSlug}/products/${product.slug}`}
-          description={product.summary ?? undefined}
-          badges={
-            product.state === 'deprecated' ? (
-              <span className="product-badge product-badge-warning">Deprecated</span>
-            ) : (
-              <span className="product-badge">API product</span>
-            )
-          }
-          meta={[
-            { label: 'APIs', value: apiCount },
-            { label: 'Plans', value: product.plans.length },
-            { label: 'Owner', value: product.ownerTeam ?? '—' },
-            { label: 'Last updated', value: relativeTime(product.updatedAt, renderNow()) ?? '—' },
-          ]}
-        />
-
-        <section className="space-y-3" aria-labelledby="product-members-heading">
-          <h2 id="product-members-heading" className="product-section-title">
-            What&apos;s included
-          </h2>
-          {product.members.length === 0 ? (
-            <p className="product-empty">This product does not list any APIs yet.</p>
-          ) : (
-            <ul className="product-members" data-testid="product-members">
-              {product.members.map((member, index) => (
-                <MemberRow key={`${member.kind}:${member.name}:${index}`} member={member} tenantSlug={tenantSlug} />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="space-y-3" aria-labelledby="product-plans-heading">
-          <div>
-            <h2 id="product-plans-heading" className="product-section-title">
-              Plans
+          <section className="space-y-3" aria-labelledby="product-members-heading">
+            <h2 id="product-members-heading" className="product-section-title">
+              What&apos;s included
             </h2>
-            <p className="product-section-hint">
-              Each plan says how you authenticate, the limits it promises and how a request is approved.
-            </p>
-          </div>
-          {product.plans.length === 0 ? (
-            <p className="product-empty">No plans are offered for this product yet.</p>
-          ) : (
-            <ul className="product-plans" data-testid="product-plans">
-              {product.plans.map((plan) => (
-                <li key={plan.slug}>
-                  <PlanCard plan={plan} tenantSlug={tenantSlug} returnTo={returnTo} signedIn={Boolean(session)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+            {product.members.length === 0 ? (
+              <p className="product-empty">This product does not list any APIs yet.</p>
+            ) : (
+              <ul className="product-members" data-testid="product-members">
+                {product.members.map((member, index) => (
+                  <MemberRow key={`${member.kind}:${member.name}:${index}`} member={member} tenantSlug={tenantSlug} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-3" aria-labelledby="product-plans-heading">
+            <div>
+              <h2 id="product-plans-heading" className="product-section-title">
+                Plans
+              </h2>
+              <p className="product-section-hint">
+                Each plan says how you authenticate, the limits it promises and how a request is approved.
+              </p>
+            </div>
+            {product.plans.length === 0 ? (
+              <p className="product-empty">No plans are offered for this product yet.</p>
+            ) : (
+              <ul className="product-plans" data-testid="product-plans">
+                {product.plans.map((plan) => (
+                  <li key={plan.slug}>
+                    <PlanCard plan={plan} tenantSlug={tenantSlug} returnTo={returnTo} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </ReaderProvider>
     </AppShell>
   );
 }
@@ -150,9 +154,9 @@ function MemberRow({ member, tenantSlug }: { member: PortalMember; tenantSlug: s
     <li className="product-member" data-testid="product-member">
       <span className="product-member-kind">{memberKindLabel(member.kind)}</span>
       {member.href ? (
-        <Link className="product-member-name product-member-link" href={member.href}>
+        <IntentLink className="product-member-name product-member-link" href={member.href}>
           {member.name}
-        </Link>
+        </IntentLink>
       ) : (
         <span className="product-member-name">{member.name}</span>
       )}
@@ -174,11 +178,10 @@ interface PlanCardProps {
   plan: PortalPlan;
   tenantSlug: string;
   returnTo: string;
-  signedIn: boolean;
 }
 
 /** One plan card: authentication, limits, approval and terms, with the Request access action. */
-function PlanCard({ plan, tenantSlug, returnTo, signedIn }: PlanCardProps) {
+function PlanCard({ plan, tenantSlug, returnTo }: PlanCardProps) {
   const headingId = `plan-${plan.slug}-name`;
   return (
     <article className="product-plan" aria-labelledby={headingId} data-testid="product-plan">
@@ -251,7 +254,6 @@ function PlanCard({ plan, tenantSlug, returnTo, signedIn }: PlanCardProps) {
           returnTo={returnTo}
           planSlug={plan.slug}
           planName={plan.name}
-          signedIn={signedIn}
         />
         {plan.termsUrl && (
           <a className="portal-link" href={plan.termsUrl} target="_blank" rel="noopener noreferrer">

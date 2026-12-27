@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { Fragment } from 'react';
 import { formatLabel, paradigmLabel } from '../../../../lib/browseFacets';
 import { formatDate } from '../../../../lib/format';
@@ -14,6 +13,7 @@ import { FactsLine } from '../FactsLine';
 import { Highlight } from './Highlight';
 import { HitVersionMenu, type VersionMenuMore } from './HitVersionMenu';
 import { MethodBadge } from './httpMethodTone';
+import { IntentLink } from '../IntentLink';
 
 /** The icon tile tone per kind: what a visitor scans first. */
 const KIND_TONE: Record<HitKind, string> = {
@@ -217,15 +217,15 @@ export function HitRow({
               {hit.hit_type === 'change' && hit.severity && <SeverityPill severity={hit.severity} />}
               {isOperation ? (
                 <code className={`min-w-0 truncate font-mono font-medium text-zinc-900 group-hover:text-[var(--brand)] dark:text-zinc-50 ${compact ? 'text-[13px]' : 'text-[14px]'}`}>
-                  <Link href={href} onClick={onSelect} className={STRETCHED_LINK}>
+                  <IntentLink href={href} onClick={onSelect} className={STRETCHED_LINK}>
                     <Highlight text={hit.path as string} needles={needles} />
-                  </Link>
+                  </IntentLink>
                 </code>
               ) : (
                 <h3 className={`min-w-0 truncate font-semibold text-zinc-900 group-hover:text-[var(--brand)] dark:text-zinc-50 ${compact ? 'text-[13px]!' : 'text-[15px]!'}`}>
-                  <Link href={href} onClick={onSelect} className={STRETCHED_LINK}>
+                  <IntentLink href={href} onClick={onSelect} className={STRETCHED_LINK}>
                     <Highlight text={hit.title} needles={needles} />
-                  </Link>
+                  </IntentLink>
                 </h3>
               )}
             </div>

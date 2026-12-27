@@ -93,8 +93,8 @@ class LifecycleOptions:
     """What one lifecycle run does.
 
     Attributes:
-        grace: How long an object (or a replaced render, or a deleted tenant) waits before it is
-            deleted.
+        grace: How long an object (or a replaced render) waits before it is deleted.
+        tenant_grace: How long a deleted tenant's files are kept, so that it can be restored.
         integrity_sample: How many objects the integrity run re-hashes (least recently verified
             first); 0 skips it. Ignored when ``integrity_all``.
         integrity_all: Re-hash every indexed object.
@@ -103,6 +103,7 @@ class LifecycleOptions:
     """
 
     grace: timedelta = field(default_factory=lambda: timedelta(hours=24))
+    tenant_grace: timedelta = field(default_factory=lambda: timedelta(days=30))
     integrity_sample: int = 100
     integrity_all: bool = False
     gc: bool = True
@@ -114,6 +115,7 @@ class LifecycleOptions:
         cfg = config if config is not None else settings
         return cls(
             grace=timedelta(hours=float(cfg.document_gc_grace_hours)),
+            tenant_grace=timedelta(days=int(cfg.tenant_purge_grace_days)),
             integrity_sample=int(cfg.document_integrity_sample),
         )
 
@@ -268,11 +270,16 @@ def release_versions_safely(db: Any, version_ids: Sequence[str], *, store: Any =
 
 
 def collect_unreferenced(db: Any, store: Any, options: LifecycleOptions, report: LifecycleReport) -> None:
-    """Delete every object unreferenced for longer than the grace period."""
+    """Delete every object unreferenced for longer than the grace period.
+
+    A deleted tenant's objects stay until its own, longer, grace period is over.
+    """
     cutoff = _now() - options.grace
+    tenant_cutoff = _now() - options.tenant_grace
     seen: set = set()
     while True:
-        rows = [r for r in db.list_unreferenced_document_objects(cutoff=cutoff, limit=_BATCH) if r["id"] not in seen]
+        batch = db.list_unreferenced_document_objects(cutoff=cutoff, tenant_cutoff=tenant_cutoff, limit=_BATCH)
+        rows = [r for r in batch if r["id"] not in seen]
         if not rows:
             return
         seen.update(r["id"] for r in rows)
@@ -302,7 +309,7 @@ def purge_deleted_tenants(db: Any, store: Any, options: LifecycleOptions, report
     ``<prefix>/tenants/<tenant id>/`` (and under its slug, where export downloads are kept, unless
     a live tenant now has that slug) is deleted, and the tenant is recorded as purged.
     """
-    cutoff = _now() - options.grace
+    cutoff = _now() - options.tenant_grace
     for tenant in db.list_purgeable_tenants(cutoff=cutoff):
         tenant_id = tenant["id"]
         if options.dry_run:

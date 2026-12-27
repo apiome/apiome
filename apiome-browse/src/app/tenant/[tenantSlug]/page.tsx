@@ -1,7 +1,13 @@
 import { notFound } from "next/navigation";
 import { loadTenantPage } from "../../../../lib/db/routeLoaders";
 import { TenantClient } from "./TenantClient";
+import { ReaderProvider } from "../../components/ReaderProvider";
 import { ReaderStatus } from "../../components/ReaderStatus";
+
+/** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function TenantPage({
   params,
@@ -20,7 +26,9 @@ export default async function TenantPage({
   return (
     <>
       <div className="mx-auto flex max-w-[1480px] justify-end px-4 pt-4 sm:px-6 lg:px-8">
-        <ReaderStatus tenantSlug={tenantSlug} returnTo={`/tenant/${tenantSlug}`} />
+        <ReaderProvider tenantSlug={tenantSlug}>
+          <ReaderStatus tenantSlug={tenantSlug} returnTo={`/tenant/${tenantSlug}`} />
+        </ReaderProvider>
       </div>
       <TenantClient tenant={tenant} projects={projects} products={products} tenantSlug={tenantSlug} />
     </>

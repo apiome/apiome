@@ -44,6 +44,7 @@ import {
   type FilterKey,
 } from '../../../lib/search/query';
 import type { McpPublicSearchHit } from '../../../lib/types';
+import { IntentLink } from '../components/IntentLink';
 import { AppShell } from '../components/AppShell';
 import { GradeBadge } from '../mcp/McpShared';
 import { FacetRail, type FacetRailActions } from '../components/search/FacetRail';
@@ -621,7 +622,7 @@ export function SearchClient({
                     <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                       {response.facets.projects.map((p) => (
                         <li key={`${p.tenant_slug}/${p.project_slug}`}>
-                          <Link
+                          <IntentLink
                             href={`/tenant/${encodeURIComponent(p.tenant_slug)}/${encodeURIComponent(p.project_slug)}`}
                             className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
                           >
@@ -630,7 +631,7 @@ export function SearchClient({
                               <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{p.tenant_name}</div>
                             </div>
                             <span className="font-mono text-[11px] tabular-nums text-zinc-400">{p.count}</span>
-                          </Link>
+                          </IntentLink>
                         </li>
                       ))}
                     </ul>
@@ -894,7 +895,7 @@ function McpResults({ hits, query, needles }: { hits: McpPublicSearchHit[]; quer
       <ul className="flex flex-col gap-2">
         {hits.map((hit) => (
           <li key={hit.item_id} className="list-none">
-            <Link
+            <IntentLink
               href={`/mcp/${hit.tenant_slug}/${hit.endpoint_slug}`}
               className="group block rounded-xl border border-zinc-200 bg-white p-4 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-sky-700"
             >
@@ -917,7 +918,7 @@ function McpResults({ hits, query, needles }: { hits: McpPublicSearchHit[]; quer
                   )}
                 </div>
               </div>
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ul>

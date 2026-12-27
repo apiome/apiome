@@ -1,0 +1,35 @@
+---
+slug: browse-page-caching
+title: "Public pages answer from a cache"
+description: "The browse site keeps public pages for a minute, and publishes appear shortly after."
+authors: [apiome]
+---
+
+**Changed.** The browse site rendered every public page again for every visitor. It now renders a page once
+and serves that copy to everybody. (#7609)
+
+{/* truncate */}
+
+### Changed
+
+- **Home, organization, project, version, API product and MCP pages are cached** for 60 seconds, then
+  refreshed behind the next visit. On a large database, 20 visits to a project page now run 2 statements
+  instead of 40.
+- **A publish takes a minute or two to appear** on a page that was already open to visitors, and never more
+  than 6 minutes. A version nobody has opened before appears at once.
+- **Unpublishing takes as long.** The page can be served for up to 6 minutes more.
+- **Links load their page when you point at them**, not as soon as they scroll into view.
+
+### Added
+
+- **An unknown address says "Page not found"** in the browse site's own style, with links onwards.
+- **A failure of the whole site shows a page that lets you try again.**
+- **Search, compare and changelog show their outline** while they load.
+
+### What to do
+
+- **To take something down at once**, restart every browse site instance, then purge your CDN if you have one.
+- **With a CDN or several instances**, set the same `BROWSE_TRY_IT_TOKEN_SECRET` on every one.
+- See [How long a public page is cached](/admin/operating-apiome#how-long-a-public-page-is-cached).
+
+This is in `apiome-browse` 0.74.0.

@@ -11,8 +11,9 @@
  *   - and `src/proxy.ts` answers `503` with `Retry-After` *before* rendering while the pool is
  *     saturated or a connection failure was just seen (`lib/db/availability.ts`).
  *
- * Lists that only decorate a page (home rails, an organization's products) keep their soft
- * fallback: they log and render empty.
+ * A list on a cached page (home rails, an organization's products) throws as well: an error is not
+ * cached, an empty list would be, for every visitor (RCB-30, #7609). Only a list that decorates a page
+ * rendered per request (an API's lifecycle news) keeps a soft fallback: it logs and renders empty.
  */
 
 /** Seconds a client is asked to wait before retrying. */

@@ -27,6 +27,8 @@ import {
 } from '../../../../../../lib/portal/feedback';
 import { portalPath } from '../../../../../../lib/portal/session';
 import { basePath } from '../../../../../../lib/basePath';
+import { useReaderEmail } from '../../../../components/ReaderProvider';
+import { ChangesNote } from '../../../../components/SeverityPill';
 
 interface FeedbackPanelProps {
   /** The portal. */
@@ -37,8 +39,6 @@ interface FeedbackPanelProps {
   versionSlug: string;
   /** The organization's display name. */
   tenantName: string;
-  /** The signed-in reader's address, or null when nobody is signed in to this portal. */
-  readerEmail: string | null;
   /** The parsed spec, for the operation picker (null while it loads). */
   spec: unknown;
 }
@@ -74,7 +74,9 @@ function when(iso: string): string {
     : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function FeedbackPanel({ tenantSlug, projectSlug, versionSlug, tenantName, readerEmail, spec }: FeedbackPanelProps) {
+export function FeedbackPanel({ tenantSlug, projectSlug, versionSlug, tenantName, spec }: FeedbackPanelProps) {
+  // The page is cached for everybody, so the reader is asked for when the tab opens (RCB-30, #7609).
+  const readerEmail = useReaderEmail(tenantSlug);
   const [threads, setThreads] = useState<FeedbackThread[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [target, setTarget] = useState(WHOLE_API);
@@ -147,6 +149,14 @@ export function FeedbackPanel({ tenantSlug, projectSlug, versionSlug, tenantName
     }
     upsert((await response.json()) as FeedbackThread);
     return true;
+  }
+
+  if (readerEmail === undefined) {
+    return (
+      <div aria-live="polite" data-testid="feedback-loading">
+        <ChangesNote text="Loading feedback…" />
+      </div>
+    );
   }
 
   if (!readerEmail) {

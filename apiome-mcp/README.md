@@ -155,7 +155,7 @@ unavailable toolset fails closed. See
 middleware, limits each agent key to its license tier's calls per second and calls per UTC day
 (Free 2 / 1,000, Paid 20 / 100,000, Sponsor 100 / 1,000,000). A call over either limit gets an
 ``isError`` result with a 429-style retry hint and is recorded as a ``quota_rejected``
-invocation. apiome-rest reports usage against the caps at
+invocation (at most one per key per second). apiome-rest reports usage against the caps at
 ``GET /v1/tenants/{t}/agent-keys/{id}/usage``. See **[docs/AGENT_QUOTAS.md](docs/AGENT_QUOTAS.md)**
 (#4538).
 

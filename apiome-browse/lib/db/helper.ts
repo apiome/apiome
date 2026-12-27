@@ -1,7 +1,7 @@
 'use server';
 
-import { unstable_noStore as noStore } from 'next/cache';
 import { cachedRead } from './ttlCache';
+import { skipDuringBuild } from './buildPhase';
 import { dbQuery } from './query';
 import { LIVE_OWNER_GATES, LIVE_TENANT_GATES } from './gates';
 import { MCP_INDEX_PAGE_SIZE, mcpSortOrderSql, type McpSortMode } from '../mcpSort';
@@ -45,7 +45,8 @@ import type {
  * `lib/db/changelogs.ts`.
  *
  * Failure handling (`lib/db/errors.ts`): a read whose empty result a page answers 404 on throws
- * `DatabaseUnavailableError`; the lists that decorate the home page log and return empty.
+ * `DatabaseUnavailableError`. So do the home page's lists (RCB-30, #7609): the page is cached for every
+ * visitor, and an error is not kept where a page saying that nothing is published would be.
  */
 
 interface PgError {
@@ -87,35 +88,32 @@ function queryPrepared(scope: string, name: string, text: string, values: unknow
  *
  * The list is the same for every visitor, so it is read through the directory cache
  * (`lib/db/ttlCache.ts`, DBP-1.16): a publish shows up here within one refresh interval.
+ *
+ * @throws DatabaseUnavailableError When the database fails and no earlier list is held.
  */
 export async function getPublicTenants() {
-  noStore();
-  try {
-    return await cachedRead('public-tenants', async () => {
-      const result = await dbQuery(
-        'getPublicTenants',
-        `SELECT t.id, t.name, t.slug, t.description, t.created_at, a.protocols, a.formats
-         FROM (
-           SELECT b.tenant_id,
-                  COALESCE(array_agg(DISTINCT pr.value) FILTER (WHERE pr.value IS NOT NULL),
-                           ARRAY[]::text[]) AS protocols,
-                  COALESCE(array_agg(DISTINCT fm.value) FILTER (WHERE fm.value IS NOT NULL),
-                           ARRAY[]::text[]) AS formats
-           FROM apiome.browse_public_projects b
-           LEFT JOIN LATERAL unnest(b.protocols) AS pr(value) ON TRUE
-           LEFT JOIN LATERAL unnest(b.formats) AS fm(value) ON TRUE
-           GROUP BY b.tenant_id
-         ) a
-         JOIN apiome.tenants t ON t.id = a.tenant_id
-         WHERE ${LIVE_TENANT_GATES}
-         ORDER BY t.name ASC`
-      );
-      return result.rows;
-    });
-  } catch (err) {
-    logError('getPublicTenants', err);
-    return [];
-  }
+  skipDuringBuild();
+  return await cachedRead('public-tenants', async () => {
+    const result = await dbQuery(
+      'getPublicTenants',
+      `SELECT t.id, t.name, t.slug, t.description, t.created_at, a.protocols, a.formats
+       FROM (
+         SELECT b.tenant_id,
+                COALESCE(array_agg(DISTINCT pr.value) FILTER (WHERE pr.value IS NOT NULL),
+                         ARRAY[]::text[]) AS protocols,
+                COALESCE(array_agg(DISTINCT fm.value) FILTER (WHERE fm.value IS NOT NULL),
+                         ARRAY[]::text[]) AS formats
+         FROM apiome.browse_public_projects b
+         LEFT JOIN LATERAL unnest(b.protocols) AS pr(value) ON TRUE
+         LEFT JOIN LATERAL unnest(b.formats) AS fm(value) ON TRUE
+         GROUP BY b.tenant_id
+       ) a
+       JOIN apiome.tenants t ON t.id = a.tenant_id
+       WHERE ${LIVE_TENANT_GATES}
+       ORDER BY t.name ASC`
+    );
+    return result.rows;
+  });
 }
 
 /**
@@ -150,45 +148,42 @@ export async function getPublicProjectsForTenant(tenantSlug: string) {
 /**
  * Recently published public versions across all tenants/projects, each with its card facts
  * (BDX-2.2). Used by the discovery home page; read through the directory cache (DBP-1.16).
+ *
+ * @throws DatabaseUnavailableError When the database fails and no earlier list is held.
  */
 export async function getRecentlyPublishedVersions(limit = 8) {
-  noStore();
-  try {
-    return await cachedRead(`home-recent-versions:${limit}`, async () => {
-      const result = await queryPrepared(
-        'getRecentlyPublishedVersions',
-        'browse-home-recent-versions-v1',
-        // The facts join runs on the limited page only, so the counts cost `limit` lookups.
-        `WITH recent AS (
-           SELECT v.id, v.version_id, v.description, v.published_at, v.created_at,
-                  p.name as project_name, p.slug as project_slug, p.description as project_description,
-                  t.name as tenant_name, t.slug as tenant_slug
-           FROM apiome.versions v
-           JOIN apiome.projects p ON v.project_id = p.id
-           JOIN apiome.tenants t ON p.tenant_id = t.id
-           WHERE v.published = true
-             AND v.visibility = 'public'
-             AND ${LIVE_TENANT_GATES}
-             AND p.deleted_at IS NULL AND p.enabled IS TRUE
-             AND v.enabled IS TRUE
-             AND v.deleted_at IS NULL
-           ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC
-           LIMIT $1
-         )
-         SELECT r.id, r.version_id, r.description, r.published_at,
-                r.project_name, r.project_slug, r.project_description, r.tenant_name, r.tenant_slug,
-                ${cardFactsSelectSql('cf')}
-         FROM recent r
-         ${cardFactsJoinSql('r.id', 'cf')}
-         ORDER BY r.published_at DESC NULLS LAST, r.created_at DESC`,
-        [limit]
-      );
-      return result.rows;
-    });
-  } catch (err) {
-    logError('getRecentlyPublishedVersions', err);
-    return [];
-  }
+  skipDuringBuild();
+  return await cachedRead(`home-recent-versions:${limit}`, async () => {
+    const result = await queryPrepared(
+      'getRecentlyPublishedVersions',
+      'browse-home-recent-versions-v1',
+      // The facts join runs on the limited page only, so the counts cost `limit` lookups.
+      `WITH recent AS (
+         SELECT v.id, v.version_id, v.description, v.published_at, v.created_at,
+                p.name as project_name, p.slug as project_slug, p.description as project_description,
+                t.name as tenant_name, t.slug as tenant_slug
+         FROM apiome.versions v
+         JOIN apiome.projects p ON v.project_id = p.id
+         JOIN apiome.tenants t ON p.tenant_id = t.id
+         WHERE v.published = true
+           AND v.visibility = 'public'
+           AND ${LIVE_TENANT_GATES}
+           AND p.deleted_at IS NULL AND p.enabled IS TRUE
+           AND v.enabled IS TRUE
+           AND v.deleted_at IS NULL
+         ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC
+         LIMIT $1
+       )
+       SELECT r.id, r.version_id, r.description, r.published_at,
+              r.project_name, r.project_slug, r.project_description, r.tenant_name, r.tenant_slug,
+              ${cardFactsSelectSql('cf')}
+       FROM recent r
+       ${cardFactsJoinSql('r.id', 'cf')}
+       ORDER BY r.published_at DESC NULLS LAST, r.created_at DESC`,
+      [limit]
+    );
+    return result.rows;
+  });
 }
 
 /**
@@ -205,38 +200,34 @@ export async function getRecentlyPublishedVersions(limit = 8) {
  *
  * @param limit - How many projects the rail shows.
  * @param sort - The rail order (validated by `parseProjectRailSort`).
+ * @throws DatabaseUnavailableError When the database fails and no earlier list is held.
  */
 export async function getMostVersionedProjects(limit = 8, sort: ProjectRailSort = 'versions') {
-  noStore();
-  try {
-    return await cachedRead(`home-project-rail:${sort}:${limit}`, async () => {
-      const result = await queryPrepared(
-        'getMostVersionedProjects',
-        `browse-home-project-rail-${sort}-v3`,
-        `WITH ranked AS (
-           SELECT b.project_id, b.latest_version_id, b.version_count, b.latest_published_at
-           FROM apiome.browse_public_projects b
-           ORDER BY ${summaryRailOrderSql(sort, 'b')}
-           LIMIT $1
-         )
-         SELECT p.id, p.name, p.slug, p.description,
-                t.name as tenant_name, t.slug as tenant_slug,
-                rk.version_count, rk.latest_published_at,
-                ${cardFactsSelectSql('cf')}
-         FROM ranked rk
-         JOIN apiome.projects p ON p.id = rk.project_id
-         JOIN apiome.tenants t ON t.id = p.tenant_id
-         ${cardFactsJoinSql('rk.latest_version_id', 'cf')}
-         WHERE ${LIVE_OWNER_GATES}
-         ORDER BY ${projectRailOrderSql(sort)}`,
-        [limit]
-      );
-      return result.rows;
-    });
-  } catch (err) {
-    logError('getMostVersionedProjects', err);
-    return [];
-  }
+  skipDuringBuild();
+  return await cachedRead(`home-project-rail:${sort}:${limit}`, async () => {
+    const result = await queryPrepared(
+      'getMostVersionedProjects',
+      `browse-home-project-rail-${sort}-v3`,
+      `WITH ranked AS (
+         SELECT b.project_id, b.latest_version_id, b.version_count, b.latest_published_at
+         FROM apiome.browse_public_projects b
+         ORDER BY ${summaryRailOrderSql(sort, 'b')}
+         LIMIT $1
+       )
+       SELECT p.id, p.name, p.slug, p.description,
+              t.name as tenant_name, t.slug as tenant_slug,
+              rk.version_count, rk.latest_published_at,
+              ${cardFactsSelectSql('cf')}
+       FROM ranked rk
+       JOIN apiome.projects p ON p.id = rk.project_id
+       JOIN apiome.tenants t ON t.id = p.tenant_id
+       ${cardFactsJoinSql('rk.latest_version_id', 'cf')}
+       WHERE ${LIVE_OWNER_GATES}
+       ORDER BY ${projectRailOrderSql(sort)}`,
+      [limit]
+    );
+    return result.rows;
+  });
 }
 
 /**
@@ -244,27 +235,24 @@ export async function getMostVersionedProjects(limit = 8, sort: ProjectRailSort 
  *
  * Walks tenants newest first and stops at `limit`, probing the summary table for one public
  * project each (DBP-1.27). Read through the directory cache.
+ *
+ * @throws DatabaseUnavailableError When the database fails and no earlier list is held.
  */
 export async function getNewestTenants(limit = 8) {
-  noStore();
-  try {
-    return await cachedRead(`home-newest-tenants:${limit}`, async () => {
-      const result = await dbQuery(
-        'getNewestTenants',
-        `SELECT t.id, t.name, t.slug, t.description, t.created_at
-         FROM apiome.tenants t
-         WHERE ${LIVE_TENANT_GATES}
-           AND EXISTS (SELECT 1 FROM apiome.browse_public_projects b WHERE b.tenant_id = t.id)
-         ORDER BY t.created_at DESC
-         LIMIT $1`,
-        [limit]
-      );
-      return result.rows;
-    });
-  } catch (err) {
-    logError('getNewestTenants', err);
-    return [];
-  }
+  skipDuringBuild();
+  return await cachedRead(`home-newest-tenants:${limit}`, async () => {
+    const result = await dbQuery(
+      'getNewestTenants',
+      `SELECT t.id, t.name, t.slug, t.description, t.created_at
+       FROM apiome.tenants t
+       WHERE ${LIVE_TENANT_GATES}
+         AND EXISTS (SELECT 1 FROM apiome.browse_public_projects b WHERE b.tenant_id = t.id)
+       ORDER BY t.created_at DESC
+       LIMIT $1`,
+      [limit]
+    );
+    return result.rows;
+  });
 }
 
 /** The directory counters, as the navbar and the home hero strip read them. */
@@ -282,10 +270,13 @@ interface DirectoryStatsRow {
  * count. The root layout awaits this on every page, so it is also read through the directory
  * cache (DBP-1.16): one count per refresh interval and Browse process, not one per page view. The
  * counts can therefore trail a publish by up to that interval (`BROWSE_CACHE_TTL_SECONDS`, 120 s
- * by default). When a refresh fails the previous counts stay up; with none to show, zeros.
+ * by default). When a refresh fails the previous counts stay up.
+ *
+ * @returns The counts, or null when the database fails and no earlier counts are held. The layout then
+ *   leaves them out: zeros would be cached with the page for every visitor (RCB-30, #7609).
  */
-export async function getDirectoryStats(): Promise<DirectoryStatsRow> {
-  noStore();
+export async function getDirectoryStats(): Promise<DirectoryStatsRow | null> {
+  skipDuringBuild();
   try {
     return await cachedRead<DirectoryStatsRow>('directory-stats', async () => {
       const result = await dbQuery<DirectoryStatsRow>(
@@ -300,7 +291,7 @@ export async function getDirectoryStats(): Promise<DirectoryStatsRow> {
     });
   } catch (err) {
     logError('getDirectoryStats', err);
-    return { tenant_count: 0, project_count: 0, version_count: 0 };
+    return null;
   }
 }
 
@@ -364,7 +355,7 @@ const MCP_CAPABILITY_COUNT_COLUMNS = 'cc.tool_count, cc.resource_count, cc.resou
  * @throws DatabaseUnavailableError When the database fails.
  */
 export async function getPublicMcpEndpointsByHost(page = 1): Promise<McpPublicIndexPage> {
-  noStore();
+  skipDuringBuild();
   const current = Number.isInteger(page) && page >= 1 ? page : 1;
   const result = await dbQuery<McpPublicEndpoint & { total_endpoints: number; total_hosts: number }>(
     'getPublicMcpEndpointsByHost',
@@ -430,10 +421,11 @@ export async function getPublicMcpEndpointsByHost(page = 1): Promise<McpPublicIn
  * mixes. NULL categories fold into "Uncategorized"; each mix is ordered busiest-first with a stable
  * label tiebreak. An empty catalog returns zeroes and empty mixes (never throws); any query failure
  * logs and returns the same safe empty shape so the page renders its empty state, not a 500.
- * Endpoints of a deleted or disabled organization are left out (RCB-2, #7581).
+ * Endpoints of a deleted or disabled organization are left out (RCB-2, #7581). Read through the directory
+ * cache (RCB-30, #7609).
  */
 export async function getPublicCatalogInsight(): Promise<McpPublicCatalogInsight> {
-  noStore();
+  skipDuringBuild();
   const empty: McpPublicCatalogInsight = {
     endpoint_count: 0,
     average_score: null,
@@ -442,47 +434,49 @@ export async function getPublicCatalogInsight(): Promise<McpPublicCatalogInsight
     grade_distribution: [],
   };
   try {
-    // A single round trip: the scalar summary and the three mixes as JSON aggregates, all scoped to
-    // the public view so private / unpublished endpoints can never move a tile.
-    const result = await dbQuery(
-      'getPublicCatalogInsight',
-      `WITH pub AS (
-         SELECT e.category, e.transport, e.grade, e.score
-         FROM apiome.mcp_v_public_endpoints e
-         JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
-       ),
-       cats AS (
-         SELECT COALESCE(category, 'Uncategorized') AS label, COUNT(*)::int AS count
-         FROM pub GROUP BY COALESCE(category, 'Uncategorized')
-         ORDER BY count DESC, label ASC
-       ),
-       transports AS (
-         SELECT transport AS label, COUNT(*)::int AS count
-         FROM pub GROUP BY transport
-         ORDER BY count DESC, label ASC
-       ),
-       grades AS (
-         SELECT grade AS label, COUNT(*)::int AS count
-         FROM pub WHERE grade IS NOT NULL GROUP BY grade
-         ORDER BY grade ASC
-       )
-       SELECT
-         (SELECT COUNT(*)::int FROM pub) AS endpoint_count,
-         (SELECT AVG(score) FROM pub) AS average_score,
-         COALESCE((SELECT json_agg(json_build_object('label', label, 'count', count)) FROM cats), '[]') AS category_distribution,
-         COALESCE((SELECT json_agg(json_build_object('label', label, 'count', count)) FROM transports), '[]') AS transport_distribution,
-         COALESCE((SELECT json_agg(json_build_object('label', label, 'count', count)) FROM grades), '[]') AS grade_distribution`
-    );
-    const row = result.rows[0];
-    if (!row) return empty;
-    const avg = row.average_score;
-    return {
-      endpoint_count: Number(row.endpoint_count) || 0,
-      average_score: avg === null || avg === undefined ? null : Math.round(Number(avg) * 10) / 10,
-      category_distribution: (row.category_distribution as McpPublicCatalogBucket[]) ?? [],
-      transport_distribution: (row.transport_distribution as McpPublicCatalogBucket[]) ?? [],
-      grade_distribution: (row.grade_distribution as McpPublicCatalogBucket[]) ?? [],
-    };
+    return await cachedRead('mcp-catalog-insight', async () => {
+      // A single round trip: the scalar summary and the three mixes as JSON aggregates, all scoped to
+      // the public view so private / unpublished endpoints can never move a tile.
+      const result = await dbQuery(
+        'getPublicCatalogInsight',
+        `WITH pub AS (
+           SELECT e.category, e.transport, e.grade, e.score
+           FROM apiome.mcp_v_public_endpoints e
+           JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
+         ),
+         cats AS (
+           SELECT COALESCE(category, 'Uncategorized') AS label, COUNT(*)::int AS count
+           FROM pub GROUP BY COALESCE(category, 'Uncategorized')
+           ORDER BY count DESC, label ASC
+         ),
+         transports AS (
+           SELECT transport AS label, COUNT(*)::int AS count
+           FROM pub GROUP BY transport
+           ORDER BY count DESC, label ASC
+         ),
+         grades AS (
+           SELECT grade AS label, COUNT(*)::int AS count
+           FROM pub WHERE grade IS NOT NULL GROUP BY grade
+           ORDER BY grade ASC
+         )
+         SELECT
+           (SELECT COUNT(*)::int FROM pub) AS endpoint_count,
+           (SELECT AVG(score) FROM pub) AS average_score,
+           COALESCE((SELECT json_agg(json_build_object('label', label, 'count', count)) FROM cats), '[]') AS category_distribution,
+           COALESCE((SELECT json_agg(json_build_object('label', label, 'count', count)) FROM transports), '[]') AS transport_distribution,
+           COALESCE((SELECT json_agg(json_build_object('label', label, 'count', count)) FROM grades), '[]') AS grade_distribution`
+      );
+      const row = result.rows[0];
+      if (!row) return empty;
+      const avg = row.average_score;
+      return {
+        endpoint_count: Number(row.endpoint_count) || 0,
+        average_score: avg === null || avg === undefined ? null : Math.round(Number(avg) * 10) / 10,
+        category_distribution: (row.category_distribution as McpPublicCatalogBucket[]) ?? [],
+        transport_distribution: (row.transport_distribution as McpPublicCatalogBucket[]) ?? [],
+        grade_distribution: (row.grade_distribution as McpPublicCatalogBucket[]) ?? [],
+      };
+    });
   } catch (err) {
     logError('getPublicCatalogInsight', err);
     return empty;
@@ -504,7 +498,7 @@ export async function getPublicMcpEndpointDetail(
   tenantSlug: string,
   endpointSlug: string
 ): Promise<McpPublicEndpointDetail | null> {
-  noStore();
+  skipDuringBuild();
   const endpointResult = await dbQuery<Omit<McpPublicEndpoint, 'tool_count' | 'resource_count' | 'resource_template_count' | 'prompt_count'>>(
     'getPublicMcpEndpointDetail',
     `SELECT ${MCP_ENDPOINT_COLUMNS}
@@ -554,7 +548,7 @@ export async function getPublicMcpCollection(
   tenantSlug: string,
   collectionSlug: string
 ): Promise<McpPublicCollection | null> {
-  noStore();
+  skipDuringBuild();
   const collectionResult = await dbQuery<Omit<McpPublicCollection, 'endpoints'>>(
     'getPublicMcpCollection',
     `SELECT c.id, c.tenant_id, t.slug AS tenant_slug, t.name AS tenant_name,
@@ -596,7 +590,7 @@ export async function searchPublicMcpCatalog(
   query: string,
   sortMode: McpSortMode
 ): Promise<McpPublicSearchHit[]> {
-  noStore();
+  skipDuringBuild();
   const q = query.trim();
   if (!q) return [];
   try {
@@ -705,7 +699,7 @@ export async function searchRegistryForPublicCatalog(
   query: string,
   catalogEndpointIds: string[]
 ): Promise<McpFederatedRegistryResult> {
-  noStore();
+  skipDuringBuild();
   const configured = process.env.MCP_REGISTRY_SEARCH_URL;
   const registryUrl = normalizeRegistryBase(configured === undefined ? OFFICIAL_REGISTRY_URL : configured);
   const empty = { entries: [], duplicates: 0, serverNameByEndpoint: {} };

@@ -21,8 +21,8 @@ const LAST_UNCHECKED_VERSION = 511;
 /** What a header must hold. A value still starting with `<` is the template's placeholder. */
 const REQUIRED = [
   { part: "ticket", pattern: /#\d+/ },
-  { part: "lock impact", pattern: /^--[ \t]*Lock impact:[ \t]*(?:\n--[ \t]*)?[^\s<-]/m },
-  { part: "rollback", pattern: /^--[ \t]*Rollback(?: notes)?\b[^:\n]*:[ \t]*(?:\n--[ \t]*)?[^\s<]/m },
+  { part: "lock impact", pattern: /^--[ \t]*Lock impact:[ \t]*(?:\n--[ \t]*)?(?!Rollback\b)[^\s<-]/m },
+  { part: "rollback", pattern: /^--[ \t]*Rollback(?: notes)?\b[^:\n]*:[ \t]*(?:\n--[ \t]*)?(?!Lock impact:)[^\s<]/m },
 ] as const;
 
 /**
@@ -77,6 +77,13 @@ describe("missingParts", () => {
   it("does not count an empty section", () => {
     const empty = "-- #1234\n-- Lock impact:\n--\n-- Rollback:\n\nSELECT 1;";
     expect(missingParts(empty)).toEqual(["lock impact", "rollback"]);
+  });
+
+  it("does not take the next heading for the content of an empty section", () => {
+    const noLock = "-- #1234\n-- Lock impact:\n-- Rollback:\n--   DROP TABLE apiome.t;\n\nSELECT 1;";
+    expect(missingParts(noLock)).toEqual(["lock impact"]);
+    const noRollback = "-- #1234\n-- Rollback:\n-- Lock impact: none.\n\nSELECT 1;";
+    expect(missingParts(noRollback)).toEqual(["rollback"]);
   });
 
   it("rejects the template until it is filled in", () => {

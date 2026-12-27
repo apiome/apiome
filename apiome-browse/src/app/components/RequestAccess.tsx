@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * A plan card's **Request access** action — APX-1.3 (#6100).
  *
@@ -6,13 +8,14 @@
  * signed-in reader sees **Request access**; the request itself (choose an application, describe the
  * use case) arrives with My apps (APX-2.3, #6105), so until then the button is disabled and says so.
  *
- * Plain markup with no hooks, so a Server Component renders it; the page reads the session once and
- * passes `signedIn` to every card.
+ * The page is cached, so a card arrives signed out; the reader comes from the surrounding
+ * `ReaderProvider`, which asks once for all of them (RCB-30, #7609).
  */
 
 import Link from 'next/link';
 
 import { portalPath } from '../../../lib/portal/session';
+import { useReader } from './ReaderProvider';
 
 interface RequestAccessProps {
   /** The portal the product belongs to. */
@@ -23,12 +26,11 @@ interface RequestAccessProps {
   planSlug: string;
   /** The plan's name, for the accessible label. */
   planName: string;
-  /** Whether the reader is signed in to this portal. */
-  signedIn: boolean;
 }
 
-export function RequestAccess({ tenantSlug, returnTo, planSlug, planName, signedIn }: RequestAccessProps) {
-  if (!signedIn) {
+export function RequestAccess({ tenantSlug, returnTo, planSlug, planName }: RequestAccessProps) {
+  const reader = useReader();
+  if (!reader) {
     return (
       <Link
         className="product-plan-action"

@@ -98,9 +98,12 @@ semantics, and `retryAfterSeconds` works like `Retry-After`:
 Code `-32012` sits next to AGX-3.1's `-32010` (key rejected) and `-32011` (toolset unavailable).
 No refusal names the key, its prefix, the tenant or the toolset.
 
-Each refusal is written as one `agent_invocations` row with outcome `quota_rejected` and the reason
-as `error_code`, using the toolset's `target`. The rollups' `quota_rejections` therefore counts
-them.
+A refusal is written as an `agent_invocations` row with outcome `quota_rejected` and the reason as
+`error_code`, using the toolset's `target`. Each process writes at most one such row per key per
+second, so a client retrying in a tight loop cannot fill the audit queue. The rollups'
+`quota_rejections` therefore counts seconds with a refusal, not every refusal. Every refusal is logged
+(`agent_quota_rejected`), and `agent_quota_refusals_coalesced` gives the number left out between two
+rows.
 
 ### When the database misbehaves
 

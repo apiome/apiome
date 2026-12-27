@@ -21,6 +21,8 @@ dc stop caddy rest mcp mock studio apiome-worker apiome-scheduler
 
 - The web app reads the database itself, so stop it too, wherever it runs. Stopping the REST API alone isn't enough.
 - If the leak is surely in one place, such as the mock runtime, stopping only that is enough. If you aren't sure, stop everything.
+- The browse site keeps public pages in memory for up to 6 minutes, and reads the database itself. If what leaked is on a public page,
+  stop it wherever it runs; starting it again empties its copies. Purge the CDN too, if there is one.
 - If another web server is in front, have it answer `503` with one sentence: *Apiome is down for urgent maintenance.*
 
 **3. Save the evidence before you change anything.** `stop` keeps a container's log. **A redeploy, `dc down` and `dc up` with a new

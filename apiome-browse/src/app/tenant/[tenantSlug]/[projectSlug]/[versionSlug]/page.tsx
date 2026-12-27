@@ -4,29 +4,26 @@ import { buildMockBaseUrl } from '../../../../../../lib/mock/mockUrl';
 import { readTryItRelaySettings } from '../../../../../../lib/tryit/relayGuard';
 import { mintRelayToken } from '../../../../../../lib/tryit/relayToken';
 import { VersionClient } from './VersionClient';
-import { getReaderSession } from '../../../../portal/readerSession';
-import { sanitizeSearchInput } from '../../../../utils/searchValidation';
 
+/** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
+export function generateStaticParams() {
+  return [];
+}
+
+/**
+ * One version's page. It does not read its query: `?tab=` and `?find=` are read in the browser
+ * (`VersionClient`), and so is the signed-in reader, so one cached page serves everybody. The Try It
+ * token in it lasts two hours, far longer than the page is cached.
+ */
 export default async function VersionPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ tenantSlug: string; projectSlug: string; versionSlug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug, projectSlug, versionSlug } = await params;
-  const { tab, find } = await searchParams;
-  // BDX-1.3: `?find=` pre-fills the "find in this version" box (a search result deep link).
-  const initialFind = sanitizeSearchInput(Array.isArray(find) ? (find[0] ?? '') : (find ?? ''));
-  const initialTab = tab === 'feedback' ? 'feedback' : tab === 'changes' ? 'changes' : 'specification';
-  const [data, readerSession] = await Promise.all([
-    // One statement (DBP-1.27): the version, its facts, the sidebar's versions and the changelog's
-    // summary. The changelog's entries come with it only when the page opens on the Changes tab;
-    // otherwise the tab fetches them from `changes.json` when it is opened.
-    loadVersionPage(tenantSlug, projectSlug, versionSlug, initialTab === 'changes'),
-    // COL-4.4: the Feedback tab needs to know whether a reader of this portal is signed in.
-    getReaderSession(tenantSlug),
-  ]);
+  // One statement (DBP-1.27): the version, its facts, the sidebar's versions and the changelog's
+  // summary. The Changes tab fetches the entries from `changes.json` when it is opened.
+  const data = await loadVersionPage(tenantSlug, projectSlug, versionSlug);
 
   if (!data) {
     notFound();
@@ -61,9 +58,6 @@ export default async function VersionPage({
       restApiBaseUrl={restApiBaseUrl}
       mockBaseUrl={mockBaseUrl}
       tryItAccess={tryItAccess}
-      readerEmail={readerSession?.reader.email ?? null}
-      initialFind={initialFind}
-      initialTab={initialTab}
     />
   );
 }
