@@ -204,15 +204,26 @@ describe('resolveAccountDecision — targeted branches', () => {
       .toEqual({ action: 'reject', code: 'account-disabled' });
   });
 
-  test('disabled and not-yet-verified accounts are refused on both admission paths', () => {
+  test('disabled accounts are refused on both paths, a known identity of an unverified one too', () => {
     expect(resolveAccountDecision({ ...base, identity: { found: true, user: DISABLED_USER } }))
       .toEqual({ action: 'reject', code: 'account-disabled' });
     expect(resolveAccountDecision({ ...base, identity: { found: true, user: UNVERIFIED_USER } }))
       .toEqual({ action: 'reject', code: 'account-not-verified' });
     expect(resolveAccountDecision({ ...base, emailUser: DISABLED_USER }))
       .toEqual({ action: 'reject', code: 'account-disabled' });
+  });
+
+  test('a proven email adopts an account nobody confirmed (#7828)', () => {
+    // Anyone could sign up with this address; the provider proves whose it is.
     expect(resolveAccountDecision({ ...base, emailUser: UNVERIFIED_USER }))
-      .toEqual({ action: 'reject', code: 'account-not-verified' });
+      .toEqual({ action: 'adopt', user: UNVERIFIED_USER });
+    // Without that proof the account stays closed.
+    expect(resolveAccountDecision({ ...base, emailVerified: false, emailUser: UNVERIFIED_USER }))
+      .toEqual({ action: 'reject', code: 'unverified-email' });
+    expect(resolveAccountDecision({ ...base, emailUser: { ...UNVERIFIED_USER, enabled: false } }))
+      .toEqual({ action: 'reject', code: 'account-disabled' });
+    expect(resolveAccountDecision({ ...base, emailUser: { ...UNVERIFIED_USER, membershipSuspended: true } }))
+      .toEqual({ action: 'reject', code: 'membership-suspended' });
   });
 
   test('a missing provider user id is rejected as an incomplete profile', () => {
@@ -240,11 +251,14 @@ interface FakeStoreConfig {
   usersById?: Record<string, ResolutionUser>;
   usersByEmail?: Record<string, ResolutionUser>;
   linkResult?: { success: boolean; code?: any };
+  /** What `adoptUnverifiedUser` answers; left out, the store has no such method. */
+  adopts?: boolean;
 }
 
 function makeStore(config: FakeStoreConfig = {}) {
   const calls = {
     linkIdentity: [] as any[],
+    adoptUnverifiedUser: [] as string[],
     recordIdentityLogin: [] as any[],
     recordUserLogin: [] as string[],
     createPendingSignup: [] as any[],
@@ -255,6 +269,14 @@ function makeStore(config: FakeStoreConfig = {}) {
         ? { found: true, userId: config.identityUserId }
         : { found: false, userId: null };
     },
+    ...(config.adopts === undefined
+      ? {}
+      : {
+          async adoptUnverifiedUser(userId: string) {
+            calls.adoptUnverifiedUser.push(userId);
+            return config.adopts as boolean;
+          },
+        }),
     async getUserById(userId) {
       return config.usersById?.[userId] ?? null;
     },
@@ -332,6 +354,28 @@ describe('resolveOAuthSignIn — orchestration', () => {
       emailVerified: true,
       username: 'ada',
     });
+  });
+
+  test('(b) an unconfirmed account is adopted before the identity is linked (#7828)', async () => {
+    const { store, calls } = makeStore({ usersByEmail: { 'ada@example.com': UNVERIFIED_USER }, adopts: true });
+    const payload = makePayload();
+
+    await expect(resolveOAuthSignIn('github', payload, null, store)).resolves.toBe(true);
+
+    expect(calls.adoptUnverifiedUser).toEqual([UNVERIFIED_USER.id]);
+    expect(calls.linkIdentity[0].userId).toBe(UNVERIFIED_USER.id);
+    expect(payload.user).toMatchObject({ id: UNVERIFIED_USER.id });
+  });
+
+  test.each([
+    ['the account could not be adopted', false],
+    ['the store cannot adopt', undefined],
+  ])('(b) links nothing when %s', async (_label, adopts) => {
+    const { store, calls } = makeStore({ usersByEmail: { 'ada@example.com': UNVERIFIED_USER }, adopts });
+    await expect(resolveOAuthSignIn('github', makePayload(), null, store)).resolves.toBe(
+      '/login?error=account-not-verified'
+    );
+    expect(calls.linkIdentity).toHaveLength(0);
   });
 
   test('(b) a failed auto-link refuses the sign-in with the store code — never an unrecorded login', async () => {

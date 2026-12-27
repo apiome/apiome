@@ -117,14 +117,10 @@ def test_account_disabled_forced_on_both_admission_paths():
         assert (decision.action, decision.code) == (ACTION_REJECT, ACCOUNT_DISABLED), facts
 
 
-def test_account_not_verified_forced_on_both_admission_paths():
+def test_account_not_verified_forced_by_a_known_identity():
     unverified = ResolutionUser(id="u", enabled=True, verified=False)
-    for facts in (
-        _base(identity=ResolutionIdentity(found=True, user=unverified)),
-        _base(email_user=unverified),
-    ):
-        decision = resolve_account_decision(facts)
-        assert (decision.action, decision.code) == (ACTION_REJECT, ACCOUNT_NOT_VERIFIED), facts
+    decision = resolve_account_decision(_base(identity=ResolutionIdentity(found=True, user=unverified)))
+    assert (decision.action, decision.code) == (ACTION_REJECT, ACCOUNT_NOT_VERIFIED)
 
 
 def test_membership_suspended_forced_on_both_admission_paths():

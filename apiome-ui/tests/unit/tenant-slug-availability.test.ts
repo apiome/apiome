@@ -1,11 +1,10 @@
 /**
  * `checkTenantSlugAvailability` server action tests (OLO-4.2, #4206).
  *
- * The action probes `HEAD /v1/tenants/{slug}` with the caller's session
- * identity and maps 404 → available, 200/403 → taken. It never throws:
- * invalid slugs short-circuit before any network call, and every failure
- * (no session, REST unreachable, unexpected status) degrades to `unknown`
- * so the wizard fails open while provisioning still enforces uniqueness.
+ * The action asks `GET /v1/onboarding/slug-availability` as the signed-in user (#7828). It never
+ * throws: invalid slugs short-circuit before any network call, and every failure (no session, REST
+ * unreachable, unexpected status) degrades to `unknown` so the wizard fails open while provisioning
+ * still enforces uniqueness.
  */
 
 // Mocked explicitly: the `^@lib/` moduleNameMapper outranks the shared
@@ -19,7 +18,10 @@ import { checkTenantSlugAvailability } from '../../lib/auth/tenant-slug-availabi
 import { REST_API_BASE_URL } from '../../lib/rest-auth';
 
 const mockGetAuthSession = getAuthSession as jest.Mock;
-const mockFetch = jest.fn<Promise<{ status: number }>, [string, RequestInit]>();
+const mockFetch = jest.fn<Promise<{ status: number; json: () => Promise<unknown> }>, [string, RequestInit]>();
+
+/** A 200 answer from the endpoint. */
+const answer = (available: unknown) => ({ status: 200, json: async () => ({ slug: 'acme-corp', available }) });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -27,37 +29,37 @@ beforeEach(() => {
   mockGetAuthSession.mockResolvedValue({
     user: { user_id: 'user-1', email: 'user@example.com', name: 'User One' },
   });
-  mockFetch.mockResolvedValue({ status: 404 });
+  mockFetch.mockResolvedValue(answer(true));
 });
 
 describe('checkTenantSlugAvailability', () => {
-  it('reports an unclaimed slug (HEAD 404) as available', async () => {
+  it('reports a free slug as available', async () => {
     const result = await checkTenantSlugAvailability('acme-corp');
 
     expect(result).toEqual({ status: 'available' });
     expect(mockFetch).toHaveBeenCalledWith(
-      `${REST_API_BASE_URL}/tenants/acme-corp`,
-      expect.objectContaining({ method: 'HEAD', cache: 'no-store' })
+      `${REST_API_BASE_URL}/onboarding/slug-availability?slug=acme-corp`,
+      expect.objectContaining({ cache: 'no-store' })
     );
   });
 
-  it('reports an accessible existing tenant (HEAD 200) as taken', async () => {
-    mockFetch.mockResolvedValue({ status: 200 });
+  it('reports a held slug as taken', async () => {
+    mockFetch.mockResolvedValue(answer(false));
 
     expect(await checkTenantSlugAvailability('acme-corp')).toEqual({ status: 'taken' });
   });
 
-  it("reports another user's tenant (HEAD 403) as taken", async () => {
-    mockFetch.mockResolvedValue({ status: 403 });
+  it('degrades to unknown on an answer it cannot read', async () => {
+    mockFetch.mockResolvedValue(answer('yes'));
 
-    expect(await checkTenantSlugAvailability('acme-corp')).toEqual({ status: 'taken' });
+    expect(await checkTenantSlugAvailability('acme-corp')).toEqual({ status: 'unknown' });
   });
 
   it('normalizes whitespace and case before probing', async () => {
     await checkTenantSlugAvailability('  ACME-Corp  ');
 
     expect(mockFetch).toHaveBeenCalledWith(
-      `${REST_API_BASE_URL}/tenants/acme-corp`,
+      `${REST_API_BASE_URL}/onboarding/slug-availability?slug=acme-corp`,
       expect.anything()
     );
   });
@@ -86,7 +88,7 @@ describe('checkTenantSlugAvailability', () => {
   });
 
   it('degrades to unknown on an unexpected REST status', async () => {
-    mockFetch.mockResolvedValue({ status: 500 });
+    mockFetch.mockResolvedValue({ status: 500, json: async () => ({}) });
 
     expect(await checkTenantSlugAvailability('acme-corp')).toEqual({ status: 'unknown' });
   });

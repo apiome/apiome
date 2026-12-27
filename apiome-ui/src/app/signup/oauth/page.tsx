@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getOauthSignupPendingById } from "../../../../lib/db/oauth-signup";
+import { getOwnOauthSignup } from "../../../../lib/auth/oauth-signup-session";
 import OauthSignupClient from "./OauthSignupClient";
 
 function maskEmail(email: string): string {
@@ -19,7 +19,8 @@ export default async function OauthSignupPage({
     redirect("/login?error=SignupSessionExpired");
   }
 
-  const pending = await getOauthSignupPendingById(token);
+  // Null for a malformed or expired token, and for a link another browser started.
+  const pending = await getOwnOauthSignup(token);
   if (!pending) {
     redirect("/login?error=SignupSessionExpired");
   }

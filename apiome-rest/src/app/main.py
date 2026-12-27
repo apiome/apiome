@@ -151,6 +151,7 @@ from .model_search_routes import router as model_search_router
 from .notification_routes import router as notification_router
 from .observability import ObservabilityMiddleware, build_error_envelope
 from .onboarding_routes import router as onboarding_router
+from .onboarding_routes import slug_router as onboarding_slug_router
 from .openapi_enrichment import enrich_openapi_spec
 from .openapi_generator import generate_class_openapi_spec
 from .openapi_upgrade_routes import router as openapi_upgrade_router
@@ -331,7 +332,7 @@ app = FastAPI(
         "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, "
         "library items, imports, exports, governance, and MCP library surfaces."
     ),
-    version="1.799.13",
+    version="1.799.14",
 )
 
 
@@ -828,6 +829,7 @@ app.include_router(license_router)
 # First-tenant provisioning (OLO-4.3, #4207): atomic tenant + owner role +
 # free-tier entitlements for the onboarding wizard and OAuth signup.
 app.include_router(onboarding_router)
+app.include_router(onboarding_slug_router)
 app.include_router(mcp_policy_router)
 # MCP API key lifecycle (MTG-3.2, #4776): tenant-admin CRUD over mcp_api_keys.
 app.include_router(mcp_key_router)

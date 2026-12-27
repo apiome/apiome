@@ -13,6 +13,7 @@ import itertools
 from app.account_resolution import (
     ACCOUNT_DISABLED,
     ACCOUNT_NOT_VERIFIED,
+    ACTION_ADOPT,
     ACTION_AUTO_LINK,
     ACTION_LINK_TO_SESSION,
     ACTION_REJECT,
@@ -183,12 +184,20 @@ def test_dangling_identity_refused_as_disabled():
     assert decision.code == ACCOUNT_DISABLED
 
 
-def test_disabled_and_not_verified_accounts_refused_on_both_paths():
+def test_proven_email_adopts_an_unverified_account():
+    # #7828: anyone could sign up with this address; the provider proves whose it is.
+    decision = resolve_account_decision(_base(email_user=UNVERIFIED_USER))
+    assert (decision.action, decision.user_id) == (ACTION_ADOPT, UNVERIFIED_USER.id)
+    # Without that proof the account stays closed.
+    decision = resolve_account_decision(_base(email_verified=False, email_user=UNVERIFIED_USER))
+    assert (decision.action, decision.code) == (ACTION_REJECT, UNVERIFIED_EMAIL)
+
+
+def test_disabled_accounts_refused_on_both_paths_and_unverified_known_identities():
     for facts, code in (
         (_base(identity=ResolutionIdentity(found=True, user=DISABLED_USER)), ACCOUNT_DISABLED),
         (_base(identity=ResolutionIdentity(found=True, user=UNVERIFIED_USER)), ACCOUNT_NOT_VERIFIED),
         (_base(email_user=DISABLED_USER), ACCOUNT_DISABLED),
-        (_base(email_user=UNVERIFIED_USER), ACCOUNT_NOT_VERIFIED),
     ):
         decision = resolve_account_decision(facts)
         assert decision.action == ACTION_REJECT, facts

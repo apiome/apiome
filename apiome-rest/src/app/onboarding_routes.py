@@ -16,15 +16,23 @@ the UI calls this endpoint to transition that pending membership to
 ``active``. Only the caller's own membership can be activated, and a
 ``suspended`` membership is never reactivated by logging in.
 
+``POST /v1/onboarding/oauth-signup`` (RCU-24, #7828) completes a provider
+sign-up: the account, its provider identity and its tenant are created in one
+transaction, so a refused slug leaves nothing behind.
+
+``GET /v1/onboarding/slug-availability`` (RCU-24, #7828) answers whether a tenant
+slug is free, for the live check of the sign-up form and the onboarding wizard.
+
 These endpoints are the single provisioning path: the onboarding wizard, the
 OAuth-signup server action (``apiome-ui/lib/auth/oauth-signup-actions.ts``),
 and the sign-in arrival hook all call them instead of issuing their own DB
 writes.
 
-Both endpoints sit on the auth surface, so they carry dedicated per-IP and
+The endpoints sit on the auth surface, so they carry dedicated per-IP and
 per-account rate-limit budgets (OLO-7.1, #4223 — see :mod:`app.auth_rate_limit`)
 on top of the global middleware; over-budget calls get a structured 429 with
-``Retry-After``.
+``Retry-After``. The slug check is the exception: it runs as the person types, so it
+only has the global limit and never spends the budget the sign-up itself needs.
 """
 
 from __future__ import annotations
@@ -34,7 +42,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from .auth import normalize_user_id, validate_session_credentials
 from .auth_rate_limit import (
@@ -42,6 +50,8 @@ from .auth_rate_limit import (
     enforce_auth_ip_rate_limit,
 )
 from .database import (
+    SignupAccountConflictError,
+    SignupSessionExpiredError,
     TenantCapReachedError,
     TenantProvisioningError,
     TenantSlugConflictError,
@@ -52,6 +62,8 @@ from .models import (
     FirstTenantProvisionResponse,
     MembershipActivationRequest,
     MembershipActivationResponse,
+    OAuthSignupRequest,
+    SlugAvailabilityResponse,
     TenantProvisionedSchema,
     WizardStateResponse,
     WizardStateUpsertRequest,
@@ -79,6 +91,9 @@ router = APIRouter(
     dependencies=[Depends(enforce_auth_ip_rate_limit)],
 )
 
+#: The slug check's router: the same prefix and tag, without the auth-surface budgets.
+slug_router = APIRouter(prefix="/v1/onboarding", tags=["onboarding"])
+
 
 def _format_created(value: Any) -> Optional[str]:
     """Render a created_at column value as an ISO date string, or None."""
@@ -91,6 +106,74 @@ def _format_created(value: Any) -> Optional[str]:
     if isinstance(value, str):
         return value[:10]
     return None
+
+
+def _require_provisioning_user(session: Dict[str, Any]) -> str:
+    """The user a tenant may be provisioned for, or raise.
+
+    Args:
+        session: The validated session credentials.
+
+    Returns:
+        The caller's canonical UUID string.
+
+    Raises:
+        HTTPException: 403 for API-key sessions, 401 for a missing user id.
+    """
+    if session.get("auth_method") != "jwt":
+        # API keys are tenant-scoped credentials; only a user session may
+        # bootstrap new tenants.
+        raise HTTPException(
+            status_code=403,
+            detail="Tenant provisioning requires a user session, not an API key",
+        )
+    user_id = normalize_user_id(session.get("user_id"))
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Missing user identifier")
+    return user_id
+
+
+def _resolve_slug(raw: Optional[str], name: str) -> str:
+    """The tenant slug to provision: the one given, else one derived from the name.
+
+    Args:
+        raw: The slug from the request, if any.
+        name: The organization name to derive a slug from.
+
+    Returns:
+        The normalized, valid slug.
+
+    Raises:
+        HTTPException: 400 when the slug is not valid.
+    """
+    slug = (raw or "").strip().lower() or generate_tenant_slug(name)
+    slug_error = validate_tenant_slug(slug)
+    if slug_error:
+        raise HTTPException(status_code=400, detail=slug_error)
+    return slug
+
+
+@slug_router.get(
+    "/slug-availability",
+    response_model=SlugAvailabilityResponse,
+    responses={
+        400: {"description": "``slug`` is not a valid tenant slug."},
+        401: {"description": "Missing or invalid session credentials."},
+        403: {"description": "API-key sessions cannot provision tenants."},
+    },
+)
+def get_slug_availability(
+    slug: str = Query(..., description="Candidate tenant slug; trimmed and lowercased."),
+    session: Dict[str, Any] = Depends(validate_session_credentials),
+) -> SlugAvailabilityResponse:
+    """Whether a new tenant can take a slug.
+
+    A deleted tenant keeps its slug reserved, so it counts as taken. The answer never says who holds the
+    slug, and it is advisory: provisioning checks again.
+    """
+    _require_provisioning_user(session)
+    candidate = _resolve_slug(slug, "")
+    return SlugAvailabilityResponse(slug=candidate, available=not db.tenant_slug_taken(candidate))
 
 
 @router.post(
@@ -134,17 +217,7 @@ def provision_first_tenant(
     user already at their ``max_tenants`` cap returns 403 ``tenant-cap-reached``
     (the license enforcement guard, OLO-5.3 #4213).
     """
-    if session.get("auth_method") != "jwt":
-        # API keys are tenant-scoped credentials; only a user session may
-        # bootstrap new tenants.
-        raise HTTPException(
-            status_code=403,
-            detail="Tenant provisioning requires a user session, not an API key",
-        )
-
-    user_id = normalize_user_id(session.get("user_id"))
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Missing user identifier")
+    user_id = _require_provisioning_user(session)
 
     # Per-account budget (OLO-7.1): the per-IP budget already ran as a router
     # dependency; this stops one account spraying provisioning from many IPs.
@@ -154,11 +227,7 @@ def provision_first_tenant(
     if not name:
         raise HTTPException(status_code=400, detail="Organization name is required")
 
-    raw_slug = (payload.slug or "").strip().lower()
-    slug = raw_slug if raw_slug else generate_tenant_slug(name)
-    slug_error = validate_tenant_slug(slug)
-    if slug_error:
-        raise HTTPException(status_code=400, detail=slug_error)
+    slug = _resolve_slug(payload.slug, name)
 
     try:
         tenant = db.provision_first_tenant(user_id, name, slug)
@@ -174,8 +243,24 @@ def provision_first_tenant(
         logger.error("first-tenant provisioning failed for user %s: %s", user_id, e.message)
         raise HTTPException(status_code=500, detail={"code": e.code, "message": e.message})
 
+    return _provisioned_response(tenant, user_id, payload.provision_sample_project)
+
+
+def _provisioned_response(
+    tenant: Dict[str, Any], user_id: str, with_sample_project: bool
+) -> FirstTenantProvisionResponse:
+    """Seed the sample project into a tenant just created, and build the response.
+
+    Args:
+        tenant: The created tenant row.
+        user_id: The tenant's owner.
+        with_sample_project: Whether to seed the sample project.
+
+    Returns:
+        The response body.
+    """
     sample_project_id: Optional[str] = None
-    if payload.provision_sample_project:
+    if with_sample_project:
         # Best-effort: a fresh tenant may simply start empty; never fail the
         # committed provisioning over the sample seed.
         try:
@@ -196,8 +281,8 @@ def provision_first_tenant(
     )
 
 
-def _normalize_tenant_id(value: Any) -> Optional[str]:
-    """Return the canonical UUID string for a tenant id, or None when invalid.
+def _normalize_uuid(value: Any) -> Optional[str]:
+    """Return the canonical UUID string for an id, or None when invalid.
 
     Guarding here keeps malformed ids out of the ``::uuid`` casts in the
     database layer (which would raise on a non-UUID string).
@@ -209,6 +294,81 @@ def _normalize_tenant_id(value: Any) -> Optional[str]:
         return str(uuid.UUID(text))
     except ValueError:
         return None
+
+
+@router.post(
+    "/oauth-signup",
+    response_model=FirstTenantProvisionResponse,
+    status_code=201,
+    responses={
+        400: {"description": "Invalid name, organization name or slug."},
+        401: {"description": "Missing or invalid session credentials."},
+        403: {"description": "API-key sessions cannot provision tenants."},
+        404: {
+            "description": (
+                "Structured: ``signup-session-expired`` when the pending sign-up is "
+                "unknown, already used or expired."
+            )
+        },
+        409: {
+            "description": (
+                "Structured conflict: ``tenant-slug-taken`` when a tenant, a deleted "
+                "one included, holds the slug; ``signup-account-exists`` when the "
+                "caller, the address or the provider identity already has an account."
+            )
+        },
+        429: {"description": "Structured throttle (OLO-7.1): ``auth-rate-limited``."},
+    },
+)
+def complete_oauth_signup(
+    payload: OAuthSignupRequest,
+    session: Dict[str, Any] = Depends(validate_session_credentials),
+) -> FirstTenantProvisionResponse:
+    """
+    Complete a provider sign-up: create the account, bind the provider identity and provision the tenant.
+
+    Called by apiome-ui, which signs a session for the id the new account will get. A caller who already
+    has an account is refused, so no signed-in user can complete somebody else's sign-up.
+
+    All-or-nothing: when the slug is taken no account is left behind, and the pending sign-up can be
+    submitted again.
+    """
+    user_id = _require_provisioning_user(session)
+    enforce_auth_account_rate_limit(user_id)
+
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    organization = payload.organization_name.strip()
+    if not organization:
+        raise HTTPException(status_code=400, detail="Organization name is required")
+    slug = _resolve_slug(payload.slug, organization)
+
+    try:
+        # A pending id that is no UUID cannot name a sign-up: the same answer as an expired one.
+        pending_id = _normalize_uuid(payload.pending_id)
+        if not pending_id:
+            raise SignupSessionExpiredError("The sign-up session expired or was already used")
+        tenant = db.provision_oauth_signup(
+            user_id,
+            pending_id,
+            name,
+            organization,
+            slug,
+            username=payload.username,
+            email_verified=payload.email_verified,
+            token_expires_at=payload.token_expires_at,
+            profile_data=payload.profile_data,
+        )
+    except SignupSessionExpiredError as e:
+        raise HTTPException(status_code=404, detail={"code": e.code, "message": e.message})
+    except (SignupAccountConflictError, TenantSlugConflictError) as e:
+        raise HTTPException(status_code=409, detail={"code": e.code, "message": e.message})
+    except TenantProvisioningError as e:
+        logger.error("provider sign-up failed: %s", e.message)
+        raise HTTPException(status_code=500, detail={"code": e.code, "message": e.message})
+
+    return _provisioned_response(tenant, user_id, True)
 
 
 @router.post(
@@ -266,7 +426,7 @@ def activate_membership(
     # Per-account budget (OLO-7.1); the per-IP budget ran as a router dependency.
     enforce_auth_account_rate_limit(user_id)
 
-    tenant_id = _normalize_tenant_id(payload.tenant_id)
+    tenant_id = _normalize_uuid(payload.tenant_id)
     if not tenant_id:
         raise HTTPException(status_code=400, detail="tenant_id must be a UUID")
 

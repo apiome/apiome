@@ -297,6 +297,15 @@ describe('/signup/verify', () => {
     expect(screen.getByTestId('signup-resend-sent')).toBeInTheDocument();
   });
 
+  it('says sign-up is closed, without offering another link that could not work (#7828)', () => {
+    render(<VerifyEmailClient token={TOKEN} initialResult={{ state: 'signup-closed' }} />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sign-up is not open to this address' })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('signup-resend')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  });
+
   it('shows the rate-limit copy when a resend is refused', async () => {
     mockResend.mockResolvedValue({ ok: false, code: 'email-signup-rate-limited' });
     render(<VerifyEmailClient token={TOKEN} initialResult={{ state: 'expired' }} />);

@@ -7,10 +7,7 @@ import {
 } from './entitlement-limits-from-license-seats';
 import { insertFreeTierEntitlements } from './plan-entitlements';
 import { rollbackWith, withTransaction } from './with-transaction';
-import {
-  upsertCredentialAccountPassword,
-  clearCredentialAccountPassword,
-} from './credential-account';
+import { upsertCredentialAccountPassword } from './credential-account';
 import { tenantPurgeGraceDays } from './tenant-purge';
 
 import {
@@ -273,38 +270,6 @@ export async function createUser(
     return successResponse({ user: result.rows[0] });
   } catch (error: any) {
     console.error('Error creating user:', error);
-    return errorResponse(error.message);
-  }
-}
-
-/**
- * Clears a user's password to the empty-string "no usable credential" sentinel.
- *
- * `apiome.users.password` is `NOT NULL`, so an account with no password login is represented by
- * an empty string (credentials login treats a falsy password as "no password"). OAuth self-signup
- * provisions the user with a throwaway random password to satisfy the column, then calls this to
- * mark the account password-less — which is what lets the OLO-2.4 last-sign-in-method guard tell a
- * genuine credentials user (who may unlink their last identity) from an OAuth-only user (who may
- * not). A user can later establish a real password through the normal credential flow.
- *
- * @param userId The user to mark password-less.
- * @returns JSON string `{ success: boolean, error? }`.
- */
-export async function clearUserPassword(userId: string) {
-  try {
-    const result = await connectionPool.query(
-      "UPDATE apiome.users SET password = '', updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING id",
-      [userId]
-    );
-    if (result.rowCount === 0) {
-      return errorResponse('User not found');
-    }
-    // Mark the account password-less on the Better Auth model too (OLO-10.5): remove the credential
-    // account row so no email/password login survives the relocation. Best-effort.
-    await clearCredentialAccountPassword(result.rows[0].id);
-    return successResponse({ id: result.rows[0].id });
-  } catch (error: any) {
-    console.error('Error clearing user password:', error);
     return errorResponse(error.message);
   }
 }

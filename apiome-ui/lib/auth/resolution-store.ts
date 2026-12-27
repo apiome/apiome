@@ -14,6 +14,7 @@
  */
 
 import * as helper from '../db/helper';
+import { adoptUnverifiedAccount } from '../db/email-verification';
 import { upsertOauthSignupPending } from '../db/oauth-signup';
 import { syncProviderAccountRow } from '../db/provider-account';
 import type { ResolutionStore, ResolutionUser } from './account-resolution';
@@ -74,6 +75,10 @@ export const resolutionStore: ResolutionStore = {
       )
     );
     return { success: !!parsed.success, code: parsed.code };
+  },
+
+  async adoptUnverifiedUser(userId) {
+    return adoptUnverifiedAccount(userId);
   },
 
   async recordIdentityLogin(provider, providerUserId, email, emailVerified) {

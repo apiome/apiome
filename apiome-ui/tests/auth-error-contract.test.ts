@@ -151,15 +151,11 @@ describe('each contract code has an emission path forcing it', () => {
     });
   });
 
-  test('account-not-verified: an unverified account is refused on both admission paths', () => {
+  test('account-not-verified: a known identity of an unverified account is refused', () => {
     const unverified: ResolutionUser = { id: 'u', enabled: true, verified: false };
     expect(
       resolveAccountDecision({ ...baseInput, identity: { found: true, user: unverified } })
     ).toEqual({ action: 'reject', code: AUTH_ERROR_CODES.ACCOUNT_NOT_VERIFIED });
-    expect(resolveAccountDecision({ ...baseInput, emailUser: unverified })).toEqual({
-      action: 'reject',
-      code: AUTH_ERROR_CODES.ACCOUNT_NOT_VERIFIED,
-    });
   });
 
   test('membership-suspended: a suspended membership is refused on both admission paths', () => {

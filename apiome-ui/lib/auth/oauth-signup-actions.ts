@@ -1,19 +1,15 @@
 'use server';
 
 import crypto from 'crypto';
-import { createUser, deleteUser, clearUserPassword } from '../db/admin-helper';
-import { linkExternalAccount, isTenantSlugTaken } from '../db/helper';
 import { resolveOAuthEmailVerified } from './account-resolution';
 import { signupRejectionCode } from './signup-policy';
 import { resolveSignupPolicy } from './signup-policy-resolver';
 import { getAuthErrorCopy } from '@/app/login/auth-error-copy';
-import {
-  getOauthSignupPendingById,
-  deleteOauthSignupPendingById,
-  insertAuthOneTimeCode,
-} from '../db/oauth-signup';
-import { provisionFirstTenantViaRest } from './first-tenant-provisioning';
+import { insertAuthOneTimeCode } from '../db/oauth-signup';
+import { completeOAuthSignupViaRest, SIGNUP_SESSION_EXPIRED_MESSAGE } from './first-tenant-provisioning';
+import { clearOauthSignupCookie, getOwnOauthSignup } from './oauth-signup-session';
 import type { SlugAvailabilityResult } from './slug-availability';
+import { probeTenantSlug } from './slug-probe';
 import { generateTenantSlug, validateTenantSlug } from './tenant-slug';
 
 export type CompleteOAuthSignupResult =
@@ -24,21 +20,14 @@ export type CompleteOAuthSignupResult =
  * Check whether an organization slug is free, for the live chip on the OAuth
  * sign-up card (HIVE-4.3, #5297).
  *
- * The onboarding wizard's probe (`checkTenantSlugAvailability`) cannot serve
- * this screen: it identifies the caller from their session, and the reader here
- * has no account yet — every answer would be `unknown`. So this action proves
- * the caller instead with the pending-signup id they already hold, then asks the
- * database the same question `createTenant` asks before inserting.
+ * The onboarding wizard's probe (`checkTenantSlugAvailability`) identifies the caller from their
+ * session, and the reader here has no account yet. So this action proves the caller with the
+ * pending sign-up this browser started, then asks the same REST endpoint ({@link probeTenantSlug}).
  *
  * Misuse safeguards — tenant slugs are otherwise not enumerable by strangers:
- * - **The pending id gates it.** No live sign-up session, no verdict: an expired
- *   or unknown id answers `unknown`, which is also what a caller with no id at
- *   all sees. The id is single-use and hour-lived (`oauth_signup_pending`).
- * - The slug is shape-validated before it reaches the query, and the query is
- *   parameterized, so arbitrary strings never reach SQL.
+ * - **The pending sign-up gates it.** No live sign-up session of this browser, no verdict: any
+ *   other token answers `unknown`.
  * - The answer is one bit — free or not — and never names the tenant holding it.
- * - Failures degrade to `unknown` rather than throwing: the chip is advisory and
- *   {@link completeOAuthSignup} re-checks uniqueness when the form is submitted.
  *
  * @param pendingId The `oauth_signup_pending` id from the sign-up link's token.
  * @param slugInput Candidate slug (whitespace/case are normalized here).
@@ -48,28 +37,24 @@ export async function checkOauthSignupSlugAvailability(
   pendingId: string,
   slugInput: string
 ): Promise<SlugAvailabilityResult> {
-  const slug = (slugInput ?? '').trim().toLowerCase();
-  const slugError = validateTenantSlug(slug);
-  if (slugError) {
-    return { status: 'invalid', error: slugError };
-  }
-
-  try {
-    const pending = await getOauthSignupPendingById(pendingId);
-    if (!pending) return { status: 'unknown' };
-    return { status: (await isTenantSlugTaken(slug)) ? 'taken' : 'available' };
-  } catch (error) {
-    console.error('[checkOauthSignupSlugAvailability] availability probe failed:', error);
-    return { status: 'unknown' };
-  }
+  return probeTenantSlug(slugInput, async () => {
+    const pending = await getOwnOauthSignup(pendingId);
+    // The endpoint wants a user session; nobody has this id, so the token can do nothing else.
+    return pending ? { user_id: crypto.randomUUID(), email: pending.email } : null;
+  });
 }
 
 /**
- * Completes OAuth self-signup: creates the user, links the provider, then
- * provisions the tenant (with Owner role, free-tier entitlements, and sample
- * project) through the atomic REST endpoint `POST /v1/onboarding/first-tenant`
- * (OLO-4.3, #4207) — the same single provisioning path the onboarding wizard
- * uses. Returns a one-time login code on success.
+ * Completes OAuth self-signup: creates the account, links the provider and provisions the tenant
+ * (with Owner role, free-tier entitlements and sample project) through the atomic REST endpoint
+ * `POST /v1/onboarding/oauth-signup` (#7828). A refusal — a taken slug, for example — leaves nothing
+ * behind, so the form can be corrected and sent again. Returns a one-time login code on success.
+ *
+ * @param pendingId The `oauth_signup_pending` id; must be the sign-up this browser started.
+ * @param displayName The person's name.
+ * @param tenantDisplayName Organization name.
+ * @param tenantSlugInput Organization slug; derived from the name when blank.
+ * @returns The one-time code, or an error to show on the form.
  */
 export async function completeOAuthSignup(
   pendingId: string,
@@ -86,9 +71,9 @@ export async function completeOAuthSignup(
   const slugErr = validateTenantSlug(slugRaw);
   if (slugErr) return { success: false, error: slugErr };
 
-  const pending = await getOauthSignupPendingById(pendingId);
+  const pending = await getOwnOauthSignup(pendingId);
   if (!pending) {
-    return { success: false, error: 'Signup session expired or invalid. Please start again from the login page.' };
+    return { success: false, error: SIGNUP_SESSION_EXPIRED_MESSAGE };
   }
 
   const email = pending.email?.trim().toLowerCase();
@@ -110,24 +95,6 @@ export async function completeOAuthSignup(
   const account = pending.account_json || {};
   const profile = pending.profile_json || {};
 
-  // A throwaway password satisfies the NOT NULL column during creation; it is cleared immediately
-  // below so the OAuth-only account is genuinely password-less — its linked identity is its only
-  // sign-in method, which is what the OLO-2.4 last-sign-in-method unlink guard relies on.
-  const randomPassword = `${crypto.randomBytes(32).toString('hex')}!Aa1`;
-
-  const userRes = await createUser(name, email, randomPassword, true, true);
-  const userParsed = JSON.parse(userRes);
-  if (!userParsed.success || !userParsed.user?.id) {
-    return { success: false, error: userParsed.error || 'Could not create user' };
-  }
-
-  const userId: string = userParsed.user.id;
-
-  // Mark the freshly-created OAuth account as password-less (no usable credentials login).
-  await clearUserPassword(userId);
-
-  const accessToken = typeof account.access_token === 'string' ? account.access_token : null;
-  const refreshToken = typeof account.refresh_token === 'string' ? account.refresh_token : null;
   const exp = account.expires_at;
   const tokenExpiresAt =
     typeof exp === 'number' ? new Date(exp * 1000) : exp instanceof Date ? exp : null;
@@ -157,42 +124,19 @@ export async function completeOAuthSignup(
   // set `email_verified`); default to unverified when no signal is present. See OLO-1.2 / 2.5.
   const emailVerified = resolveOAuthEmailVerified(profile, account);
 
-  const linkRes = await linkExternalAccount(
-    userId,
-    pending.provider,
-    pending.provider_account_id,
-    email,
-    providerUsername,
-    accessToken,
-    refreshToken,
+  // The account's id is chosen here because the REST session is signed for it; the endpoint refuses
+  // an id that already has an account.
+  const userId = crypto.randomUUID();
+  const created = await completeOAuthSignupViaRest({ user_id: userId, email, name }, orgName, slugRaw, {
+    pendingId,
+    username: providerUsername,
+    emailVerified,
     tokenExpiresAt,
     profileData,
-    emailVerified
-  );
-  const linkParsed = JSON.parse(linkRes);
-  if (!linkParsed.success) {
-    await deleteUser(userId);
-    return { success: false, error: linkParsed.error || 'Could not link OAuth account' };
-  }
+  });
+  if (!created.success) return { success: false, error: created.error };
 
-  // Atomic tenant provisioning (tenant + membership + Owner role + free-tier
-  // entitlements + best-effort sample project). All-or-nothing on the REST
-  // side, so the only compensation ever needed here is removing the
-  // just-created user.
-  const provisionRes = await provisionFirstTenantViaRest(
-    { user_id: userId, email, name },
-    orgName,
-    slugRaw
-  );
-  if (!provisionRes.success) {
-    await deleteUser(userId);
-    return { success: false, error: provisionRes.error };
-  }
-
-  const tenantId: string = provisionRes.tenant.id;
-
-  await deleteOauthSignupPendingById(pendingId);
-
-  const oneTimeCode = await insertAuthOneTimeCode(userId, tenantId);
+  await clearOauthSignupCookie();
+  const oneTimeCode = await insertAuthOneTimeCode(userId, created.tenant.id);
   return { success: true, oneTimeCode };
 }

@@ -119,8 +119,9 @@ not available. Restart apiome-ui after changing them.
 
 The sign-up policy above applies to email sign-up exactly as it does to providers. Other rules:
 
-- **No account can be used before its email is confirmed.** The confirmation link works once and
-  expires after 24 hours; each new email replaces the previous link.
+- **No account exists before its email is confirmed.** The confirmation link creates it. The link
+  works once and expires after 24 hours; each new email replaces the previous link. Until then the
+  address stays free, so its owner can still sign in with a provider such as Google or GitHub.
 - **The form never says whether an address is registered.** Someone who signs up with an address
   that already has an account sees the same *Check your email* page; the owner of the address gets
   an email saying the account exists, with a sign-in link, or that the account is disabled.
@@ -129,7 +130,8 @@ The sign-up policy above applies to email sign-up exactly as it does to provider
 - **Disposable addresses are refused**, and an optional security check can sit on the form — see
   [Abuse protection](#abuse-protection).
 
-Confirmation links are stored only as a hash, in the `apiome.email_verification_token` table.
+Confirmation links are stored only as a hash, in the `apiome.email_verification_token` table, with the
+name, the address and the hashed password of the sign-up.
 
 ### Terms and privacy links
 

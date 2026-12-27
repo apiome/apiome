@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.799.13
+  version: 1.799.14
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -100223,6 +100223,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for provision first tenantresponse422.
+  /v1/onboarding/oauth-signup:
+    post:
+      tags:
+      - onboarding
+      summary: Complete Oauth Signup
+      description: 'Complete a provider sign-up: create the account, bind the provider
+        identity and provision the tenant.
+
+
+        Called by apiome-ui, which signs a session for the id the new account will
+        get. A caller who already
+
+        has an account is refused, so no signed-in user can complete somebody else''s
+        sign-up.
+
+
+        All-or-nothing: when the slug is taken no account is left behind, and the
+        pending sign-up can be
+
+        submitted again.'
+      operationId: complete_oauth_signup_v1_onboarding_oauth_signup_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Complete OAuth Signupauthorization schema.
+          - type: 'null'
+            description: Complete OAuth Signupauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Complete OAuth Signup Xapikey schema.
+          - type: 'null'
+            description: Complete OAuth Signup Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthSignupRequest'
+              description: Request body for complete oauth signuprequest.
+        description: Request body for complete oauth signup.
+      responses:
+        '201':
+          description: Successful response for complete oauth signup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FirstTenantProvisionResponse'
+                description: Response payload for complete oauth signupresponse201.
+        '400':
+          description: Invalid name, organization name or slug.
+        '401':
+          description: Missing or invalid session credentials.
+        '403':
+          description: API-key sessions cannot provision tenants.
+        '404':
+          description: 'Structured: ``signup-session-expired`` when the pending sign-up
+            is unknown, already used or expired.'
+        '409':
+          description: 'Structured conflict: ``tenant-slug-taken`` when a tenant,
+            a deleted one included, holds the slug; ``signup-account-exists`` when
+            the caller, the address or the provider identity already has an account.'
+        '429':
+          description: 'Structured throttle (OLO-7.1): ``auth-rate-limited``.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for complete oauth signupresponse422.
   /v1/onboarding/membership-activation:
     post:
       tags:
@@ -100492,6 +100577,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for delete wizard stateresponse422.
+  /v1/onboarding/slug-availability:
+    get:
+      tags:
+      - onboarding
+      summary: Get Slug Availability
+      description: 'Whether a new tenant can take a slug.
+
+
+        A deleted tenant keeps its slug reserved, so it counts as taken. The answer
+        never says who holds the
+
+        slug, and it is advisory: provisioning checks again.'
+      operationId: get_slug_availability_v1_onboarding_slug_availability_get
+      parameters:
+      - name: slug
+        in: query
+        required: true
+        schema:
+          type: string
+          description: Candidate tenant slug; trimmed and lowercased.
+          title: Slug
+        description: Candidate tenant slug; trimmed and lowercased.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get Slug Availabilityauthorization schema.
+          - type: 'null'
+            description: Get Slug Availabilityauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get Slug Availability Xapikey schema.
+          - type: 'null'
+            description: Get Slug Availability Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for get slug availability.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlugAvailabilityResponse'
+                description: Response payload for get slug availabilityresponse200.
+        '400':
+          description: '``slug`` is not a valid tenant slug.'
+        '401':
+          description: Missing or invalid session credentials.
+        '403':
+          description: API-key sessions cannot provision tenants.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for get slug availabilityresponse422.
   /v1/tenants/{tenant_slug}/mcp-policy:
     get:
       tags:
@@ -191245,6 +191398,81 @@ components:
       - created_at
       title: NotificationRecord
       description: One stored notification, as the caller's inbox returns it.
+    OAuthSignupRequest:
+      properties:
+        pending_id:
+          type: string
+          title: Pending Id
+          description: Id of the pending provider sign-up.
+          example: pending_01h2xcejqtf3fz5y5j0v8k9m2p
+        name:
+          type: string
+          maxLength: 255
+          title: Name
+          description: The person's display name.
+          example: Pet
+        organization_name:
+          type: string
+          maxLength: 255
+          title: Organization Name
+          description: Organization display name.
+          example: Example
+        slug:
+          anyOf:
+          - type: string
+            description: Request body for oauth signup.
+          - type: 'null'
+            description: Request body for oauth signup.
+          title: Slug
+          description: Tenant slug; derived from the organization name when omitted
+            or blank.
+        username:
+          anyOf:
+          - type: string
+            maxLength: 255
+            description: Request body for oauth signup.
+          - type: 'null'
+            description: Request body for oauth signup.
+          title: Username
+          description: The person's username at the provider.
+        email_verified:
+          type: boolean
+          title: Email Verified
+          description: Whether the provider proved the address.
+          default: false
+          example: false
+        token_expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Request body for oauth signup.
+          - type: 'null'
+            description: Request body for oauth signup.
+          title: Token Expires At
+          description: When the provider's access token expires.
+        profile_data:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Request body for oauth signup.
+          - type: 'null'
+            description: Request body for oauth signup.
+          title: Profile Data
+          description: Provider profile fields kept with the identity (name, avatar,
+            profile URL).
+      type: object
+      required:
+      - pending_id
+      - name
+      - organization_name
+      title: OAuthSignupRequest
+      description: 'Body of ``POST /v1/onboarding/oauth-signup`` (RCU-24, #7828).
+
+
+        The provider, its account id, the address and the provider tokens are read
+        from the pending sign-up,
+
+        so they are not part of the body.'
     ObjectStorageDeliveryRequest:
       properties:
         credentialId:
@@ -220715,6 +220943,24 @@ components:
       - reason
       title: SkippedPact
       description: A pact the run chose but did not verify, with the reason.
+    SlugAvailabilityResponse:
+      properties:
+        slug:
+          type: string
+          title: Slug
+          description: The slug that was checked, trimmed and lowercased.
+          example: pet-store
+        available:
+          type: boolean
+          title: Available
+          description: False when a tenant holds the slug, a deleted one included.
+          example: false
+      type: object
+      required:
+      - slug
+      - available
+      title: SlugAvailabilityResponse
+      description: 'Result of ``GET /v1/onboarding/slug-availability`` (RCU-24, #7828).'
     SourceApplyRequest:
       properties:
         sourceText:
