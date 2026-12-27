@@ -176,7 +176,7 @@ dev = [
 
 [[package]]
 name = "apiome-rest"
-version = "1.987.14"
+version = "1.987.15"
 source = { editable = "../apiome-rest" }
 dependencies = [
     { name = "aiokafka" },
@@ -250,7 +250,7 @@ requires-dist = [
     { name = "pgvector", specifier = ">=0.4.2,<0.5" },
     { name = "protobuf", specifier = ">=5.28.0,<7" },
     { name = "psycopg2-binary", specifier = ">=2.9.9" },
-    { name = "pydantic", specifier = ">=2.9.2" },
+    { name = "pydantic", specifier = ">=2.12" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "pydicom", specifier = ">=3.0.0" },
     { name = "pyjwt", specifier = ">=2.15.0" },

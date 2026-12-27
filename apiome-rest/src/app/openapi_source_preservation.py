@@ -167,26 +167,18 @@ def strip_source_extra(node: Any) -> Any:
 
     Used for digests here and by both canonical fingerprints, so the preserved source never
     changes a model's identity.
-
-    It runs on every import, over the whole model, whatever the format. So it calls itself for
-    containers only: most of a model is scalars, and a call for each doubled the cost of a
-    fingerprint (#8105).
     """
     if isinstance(node, dict):
         return {
             key: (
-                (
-                    {k: strip_source_extra(v) for k, v in value.items() if k != OPENAPI_SOURCE_EXTRA}
-                    if key == "extras" and isinstance(value, dict)
-                    else strip_source_extra(value)
-                )
-                if isinstance(value, (dict, list))
-                else value
+                {k: strip_source_extra(v) for k, v in value.items() if k != OPENAPI_SOURCE_EXTRA}
+                if key == "extras" and isinstance(value, dict)
+                else strip_source_extra(value)
             )
             for key, value in node.items()
         }
     if isinstance(node, list):
-        return [strip_source_extra(value) if isinstance(value, (dict, list)) else value for value in node]
+        return [strip_source_extra(value) for value in node]
     return node
 
 

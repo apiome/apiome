@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.14**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.15**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `style-guides` · 23 operations
 
@@ -434,7 +434,7 @@ Operation id: `put_style_guide_ladder_v1_style_guides__tenant_slug___guide_id__l
 
 Request body for put style guide ladder.
 
-- `application/json` — [`StyleGuideLadderModelInput`](#schema-styleguideladdermodelinput)
+- `application/json` — [`StyleGuideLadderModel`](#schema-styleguideladdermodel)
 
 **Responses**
 
@@ -855,7 +855,7 @@ The guide an import created, with what it stored and what it skipped (#1747).
 | `customRuleCount` | integer | yes | Custom rules stored. |
 | `skipped` | array of `StyleGuideImportSkippedRuleOut` | no | Entries not stored — e.g. built-in rule ids this instance does not register. |
 
-### `StyleGuideLadderModelInput` {#schema-styleguideladdermodelinput}
+### `StyleGuideLadderModel` {#schema-styleguideladdermodel}
 
 A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854).
 
@@ -871,11 +871,11 @@ A style guide's ordered maturity ladder, lowest level first (GVM-1.1, #5854).
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `guideId` | string | yes | Guide ID. |
-| `ladder` | `StyleGuideLadderModelOutput` or null | no | The guide's ladder, or null when it has none. A guide without a ladder has no levels to meet — it is never reported as meeting every level. |
+| `ladder` | [`StyleGuideLadderModel`](#schema-styleguideladdermodel) or null | no | The guide's ladder, or null when it has none. A guide without a ladder has no levels to meet — it is never reported as meeting every level. |
 | `contentFingerprint` | string or null | no | SHA-256 of the canonical ladder; null when there is no ladder. |
 | `updatedAt` | string or null | no | Updated At. |
 | `readOnly` | boolean | no | True for the built-in guide, whose ladder cannot be set. |
-| `template` | `StyleGuideLadderModelOutput` or null | no | The default Bronze / Silver / Gold ladder, returned for the built-in Apiome Recommended guide only. A read-only template: it is not applied to any tenant. |
+| `template` | [`StyleGuideLadderModel`](#schema-styleguideladdermodel) or null | no | The default Bronze / Silver / Gold ladder, returned for the built-in Apiome Recommended guide only. A read-only template: it is not applied to any tenant. |
 
 ### `StyleGuideListResponse` {#schema-styleguidelistresponse}
 
@@ -976,7 +976,7 @@ One immutable style-guide policy pack version (CLX-1.3, #4850).
 | `axisGates` | object | no | Axis Gates. |
 | `requiredCoverage` | array of string | no | Required Coverage. |
 | `ciOutcomes` | `StyleGuideCiOutcomesOut` | no | Ci Outcomes. |
-| `ladder` | `StyleGuideLadderModelOutput` or null | no | The maturity ladder frozen into this pack (GVM-1.1); null when none. |
+| `ladder` | [`StyleGuideLadderModel`](#schema-styleguideladdermodel) or null | no | The maturity ladder frozen into this pack (GVM-1.1); null when none. |
 | `requiredPublishLevel` | string or null | no | The level key the publish gate requires, frozen into this pack (GVM-1.3); null when no level gate is armed. |
 | `actorUserId` | string or null | no | Actor User ID. |
 | `actorLabel` | string or null | no | Actor Label. |
@@ -1005,7 +1005,7 @@ A style-guide revision including its frozen rules and policy gates (GOV-1.6, #44
 | `createdAt` | string or null | no | When the revision was recorded (rows are write-once). |
 | `rules` | array of object | no | The guide's rule rows as they were, sorted by rule id: `ruleId`-equivalent `rule_id`, `enabled`, `severity`, and `custom_def` for custom rules. |
 | `policy` | object | no | Draft policy gates at the time of this revision: `axisGates`, `requiredCoverage`, `ciOutcomes` (CLX-1.3). |
-| `ladder` | `StyleGuideLadderModelOutput` or null | no | The maturity ladder at the time of this revision (GVM-1.1); null when the guide had none. |
+| `ladder` | [`StyleGuideLadderModel`](#schema-styleguideladdermodel) or null | no | The maturity ladder at the time of this revision (GVM-1.1); null when the guide had none. |
 
 ### `StyleGuideRevisionListResponse` {#schema-styleguiderevisionlistresponse}
 

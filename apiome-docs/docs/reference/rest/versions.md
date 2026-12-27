@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.14**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.15**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `versions` · 71 operations
 
@@ -3266,7 +3266,7 @@ Replace the version's mock scenario definitions (#4454 SIM-4.2).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `scenarios` | map of `MockScenarioSpecInput` | no | Scenario definitions keyed by scenario name; an empty map clears them. |
+| `scenarios` | map of `MockScenarioSpec` | no | Scenario definitions keyed by scenario name; an empty map clears them. |
 | `chaos` | `MockChaosSpec` or null | no | Version-level latency/chaos knobs; omit or send null to clear them (#4455 SIM-4.3). |
 | `activeScenario` | string or null | no | The scenario the mock serves when a request sends no X-Mock-Scenario header (#5531 MSC-2.1). It must name one of the scenarios in this same request. Sending null clears it; omitting the field entirely keeps whatever is stored, so an editor that does not know about it cannot silently drop a version's active scenario. |
 | `graphql` | `MockGraphQlSettingsSpec` or null | no | GraphQL mock limits and list length (#5729 XPC-1.1). Sending null clears them; omitting the field keeps whatever is stored. |
@@ -3277,7 +3277,7 @@ The version's persisted mock scenario definitions (#4454 SIM-4.2).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `scenarios` | map of `MockScenarioSpecOutput` | no | Scenario definitions keyed by scenario name. |
+| `scenarios` | map of `MockScenarioSpec` | no | Scenario definitions keyed by scenario name. |
 | `chaos` | `MockChaosSpec` or null | no | Version-level latency/chaos knobs (#4455 SIM-4.3). |
 | `activeScenario` | string or null | no | The scenario served when a request sends no X-Mock-Scenario header; null when the version has none (#5531 MSC-2.1). |
 | `graphql` | `MockGraphQlSettingsSpec` or null | no | GraphQL mock limits and list length; null when none are stored (#5729 XPC-1.1). |
