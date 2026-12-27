@@ -14,7 +14,6 @@ import {
   siteManifestLinks,
   siteManifestRestUrl,
   xregistryRegistryUrl,
-  siteRoot,
 } from '../siteManifest';
 
 const REST = 'http://rest.internal:8000/v1';
@@ -34,17 +33,6 @@ describe('serverRestApiBaseUrl', () => {
   });
 });
 
-describe('siteRoot', () => {
-  it('is the request origin plus the base path, without a trailing slash', () => {
-    expect(siteRoot('https://browse.example.com/tenant/acme/agents.json?x=1', '')).toBe(
-      'https://browse.example.com'
-    );
-    expect(siteRoot('https://example.com:8443/apis/tenant/acme/llms.txt', '/apis/')).toBe(
-      'https://example.com:8443/apis'
-    );
-  });
-});
-
 describe('siteManifestRestUrl', () => {
   it('encodes the tenant and passes the site root', () => {
     const url = siteManifestRestUrl('agents.json', 'ac me', 'https://browse.example.com', `${REST}/`);
@@ -55,16 +43,19 @@ describe('siteManifestRestUrl', () => {
       '/browse/tenants/acme/llms.txt?'
     );
   });
+
+  it('sends no site_url when the site root is not known', () => {
+    expect(siteManifestRestUrl('llms.txt', 'acme', undefined, REST)).toBe(`${REST}/browse/tenants/acme/llms.txt`);
+  });
 });
 
 describe('serveSiteManifest', () => {
-  const request = 'https://browse.example.com/tenant/acme/agents.json';
+  const site = 'https://browse.example.com';
 
   it('passes the manifest through with its content type and cache policy', async () => {
     const fetchImpl = vi.fn(async () => new Response('{"site":{}}\n', { status: 200 }));
-    const response = await serveSiteManifest('agents.json', 'acme', request, {
+    const response = await serveSiteManifest('agents.json', 'acme', site, {
       restApiBaseUrl: REST,
-      basePath: '',
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(response.status).toBe(200);
@@ -79,9 +70,8 @@ describe('serveSiteManifest', () => {
 
   it('serves llms.txt as plain text', async () => {
     const fetchImpl = vi.fn(async () => new Response('# Acme\n', { status: 200 }));
-    const response = await serveSiteManifest('llms.txt', 'acme', request, {
+    const response = await serveSiteManifest('llms.txt', 'acme', `${site}/apis`, {
       restApiBaseUrl: REST,
-      basePath: '/apis',
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
@@ -90,9 +80,8 @@ describe('serveSiteManifest', () => {
 
   it('passes on a 404 for an unknown tenant', async () => {
     const fetchImpl = vi.fn(async () => new Response('nope', { status: 404 }));
-    const response = await serveSiteManifest('agents.json', 'nope', request, {
+    const response = await serveSiteManifest('agents.json', 'nope', site, {
       restApiBaseUrl: REST,
-      basePath: '',
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(response.status).toBe(404);
@@ -104,9 +93,8 @@ describe('serveSiteManifest', () => {
       throw new Error('ECONNREFUSED');
     }],
   ])('answers 502 for %s, never caching it', async (_label, impl) => {
-    const response = await serveSiteManifest('llms.txt', 'acme', request, {
+    const response = await serveSiteManifest('llms.txt', 'acme', site, {
       restApiBaseUrl: REST,
-      basePath: '',
       fetchImpl: vi.fn(impl) as unknown as typeof fetch,
     });
     expect(response.status).toBe(502);

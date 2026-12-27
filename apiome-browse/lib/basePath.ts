@@ -65,10 +65,11 @@ export interface OriginHeaders {
 }
 
 /**
- * The public origin a request was addressed to, for the app's `metadataBase`: `X-Forwarded-Proto`
- * and `X-Forwarded-Host` (as a reverse proxy sets them) first, then `Host` over `http`.
+ * The origin a request says it was addressed to: `X-Forwarded-Proto` and `X-Forwarded-Host` (as a
+ * reverse proxy sets them) first, then `Host` over `http`. A client can send any of them, so this is only
+ * the development fallback of `publicOrigin` (`lib/publicUrl.ts`, #7588); use that instead.
  *
- * Only the origin is returned, never the base path: Next joins `metadataBase`'s path with every
+ * Only the origin is returned, never the base path: for `metadataBase`, Next joins `metadataBase`'s path with every
  * metadata URL, and the metadata URLs already carry the base path through {@link withBasePath}.
  *
  * @param headers - The request's headers.

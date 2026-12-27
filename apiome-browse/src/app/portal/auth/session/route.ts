@@ -20,43 +20,29 @@ import {
   readerCookieOptions,
   safeReturnTo,
 } from '../../../../../lib/portal/session';
+import { publicOrigin } from '../../../../../lib/publicUrl';
+import { seeOther } from '../../seeOther';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/**
- * Redirect (303, so the browser follows with a GET) to a Browse path under the base path.
- *
- * @param request - The inbound request; its `nextUrl` carries the base path.
- * @param path - The destination path, with an optional query string.
- * @returns The redirect response.
- */
-function seeOther(request: NextRequest, path: string): NextResponse {
-  const url = request.nextUrl.clone();
-  const [pathname, search = ''] = path.split('?');
-  url.pathname = pathname;
-  url.search = search ? `?${search}` : '';
-  url.hash = '';
-  return NextResponse.redirect(url, 303);
-}
-
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!isSameOriginPost(request.headers.get('origin'), request.url)) {
+  if (!isSameOriginPost(request.headers.get('origin'), publicOrigin(request))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
   const form = await request.formData();
   const tenant = String(form.get('tenant') ?? '');
   const token = String(form.get('token') ?? '');
   if (!isTenantSlug(tenant) || !token) {
-    return seeOther(request, '/portal/auth/error?reason=invalid');
+    return seeOther('/portal/auth/error?reason=invalid');
   }
 
   const outcome = await exchangeToken(serverRestBase(process.env), tenant, token, request.headers.get('user-agent'));
   if (!outcome.ok) {
-    return seeOther(request, `/portal/auth/error?tenant=${tenant}&reason=${outcome.reason}`);
+    return seeOther(`/portal/auth/error?tenant=${tenant}&reason=${outcome.reason}`);
   }
 
-  const response = seeOther(request, safeReturnTo(outcome.grant.return_to, `/tenant/${tenant}`));
+  const response = seeOther(safeReturnTo(outcome.grant.return_to, `/tenant/${tenant}`));
   response.cookies.set(
     READER_SESSION_COOKIE,
     encodeReaderCookie(tenant, outcome.grant.session_token),

@@ -22,6 +22,7 @@ import {
   type ChangelogFeedMeta,
 } from './changelog-feed';
 import { basePath } from '../basePath';
+import { siteRoot } from '../publicUrl';
 
 /** One feed format. */
 export interface FeedFormat {
@@ -36,7 +37,7 @@ export interface FeedFormat {
 /**
  * Answer a changelog feed request.
  *
- * @param request - The request (its URL gives the feed's origin; `If-None-Match` is honoured).
+ * @param request - The request (`If-None-Match` is honoured).
  * @param tenantSlug - The organization's slug.
  * @param projectSlug - The project's slug.
  * @param format - The feed format.
@@ -53,10 +54,11 @@ export async function serveChangelogFeed(
     const validator = await getFeedValidator(tenantSlug, projectSlug);
     if (!validator) return new Response('Not found', { status: 404 });
 
+    // Without a public address the links are site-relative: never the host the request named (#7588).
+    const site = siteRoot(request) ?? basePath();
     const metaFor = (updated: Date) =>
       buildProjectFeedMeta(
-        request.url,
-        basePath(),
+        site,
         validator.projectName,
         tenantSlug,
         projectSlug,

@@ -1782,6 +1782,36 @@ value the mock has, and the relay names each reader to the mock, which then limi
 Without it, all readers of the browse site share one limit on each workspace's mocks. Other hosts are
 never sent the reader's address.
 
+### Browse site public address
+
+Set `BROWSE_PUBLIC_URL` on the browse site to the address visitors open: the origin plus the base path, if
+the site has one. Then restart it; no rebuild is needed.
+
+```env
+BROWSE_PUBLIC_URL=https://browse.example.com
+```
+
+The browse site uses it for:
+
+- the links in the changelog feeds, `llms.txt` and `agents.json`, and the feed addresses in a changelog
+  page's metadata;
+- portal sign-in, sign-out and feedback, which it accepts only from pages of that origin.
+
+The site never takes this address from the request: a client can send any `Host`, and behind a proxy the
+site may see only an internal address. Give it the same value as `APIOME_PUBLIC_BROWSE_URL` on the REST API.
+
+**Without it**, or with a value that is not an `http` or `https` address, a production site:
+
+- logs `BROWSE_PUBLIC_URL is not set to an http(s) address` when it starts;
+- answers portal sign-in, sign-out and feedback with `403`;
+- writes links without a host in the feeds, and leaves the feed addresses out of the changelog page's
+  metadata;
+- lets the REST API choose the links in `llms.txt` and `agents.json`: `APIOME_PUBLIC_BROWSE_URL`, or links
+  without a host.
+
+**Portal sign-in answers `Forbidden`?** The scheme, host and port of `BROWSE_PUBLIC_URL` must be exactly
+those in the reader's address bar. `https://example.com` and `https://www.example.com` are different.
+
 ### Browse site database role
 
 The browse site is public and only reads, so give it a database role that can do nothing else.

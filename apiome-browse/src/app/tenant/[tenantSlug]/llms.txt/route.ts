@@ -4,7 +4,7 @@
  */
 
 import { serveSiteManifest, serverRestApiBaseUrl } from '../../../../../lib/agentic/siteManifest';
-import { basePath } from '../../../../../lib/basePath';
+import { siteRoot } from '../../../../../lib/publicUrl';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,8 +14,7 @@ export async function GET(
   { params }: { params: Promise<{ tenantSlug: string }> }
 ): Promise<Response> {
   const { tenantSlug } = await params;
-  return serveSiteManifest('llms.txt', tenantSlug, request.url, {
+  return serveSiteManifest('llms.txt', tenantSlug, siteRoot(request), {
     restApiBaseUrl: serverRestApiBaseUrl(),
-    basePath: basePath(),
   });
 }

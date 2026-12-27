@@ -135,7 +135,7 @@ describe('at the root (no base path)', () => {
   });
 });
 
-describe('requestOrigin (metadataBase)', () => {
+describe('requestOrigin', () => {
   it('prefers the forwarded host and protocol', () => {
     const origin = requestOrigin(
       headersOf({ 'x-forwarded-host': 'apis.example.com, proxy.local', 'x-forwarded-proto': 'https', host: 'internal:3000' })

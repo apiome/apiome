@@ -80,6 +80,10 @@ APIOME_REST_INTERNAL_BASE_URL=
 # Example: NEXT_PUBLIC_BASE_PATH=/browse
 NEXT_PUBLIC_BASE_PATH=
 
+# The address visitors open, origin plus base path. Required in production: see "Public address" below.
+# Example: BROWSE_PUBLIC_URL=https://browse.example.com
+BROWSE_PUBLIC_URL=
+
 # Extra origins the browser may connect to, besides this site and the REST and mock origins
 # (optional; the content security policy's connect-src). Read at build time.
 BROWSE_CSP_CONNECT_SRC=
@@ -125,6 +129,23 @@ docker build -f apiome-browse/Dockerfile \
   --build-arg NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
   -t apiome-browse:latest .
 ```
+
+### Public address
+
+`BROWSE_PUBLIC_URL` is the address visitors open: origin plus base path, for example
+`https://example.com/browse`. It is the only source of absolute Browse URLs (`lib/publicUrl.ts`):
+
+- the links in the changelog feeds, `llms.txt` and `agents.json`, and `metadataBase`;
+- the origin that portal sign-in, sign-out and feedback posts must come from.
+
+It is read at runtime, so a change needs a restart, not a build. **Set it in production.** Without it a
+production server logs an error when it starts, refuses those posts with `403`, writes site-relative links
+in the feeds, and leaves the manifests' links to apiome-rest (`APIOME_PUBLIC_BROWSE_URL`). In development
+the address the request was sent to is used.
+
+Never build a URL from `request.url`, `request.nextUrl` or `Host`: a client can send any host, and behind a
+proxy they hold an internal address (RCB-9, #7588). Use `siteRoot()` or `publicOrigin()`, and `seeOther()`
+(`src/app/portal/seeOther.ts`) for a redirect, whose `Location` is relative.
 
 ### Development
 
