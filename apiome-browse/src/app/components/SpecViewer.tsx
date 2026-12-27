@@ -148,8 +148,8 @@ export function SpecViewer({
   );
 
   /**
-   * Load the document of the chosen format. Once `signal` is aborted a newer load is running, or the
-   * viewer is gone, so this one changes nothing: not the spec, the error or the loading state (RCB-19, #7598).
+   * Load the document of the chosen format. Once `signal` is aborted a newer load is running, so
+   * this one changes nothing: not the spec, the error or the loading state (RCB-19, #7598).
    *
    * @param signal Aborted when the load is no longer wanted; also cancels the request.
    */
@@ -186,10 +186,13 @@ export function SpecViewer({
     }
   }, [buildUrl, format, onSpecChange]);
 
+  // Only a newer load aborts one. Unmounting does not: the version page still needs the answer when it
+  // opens on another tab and removes the viewer while the first load is running.
+  const loadController = useRef<AbortController | null>(null);
   useEffect(() => {
-    const controller = new AbortController();
-    loadSpec(controller.signal);
-    return () => controller.abort();
+    loadController.current?.abort();
+    loadController.current = new AbortController();
+    loadSpec(loadController.current.signal);
   }, [loadSpec]);
 
   /**

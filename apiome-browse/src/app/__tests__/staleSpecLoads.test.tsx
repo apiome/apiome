@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 import { SpecViewer } from '../components/SpecViewer';
 import { ThemeProvider } from '../components/ThemeProvider';
 import { CompareClient } from '../tenant/[tenantSlug]/[projectSlug]/compare/CompareClient';
+import { VersionClient } from '../tenant/[tenantSlug]/[projectSlug]/[versionSlug]/VersionClient';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -127,6 +128,43 @@ describe('the spec viewer', () => {
   it('aborts the earlier request, and only that one', () => {
     expect(request('schema/acme/payments/2.0.0').signal?.aborted).toBe(true);
     expect(request('arazzo/acme/payments/2.0.0').signal?.aborted).toBe(false);
+  });
+});
+
+describe('a version page that leaves the Specification tab while it loads', () => {
+  const OPENAPI = { openapi: '3.1.0', info: { title: 'Payments' }, paths: { '/refunds': { get: { responses: {} } } } };
+  const outline = () => container.querySelector('[aria-label="Specification navigation"]')?.textContent;
+
+  const open = (search: string) => {
+    window.history.replaceState(null, '', `/tenant/acme/payments/2.0.0${search}`);
+    return render(
+      <VersionClient
+        version={{ id: 'v', version_id: '2.0.0' }}
+        versions={[]}
+        changelog={null}
+        tenantSlug="acme"
+        projectSlug="payments"
+        versionSlug="2.0.0"
+        restApiBaseUrl={REST}
+        mockBaseUrl={null}
+        tryItAccess={{ relayToken: null, customHosts: false }}
+      />
+    );
+  };
+
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it.each(['feedback', 'changes'])('still gets the outline when opened on ?tab=%s', async (tab) => {
+    await open(`?tab=${tab}`);
+    await answer('schema/acme/payments/2.0.0', OPENAPI);
+    expect(outline()).toContain('/refunds');
+  });
+
+  it('still gets the outline when the visitor changes tabs', async () => {
+    await open('');
+    await clickButton('Feedback');
+    await answer('schema/acme/payments/2.0.0', OPENAPI);
+    expect(outline()).toContain('/refunds');
   });
 });
 
