@@ -1859,8 +1859,46 @@ docker build -f apiome-browse/Dockerfile --build-arg NEXT_PUBLIC_BASE_PATH=/brow
 docker run -d -p 3003:3003 --env-file .env.browse apiome-browse:latest
 ```
 
-The image keeps the base path for the running site too. Leave `NEXT_PUBLIC_BASE_PATH` out of the container's
-environment: another value there, or an empty one, breaks the site's links and scripts.
+The image keeps the base path for its health check too. Leave `NEXT_PUBLIC_BASE_PATH` out of the container's
+environment: the site keeps the path it was built with, and the health check would ask another one.
+
+No `.env` file goes into the image build, `.env.production` included. Give the settings to the container.
+
+The site listens on port `3003`. `PORT` in the container's environment changes that, so leave it out unless you
+publish the other port.
+
+### Browse site health checks
+
+The browse site answers two probes. Neither reads the database, and both answer while pages are refused:
+
+| Path | Answers | Use it for |
+| --- | --- | --- |
+| `/livez` | `200` with `{"status":"alive"}` while the process is up | Liveness: restart the container when it fails |
+| `/readyz` | `200` with `{"status":"ready"}`, or `503` with `{"status":"not_ready","reason":"…"}` and `Retry-After: 5` while the site refuses pages | Readiness: send visitors to another instance |
+
+The `reason` is `saturated` (every database connection is in use, and as many requests again are waiting) or
+`unavailable` (a connection failed in the last 5 seconds), the same as in the `X-Apiome-Shed` header of a refused page.
+`/readyz` reports what the site's own requests met. An instance that has had no visitors yet says `ready` without
+having tried the database.
+
+**Never point a liveness probe at `/` or another page.** Pages answer `503` while the database is busy or away, and
+restarting the browse site does not bring the database back.
+
+The Docker image checks itself: its `HEALTHCHECK` asks `/livez` every 30 seconds, and `docker ps` shows `healthy` or
+`unhealthy`. Docker alone does not restart an unhealthy container. Kubernetes ignores `HEALTHCHECK`, so set the probes:
+
+```yaml
+livenessProbe:
+  httpGet: { path: /livez, port: 3003 }
+  periodSeconds: 30
+  timeoutSeconds: 5
+readinessProbe:
+  httpGet: { path: /readyz, port: 3003 }
+  periodSeconds: 5
+  timeoutSeconds: 5
+```
+
+Under a sub-path, put it in front: `/browse/livez` and `/browse/readyz`.
 
 ### Browse site database role
 

@@ -13,14 +13,25 @@ const monorepoRoot = path.resolve(packageRoot, "..");
 const nextConfig: NextConfig = {
   // RCB-10 (#7589): don't advertise the framework (`X-Powered-By: Next.js`).
   poweredByHeader: false,
+  // RCB-44 (#7623): the image ships `.next/standalone`, a server with only the packages it uses. With the
+  // tracing root above this package, the server is `.next/standalone/apiome-browse/server.js`.
+  output: "standalone",
   outputFileTracingRoot: monorepoRoot,
+  // The Monaco route reads these files by a path the build cannot see (lib/monaco/vendor.ts). The manifest
+  // lets the CI check compare the editor's version with yarn.lock.
+  outputFileTracingIncludes: {
+    "/monaco-editor/**": [
+      "../node_modules/monaco-editor/min/vs/**/*",
+      "../node_modules/monaco-editor/package.json",
+    ],
+  },
   turbopack: {
     root: monorepoRoot,
   },
 
   // Base path for hosting at a sub-path (e.g., /browse)
-  // Set NEXT_PUBLIC_BASE_PATH environment variable to configure. It is fixed when the site is built, and
-  // `next start` reads it here again: both must see the same value (the Dockerfile sets it for both).
+  // Set NEXT_PUBLIC_BASE_PATH environment variable to configure. It is fixed when the site is built.
+  // `next start` reads it here again and must see the same value; the image's standalone server does not.
   // Example: NEXT_PUBLIC_BASE_PATH=/browse
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
 

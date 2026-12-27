@@ -63,7 +63,8 @@ WORKDIR /app/apiome-browse
 # Copy dependencies from deps stage (a focused install hoists them all to the root node_modules)
 COPY --from=deps /app/node_modules /app/node_modules
 
-# Copy application code (including .env.production) and the shared Try-It modules it re-exports
+# Copy application code (no .env file: Dockerfile.dockerignore leaves them all out) and the shared
+# Try-It modules it re-exports
 COPY apiome-browse/ ./
 COPY apiome-ui/lib/tryit/ /app/apiome-ui/lib/tryit/
 # The payload check's shared model, re-exported by lib/contracts/ (SCT-7.5)
@@ -92,7 +93,7 @@ WORKDIR /app/apiome-browse
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# `next start` reads the base path from next.config.ts again; it must be the one the site was built with.
+# The base path the site was built with. The server has it from the build; the HEALTHCHECK reads it here.
 ARG NEXT_PUBLIC_BASE_PATH=""
 ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 
@@ -100,26 +101,14 @@ ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-# Dependencies, at the versions yarn.lock names (the CI lockfile check reads /app/node_modules)
-COPY --from=builder /app/node_modules /app/node_modules
+# The standalone server and only the packages it uses (RCB-44, #7623): /app/apiome-browse/server.js and
+# /app/node_modules, at the versions yarn.lock names (the CI lockfile check reads /app/node_modules).
+# Owned by the non-root user at COPY time: a later `chown -R` would store every file a second time.
+COPY --from=builder --chown=nextjs:nodejs /app/apiome-browse/.next/standalone /app
 
-# Copy package file
-COPY --from=builder /app/apiome-browse/package.json ./package.json
-
-# Copy Next.js build output
-COPY --from=builder /app/apiome-browse/.next ./.next
-
-# Copy public directory
-COPY --from=builder /app/apiome-browse/public ./public
-
-# Copy next.config.ts and the module it imports: `next start` compiles and loads the config again, so
-# every relative import in it must exist here too (dockerImageLockfile.test.ts checks this).
-COPY --from=builder /app/apiome-browse/next.config.ts ./next.config.ts
-COPY --from=builder /app/apiome-browse/lib/cached-routes.ts ./lib/cached-routes.ts
-COPY --from=builder /app/apiome-browse/lib/security-headers.ts ./lib/security-headers.ts
-
-# Set ownership to non-root user
-RUN chown -R nextjs:nodejs /app
+# Next leaves the browser's files out of the standalone output; the server expects them beside it.
+COPY --from=builder --chown=nextjs:nodejs /app/apiome-browse/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apiome-browse/public ./public
 
 # Switch to non-root user
 USER nextjs
@@ -127,9 +116,14 @@ USER nextjs
 # Expose port
 EXPOSE 3003
 
-# Set hostname to allow external connections
+# Where server.js listens: every interface, so that connections from outside the container are accepted
 ENV HOSTNAME="0.0.0.0"
 ENV PORT=3003
 
-# Start the application (the image carries no package manager; Next runs from the root node_modules)
-CMD ["node", "/app/node_modules/next/dist/bin/next", "start", "-p", "3003", "-H", "0.0.0.0"]
+# Liveness only: /livez never looks at the database, so an outage there does not make the container
+# unhealthy. `-Y off` keeps the request off a proxy named in the environment.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD wget -q -Y off -O /dev/null "http://127.0.0.1:${PORT}${NEXT_PUBLIC_BASE_PATH}/livez" || exit 1
+
+# Start the server as PID 1, so it gets the stop signal (the image carries no package manager)
+CMD ["node", "server.js"]

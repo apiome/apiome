@@ -14,7 +14,8 @@
  * and mock origins, which are known when the server runs; the headers in `next.config.ts` are fixed when
  * the site is built.
  *
- * Static assets are not matched — they need no database.
+ * Static assets are not matched — they need no database. Nor are the probes `/livez` and `/readyz` (RCB-44,
+ * #7623): a `503` from here would restart a healthy container.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
@@ -76,5 +77,5 @@ function refuseSearch(request: NextRequest): NextResponse | undefined {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|ico|jpg|jpeg|gif|webp|woff2?|css|js|map)$).*)'],
+  matcher: ['/((?!livez$|readyz$|_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|ico|jpg|jpeg|gif|webp|woff2?|css|js|map)$).*)'],
 };
