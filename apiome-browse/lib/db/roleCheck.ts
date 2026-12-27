@@ -7,6 +7,7 @@
  * when a production server starts.
  */
 
+import 'server-only';
 import connectionPool from './db';
 
 /** The role migration V510 creates for Browse. */

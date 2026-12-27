@@ -6,6 +6,7 @@
  * a page prerendered there would be stored with empty lists.
  */
 
+import 'server-only';
 import { unstable_noStore as noStore } from 'next/cache';
 
 /** `NEXT_PHASE` while `next build` runs (`PHASE_PRODUCTION_BUILD` in `next/constants`). */

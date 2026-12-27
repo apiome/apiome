@@ -1,5 +1,3 @@
-'use server';
-
 /**
  * Run the catalog search (see `lib/search/sql.ts`) against the browse database.
  *
@@ -11,6 +9,7 @@
  * whole pool (RCB-36, #7615).
  */
 
+import 'server-only';
 import { unstable_noStore as noStore } from 'next/cache';
 import { isStatementTimeout } from './db';
 import { DatabaseUnavailableError } from './errors';
@@ -18,7 +17,6 @@ import { softly } from './query';
 import { searchQuery } from './searchQuery';
 import { searchFacetCache } from './ttlCache';
 import { emptySearchResponse, type CatalogSearchHit, type CatalogSearchResponse, type FacetBucket, type ProjectFacet } from '../search/hits';
-import { SearchTimeoutError } from '../search/errors';
 import { SEARCH_MAX_PAGE, isEmptyRequest, toSearchParams, toUrlState, type SearchRequest } from '../search/params';
 import { SEARCH_KIND_CAP, buildCatalogSearchSql } from '../search/sql';
 import { SUGGEST_MEMBER_CAP, buildSuggestSql } from '../search/suggestSql';
@@ -29,6 +27,14 @@ import {
   type HitVersionCounts,
   type HitVersionsMap,
 } from '../search/compare';
+
+/** A search or suggestion statement ran past its `statement_timeout` and was cancelled (DBP-1.16, #7199). */
+export class SearchTimeoutError extends Error {
+  constructor() {
+    super('The search took too long and was stopped. Try a narrower query.');
+    this.name = 'SearchTimeoutError';
+  }
+}
 
 /**
  * Tell a search that ran too long apart from every other database failure.

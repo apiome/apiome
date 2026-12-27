@@ -13,7 +13,7 @@ vi.mock('../db/db', async () => ({
   isStatementTimeout: (err: unknown) => (err as { code?: string } | null)?.code === '57014',
 }));
 
-import { runAllHitVersions, runCatalogSearch, runCatalogSuggest, runHitVersionsLookup } from '../db/search';
+import { SearchTimeoutError, runAllHitVersions, runCatalogSearch, runCatalogSuggest, runHitVersionsLookup } from '../db/search';
 import { resetAvailability, shedReason } from '../db/availability';
 import { DatabaseUnavailableError } from '../db/errors';
 import { searchPublicMcpCatalog } from '../db/helper';
@@ -21,7 +21,6 @@ import { HIT_VERSIONS_ALL_CAP, HIT_VERSIONS_CAP } from '../search/compare';
 import type { CatalogSearchHit } from '../search/hits';
 import { SEARCH_KIND_CAP } from '../search/sql';
 import { clearBrowseCache } from '../db/ttlCache';
-import { SearchTimeoutError } from '../search/errors';
 import { SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, resolveSearchRequest } from '../search/params';
 import { SUGGEST_MEMBER_CAP } from '../search/suggestSql';
 import { GET as suggestRoute } from '../../src/app/api/search/suggest/route';

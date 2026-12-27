@@ -8,6 +8,7 @@
  * each kind of caller does with the error.
  */
 
+import 'server-only';
 import type { QueryConfig, QueryResult, QueryResultRow } from 'pg';
 import connectionPool from './db';
 import { isConnectionFailure, noteConnectionFailure } from './availability';

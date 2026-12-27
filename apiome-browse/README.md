@@ -229,6 +229,13 @@ Pages that read their query (search, compare, changelog, MCP search) are rendere
 `loading.tsx` (`PageSkeleton`). A page with one answers `200` before its data is read, so a check that must answer
 `404` belongs in its layout (`RequirePublicProject`). Never put a `loading.tsx` above a page that can answer `404`.
 
+### Database modules
+
+Every module in `lib/db` starts its imports with `import 'server-only'`, so the build fails when a client
+component imports one. Never write `'use server'` there: it does not mean "runs on the server", it makes every
+export a Server Action that the browser can call with any arguments. `npm run lint` rejects it. `gates.ts` is the
+one exception to the import: it is SQL text only, and modules that client components use import it.
+
 ## Project Structure
 
 ```

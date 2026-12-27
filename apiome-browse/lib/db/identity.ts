@@ -11,6 +11,7 @@
  * `null` means "not public or does not exist" and answer 404.
  */
 
+import 'server-only';
 import { cache } from 'react';
 import { LIVE_TENANT_GATES } from './gates';
 import { dbQuery } from './query';

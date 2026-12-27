@@ -22,6 +22,8 @@
  * burst of searches can never push the directory's own entries out.
  */
 
+import 'server-only';
+
 /** Default refresh interval, in seconds. */
 export const DEFAULT_BROWSE_CACHE_TTL_SECONDS = 120;
 

@@ -1,7 +1,9 @@
 /**
- * How long a database statement may run, from the environment. Imports nothing, so both the pool
- * (`db.ts`) and the search limits (`searchQuery.ts`) read it.
+ * How long a database statement may run, from the environment. Imports no other `lib/db` module, so both the
+ * pool (`db.ts`) and the search limits (`searchQuery.ts`) read it.
  */
+
+import 'server-only';
 
 /** Longest time one search statement may run, in milliseconds (RCB-36, #7615). */
 const SEARCH_STATEMENT_TIMEOUT_MS = 3000;

@@ -13,6 +13,7 @@
  *     cancel its statement.
  */
 
+import 'server-only';
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isConnectionFailure } from './availability';
 import connectionPool from './db';

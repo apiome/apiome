@@ -18,6 +18,7 @@
  * gates in SQL, and throw `DatabaseUnavailableError` when the database fails.
  */
 
+import 'server-only';
 import type { PublicVersionChangelogRow, Severity } from '../changelog/types';
 import { DESCRIPTION_ENTRY_CAP } from '../feed/changelog-feed';
 import { mapChangelogRow, type ChangelogQueryRow } from './changelogRows';

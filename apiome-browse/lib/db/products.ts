@@ -1,5 +1,3 @@
-'use server';
-
 /**
  * Portal product reads — APX-1.3 (#6100).
  *
@@ -12,6 +10,7 @@
  * lifecycle news decorates the changelog page, which is rendered per request: it logs and reads as empty.
  */
 
+import 'server-only';
 import { skipDuringBuild } from './buildPhase';
 import { dbQuery } from './query';
 import {

@@ -17,6 +17,7 @@
  * policies of live versions out.
  */
 
+import 'server-only';
 import { LIVE_OWNER_GATES, PUBLIC_VERSION_ROW_GATES } from './gates';
 import { dbQuery } from './query';
 import { TtlCache } from './ttlCache';
