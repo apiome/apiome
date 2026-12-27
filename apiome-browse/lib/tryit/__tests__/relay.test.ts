@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { base64ToBytes } from '../body';
 import {
   checkTargetAllowed,
+  crossOriginHeaders,
   deriveAllowedSpecOrigins,
   executeRelay,
   isBlockedIp,
@@ -16,7 +17,6 @@ import {
   serverUrlWithDefaults,
   SSRF_BLOCKED_CODE,
   statusTextFor,
-  stripSensitiveHeaders,
   type RelayHttpRequest,
   type RelayHttpResponse,
   type RelayPolicy,
@@ -135,6 +135,19 @@ describe('parseRelayEnvelope', () => {
     });
   });
 
+  it('rejects header values the HTTP client would refuse to send (RCB-7)', () => {
+    for (const value of ['日本', 'caf\u0119', 'a\u0001b', 'a\u007fb']) {
+      expect(parseRelayEnvelope(envelope({ headers: { 'X-Name': value } }))).toEqual({
+        ok: false,
+        detail: 'Invalid value for header X-Name.',
+      });
+    }
+    // Tabs and Latin-1 are sendable.
+    expect(parseRelayEnvelope(envelope({ headers: { 'X-Name': 'a\tcaf\u00e9' } }))).toMatchObject({
+      ok: true,
+    });
+  });
+
   it('rejects request bodies over the cap', () => {
     const body = 'x'.repeat(MAX_REQUEST_BODY_BYTES + 1);
     expect(parseRelayEnvelope(envelope({ body }))).toMatchObject({ ok: false });
@@ -201,11 +214,27 @@ describe('isBlockedIp', () => {
     '64:ff9b::a00:1', // NAT64-embedded 10.0.0.1
     '2002:a00:1::', // 6to4-embedded 10.0.0.1
     '[::1]', // bracketed, as URL hostnames arrive
+    '::7f00:1', // IPv4-compatible 127.0.0.1
+    '::10.0.0.1', // IPv4-compatible, dotted
+    '::808:808', // IPv4-compatible is deprecated: blocked whatever it embeds
+    '64:ff9b:1::1', // local-use NAT64
+    '64:ff9b:1:ffff::a00:1',
+    '2001::1', // Teredo
+    '2001:0:4136:e378:8000:63bf:3fff:fdd2',
+    '2001:db8::1', // documentation
+    '2001:db8:ffff::1',
   ])('blocks IPv6 %s', (ip) => {
     expect(isBlockedIp(ip)).toBe(true);
   });
 
-  it.each(['2606:4700::1111', '::ffff:8.8.8.8', '2400:cb00::1'])(
+  it.each([
+    '2606:4700::1111',
+    '::ffff:8.8.8.8',
+    '2400:cb00::1',
+    '64:ff9b::808:808', // NAT64-embedded 8.8.8.8
+    '2001:4860:4860::8888', // next to Teredo and the documentation range
+    '2001:db9::1',
+  ])(
     'allows public IPv6 %s',
     (ip) => {
       expect(isBlockedIp(ip)).toBe(false);
@@ -335,15 +364,26 @@ describe('header hygiene', () => {
     });
   });
 
-  it('strips credential headers for cross-origin redirects', () => {
+  it('keeps only the allow-listed headers for cross-origin redirects (RCB-7)', () => {
+    const kept = {
+      Accept: 'application/json',
+      'Accept-Language': 'en',
+      'Content-Type': 'application/json',
+      'User-Agent': 'test',
+      'accept-encoding': 'identity',
+    };
     expect(
-      stripSensitiveHeaders({
+      crossOriginHeaders({
+        ...kept,
         Authorization: 'Bearer token',
         'X-API-Key': 'k',
-        'x-auth-token': 't',
+        'x-access-token': 't',
+        'X-Goog-Api-Key': 'k',
+        apikey: 'k',
+        'X-Custom-Key': 'k',
         'X-Trace': 'abc',
       })
-    ).toEqual({ 'X-Trace': 'abc' });
+    ).toEqual(kept);
   });
 
   it('strips Set-Cookie from responses and joins multi-valued headers', () => {
@@ -511,6 +551,72 @@ describe('executeRelay', () => {
     });
   });
 
+  it('returns the 504 envelope when the resolver never answers (RCB-7)', async () => {
+    const httpRequest = vi.fn<RelayHttpRequest>();
+    const outcome = await executeRelay(
+      relayRequest(),
+      openPolicy,
+      fakeDeps(httpRequest, { resolve: () => new Promise(() => {}), timeoutMs: 25 })
+    );
+    expect(outcome).toMatchObject({
+      kind: 'response',
+      envelope: { status: 504, gateway: true, body: expect.stringContaining('did not respond') },
+    });
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
+  it('returns the 504 envelope when the HTTP client ignores the abort while connecting (RCB-7)', async () => {
+    const httpRequest = vi.fn<RelayHttpRequest>(() => new Promise(() => {}));
+    const outcome = await executeRelay(
+      relayRequest(),
+      openPolicy,
+      fakeDeps(httpRequest, { timeoutMs: 25 })
+    );
+    expect(outcome).toMatchObject({
+      kind: 'response',
+      envelope: { status: 504, gateway: true, body: expect.stringContaining('did not respond') },
+    });
+    expect(httpRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses localhost names without asking the resolver', async () => {
+    const resolve = vi.fn(async () => ['93.184.216.34']);
+    for (const host of ['localhost', 'LOCALHOST.', 'api.localhost']) {
+      const outcome = await executeRelay(
+        relayRequest({ url: `http://${host}:8000/` }),
+        openPolicy,
+        fakeDeps(vi.fn(), { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+    }
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ECONNREFUSED', 'the connection was refused'],
+    ['ENOTFOUND', 'the host name could not be resolved'],
+    ['UND_ERR_CONNECT_TIMEOUT', 'the connection timed out'],
+    ['UND_ERR_SOCKET', 'the connection was closed'],
+    ['CERT_HAS_EXPIRED', 'its TLS certificate could not be verified'],
+    ['SOMETHING_ELSE', 'the request failed'],
+  ])('describes %s with a fixed phrase, never the raw error (RCB-7)', async (code, phrase) => {
+    const raw = Object.assign(new Error('connect 127.0.0.1:8775 raw detail'), { code });
+    for (const err of [raw, new Error('raw detail', { cause: raw })]) {
+      const outcome = await executeRelay(
+        relayRequest(),
+        openPolicy,
+        fakeDeps(vi.fn(async () => Promise.reject(err)))
+      );
+      expect(outcome).toMatchObject({
+        kind: 'response',
+        envelope: {
+          status: 502,
+          body: `Relay notice: could not reach https://api.example.com (${phrase}).`,
+        },
+      });
+    }
+  });
+
   it('flags the body as truncated when the stream aborts mid-read', async () => {
     const body: RelayHttpResponse['body'] = {
       async *[Symbol.asyncIterator]() {
@@ -582,7 +688,35 @@ describe('executeRelay', () => {
     });
     expect(calls[1].headers).not.toHaveProperty('Authorization');
     expect(calls[1].headers).not.toHaveProperty('Content-Type');
-    expect(calls[1].headers).toMatchObject({ 'X-Trace': 'z' });
+    expect(calls[1].headers).not.toHaveProperty('X-Trace');
+  });
+
+  it('never sends a header it does not know across origins, on any later hop (RCB-7)', async () => {
+    const locations = [
+      'https://api.example.com/v2', // same origin: the key goes along
+      'https://other.example.com/', // another origin: it does not
+      'https://api.example.com/v3', // nor when the chain comes back
+    ];
+    const sent: Record<string, string>[] = [];
+    const httpRequest: RelayHttpRequest = async (_url, init) => {
+      const location = locations[sent.length];
+      sent.push(init.headers);
+      return location
+        ? httpResponse({ statusCode: 307, headers: { location }, body: bodyStream([]) })
+        : httpResponse();
+    };
+    await executeRelay(
+      relayRequest({ headers: { 'X-Custom-Key': 'secret', Accept: 'application/json' } }),
+      openPolicy,
+      fakeDeps(httpRequest)
+    );
+    expect(sent.map((headers) => headers['X-Custom-Key'])).toEqual([
+      'secret',
+      'secret',
+      undefined,
+      undefined,
+    ]);
+    expect(sent[3]).toEqual({ Accept: 'application/json', 'accept-encoding': 'identity' });
   });
 
   it('keeps method and body on 307 redirects within the same origin', async () => {

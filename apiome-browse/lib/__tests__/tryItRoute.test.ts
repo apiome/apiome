@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { getTryItVersion } = vi.hoisted(() => ({ getTryItVersion: vi.fn() }));
 vi.mock('../db/tryIt', () => ({ getTryItVersion }));
 
+import { POST as postSample } from '../../src/app/api/try-it/sample/route';
+import { chunkedBody } from '../http/__tests__/chunkedBody';
 import { mintRelayToken, RELAY_TOKEN_HEADER } from '../tryit/relayToken';
 
 const SECRET = 'route-test-secret-route-test-secret';
@@ -36,6 +38,7 @@ function relayPost({
   origin = 'same-origin' as 'same-origin' | 'cross-site' | 'none',
   ip = '203.0.113.7',
   url = 'https://api.example.com/pets',
+  headers: composedHeaders = { Authorization: 'Bearer stolen' },
 }: {
   kind?: 'spec' | 'mock' | 'custom';
   context?: typeof CONTEXT;
@@ -43,6 +46,7 @@ function relayPost({
   origin?: 'same-origin' | 'cross-site' | 'none';
   ip?: string;
   url?: string;
+  headers?: Record<string, string>;
 } = {}): Request {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -56,7 +60,7 @@ function relayPost({
     body: JSON.stringify({
       url,
       method: 'GET',
-      headers: { Authorization: 'Bearer stolen' },
+      headers: composedHeaders,
       body: null,
       target: kind === 'custom' ? { kind, customHostConfirmed: true } : { kind },
       context,
@@ -166,6 +170,80 @@ describe('POST /api/try-it guards (RCB-3)', () => {
     getTryItVersion.mockRejectedValueOnce(new Error('boom'));
     await expect(POST(relayPost())).rejects.toThrow('boom');
     expect((await POST(relayPost())).status).toBe(403);
+  });
+});
+
+describe('POST /api/try-it input limits (RCB-7, #7586)', () => {
+  it('stops reading a chunked body at the cap', async () => {
+    const { POST } = await loadRoute();
+    const chunked = chunkedBody(64 * 1024, 1000);
+    const response = await POST(
+      new Request('http://browse.test/api/try-it', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'same-origin', 'x-forwarded-for': '203.0.113.7' },
+        body: chunked.stream,
+        duplex: 'half',
+      } as RequestInit)
+    );
+    expect(response.status).toBe(413);
+    expect(chunked.pulled()).toBeLessThan(100);
+  });
+
+  it('answers 400 for a header value that cannot be sent', async () => {
+    const { POST } = await loadRoute();
+    const response = await POST(relayPost({ headers: { 'X-Name': '日本' } }));
+    expect(response.status).toBe(400);
+    expect((await response.json()).detail).toBe('Invalid value for header X-Name.');
+  });
+
+  it('does not name the mock’s address when it is down', async () => {
+    const closed = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+    const { port } = closed.address() as AddressInfo;
+    await new Promise((resolve) => closed.close(resolve));
+    const origin = `http://localhost:${port}`;
+    getTryItVersion.mockResolvedValue({ mock_enabled: true, version_id: '2.0.0', servers: [] });
+    const { POST } = await loadRoute({ APIOME_MOCK_PUBLIC_BASE_URL: origin });
+    const response = await POST(
+      relayPost({ kind: 'mock', url: `${origin}/acme/payments/2.0.0/pets` })
+    );
+    expect(await response.json()).toMatchObject({
+      status: 502,
+      body: `Relay notice: could not reach ${origin} (the connection was refused).`,
+    });
+  });
+});
+
+describe('POST /api/try-it/sample (RCB-7, #7586)', () => {
+  it('stops reading a chunked body at the cap', async () => {
+    const chunked = chunkedBody(64 * 1024, 1000);
+    const response = await postSample(
+      new Request('http://browse.test/api/try-it/sample', {
+        method: 'POST',
+        body: chunked.stream,
+        duplex: 'half',
+      } as RequestInit)
+    );
+    expect(response.status).toBe(413);
+    expect(chunked.pulled()).toBeLessThan(10);
+  });
+
+  it('still answers a schema within the cap', async () => {
+    const response = await postSample(
+      new Request('http://browse.test/api/try-it/sample', {
+        method: 'POST',
+        body: JSON.stringify({ schema: { type: 'string' }, seed: 1 }),
+      })
+    );
+    expect(response.status).toBe(200);
+    expect(typeof (await response.json()).value).toBe('string');
+  });
+
+  it('still answers 400 for a body that is not JSON', async () => {
+    const response = await postSample(
+      new Request('http://browse.test/api/try-it/sample', { method: 'POST', body: '{' })
+    );
+    expect(response.status).toBe(400);
   });
 });
 
