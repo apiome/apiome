@@ -208,6 +208,9 @@ services:
       # before the upgrade still read, but a sealed token reads as "no token". Production inherits
       # it. The ACTIVE_KEY_VERSION override is not passed through, for the reason given above.
       APIOME_LINKED_ACCOUNT_TOKEN_ENCRYPTION_KEYS: ${APIOME_LINKED_ACCOUNT_TOKEN_ENCRYPTION_KEYS:-}
+      # How many days a deleted tenant's files are kept (#7811). apiome-ui, which runs outside
+      # compose, must be given the same value: it offers Restore for that long.
+      APIOME_TENANT_PURGE_GRACE_DAYS: ${APIOME_TENANT_PURGE_GRACE_DAYS:-30}
       # ── Document store (COA-5.12, #7088) ────────────────────────────────────────────────────
       # `db` (default) keeps objects in Postgres; set APIOME_DOCUMENT_STORE=s3 to use the bundled
       # MinIO (the defaults below point at it), or any S3-compatible service by overriding them.
