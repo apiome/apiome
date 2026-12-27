@@ -480,6 +480,9 @@ version, even when you are signed in. Each project appears once, at its latest p
 back as an [Agentic-web site manifest](../bring-in/agents-manifest-import.md). Clients may reuse
 them for five minutes.
 
+The links start with the browse app's `BROWSE_PUBLIC_URL`
+([setting](../admin/operating-apiome.mdx#browse-site-public-address)).
+
 The browse app builds both files with the REST API, from its server rather than your browser. If the
 API's public address is not reachable from that server (inside a container network, for example), set
 `APIOME_REST_INTERNAL_BASE_URL` on the browse app to the address that is, such as

@@ -138,13 +138,14 @@ export function safeReturnTo(raw: string | null | undefined, fallback: string): 
  * without one is refused as well.
  *
  * @param origin - The request's `Origin` header.
- * @param requestUrl - The URL the request was made to.
+ * @param siteOrigin - The origin visitors reach Browse at (`publicOrigin` in `lib/publicUrl.ts`). When it is
+ *   not known, every post is refused.
  * @returns True when the origins match exactly.
  */
-export function isSameOriginPost(origin: string | null, requestUrl: string): boolean {
-  if (!origin) return false;
+export function isSameOriginPost(origin: string | null, siteOrigin: string | undefined): boolean {
+  if (!origin || !siteOrigin) return false;
   try {
-    return new URL(origin).origin === new URL(requestUrl).origin;
+    return new URL(origin).origin === new URL(siteOrigin).origin;
   } catch {
     return false;
   }

@@ -80,6 +80,10 @@ APIOME_REST_INTERNAL_BASE_URL=
 # Example: NEXT_PUBLIC_BASE_PATH=/browse
 NEXT_PUBLIC_BASE_PATH=
 
+# The address visitors open, origin plus base path. Required in production: see "Public address" below.
+# Example: BROWSE_PUBLIC_URL=https://browse.example.com
+BROWSE_PUBLIC_URL=
+
 # Extra origins the browser may connect to, besides this site and the REST and mock origins
 # (optional; the content security policy's connect-src).
 BROWSE_CSP_CONNECT_SRC=
@@ -137,6 +141,7 @@ docker build -f apiome-browse/Dockerfile \
 # The addresses are given to the container, not to the build
 docker run -d -p 3003:3003 \
   -e NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
+  -e BROWSE_PUBLIC_URL=https://example.com/browse \
   -e APIOME_MOCK_PUBLIC_BASE_URL=https://mock.example.com \
   -e DATABASE_URL='postgresql://apiome_browse_ro:<password>@<host>:5432/apiome' \
   apiome-browse:latest
@@ -160,6 +165,23 @@ build, `.env.production` included; give settings to the container.
 `src/proxy.ts` does not run before either (its `matcher` leaves them out), so a busy database never makes `/livez` fail.
 Point no probe at a page. Probe settings are in
 [Operating Apiome](../apiome-docs/docs/admin/operating-apiome.mdx#browse-site-health-checks).
+
+### Public address
+
+`BROWSE_PUBLIC_URL` is the address visitors open: origin plus base path, for example
+`https://example.com/browse`. It is the only source of absolute Browse URLs (`lib/publicUrl.ts`):
+
+- the links in the changelog feeds, `llms.txt` and `agents.json`, and `metadataBase`;
+- the origin that portal sign-in, sign-out and feedback posts must come from.
+
+It is read at runtime, so a change needs a restart, not a build. **Set it in production.** Without it a
+production server logs an error when it starts, refuses those posts with `403`, writes site-relative links
+in the feeds, and leaves the manifests' links to apiome-rest (`APIOME_PUBLIC_BROWSE_URL`). In development
+the address the request was sent to is used.
+
+Never build a URL from `request.url`, `request.nextUrl` or `Host`: a client can send any host, and behind a
+proxy they hold an internal address (RCB-9, #7588). Use `siteRoot()` or `publicOrigin()`, and `seeOther()`
+(`src/app/portal/seeOther.ts`) for a redirect, whose `Location` is relative.
 
 ### Development
 

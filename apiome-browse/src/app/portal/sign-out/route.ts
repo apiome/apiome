@@ -15,13 +15,15 @@ import {
   READER_SESSION_COOKIE,
   readerCookieOptions,
 } from '../../../../lib/portal/session';
+import { publicOrigin } from '../../../../lib/publicUrl';
 import { serverRestBase } from '../../../../lib/rest/restFetch';
+import { seeOther } from '../seeOther';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!isSameOriginPost(request.headers.get('origin'), request.url)) {
+  if (!isSameOriginPost(request.headers.get('origin'), publicOrigin(request))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
   const session = parseReaderCookie(request.cookies.get(READER_SESSION_COOKIE)?.value);
@@ -29,10 +31,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await signOutReader(serverRestBase(), session.tenantSlug, session.token);
   }
 
-  const url = request.nextUrl.clone();
-  url.pathname = session ? `/tenant/${session.tenantSlug}` : '/';
-  url.search = '';
-  const response = NextResponse.redirect(url, 303);
+  const response = seeOther(session ? `/tenant/${session.tenantSlug}` : '/');
   response.cookies.set(
     READER_SESSION_COOKIE,
     '',

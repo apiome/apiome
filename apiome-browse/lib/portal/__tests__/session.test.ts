@@ -74,11 +74,15 @@ describe('safeReturnTo', () => {
 
 describe('isSameOriginPost', () => {
   it('accepts a post from the same origin', () => {
-    expect(isSameOriginPost('https://docs.acme.example', 'https://docs.acme.example/browse/portal/sign-out')).toBe(true);
+    expect(isSameOriginPost('https://docs.acme.example', 'https://docs.acme.example')).toBe(true);
   });
 
   it.each([null, 'https://evil.example', 'http://docs.acme.example', 'not a url'])('refuses %s', (origin) => {
-    expect(isSameOriginPost(origin, 'https://docs.acme.example/portal/sign-out')).toBe(false);
+    expect(isSameOriginPost(origin, 'https://docs.acme.example')).toBe(false);
+  });
+
+  it('refuses every post when the site origin is not known', () => {
+    expect(isSameOriginPost('https://docs.acme.example', undefined)).toBe(false);
   });
 });
 

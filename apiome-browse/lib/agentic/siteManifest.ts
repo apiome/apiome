@@ -62,8 +62,6 @@ export function xregistryRegistryUrl(tenantSlug: string, restApiBaseUrl: string)
 export interface SiteManifestDeps {
   /** The REST API root this server reaches, ending in `/v1` (`serverRestBase()`). */
   restApiBaseUrl: string;
-  /** The Browse base path (`NEXT_PUBLIC_BASE_PATH`), `''` when served at the root. */
-  basePath: string;
   /** `fetch`, or a stand-in in tests. */
   fetchImpl?: typeof fetch;
 }
@@ -72,34 +70,24 @@ export interface SiteManifestDeps {
 export const SITE_MANIFEST_CACHE_CONTROL = 'public, max-age=300';
 
 /**
- * The Browse site root the manifest's links use: the request's origin plus the base path.
- *
- * @param requestUrl - The incoming request's URL.
- * @param basePath - The Browse base path, `''` at the root.
- * @returns For example `https://browse.example.com/apis`, without a trailing slash.
- */
-export function siteRoot(requestUrl: string, basePath: string): string {
-  return `${new URL(requestUrl).origin}${basePath.replace(/\/+$/, '')}`;
-}
-
-/**
  * The REST URL that builds one manifest for a tenant.
  *
  * @param kind - `agents.json` or `llms.txt`.
  * @param tenantSlug - The tenant's slug (encoded here).
- * @param site - The Browse site root (see {@link siteRoot}).
+ * @param site - The Browse site root (`siteRoot` in `lib/publicUrl.ts`). When it is not known, no `site_url` is
+ *   sent, and the REST API uses its own `APIOME_PUBLIC_BROWSE_URL`, or site-relative links.
  * @param restApiBaseUrl - The REST API root, ending in `/v1`.
  * @returns The absolute URL to fetch.
  */
 export function siteManifestRestUrl(
   kind: SiteManifestKind,
   tenantSlug: string,
-  site: string,
+  site: string | undefined,
   restApiBaseUrl: string
 ): string {
   const root = restApiBaseUrl.replace(/\/+$/, '');
-  const query = new URLSearchParams({ site_url: site });
-  return `${root}/browse/tenants/${encodeURIComponent(tenantSlug)}/${kind}?${query.toString()}`;
+  const query = site ? `?${new URLSearchParams({ site_url: site }).toString()}` : '';
+  return `${root}/browse/tenants/${encodeURIComponent(tenantSlug)}/${kind}${query}`;
 }
 
 /**
@@ -110,17 +98,17 @@ export function siteManifestRestUrl(
  *
  * @param kind - `agents.json` or `llms.txt`.
  * @param tenantSlug - The tenant's slug.
- * @param requestUrl - The incoming request's URL (its origin becomes the links' site).
- * @param deps - The REST root, base path and `fetch`.
+ * @param site - The Browse site root the links start with, if known.
+ * @param deps - The REST root and `fetch`.
  * @returns The response to send.
  */
 export async function serveSiteManifest(
   kind: SiteManifestKind,
   tenantSlug: string,
-  requestUrl: string,
+  site: string | undefined,
   deps: SiteManifestDeps
 ): Promise<Response> {
-  const url = siteManifestRestUrl(kind, tenantSlug, siteRoot(requestUrl, deps.basePath), deps.restApiBaseUrl);
+  const url = siteManifestRestUrl(kind, tenantSlug, site, deps.restApiBaseUrl);
   let upstream: Response;
   let body: string;
   try {
