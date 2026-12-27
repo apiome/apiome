@@ -10,9 +10,8 @@ name: Apiome REST Large-Spec Benchmarks
 # Scheduled nightly, not per-PR: the 50 MB fixture takes minutes and gigabytes. The per-PR check is
 # tests/test_large_spec_harness.py, which runs a tiny fixture through every stage in the normal suite.
 #
-# Refreshing the baseline: run the workflow manually with update_baseline = true, download the
-# large-spec-baseline artifact and commit it — or, locally,
-#   RUN_LARGE_SPEC_SUITE=1 uv run pytest tests/test_large_spec_benchmark.py --update-large-spec-budgets
+# Refreshing the baseline takes three runs with update_baseline = true:
+# apiome-docs/docs/admin/speed-checks.mdx
 
 on:
   schedule:
@@ -30,7 +29,7 @@ on:
         required: false
         default: ''
       update_baseline:
-        description: 'Rewrite the committed baseline from this run and upload it.'
+        description: 'Measure a new baseline and upload it (nothing is committed).'
         type: boolean
         required: false
         default: false
@@ -41,7 +40,9 @@ permissions:
 jobs:
   large-spec:
     name: large-spec benchmarks
-    runs-on: self-hosted
+    # high-memory: the ai-server runners. The budgets were measured there, and times from another
+    # machine mean nothing against them (REL-15, #8105).
+    runs-on: [self-hosted, high-memory]
     timeout-minutes: 120
     # The suite never touches the database (revisions live in memory); clearing this keeps a host
     # DATABASE_URL out of the run. Margins are shared with the scale suite's overrides.
@@ -131,3 +132,15 @@ jobs:
           name: apiome-rest-large-spec-baseline
           path: apiome-rest/tests/scale/large_spec_budgets.json
           if-no-files-found: warn
+
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [large-spec]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Nightly large-spec benchmarks failed
+      workflow: apiome-rest-large-spec.yml

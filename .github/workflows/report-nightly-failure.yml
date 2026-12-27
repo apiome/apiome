@@ -1,7 +1,7 @@
 name: Report a failed night
 
 # Opens one issue for a scheduled run that failed, or comments on the one already open, so a red
-# night is seen without anyone looking at the Actions page (REL-13, #8103). The end-to-end
+# night is seen without anyone looking at the Actions page (REL-13, #8103). The nightly
 # workflows call it from a last job:
 #
 #   report-nightly-failure:
@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
           body="The scheduled run of \`.github/workflows/${WORKFLOW}\` failed on main: ${RUN_URL}
 
-          The run's summary names the step that failed; its artifacts hold the stack logs.
+          The run's summary names the step that failed; its artifacts hold the logs or the report.
           Opened by .github/workflows/report-nightly-failure.yml. Close this issue once a night is green."
           number="$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number,title \
             --jq ".[] | select(.title == env.TITLE) | .number" | head -n 1)"

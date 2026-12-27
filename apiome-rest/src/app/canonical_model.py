@@ -47,7 +47,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
+from pydantic import BaseModel, ConfigDict, Field
 
 # Envelope version for a persisted canonical model. Bumped by MFI-2.4 (or later)
 # when the canonical shape changes so readers can migrate older JSONB rows
@@ -601,8 +601,12 @@ class CanonicalApi(CanonicalBase):
     services: List[Service] = Field(default_factory=list)
     channels: List[Channel] = Field(default_factory=list)
     types: List[Type] = Field(default_factory=list)
+    # Left out when empty (MFI-18.4): a model without agents must serialize, and so fingerprint, diff
+    # and persist, as it did before the field existed. ``exclude_if`` rather than a wrap serializer,
+    # which makes pydantic serialize the whole model twice (#8105).
     agents: List[AgentDescriptor] = Field(
         default_factory=list,
+        exclude_if=lambda agents: not agents,
         description="Agent descriptors (agent paradigm, MFI-18.4). Additive: the same agents "
         "are still projected onto ``services`` / ``operations``; empty for every other format.",
     )
@@ -612,25 +616,6 @@ class CanonicalApi(CanonicalBase):
         description="Native AST / source document for full-fidelity round-tripping "
         "and per-format lint rules.",
     )
-
-    @model_serializer(mode="wrap")
-    def _omit_empty_agents(self, handler: SerializerFunctionWrapHandler) -> Dict[str, Any]:
-        """Serialize the model, leaving ``agents`` out when it is empty.
-
-        ``agents`` is additive (MFI-18.4): every model that has no agent descriptor must
-        serialize — and therefore fingerprint, diff and persist — exactly as it did before the
-        field existed, so an unchanged re-import of any other format is never a new version.
-
-        Args:
-            handler: Pydantic's default serializer.
-
-        Returns:
-            The serialized model.
-        """
-        data = handler(self)
-        if isinstance(data, dict) and not data.get("agents"):
-            data.pop("agents", None)
-        return data
 
     def type_by_key(self, key: str) -> Optional[Type]:
         """Return the named :class:`Type` with ``key``, or ``None`` if absent."""

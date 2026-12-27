@@ -2757,6 +2757,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['pytest', 'apiome-rest', 'pull request', 'nightly', 'github actions'],
   },
   {
+    id: 'speed-checks',
+    title: 'The nightly speed checks',
+    summary: 'What the nightly speed checks measure, what to do when one fails, and how to refresh the budgets.',
+    page: 'apiome-docs/docs/admin/speed-checks.mdx',
+    section: 'reference',
+    keywords: ['benchmark', 'performance', 'budget', 'slow', 'github actions'],
+  },
+  {
     id: 'end-to-end-tests',
     title: 'The end-to-end runs in CI',
     summary: 'The golden path and the sign-in journeys, when they run, and their failures.',

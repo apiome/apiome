@@ -38,6 +38,12 @@ for the whole process, so it cannot be split per stage — it is reported for co
 (and for IXH-6.5, which sizes its per-job ceiling from these numbers) rather than
 budgeted.
 
+How time is measured
+--------------------
+
+A stage runs :data:`TIMED_PASSES` times and its fastest pass counts: other jobs on the runner can
+only make a pass slower. Garbage is collected before each pass, so no stage pays for the one before.
+
 Budgets and the regression margin
 ---------------------------------
 
@@ -47,19 +53,24 @@ fast stage drifting from 2 ms to 4 ms is not a build failure while a 30 % slowdo
 a two-second stage is. Margins are read from the budget file and can be overridden
 per run with ``SCALE_REGRESSION_MARGIN`` / ``SCALE_MEMORY_MARGIN``.
 
-Regenerate the baseline in one command::
+A baseline is compared only with runs from the machine and the Python version it was measured with
+(:func:`machine_mismatch`). Any other run fails and says so: its ratios would mean nothing.
 
-    RUN_SCALE_SUITE=1 pytest tests/test_scale_corpus.py --update-scale-budgets
+The committed baseline is the median of three runs on the nightly runner, combined by
+``scripts/merge_speed_budgets.py``. How to refresh it: ``apiome-docs/docs/admin/speed-checks.mdx``.
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
+import gc
 import json
 import os
 import platform
+import re
 import resource
+import statistics
 import sys
 import time
 import tracemalloc
@@ -97,6 +108,7 @@ __all__ = [
     "REPORT_PATH_ENV",
     "REPORT_VERSION",
     "STAGE_ORDER",
+    "TIMED_PASSES",
     "WALL_MARGIN_ENV",
     "Breach",
     "FixtureMeasurement",
@@ -111,7 +123,10 @@ __all__ = [
     "describe_breach",
     "describe_regression",
     "load_budgets",
+    "machine_mismatch",
+    "machine_name",
     "measure",
+    "merge_budgets",
     "peak_margin",
     "render_budgets",
     "report_path",
@@ -166,6 +181,9 @@ PEAK_MARGIN_ENV = "SCALE_MEMORY_MARGIN"
 #: with no usable baseline (a fresh checkout, a new runner).
 ABSOLUTE_STAGE_SECONDS = 180.0
 ABSOLUTE_STAGE_PEAK_BYTES = 1024 * 1024 * 1024
+
+#: How often a stage is timed. The fastest pass counts.
+TIMED_PASSES = 3
 
 #: Defaults used when the budget file omits them.
 DEFAULT_WALL_MARGIN = 1.6
@@ -248,24 +266,31 @@ class FixtureMeasurement:
 
 
 def measure(stage: str, call: Callable[[], T]) -> Tuple[T, StageMeasurement]:
-    """Run ``call`` and record its wall-clock and peak allocation.
+    """Run ``call`` :data:`TIMED_PASSES` times and record its wall-clock and peak allocation.
 
     Args:
         stage: The stage name to label the measurement with.
-        call: The zero-argument callable to measure.
+        call: The zero-argument callable to measure. It must do the same work each time.
 
     Returns:
-        ``(value, measurement)`` — the callable's return value and its cost.
+        ``(value, measurement)`` — the last pass's return value, the fastest pass's wall-clock and
+        the highest peak.
     """
-    tracemalloc.start()
-    started = time.perf_counter()
-    try:
-        value = call()
-    finally:
-        _current, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-    elapsed_ms = (time.perf_counter() - started) * 1000.0
-    return value, StageMeasurement(stage=stage, wall_ms=elapsed_ms, peak_bytes=peak)
+    walls: List[float] = []
+    peaks: List[int] = []
+    for _ in range(TIMED_PASSES):
+        value = None  # free the last pass's result before this one allocates its own
+        gc.collect()
+        tracemalloc.start()
+        started = time.perf_counter()
+        try:
+            value = call()
+        finally:
+            _current, peak = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
+        walls.append((time.perf_counter() - started) * 1000.0)
+        peaks.append(peak)
+    return value, StageMeasurement(stage=stage, wall_ms=min(walls), peak_bytes=max(peaks))
 
 
 def _process_peak_rss_bytes() -> int:
@@ -491,6 +516,77 @@ def save_budgets(document: Dict[str, Any], path: Path = BUDGETS_PATH) -> Path:
     return path
 
 
+def machine_name() -> str:
+    """The name of the machine this runs on.
+
+    One machine hosts several GitHub runners, named ``<machine>-runner-<number>``; the number is
+    dropped, because they share its processor. Outside CI it is the host name.
+
+    Returns:
+        The machine's name.
+    """
+    return re.sub(r"-runner-\d+$", "", os.environ.get("RUNNER_NAME", "")) or platform.node()
+
+
+def machine_mismatch(document: Dict[str, Any]) -> Optional[str]:
+    """Why a budget document cannot be compared with a run on this machine.
+
+    Args:
+        document: The budget document.
+
+    Returns:
+        One line naming both sides when the machine or the Python version (``3.12``) differs;
+        ``None`` when they match, or when the document holds no ``measured_on``.
+    """
+    measured_on = document.get("measured_on")
+    if not measured_on:
+        return None
+
+    def described(host: Any, python: Any) -> str:
+        return f"{host} with Python {'.'.join(str(python).split('.')[:2])}"
+
+    budgets = described(measured_on.get("host"), measured_on.get("python"))
+    here = described(machine_name(), platform.python_version())
+    if budgets == here:
+        return None
+    return (
+        f"the budgets were measured on {budgets}, and this is {here}: the times cannot be compared. "
+        "See apiome-docs/docs/admin/speed-checks.mdx"
+    )
+
+
+def merge_budgets(documents: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Combine the baselines of several runs into one: the median of each number.
+
+    Args:
+        documents: Budget documents from the same machine, Python version and fixtures.
+
+    Returns:
+        The first document with each stage's median ``wall_ms`` and ``peak_bytes``.
+
+    Raises:
+        ValueError: With fewer than two documents, or when they differ in more than their numbers.
+    """
+    if len(documents) < 2:
+        raise ValueError("merge at least two runs")
+
+    def shape(document: Dict[str, Any]) -> Any:
+        machine = {key: document["measured_on"].get(key) for key in ("host", "python")}
+        stages = {name: sorted(entry["stages"]) for name, entry in document["fixtures"].items()}
+        return machine, stages
+
+    merged = json.loads(json.dumps(documents[0]))
+    for document in documents[1:]:
+        if shape(document) != shape(merged):
+            raise ValueError("the runs differ in machine, Python version, fixtures or stages")
+    for name, entry in merged["fixtures"].items():
+        for stage, budget in entry["stages"].items():
+            runs = [document["fixtures"][name]["stages"][stage] for document in documents]
+            budget["wall_ms"] = round(statistics.median(run["wall_ms"] for run in runs), 1)
+            budget["peak_bytes"] = int(statistics.median(run["peak_bytes"] for run in runs))
+    return merged
+
+
 def budgets_from_measurements(
     measurements: List[FixtureMeasurement], previous: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
@@ -517,6 +613,7 @@ def budgets_from_measurements(
         "wall_floor_ms": prior.get("wall_floor_ms", DEFAULT_WALL_FLOOR_MS),
         "peak_floor_bytes": prior.get("peak_floor_bytes", DEFAULT_PEAK_FLOOR_BYTES),
         "measured_on": {
+            "host": machine_name(),
             "python": platform.python_version(),
             "platform": platform.platform(),
             "machine": platform.machine(),
@@ -674,8 +771,8 @@ def compare(
     Returns:
         ``(regressions, problems)`` — the stage metrics over budget, and structural
         problems with the budget file itself (a measured fixture or stage with no
-        budget, or a budget entry for a fixture the spec no longer has). Both are
-        failures; they are returned apart because they are fixed differently: a
+        budget, a budget entry for a fixture the spec no longer has, or budgets from
+        another machine, which no stage is then held to). Both are failures; they are returned apart because they are fixed differently: a
         regression is investigated, a problem is a one-command baseline refresh.
     """
     budgets = document.get("fixtures") or {}
@@ -687,12 +784,16 @@ def compare(
     regressions: List[Regression] = []
     problems: List[str] = []
 
+    mismatch = machine_mismatch(document)
+    if mismatch:
+        return regressions, [mismatch]
+
     for measurement in measurements:
         entry = budgets.get(measurement.name)
         if entry is None:
             problems.append(
                 f"{measurement.name}: no committed budget — regenerate with "
-                "`pytest tests/test_scale_corpus.py --update-scale-budgets`"
+                "`--update-scale-budgets` or `--update-large-spec-budgets`"
             )
             continue
         stage_budgets = entry.get("stages") or {}
@@ -886,6 +987,7 @@ def build_report(
         "report_version": REPORT_VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "environment": {
+            "host": machine_name(),
             "python": platform.python_version(),
             "platform": platform.platform(),
             "machine": platform.machine(),

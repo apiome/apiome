@@ -19,16 +19,21 @@ which the spec keeps to a few megabytes in total.
 
 from __future__ import annotations
 
+import dataclasses
+import importlib.util
 import json
+import time
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+import scale_benchmark
 from corpus_loader import load_manifest
 from scale_benchmark import (
     ABSOLUTE_STAGE_PEAK_BYTES,
     ABSOLUTE_STAGE_SECONDS,
-    BUDGET_VERSION,
     BUDGETS_PATH,
+    BUDGET_VERSION,
     DEFAULT_PEAK_FLOOR_BYTES,
     DEFAULT_WALL_FLOOR_MS,
     PEAK_MARGIN_ENV,
@@ -45,10 +50,14 @@ from scale_benchmark import (
     describe_breach,
     describe_regression,
     load_budgets,
+    machine_mismatch,
+    machine_name,
     measure,
+    merge_budgets,
     peak_margin,
     render_budgets,
     report_path,
+    save_budgets,
     wall_margin,
     write_report,
 )
@@ -74,6 +83,13 @@ load_builtin_emitters()
 #: The intake ceiling every scale fixture must stay under, so it is measured rather
 #: than rejected (``app/data/oas_resource_limits.json`` ``maxDocumentBytes``).
 _MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
+
+_script = importlib.util.spec_from_file_location(
+    "merge_speed_budgets", Path(__file__).resolve().parents[1] / "scripts" / "merge_speed_budgets.py"
+)
+merge_speed_budgets = importlib.util.module_from_spec(_script)
+_script.loader.exec_module(merge_speed_budgets)
 
 
 # ---------------------------------------------------------------------------
@@ -288,6 +304,9 @@ def test_baseline_records_the_machine_it_was_measured_on():
     measured_on = load_budgets().get("measured_on") or {}
     assert measured_on.get("python"), "the baseline does not record its Python version"
     assert measured_on.get("platform"), "the baseline does not record its platform"
+    # Budgets from another machine made every night red (#8105): only the runner's own count.
+    assert measured_on["host"] == "ai-server"
+    assert measured_on["python"].startswith("3.12.")
 
 
 # ---------------------------------------------------------------------------
@@ -341,6 +360,114 @@ def test_memory_growth_is_gated_separately_from_time():
     hungry = [_measurement(peak_bytes=300 * 1024 * 1024)]
     regressions, _problems = compare(hungry, _budgets(baseline))
     assert {r.metric for r in regressions} == {"peak_bytes"}
+
+
+def _committed_run(**slower: float) -> List[FixtureMeasurement]:
+    """A run that measures exactly the committed budgets, with the named stages slowed.
+
+    Args:
+        slower: Stage name to the factor its time is multiplied by.
+
+    Returns:
+        One measurement per budgeted fixture.
+    """
+    return [
+        dataclasses.replace(
+            _measurement(name),
+            stages={
+                stage: StageMeasurement(stage, budget["wall_ms"] * slower.get(stage, 1.0), budget["peak_bytes"])
+                for stage, budget in entry["stages"].items()
+            },
+        )
+        for name, entry in load_budgets()["fixtures"].items()
+    ]
+
+
+@pytest.fixture
+def on_the_nightly_runner(monkeypatch):
+    """Make this process look like the machine and Python of the committed baseline."""
+    measured_on = load_budgets()["measured_on"]
+    monkeypatch.setenv("RUNNER_NAME", f"{measured_on['host']}-runner-6")
+    monkeypatch.setattr(scale_benchmark.platform, "python_version", lambda: measured_on["python"])
+
+
+def test_an_emit_twice_as_slow_fails_the_committed_baseline(on_the_nightly_runner):
+    """The check catches what it is for, with the budgets and margins as committed (#8105)."""
+    assert compare(_committed_run(), load_budgets()) == ([], [])
+    regressions, problems = compare(_committed_run(emit=2.0), load_budgets())
+    assert problems == []
+    assert {(r.stage, r.metric) for r in regressions} == {("emit", "wall_ms")}
+    assert "rest-openapi-large.json" in {r.fixture for r in regressions}
+
+
+@pytest.mark.parametrize(
+    "runner, name",
+    [("ai-server-runner-5", "ai-server"), ("node-14-runner-1", "node-14"), ("GitHub Actions 7", "GitHub Actions 7")],
+)
+def test_the_runners_of_one_machine_share_its_name(monkeypatch, runner, name):
+    """Budgets measured on one runner hold for the others on the same machine."""
+    monkeypatch.setenv("RUNNER_NAME", runner)
+    assert machine_name() == name
+
+
+def test_outside_ci_the_machine_is_the_host(monkeypatch):
+    """With no runner, the host name is the machine's."""
+    monkeypatch.delenv("RUNNER_NAME", raising=False)
+    monkeypatch.setattr(scale_benchmark.platform, "node", lambda: "laptop")
+    assert machine_name() == "laptop"
+
+
+def test_budgets_from_another_machine_fail_the_run_and_blame_no_stage(monkeypatch):
+    """A run elsewhere is never green, and never names a stage that did not get slower."""
+    baseline = _budgets([_measurement(wall_ms=100.0)])
+    monkeypatch.setenv("RUNNER_NAME", "node-14-runner-1")
+    regressions, problems = compare([_measurement(wall_ms=9_000.0)], baseline)
+    assert regressions == []
+    assert len(problems) == 1 and "node-14" in problems[0] and "cannot be compared" in problems[0]
+
+
+def test_another_python_is_another_machine_but_a_patch_release_is_not():
+    """3.12 to 3.14 moved some stages 3x; 3.12.16 to 3.12.17 is the same interpreter."""
+    here = scale_benchmark.platform.python_version()
+    document = _budgets([_measurement()])
+    document["measured_on"]["python"] = f"{here.rsplit('.', 1)[0]}.99"
+    assert machine_mismatch(document) is None
+    document["measured_on"]["python"] = "2.7.18"
+    assert "Python 2.7" in machine_mismatch(document)
+
+
+def test_merging_runs_takes_the_median_of_each_number():
+    """One noisy run moves no budget, and the policy of the file is kept."""
+    runs = [_budgets([_measurement(wall_ms=w, peak_bytes=p)], regression_margin=1.7) for w, p in ((900, 5), (100, 7), (110, 6))]
+    merged = merge_budgets(runs)
+    assert merged["fixtures"]["fixture.json"]["stages"]["emit"] == {"wall_ms": 110, "peak_bytes": 6}
+    assert merged["regression_margin"] == 1.7
+    assert runs[0]["fixtures"]["fixture.json"]["stages"]["emit"]["wall_ms"] == 900
+
+
+def test_runs_that_differ_are_not_merged(monkeypatch):
+    """A run from another machine, or of other fixtures, would make a baseline of nothing."""
+    run = _budgets([_measurement()])
+    with pytest.raises(ValueError, match="at least two"):
+        merge_budgets([run])
+    with pytest.raises(ValueError, match="differ"):
+        merge_budgets([run, _budgets([_measurement("other.json")])])
+    monkeypatch.setenv("RUNNER_NAME", "somewhere-else-runner-1")
+    with pytest.raises(ValueError, match="differ"):
+        merge_budgets([run, _budgets([_measurement()])])
+
+
+def test_the_merge_script_writes_the_baseline_and_names_what_needs_a_reason(tmp_path, capsys):
+    """The command the documentation gives: three runs in, one baseline out."""
+    baseline = save_budgets(_budgets([_measurement(wall_ms=10.0)]), tmp_path / "baseline.json")
+    runs = [str(save_budgets(_budgets([_measurement(wall_ms=w)]), tmp_path / f"{w}.json")) for w in (29, 31, 90)]
+    assert merge_speed_budgets.main(["--into", str(baseline), *runs]) == 0
+    assert load_budgets(baseline)["fixtures"]["fixture.json"]["stages"]["emit"]["wall_ms"] == 31
+    assert "needs a reason: fixture.json · emit: 10.0 ms to 31 ms (3.1x)" in capsys.readouterr().out
+
+    before = baseline.read_text()
+    assert merge_speed_budgets.main(["--into", str(baseline), runs[0]]) == 1
+    assert baseline.read_text() == before
 
 
 def test_an_unbudgeted_fixture_is_a_problem_not_a_pass():
@@ -489,6 +616,14 @@ def test_measure_stops_tracing_even_when_the_stage_raises():
     with pytest.raises(RuntimeError, match="stage failed"):
         measure("parse", _boom)
     assert not tracemalloc.is_tracing()
+
+
+def test_measure_counts_the_fastest_pass():
+    """Another job on the runner slows some passes, never the fastest one."""
+    pauses = iter([0.05, 0.0, 0.05])
+    _value, measurement = measure("parse", lambda: time.sleep(next(pauses)))
+    assert measurement.wall_ms < 40
+    assert next(pauses, None) is None, "every pass must run"
 
 
 def test_suite_is_opt_in(monkeypatch):

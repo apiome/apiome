@@ -35,7 +35,9 @@ permissions:
 jobs:
   plan-check:
     name: Scale database plan check
-    runs-on: self-hosted
+    # high-memory: the ai-server runners. The budgets were measured there, and times from another
+    # machine mean nothing against them (REL-15, #8105).
+    runs-on: [self-hosted, high-memory]
     timeout-minutes: 45
     env:
       POSTGRES_DB: apiome_scale
@@ -181,3 +183,15 @@ jobs:
       - name: Stop PostgreSQL
         if: always()
         run: docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+
+  report-nightly-failure:
+    name: Report a failed night
+    if: failure() && github.event_name == 'schedule'
+    needs: [plan-check]
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yml
+    with:
+      title: Nightly database plan check failed
+      workflow: apiome-db-scale.yml

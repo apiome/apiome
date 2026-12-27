@@ -1,0 +1,88 @@
+---
+title: The nightly speed checks
+description: What the nightly speed checks measure, what to do when one fails.
+sidebar_position: 15.7
+tags: [ci, testing, performance]
+---
+
+Three workflows measure how fast Apiome is, every night on `main`:
+
+| Workflow | What it holds to a budget |
+| --- | --- |
+| **Apiome REST Scale Benchmarks** (`apiome-rest-scale.yml`) | Each import and export stage on five large documents: time and memory |
+| **Apiome REST Large-Spec Benchmarks** (`apiome-rest-large-spec.yml`) | Diff, compatibility, schema and export of very large OpenAPI versions: time and memory |
+| **Apiome DB Scale Plan Check** (`apiome-db-scale.yml`) | The plans and times of the hot queries, and the number of statements of the hot endpoints, on a database with 20,000 projects |
+
+When a night fails, an issue opens: *Nightly REST scale benchmarks failed*, *Nightly large-spec
+benchmarks failed* or *Nightly database plan check failed*. A later failure comments on the open one.
+Close it once a night is green.
+
+## One machine
+
+A time means something only beside another from the same machine. So all three run on the runners
+labelled `high-memory`, which share one machine, and each budget file names that machine and its Python
+version under `measured_on`. A benchmark run anywhere else fails with "the times cannot be compared".
+
+A benchmark stage fails when it takes over 1.6 times its budget and at least 100 ms more. It is timed
+three times and the fastest counts, because other jobs on the machine can only slow it down.
+
+## When a stage is over its budget
+
+1. **Open the run's summary.** It lists each stage with its time and how many times its budget that is.
+2. **Run the workflow again** (**Actions**, the workflow, **Run workflow**). A stage that passes now was slowed by other work on the machine.
+3. **Find the change.** Run the workflow on a branch at an older commit to compare.
+4. **Fix the slowdown.** Refresh the budgets only when the extra time is worth what it buys, and write down why.
+
+To compare a change on your own computer, measure `main` first and your branch after it, and don't
+commit the budget file:
+
+```bash
+cd apiome-rest
+RUN_SCALE_SUITE=1 uv run pytest tests/test_scale_corpus.py --update-scale-budgets   # on main
+RUN_SCALE_SUITE=1 uv run pytest tests/test_scale_corpus.py                          # on your branch
+git checkout tests/scale/scale_budgets.json
+```
+
+For the large-spec benchmarks it is `RUN_LARGE_SPEC_SUITE=1`, `tests/test_large_spec_benchmark.py`,
+`--update-large-spec-budgets` and `large_spec_budgets.json`.
+
+## Refresh the budgets
+
+Do this after a deliberate change, a new Python version or a new runner machine. It takes three runs, so
+that one busy moment sets no budget.
+
+1. **Run the workflow three times** on your branch, one after the other, with **update_baseline** on:
+
+   ```bash
+   gh workflow run apiome-rest-scale.yml --ref my-branch -f update_baseline=true
+   ```
+
+2. **Download the three baselines**, each into its own folder:
+
+   ```bash
+   gh run download 1234567890 -n apiome-rest-scale-baseline -D run1
+   ```
+
+   For the large-spec benchmarks the artifact is `apiome-rest-large-spec-baseline`.
+
+3. **Merge them.** The new budget is the median of the three:
+
+   ```bash
+   cd apiome-rest
+   uv run python scripts/merge_speed_budgets.py --into tests/scale/scale_budgets.json \
+     ../run1/scale_budgets.json ../run2/scale_budgets.json ../run3/scale_budgets.json
+   ```
+
+4. **Write a reason** for each line that says `needs a reason`: its budget grew more than three times.
+   The reasons are in `apiome-rest/docs/scale_benchmarks.md`.
+5. **Commit** the budget file and the reasons.
+
+After a move to another machine, also change the machine's name in `tests/test_scale_harness.py` and
+`tests/test_large_spec_harness.py`, and the `runs-on` label in the three workflows. A pull request with
+budgets from any other machine fails those tests.
+
+The database check has no baseline to refresh: its time limits are in
+`apiome-db/plan-check/hot-queries.json`, and the statement counts in `apiome-rest/tests/query_budgets.json`.
+A new field in the project response goes into `PROJECT_DETAIL_KEYS` in
+`apiome-rest/tests/test_query_budgets_db.py`, once it is meant to be public. The pull request that adds
+the field fails until it does.

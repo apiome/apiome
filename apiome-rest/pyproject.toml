@@ -1,6 +1,6 @@
 [project]
 name = "apiome-rest"
-version = "1.987.14"
+version = "1.987.15"
 description = "REST API for serving OpenAPI specifications from the Apiome database"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -28,7 +28,7 @@ dependencies = [
     # Starlette below 1.3.1 has known advisories; FastAPI 0.136 allows any Starlette from 0.46.
     "starlette>=1.3.1",
     "uvicorn[standard]>=0.31.0",
-    "pydantic>=2.9.2",
+    "pydantic>=2.12",
     "pydantic-settings>=2.16.4",
     "psycopg2-binary>=2.9.9",
     "pyyaml>=6.0.2",

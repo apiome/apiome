@@ -1,0 +1,28 @@
+---
+slug: speed-checks-mean-something
+title: "The nightly speed checks tell you when Apiome gets slower"
+description: "The budgets now come from the machine that runs the checks, a failed night opens an issue, and fingerprinting an import is faster."
+authors: [apiome]
+---
+
+The three nightly speed checks were always red, so a real slowdown would have gone unseen. Their budgets
+now come from the machine that runs them, and a red night means something got slower. (#8105)
+
+{/* truncate */}
+
+### Fixed
+
+- **Budgets from the right machine.** They were measured on two other computers. The checks now run on one
+  machine, each budget file names it, and a benchmark run anywhere else is refused.
+- **Fingerprinting an import takes about 30% less time.** Each API was turned into JSON twice. The
+  fingerprints themselves are the same.
+- **A new field in the project response** now fails the pull request that adds it, not the nightly check
+  after it.
+
+### Added
+
+- **An issue when a night fails**, one for each of the three checks.
+
+See [The nightly speed checks](/admin/speed-checks) for what they measure and how to refresh their budgets.
+
+This is in `apiome-rest` 1.987.15 (OpenAPI 1.799.15) and `apiome-ui` 0.796.9.
