@@ -10,8 +10,9 @@
 
 import { cookies } from 'next/headers';
 
-import { fetchReader, serverRestBase, type ReaderProfile } from '../../../lib/portal/api';
+import { fetchReader, type ReaderProfile } from '../../../lib/portal/api';
 import { parseReaderCookie, READER_SESSION_COOKIE } from '../../../lib/portal/session';
+import { serverRestBase } from '../../../lib/rest/restFetch';
 
 /** A live reader session. */
 export interface ReaderSession {
@@ -29,13 +30,13 @@ export interface ReaderSession {
  * Nothing is kept between requests.
  *
  * @returns The live session, or null when there is none, it belongs to another tenant, or apiome-rest
- *   no longer accepts it.
+ *   no longer accepts it or does not answer in time.
  */
 export async function getReaderSession(tenantSlug?: string): Promise<ReaderSession | null> {
   const store = await cookies();
   const parsed = parseReaderCookie(store.get(READER_SESSION_COOKIE)?.value);
   if (!parsed || (tenantSlug && parsed.tenantSlug !== tenantSlug)) return null;
-  const reader = await fetchReader(serverRestBase(process.env), parsed.tenantSlug, parsed.token);
+  const reader = await fetchReader(serverRestBase(), parsed.tenantSlug, parsed.token);
   return reader ? { tenantSlug: parsed.tenantSlug, reader } : null;
 }
 

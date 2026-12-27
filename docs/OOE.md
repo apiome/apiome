@@ -228,7 +228,7 @@ Done when an anonymous visitor cannot see what is private, reach what is interna
 | 119 | ⬜ [#7588](https://github.com/apiome/apiome/issues/7588) | M | R20.6 · browse | Y | No canonical public address: feeds, manifests and the sign-in check trust the request's `Host` (RCB-9). |
 | 120 | ⬜ [#7590](https://github.com/apiome/apiome/issues/7590) | S | R20.7 · browse | Y | Copyable snippets carry unescaped publisher data into a shell or a page (RCB-11). |
 | 121 | ⬜ [#7591](https://github.com/apiome/apiome/issues/7591) | S | R20.8 · browse | Y | `'use server'` on query modules would make them callable from the browser (RCB-12). |
-| 122 | ⬜ [#7603](https://github.com/apiome/apiome/issues/7603) | S | R20.9 · browse | Y | Calls to apiome-rest have no timeout: a stalled REST hangs pages and sign-in (RCB-24). |
+| 122 | ✅ [#7603](https://github.com/apiome/apiome/issues/7603) | S | R20.9 · browse | Y | Calls to apiome-rest have no timeout: a stalled REST hangs pages and sign-in (RCB-24). |
 | 123 | ⬜ [#7601](https://github.com/apiome/apiome/issues/7601) | S | R20.10 · browse | Y | A search failure or a database outage reads as "no results" (RCB-22). |
 | 124 | ⬜ [#7615](https://github.com/apiome/apiome/issues/7615) | M | R20.11 · browse | N | Search can hold every database connection for 30 s (RCB-36). After #7601, in the same file. |
 | 125 | ⬜ [#8097](https://github.com/apiome/apiome/issues/8097) | M | R20.12 · browse | Y | Search and "Generate sample" have no per-visitor limit, and the Try It limit can be side-stepped (REL-9). |
