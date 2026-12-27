@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.13**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contract-assurance` · 28 operations
 
@@ -1076,7 +1076,8 @@ A stored consent, as the API returns it.
 | `tenant_id` | string | yes | Tenant that owns it. |
 | `target_id` | string | yes | Verification target it authorizes probing. |
 | `ownership_declared` | boolean | yes | The grantor's ownership declaration. |
-| `approved_by` | string or null | no | User who granted it. |
+| `approved_by` | string or null | no | User who granted it; null once that user's account is erased. |
+| `approved_by_label` | string or null | no | E-mail address of who granted it, as it was then. Always kept. |
 | `approved_at` | string (date-time) | yes | When it was granted. |
 | `expires_at` | string (date-time) | yes | When it stops authorizing runs. |
 | `profiles_allowed` | array of string | yes | Profiles it authorizes. |

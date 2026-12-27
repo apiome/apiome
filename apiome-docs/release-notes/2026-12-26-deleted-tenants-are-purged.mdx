@@ -1,0 +1,32 @@
+---
+slug: deleted-tenants-are-purged
+title: "Deleted tenants are erased after 30 days"
+description: "A daily job permanently deletes everything of a tenant that was deleted 30 days ago, and an operator can do it sooner."
+authors: [apiome]
+---
+
+A deleted tenant's files were removed after 30 days, but its database rows stayed for good, and the
+command to remove them failed on any tenant with real data. Both now work. (#7782)
+
+{/* truncate */}
+
+### Added
+
+- **A daily job erases deleted tenants.** Once a tenant can no longer be restored, all its rows are
+  deleted, in small steps. See [What a purge deletes](/admin/admin-tenants#what-a-purge-deletes).
+
+### Changed
+
+- **`apiome-db tenants delete --hard` purges a tenant now.** It works only on a tenant that is already
+  deleted.
+- **`apiome-db users delete --hard` refuses an account that anything refers to**, and names the tables.
+- **A security probe consent keeps its approver's email address** when the approver's account is erased.
+  The REST API returns it as `approved_by_label`.
+
+### For operators
+
+- **Before you upgrade:** tenants deleted more than 30 days ago are erased about a day after the new
+  scheduler starts. To keep them, raise `APIOME_TENANT_PURGE_GRACE_DAYS` first. See
+  [Data retention](/admin/data-retention#deleted-tenants).
+- Run migration `V514` before you start the new app and REST API.
+- apiome-db 0.340.4, apiome-rest 1.987.13 (OpenAPI 1.799.13), apiome-ui 0.796.4.

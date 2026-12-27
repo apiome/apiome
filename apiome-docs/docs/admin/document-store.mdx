@@ -171,7 +171,7 @@ All of these are set on the `rest` service.
 | `APIOME_DOCUMENT_STORE_FALLBACK` | — | What startup does when the store cannot be used. Empty refuses to start; `db` starts on the database store instead. See [Check the store](#check-the-store). |
 | `APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS` | `3600` | How often the REST API runs [retention and the integrity check](#retention-and-integrity). `0` turns the schedule off. |
 | `APIOME_DOCUMENT_GC_GRACE_HOURS` | `24` | How long an unused object or a replaced rendered document waits before it is deleted. |
-| `APIOME_TENANT_PURGE_GRACE_DAYS` | `30` | How long a deleted tenant's files are kept, so that it can be [restored](./admin-tenants.mdx#delete-and-restore-a-tenant). At least `1`. Set the same value for the app. |
+| `APIOME_TENANT_PURGE_GRACE_DAYS` | `30` | How long a deleted tenant's files, and [its rows](./data-retention.mdx#deleted-tenants), are kept, so that it can be [restored](./admin-tenants.mdx#delete-and-restore-a-tenant). At least `1`. Set the same value for the app. |
 | `APIOME_DOCUMENT_INTEGRITY_SAMPLE` | `100` | How many objects each run re-hashes, least recently checked first. `0` skips the check. |
 
 These variables are the only place the store is set. The admin console's **Document store** page
@@ -663,6 +663,10 @@ the tenant's folder (`<prefix>/tenants/<tenant id>/`) and under its slug (`<pref
 where export downloads are kept), in the active store and in the database store. The slug folder is
 left alone when a live tenant now uses the same slug. Each tenant is purged once; the purge is
 recorded in `document_tenant_purges`.
+
+The tenant's database rows are deleted by [another job](./data-retention.mdx#deleted-tenants). When an
+operator purges a tenant early with `apiome-db tenants delete --hard`, the next retention run deletes
+its files, whatever `APIOME_TENANT_PURGE_GRACE_DAYS` says.
 
 ### The integrity check
 

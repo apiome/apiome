@@ -1,8 +1,8 @@
 /**
- * What a tenant's hard delete takes with it (RDB-11, #7780).
+ * What a tenant's purge deletes (RDB-11, #7780; RDB-13, #7782).
  *
- * Over 400 tables hang off `apiome.tenants` through `ON DELETE CASCADE` foreign keys, directly or
- * through another table. The list is read from the catalog, so it cannot fall behind the schema.
+ * The list of tables, and which of their rows are the tenant's, comes from the plan
+ * `apiome.purge_tenant` itself works from (V514), so what is shown is what is deleted.
  */
 
 import type pg from "pg";
@@ -14,85 +14,54 @@ export type TableRows = {
   rows: number;
 };
 
-/** One `ON DELETE CASCADE` foreign key. Identifiers are already quoted where they need it. */
-export type CascadeKey = {
-  /** The referencing table: its rows go when the parent's row goes. */
-  child: string;
-  columns: string[];
-  /** The referenced table. */
-  parent: string;
-  parentColumns: string[];
-};
-
-const TENANTS = "apiome.tenants";
-
-/** Every cascading foreign key of the database; a partition is covered by its partitioned table. */
-const CASCADE_KEYS_SQL = `
-  SELECT format('%I.%I', cn.nspname, cc.relname) AS child,
-         format('%I.%I', pn.nspname, pc.relname) AS parent,
-         ARRAY(SELECT quote_ident(a.attname) FROM unnest(k.conkey) WITH ORDINALITY AS u(num, ord)
-                 JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.num
-                ORDER BY u.ord) AS columns,
-         ARRAY(SELECT quote_ident(a.attname) FROM unnest(k.confkey) WITH ORDINALITY AS u(num, ord)
-                 JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = u.num
-                ORDER BY u.ord) AS "parentColumns"
-    FROM pg_constraint k
-    JOIN pg_class cc ON cc.oid = k.conrelid
-    JOIN pg_namespace cn ON cn.oid = cc.relnamespace
-    JOIN pg_class pc ON pc.oid = k.confrelid
-    JOIN pg_namespace pn ON pn.oid = pc.relnamespace
-   WHERE k.contype = 'f' AND k.confdeltype = 'c' AND NOT cc.relispartition
-   ORDER BY 1, k.conname`;
+/** One table of the plan. */
+type PlanStep = { table_name: string; row_condition: string };
 
 /**
- * For every table a tenant's delete cascades to, the condition that selects the tenant's rows.
+ * The purge's plan for a tenant, made in a transaction that is rolled back: only asking what would be
+ * deleted must not begin the purge, which would end the tenant's restore window.
  *
- * Tables are walked outwards from `apiome.tenants`; a table's rows are those that reference a
- * selected row one step closer. A row that hangs off the tenant only by a longer path than its
- * table's shortest one is not counted.
- *
- * @param keys - the database's cascading foreign keys.
- * @returns table → SQL condition, with the tenant's id as `$1`. `apiome.tenants` is not included.
+ * @param client - an open connection with no transaction in progress.
+ * @param tenantId - the id of a soft-deleted tenant.
+ * @returns each table with the SQL condition that selects the tenant's rows (`$1` is the id).
  */
-export function tenantRowConditions(keys: CascadeKey[]): Map<string, string> {
-  const conditions = new Map<string, string>([[TENANTS, "id = $1"]]);
-  let level = new Set([TENANTS]);
-  while (level.size > 0) {
-    const found = new Map<string, string[]>();
-    for (const key of keys) {
-      if (!level.has(key.parent) || conditions.has(key.child)) continue;
-      const condition =
-        key.parent === TENANTS && key.parentColumns.join() === "id"
-          ? `${key.columns.join()} = $1`
-          : `(${key.columns.join(", ")}) IN (SELECT ${key.parentColumns.join(", ")}` +
-            ` FROM ${key.parent} WHERE ${conditions.get(key.parent)})`;
-      found.set(key.child, [...(found.get(key.child) ?? []), condition]);
-    }
-    for (const [table, parts] of found) conditions.set(table, parts.join(" OR "));
-    level = new Set(found.keys());
+async function readPlan(client: pg.Client, tenantId: string): Promise<PlanStep[]> {
+  await client.query("BEGIN");
+  try {
+    await client.query(
+      `INSERT INTO apiome.tenant_purges (tenant_id, tenant_slug, tenant_deleted_at)
+       SELECT id, slug, deleted_at FROM apiome.tenants WHERE id = $1
+       ON CONFLICT (tenant_id) DO NOTHING`,
+      [tenantId],
+    );
+    await client.query("SELECT apiome.plan_tenant_purge($1)", [tenantId]);
+    const res = await client.query<PlanStep>(
+      "SELECT table_name, row_condition FROM apiome.tenant_purge_steps WHERE tenant_id = $1 ORDER BY table_name",
+      [tenantId],
+    );
+    return res.rows;
+  } finally {
+    await client.query("ROLLBACK");
   }
-  conditions.delete(TENANTS);
-  return conditions;
 }
 
 /**
- * Count the tenant's rows in every table its hard delete cascades to.
+ * Count the tenant's rows in every table its purge empties.
  *
  * One statement per table, outside a transaction: a single transaction would hold a lock on each of
  * the tables and their indexes at once, more than a default server's lock table has room for.
  *
  * @param client - an open connection with no transaction in progress.
- * @param tenantId - the tenant's id.
+ * @param tenantId - the id of a soft-deleted tenant.
  * @returns the tables that hold rows, most rows first, and how many tables were counted.
  */
 export async function countTenantRows(
   client: pg.Client,
   tenantId: string,
 ): Promise<{ tables: TableRows[]; tablesChecked: number }> {
-  const keys = await client.query<CascadeKey>(CASCADE_KEYS_SQL);
-  const conditions = tenantRowConditions(keys.rows);
+  const plan = await readPlan(client, tenantId);
   const tables: TableRows[] = [];
-  for (const [table, condition] of conditions) {
+  for (const { table_name: table, row_condition: condition } of plan) {
     const res = await client.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM ${table} WHERE ${condition}`,
       [tenantId],
@@ -101,5 +70,5 @@ export async function countTenantRows(
     if (rows > 0) tables.push({ table, rows });
   }
   tables.sort((a, b) => b.rows - a.rows || a.table.localeCompare(b.table));
-  return { tables, tablesChecked: conditions.size };
+  return { tables, tablesChecked: plan.length };
 }

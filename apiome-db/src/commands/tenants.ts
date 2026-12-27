@@ -2,7 +2,7 @@ import type pg from "pg";
 
 import { appendCliAudit } from "../audit.js";
 import { CliError } from "../errors.js";
-import { isUniqueViolation, resolveTenant, resolveUser, withTransaction } from "../db.js";
+import { isUniqueViolation, resolveDeletedTenant, resolveTenant, resolveUser, withTransaction } from "../db.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
 import { countTenantRows, type TableRows } from "../tenant-rows.js";
 import { confirmDestructive, confirmTyped, isValidSlug } from "../util.js";
@@ -157,14 +157,14 @@ export type DeleteTenantOptions = {
 };
 
 /**
- * `tenants delete`: disable a tenant, or with `--hard` remove it and every row that cascades from
- * it. A hard delete first lists how many rows each table would lose, then wants the tenant's slug.
+ * `tenants delete`: soft-delete a tenant, or with `--hard` purge one that is already soft-deleted.
  *
  * @param client - an open connection.
  * @param ref - the tenant's slug or id.
  * @param opts - see `DeleteTenantOptions`.
  * @param mode - output mode.
- * @throws CliError when the tenant is unknown or the delete is not confirmed.
+ * @throws CliError when the tenant is unknown, the delete is not confirmed, or `--hard` names a
+ *   tenant that is not deleted.
  */
 export async function deleteTenant(
   client: pg.Client,
@@ -172,46 +172,84 @@ export async function deleteTenant(
   opts: DeleteTenantOptions,
   mode: OutputMode,
 ): Promise<void> {
+  if (opts.hard) return purgeTenant(client, ref, opts.confirmSlug, mode);
   const tenant = await resolveTenant(client, ref);
-  let tables: TableRows[] = [];
-  let ok: boolean;
-  if (opts.hard) {
-    const counted = await countTenantRows(client, tenant.id);
-    tables = counted.tables;
-    note(`HARD-DELETE tenant ${tenant.slug} (${tenant.id}): permanent, and takes these rows with it:`);
-    for (const line of describeTableRows(tables, counted.tablesChecked)) note(line);
-    ok = await confirmTyped(tenant.slug, opts.confirmSlug, "--confirm-slug");
-  } else {
-    ok = await confirmDestructive(`soft-delete (disable) tenant ${tenant.slug} (${tenant.id})?`, opts.yes);
-  }
-  if (!ok) {
+  if (!(await confirmDestructive(`soft-delete (disable) tenant ${tenant.slug} (${tenant.id})?`, opts.yes))) {
     note("Aborted.");
     return;
   }
   await withTransaction(client, async (tx) => {
-    if (opts.hard) {
-      await tx.query("DELETE FROM apiome.tenants WHERE id = $1", [tenant.id]);
-    } else {
-      await tx.query(
-        "UPDATE apiome.tenants SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
-        [tenant.id],
-      );
-    }
+    await tx.query(
+      "UPDATE apiome.tenants SET deleted_at = CURRENT_TIMESTAMP, enabled = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+      [tenant.id],
+    );
     await appendCliAudit(tx, {
-      // The tenant's own chain is deleted with it, so a hard delete is recorded outside it.
-      tenantId: opts.hard ? null : tenant.id,
+      tenantId: tenant.id,
       action: "cli.tenant.deleted",
       target: tenant.slug,
-      detail: opts.hard
-        ? {
-            tenant_id: tenant.id,
-            mode: "hard",
-            rows: Object.fromEntries(tables.map((t) => [t.table, t.rows])),
-          }
-        : { tenant_id: tenant.id, mode: "soft" },
+      detail: { tenant_id: tenant.id, mode: "soft" },
     });
   });
-  printRecord(mode, { id: tenant.id, slug: tenant.slug, deleted: opts.hard ? "hard" : "soft" });
+  printRecord(mode, { id: tenant.id, slug: tenant.slug, deleted: "soft" });
+}
+
+/**
+ * `tenants delete --hard`: purge a soft-deleted tenant now, without waiting for its restore window
+ * to end (RDB-13, #7782). Lists how many rows each table would lose, then wants the tenant's slug.
+ *
+ * The first step and the audit row are one transaction; every later step commits by itself. A purge
+ * that is interrupted is finished by the REST API's daily job, or by the same command.
+ *
+ * A tenant with its own document bucket is only marked: its files have to go first, and only
+ * apiome-rest can reach them. The document lifecycle job deletes them, then the daily job the rows.
+ */
+async function purgeTenant(
+  client: pg.Client,
+  ref: string,
+  confirmSlug: string | undefined,
+  mode: OutputMode,
+): Promise<void> {
+  const tenant = await resolveDeletedTenant(client, ref);
+  const { tables, tablesChecked } = await countTenantRows(client, tenant.id);
+  note(`HARD-DELETE tenant ${tenant.slug} (${tenant.id}): permanent, and takes these rows with it:`);
+  for (const line of describeTableRows(tables, tablesChecked)) note(line);
+  if (!(await confirmTyped(tenant.slug, confirmSlug, "--confirm-slug"))) {
+    note("Aborted.");
+    return;
+  }
+  const purgeStep = async (tx: pg.Client): Promise<boolean> => {
+    const res = await tx.query<{ purged: boolean }>("SELECT apiome.purge_tenant($1) AS purged", [tenant.id]);
+    return Boolean(res.rows[0]?.purged);
+  };
+  const waiting = await client.query<{ waiting: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM apiome.tenant_document_stores WHERE tenant_id = $1)
+            AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges WHERE tenant_id = $1) AS waiting`,
+    [tenant.id],
+  );
+  let purged = await withTransaction(client, async (tx) => {
+    const done = await purgeStep(tx);
+    await appendCliAudit(tx, {
+      // The tenant's own chain is deleted with it, so the purge is recorded outside it.
+      tenantId: null,
+      action: "cli.tenant.deleted",
+      target: tenant.slug,
+      detail: {
+        tenant_id: tenant.id,
+        mode: "hard",
+        rows: Object.fromEntries(tables.map((t) => [t.table, t.rows])),
+      },
+    });
+    return done;
+  });
+  if (waiting.rows[0]?.waiting === true) {
+    note("Its files are in the tenant's own bucket and are deleted first, by the REST API's document lifecycle job.");
+    note("The daily tenant purge then deletes the rows. The tenant can no longer be restored.");
+    printRecord(mode, { id: tenant.id, slug: tenant.slug, deleted: "queued" });
+    return;
+  }
+  while (!purged) purged = await purgeStep(client);
+  note("Its stored files are deleted by the next run of the REST API's document lifecycle job.");
+  printRecord(mode, { id: tenant.id, slug: tenant.slug, deleted: "hard" });
 }
 
 /** The lines that list a tenant's rows per table, then the total. */
@@ -220,7 +258,7 @@ function describeTableRows(tables: TableRows[], tablesChecked: number): string[]
   const total = tables.reduce((sum, t) => sum + t.rows, 0);
   return [
     ...tables.map((t) => `  ${t.table.padEnd(width)}  ${t.rows}`),
-    `  ${total} row(s) in ${tables.length} table(s); ${tablesChecked - tables.length} other cascading table(s) hold none.`,
+    `  ${total} row(s) in ${tables.length} table(s); ${tablesChecked - tables.length} other table(s) hold none.`,
   ];
 }
 

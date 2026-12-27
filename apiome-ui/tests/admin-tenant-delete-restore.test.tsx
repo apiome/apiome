@@ -64,7 +64,7 @@ describe('admin Tenants: delete and restore', () => {
     expect(options.message).toContain('Every member loses access now');
     expect(options.message).toContain('API keys and MCP keys are revoked for good');
     expect(options.message).toContain('kept for 45 days');
-    expect(options.message).toContain('After 45 days its stored files are permanently deleted');
+    expect(options.message).toContain('After 45 days it is permanently deleted, with everything in it');
     expect(options.consequence).toBe('Restoring the tenant does not bring its keys back.');
     expect(options.typeToConfirm).toBe('Northwind');
     expect(options.typeToConfirmHelp).toBe('The tenant can be restored for 45 days. Its keys cannot.');

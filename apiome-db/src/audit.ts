@@ -52,7 +52,7 @@ export type AuditValue =
 export type CliAuditEntry = {
   /**
    * The tenant whose chain the row extends, or null for the tenant-less chain: changes to user
-   * accounts, and a tenant's hard delete (its own rows are deleted with it).
+   * accounts, and a tenant's purge (its own rows are deleted with it).
    */
   tenantId: string | null;
   action: CliAction;

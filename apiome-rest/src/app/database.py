@@ -35147,6 +35147,9 @@ class Database:
     def list_purgeable_tenants(self, *, cutoff: Any, limit: int = 20) -> List[Dict[str, Any]]:
         """Tenants deleted at or before ``cutoff`` whose store prefix has not been purged yet.
 
+        A tenant whose purge has begun (``tenant_purges``, #7782) can no longer be restored, so it is
+        listed whatever its age, also when its own row is already gone.
+
         Returns:
             ``{id, slug, slug_in_use}`` rows; ``slug_in_use`` is true when a live tenant now has
             the same slug (its export downloads share that key segment).
@@ -35156,10 +35159,13 @@ class Database:
             SELECT t.id::text AS id, t.slug,
                    EXISTS (SELECT 1 FROM apiome.tenants l
                            WHERE l.slug = t.slug AND l.deleted_at IS NULL AND l.id <> t.id) AS slug_in_use
-            FROM apiome.tenants t
-            WHERE t.deleted_at IS NOT NULL
-              AND t.deleted_at <= %s
-              AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id)
+            FROM (
+                SELECT d.id, d.slug, d.deleted_at FROM apiome.tenants d
+                WHERE d.deleted_at <= %s
+                UNION
+                SELECT p.tenant_id, p.tenant_slug, p.tenant_deleted_at FROM apiome.tenant_purges p
+            ) t
+            WHERE NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id)
             ORDER BY t.deleted_at
             LIMIT %s
             """,

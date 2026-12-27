@@ -67,7 +67,11 @@ def test_grant_read_replace_and_revoke(tx) -> None:  # noqa: F811 - the fixture
     actor = store.TargetActor(user_id=user, label="ops@example.com")
     with patch.object(store, "db", db), patch.object(store.settings, "security_probe_enabled", True):
         first = store.grant_consent(tenant, target, _grant(), actor=actor)
-        assert store.get_live_consent(tenant, target.id).id == first.id
+        live = store.get_live_consent(tenant, target.id)
+        assert live.id == first.id
+        # The database names the approver itself, so the name outlives the account (V514, #7782).
+        cursor.execute("SELECT email FROM apiome.users WHERE id = %s", (user,))
+        assert live.approved_by == user and live.approved_by_label == cursor.fetchone()["email"]
         assert first.identity_a.ref == "PROBE_TOKEN_A"
 
         auth = store.authorize_probe_run(

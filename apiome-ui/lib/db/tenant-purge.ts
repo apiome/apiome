@@ -3,7 +3,7 @@
  * #7782: soft delete, then purge after 30 days).
  *
  * `APIOME_TENANT_PURGE_GRACE_DAYS` is read by this app (the restore window) and by apiome-rest (when
- * the workspace's stored files are deleted), so set the same value for both.
+ * the workspace's stored files and rows are deleted), so set the same value for both.
  */
 
 /** The waiting period when the setting is absent or unusable. */

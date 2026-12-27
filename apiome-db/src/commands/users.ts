@@ -5,6 +5,7 @@ import { CliError } from "../errors.js";
 import { isUniqueViolation, resolveUser, withTransaction } from "../db.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
 import { hashPassword } from "../secrets.js";
+import { countUserReferences } from "../user-references.js";
 import { confirmDestructive, isValidEmail, normalizeEmail } from "../util.js";
 import { grantFreeTierEntitlement, revokeUserSessions, upsertCredentialAccount } from "./user-credentials.js";
 
@@ -157,11 +158,14 @@ export async function setUserPassword(
  * apiome-ui) releases its email address, phone number and sign-ins and ends its sessions, so the
  * person can sign up again (RDB-7, #7776). There is no way back: a new sign-up is a new account.
  *
+ * `hard` is only for an account nothing refers to (RDB-13, #7782): one that created, changed or
+ * administers something keeps its row, so that the record still says who it was.
+ *
  * @param client - an open connection.
  * @param ref - the user's email or id.
  * @param opts - `hard` removes the row; `yes` skips the confirmation.
  * @param mode - output mode.
- * @throws CliError when there is no such live user.
+ * @throws CliError when there is no such live user, or `hard` names an account that owns something.
  */
 export async function deleteUser(
   client: pg.Client,
@@ -170,6 +174,15 @@ export async function deleteUser(
   mode: OutputMode,
 ): Promise<void> {
   const user = await resolveUser(client, ref);
+  if (opts.hard) {
+    const references = await countUserReferences(client, user.id);
+    if (references.length > 0) {
+      const list = references.map((r) => `${r.table} (${r.rows})`).join(", ");
+      throw new CliError(`User ${user.email} cannot be hard-deleted: rows refer to the account in ${list}.`, {
+        hint: "Delete the user without --hard: that releases the email address, phone number and sign-ins, and keeps the row.",
+      });
+    }
+  }
   const action = opts.hard
     ? "HARD-DELETE (permanent)"
     : "Soft-delete (releases the email address, phone number and sign-ins)";

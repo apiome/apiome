@@ -47,8 +47,9 @@ queues and runs the scheduled jobs, and `apiome-scheduler` (`python -m app sched
 scheduled jobs are due and queues them (JOB-1.3, #7901; JOB-1.4, #7902). Run all three; with `rest`
 alone nothing delivers webhooks or refreshes repositories, and a scheduler without a worker queues
 jobs that nobody runs. Schedules live in `apiome.job_schedule` (created on the scheduler's first
-start); the nine daily retention purges first run a day after that — see **Operating Apiome →
-Retention jobs** before upgrading if those tables must keep more than the defaults. For one
+start); the nineteen daily retention purges first run a day after that — see **Operating Apiome →
+Retention jobs** before upgrading if those tables must keep more than the defaults. One of them
+permanently deletes tenants that were deleted more than `APIOME_TENANT_PURGE_GRACE_DAYS` ago. For one
 container, set `APIOME_REST_ROLE=all` and leave the other two stopped.
 
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by

@@ -128,6 +128,31 @@ export async function resolveTenant(client: pg.Client, ref: string): Promise<Ten
   return row;
 }
 
+/**
+ * Resolve a soft-deleted tenant by UUID or slug, for its permanent deletion.
+ *
+ * @param client - an open connection.
+ * @param ref - the tenant's id or slug. A deleted tenant keeps its slug.
+ * @returns the tenant.
+ * @throws CliError when there is no such tenant, or it is not deleted.
+ */
+export async function resolveDeletedTenant(client: pg.Client, ref: string): Promise<TenantRow> {
+  const value = ref.trim();
+  const res = await client.query<TenantRow & { deleted: boolean }>(
+    `SELECT id, slug, name, deleted_at IS NOT NULL AS deleted
+       FROM apiome.tenants WHERE ${isUuid(value) ? "id" : "slug"} = $1`,
+    [value],
+  );
+  const row = res.rows[0];
+  if (!row) throw new CliError(`Tenant not found: ${ref}`);
+  if (!row.deleted) {
+    throw new CliError(`Tenant ${row.slug} is not deleted, so it cannot be deleted permanently.`, {
+      hint: `Run \`apiome-db tenants delete ${row.slug}\` first. It can then be restored until it is purged.`,
+    });
+  }
+  return { id: row.id, slug: row.slug, name: row.name };
+}
+
 /** Resolve a user by UUID or email (active rows only). Email lookups are case-insensitive. */
 export async function resolveUser(client: pg.Client, ref: string): Promise<UserRow> {
   const value = ref.trim();
