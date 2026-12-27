@@ -316,6 +316,11 @@ Soft-delete is the default for `delete`/`revoke` (`deleted_at` set, row disabled
 removes the row. References accept either a UUID id or the natural key (user email, tenant
 slug, API-key prefix).
 
+`users delete` without `--hard` calls `apiome.soft_delete_user(uuid)` (V512), as the admin console
+does. It ends the user's sessions and releases their email address, phone number, linked sign-ins and
+unused confirmation links, so the person can sign up again; that makes a new account, and the deleted
+one cannot be restored. To block someone and keep their account, disable it in the admin console.
+
 `api-keys create --scopes` takes a comma-separated list: `*` (full access, the default),
 `diff:read`, `lint:read`, `usage:ingest`, `registry:read`, `registry:write`, `pact:read`,
 `pact:publish`, `pact:verify`, `contracts:check`, `contracts:read`, `contracts:write`,

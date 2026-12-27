@@ -54,7 +54,7 @@ Hover over a **Created** date to see the time.
 | Action | Effect |
 | --- | --- |
 | **Mark Verified** / **Mark Unverified** | Sets whether the email counts as verified. An unverified account cannot sign in. |
-| **Disable User** / **Enable User** | A disabled account cannot sign in, and its open sessions end at once. Nothing is deleted. |
+| **Disable User** / **Enable User** | A disabled account cannot sign in, and its open sessions end at once. Nothing is deleted, and the account keeps its email address and phone number, so no other account can use them. |
 | **Grant Suite Access** / **Remove Suite Access** | Shows or hides the **Designer** and **Developer** suites for this user — see [Give a user Suite Access](#give-a-user-suite-access). |
 | **Assign License…** | Opens the list of enabled licenses; **click one** to assign it, replacing any license the user had. **Remove License** appears when the user has one. See [Licenses](./licenses.mdx). |
 | **Manage Feature Flags…** | Opens **Feature Flags** for this user — the flags their license grants, and per-user overrides. **Click “Done”** to close it. See [Feature flags](./feature-flags.mdx). |
@@ -138,7 +138,10 @@ be undone. To stop someone signing in but keep their account, **disable** it ins
 Deleting also signs the person out everywhere and removes their linked sign-ins, such as GitHub, and
 any unused confirmation links. Their email address is released, so they can
 [sign up](./auth-providers.mdx#email-sign-up) again with it, or with the same provider. That creates a
-new, empty account; nothing from the deleted one comes back.
+new, empty account; nothing from the deleted one comes back. Their phone number for two-factor codes
+is released too, so any account can add it.
+
+`apiome-db users delete <email>` on the server does the same.
 
 ## Sign-up requests from earlier versions
 
@@ -155,7 +158,7 @@ straight from a release that had the tab, tell those people to sign up.
 
 ## With the API
 
-There is no REST endpoint or CLI command for these screens: apiome-ui reads and writes the
+There is no REST endpoint or `apiome` CLI command for these screens: apiome-ui reads and writes the
 `apiome.users` table through its own server. Inside one workspace, membership and
 roles are managed from [Members & seats](../workspace/members.mdx) instead.
 

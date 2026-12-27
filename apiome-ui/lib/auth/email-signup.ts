@@ -12,9 +12,9 @@
  *   off and the form says so — never a form that cannot deliver its link.
  * - **Tokens.** 32 random bytes, base64url in the link; only the SHA-256 is stored
  *   (`apiome.email_verification_token`, V313). 24-hour expiry, single use.
- * - **Messages.** The two emails the flow sends: the verification link, and — when the address
- *   already has an account — a note saying so with a sign-in link, so the form itself never reveals
- *   whether an address is registered.
+ * - **Messages.** The three emails the flow sends: the verification link, and — when the address
+ *   already has an account — a note saying so, or saying that the account is disabled, with a
+ *   sign-in link, so the form itself never reveals whether an address is registered.
  *
  * The server actions are in `email-signup-actions.ts`; the database calls in
  * `lib/db/email-verification.ts`.
@@ -256,6 +256,34 @@ export function buildAccountExistsEmail(params: {
   ];
   return {
     subject: 'You already have an Apiome account',
+    text: [...lines, `Sign in: ${params.signInUrl}`].join('\n\n'),
+    html: frameHtml(lines, { label: 'Sign in', href: params.signInUrl }),
+  };
+}
+
+/**
+ * The email sent when someone signs up with the address of a disabled account (RDB-7, #7776).
+ *
+ * A disabled account keeps its address, so the sign-up cannot go on. As with
+ * {@link buildAccountExistsEmail}, only the owner of the address is told, never the form.
+ *
+ * @param params.name The account's display name (may be blank).
+ * @param params.signInUrl Absolute URL of the sign-in page.
+ * @returns Subject, plain text and HTML.
+ */
+export function buildAccountDisabledEmail(params: {
+  name?: string | null;
+  signInUrl: string;
+}): SignupEmailMessage {
+  const name = params.name?.trim();
+  const lines = [
+    name ? `Hello ${name},` : 'Hello,',
+    'Someone tried to create an Apiome account with this email address. You already have one, but this account is disabled.',
+    'You cannot sign in or sign up with this address until the account is enabled again. Ask the administrator of your Apiome installation to do that, then sign in as before.',
+    'If this was not you, you can ignore this email; nothing about your account has changed.',
+  ];
+  return {
+    subject: 'Your Apiome account is disabled',
     text: [...lines, `Sign in: ${params.signInUrl}`].join('\n\n'),
     html: frameHtml(lines, { label: 'Sign in', href: params.signInUrl }),
   };

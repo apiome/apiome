@@ -230,14 +230,17 @@ export async function createUser(
 ) {
   try {
     // Check if a live user already has the address. A deleted account no longer holds it (V319
-    // moves it to `deleted_email`); the filter also covers a row deleted before that ran.
+    // moves it to `deleted_email`); the filter also covers a row deleted before that ran. A disabled
+    // account keeps it, so it can be reinstated (#7776).
     const existingUser = await connectionPool.query(
-      'SELECT id FROM apiome.users WHERE lower(email) = lower($1) AND deleted_at IS NULL',
+      'SELECT id, enabled FROM apiome.users WHERE lower(email) = lower($1) AND deleted_at IS NULL',
       [email]
     );
 
     if (existingUser.rowCount > 0) {
-      return errorResponse('User with this email already exists');
+      return errorResponse(
+        existingUser.rows[0].enabled ? 'User with this email already exists' : 'This account is disabled'
+      );
     }
 
     // Password should already be hashed if coming from signup
@@ -384,37 +387,23 @@ export async function updateUser(
 }
 
 /**
- * Soft delete a user
+ * Soft delete a user.
+ *
+ * `apiome.soft_delete_user` (V512, shared with the `apiome-db` CLI) marks the account deleted, ends
+ * its sessions and releases its email address, phone number and sign-in identities in one statement,
+ * so the person can sign up again with them (RDB-7, #7776).
+ *
+ * @param userId The user to delete.
+ * @returns JSON string `{ success: true, message }`, or `{ success: false, error }` when there is no
+ *   such live user or the database refused.
  */
 export async function deleteUser(userId: string) {
-  // One transaction: the account is marked deleted and its email address and sign-in identities
-  // are released together (V319), so the person can sign up again with the same address or
-  // provider, and nothing that could still sign in survives.
   try {
-    return await withTransaction(async (client) => {
-      const result = await client.query(
-        `UPDATE apiome.users
-         SET deleted_at = CURRENT_TIMESTAMP,
-             enabled = false,
-             deleted_email = email,
-             email = 'deleted+' || id::text || '@deleted.invalid',
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND deleted_at IS NULL
-         RETURNING id`,
-        [userId]
-      );
-
-      if (result.rowCount === 0) {
-        return rollbackWith(errorResponse('User not found or already deleted'));
-      }
-
-      await client.query('DELETE FROM apiome.session WHERE "userId" = $1', [userId]);
-      await client.query('DELETE FROM apiome.account WHERE "userId" = $1', [userId]);
-      await client.query('DELETE FROM apiome.external_auth_providers WHERE user_id = $1', [userId]);
-      await client.query('DELETE FROM apiome.email_verification_token WHERE user_id = $1', [userId]);
-
-      return successResponse({ message: 'User deleted successfully' });
-    });
+    const result = await connectionPool.query('SELECT apiome.soft_delete_user($1) AS deleted', [userId]);
+    if (!result.rows[0]?.deleted) {
+      return errorResponse('User not found or already deleted');
+    }
+    return successResponse({ message: 'User deleted successfully' });
   } catch (error: any) {
     console.error('Error deleting user:', error);
     return errorResponse(error.message);

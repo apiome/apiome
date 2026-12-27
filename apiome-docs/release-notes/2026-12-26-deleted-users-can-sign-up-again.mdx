@@ -1,0 +1,26 @@
+---
+slug: deleted-users-can-sign-up-again
+title: "Deleted users can sign up again with the same phone number"
+description: "Deleting a user releases their phone number, and the command line releases everything the admin console does."
+authors: [apiome]
+---
+
+**Fixed.** A deleted user kept their verified phone number, so nobody could use it on another account.
+`apiome-db users delete` also kept their email address, linked sign-ins and open sessions. (#7776)
+
+{/* truncate */}
+
+### Fixed
+
+- **Deleting a user releases their phone number** along with their email address and linked sign-ins.
+- **`apiome-db users delete` does what the admin console does.** It also signs the person out at once.
+- **Signing up with a disabled account's address** now sends its owner an email saying the account is
+  disabled. Before, no email came. The page still never says whether an address is registered.
+
+### For operators
+
+- Migration `V512` releases the phone number, email address and sign-ins of users who were already
+  deleted. Run it before you start the new app.
+- A **disabled** user keeps their email address and phone number. See
+  [Users](/admin/users#delete-an-account).
+- apiome-ui 0.796.1, apiome-db 0.340.2.
