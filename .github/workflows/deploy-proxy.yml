@@ -5,6 +5,9 @@ name: Deploy Proxy
 # with stub services behind it. It reads the REST and mock sources for internal routes, so it also
 # runs when those change: a new internal route the proxy does not hide fails here.
 #
+# `deploy/tests/test_check_browse.py` tests the check that runs after a Browse deploy (REL-10, #8098), and
+# that every setting Browse's code reads is in the runbook and in the Compose service.
+#
 # Documentation: docs/runbooks/PRODUCTION_DEPLOY.md, "What the proxy blocks, and why"
 
 on:
@@ -14,6 +17,9 @@ on:
       - 'deploy/**'
       - 'docker-compose.prod.yml'
       - 'docker-compose.pact-broker.yml'
+      - 'docs/runbooks/PRODUCTION_DEPLOY.md'
+      - 'apiome-browse/lib/**'
+      - 'apiome-browse/src/**'
       - 'apiome-rest/openapi.json'
       - 'apiome-rest/src/app/*routes.py'
       - 'apiome-rest/src/app/slate_domains.py'
@@ -48,6 +54,7 @@ jobs:
       DEPLOY_MCP_DOMAIN: mcp.example.test
       DEPLOY_MOCK_DOMAIN: mock.example.test
       DEPLOY_STUDIO_DOMAIN: studio.example.test
+      DEPLOY_BROWSE_DOMAIN: browse.example.test
       BROKER_DOMAIN: broker.example.test
 
     steps:
@@ -76,6 +83,20 @@ jobs:
 
       - name: Proxy rule tests
         run: python3 -m unittest -v deploy/tests/test_caddy_rules.py
+
+      - name: Browse deploy check tests
+        run: python3 -m unittest -v deploy/tests/test_check_browse.py
+
+      # Browse is off without its profile, and has the public address with it.
+      - name: Compose configuration
+        run: |
+          set -euo pipefail
+          sed 's/^\([A-Z_]*\)=$/\1=test/' docker-compose.prod.env.example > .env
+          compose() { docker compose -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
+          without=$(compose config)
+          if grep -q '^  browse:' <<< "$without"; then echo '::error::browse runs without its profile'; exit 1; fi
+          DEPLOY_BROWSE_DOMAIN=browse.example.test compose --profile browse config browse \
+            | grep -F 'BROWSE_PUBLIC_URL: https://browse.example.test'
 
       # The nginx version of the rules, with a throwaway certificate where the file names one.
       - name: nginx -t

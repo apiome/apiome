@@ -155,6 +155,11 @@ keeps the path it was built with, and the health check would ask another one.
 the Monaco editor's, is not found by the build: list it in `outputFileTracingIncludes`. No `.env` file goes into the
 build, `.env.production` included; give settings to the container.
 
+**To run Browse in production**, follow [the deploy runbook, §4.8](../docs/runbooks/PRODUCTION_DEPLOY.md#48-browse-the-public-site):
+every setting, the proxy, upgrades and rollback. `deploy/check_browse.py` checks the result. A setting added to the code
+goes into that section and into the `browse` service of `docker-compose.prod.yml`; `deploy/tests/test_check_browse.py`
+fails until it does.
+
 ### Health checks
 
 | Route | Answers |
@@ -399,7 +404,7 @@ plain columns in `lib/db/gates.ts` so the planner keeps its indexes. apiome-db's
 Browse is public and only reads, so in production it signs in as `apiome_browse_ro`, a role migration
 V510 creates. It may read the columns Browse's statements read and nothing else: no writes, no DDL,
 no e-mail addresses, no API keys. The role cannot sign in until an operator turns that on and sets its
-password ([the deploy runbook](../docs/runbooks/PRODUCTION_DEPLOY.md#48-the-browse-database-role)). Then:
+password ([the deploy runbook](../docs/runbooks/PRODUCTION_DEPLOY.md#the-database-role)). Then:
 
 ```env
 DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome

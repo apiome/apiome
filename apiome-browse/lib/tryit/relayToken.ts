@@ -46,8 +46,8 @@ export interface RelayTokenOptions {
   ttlMs?: number;
 }
 
-let processSecret: string | undefined;
-let warnedAboutSecret = false;
+/** Where the made-up key lives: Next bundles the page and the relay route apart, and both need the same one (#8098). */
+const PROCESS_SECRET_KEY = '__apiomeBrowseTryItSecret';
 
 /**
  * The signing key: `BROWSE_TRY_IT_TOKEN_SECRET` when it is at least {@link MIN_SECRET_LENGTH}
@@ -58,15 +58,14 @@ let warnedAboutSecret = false;
 export function relayTokenSecret(): string {
   const configured = process.env.BROWSE_TRY_IT_TOKEN_SECRET;
   if (configured && configured.length >= MIN_SECRET_LENGTH) return configured;
-  if (!warnedAboutSecret) {
-    warnedAboutSecret = true;
-    console.warn(
-      '[try-it] BROWSE_TRY_IT_TOKEN_SECRET is unset or shorter than 32 characters; using a ' +
-        'per-process key. Set it when more than one Browse process serves the site.'
-    );
-  }
-  processSecret ??= randomBytes(32).toString('base64url');
-  return processSecret;
+  const holder = globalThis as unknown as Record<string, string | undefined>;
+  const existing = holder[PROCESS_SECRET_KEY];
+  if (existing) return existing;
+  console.warn(
+    '[try-it] BROWSE_TRY_IT_TOKEN_SECRET is unset or shorter than 32 characters; using a ' +
+      'per-process key. Set it when more than one Browse process serves the site.'
+  );
+  return (holder[PROCESS_SECRET_KEY] = randomBytes(32).toString('base64url'));
 }
 
 /** The signature of a context and expiry. */

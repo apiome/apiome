@@ -1,7 +1,7 @@
 # Production Deployment Runbook
 
 **Status:** RC1 baseline (ticket RC1-3.3 / #3618) · **Owner:** Platform / on-call · **Scope:** the
-Apiome spine (Postgres · migrations · `apiome-rest` · `apiome-mcp`) behind TLS.
+Apiome spine (Postgres · migrations · `apiome-rest` · `apiome-mcp`) and Browse, behind TLS.
 
 This runbook promotes the local `docker-compose` stack to a **documented, reproducible production
 deploy**: TLS via Let's Encrypt, fail-closed secrets, a **gated** migration step, the RC1-1.3
@@ -52,6 +52,9 @@ Retention jobs** before upgrading if those tables must keep more than the defaul
 permanently deletes tenants that were deleted more than `APIOME_TENANT_PURGE_GRACE_DAYS` ago. For one
 container, set `APIOME_REST_ROLE=all` and leave the other two stopped.
 
+**Browse**, the public site, is not in the picture: it runs in this stack behind the `browse` profile, or as a
+container of its own next to another proxy. Both are in §4.8.
+
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by
 Caddy over the internal compose network; Postgres is internal-only. The overlay's header comment
 enumerates every change versus the dev base.
@@ -66,7 +69,7 @@ enumerates every change versus the dev base.
 | `404` for `/v1/internal/*` and `/v1/tenants/*/sso/providers/*/provision` on the API hostname | Service-to-service routes that rest on one shared token. The services call them at `http://rest:8000`, inside the network. |
 | `404` for `/__sandbox__` and `/__preview__` on the mock hostname | The same; REST calls them at `http://mock:8775`. |
 | `/v1/ops/*` stays **public** | Every route checks for a platform administrator, who opens `/v1/ops/dashboard` in a browser. The Caddyfile shows how to limit it to an address. |
-| `413` for a body over 48 MiB (API, Studio), 4 MiB (MCP), 2 MiB (mock), 1 MiB (customers' domains) | A large request stops at the proxy. The largest import, a 32 MiB archive, is about 43 MiB sent as base64. If you raise `APIOME_ARCHIVE_MAX_TOTAL_BYTES`, raise `max_size` too. |
+| `413` for a body over 48 MiB (API, Studio), 4 MiB (MCP), 2 MiB (mock, Browse), 1 MiB (customers' domains) | A large request stops at the proxy. The largest import, a 32 MiB archive, is about 43 MiB sent as base64. If you raise `APIOME_ARCHIVE_MAX_TOTAL_BYTES`, raise `max_size` too. |
 | 10 s for a request's headers, 5 min for its body | A slow sender cannot hold a connection. Responses have no limit, so event streams and MCP sessions stay open. |
 | `Strict-Transport-Security: max-age=86400` on customers' domains, without `includeSubDomains` or `preload` | It must bind only the hostname the customer attached, not their other subdomains. |
 
@@ -102,7 +105,7 @@ address counted from the right of that header, one place for each proxy (`APIOME
 | Requirement | Notes |
 |-------------|-------|
 | Linux host with **Docker Engine** + **Docker Compose v2.24+** | v2.24 is required for the `!override` / `!reset` merge tags used by the overlay. Check: `docker compose version`. |
-| Public **DNS** records | `A`/`AAAA` for `DEPLOY_API_DOMAIN`, `DEPLOY_MCP_DOMAIN`, and `DEPLOY_STUDIO_DOMAIN` pointing at this host **before** first boot — Caddy needs them resolvable to pass the ACME challenge. |
+| Public **DNS** records | `A`/`AAAA` for `DEPLOY_API_DOMAIN`, `DEPLOY_MCP_DOMAIN`, and `DEPLOY_STUDIO_DOMAIN` (and `DEPLOY_BROWSE_DOMAIN` with the `browse` profile) pointing at this host **before** first boot — Caddy needs them resolvable to pass the ACME challenge. |
 | Inbound **firewall** | Allow **80/tcp** and **443/tcp** (+ **443/udp** for HTTP/3). Block everything else; the app and DB ports are intentionally not published. |
 | Outbound 443 | For Let's Encrypt + pulling images. |
 | A **secret manager** | To hold the values in §3 and especially the backup encryption key. |
@@ -145,12 +148,7 @@ Without it the mock still works, but everybody who uses Try It shares one rate l
 the caller's address from Caddy's `X-Forwarded-For` because Compose sets `APIOME_MOCK_TRUSTED_PROXIES`
 to Docker's private ranges; when another proxy stands in front of the mock, set its address there.
 
-Browse needs `NEXT_PUBLIC_REST_API_BASE_URL=https://<DEPLOY_API_DOMAIN>/v1`, the REST API as browsers reach it, in
-its container's environment. It does not start without it (#7608). Leave `PORT` out of that environment, or set it to
-`3003`: since apiome-browse 0.74.9 the image listens on the port it names (#7623).
-
-On Browse, also set `APIOME_MOCK_PUBLIC_BASE_URL=https://<DEPLOY_MOCK_DOMAIN>`. Without it, Browse shows no mock
-and Try It refuses requests to it (#7585).
+Every setting of Browse is in §4.8.
 
 `DEPLOY_MOCK_DOMAIN` is best a domain of its own, such as `mock.example.net` (#7735). The mock serves
 content that publishers write, and the session cookie covers every host under
@@ -242,14 +240,9 @@ curl -fsS https://$DEPLOY_API_DOMAIN/livez && echo               # process liven
 curl -fsS https://$DEPLOY_API_DOMAIN/readyz && echo              # DB-checked readiness
 curl -fsS https://$DEPLOY_MCP_DOMAIN/health && echo              # MCP health
 curl -fsS -o /dev/null -w "%{http_code}\n" https://$DEPLOY_STUDIO_DOMAIN/  # Studio (expect 307/200)
-
-# Browse, on the host that runs its container:
-curl -fsS http://127.0.0.1:3003/livez && echo                    # process liveness, never the database
-curl -fsS http://127.0.0.1:3003/readyz && echo                   # 503 while Browse refuses pages
-docker inspect --format '{{.State.Health.Status}}' apiome-browse # the image's own check (expect healthy)
 ```
 
-Point no liveness probe at a Browse page: pages answer 503 while the database is away (#7623).
+Browse has a check of its own: §4.8.
 
 `/readyz` returns 200 only once REST can reach a **migrated** database; a 503 means migrations
 have not been applied (re-check §4.4). The deploy is "working" when REST, MCP, and Studio respond over HTTPS.
@@ -280,15 +273,32 @@ ECONNREFUSED)` (REST was never reached — the line names the address tried, so 
 there means `REST_API_BASE_URL` is unset in that container). A one-time `INTERNAL_SERVICE_TOKEN
 is not set` line means that container has no token.
 
-Set `APIOME_CORS_ALLOWED_ORIGINS` to include both the main app and Studio origins (e.g.
-`https://app.apiome.dev,https://studio.apiome.dev`). The default regex also allows
-`https://*.apiome.dev` when `APIOME_CORS_ALLOWED_ORIGIN_REGEX` is unset. Credentials are
+Set `APIOME_CORS_ALLOWED_ORIGINS` to the origins of the main app, Studio and Browse (e.g.
+`https://app.apiome.dev,https://studio.apiome.dev,https://browse.apiome.dev`). The default regex also allows
+`https://*.apiome.app` when `APIOME_CORS_ALLOWED_ORIGIN_REGEX` is unset. Credentials are
 enabled (`allow_credentials=True`) for session cookies from Studio.
 
-### 4.8 The Browse database role
+### 4.8 Browse, the public site
 
-Browse is public and only reads. Migration V510 creates the role `apiome_browse_ro` for it, with no
-password and no right to sign in. Once per database server, after the migrations have run:
+Browse (`apiome-browse`) shows published APIs to people who are not signed in. It is one container that reads the
+database and calls REST; it stores nothing. Run it in one of two ways:
+
+- **In this stack:** the `browse` profile of `docker-compose.prod.yml`, behind the same Caddy.
+- **On its own:** the published image, behind nginx or another proxy. Apiome's own Browse,
+  `https://browse.apiome.dev`, runs this way and signs in to the database as the read-only role.
+
+| | |
+|---|---|
+| Image | `registry.apiome.dev/apiome-browse`, tagged with the version in `apiome-browse/package.json`, the commit and `latest`. CI pushes it on every change to Browse on `main`. The profile builds it from the checkout instead. |
+| Port | `3003`, plain HTTP. Only the proxy may reach it. |
+| Health | `/livez`: the process is up. The image's own health check asks it. `/readyz`: `503` while Browse refuses pages. Point no liveness probe at a page: pages answer `503` while the database is away (#7623). |
+
+Do the parts in this order: database role, settings, start, proxy, check.
+
+#### The database role
+
+Browse only reads. Migration V510 creates the role `apiome_browse_ro` for it, with no password and no right to sign
+in. Once per database server, after the migrations have run:
 
 ```bash
 dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -299,16 +309,8 @@ ALTER ROLE apiome_browse_ro LOGIN;
 \password apiome_browse_ro
 ```
 
-`\password` asks for the password twice and sends only its hash, so it reaches no log or history.
-Generate it with `openssl rand -hex 24` (hex needs no escaping in a URL) and keep it in the secret
-manager. Then set Browse's connection and restart it:
-
-```env
-DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
-```
-
-Remove any `POSTGRES_USER` / `POSTGRES_PASSWORD` or `PGUSER` / `PGPASSWORD` of the owner from Browse's
-environment.
+`\password` asks for the password twice and sends only its hash, so it reaches no log or history. Generate it with
+`openssl rand -hex 24` (hex needs no escaping in a URL) and keep it in the secret manager.
 
 **Check it.** As the role, the first statement answers and the second is refused with
 `permission denied for table api_keys`:
@@ -318,29 +320,145 @@ psql "postgresql://apiome_browse_ro@<host>:5432/apiome" -c 'SELECT count(*) FROM
 psql "postgresql://apiome_browse_ro@<host>:5432/apiome" -c 'SELECT count(*) FROM apiome.api_keys'
 ```
 
-Browse's log has no `The database role "…" can write` line after the restart. To go back, restore the
-previous `DATABASE_URL`; the role can stay.
+With the bundled Postgres, which has no published port, run them as `dc exec postgres psql …` with `127.0.0.1` as the
+host. A pooler in front of PostgreSQL (PgBouncer) needs the role in its own user list too.
 
-A pooler in front of PostgreSQL (PgBouncer) needs the role in its own user list too.
+#### The settings
 
-### 4.9 The Browse public address
+All are read when the container starts, so a change needs a restart and no new image. The one exception is the base
+path. "Profile" says what the Compose service does; on its own, Browse gets them from its environment file.
 
-Set `BROWSE_PUBLIC_URL` in Browse's environment to the address visitors open, origin plus base path, and
-restart it. Use the same value as `APIOME_PUBLIC_BROWSE_URL` on apiome-rest:
+| Setting | Needed | What it is | Profile |
+|---|---|---|---|
+| `NEXT_PUBLIC_REST_API_BASE_URL` | **Yes** | REST as visitors' browsers reach it, with `/v1`: `https://api.example.com/v1`. Browse exits at start without it. | From `DEPLOY_API_DOMAIN` |
+| `BROWSE_PUBLIC_URL` | **Yes** | The address visitors open, origin plus base path: `https://browse.example.com`. Without it, portal sign-in, sign-out and feedback answer `403`, and feeds have no absolute links. | From `DEPLOY_BROWSE_DOMAIN` |
+| `DATABASE_URL` | **Yes** | `postgresql://apiome_browse_ro:<password>@<host>:5432/apiome`. Add no `options` parameter: it would turn off the read-only session. | From `APIOME_BROWSE_DB_PASSWORD` |
+| `APIOME_MOCK_PUBLIC_BASE_URL` | With a mock | The mock as visitors reach it. Without it, Browse shows no mock and Try It refuses requests to it. | From `DEPLOY_MOCK_DOMAIN` |
+| `APIOME_MOCK_CLIENT_ADDRESS_SECRET` | With a mock | The same value as on REST and the mock (§3). Without it, all Try It visitors share one limit. | From `.env` |
+| `APIOME_REST_INTERNAL_BASE_URL` | No | REST as Browse's own server reaches it. Unset: the public address. | `http://rest:8000/v1` |
+| `BROWSE_TRY_IT_TOKEN_SECRET` | With two or more instances | Signs the Try It page tokens, at least 32 characters, the same on each instance. Unset: a new key at each start, so a page opened before a restart must be reloaded. | From `.env` |
+| `APIOME_TRUSTED_PROXY_HOPS` | With two proxies | How many proxies append to `X-Forwarded-For`. Default `1`. | From `.env` |
+| `BROWSE_CSP_CONNECT_SRC` | No | More origins that pages may connect to. | From `.env` |
+| `BROWSE_SUGGEST_PER_MINUTE`, `BROWSE_SEARCH_PER_MINUTE`, `BROWSE_HIT_VERSIONS_PER_MINUTE`, `BROWSE_TRY_IT_SAMPLE_PER_MINUTE` | No | Requests a minute from one address: `300`, `120`, `120`, `60`. | From `.env` |
+| `BROWSE_TRY_IT_CLIENT_PER_MINUTE`, `BROWSE_TRY_IT_VERSION_PER_MINUTE`, `BROWSE_TRY_IT_MAX_CONCURRENT` | No | Try It: a minute from one address (`30`), a minute to one version (`300`), at once (`16`). | From `.env` |
+| `BROWSE_TRY_IT_CUSTOM_HOSTS` | No | `on` lets visitors send Try It requests to any public host. Leave it off. | From `.env` |
+| `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS`, `BROWSE_CACHE_TTL_SECONDS` | No | Connections (`10`), a statement's limit (`30000`), seconds the home page's lists are reused (`120`). | From `.env` |
+| `MCP_REGISTRY_SEARCH_URL` | No | The registry MCP search also asks. Empty turns it off. | From `.env` |
+| `NEXT_PUBLIC_BASE_PATH` | Never on the container | A sub-path such as `/browse` is fixed when the image is built (`--build-arg`). The published image and the profile serve the root. | Not set |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Leave out | The parts of `DATABASE_URL`, for development. Remove the owner's from Browse's environment, and `PGUSER` / `PGPASSWORD` too. | Not set |
+
+Leave `PORT` out as well, or set it to `3003`: the image listens on the port it names.
+
+**Two settings on REST:** add Browse's origin to `APIOME_CORS_ALLOWED_ORIGINS`, because a version page loads its
+specification from REST in the visitor's browser. Set `APIOME_PUBLIC_BROWSE_URL` to the same value as
+`BROWSE_PUBLIC_URL`, because portal sign-in e-mails link to it; with the profile, Compose does that.
+
+#### Start it: in this stack
+
+Point a DNS record for the hostname at this host. Then in `.env`:
 
 ```env
-BROWSE_PUBLIC_URL=https://browse.example.com
+COMPOSE_PROFILES=browse
+DEPLOY_BROWSE_DOMAIN=browse.example.com
+APIOME_BROWSE_DB_PASSWORD=<the role's password>
 ```
 
-Without it Browse refuses portal sign-in, sign-out and feedback with `403`, and its feeds have no absolute
-links. It never uses the request's `Host` in production (#7588).
-
-**Check it.** The links name the public address, whatever `Host` is sent, and Browse's log has no
-`BROWSE_PUBLIC_URL` line after the restart:
+Add `https://browse.example.com` to `APIOME_CORS_ALLOWED_ORIGINS` in the same file, and:
 
 ```bash
-curl -s -H 'Host: evil.example' http://127.0.0.1:3003/tenant/<organization>/llms.txt
+dc build browse
+dc up -d            # starts Browse; recreates rest and caddy with the new settings
+dc ps browse        # expect "healthy"
 ```
+
+With `COMPOSE_PROFILES` set, the commands of §7 and §8 include Browse. A `--profile` on the command line replaces it
+for that command.
+
+#### Start it: on its own
+
+Put the settings in `/root/.env.browse` on its host, readable by root only, one `NAME=value` a line and no quotes:
+
+```env
+NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1
+BROWSE_PUBLIC_URL=https://browse.example.com
+APIOME_MOCK_PUBLIC_BASE_URL=https://mock.example.com
+APIOME_MOCK_CLIENT_ADDRESS_SECRET=<the same as on REST and the mock>
+DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
+```
+
+From a checkout, as root, with the registry's `DOCKER_USERNAME` and `DOCKER_PASSWORD` in the environment:
+
+```bash
+scripts/start-browse.sh --background
+```
+
+It pulls `latest`, starts the container `apiome-browse` on the host's network, and every five minutes replaces it
+when `latest` has changed. Its log is `scripts/apiome-browse.log`. It does not come back after a reboot: run it again.
+
+On the host's network, port `3003` is open on every interface. Block it in the firewall: a visitor who reaches it goes
+around the proxy, and can then choose the address the limits count.
+
+#### The proxy in front
+
+`deploy/Caddyfile` (this stack) and `deploy/nginx/apiome.conf` (§1.1) do all of this. Another proxy must:
+
+- **End TLS**, redirect HTTP to HTTPS, and pass every path on, `/monaco-editor/` included.
+- **Replace `X-Forwarded-For`** with the address it sees, and never append to what the caller sent. Browse counts
+  its limits by that address. Only behind a second proxy, such as a CDN, append and set `APIOME_TRUSTED_PROXY_HOPS=2`.
+- **Set `X-Forwarded-Host` and `X-Forwarded-Proto`** to the public host and `https`, replacing the caller's. Try It
+  compares the first with the page's origin when a browser does not say where a request comes from. Links never use
+  either: they come from `BROWSE_PUBLIC_URL`.
+- **Add no security headers.** Browse sends its own, HSTS included, and a second copy goes out next to them.
+- **Limit a request's body** to 2 MiB.
+
+#### Check it
+
+After every deploy, from any machine with Python 3 and this repository. Name a published version whose mock is on:
+
+```bash
+python3 deploy/check_browse.py https://browse.example.com <organization>/<project>/<version>
+```
+
+It prints one line each for the health routes, the home page, a version page, search, Try It, the changelog feed,
+`llms.txt` and the portal, and exits `0` when none failed. It changes nothing. A `FAILED` line names the setting to look at:
+
+| Line | Usual cause |
+|---|---|
+| `Health` … `404` | An image older than 0.74.9: the new one was not pulled, or did not start. Read `docker logs apiome-browse`. |
+| `Home page` … `500` or `503` | The database refuses Browse: the role cannot sign in, or its password in `DATABASE_URL` is wrong. |
+| `Version page` | `NEXT_PUBLIC_REST_API_BASE_URL` is wrong, or REST does not allow Browse's origin. |
+| `Try It` | The mock's address is wrong, or two instances have different `BROWSE_TRY_IT_TOKEN_SECRET` values. |
+| `Changelog feed`, `llms.txt`, `Portal` | `BROWSE_PUBLIC_URL` is not exactly the address visitors open. |
+
+Then look at Browse's log since the start. It must have no `The database role "…" can write` line and no
+`BROWSE_PUBLIC_URL` line.
+
+#### Upgrade and roll back
+
+**The order of a joint upgrade: migrate, REST, then the UI and Browse.** Browse reads the database directly, so a new
+Browse on an old schema can fail.
+
+- **In this stack,** §7 does it in that order. Then run the check.
+- **On its own,** Browse replaces itself within five minutes of a new image. When the release has a migration, stop
+  that first, and start it again after REST is up:
+
+  ```bash
+  kill "$(cat scripts/apiome-browse.pid)"     # the running container stays up
+  # migrate and upgrade REST (§7), then:
+  scripts/start-browse.sh --background
+  ```
+
+**Roll back** Browse alone when only Browse is bad. It stores nothing, so the database needs no action. In this stack,
+check out the previous tag, then `dc build browse && dc up -d --no-deps browse`. On its own, stop the script as above,
+because it would bring `latest` back, and start the version you want:
+
+```bash
+docker rm -f apiome-browse
+docker run -d --network host --restart unless-stopped --env-file /root/.env.browse \
+  --name apiome-browse registry.apiome.dev/apiome-browse:<previous version>
+```
+
+Run the check. When a fixed image is out, run `scripts/start-browse.sh --background` again: it replaces that container.
 
 ---
 
@@ -419,6 +537,9 @@ dc up -d                      # recreate rest/mcp/caddy at the new images
 dc ps                         # verify healthy
 ```
 
+**Browse goes last,** after the migration and REST (§4.8, *Upgrade and roll back*). Where it runs outside this stack,
+stop its automatic update before you migrate. Run its check when everything is up.
+
 The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8).
 
 Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's environment file sets
@@ -426,7 +547,7 @@ Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's e
 `scripts/start-browse.sh` picks up the new image by itself, so check it before the image is published. For 0.74.9 or
 later, check in the same file that `PORT` is absent or `3003` (#7623).
 
-From `apiome-browse` 0.75.0, set `BROWSE_PUBLIC_URL` on Browse before you upgrade it (§4.9).
+From `apiome-browse` 0.75.0, set `BROWSE_PUBLIC_URL` on Browse before you upgrade it (§4.8).
 
 Because the migration is a separate gated step, schema and code roll forward together but are
 reviewed independently. Always take the pre-migration backup — it is the §8 rollback point.
@@ -487,7 +608,7 @@ dc --profile migrate run --rm migrate migrate --dry-run   # GATE: lists V400–V
 
 # The window starts. Stop everything that uses the database; leave postgres up. Stop the UI,
 # browse site and mock too where they run outside this stack.
-dc stop rest apiome-worker apiome-scheduler mcp studio caddy
+dc stop rest apiome-worker apiome-scheduler mcp studio caddy    # and browse, with its profile
 dc --profile ops run --rm backup full                     # rollback point (§8)
 dc --profile migrate run --rm migrate                     # apply; if it fails, fix and run it again
 dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "VACUUM (ANALYZE) apiome.versions"'
@@ -511,6 +632,7 @@ Pick the smallest rollback that fixes the failure.
 | Situation | Rollback |
 |-----------|----------|
 | **App is bad, schema unchanged** (no migration in this release) | Check out the previous tag and recreate the app: `git checkout <prev-tag> && dc build && dc up -d rest apiome-worker apiome-scheduler mcp`. No DB action needed. |
+| **Only Browse is bad** | Roll back Browse alone: §4.8, *Upgrade and roll back*. |
 | **App is bad, schema migrated** | Flyway migrations are **forward-only** (there are no down-scripts). Roll back by restoring the **pre-migration backup** taken in §4.3/§7, then redeploy the previous code: see below. |
 | **TLS / proxy only** | `dc restart caddy`; inspect `dc logs caddy` (ACME rate-limits, DNS). Certificates persist in the `caddy_data` volume across restarts. |
 
@@ -562,6 +684,10 @@ services:
     environment:
       APIOME_MCP_DATABASE_URL: postgresql://USER:PASS@your-db.example.com:5432/apiome
     depends_on: !override []
+  browse:                         # only with the `browse` profile
+    environment:
+      DATABASE_URL: postgresql://apiome_browse_ro:PASS@your-db.example.com:5432/apiome
+    depends_on: !override []
 ```
 
 ```bash
@@ -583,6 +709,7 @@ point-in-time recovery in addition to the full backups ([`BACKUP_AND_DR.md`](BAC
 | Apply migrations | `dc --profile migrate run --rm migrate` |
 | Bring up the stack | `dc up -d` |
 | Status / health | `dc ps` · `curl https://$DEPLOY_API_DOMAIN/readyz` |
+| Check Browse | `python3 deploy/check_browse.py https://browse.example.com <organization>/<project>/<version>` |
 | Manual backup | `dc --profile ops run --rm backup full` |
 | Bootstrap tenant/user/key | `dc --profile migrate run --rm migrate tenants create …` |
 | Tail logs | `dc logs -f rest` |

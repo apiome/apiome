@@ -52,6 +52,17 @@ describe('relay token', () => {
     expect(verifyRelayToken('', CONTEXT, opts)).toBe('missing');
   });
 
+  it('shares the process key between bundles: the page mints, the relay route verifies (#8098)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('BROWSE_TRY_IT_TOKEN_SECRET', '');
+    vi.resetModules();
+    const page = await import('../relayToken');
+    vi.resetModules();
+    const route = await import('../relayToken');
+    expect(route).not.toBe(page);
+    expect(route.verifyRelayToken(page.mintRelayToken(CONTEXT), CONTEXT)).toBe('valid');
+  });
+
   it('uses BROWSE_TRY_IT_TOKEN_SECRET when it is long enough, a process key otherwise', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubEnv('BROWSE_TRY_IT_TOKEN_SECRET', 'c'.repeat(40));

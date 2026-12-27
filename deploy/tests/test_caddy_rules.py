@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,12 +33,14 @@ BROKER_CADDYFILE = ROOT / "deploy" / "Caddyfile.pact-broker"
 CADDY = os.environ.get("CADDY_BIN") or shutil.which("caddy")
 
 API, MCP, MOCK, STUDIO, BROKER = "api.test", "mcp.test", "mock.test", "studio.test", "broker.test"
+BROWSE = "browse.test"
 CUSTOM = "docs.customer.test"
 ENV = {
     "DEPLOY_API_DOMAIN": API,
     "DEPLOY_MCP_DOMAIN": MCP,
     "DEPLOY_MOCK_DOMAIN": MOCK,
     "DEPLOY_STUDIO_DOMAIN": STUDIO,
+    "DEPLOY_BROWSE_DOMAIN": BROWSE,
     "BROKER_DOMAIN": BROKER,
     "ACME_EMAIL": "ops@example.test",
 }
@@ -121,6 +124,8 @@ class Stub(http.server.BaseHTTPRequestHandler):
         body = str(received).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
+        for name in ("For", "Host", "Proto"):
+            self.send_header(f"Seen-{name}", self.headers.get(f"X-Forwarded-{name}", ""))
         self.end_headers()
         self.wfile.write(body)
 
@@ -269,7 +274,7 @@ class InternalPathTests(CaddyCase):
             (API, "/v1/projects/acme-corp"), (API, "/v1/ops/dashboard"), (API, "/readyz"),
             (API, "/v1/tenants/acme-corp/sso/providers/some-id"), (API, "/v1/mock/some-id/pets"),
             (MOCK, "/acme/pets/1.0.0/__mock__/fixture-packs"), (MOCK, "/acme/pets/1.0.0/pets"),
-            (MCP, "/mcp"), (STUDIO, "/"), (CUSTOM, "/"),
+            (MCP, "/mcp"), (STUDIO, "/"), (BROWSE, "/"), (CUSTOM, "/"),
         ):
             self.assertEqual(self.proxy.request(host, path)[0], 200, f"{host}{path}")
 
@@ -283,7 +288,7 @@ class LimitTests(CaddyCase):
         self.assertEqual(self.proxy.request(API, "/v1/import", "POST", b"x" * (49 * MIB))[0], 413)
 
     def test_each_site_has_its_limit(self) -> None:
-        for host, limit in ((MCP, 4), (MOCK, 2), (STUDIO, 48), (CUSTOM, 1)):
+        for host, limit in ((MCP, 4), (MOCK, 2), (STUDIO, 48), (BROWSE, 2), (CUSTOM, 1)):
             self.assertEqual(self.proxy.request(host, "/x", "POST", b"x" * (limit * MIB))[0], 200, host)
             self.assertEqual(self.proxy.request(host, "/x", "POST", b"x" * (limit * MIB + 1))[0], 413, host)
 
@@ -325,6 +330,24 @@ class HeaderTests(CaddyCase):
         sent = self.proxy.request(CUSTOM, "/")[1]["Strict-Transport-Security"]
         self.assertEqual(sent, f"max-age={int(reported[1])}")
         self.assertLessEqual(int(reported[1]), 86_400)
+
+
+class BrowseTests(CaddyCase):
+    """The site of the optional Browse service (REL-10, #8098)."""
+
+    def test_what_the_caller_sent_as_forwarded_headers_is_replaced(self) -> None:
+        forged = {"X-Forwarded-For": "203.0.113.9", "X-Forwarded-Host": "evil.test", "X-Forwarded-Proto": "ftp"}
+        seen = self.proxy.request(BROWSE, "/", headers=forged)[1]
+        self.assertEqual((seen["Seen-For"], seen["Seen-Host"], seen["Seen-Proto"]), ("127.0.0.1", BROWSE, "http"))
+
+    def test_browse_sends_its_own_security_headers(self) -> None:
+        self.assertNotIn("Strict-Transport-Security", self.proxy.request(BROWSE, "/")[1])
+
+    def test_an_install_without_browse_asks_for_no_public_certificate(self) -> None:
+        with unittest.mock.patch.dict(ENV):
+            del ENV["DEPLOY_BROWSE_DOMAIN"]
+            hosts = [host for node in walk(adapt(CADDYFILE)) for host in node.get("host", []) if "browse" in host]
+        self.assertEqual(hosts, ["browse.localhost"])
 
 
 class PactBrokerTests(CaddyCase):
