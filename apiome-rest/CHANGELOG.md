@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.10] - 2026-12-26
+
+### Security
+- **Mock callbacks stay on their allowed path (RMK-10, #7734).** OpenAPI 1.799.10.
+  - A callback destination or capture upstream with a `.` or `..` path segment, plain or percent-encoded, is
+    refused on save, and the mock drops a stored one.
+
 ## [1.987.9] - 2026-12-26
 
 ### Fixed

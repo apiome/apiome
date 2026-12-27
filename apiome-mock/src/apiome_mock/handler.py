@@ -553,6 +553,9 @@ async def handle_mock_request(
     # usage and audit rows use them, never the URL text (#7728, RMK-4).
     request.state.mock_resolved = (compiled.project_slug, compiled.version_label)
 
+    # Only a full-access key of this workspace may send a callback by hand (#7734, RMK-10).
+    may_trigger_callbacks = api_key is not None and api_key.allows()
+
     # The proxy's own opt-in values (``on``, ``record``) give ``None`` here and keep their path below.
     caller = CaptureCaller.of(request, api_key=api_key, limits=limits)
     consumer = consumer_for(request.headers.get(CAPTURE_HEADER), capture_link, caller=caller)
@@ -568,6 +571,7 @@ async def handle_mock_request(
             caller=caller,
             session_store=session_store,
             callback_dispatcher=callback_dispatcher,
+            may_trigger_callbacks=may_trigger_callbacks,
             recorder=capture_recorder,
         )
 
@@ -598,6 +602,7 @@ async def handle_mock_request(
         path=path,
         session_store=session_store,
         callback_dispatcher=callback_dispatcher,
+        may_trigger_callbacks=may_trigger_callbacks,
     )
 
 
@@ -613,6 +618,7 @@ async def _serve_and_capture(
     caller: CaptureCaller,
     session_store: SessionStore | None,
     callback_dispatcher: CallbackDispatcher | None,
+    may_trigger_callbacks: bool,
     recorder: ConsumerCaptureRecorder | None,
 ) -> Response:
     """Serve a tagged call exactly as an untagged one, then queue it for its consumer (#7319).
@@ -630,6 +636,7 @@ async def _serve_and_capture(
         path=path,
         session_store=session_store,
         callback_dispatcher=callback_dispatcher,
+        may_trigger_callbacks=may_trigger_callbacks,
         trace=trace,
     )
     if isinstance(consumer, CaptureHeaderProblem):
@@ -693,6 +700,7 @@ async def serve_compiled_request(
     path: str,
     session_store: SessionStore | None = None,
     callback_dispatcher: CallbackDispatcher | None = None,
+    may_trigger_callbacks: bool = False,
     trace: ServeTrace | None = None,
 ) -> Response:
     """Serve a mock response from an already-resolved :class:`CompiledSpec`.
@@ -714,6 +722,8 @@ async def serve_compiled_request(
         session_store: Store backing ``X-Mock-Session`` state; ``None`` disables stateful CRUD.
         callback_dispatcher: Delivers contract callbacks the served response fires (#4746,
             PMR-2.3); ``None`` disables outbound delivery entirely.
+        may_trigger_callbacks: Whether this caller may send a callback by hand through the
+            ``__mock__`` trigger route (#7734). Refused unless the runtime says otherwise.
         trace: Optional recorder the serving pass fills in with the decision it made. The data
             plane ignores it; the dry-run preview (#5528, MSC-1.2) passes one and reads it, which
             is how a preview reports *why* a value appeared without a second resolution path.
@@ -734,6 +744,7 @@ async def serve_compiled_request(
         path=path,
         session_store=session_store,
         callback_dispatcher=callback_dispatcher,
+        may_trigger_callbacks=may_trigger_callbacks,
         trace=trace,
     )
     if trace.scenario is not None and MOCK_SCENARIO_HEADER not in response.headers:
@@ -769,9 +780,9 @@ async def _fire_callbacks(
     Deliveries are awaited *before* the response is returned rather than fired into the
     background. A mock exists to make behavior observable and reproducible: a consumer that drove
     the triggering operation can read ``X-Mock-Callback`` on the very response it got, and a test
-    never has to poll for an outcome that may or may not have happened yet. The cost is bounded by
-    the definitions themselves — each carries a capped attempt count, per-attempt timeout, and
-    total backoff, all validated at save time.
+    never has to poll for an outcome that may or may not have happened yet. The cost is bounded:
+    all of them share one deadline, and a tenant has a limited number of deliveries open at once
+    (#7734). What the deadline stops is reported as ``timeout``.
 
     Args:
         request: The triggering request, read for template context and the session token.
@@ -799,6 +810,7 @@ async def _fire_callbacks(
     session_token = parse_mock_session_token(request)
     requested = request.headers.get(CALLBACK_URL_HEADER)
 
+    deadline = dispatcher.new_deadline()
     outcomes: list[str] = []
     for definition in sorted(fired, key=lambda entry: entry.name):
         record = await dispatcher.dispatch(
@@ -812,6 +824,7 @@ async def _fire_callbacks(
                 trigger=operation_key,
                 session=session_token,
                 scope=scope,
+                deadline=deadline,
             ),
         )
         outcomes.append(f"{record.callback}={record.outcome}")
@@ -877,6 +890,7 @@ async def _serve_matched_request(
     path: str,
     session_store: SessionStore | None,
     callback_dispatcher: CallbackDispatcher | None,
+    may_trigger_callbacks: bool,
     trace: ServeTrace,
 ) -> Response:
     """Produce the mock response itself, recording the matched operation in ``trace``.
@@ -902,6 +916,7 @@ async def _serve_matched_request(
             instance=instance,
             store=session_store,
             dispatcher=callback_dispatcher,
+            may_trigger_callbacks=may_trigger_callbacks,
         )
 
     operation, path_params, allowed_methods = match_request(compiled.operations, request.method, relative_path)

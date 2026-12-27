@@ -24,7 +24,7 @@ fixture digests, so the same mock can run offline — in CI, on a laptop, or air
 from apiome_mock.bundle import load_bundle_file
 
 bundle = load_bundle_file("petstore-1.0.0-mock-bundle.json", secret=SHARED_SECRET)
-compiled = bundle.to_compiled_spec()   # identical to the database-backed serving unit
+compiled = bundle.to_compiled_spec()  # identical to the database-backed serving unit
 ```
 
 Export one from apiome-rest with
@@ -229,6 +229,10 @@ does not match is never sent), the target is **authorized** against the destinat
 the outbound network policy, and only then is it **delivered** on a retry schedule with no jitter
 and no clock input — so replaying a fixture-driven event reproduces the attempt timeline exactly.
 
+All callbacks of one request share a 60 s deadline, and one workspace has at most 10 deliveries open
+at once per process; what the deadline stops is reported as `timeout`. A destination whose path has a
+`.` or `..` segment, plain or percent-encoded, is refused.
+
 Outbound delivery is off by default in both runtimes; `--callbacks` (portable) or
 `APIOME_MOCK_CALLBACKS_ENABLED` (hosted) turns it on, and `--callback-allow-private` permits a
 loopback receiver in CI. Callbacks and captures share one outbound client
@@ -240,7 +244,8 @@ variables, and only the mock's own settings allow private addresses. The `__mock
 curl $MOCK/demo/orders/1.0.0/__mock__/callbacks
 
 # deliver one now, without driving its triggering operation
-curl -X POST -H "Content-Type: application/json" \
+# (the hosted runtime needs an API key of the workspace; a function refuses it)
+curl -X POST -H "Content-Type: application/json" -H "X-Api-Key: $APIOME_API_KEY" \
   -d '{"destination": "https://hooks.example.com/orders/tenant-a"}' \
   $MOCK/demo/orders/1.0.0/__mock__/callbacks/order-created/trigger
 

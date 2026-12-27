@@ -66,8 +66,9 @@ of hand-rolling a fake producer.
 Limits: 20 callbacks per version, 64 KiB canonical JSON per definition, 10 destinations, 20
 headers, and 10 trigger/`retryOn` statuses. A definition's retry schedule must also fit a **60 s
 worst case** — every attempt's timeout plus every backoff — because deliveries are awaited before
-the triggering response returns; a schedule that could exceed it is rejected on save rather than
-truncated at delivery time, which would make the timeline non-deterministic.
+the triggering response returns; a schedule that could exceed it is rejected on save. A definition
+that never went through a save, such as one in a hand-made bundle, loses its last attempts until it
+fits. The definition's listing shows the schedule that is used.
 Unknown keys, a trigger naming an operation the spec does not have, an unresolvable
 `payloadSchema` `$ref`, a malformed template, and a destination that is not a safe absolute
 `http`/`https` URL all fail validation with a 422 listing every error.
@@ -105,14 +106,25 @@ Every delivery runs four gates, in order, and stops at the first that fails:
 4. **Deliver.** Attempts follow the retry schedule. Outcome: `delivered` (a 2xx/3xx on the final
    attempt) or `failed`.
 
-Two more outcomes cover the edges: `render-failed` when a payload template exhausts its render
-budget, and `error` when delivery faults unexpectedly. Neither ever fails the *mocked* response —
+Three more outcomes cover the edges: `render-failed` when a payload template exhausts its render
+budget, `timeout` when the [delivery deadline](#delivery-limits) passes, and `error` when delivery
+faults unexpectedly. None of them ever fails the *mocked* response —
 the inbound answer is already correct, and a callback problem is reported as a callback outcome.
 
 Deliveries are awaited before the triggering response is returned, so the response header
 `X-Mock-Callback: order-created=delivered` reports what actually happened and a test never has to
 poll. Each outbound request carries `X-Mock-Callback: <name>` and `X-Mock-Callback-Attempt: <n>`,
 so a receiver can tell a retry from a fresh event.
+
+### Delivery limits
+
+- **60 seconds for one request.** All callbacks that one request fires share this deadline, waiting,
+  retries and backoff included. They are sent one after another, in the order of their names. What the
+  deadline stops is a `timeout`; the attempts made so far are in its record, and one that was cut off
+  is listed too, because the receiver may have got it.
+- **10 deliveries at once for one workspace,** in each mock process. Further deliveries wait for their
+  turn, and that wait counts toward the deadline.
+- **64 KiB of the receiver's answer** is read at most. Only its status is used.
 
 ### Authorized destinations
 
@@ -124,6 +136,10 @@ segment boundary:
 |---|---|---|
 | `https://hooks.example.com/orders` | `…/orders`, `…/orders/42`, `…/orders?token=x` | `…/orders-archive`, `…/`, `http://…`, `https://hooks.example.com:8443/orders` |
 | `https://hooks.example.com/` | anything on that origin | any other origin |
+
+A path with a `.` or `..` segment is refused, also when it is percent-encoded (`%2e%2e`, `..%2f`):
+`/orders/../admin` would arrive at `/admin`. A destination like that cannot be saved, and the mock
+ignores one that is already stored.
 
 A consumer chooses among authorized targets with the `X-Mock-Callback-Url` request header (or
 `destination` in an explicit trigger); with neither, the first entry is used. Naming a destination
@@ -189,14 +205,20 @@ Delivers one callback now, without driving its triggering operation. Every body 
 `destination` (must be allowlisted), `payload` (replaces the template — still schema-validated),
 and `seed` (makes a templated payload reproducible).
 
+**On the hosted mock it needs an API key** of the workspace with full access, in `X-Api-Key`. Without
+one, anybody who can reach the mock could send JSON of their choice to your receiver. The portable
+runtime has no API keys: anybody who can reach it may trigger, so keep it off public networks when
+`--callbacks` is on. A [function](./serverless-mock-adapter.md) refuses every trigger. Callbacks that
+a served operation fires need no key anywhere.
+
 ```bash
-curl -X POST -H "Content-Type: application/json" \
+curl -X POST -H "Content-Type: application/json" -H "X-Api-Key: $APIOME_API_KEY" \
   -d '{"destination": "https://hooks.example.com/orders/tenant-a", "seed": 7}' \
   "$MOCK/demo/orders/1.0.0/__mock__/callbacks/order-created/trigger"
 ```
 
 The response is the delivery record. The trigger itself fails only on caller errors: 400
-`unknown-callback` (with `availableCallbacks`), 403 `destination-not-allowed` (with
+`unknown-callback` (with `availableCallbacks`), 401 `unauthorized`, 403 `destination-not-allowed` (with
 `allowedDestinations`), 503 `callbacks-disabled`.
 
 ### `GET …/{version}/__mock__/callbacks/deliveries`

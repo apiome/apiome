@@ -18,6 +18,7 @@ from app.mock_callbacks import CALLBACK_FORMAT, callback_digest
 from app.mock_routing import extract_operations
 from fastapi.testclient import TestClient
 
+from apiome_mock.api_key import ValidatedApiKey
 from apiome_mock.bundle import load_bundle_document
 from apiome_mock.callback_dispatch import CALLBACK_HEADER, CALLBACK_URL_HEADER, CallbackDispatcher
 from apiome_mock.callbacks import parse_callbacks
@@ -114,6 +115,19 @@ BASE = "/demo/orders/1.0.0"
 CONTROL = f"{BASE}/__mock__"
 
 
+#: The raw key the stubbed key check accepts for a workspace key, and one for a narrow agent key.
+KEY = {"X-Api-Key": "sk_test_workspace_key"}
+NARROW_KEY = {"X-Api-Key": "sk_test_narrow_key"}
+
+
+async def _validate_key(pool: object, *, api_key: str | None, tenant_slug: str) -> ValidatedApiKey | None:
+    """Stand in for the database key lookup."""
+    scopes = {KEY["X-Api-Key"]: ("*",), NARROW_KEY["X-Api-Key"]: ("usage:ingest",)}.get(api_key or "")
+    if scopes is None:
+        return None
+    return ValidatedApiKey(id=uuid4(), tenant_id=uuid4(), tenant_slug=tenant_slug, scopes=scopes)
+
+
 class RecordingTransport:
     """Replays a scripted sequence of statuses and records every outbound request."""
 
@@ -167,6 +181,7 @@ def mock_client(
     with (
         patch("apiome_mock.server.create_async_pool", return_value=mock_pool),
         patch("apiome_mock.guard.resolve_tenant_limits", new=AsyncMock(return_value=None)),
+        patch("apiome_mock.guard.validate_api_key_for_tenant", new=_validate_key),
         patch("apiome_mock.server.record_mock_request"),
         patch("apiome_mock.handler.get_mock_access_status", new=AsyncMock(return_value="ok")),
         patch("apiome_mock.handler.load_compiled_spec", new=AsyncMock(return_value=_compiled())),
@@ -314,7 +329,7 @@ def test_retries_are_recorded_with_their_scheduled_delays(
 
 
 def test_trigger_delivers_a_callback_on_demand(mock_client: TestClient, transport: RecordingTransport) -> None:
-    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger")
+    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers=KEY)
     assert resp.status_code == 200, resp.text
     record = resp.json()
     assert record["outcome"] == "delivered"
@@ -326,6 +341,7 @@ def test_trigger_delivers_a_callback_on_demand(mock_client: TestClient, transpor
 def test_trigger_accepts_an_explicit_payload(mock_client: TestClient, transport: RecordingTransport) -> None:
     resp = mock_client.post(
         f"{CONTROL}/callbacks/manual-only/trigger",
+        headers=KEY,
         json={"payload": {"event": "override", "id": "given"}},
     )
     assert resp.json()["outcome"] == "delivered"
@@ -337,6 +353,7 @@ def test_trigger_validates_an_explicit_payload_against_the_declared_schema(
 ) -> None:
     resp = mock_client.post(
         f"{CONTROL}/callbacks/manual-only/trigger",
+        headers=KEY,
         json={"payload": {"event": "override"}},
     )
     assert resp.status_code == 200
@@ -347,6 +364,7 @@ def test_trigger_validates_an_explicit_payload_against_the_declared_schema(
 def test_trigger_rejects_a_destination_outside_the_allowlist(mock_client: TestClient) -> None:
     resp = mock_client.post(
         f"{CONTROL}/callbacks/manual-only/trigger",
+        headers=KEY,
         json={"destination": "https://evil.example.com/steal"},
     )
     assert resp.status_code == 403
@@ -354,24 +372,60 @@ def test_trigger_rejects_a_destination_outside_the_allowlist(mock_client: TestCl
 
 
 def test_trigger_reports_an_unknown_callback(mock_client: TestClient) -> None:
-    resp = mock_client.post(f"{CONTROL}/callbacks/nope/trigger")
+    resp = mock_client.post(f"{CONTROL}/callbacks/nope/trigger", headers=KEY)
     assert resp.status_code == 400
     assert resp.json()["availableCallbacks"] == ["bad-payload", "manual-only", "order-created"]
 
 
 def test_trigger_rejects_malformed_bodies_and_methods(mock_client: TestClient) -> None:
-    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", content=b"[]")
+    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers=KEY, content=b"[]")
     assert resp.status_code == 400
     resp = mock_client.get(f"{CONTROL}/callbacks/manual-only/trigger")
     assert resp.status_code == 405
-    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", json={"destination": ""})
+    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers=KEY, json={"destination": ""})
     assert resp.status_code == 400
 
 
 def test_trigger_is_reproducible_for_a_seed(mock_client: TestClient, transport: RecordingTransport) -> None:
     for _ in range(2):
-        mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", json={"seed": 7})
+        mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers=KEY, json={"seed": 7})
     assert transport.sent[0].body == transport.sent[1].body
+
+
+@pytest.mark.parametrize("body", [None, {"payload": {"event": "forged", "id": "x"}}, {"destination": DESTINATION}])
+def test_an_anonymous_caller_cannot_trigger(
+    mock_client: TestClient, transport: RecordingTransport, body: dict[str, Any] | None
+) -> None:
+    """Anyone who can reach a mock could send JSON of their choice to its receiver (#7734)."""
+    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", json=body)
+    assert resp.status_code == 401
+    assert resp.headers["content-type"] == "application/problem+json"
+    assert "X-Api-Key" in resp.json()["detail"]
+    assert transport.sent == []
+
+
+def test_a_key_minted_for_another_job_cannot_trigger(mock_client: TestClient, transport: RecordingTransport) -> None:
+    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers=NARROW_KEY)
+    assert resp.status_code == 401
+    assert transport.sent == []
+
+
+def test_a_wrong_key_cannot_trigger(mock_client: TestClient, transport: RecordingTransport) -> None:
+    resp = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers={"X-Api-Key": "sk_test_wrong_key"})
+    assert resp.status_code == 401
+    assert transport.sent == []
+
+
+@pytest.mark.parametrize("path", ["/orders/../admin", "/orders/%2e%2e/admin"])
+def test_a_receiver_path_cannot_leave_the_allowed_path(
+    mock_client: TestClient, transport: RecordingTransport, path: str
+) -> None:
+    url = f"https://hooks.example.com{path}"
+    fired = mock_client.post(f"{BASE}/orders", json={"id": "order-9"}, headers={CALLBACK_URL_HEADER: url})
+    assert fired.headers[CALLBACK_HEADER] == "order-created=rejected"
+    triggered = mock_client.post(f"{CONTROL}/callbacks/manual-only/trigger", headers=KEY, json={"destination": url})
+    assert triggered.status_code == 403
+    assert transport.sent == []
 
 
 # ---------------------------------------------------------------------------
