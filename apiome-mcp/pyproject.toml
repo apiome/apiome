@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mcp"
-version = "0.23.11"
+version = "0.24.0"
 description = "Model Context Protocol server for Apiome (FastMCP)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -72,7 +72,7 @@ mypy_path = ["src", "../apiome-rest/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "../apiome-rest/src"]
+pythonpath = ["src", "../apiome-rest/src", "tests/shared"]
 markers = [
     "requires_database: needs APIOME_MCP_TEST_DATABASE_URL (a migrated database); skips without it, fails instead when APIOME_MCP_DB_TESTS_REQUIRED=1 (tests/db_requirement.py)",
 ]

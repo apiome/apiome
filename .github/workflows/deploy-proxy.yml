@@ -97,6 +97,13 @@ jobs:
           if grep -q '^  browse:' <<< "$without"; then echo '::error::browse runs without its profile'; exit 1; fi
           DEPLOY_BROWSE_DOMAIN=browse.example.test compose --profile browse config browse \
             | grep -F 'BROWSE_PUBLIC_URL: https://browse.example.test'
+          # MCP and the mock (#8107): the owner until their role has a password, then the role.
+          grep -F 'APIOME_MCP_DATABASE_URL: postgresql://postgres:test@postgres:5432/apiome' <<< "$without"
+          grep -F 'APIOME_MOCK_DATABASE_URL: postgresql://postgres:test@postgres:5432/apiome' <<< "$without"
+          if grep -F '?user=' <<< "$without"; then echo '::error::a role is used without its password'; exit 1; fi
+          roles=$(APIOME_MCP_DB_PASSWORD=one APIOME_MOCK_DB_PASSWORD=two compose config mcp mock)
+          grep -F 'APIOME_MCP_DATABASE_URL: postgresql://postgres:one@postgres:5432/apiome?user=apiome_mcp' <<< "$roles"
+          grep -F 'APIOME_MOCK_DATABASE_URL: postgresql://postgres:two@postgres:5432/apiome?user=apiome_mock' <<< "$roles"
 
       # The nginx version of the rules, with a throwaway certificate where the file names one.
       - name: nginx -t

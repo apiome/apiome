@@ -460,6 +460,63 @@ docker run -d --network host --restart unless-stopped --env-file /root/.env.brow
 
 Run the check. When a fixed image is out, run `scripts/start-browse.sh --background` again: it replaces that container.
 
+### 4.9 The database roles of MCP and the mock
+
+MCP and the mock answer calls from the internet. Migration V517 creates a role for each, `apiome_mcp` and
+`apiome_mock`, that can do only what the service needs. Both read API descriptions and write their own audit, usage
+and session rows, so neither can use Browse's read-only role. Until you give a role its password, its service signs in
+as `POSTGRES_USER`, the owner of every table, and logs `database_role_is_owner` once at each start.
+
+Do this once per database server, after the migrations have run. The order matters: a password in `.env` that the role
+does not have yet keeps the service from signing in.
+
+**1. Give each role a password.** Generate two with `openssl rand -hex 24` (hex needs no escaping in a URL) and keep
+them in the secret manager. `\password` asks twice and sends only the hash.
+
+```bash
+dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+ALTER ROLE apiome_mcp LOGIN;
+\password apiome_mcp
+ALTER ROLE apiome_mock LOGIN;
+\password apiome_mock
+```
+
+**2. Set them in `.env`** and recreate the two services:
+
+```env
+APIOME_MCP_DB_PASSWORD=<the password of apiome_mcp>
+APIOME_MOCK_DB_PASSWORD=<the password of apiome_mock>
+```
+
+```bash
+dc up -d mcp mock
+```
+
+A service that runs outside this stack takes the role in its database URL instead:
+`APIOME_MCP_DATABASE_URL=postgresql://apiome_mcp:<password>@<host>:5432/apiome`, and
+`APIOME_MOCK_DATABASE_URL=postgresql://apiome_mock:<password>@<host>:5432/apiome`. A pooler in front of PostgreSQL
+(PgBouncer) needs both roles in its own user list too.
+
+**3. Check it.** In `psql`, opened as above, this lists only `apiome_mcp` and `apiome_mock`:
+
+```sql
+SELECT DISTINCT usename FROM pg_stat_activity WHERE application_name LIKE 'apiome-m%';
+```
+
+And this prints nothing:
+
+```bash
+dc logs --since 5m mcp mock | grep -E 'database_role_is_owner|permission denied'
+```
+
+**To go back,** remove the two lines from `.env` and run `dc up -d mcp mock` again.
+
+`permission denied for table …` in a log means that a grant is missing: check that every migration has run. After a
+restore without grants, see [`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §4.3.
+
 ---
 
 ## 5. Bootstrap the first tenant & admin
@@ -540,7 +597,9 @@ dc ps                         # verify healthy
 **Browse goes last,** after the migration and REST (§4.8, *Upgrade and roll back*). Where it runs outside this stack,
 stop its automatic update before you migrate. Run its check when everything is up.
 
-The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8).
+The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8). So does the first
+that applies V517: give the roles of MCP and the mock their passwords (§4.9). Until then both work as before, with a
+warning in their log at each start.
 
 Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's environment file sets
 `NEXT_PUBLIC_REST_API_BASE_URL`: Browse exits at start without it (#7608). A host that runs
@@ -682,7 +741,11 @@ services:
     depends_on: !override []
   mcp:
     environment:
-      APIOME_MCP_DATABASE_URL: postgresql://USER:PASS@your-db.example.com:5432/apiome
+      APIOME_MCP_DATABASE_URL: postgresql://apiome_mcp:PASS@your-db.example.com:5432/apiome     # §4.9
+    depends_on: !override []
+  mock:
+    environment:
+      APIOME_MOCK_DATABASE_URL: postgresql://apiome_mock:PASS@your-db.example.com:5432/apiome   # §4.9
     depends_on: !override []
   browse:                         # only with the `browse` profile
     environment:

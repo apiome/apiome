@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mock"
-version = "0.28.3"
+version = "0.29.0"
 description = "Objectified mock server runtime for Apiome (FastAPI)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -85,7 +85,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "../apiome-rest/src", "../apiome-mcp/src"]
+pythonpath = ["src", "../apiome-rest/src", "../apiome-mcp/src", "../apiome-mcp/tests/shared"]
 markers = [
     "requires_database: needs a migrated database in APIOME_MOCK_TEST_DATABASE_URL (tests/db_requirement.py)",
 ]

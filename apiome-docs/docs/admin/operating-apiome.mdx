@@ -1989,6 +1989,51 @@ DATABASE_URL=postgresql://apiome_browse_ro:<password>@<host>:5432/apiome
 
 The production deployment runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.8) has the full steps, with a check.
 
+### Database roles of the MCP server and the mock
+
+The MCP server and the mock answer calls from the internet, so each has a database role of its own.
+`apiome-db migrate` (V517) creates both. Neither can read user accounts (passwords, e-mail addresses), change an
+API description, change the schema, or use a table its service does not need.
+
+| Role | Reads | Writes |
+| --- | --- | --- |
+| `apiome_mcp` | API descriptions, keys (as hashes), policies, agent toolsets and their encrypted upstream credentials, limits | Audit, call and usage rows, and their deletion after the retention; when a key was last used or revoked |
+| `apiome_mock` | API descriptions, keys (as hashes), limits, pact stubs, encrypted broker credentials | Mock sessions, captures and usage counts; one audit row for each capture |
+
+A role cannot sign in until you turn that on. Once per database server, in `psql` as the owner:
+
+```sql
+ALTER ROLE apiome_mcp LOGIN;
+\password apiome_mcp
+ALTER ROLE apiome_mock LOGIN;
+\password apiome_mock
+```
+
+Then set the passwords and restart both services. With `docker-compose.prod.yml`, in `.env`:
+
+```env
+APIOME_MCP_DB_PASSWORD=<the password of apiome_mcp>
+APIOME_MOCK_DB_PASSWORD=<the password of apiome_mock>
+```
+
+Anywhere else, in the service's own settings:
+
+```env
+APIOME_MCP_DATABASE_URL=postgresql://apiome_mcp:<password>@<host>:5432/apiome
+APIOME_MOCK_DATABASE_URL=postgresql://apiome_mock:<password>@<host>:5432/apiome
+```
+
+- **Without a password** both services keep the database user they had, and log the warning
+  `database_role_is_owner` once at each start.
+- **A statement may run for 30 seconds** as either role. The settings
+  `APIOME_MCP_DATABASE_STATEMENT_TIMEOUT_MS` and `APIOME_MOCK_DATABASE_STATEMENT_TIMEOUT_MS` replace that
+  for their service.
+- **`permission denied for table …`** in a log means the role lacks a grant. Check that every migration has
+  run. After a restore with `--no-privileges`, run
+  `apiome-db/scripts/V517__mcp_and_mock_database_roles_8107.sql` again.
+
+The production deployment runbook (`docs/runbooks/PRODUCTION_DEPLOY.md`, §4.9) has the full steps, with a check.
+
 ### Browse site security headers
 
 The browse site shows forms where readers type credentials (Try It authorization, portal sign-in), so

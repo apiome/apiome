@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 import structlog
+from apiome_mcp.database_role import warn_if_owner_role
 from app.mock_response_security import MockResponseSecurityMiddleware
 from app.pact_capture import CAPTURE_HEADER, CAPTURE_URL_SEGMENT, REFUSAL_REASONS, CaptureHeaderProblem
 from app.pact_field_usage import FIELD_USAGE_SEGMENT, RECORDER_FILE, REPORT_FILE
@@ -34,7 +35,7 @@ from apiome_mock.consumer_capture import (
     resolve_capture_link,
     run_capture_expiry_sweeper,
 )
-from apiome_mock.database_pool import create_async_pool, ping_pool
+from apiome_mock.database_pool import MOCK_ROLE, create_async_pool, ping_pool
 from apiome_mock.event_transport import handle_event_sse, handle_event_websocket
 from apiome_mock.field_usage_routes import handle_field_usage_report, preflight, recorder_script
 from apiome_mock.graphql_transport import handle_graphql_request
@@ -105,6 +106,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
         _log.info("database_pool_ready")
     except Exception as exc:
         _log.warning("database_pool_probe_failed_at_startup", error=str(exc))
+    await warn_if_owner_role(pool, MOCK_ROLE)
 
     def _invalidate_both(tenant: str, project: str, version: str) -> None:
         if project == CAPTURE_URL_SEGMENT:

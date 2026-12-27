@@ -15,6 +15,9 @@ from psycopg_pool import AsyncConnectionPool
 
 from apiome_mock.settings import Settings
 
+#: The database role migration V517 creates for apiome-mock (REL-17, #8107).
+MOCK_ROLE = "apiome_mock"
+
 
 def pool_connection_kwargs(settings: Settings) -> dict[str, Any]:
     """Return the per-connection keyword arguments the mock's pool connects with.

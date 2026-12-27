@@ -157,11 +157,9 @@ class TagHistogramCache:
 TAG_HISTOGRAM_CACHE = TagHistogramCache()
 
 
-async def _scoped_histogram(
-    pool: AsyncConnectionPool, access_sql: str, access_params: list[Any]
-) -> list[tuple[str, int]]:
-    """The tag histogram of only the revisions a scoped key may read (not cached: it is per key)."""
-    sql = f"""
+def build_scoped_histogram_query(access_sql: str) -> str:
+    """The tag histogram of the public revisions ``access_sql`` (a key's scope predicate) allows."""
+    return f"""
 SELECT tag, cnt FROM (
   SELECT vt.name AS tag, COUNT(*)::bigint AS cnt
   FROM apiome.version_tags vt
@@ -172,9 +170,15 @@ SELECT tag, cnt FROM (
 ) AS counts
 ORDER BY cnt DESC, tag ASC
 """
+
+
+async def _scoped_histogram(
+    pool: AsyncConnectionPool, access_sql: str, access_params: list[Any]
+) -> list[tuple[str, int]]:
+    """The tag histogram of only the revisions a scoped key may read (not cached: it is per key)."""
     async with pool.connection() as conn:
         async with conn.cursor(row_factory=dict_row) as cur:
-            await cur.execute(sql, access_params)
+            await cur.execute(build_scoped_histogram_query(access_sql), access_params)
             return [(str(r["tag"]), int(r["cnt"])) for r in await cur.fetchall()]
 
 
