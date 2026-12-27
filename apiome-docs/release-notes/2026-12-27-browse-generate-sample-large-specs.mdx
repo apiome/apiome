@@ -1,0 +1,22 @@
+---
+slug: browse-generate-sample-large-specs
+title: "Generate sample works on large specifications"
+description: "Generate sample in the browse site's Try It panel no longer fails with 'The synthesis request is too large' because the specification is over 256 KB."
+authors: [apiome]
+---
+
+**Generate sample** in the Try It panel failed for every specification over 256 KB. It now depends on the size of the
+request body's own schema, not of the whole specification. (#7602)
+
+{/* truncate */}
+
+### Fixed
+
+- **Generate sample on a large specification** no longer answers **The synthesis request is too large**. The panel used
+  to send the whole specification with every click. It now sends the request body's schema and only the schemas it
+  refers to, which also makes each click a smaller upload.
+
+The limit of 256 KB for one request stays, so a request body whose own schemas are larger than that still gets the
+message.
+
+This is in `apiome-browse` 0.74.10.

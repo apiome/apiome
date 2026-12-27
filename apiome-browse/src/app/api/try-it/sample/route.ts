@@ -2,7 +2,7 @@
  * `POST /api/try-it/sample` — schema-driven request-body synthesis — SIM-3.4 (#4450).
  *
  * REST exposure of the SIM-1.3 synthesis engine for the Try It panel. The browser posts the
- * operation's request schema (plus the spec root for `$ref` resolution) and receives a
+ * operation's request schema (plus the parts of the spec its `$ref`s reach) and receives a
  * schema-valid sample body. Repeated calls with different seeds produce different samples.
  *
  * Public, and the work runs on the event loop, so each address has a budget
