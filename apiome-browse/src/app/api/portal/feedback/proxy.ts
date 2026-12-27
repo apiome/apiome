@@ -17,7 +17,6 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { serverRestBase } from '../../../../../lib/portal/api';
 import { feedbackRestUrl, isFeedbackSegment, isThreadId, type FeedbackAction } from '../../../../../lib/portal/feedback';
 import {
   isSameOriginPost,
@@ -26,6 +25,7 @@ import {
   readerAuthHeader,
   READER_SESSION_COOKIE,
 } from '../../../../../lib/portal/session';
+import { restFetch, serverRestBase } from '../../../../../lib/rest/restFetch';
 
 /** Where a call is going. */
 export interface FeedbackRoute {
@@ -89,8 +89,8 @@ export async function forwardFeedback(
   }
 
   try {
-    const upstream = await fetch(
-      feedbackRestUrl(serverRestBase(process.env), tenant, project, version, threadId, action),
+    const upstream = await restFetch(
+      feedbackRestUrl(serverRestBase(), tenant, project, version, threadId, action),
       {
         method,
         headers: { ...readerAuthHeader(session.token), ...(body ? { 'Content-Type': 'application/json' } : {}) },

@@ -7,6 +7,8 @@
  * `site_url` so every link in them points back at this site's version pages.
  */
 
+import { restFetch } from '../rest/restFetch';
+
 /** The two manifests Browse serves for a tenant. */
 export type SiteManifestKind = 'agents.json' | 'llms.txt';
 
@@ -61,26 +63,12 @@ export function xregistryRegistryUrl(tenantSlug: string, restApiBaseUrl?: string
 
 /** What the route handlers need to reach the REST API (injectable for tests). */
 export interface SiteManifestDeps {
-  /** The REST API root, ending in `/v1` (`NEXT_PUBLIC_REST_API_BASE_URL`). */
+  /** The REST API root this server reaches, ending in `/v1` (`serverRestBase()`). */
   restApiBaseUrl: string;
   /** The Browse base path (`NEXT_PUBLIC_BASE_PATH`), `''` when served at the root. */
   basePath: string;
   /** `fetch`, or a stand-in in tests. */
   fetchImpl?: typeof fetch;
-}
-
-/**
- * The REST API root this server reaches, ending in `/v1`.
- *
- * The manifests are fetched by the Browse **server**, not the browser, so a server-side address wins:
- * `APIOME_REST_INTERNAL_BASE_URL` (for example `http://rest:8000/v1` inside a container network), else
- * the browser-facing `NEXT_PUBLIC_REST_API_BASE_URL`, else the local default.
- *
- * @param env - The environment to read (`process.env` by default).
- * @returns The REST API root.
- */
-export function serverRestApiBaseUrl(env: Record<string, string | undefined> = process.env): string {
-  return env.APIOME_REST_INTERNAL_BASE_URL || env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 }
 
 /** How long a client or CDN may reuse a manifest (matches the REST route and the feeds). */
@@ -120,7 +108,7 @@ export function siteManifestRestUrl(
 /**
  * Fetch one manifest from the REST API and answer the browser with it.
  *
- * A `404` (unknown tenant) is passed on as `404`; any other failure, or an unreachable API, is a
+ * A `404` (unknown tenant) is passed on as `404`; any other failure, or an unreachable or stalled API, is a
  * `502` with a plain-text reason, so a crawler never caches an error page as a manifest.
  *
  * @param kind - `agents.json` or `llms.txt`.
@@ -135,11 +123,15 @@ export async function serveSiteManifest(
   requestUrl: string,
   deps: SiteManifestDeps
 ): Promise<Response> {
-  const fetchImpl = deps.fetchImpl ?? fetch;
   const url = siteManifestRestUrl(kind, tenantSlug, siteRoot(requestUrl, deps.basePath), deps.restApiBaseUrl);
   let upstream: Response;
+  let body: string;
   try {
-    upstream = await fetchImpl(url, { headers: { Accept: kind === 'agents.json' ? 'application/json' : 'text/plain' } });
+    upstream = await restFetch(url, {
+      headers: { Accept: kind === 'agents.json' ? 'application/json' : 'text/plain' },
+      fetchImpl: deps.fetchImpl,
+    });
+    body = await upstream.text();
   } catch {
     return new Response(`The ${kind} could not be built right now.`, { status: 502 });
   }
@@ -149,7 +141,6 @@ export async function serveSiteManifest(
   if (!upstream.ok) {
     return new Response(`The ${kind} could not be built right now.`, { status: 502 });
   }
-  const body = await upstream.text();
   return new Response(body, {
     headers: {
       'Content-Type': kind === 'agents.json' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',

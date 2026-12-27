@@ -1,0 +1,21 @@
+---
+slug: browse-rest-timeouts
+title: "A stalled REST API no longer hangs the browse site"
+description: "The browse site's own calls to the REST API give up after 5 or 15 seconds, and signing out always clears the cookie."
+authors: [apiome]
+---
+
+When the REST API accepted a request and then did not answer, the browse site waited for minutes, and so
+did its visitor. Its server now gives up after a few seconds. (#7603)
+
+{/* truncate */}
+
+### Fixed
+
+- **Portal sign-in and the check of who is signed in** wait at most 5 seconds. After that, the sign-in link
+  opens the error page, and a reader is shown as signed out until the REST API answers again.
+- **Signing out always clears the cookie**, after 5 seconds at most.
+- **Portal feedback, `llms.txt`, `agents.json` and `changelog.md`** wait at most 15 seconds, then answer
+  `502`.
+
+This is in `apiome-browse` 0.74.3.

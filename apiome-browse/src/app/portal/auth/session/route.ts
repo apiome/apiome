@@ -11,7 +11,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { exchangeToken, serverRestBase } from '../../../../../lib/portal/api';
+import { exchangeToken } from '../../../../../lib/portal/api';
 import {
   encodeReaderCookie,
   isSameOriginPost,
@@ -20,6 +20,7 @@ import {
   readerCookieOptions,
   safeReturnTo,
 } from '../../../../../lib/portal/session';
+import { serverRestBase } from '../../../../../lib/rest/restFetch';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return seeOther(request, '/portal/auth/error?reason=invalid');
   }
 
-  const outcome = await exchangeToken(serverRestBase(process.env), tenant, token, request.headers.get('user-agent'));
+  const outcome = await exchangeToken(serverRestBase(), tenant, token, request.headers.get('user-agent'));
   if (!outcome.ok) {
     return seeOther(request, `/portal/auth/error?tenant=${tenant}&reason=${outcome.reason}`);
   }
