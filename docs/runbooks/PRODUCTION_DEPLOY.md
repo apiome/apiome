@@ -324,13 +324,14 @@ dc --profile migrate run --rm migrate users create \
 dc --profile migrate run --rm migrate tenants create \
   --name "Acme Corp" --slug acme-corp --sample-creator ada@example.com
 
-# A tenant-scoped API key (the secret is printed ONCE — capture it now).
+# A tenant-scoped API key (the secret is printed ONCE — capture it now). Without --scopes the key
+# has full access (*); give a CI job only what it needs, for example --scopes diff:read,lint:read.
 dc --profile migrate run --rm migrate api-keys create \
   --tenant acme-corp --name "ci" --created-by ada@example.com
 ```
 
 See [`../../apiome-db/README.md`](../../apiome-db/README.md) for the full admin command
-reference (users / tenants / members / api-keys / tokens).
+reference (users / tenants / api-keys / backup).
 
 ---
 

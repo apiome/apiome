@@ -43,14 +43,13 @@ The API connects at startup. Default database name is **`apiome`** (`POSTGRES_DB
    psql -U postgres -h localhost -p 5432 -c 'CREATE DATABASE apiome;'
    ```
 
-3. Apply schema migrations (run SQL files in timestamp order from the monorepo):
+3. Apply schema migrations with `apiome-db migrate`, never by hand. From the root of the monorepo:
 
    ```bash
-   cd ../apiome-db
-   for f in scripts/*.sql; do echo "$f"; psql -U postgres -h localhost -d apiome -f "$f"; done
+   yarn workspace apiome-db dev migrate
    ```
 
-   See **`apiome-db/docs/README.md`** for details.
+   See **`apiome-db/README.md`** for the connection settings.
 
 ### Configuration
 

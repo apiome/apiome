@@ -95,6 +95,21 @@ transaction, more than a default server's lock table holds ("out of shared memor
 `clean` leaves a populated schema with no history, which `migrate` refuses; run `clean` again to
 finish.
 
+### Migration headers
+
+Start a new script from [`migration-template.sql`](./migration-template.sql). The comment block above
+the first statement must give:
+
+- the **ticket** (`#1234`);
+- **`Lock impact:`** which tables are locked, in what mode and for how long, and whether any is
+  scanned or rewritten;
+- **`Rollback:`** (or `Rollback notes:`) the statements that undo the script and anything to roll
+  back first, or why it cannot be undone.
+
+`test/migration-header.test.ts` fails a script newer than `V511` that lacks one of them. Older
+scripts are released and stay as they are: a changed comment changes the checksum. A script that
+runs outside a transaction also needs the `apiome:no-transaction` line described above.
+
 ### Seed data (development only)
 
 `apiome-db seed` applies the idempotent `*.sql` files in [`seed/dev/`](./seed/dev) (override
@@ -250,6 +265,8 @@ required for destructive operations when there is no TTY).
 
 ```
 apiome-db ping                         Verify the database connection
+apiome-db interactive                  Interactive session (alias: repl; also what `apiome-db`
+                                       with no command starts)
 
 migrate [--dry-run] [--scripts-dir <path>] [--baseline <version>]
         [--lock-wait <seconds>] [--lock-timeout <seconds>] [--lock-retries <n>]
@@ -284,16 +301,28 @@ tenants delete      <slug|id> [--hard [--confirm-slug <slug>]]
 tenants add-user    <slug|id> <email|id> [--admin]
 tenants remove-user <slug|id> <email|id> [--admin-only]
 tenants members     <slug|id>
+tenants provision-sample <slug|id> <email|id>
+                                            Add the sample project, owned by the user (idempotent)
 
 api-keys create  --tenant <slug|id> --name <name> [--description]
-                 [--expires-days N] [--created-by <email|id>]
+                 [--expires-days N] [--created-by <email|id>] [--scopes <a,b,…>]
+                                            Without --scopes the key has full access (*)
 api-keys list    --tenant <slug|id> [--all]
 api-keys revoke  <id|prefix> [--hard]
+                                            (apikeys is an alias of api-keys)
 ```
 
 Soft-delete is the default for `delete`/`revoke` (`deleted_at` set, row disabled); `--hard`
 removes the row. References accept either a UUID id or the natural key (user email, tenant
 slug, API-key prefix).
+
+`api-keys create --scopes` takes a comma-separated list: `*` (full access, the default),
+`diff:read`, `lint:read`, `usage:ingest`, `registry:read`, `registry:write`, `pact:read`,
+`pact:publish`, `pact:verify`, `contracts:check`, `contracts:read`, `contracts:write`,
+`agreements:read` and `agreements:write`.
+
+In an interactive session, type a command without the `apiome-db` prefix; `help` lists them and
+`exit` leaves. With input piped in, each line runs as one command.
 
 `tenants delete --hard` is permanent and takes every row that cascades from the tenant: over 400
 tables can hold some. It first lists how many rows each table would lose, then asks you to type the
