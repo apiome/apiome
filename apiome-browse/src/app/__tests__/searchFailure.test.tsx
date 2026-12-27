@@ -62,6 +62,56 @@ describe('the search palette', () => {
     expect(text).toContain(NO_MATCH);
     expect(text).not.toContain(UNAVAILABLE);
   });
+
+  describe('while a suggestion request is running (RCB-36, #7615)', () => {
+    /** The signal of each request sent; a request ends only when it is aborted, as `fetch` does. */
+    let signals: AbortSignal[];
+
+    beforeEach(() => {
+      signals = [];
+      vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+        const signal = init.signal as AbortSignal;
+        signals.push(signal);
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        });
+      });
+    });
+
+    /** Type into the palette's box and wait past the debounce. */
+    async function type(value: string): Promise<void> {
+      const input = container.querySelector('input') as HTMLInputElement;
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      await act(async () => {
+        setValue.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    }
+
+    it('typing on aborts the earlier request, and only that one', async () => {
+      await suggest('ord');
+      expect(signals.map((s) => s.aborted)).toEqual([false]);
+      await type('order');
+      expect(signals.map((s) => s.aborted)).toEqual([true, false]);
+      expect(container.textContent).not.toContain(UNAVAILABLE);
+    });
+
+    it('clearing the box aborts it', async () => {
+      await suggest('order');
+      await type('');
+      expect(signals.map((s) => s.aborted)).toEqual([true]);
+    });
+
+    it('closing the palette aborts it', async () => {
+      await suggest('order');
+      const input = container.querySelector('input') as HTMLInputElement;
+      await act(async () => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+      expect(signals.map((s) => s.aborted)).toEqual([true]);
+    });
+  });
 });
 
 describe("the search page's error page", () => {

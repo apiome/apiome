@@ -16,8 +16,8 @@ const DATABASE_URL = process.env.BROWSE_TEST_DATABASE_URL;
 
 const { holder } = vi.hoisted(() => ({ holder: { client: null as Client | null } }));
 
-vi.mock('../db/db', () => ({
-  default: { query: (text: string, values?: unknown[]) => holder.client!.query(text, values) },
+vi.mock('../db/db', async () => ({
+  default: (await import('./searchPoolMock')).searchPoolMock((text, values) => holder.client!.query(text, values)),
   isStatementTimeout: () => false,
 }));
 

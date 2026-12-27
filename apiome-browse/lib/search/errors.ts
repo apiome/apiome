@@ -5,7 +5,7 @@
  * async functions.
  */
 
-/** A search or suggestion statement ran past the pool's `statement_timeout` and was cancelled. */
+/** A search or suggestion statement ran past its `statement_timeout` and was cancelled. */
 export class SearchTimeoutError extends Error {
   constructor() {
     super('The search took too long and was stopped. Try a narrower query.');

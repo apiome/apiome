@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 
-vi.mock('../db/db', () => ({
-  default: { query },
+vi.mock('../db/db', async () => ({
+  default: (await import('./searchPoolMock')).searchPoolMock(query),
   isStatementTimeout: (err: unknown) => (err as { code?: string } | null)?.code === '57014',
 }));
 

@@ -22,8 +22,8 @@ const { query, requestMemos } = vi.hoisted(() => ({
   requestMemos: [] as Map<string, unknown>[],
 }));
 
-vi.mock('../db/db', () => ({
-  default: { query },
+vi.mock('../db/db', async () => ({
+  default: (await import('./searchPoolMock')).searchPoolMock(query),
   isStatementTimeout: (err: unknown) => (err as { code?: string } | null)?.code === '57014',
 }));
 
@@ -43,7 +43,7 @@ vi.mock('react', async (importOriginal) => ({
 import budgets from '../db/statementBudgets.json';
 import { getPublicVersionChangelog } from '../db/changelogs';
 import { DatabaseUnavailableError } from '../db/errors';
-import { getPublicMcpEndpointsByHost } from '../db/helper';
+import { getPublicMcpEndpointsByHost, searchPublicMcpCatalog } from '../db/helper';
 import { getPublicProjectIdentity } from '../db/identity';
 import {
   loadChangelogPage,
@@ -55,10 +55,13 @@ import {
   loadTenantPage,
   loadVersionPage,
 } from '../db/routeLoaders';
+import { runCatalogSearch, runHitVersionsLookup } from '../db/search';
 import { clearTryItCache, getTryItVersion } from '../db/tryIt';
 import { renderChangelogRss } from '../feed/changelog-feed';
 import { serveChangelogFeed, type FeedFormat } from '../feed/changelogFeedRoute';
 import { PORTAL_PRODUCTS_FOR_TENANT_SQL } from '../products/sql';
+import { resolveSearchRequest } from '../search/params';
+import { GET as suggestRoute } from '../../src/app/api/search/suggest/route';
 
 /** One row with every column any loader reads, so each statement finds what it looks for. */
 const ROW = {
@@ -246,6 +249,35 @@ describe('statement budget per route', () => {
     await getTryItVersion('acme', 'payments', '2.0.0');
     await getTryItVersion('acme', 'payments', '2.0.0');
     expect(recorded()).toHaveLength(budgets.tryItRepeat);
+  });
+
+  it('search page: the search, then the version menus of its hits', async () => {
+    const hit = {
+      hit_id: 'op:1',
+      hit_type: 'operation',
+      tenant_slug: 'acme',
+      project_slug: 'payments',
+      version_slug: '2.0.0',
+    };
+    query.mockImplementation(async () => ({ rows: [{ ...ROW, total: 1, rows: [hit] }] }));
+    const response = await runCatalogSearch(resolveSearchRequest({ q: 'order' }));
+    await runHitVersionsLookup(response.rows);
+    expect(recorded()).toHaveLength(budgets.searchPage);
+    expect(budgets.searchPage).toBe(2);
+  });
+
+  it('search page, MCP tab: one statement', async () => {
+    const request = resolveSearchRequest({ q: 'order', scope: 'mcp' });
+    await runHitVersionsLookup((await runCatalogSearch(request)).rows);
+    await searchPublicMcpCatalog('order', 'relevance');
+    expect(recorded()).toHaveLength(1);
+  });
+
+  it('suggestion route: one statement for a keystroke', async () => {
+    const response = await suggestRoute(new Request('https://browse.example.com/api/search/suggest?q=order'));
+    expect(response.status).toBe(200);
+    expect(recorded()).toHaveLength(budgets.suggest);
+    expect(budgets.suggest).toBe(1);
   });
 });
 
