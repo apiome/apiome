@@ -143,10 +143,11 @@ export function SearchPalette() {
       return;
     }
     const seq = ++requestSeq.current;
+    const controller = new AbortController();
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(suggestUrl(q), { cache: 'no-store' });
+        const res = await fetch(suggestUrl(q), { cache: 'no-store', signal: controller.signal });
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as SuggestResponse;
         if (seq === requestSeq.current) {
@@ -155,7 +156,8 @@ export function SearchPalette() {
           setActive(0);
         }
       } catch {
-        if (seq === requestSeq.current) {
+        // Clearing the box or closing does not advance `seq`: an abort is not a failure.
+        if (seq === requestSeq.current && !controller.signal.aborted) {
           setResult(null);
           setFailed(true);
         }
@@ -163,7 +165,11 @@ export function SearchPalette() {
         if (seq === requestSeq.current) setLoading(false);
       }
     }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    // Typing on, clearing the box or closing drops the request, and the server cancels its search (#7615).
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, open]);
 
   const needles = useMemo(() => textNeedles(parseQuery(query)), [query]);
