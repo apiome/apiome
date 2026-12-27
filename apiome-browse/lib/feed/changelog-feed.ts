@@ -13,8 +13,12 @@
 import { createHash } from 'node:crypto';
 import type { PublicVersionChangelogRow, Severity } from '../changelog/types';
 import { groupChangelogEntries, severityLabel } from '../changelog/group';
+import { escapeXml } from '../escapeXml';
 
-/** Feed-level metadata shared by both serializations. All URLs are absolute. */
+/**
+ * Feed-level metadata shared by both serializations. URLs are absolute, except on a production site without
+ * `BROWSE_PUBLIC_URL`, where they are site-relative.
+ */
 export interface ChangelogFeedMeta {
   /** The project's display name (used in the per-item titles). */
   projectName: string;
@@ -31,20 +35,18 @@ export interface ChangelogFeedMeta {
 }
 
 /**
- * Feed metadata for a project changelog feed, with absolute URLs assembled from the request's
- * origin plus the deployment base path. Pure — the caller supplies the clock (`now`).
+ * Feed metadata for a project changelog feed, with URLs under the Browse site root (`siteRoot` in
+ * `lib/publicUrl.ts`). Pure — the caller supplies the root and the clock (`now`).
  */
 export function buildProjectFeedMeta(
-  requestUrl: string,
-  basePath: string,
+  site: string,
   projectName: string,
   tenantSlug: string,
   projectSlug: string,
   extension: 'xml' | 'json',
   now: Date
 ): ChangelogFeedMeta {
-  const origin = new URL(requestUrl).origin;
-  const homeUrl = `${origin}${basePath}/tenant/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(projectSlug)}`;
+  const homeUrl = `${site}/tenant/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(projectSlug)}`;
   return {
     projectName,
     title: `${projectName} — API changelog`,
@@ -69,16 +71,6 @@ export function feedUpdatedFromRows(rows: readonly PublicVersionChangelogRow[]):
     if (!Number.isNaN(t) && t > max) max = t;
   }
   return new Date(max);
-}
-
-/** Escape the five XML-significant characters in interpolated text. */
-function escapeXml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
 }
 
 /** Coerce a row's `publishedAt` (Date, ISO string, or null) to a Date, else the fallback. */

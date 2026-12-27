@@ -1,0 +1,26 @@
+---
+slug: copied-snippets-are-escaped
+title: "Snippets copied from Browse are safe to paste"
+description: "The mock curl command and the MCP badge snippets escape the names and paths a publisher chose."
+authors: [apiome]
+---
+
+Browse builds its copyable snippets from names and paths a publisher chose. Those are now escaped, so
+they cannot run a command in your shell or add markup to your page. (#7590)
+
+{/* truncate */}
+
+### Fixed
+
+- **The mock `curl` command quotes its URL.** A path with `;`, `&` or `$(…)` in it stays part of the
+  URL. The command also passes `-g`, so curl sends a path such as `/pets/{id}` as written.
+- **Mock URLs encode the workspace, the project and the version label.**
+- **The MCP badge's HTML and Markdown snippets escape the endpoint's name.** A quote or a bracket in
+  the name no longer breaks out of the snippet.
+
+Snippets you copied earlier do not change. Copy a badge again if its endpoint's name has quotes or
+brackets in it.
+
+### For operators
+
+- apiome-browse 0.75.1.

@@ -17,8 +17,10 @@
  * the pages, so the two would not share a module instance, but they run in one Node.js process and
  * share its global object. `lib/db/db.ts` registers the pool; `lib/db/query.ts` reports failures.
  *
- * This module imports nothing, so the proxy bundle stays free of `pg`.
+ * This module imports nothing but the `server-only` marker, so the proxy bundle stays free of `pg`.
  */
+
+import 'server-only';
 
 /** How long requests are refused after a connection failure, in milliseconds. */
 export const BREAKER_MS = 5000;

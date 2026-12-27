@@ -1,0 +1,20 @@
+---
+slug: browse-latest-choice-wins
+title: "Browse shows the document you chose last"
+description: "On the browse site, changing the format or the versions to compare quickly no longer leaves an earlier choice's document or diff on the page."
+authors: [apiome]
+---
+
+When you change the format or the compared versions quickly, the browse site now always shows your last choice. (#7598)
+
+{/* truncate */}
+
+### Fixed
+
+- **Specification on a version page:** going quickly between **OpenAPI**, **Arazzo** and **JSON Schema** could leave the
+  overview and the sidebar showing another format's document, when the earlier one took longer to arrive.
+- **Compare versions:** changing the source, the target or the format quickly could show the diff of an earlier choice.
+
+A document you no longer want is also no longer downloaded to the end.
+
+This is in `apiome-browse` 0.74.11.

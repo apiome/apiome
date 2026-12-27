@@ -22,9 +22,8 @@ import {
   abandonedResponse,
   unavailableProblem,
 } from '../../../../../lib/db/errors';
-import { runCatalogSuggest } from '../../../../../lib/db/search';
+import { SearchTimeoutError, runCatalogSuggest } from '../../../../../lib/db/search';
 import { DEFAULT_SUGGEST_PER_MINUTE, tooManyRequests, visitorLimiterFromEnv } from '../../../../../lib/http/visitorLimit';
-import { SearchTimeoutError } from '../../../../../lib/search/errors';
 import { resolveSearchRequest } from '../../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../../utils/searchValidation';
 

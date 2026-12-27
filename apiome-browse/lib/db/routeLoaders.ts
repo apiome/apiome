@@ -13,6 +13,7 @@
  * `DatabaseUnavailableError` when the database fails (→ 5xx; see `lib/db/errors.ts`).
  */
 
+import 'server-only';
 import { cache } from 'react';
 import type { PublicVersionChangelogRow } from '../changelog/types';
 import type { LifecycleNotice } from '../products/lifecycle';

@@ -1,5 +1,3 @@
-'use server';
-
 /**
  * Run the catalog search (see `lib/search/sql.ts`) against the browse database.
  *
@@ -11,6 +9,7 @@
  * whole pool (RCB-36, #7615).
  */
 
+import 'server-only';
 import { unstable_noStore as noStore } from 'next/cache';
 import { isStatementTimeout } from './db';
 import { DatabaseUnavailableError } from './errors';
@@ -18,8 +17,7 @@ import { softly } from './query';
 import { searchQuery } from './searchQuery';
 import { searchFacetCache } from './ttlCache';
 import { emptySearchResponse, type CatalogSearchHit, type CatalogSearchResponse, type FacetBucket, type ProjectFacet } from '../search/hits';
-import { SearchTimeoutError } from '../search/errors';
-import { isEmptyRequest, toSearchParams, toUrlState, type SearchRequest } from '../search/params';
+import { SEARCH_MAX_PAGE, isEmptyRequest, toSearchParams, toUrlState, type SearchRequest } from '../search/params';
 import { SEARCH_KIND_CAP, buildCatalogSearchSql } from '../search/sql';
 import { SUGGEST_MEMBER_CAP, buildSuggestSql } from '../search/suggestSql';
 import {
@@ -29,6 +27,14 @@ import {
   type HitVersionCounts,
   type HitVersionsMap,
 } from '../search/compare';
+
+/** A search or suggestion statement ran past its `statement_timeout` and was cancelled (DBP-1.16, #7199). */
+export class SearchTimeoutError extends Error {
+  constructor() {
+    super('The search took too long and was stopped. Try a narrower query.');
+    this.name = 'SearchTimeoutError';
+  }
+}
 
 /**
  * Tell a search that ran too long apart from every other database failure.
@@ -126,14 +132,17 @@ export async function runCatalogSearch(request: SearchRequest): Promise<CatalogS
   if (!cached) searchFacetCache.store(key, facets);
 
   const total = Number(row.total) || 0;
+  // A kind that reached its cap has more hits than were counted.
+  const totalIsFloor = facets.kinds.some((bucket) => bucket.count >= SEARCH_KIND_CAP);
   return {
     total,
     totalAllKinds: facets.totalAllKinds,
-    // A kind that reached its cap has more hits than were counted.
-    truncated: facets.kinds.some((bucket) => bucket.count >= SEARCH_KIND_CAP),
+    truncated: totalIsFloor || total > SEARCH_MAX_PAGE * request.perPage,
+    totalIsFloor,
     page: request.page,
     perPage: request.perPage,
-    pageCount: Math.max(0, Math.ceil(total / request.perPage)),
+    // A request past SEARCH_MAX_PAGE is answered with that page, so the pager must not offer one (#7600).
+    pageCount: Math.min(SEARCH_MAX_PAGE, Math.ceil(total / request.perPage)),
     rows: Array.isArray(row.rows) ? row.rows : [],
     facets: { kinds: facets.kinds, ...facets.filters },
     tookMs: Math.round(performance.now() - started),

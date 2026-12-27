@@ -224,7 +224,8 @@ them were tagged once, so the `format:` and `paradigm:` filters find them too:
   results.
   Active filters show as removable chips above the tabs, whether they came from the rail or were
   typed as operators.
-- **Results** — grouped by kind or flat; sorted by relevance, newest, oldest or name; 25 a page.
+- **Results** — grouped by kind or flat; sorted by relevance, newest, oldest or name; 25 a page,
+  up to 40 pages. When a search finds more, a line under the pager says so: narrow the search to see the rest.
   Operation results show the method and path; operations and schemas open the version page at that
   item. Change results show the severity pill and the entry's JSON Pointer, and open the version's
   **Changes** tab. The matched words are highlighted.
@@ -478,6 +479,9 @@ version, even when you are signed in. Each project appears once, at its latest p
 `llms.txt` also links the matching `agents.json` under `## Optional`. Both files can be imported
 back as an [Agentic-web site manifest](../bring-in/agents-manifest-import.md). Clients may reuse
 them for five minutes.
+
+The links start with the browse app's `BROWSE_PUBLIC_URL`
+([setting](../admin/operating-apiome.mdx#browse-site-public-address)).
 
 The browse app builds both files with the REST API, from its server rather than your browser. If the
 API's public address is not reachable from that server (inside a container network, for example), set

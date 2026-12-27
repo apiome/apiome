@@ -9,6 +9,9 @@
  * project that has such a version, so a statement that joins it needs no version probe to know the
  * project is public — but it still names the tenant and project gates, which are a column
  * comparison on rows it reads anyway, so a reader never depends on a summary refresh having run.
+ *
+ * The one module here without `import 'server-only'` (RCB-12, #7591): it is SQL text and imports nothing,
+ * and `lib/cardFacts.ts` and `lib/search/compare.ts`, which client components import, use it.
  */
 
 /** A version aliased `v` is published, public, enabled and not deleted (RDB-16, #7785). */

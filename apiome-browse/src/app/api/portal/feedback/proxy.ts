@@ -26,6 +26,7 @@ import {
   readerAuthHeader,
   READER_SESSION_COOKIE,
 } from '../../../../../lib/portal/session';
+import { publicOrigin } from '../../../../../lib/publicUrl';
 import { restFetch, serverRestBase } from '../../../../../lib/rest/restFetch';
 
 /** Where a call is going. */
@@ -74,7 +75,7 @@ export async function forwardFeedback(
   ) {
     return refuse(404, 'feedback-not-found', 'Not found.');
   }
-  if (method === 'POST' && !isSameOriginPost(request.headers.get('origin'), request.url)) {
+  if (method === 'POST' && !isSameOriginPost(request.headers.get('origin'), publicOrigin(request))) {
     return refuse(403, 'feedback-cross-site', 'Forbidden.');
   }
   const session = parseReaderCookie(request.cookies.get(READER_SESSION_COOKIE)?.value);

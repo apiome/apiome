@@ -323,6 +323,25 @@ previous `DATABASE_URL`; the role can stay.
 
 A pooler in front of PostgreSQL (PgBouncer) needs the role in its own user list too.
 
+### 4.9 The Browse public address
+
+Set `BROWSE_PUBLIC_URL` in Browse's environment to the address visitors open, origin plus base path, and
+restart it. Use the same value as `APIOME_PUBLIC_BROWSE_URL` on apiome-rest:
+
+```env
+BROWSE_PUBLIC_URL=https://browse.example.com
+```
+
+Without it Browse refuses portal sign-in, sign-out and feedback with `403`, and its feeds have no absolute
+links. It never uses the request's `Host` in production (#7588).
+
+**Check it.** The links name the public address, whatever `Host` is sent, and Browse's log has no
+`BROWSE_PUBLIC_URL` line after the restart:
+
+```bash
+curl -s -H 'Host: evil.example' http://127.0.0.1:3003/tenant/<organization>/llms.txt
+```
+
 ---
 
 ## 5. Bootstrap the first tenant & admin
@@ -406,6 +425,8 @@ Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's e
 `NEXT_PUBLIC_REST_API_BASE_URL`: Browse exits at start without it (#7608). A host that runs
 `scripts/start-browse.sh` picks up the new image by itself, so check it before the image is published. For 0.74.9 or
 later, check in the same file that `PORT` is absent or `3003` (#7623).
+
+From `apiome-browse` 0.75.0, set `BROWSE_PUBLIC_URL` on Browse before you upgrade it (§4.9).
 
 Because the migration is a separate gated step, schema and code roll forward together but are
 reviewed independently. Always take the pre-migration backup — it is the §8 rollback point.

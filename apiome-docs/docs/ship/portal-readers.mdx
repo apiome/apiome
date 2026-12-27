@@ -81,6 +81,7 @@ wait.
 | Setting | Default | What it does |
 |---|---|---|
 | `APIOME_PUBLIC_BROWSE_URL` | — | The Browse address the emailed link points at. Set it, or the link is site-relative. |
+| `BROWSE_PUBLIC_URL` (on the browse site) | — | The same address. Browse accepts sign-in, sign-out and feedback only from it: without it, a production site answers `403`. See [Browse site public address](../admin/operating-apiome.mdx#browse-site-public-address). |
 | `SENDGRID_API_KEY`, `EMAIL_FROM` | — | The mail sender. When they are not set, no email is sent. |
 | `APIOME_PORTAL_MAGIC_LINK_RATE_LIMIT_EMAIL_PER_MINUTE` | `3` | Link requests per email address, per organization. |
 | `APIOME_PORTAL_MAGIC_LINK_RATE_LIMIT_IP_PER_MINUTE` | `10` | Link requests per network address. |

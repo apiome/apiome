@@ -204,37 +204,46 @@ export function CompareClient({
     setTimeout(() => setHighlightIndex(-1), 2500);
   }, [focusIndex, loading]);
 
-  const loadSpecs = useCallback(async () => {
+  /**
+   * Load both versions and compare them. Once `signal` is aborted another pair is loading, or the page
+   * is gone, so this load changes nothing: not the diff, the error or the loading state (RCB-19, #7598).
+   *
+   * @param signal Aborted when the pair is no longer wanted; also cancels both requests.
+   */
+  const loadSpecs = useCallback(async (signal: AbortSignal) => {
     if (!version1 || !version2) return;
     setLoading(true);
     setError(null);
     try {
       const endpoint = format === 'openapi' ? 'schema' : format === 'arazzo' ? 'arazzo' : 'json';
       const [response1, response2] = await Promise.all([
-        fetch(`${restApiBaseUrl}/${endpoint}/${tenantSlug}/${projectSlug}/${version1}`),
-        fetch(`${restApiBaseUrl}/${endpoint}/${tenantSlug}/${projectSlug}/${version2}`),
+        fetch(`${restApiBaseUrl}/${endpoint}/${tenantSlug}/${projectSlug}/${version1}`, { signal }),
+        fetch(`${restApiBaseUrl}/${endpoint}/${tenantSlug}/${projectSlug}/${version2}`, { signal }),
       ]);
       if (!response1.ok || !response2.ok) {
         throw new Error('Failed to load specifications');
       }
       const [data1, data2] = await Promise.all([response1.json(), response2.json()]);
+      if (signal.aborted) return;
       setSpec1(data1);
       setSpec2(data2);
       const content1 = JSON.stringify(data1, null, 2);
       const content2 = JSON.stringify(data2, null, 2);
       setDiffResult(diffLines(content1, content2));
     } catch (err) {
+      if (signal.aborted) return;
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [version1, version2, format, restApiBaseUrl, tenantSlug, projectSlug]);
 
   useEffect(() => {
-    if (version1 && version2) {
-      loadSpecs();
-      router.push(`?v1=${version1}&v2=${version2}`, { scroll: false });
-    }
+    if (!version1 || !version2) return;
+    const controller = new AbortController();
+    loadSpecs(controller.signal);
+    router.push(`?v1=${version1}&v2=${version2}`, { scroll: false });
+    return () => controller.abort();
   }, [version1, version2, format, loadSpecs, router]);
 
   if (versions.length < 2) {

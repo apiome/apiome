@@ -1843,6 +1843,7 @@ rest is read when the site starts:
 | Setting | Read | What it does |
 | --- | --- | --- |
 | `NEXT_PUBLIC_REST_API_BASE_URL` | When the site runs | **Required.** The REST API as visitors' browsers reach it, ending in `/v1`, such as `https://api.example.com/v1`. The pages give it to the browser, which loads specifications, exports, SDKs and badges from it. |
+| `BROWSE_PUBLIC_URL` | When the site runs | **Set it in production.** The address visitors open. See [Browse site public address](#browse-site-public-address). |
 | `APIOME_REST_INTERNAL_BASE_URL` | When the site runs | The REST API as the browse site's own server reaches it, such as `http://rest:8000/v1`. Unset uses the address above. |
 | `APIOME_MOCK_PUBLIC_BASE_URL` | When the site runs | The mock server as visitors reach it. Unset means the site has no mock. |
 | `BROWSE_CSP_CONNECT_SRC` | When the site runs | More origins for the [content security policy](#browse-site-security-headers). |
@@ -1899,6 +1900,39 @@ readinessProbe:
 ```
 
 Under a sub-path, put it in front: `/browse/livez` and `/browse/readyz`.
+
+### Browse site public address
+
+Set `BROWSE_PUBLIC_URL` on the browse site to the address visitors open: the origin plus the base path, if
+the site has one. Then restart it; no rebuild is needed.
+
+```env
+BROWSE_PUBLIC_URL=https://browse.example.com
+```
+
+`./setup.sh` writes it to `apiome-browse/.env.local`, from the public browse app URL and the base path you
+enter. If you keep an existing `.env.local`, or deploy with Docker Compose, set it yourself.
+
+The browse site uses it for:
+
+- the links in the changelog feeds, `llms.txt` and `agents.json`, and the feed addresses in a changelog
+  page's metadata;
+- portal sign-in, sign-out and feedback, which it accepts only from pages of that origin.
+
+The site never takes this address from the request: a client can send any `Host`, and behind a proxy the
+site may see only an internal address. Give it the same value as `APIOME_PUBLIC_BROWSE_URL` on the REST API.
+
+**Without it**, or with a value that is not an `http` or `https` address, a production site:
+
+- logs `BROWSE_PUBLIC_URL is not set to an http(s) address` when it starts;
+- answers portal sign-in, sign-out and feedback with `403`;
+- writes links without a host in the feeds, and leaves the feed addresses out of the changelog page's
+  metadata;
+- lets the REST API choose the links in `llms.txt` and `agents.json`: `APIOME_PUBLIC_BROWSE_URL`, or links
+  without a host.
+
+**Portal sign-in answers `Forbidden`?** The scheme, host and port of `BROWSE_PUBLIC_URL` must be exactly
+those in the reader's address bar. `https://example.com` and `https://www.example.com` are different.
 
 ### Browse site database role
 

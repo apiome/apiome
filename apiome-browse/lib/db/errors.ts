@@ -16,6 +16,8 @@
  * rendered per request (an API's lifecycle news) keeps a soft fallback: it logs and renders empty.
  */
 
+import 'server-only';
+
 /** Seconds a client is asked to wait before retrying. */
 export const RETRY_AFTER_SECONDS = 5;
 

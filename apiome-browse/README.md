@@ -80,6 +80,10 @@ APIOME_REST_INTERNAL_BASE_URL=
 # Example: NEXT_PUBLIC_BASE_PATH=/browse
 NEXT_PUBLIC_BASE_PATH=
 
+# The address visitors open, origin plus base path. Required in production: see "Public address" below.
+# Example: BROWSE_PUBLIC_URL=https://browse.example.com
+BROWSE_PUBLIC_URL=
+
 # Extra origins the browser may connect to, besides this site and the REST and mock origins
 # (optional; the content security policy's connect-src).
 BROWSE_CSP_CONNECT_SRC=
@@ -137,6 +141,7 @@ docker build -f apiome-browse/Dockerfile \
 # The addresses are given to the container, not to the build
 docker run -d -p 3003:3003 \
   -e NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
+  -e BROWSE_PUBLIC_URL=https://example.com/browse \
   -e APIOME_MOCK_PUBLIC_BASE_URL=https://mock.example.com \
   -e DATABASE_URL='postgresql://apiome_browse_ro:<password>@<host>:5432/apiome' \
   apiome-browse:latest
@@ -160,6 +165,23 @@ build, `.env.production` included; give settings to the container.
 `src/proxy.ts` does not run before either (its `matcher` leaves them out), so a busy database never makes `/livez` fail.
 Point no probe at a page. Probe settings are in
 [Operating Apiome](../apiome-docs/docs/admin/operating-apiome.mdx#browse-site-health-checks).
+
+### Public address
+
+`BROWSE_PUBLIC_URL` is the address visitors open: origin plus base path, for example
+`https://example.com/browse`. It is the only source of absolute Browse URLs (`lib/publicUrl.ts`):
+
+- the links in the changelog feeds, `llms.txt` and `agents.json`, and `metadataBase`;
+- the origin that portal sign-in, sign-out and feedback posts must come from.
+
+It is read at runtime, so a change needs a restart, not a build. **Set it in production.** Without it a
+production server logs an error when it starts, refuses those posts with `403`, writes site-relative links
+in the feeds, and leaves the manifests' links to apiome-rest (`APIOME_PUBLIC_BROWSE_URL`). In development
+the address the request was sent to is used.
+
+Never build a URL from `request.url`, `request.nextUrl` or `Host`: a client can send any host, and behind a
+proxy they hold an internal address (RCB-9, #7588). Use `siteRoot()` or `publicOrigin()`, and `seeOther()`
+(`src/app/portal/seeOther.ts`) for a redirect, whose `Location` is relative.
 
 ### Development
 
@@ -206,6 +228,13 @@ Rules for a page that should stay cached:
 Pages that read their query (search, compare, changelog, MCP search) are rendered per request and have a
 `loading.tsx` (`PageSkeleton`). A page with one answers `200` before its data is read, so a check that must answer
 `404` belongs in its layout (`RequirePublicProject`). Never put a `loading.tsx` above a page that can answer `404`.
+
+### Database modules
+
+Every module in `lib/db` starts its imports with `import 'server-only'`, so the build fails when a client
+component imports one. Never write `'use server'` there: it does not mean "runs on the server", it makes every
+export a Server Action that the browser can call with any arguments. `npm run lint` rejects it. `gates.ts` is the
+one exception to the import: it is SQL text only, and modules that client components use import it.
 
 ## Project Structure
 
@@ -298,8 +327,10 @@ Compare two versions side-by-side or in unified diff mode:
   operation or schema exists in each, for the version chip's quick-switch menu; the menu's
   **Show all versions** loads the rest from `GET /api/search/hit-versions`
 - Scope and caps (DBP-1.27): `org:` / `project:` are resolved inside the statement's scope, which
-  starts from `apiome.browse_public_projects`; each kind is capped at 1,000 hits on its own; only
+  starts from `apiome.browse_public_projects`; each kind is capped at its 1,000 best hits; only
   the kinds a page lists produce rows, and the MCP library is searched on its own tab only
+- Paging (RCB-21): 25 hits a page, at most `SEARCH_MAX_PAGE` (40) pages. Every sort ends in `hit_id`,
+  so hits that tie keep one order on every page
 
 ### Card facts (BDX-2.2)
 

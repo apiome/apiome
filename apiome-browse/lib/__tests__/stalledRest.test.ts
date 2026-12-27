@@ -87,7 +87,7 @@ describe.each(['headers', 'body'] as const)('apiome-rest stalls before the end o
     const form = new URLSearchParams({ tenant: 'acme', token: 'pml_x' });
     const response = await exchangeSession(readerPost('/portal/auth/session', form));
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe(`${SITE}/portal/auth/error?tenant=acme&reason=invalid`);
+    expect(response.headers.get('location')).toBe('/portal/auth/error?tenant=acme&reason=invalid');
     expect(received).toEqual(['POST /v1/portal/acme/auth/exchange']);
   });
 
@@ -128,7 +128,7 @@ describe('sign-out while apiome-rest stalls', () => {
     stallAt = 'headers';
     const response = await signOut(readerPost('/portal/sign-out'));
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe(`${SITE}/tenant/acme`);
+    expect(response.headers.get('location')).toBe('/tenant/acme');
     expect(response.cookies.get(READER_SESSION_COOKIE)).toMatchObject({ value: '', expires: new Date(0) });
     expect(received).toEqual(['POST /v1/portal/acme/auth/sign-out']);
   });

@@ -2,14 +2,19 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ClientLayout } from "./components/ClientLayout";
 import { getDirectoryStats } from "../../lib/db/helper";
+import { configuredPublicUrl } from "../../lib/publicUrl";
 import { renderNow } from "../../lib/relativeTime";
 import { NowProvider } from "./components/NowProvider";
 
+const publicUrl = configuredPublicUrl();
+
 /**
- * Site-wide metadata. It reads nothing from the request, so pages stay cacheable (RCB-30, #7609); a page
- * with relative metadata URLs sets its own `metadataBase` (see the changelog page).
+ * Site-wide metadata. It reads nothing from the request, so pages stay cacheable (RCB-30, #7609):
+ * `metadataBase` is the origin of `BROWSE_PUBLIC_URL` (#7588). A page with relative metadata URLs sets its
+ * own, to also work in development without that variable (see the changelog page).
  */
 export const metadata: Metadata = {
+  ...(publicUrl && { metadataBase: new URL(publicUrl.origin) }),
   title: "Apiome Browse - API Specification Browser",
   description: "Enterprise API specification browser for OpenAPI, Arazzo, and JSON Schema",
 };

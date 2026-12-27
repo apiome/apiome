@@ -117,38 +117,63 @@ export function FeedbackPanel({ tenantSlug, projectSlug, versionSlug, tenantName
   const upsert = (thread: FeedbackThread) =>
     setThreads((current) => [thread, ...(current ?? []).filter((item) => item.id !== thread.id)]);
 
+  /**
+   * Send the form as a new thread. The form is cleared only once the thread is saved, so a failed
+   * send keeps what the reader typed.
+   *
+   * @param event - The form's submit event.
+   */
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSending(true);
     setError(null);
-    const response = await fetch(listUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(createBody(target, message)),
-    });
-    setSending(false);
-    if (!response.ok) {
-      setError(feedbackErrorCopy(response.status, await errorCode(response)));
-      return;
+    try {
+      const response = await fetch(listUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(createBody(target, message)),
+      });
+      if (!response.ok) {
+        setError(feedbackErrorCopy(response.status, await errorCode(response)));
+        return;
+      }
+      upsert((await response.json()) as FeedbackThread);
+      setMessage('');
+      setTarget(WHOLE_API);
+    } catch {
+      // No answer (offline, proxy reset), or one that cannot be read.
+      setError(feedbackErrorCopy(0, null));
+    } finally {
+      setSending(false);
     }
-    upsert((await response.json()) as FeedbackThread);
-    setMessage('');
-    setTarget(WHOLE_API);
   }
 
+  /**
+   * Reply to, resolve or reopen a thread, showing the panel's error when it does not work.
+   *
+   * @param threadId - The thread.
+   * @param action - What to do with it.
+   * @param body - The reply, for `comments`.
+   * @returns True when the server saved the action.
+   */
   async function act(threadId: string, action: FeedbackAction, body?: string): Promise<boolean> {
     setError(null);
-    const response = await fetch(feedbackBffUrl(BASE_PATH, tenantSlug, projectSlug, versionSlug, threadId, action), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body !== undefined ? { body } : {}),
-    });
-    if (!response.ok) {
-      setError(feedbackErrorCopy(response.status, await errorCode(response)));
+    try {
+      const response = await fetch(feedbackBffUrl(BASE_PATH, tenantSlug, projectSlug, versionSlug, threadId, action), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body !== undefined ? { body } : {}),
+      });
+      if (!response.ok) {
+        setError(feedbackErrorCopy(response.status, await errorCode(response)));
+        return false;
+      }
+      upsert((await response.json()) as FeedbackThread);
+      return true;
+    } catch {
+      setError(feedbackErrorCopy(0, null));
       return false;
     }
-    upsert((await response.json()) as FeedbackThread);
-    return true;
   }
 
   if (readerEmail === undefined) {
@@ -253,11 +278,20 @@ function FeedbackThreadItem({ thread, onAction }: FeedbackThreadItemProps) {
   const [busy, setBusy] = useState(false);
   const resolved = thread.status === 'resolved';
 
+  /**
+   * Run a thread action with the buttons disabled, and clear the reply box once a reply is saved.
+   *
+   * @param action - What to do with the thread.
+   * @param body - The reply, for `comments`.
+   */
   async function run(action: FeedbackAction, body?: string) {
     setBusy(true);
-    const ok = await onAction(thread.id, action, body);
-    setBusy(false);
-    if (ok && action === 'comments') setReply('');
+    try {
+      const ok = await onAction(thread.id, action, body);
+      if (ok && action === 'comments') setReply('');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

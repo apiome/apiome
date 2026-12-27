@@ -4,7 +4,7 @@
  */
 
 import { serveSiteManifest } from '../../../../../lib/agentic/siteManifest';
-import { basePath } from '../../../../../lib/basePath';
+import { siteRoot } from '../../../../../lib/publicUrl';
 import { serverRestBase } from '../../../../../lib/rest/restFetch';
 
 export const runtime = 'nodejs';
@@ -15,8 +15,7 @@ export async function GET(
   { params }: { params: Promise<{ tenantSlug: string }> }
 ): Promise<Response> {
   const { tenantSlug } = await params;
-  return serveSiteManifest('agents.json', tenantSlug, request.url, {
+  return serveSiteManifest('agents.json', tenantSlug, siteRoot(request), {
     restApiBaseUrl: serverRestBase(),
-    basePath: basePath(),
   });
 }
