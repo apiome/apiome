@@ -26,6 +26,27 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [ minor, patch ]
+    ignore:
+      # Held back: these updates broke the build, lint or tests of apiome-ui and apiome-browse. Move
+      # one by hand, together with the code it needs, then delete its line. Security updates still come.
+      # Focus return, tabs and selects behave differently.
+      - dependency-name: '@radix-ui/*'
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # New rules report about 500 errors; eslint-plugin-react-hooks is pinned in package.json.
+      - dependency-name: eslint-config-next
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # 17 no longer exports graphql/package.json.
+      - dependency-name: graphql
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # 1.x has no brand icons (Github, Gitlab, Youtube).
+      - dependency-name: lucide-react
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # 0.58 no longer exports monaco-editor/package.json and locks a vulnerable dompurify.
+      - dependency-name: monaco-editor
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      # 5.7 has no SiSlack.
+      - dependency-name: react-icons
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
 
   - package-ecosystem: uv
     directories:
@@ -38,6 +59,21 @@ updates:
     groups:
       python-minor-and-patch:
         update-types: [ minor, patch ]
+    ignore:
+      # Held back: a pyproject.toml caps each of these because the code does not work with the next
+      # version, and Dependabot raises the cap. Lift a cap by hand, together with the code.
+      - dependency-name: click
+      - dependency-name: fastapi
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      - dependency-name: graphql-core
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      - dependency-name: pgvector
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      - dependency-name: protobuf
+        update-types: [ 'version-update:semver-major' ]
+      - dependency-name: ruff
+        update-types: [ 'version-update:semver-major', 'version-update:semver-minor' ]
+      - dependency-name: typer
 
   # Base images. An image named by a moving tag without a version (`node:slim`) has nothing to update.
   - package-ecosystem: docker

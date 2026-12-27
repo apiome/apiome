@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mcp"
-version = "0.23.10"
+version = "0.23.11"
 description = "Model Context Protocol server for Apiome (FastMCP)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -29,7 +29,7 @@ dependencies = [
     "pydantic-settings>=2.14.2",
     "httpx>=0.28.1",
     "jsonschema>=4.20.0",
-    "pgvector>=0.4.2",
+    "pgvector>=0.4.2,<0.5",
     # ATQ-4.4: OTLP export of agent invocations (opt-in; the API package already comes with fastmcp).
     "opentelemetry-sdk>=1.41.1",
     "opentelemetry-exporter-otlp-proto-http>=1.41.1",
@@ -49,7 +49,7 @@ packages = ["src/apiome_mcp"]
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
-    "ruff>=0.8.0",
+    "ruff>=0.8.0,<0.16",
     "mypy>=1.13.0",
     "types-PyYAML>=6.0.12",
     "types-jsonschema>=4.20.0",

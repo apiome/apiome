@@ -22,7 +22,7 @@ it('serves the AsyncAPI page with its policy', async () => {
   expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   const html = await response.text();
   expect(html).toContain(`asyncapi-react.standalone.js?v=${testDriveVendorVersion()}`);
-  expect(testDriveVendorVersion()).toMatch(/-3\.2\.2$/);
+  expect(testDriveVendorVersion()).toMatch(/-3\.3\.5$/);
 });
 
 it('serves the renderer bundle and stylesheet', async () => {

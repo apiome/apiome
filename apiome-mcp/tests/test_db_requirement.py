@@ -79,6 +79,8 @@ def _run_sample(tmp_path: Path, required: str | None) -> subprocess.CompletedPro
             "-o",
             "markers=requires_database: test",
             "-rA",
+            "-W",  # plugins' own deprecation warnings would change the summary line
+            "ignore",
             "--rootdir",
             str(tmp_path),
             "-c",
