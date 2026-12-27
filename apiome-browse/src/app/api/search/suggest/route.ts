@@ -12,8 +12,7 @@
  * request and never a false "no matches".
  */
 
-import { runCatalogSuggest } from '../../../../../lib/db/search';
-import { SearchTimeoutError } from '../../../../../lib/search/errors';
+import { SearchTimeoutError, runCatalogSuggest } from '../../../../../lib/db/search';
 import { resolveSearchRequest } from '../../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../../utils/searchValidation';
 

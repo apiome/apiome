@@ -16,6 +16,7 @@
  * means "not public or does not exist".
  */
 
+import 'server-only';
 import { cardFactsJoinSql, cardFactsSelectSql, type CardFacts } from '../cardFacts';
 import type { PublicVersionChangelogRow, Severity } from '../changelog/types';
 import { mapChangelogRow, type ChangelogQueryRow } from './changelogRows';

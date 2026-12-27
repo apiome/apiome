@@ -26,10 +26,26 @@ export const basePathRules = {
   ],
 };
 
+/**
+ * RCB-12 (#7591): `'use server'` turns every export of a module into a Server Action, which the browser
+ * can call with any arguments. A database module says `import 'server-only'` instead. A later
+ * `no-restricted-syntax` replaces an earlier one, so the base-path selectors are repeated here.
+ */
+export const USE_SERVER_IN_DB_MESSAGE =
+  "'use server' makes these functions callable from the browser: use import 'server-only' in lib/db.";
+
+export const dbModuleRules = {
+  "no-restricted-syntax": [
+    ...basePathRules["no-restricted-syntax"],
+    { selector: "ExpressionStatement[directive='use server']", message: USE_SERVER_IN_DB_MESSAGE },
+  ],
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   { files: ["**/*.{js,jsx,mjs,ts,tsx}"], rules: basePathRules },
+  { files: ["lib/db/**/*.{js,jsx,mjs,ts,tsx}"], rules: dbModuleRules },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

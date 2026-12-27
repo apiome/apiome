@@ -5,6 +5,7 @@
  * publicly only as `status = 'failed'`.
  */
 
+import 'server-only';
 import type {
   ChangelogPayload,
   ChangelogStatus,

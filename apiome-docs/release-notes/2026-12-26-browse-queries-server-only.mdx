@@ -1,0 +1,19 @@
+---
+slug: browse-queries-server-only
+title: "Browse: database queries cannot become browser calls by accident"
+description: "The browse site's query code now fails the build if a page tries to send it to the browser."
+authors: [apiome]
+---
+
+**Security hardening.** Three query files of the browse site carried a marker that would have let a browser
+call their functions directly, had a browser component ever imported one. None did, so nothing was exposed.
+(#7591)
+
+{/* truncate */}
+
+### Fixed
+
+- **The browse site's database queries stay on the server.** The marker is gone, and the build now fails if a
+  browser component imports a module that reads the database.
+
+Nothing changes for visitors, and there is nothing to do. This is in `apiome-browse` 0.74.2.

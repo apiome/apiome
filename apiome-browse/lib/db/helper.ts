@@ -1,5 +1,4 @@
-'use server';
-
+import 'server-only';
 import { cachedRead } from './ttlCache';
 import { skipDuringBuild } from './buildPhase';
 import { dbQuery } from './query';

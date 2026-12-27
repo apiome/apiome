@@ -12,13 +12,12 @@ vi.mock('../db/db', () => ({
   isStatementTimeout: (err: unknown) => (err as { code?: string } | null)?.code === '57014',
 }));
 
-import { runAllHitVersions, runCatalogSearch, runCatalogSuggest, runHitVersionsLookup } from '../db/search';
+import { SearchTimeoutError, runAllHitVersions, runCatalogSearch, runCatalogSuggest, runHitVersionsLookup } from '../db/search';
 import { DatabaseUnavailableError } from '../db/errors';
 import { HIT_VERSIONS_ALL_CAP, HIT_VERSIONS_CAP } from '../search/compare';
 import type { CatalogSearchHit } from '../search/hits';
 import { SEARCH_KIND_CAP } from '../search/sql';
 import { clearBrowseCache } from '../db/ttlCache';
-import { SearchTimeoutError } from '../search/errors';
 import { resolveSearchRequest } from '../search/params';
 import { SUGGEST_MEMBER_CAP } from '../search/suggestSql';
 
