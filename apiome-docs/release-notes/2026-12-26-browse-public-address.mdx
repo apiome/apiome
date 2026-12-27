@@ -13,6 +13,8 @@ site's address in a feed or manifest that a shared cache then kept. It now uses 
 ### Added
 
 - **`BROWSE_PUBLIC_URL`** on the browse site: the address visitors open, origin plus base path.
+  `./setup.sh` writes it for new installs, and the compose file from `apiome-browse/build-docker.sh` passes
+  it to the container.
 
 ### Fixed
 

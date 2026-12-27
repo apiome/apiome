@@ -1791,6 +1791,9 @@ the site has one. Then restart it; no rebuild is needed.
 BROWSE_PUBLIC_URL=https://browse.example.com
 ```
 
+`./setup.sh` writes it to `apiome-browse/.env.local`, from the public browse app URL and the base path you
+enter. If you keep an existing `.env.local`, or deploy with Docker Compose, set it yourself.
+
 The browse site uses it for:
 
 - the links in the changelog feeds, `llms.txt` and `agents.json`, and the feed addresses in a changelog

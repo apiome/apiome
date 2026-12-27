@@ -298,6 +298,7 @@ services:
       - "3000:3000"
     environment:
       - NEXT_PUBLIC_REST_API_BASE_URL=\${NEXT_PUBLIC_REST_API_BASE_URL}
+      - BROWSE_PUBLIC_URL=\${BROWSE_PUBLIC_URL}
       - BETTER_AUTH_URL=\${BETTER_AUTH_URL}
       - BETTER_AUTH_SECRET=\${BETTER_AUTH_SECRET}
       - GITHUB_ID=\${GITHUB_ID}
@@ -361,6 +362,8 @@ Build Date: $(date)
    cp .env.template .env
    nano .env  # Edit with your values
    \`\`\`
+   Set \`BROWSE_PUBLIC_URL\` to the address visitors open, origin plus base path. Without it, portal
+   sign-in, sign-out and feedback answer \`403\`.
 
 2. Run deployment script:
    \`\`\`bash
