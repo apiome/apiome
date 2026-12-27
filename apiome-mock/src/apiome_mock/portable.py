@@ -138,7 +138,9 @@ def _relative_path(full_path: str, *, prefix: str, base_path: str) -> str | None
     return None
 
 
-def create_portable_app(bundle: LoadedBundle, settings: PortableSettings) -> FastAPI:
+def create_portable_app(
+    bundle: LoadedBundle, settings: PortableSettings, *, may_trigger_callbacks: bool = True
+) -> FastAPI:
     """Build the FastAPI application that serves one mock bundle.
 
     Args:
@@ -146,6 +148,9 @@ def create_portable_app(bundle: LoadedBundle, settings: PortableSettings) -> Fas
             — verification happens before the server starts so a bad bundle fails the process
             rather than every request.
         settings: Resolved portable runtime configuration.
+        may_trigger_callbacks: Whether callers may send a callback by hand. This runtime has no API
+            keys: whoever starts it with ``--callbacks`` decides who can reach it. The function
+            adapter, which has a public address, passes ``False`` (#7734).
 
     Returns:
         The application, with ``/health``, ``/ready``, and the mock catch-all registered.
@@ -250,6 +255,7 @@ def create_portable_app(bundle: LoadedBundle, settings: PortableSettings) -> Fas
             path=relative,
             session_store=session_store,
             callback_dispatcher=dispatcher,
+            may_trigger_callbacks=may_trigger_callbacks,
         )
 
     return app

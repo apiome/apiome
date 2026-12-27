@@ -1,0 +1,32 @@
+---
+slug: mock-callbacks-bounded
+title: "Mock: triggering a callback needs an API key, and deliveries are limited"
+description: "Nobody can send JSON of their choice to your receiver, leave the allowed path, or hold a request open for minutes."
+authors: [apiome]
+---
+
+**Security fix.** On a mock with callbacks turned on, anybody who could reach it could trigger a callback
+with a payload of their own, and a `..` in the destination left the allowed path. (#7734)
+
+{/* truncate */}
+
+### Fixed
+
+- **Triggering a callback by hand needs an API key** of the workspace with full access, in `X-Api-Key`.
+  Without one the hosted mock answers `401`. Callbacks that a served operation fires need no key.
+- **A destination cannot leave its allowed path.** `/orders/../admin` passed a check for `/orders` and
+  arrived at `/admin`. Paths with `.` or `..` segments are refused, percent-encoded ones too.
+- **One request is held for at most 60 seconds.** All the callbacks it fires share that limit. What it
+  stops has the new outcome `timeout`.
+- **One workspace has at most 10 deliveries open at once** in each mock process. The others wait.
+- **A schedule over 60 seconds is cut** when a bundle or an old version holds one that was never checked.
+
+### Good to know
+
+- A mock that runs as a function has no API keys, so it refuses every trigger. The portable mock on your
+  own machine still triggers without a key.
+- A saved callback destination or capture upstream with a `.` or `..` segment is now ignored. Save it
+  again without it.
+- apiome-mock 0.28.2, apiome-rest 1.987.10 (OpenAPI 1.799.10).
+
+See [Callbacks](/reference/mock-runtime/mock-callbacks).

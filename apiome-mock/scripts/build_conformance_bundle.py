@@ -285,6 +285,16 @@ SETTINGS: dict[str, Any] = {
             },
         },
     },
+    "callbacks": {
+        # RMK-10 (#7734): a definition no save would accept. Its schedule could hold a request for
+        # minutes, and its second destination leaves the allowed path. It has no trigger operation,
+        # so nothing is ever sent for it.
+        "unvalidated": {
+            "description": "Over the delivery budget, with an escaping destination.",
+            "destinations": ["https://hooks.example.com/pets", "https://hooks.example.com/pets/../admin"],
+            "retry": {"maxAttempts": 10, "backoffMs": 10_000, "backoffMultiplier": 1.0, "timeoutMs": 5_000},
+        },
+    },
     "scenarios": {
         "quota-exceeded": {
             "description": "Listing pets is throttled.",

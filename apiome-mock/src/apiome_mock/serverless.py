@@ -515,7 +515,8 @@ class ServerlessAdapter:
         self.document_bytes = serverless_bundle.document_bytes
         self.settings = settings
         self.mount = version_prefix(self.bundle) if settings.base_path == "version" else ""
-        self.app = create_portable_app(self.bundle, settings)
+        # A function has a public address and no API keys, so no caller may send a callback by hand (#7734).
+        self.app = create_portable_app(self.bundle, settings, may_trigger_callbacks=False)
         self._bridge = _AsgiBridge(self.app)
         app_ms = (time.perf_counter() - started) * 1000.0
         self.cold_start = ColdStart(bundle_ms=bundle_ms, app_ms=app_ms, total_ms=bundle_ms + app_ms)

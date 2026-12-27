@@ -21,6 +21,11 @@ this order, and stops at the first one that fails:
    whose delays are a pure function of the stored knobs — no jitter, no clock input — so the same
    fixture-driven event always produces the same attempt timeline.
 
+Delivery costs are bounded (#7734): one tenant has at most :data:`MAX_CONCURRENT_PER_TENANT`
+deliveries open at once, and waiting for a turn, every attempt and every backoff share one deadline.
+All callbacks one request fires share the same deadline, so a mocked response is held for at most
+:data:`DELIVERY_DEADLINE_SECONDS`. A delivery the deadline ends has the outcome ``timeout``.
+
 Every delivery, including one that never left the process, produces a :class:`DeliveryRecord`:
 appended to a bounded in-memory :class:`DeliveryLog` (served by ``__mock__/callbacks/deliveries``)
 and emitted as structured log lines, one per attempt plus one terminal line. Records and logs
@@ -36,11 +41,14 @@ import ipaddress
 import json
 import time
 from collections import OrderedDict, deque
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Literal, Mapping, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
 import structlog
+from app.mock_callbacks import MAX_TOTAL_DELIVERY_MS
 from app.mock_match import MatchContext
 from app.mock_template import RenderBudget, RenderEnv, TemplateLimitError, make_rng, render_text, render_value
 from app.pact_capture import mock_session_digest
@@ -55,6 +63,8 @@ __all__ = [
     "CALLBACK_HEADER",
     "CALLBACK_URL_HEADER",
     "DEFAULT_DELIVERY_LOG_SIZE",
+    "DELIVERY_DEADLINE_SECONDS",
+    "MAX_CONCURRENT_PER_TENANT",
     "CallbackDispatcher",
     "CallbackTransport",
     "DeliveryAttempt",
@@ -90,6 +100,13 @@ DEFAULT_DELIVERY_LOG_SIZE = 100
 #: end lets the connection be reused.
 MAX_RECEIVER_BODY_BYTES = 65_536
 
+#: Deliveries one tenant may have open at once in this process; further ones wait for their turn.
+MAX_CONCURRENT_PER_TENANT = 10
+
+#: Longest a delivery may take, the wait for its turn included. It equals the largest schedule a
+#: definition may be saved with, so no saved schedule is cut short on its own.
+DELIVERY_DEADLINE_SECONDS = MAX_TOTAL_DELIVERY_MS / 1000
+
 #: Versions whose delivery logs are kept at once; the least recently used one is dropped first.
 MAX_LOGGED_SCOPES = 256
 
@@ -97,7 +114,7 @@ MAX_LOGGED_SCOPES = 256
 Scope = tuple[str, str, str]
 
 #: Terminal outcomes of one delivery.
-Outcome = Literal["delivered", "failed", "rejected", "invalid-payload", "render-failed", "error"]
+Outcome = Literal["delivered", "failed", "rejected", "invalid-payload", "render-failed", "timeout", "error"]
 
 
 class TransportError(RuntimeError):
@@ -416,6 +433,9 @@ class DispatchRequest:
         session: The triggering request's ``X-Mock-Session`` token, when present.
         payload_override: A payload supplied by an explicit trigger, replacing the template.
         scope: The ``(tenant, project, version)`` being served; stamped on the delivery record.
+            Its tenant is whose share of concurrent deliveries this one uses.
+        deadline: Event-loop time the delivery must end by (:meth:`CallbackDispatcher.new_deadline`),
+            shared by all callbacks of one request; ``None`` gives this delivery its own.
     """
 
     ctx: MatchContext | None = None
@@ -428,6 +448,7 @@ class DispatchRequest:
     payload_override: Any = None
     has_payload_override: bool = False
     scope: Scope = ("", "", "")
+    deadline: float | None = None
 
 
 def _is_ip_literal(host: str) -> bool:
@@ -447,6 +468,41 @@ def _refusal_detail(reason: object) -> str:
 _EMPTY_CTX = MatchContext(method="", path_params={}, query={}, headers={}, body=None, body_present=False)
 
 
+class _TenantSlots:
+    """Caps how many deliveries each tenant has open at once.
+
+    A tenant's semaphore exists only while it has deliveries open or waiting, so the number of
+    tenants ever seen costs nothing.
+    """
+
+    def __init__(self, limit: int) -> None:
+        """Create the slots.
+
+        Args:
+            limit: Deliveries one tenant may have open at once (at least 1).
+        """
+        self._limit = max(1, limit)
+        self._semaphores: dict[str, asyncio.Semaphore] = {}
+        self._users: dict[str, int] = {}
+
+    def __len__(self) -> int:
+        """How many tenants have a delivery open or waiting."""
+        return len(self._semaphores)
+
+    @asynccontextmanager
+    async def hold(self, tenant: str) -> AsyncIterator[None]:
+        """Wait for one of ``tenant``'s slots and hold it for the ``async with`` block."""
+        semaphore = self._semaphores.setdefault(tenant, asyncio.Semaphore(self._limit))
+        self._users[tenant] = self._users.get(tenant, 0) + 1
+        try:
+            async with semaphore:
+                yield
+        finally:
+            self._users[tenant] -= 1
+            if self._users[tenant] == 0:
+                del self._users[tenant], self._semaphores[tenant]
+
+
 class CallbackDispatcher:
     """Renders, validates, authorizes, and delivers one callback at a time.
 
@@ -464,6 +520,8 @@ class CallbackDispatcher:
         timeout_seconds: float = 5.0,
         log: DeliveryLog | None = None,
         sleeper: Callable[[float], Awaitable[None]] | None = None,
+        max_concurrent_per_tenant: int = MAX_CONCURRENT_PER_TENANT,
+        delivery_deadline_seconds: float = DELIVERY_DEADLINE_SECONDS,
     ) -> None:
         """Create a dispatcher.
 
@@ -478,6 +536,8 @@ class CallbackDispatcher:
             sleeper: Awaitable used for retry backoff, defaulting to :func:`asyncio.sleep`.
                 Tests substitute a recorder so the deterministic schedule can be asserted without
                 actually waiting.
+            max_concurrent_per_tenant: Deliveries one tenant may have open at once.
+            delivery_deadline_seconds: Longest a delivery may take, its wait for a turn included.
         """
         self._transport = (
             transport
@@ -488,11 +548,22 @@ class CallbackDispatcher:
         self._timeout_seconds = timeout_seconds
         self.log = log if log is not None else DeliveryLog()
         self._sleep: Callable[[float], Awaitable[None]] = sleeper if sleeper is not None else asyncio.sleep
+        self._slots = _TenantSlots(max_concurrent_per_tenant)
+        self._delivery_deadline_seconds = delivery_deadline_seconds
 
     @property
     def allow_private_destinations(self) -> bool:
         """Whether this deployment permits non-public delivery targets."""
         return self._allow_private
+
+    @property
+    def tenants_delivering(self) -> int:
+        """How many tenants have a delivery open or waiting for its turn."""
+        return len(self._slots)
+
+    def new_deadline(self) -> float:
+        """The event-loop time by which deliveries starting now must end."""
+        return asyncio.get_running_loop().time() + self._delivery_deadline_seconds
 
     async def aclose(self) -> None:
         """Release the transport's resources, if it holds any.
@@ -578,20 +649,34 @@ class CallbackDispatcher:
         if authorization_error is not None:
             return _finish("rejected", authorization_error)
 
+        made: list[DeliveryAttempt] = []
+        deadline = request.deadline if request.deadline is not None else self.new_deadline()
+        if asyncio.get_running_loop().time() >= deadline:
+            return _finish("timeout", "The delivery deadline passed before this callback was sent.")
+        limit = asyncio.timeout_at(deadline)
         try:
-            attempts, status, refusal = await self._deliver(
-                definition,
-                target=target,
-                payload=payload,
-                has_payload=has_payload,
-                headers=headers,
-            )
+            async with limit, self._slots.hold(request.scope[0]):
+                status, refusal = await self._deliver(
+                    definition,
+                    target=target,
+                    payload=payload,
+                    has_payload=has_payload,
+                    headers=headers,
+                    attempts=made,
+                )
         except Exception as exc:  # a transport that misbehaves is a callback problem, not a serving one
             # The mocked response itself is already correct and is about to be returned; letting a
             # delivery fault escape would turn a good 201 into a 500 for a reason the consumer did
             # not ask about. The fault becomes an observable outcome instead.
+            if isinstance(exc, TimeoutError) and limit.expired():
+                return _finish(
+                    "timeout",
+                    f"The delivery deadline passed after {len(made)} attempt(s).",
+                    attempts=tuple(made),
+                )
             _log.warning("mock_callback_dispatch_error", callback=definition.name, error=str(exc))
             return _finish("error", f"Callback delivery failed unexpectedly: {type(exc).__name__}: {exc}")
+        attempts = tuple(made)
         if refusal is not None:
             return _finish("rejected", refusal, attempts=attempts)
         if status is not None and 200 <= status < 400:
@@ -677,18 +762,22 @@ class CallbackDispatcher:
         payload: Any,
         has_payload: bool,
         headers: tuple[tuple[str, str], ...],
-    ) -> tuple[tuple[DeliveryAttempt, ...], int | None, str | None]:
+        attempts: list[DeliveryAttempt],
+    ) -> tuple[int | None, str | None]:
         """Run the definition's attempt schedule against ``target``.
 
+        Every attempt made is appended to ``attempts`` as it ends, so the caller still has them when
+        the deadline stops the schedule half way. An attempt the deadline cuts off is listed too: the
+        receiver may have got it.
+
         Returns:
-            ``(attempts, final_status, refusal)`` — every attempt made, the last status seen
-            (``None`` when the final attempt produced no response), and why the network policy
-            refused the destination (``None`` when it did not). A refusal sends nothing, so it is
-            not an attempt, and it ends the delivery.
+            ``(final_status, refusal)`` — the last status seen (``None`` when the final attempt
+            produced no response), and why the network policy refused the destination (``None``
+            when it did not). A refusal sends nothing, so it is not an attempt, and it ends the
+            delivery.
         """
         body = json.dumps(payload) if has_payload else None
         timeout = min(definition.retry.timeout_ms / 1000.0, self._timeout_seconds)
-        attempts: list[DeliveryAttempt] = []
         status: int | None = None
 
         for index in range(definition.retry.max_attempts):
@@ -713,7 +802,17 @@ class CallbackDispatcher:
             try:
                 status = await self._transport.send(outbound)
             except DestinationRefusedError as exc:
-                return tuple(attempts), None, _refusal_detail(exc)
+                return None, _refusal_detail(exc)
+            except asyncio.CancelledError:
+                attempts.append(
+                    DeliveryAttempt(
+                        attempt=index + 1,
+                        delay_ms=delay_ms,
+                        error="stopped by the delivery deadline",
+                        duration_ms=(time.perf_counter() - started) * 1000,
+                    )
+                )
+                raise
             except TransportError as exc:
                 status = None
                 error = str(exc)
@@ -739,7 +838,7 @@ class CallbackDispatcher:
             )
             if not definition.retry.should_retry(status):
                 break
-        return tuple(attempts), status, None
+        return status, None
 
 
 def build_dispatcher(

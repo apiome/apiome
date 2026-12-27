@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping
+from urllib.parse import urlsplit, urlunsplit
 
 from app.mock_callbacks import (
     ALLOWED_METHODS,
@@ -34,10 +35,11 @@ from app.mock_callbacks import (
     DEFAULT_METHOD,
     DEFAULT_RETRY_ON,
     DEFAULT_TIMEOUT_MS,
-    MAX_ATTEMPTS,
     MAX_TIMEOUT_MS,
+    MAX_TOTAL_DELIVERY_MS,
     SUPPORTED_CALLBACK_FORMAT_VERSIONS,
     callback_digest,
+    delivery_cost_ms,
     match_destination,
     normalize_destination,
     retry_delays,
@@ -154,14 +156,16 @@ class CallbackDefinition:
                 :attr:`default_destination`.
 
         Returns:
-            The URL to deliver to (the caller's, preserved verbatim apart from being a real
-            absolute URL), or ``None`` when no allowlist entry authorizes it.
+            The URL to deliver to, or ``None`` when no allowlist entry authorizes it. It is rebuilt
+            from the parts that were checked, with the caller's query and without a fragment; a path
+            with dot segments never matches, so the HTTP client has nothing left to resolve.
         """
         if requested is None:
             return self.default_destination
         if match_destination(requested, self.destinations) is None:
             return None
-        return requested.strip()
+        parts = urlsplit(requested.strip())
+        return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", parts.query, ""))
 
 
 def _parse_headers(raw: Any) -> tuple[tuple[str, str], ...]:
@@ -181,14 +185,13 @@ def _parse_headers(raw: Any) -> tuple[tuple[str, str], ...]:
 
 
 def _parse_retry(raw: Any) -> RetryPolicy:
-    """Build the retry policy, clamping every knob into its supported range."""
+    """Build the retry policy, clamping every knob into its supported range.
+
+    A schedule whose worst case is over ``MAX_TOTAL_DELIVERY_MS`` could not have been saved, but a
+    bundle or an old row may still hold one: its last attempts are dropped until it fits (#7734).
+    """
     block = raw if isinstance(raw, dict) else {}
     delays = retry_delays(block)
-    attempts = len(delays) + 1
-
-    raw_attempts = block.get("maxAttempts")
-    if isinstance(raw_attempts, int) and not isinstance(raw_attempts, bool):
-        attempts = max(1, min(raw_attempts, MAX_ATTEMPTS))
 
     retry_on: frozenset[int] = frozenset(DEFAULT_RETRY_ON)
     raw_retry_on = block.get("retryOn")
@@ -202,8 +205,11 @@ def _parse_retry(raw: Any) -> RetryPolicy:
     if isinstance(raw_timeout, int) and not isinstance(raw_timeout, bool) and raw_timeout > 0:
         timeout_ms = min(raw_timeout, MAX_TIMEOUT_MS)
 
+    while delays and delivery_cost_ms(delays, timeout_ms) > MAX_TOTAL_DELIVERY_MS:
+        delays = delays[:-1]
+
     return RetryPolicy(
-        max_attempts=attempts,
+        max_attempts=len(delays) + 1,
         delays_ms=delays,
         retry_on=retry_on,
         timeout_ms=timeout_ms,
