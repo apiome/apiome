@@ -49,7 +49,7 @@ packages = ["src/apiome_mcp"]
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
-    "ruff>=0.8.0",
+    "ruff>=0.8.0,<0.16",
     "mypy>=1.13.0",
     "types-PyYAML>=6.0.12",
     "types-jsonschema>=4.20.0",

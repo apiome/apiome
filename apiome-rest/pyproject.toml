@@ -48,7 +48,7 @@ dependencies = [
     # Capped: 3.3 removed graphql.execution.execute.get_field_def, which contract_check_graphql imports.
     "graphql-core>=3.2.3,<3.3",
     "fastavro>=1.9.0",
-    "protobuf>=5.28.0",
+    "protobuf>=5.28.0,<7",
     "grpcio>=1.66.0",
     "grpcio-reflection>=1.66.0",
     "jsonpath-ng>=1.6.1",
