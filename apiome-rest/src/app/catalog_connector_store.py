@@ -33,6 +33,7 @@ from .catalog_connectors import (
 from .keyset_lists import by_name
 from .keyset_pagination import capped_count_sql, keyset_after, keyset_before
 from .refresh_source import RefreshCandidate
+from .reserved_names import CONNECTOR_NAME, taken_message
 
 #: Functions only: the test double replaces every name listed here (``CONNECTORS_ORDER`` is a
 #: constant routes read from this module directly).
@@ -96,8 +97,14 @@ def _first(rows: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 
 
 def _name_taken(exc: Exception) -> bool:
-    """True when ``exc`` is the live-name unique index refusing a duplicate."""
-    return isinstance(exc, psycopg2.errors.UniqueViolation) and "uq_catalog_connectors_tenant_name_live" in str(exc)
+    """True when ``exc`` is the name's unique index (V513) refusing a duplicate."""
+    return isinstance(exc, psycopg2.errors.UniqueViolation) and "catalog_connectors_tenant_name_key" in str(exc)
+
+
+def _name_taken_error(db: Any, tenant_id: str, name: Any) -> ConnectorError:
+    """The refusal of a name another connector has, or that a deleted one still holds (#7784)."""
+    live = f"An API source named {name!r} already exists."
+    return ConnectorError(CODE_NAME_TAKEN, taken_message(db.execute_query, CONNECTOR_NAME, tenant_id, name, live))
 
 
 # ---------------------------------------------------------------------------------------
@@ -162,7 +169,8 @@ def create_connector(
     """Insert a connector and return it.
 
     Raises:
-        ConnectorError: ``connector-name-taken`` when a live connector of the tenant has the name.
+        ConnectorError: ``connector-name-taken`` when a connector of the tenant has the name, deleted ones
+            included.
     """
     try:
         rows = db.execute_query(
@@ -187,7 +195,7 @@ def create_connector(
         )
     except psycopg2.Error as exc:
         if _name_taken(exc):
-            raise ConnectorError(CODE_NAME_TAKEN, f"An API source named {name!r} already exists.") from exc
+            raise _name_taken_error(db, tenant_id, name) from exc
         raise
     return get_connector(db, tenant_id, str(rows[0]["id"]))  # type: ignore[return-value]
 
@@ -202,7 +210,8 @@ def update_connector(
             no-op read.
 
     Raises:
-        ConnectorError: ``connector-name-taken`` on a rename onto a live connector's name.
+        ConnectorError: ``connector-name-taken`` on a rename onto another connector's name, deleted ones
+            included.
     """
     sets: List[str] = []
     params: List[Any] = []
@@ -229,7 +238,7 @@ def update_connector(
         )
     except psycopg2.Error as exc:
         if _name_taken(exc):
-            raise ConnectorError(CODE_NAME_TAKEN, f"An API source named {changes.get('name')!r} already exists.") from exc
+            raise _name_taken_error(db, tenant_id, changes.get("name")) from exc
         raise
     if not rows:
         return None

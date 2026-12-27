@@ -72,6 +72,7 @@ from .merge_requests import (
     MergeRequestValidationError,
 )
 from .published_immutability import revision_is_published_immutable
+from .reserved_names import VERSION_LABEL, taken_message
 from .review_lifecycle import STATE_IN_REVIEW
 from .reviews import CODE_INVALID_REVIEWERS, ReviewDetail, ReviewRequestCreate, ReviewValidationError
 from .revision_deprecation import is_uuid_string
@@ -315,7 +316,10 @@ def _draft_label(tenant_id: str, project_id: str, requested: Optional[str]) -> s
         (project_id, label),
     )
     if taken:
-        raise MergeRequestValidationError(CODE_LABEL_TAKEN, f"version {label} already exists in this project")
+        live = f"version {label} already exists in this project"
+        raise MergeRequestValidationError(
+            CODE_LABEL_TAKEN, taken_message(db.execute_query, VERSION_LABEL, project_id, label, live)
+        )
     return label
 
 

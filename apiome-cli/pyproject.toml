@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "apiome-cli"
-version = "0.205.4"
+version = "0.205.5"
 license = { text = "Apache-2.0" }
 description = "Command-line client for the Apiome REST API"
 readme = "README.md"

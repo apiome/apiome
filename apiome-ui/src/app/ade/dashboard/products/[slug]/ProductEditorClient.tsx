@@ -569,7 +569,7 @@ function DeleteSection({ product }: { product: ApiProduct }) {
       </h2>
       <p className="apx-muted">
         The projects and MCP servers it bundles are untouched. The handle <span className="mono">{product.slug}</span>{' '}
-        becomes free again. <Link className="apx-link" href={PRODUCTS_HREF}>Back to Products</Link>
+        stays reserved: a new product needs another one. <Link className="apx-link" href={PRODUCTS_HREF}>Back to Products</Link>
       </p>
       <div>
         <Button variant="danger" onClick={() => setOpen(true)} data-testid="product-delete">

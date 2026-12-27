@@ -70,7 +70,7 @@ apiome contract check [OPTIONS] [FILE]...
 
 Delete saved contracts (DELETE …/contracts/{slug}); asks first unless --yes.
 
-A deleted contract leaves the list and frees its handle, but keeps its cases, revisions and runs: 'apiome contract list --deleted' shows it and 'apiome contract restore' brings it back.
+A deleted contract leaves the list but keeps its handle, cases, revisions and runs: 'apiome contract list --deleted' shows it and 'apiome contract restore' brings it back.
 
 ```text
 apiome contract delete [OPTIONS] SLUG...
@@ -170,7 +170,7 @@ apiome contract push [OPTIONS] [PATH]...
 
 Restore a deleted contract with its cases, revisions and runs (POST …/contracts/{ref}/restore).
 
-Refused when a live contract has taken the handle since.
+A deleted contract keeps its handle, so no new contract can have taken it.
 
 ```text
 apiome contract restore [OPTIONS] ID|SLUG

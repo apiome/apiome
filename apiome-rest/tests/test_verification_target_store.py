@@ -118,6 +118,12 @@ class _StubDb:
         self.audit_raises = False
 
     # --- reads ---------------------------------------------------------
+    def execute_query(self, sql, params=()):
+        """The deleted-target lookup of :func:`app.reserved_names.held_by_deleted`."""
+        slug, _tenant = params
+        held = self.row and self.row["slug"] == slug and self.row.get("deleted_at") is not None
+        return [{"held_by_deleted": True}] if held else []
+
     def list_verification_targets(self, tenant_id, *, limit=200):
         return [self.row] if self.row else []
 
@@ -296,6 +302,17 @@ def test_a_duplicate_slug_is_a_conflict() -> None:
         with pytest.raises(TargetValidationError) as exc:
             create_target(_TENANT, _definition(), actor=_ACTOR)
     assert exc.value.code == CODE_SLUG_TAKEN
+    assert stub.inserts == []
+
+
+def test_a_deleted_target_keeps_its_slug_reserved() -> None:
+    """RDB-15 (#7784): the refusal says that a deleted target holds the slug."""
+    stub = _StubDb(row=_row(deleted_at="2026-01-01T00:00:00Z"))
+    with patch("app.verification_target_store.db", stub):
+        with pytest.raises(TargetValidationError) as exc:
+            create_target(_TENANT, _definition(), actor=_ACTOR)
+    assert exc.value.code == CODE_SLUG_TAKEN
+    assert "A deleted verification target still holds the slug 'staging'" in str(exc.value)
     assert stub.inserts == []
 
 

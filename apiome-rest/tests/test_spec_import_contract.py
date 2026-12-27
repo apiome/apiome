@@ -904,7 +904,7 @@ _TARGET_PROJECT_ID = "770e8400-e29b-41d4-a716-446655440077"
 
 
 class _TargetDb:
-    """Fake DB serving the two tenant-scoped reads the target resolver makes."""
+    """Fake DB serving the reads the target resolver makes."""
 
     def __init__(self, project=None, taken_versions=()):
         self._project = project
@@ -917,6 +917,10 @@ class _TargetDb:
 
     def get_version_by_version_id(self, project_id, version_id, tenant_id):
         return {"id": "v-rec"} if version_id in self._taken else None
+
+    def execute_query(self, sql, params=()):
+        """No deleted version holds a label (#7784)."""
+        return []
 
 
 def _with_job_store(fake):

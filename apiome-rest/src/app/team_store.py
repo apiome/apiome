@@ -22,7 +22,7 @@ reads zero. A team with confirmed ownership rows can only be deleted with
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import psycopg2
 
@@ -30,6 +30,7 @@ from .consumer_contract_store import ConsumerActor
 from .database import db
 from .keyset_lists import ListOrder, SortColumn
 from .keyset_pagination import Page
+from .reserved_names import TEAM_SLUG, taken_message
 from .revision_deprecation import is_uuid_string
 from .teams import (
     CODE_MEMBER_NOT_IN_TENANT,
@@ -167,25 +168,28 @@ def _audit(
     )
 
 
-def _run(work: Callable[[Any], Any]) -> Any:
+def _run(work: Callable[[Any], Any], *, new_slug: Optional[Tuple[str, str]] = None) -> Any:
     """Run ``work`` in one transaction, translating a slug collision into a refusal.
 
     Args:
         work: A callable taking the cursor; whatever it returns is committed.
+        new_slug: ``(tenant id, slug)`` when ``work`` creates a team, so a refusal can say that a
+            deleted team holds the slug (#7784).
 
     Returns:
         Whatever ``work`` returned.
 
     Raises:
-        TeamValidationError: ``team-slug-taken`` when V284's partial unique index refused a
+        TeamValidationError: ``team-slug-taken`` when the unique index (V513) refused a
             write, plus whatever ``work`` raised (everything it wrote is rolled back).
     """
     try:
         return db._guarded_tx(work)
     except psycopg2.errors.UniqueViolation as exc:
-        raise TeamValidationError(
-            CODE_SLUG_TAKEN, "another team in this tenant already has that slug"
-        ) from exc
+        message = "another team in this tenant already has that slug"
+        if new_slug is not None:
+            message = taken_message(db.execute_query, TEAM_SLUG, *new_slug, message)
+        raise TeamValidationError(CODE_SLUG_TAKEN, message) from exc
 
 
 def _lock_team(cursor: Any, tenant_id: str, slug: str) -> Dict[str, Any]:
@@ -311,7 +315,7 @@ def list_teams(tenant_id: str) -> List[TeamRecord]:
     return [_record(dict(row)) for row in _team_rows(tenant_id, None, None)]
 
 
-#: The order of the team list: by name; a slug is unique among a tenant's live teams (#7196).
+#: The order of the team list: by name; a slug is unique among a tenant's teams (#7196).
 TEAMS_ORDER = ListOrder(
     "teams",
     (
@@ -400,9 +404,10 @@ def create_team(tenant_id: str, body: TeamInput, *, actor: ConsumerActor) -> Tea
 
     Raises:
         TeamValidationError: ``team-invalid`` for a malformed field, ``team-slug-taken`` when a
-            live team already has the slug.
+            team already has the slug or a deleted one still holds it.
     """
-    return _run(lambda cursor: insert_team(cursor, tenant_id, body, actor=actor))
+    slug = resolve_slug(body.slug, normalize_name(body.name))
+    return _run(lambda cursor: insert_team(cursor, tenant_id, body, actor=actor), new_slug=(tenant_id, slug))
 
 
 def insert_team(cursor: Any, tenant_id: str, body: TeamInput, *, actor: ConsumerActor) -> TeamRecord:

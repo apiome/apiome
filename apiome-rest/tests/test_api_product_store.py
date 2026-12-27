@@ -133,7 +133,7 @@ class _Tenant:
     def insert_product(self, params: tuple) -> List[Dict[str, Any]]:
         _tenant, slug, name, summary, team_id, visibility, state, _by = params
         if self.product_rows(slug):
-            raise _unique_violation("idx_api_products_tenant_slug")
+            raise _unique_violation("api_products_tenant_slug_key")
         pid = self.next_id()
         self.products[pid] = {"slug": slug, "name": name, "summary": summary, "owner_team_id": team_id,
                               "visibility": visibility, "state": state}
@@ -234,6 +234,7 @@ def tenant(monkeypatch) -> _Tenant:
             raise
 
     monkeypatch.setattr(store.db, "_guarded_tx", guarded_tx)
+    monkeypatch.setattr(store.db, "execute_query", lambda sql, params=(): [])  # no deleted holder (#7784)
     monkeypatch.setattr(store.db, "_append_access_audit", lambda cursor, **kw: state.audit.append(kw))
     monkeypatch.setattr(
         store.db, "_materialize_graph", lambda cursor, tenant_id, families, scope=None: state.materialized.append(list(families))

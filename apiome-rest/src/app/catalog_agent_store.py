@@ -60,6 +60,7 @@ from .database import db
 from .entity_owners import owner_envelope_join, owner_ref_from_value
 from .keyset_lists import by_name
 from .keyset_pagination import Page
+from .reserved_names import CATALOG_AGENT_SLUG, CATALOG_MODEL_SLUG, ReservedName, taken_message
 from .revision_deprecation import is_uuid_string
 
 logger = logging.getLogger(__name__)
@@ -132,12 +133,27 @@ def _audit(cursor: Any, tenant_id: str, actor: ConsumerActor, action: str, targe
     )
 
 
-def _run(work: Callable[[Any], Any], taken_code: str, slug: str) -> Any:
-    """Run ``work`` in one transaction, translating a live-slug collision into a refusal."""
+def _run(work: Callable[[Any], Any], taken_code: str, key: ReservedName, tenant_id: str, slug: str) -> Any:
+    """Run ``work`` in one transaction, translating a slug collision into a refusal.
+
+    Args:
+        work: A callable taking the cursor; whatever it returns is committed.
+        taken_code: The refusal's code.
+        key: The slug column, to tell a deleted holder from a live one (#7784).
+        tenant_id: The tenant.
+        slug: The slug being created.
+
+    Returns:
+        Whatever ``work`` returned.
+
+    Raises:
+        CatalogAgentError: ``taken_code`` when the slug is taken.
+    """
     try:
         return db._guarded_tx(work)
     except psycopg2.errors.UniqueViolation as exc:
-        raise CatalogAgentError(taken_code, f"'{slug}' is already taken") from exc
+        message = taken_message(db.execute_query, key, tenant_id, slug, f"'{slug}' is already taken")
+        raise CatalogAgentError(taken_code, message) from exc
 
 
 def _user_id(actor: ConsumerActor) -> Optional[str]:
@@ -307,7 +323,7 @@ def create_model(tenant_id: str, body: ModelInput, *, actor: ConsumerActor) -> M
         )
         return model_id
 
-    _run(work, CODE_MODEL_SLUG_TAKEN, slug)
+    _run(work, CODE_MODEL_SLUG_TAKEN, CATALOG_MODEL_SLUG, tenant_id, slug)
     return get_model(tenant_id, slug)
 
 
@@ -576,7 +592,7 @@ def create_agent(tenant_id: str, body: AgentInput, *, actor: ConsumerActor) -> A
         )
         return agent_id
 
-    agent_id = _run(work, CODE_AGENT_SLUG_TAKEN, slug)
+    agent_id = _run(work, CODE_AGENT_SLUG_TAKEN, CATALOG_AGENT_SLUG, tenant_id, slug)
     sync_agent_consumers(tenant_id, agent_id, actor=actor)
     return get_agent(tenant_id, slug)
 

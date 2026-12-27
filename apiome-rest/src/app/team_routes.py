@@ -126,7 +126,7 @@ class TeamDeleteResponse(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    slug: str = Field(description="The deleted team's slug (now free for reuse).")
+    slug: str = Field(description="The deleted team's slug (it stays reserved).")
     owned_count: int = Field(description="How many entities the team owned when it was deleted.")
     reassigned_to: Optional[str] = Field(
         default=None, description="The team that took over those entities, when any moved."
@@ -367,7 +367,7 @@ def patch_tenant_team(
     response_model=TeamDeleteResponse,
     summary="Delete a team",
     description=(
-        "Soft-delete a team: it disappears from reads and its slug becomes free. A team that "
+        "Soft-delete a team: it disappears from reads and its slug stays reserved. A team that "
         "still owns entities is refused with **409** `team-owns-entities` and the "
         "`owned_count`, unless `reassign_to` names another live team to take them over.\n\n"
         "Audited as `team.delete`. Requires `teams:delete`."

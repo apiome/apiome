@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.11**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `api-products` · 14 operations
 
@@ -137,7 +137,7 @@ Request body for update an api product.
 
 **Delete an API product**
 
-Soft-delete a product; its slug is free again and its `includes` edges leave the dependency graph. The Projects and MCP servers it bundled are untouched.
+Soft-delete a product; its slug stays reserved and its `includes` edges leave the dependency graph. The Projects and MCP servers it bundled are untouched.
 
 Audited as `api_product.delete`. Requires `projects:delete`.
 
@@ -368,7 +368,7 @@ Request body for update an api plan.
 
 **Delete an API plan**
 
-Soft-delete a plan; its slug is free again in this product.
+Soft-delete a plan; its slug stays reserved in this product.
 
 Audited as `api_product.plan.delete`. Requires `projects:edit`.
 
@@ -434,7 +434,7 @@ What a delete did.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `slug` | string | yes | The deleted plan's slug (now free for reuse in this product). |
+| `slug` | string | yes | The deleted plan's slug (it stays reserved in this product). |
 
 ### `ApiPlanInput` {#schema-apiplaninput}
 
@@ -583,7 +583,7 @@ What a delete did.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `slug` | string | yes | The deleted product's slug (now free for reuse). |
+| `slug` | string | yes | The deleted product's slug (it stays reserved). |
 
 ### `ApiProductInput` {#schema-apiproductinput}
 

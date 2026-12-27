@@ -1,0 +1,43 @@
+{
+  "description": "Unique indexes that ignore soft-deleted rows (RDB-15, #7784). The rule is the opposite: a soft-deleted entry keeps its name until it is permanently deleted or renamed, so a unique index on a table with deleted_at is not partial on it. test/soft-delete-unique-indexes.test.ts fails when an index that breaks the rule is missing from this list, and when a listed one is gone. Add an entry only with a reason from `reasons`.",
+  "reasons": {
+    "version-content": "Part of a version's document (classes, folders, imported operations and types), not an entry of its own. Editing or re-importing a draft removes an element and adds it again under the same name, so a removed one must not hold its name (V280, #3231; #7840 confirms it for classes).",
+    "client-registered": "Registered by a client that names it on every call: a Pact publish or import, a Kafka-compatible schema registry client. Reserving a deleted one would fail that client's next run, where nobody can pick another name. Deleted pacticipants, versions and subjects have their own restore or permanent delete.",
+    "external-address": "The key is something outside Apiome (a repository URL, a webhook URL, an external id, an identifying value), not a name a person picks. Disconnecting it and connecting it again must work.",
+    "one-live-link": "Limits how many live links or schedules join the same two things. It holds no name.",
+    "derived-by-sync": "Written by the gateway sync, which removes an environment's row when it disappears and creates it again when it returns. Nobody picks the slug.",
+    "kept-history": "Deleted rows are earlier versions of the same fact, kept until a purge.",
+    "released-on-delete": "Deleting a user releases the address (owner decision, 2026-12-05, #7776): apiome.soft_delete_user replaces it on the deleted row."
+  },
+  "indexes": {
+    "api_agent_descriptors.uq_api_agent_descriptors_artifact_key": "version-content",
+    "api_agent_skills.uq_api_agent_skills_agent_key": "version-content",
+    "api_artifacts.uq_api_artifacts_version": "version-content",
+    "api_channels.uq_api_channels_artifact_key": "version-content",
+    "api_fields.uq_api_fields_type_key": "version-content",
+    "api_messages.uq_api_messages_operation_key": "version-content",
+    "api_operations.uq_api_operations_service_key": "version-content",
+    "api_services.uq_api_services_artifact_key": "version-content",
+    "api_types.uq_api_types_artifact_key": "version-content",
+    "api_workflow_steps.uq_api_workflow_steps_workflow_step_id": "version-content",
+    "api_workflows.uq_api_workflows_artifact_workflow_id": "version-content",
+    "catalog_components.idx_catalog_components_external": "external-address",
+    "catalog_gateway_configs.idx_catalog_gateway_configs_connector_env": "derived-by-sync",
+    "catalog_gateway_configs.idx_catalog_gateway_configs_tenant_slug": "derived-by-sync",
+    "classes.classes_version_name_live_unique": "version-content",
+    "consumer.idx_consumer_project_slug": "client-registered",
+    "domains.uq_domains_version_name": "version-content",
+    "domains.uq_domains_version_slug": "version-content",
+    "pacticipant.pacticipant_tenant_slug_live_key": "client-registered",
+    "pacticipant_version.pacticipant_version_number_live_key": "client-registered",
+    "push_webhook_subscriptions.idx_push_webhook_subscriptions_tenant_url_norm_active": "external-address",
+    "schema_subjects.uq_schema_subjects_live_name": "client-registered",
+    "tenant_repositories.uq_tenant_repositories_tenant_clone_norm_active": "external-address",
+    "usage_consumer_binding.idx_usage_consumer_binding_live_uq": "external-address",
+    "users.uq_users_email_lower": "released-on-delete",
+    "verification_schedule.idx_verification_schedule_contract": "one-live-link",
+    "verification_schedule.idx_verification_schedule_pair": "one-live-link",
+    "version_component_pins.uq_version_component_pin_live": "one-live-link",
+    "version_preservation_claims.uq_version_preservation_live_pointer": "kept-history"
+  }
+}

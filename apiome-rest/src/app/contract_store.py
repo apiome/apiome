@@ -38,6 +38,7 @@ from .contract_model import (
     prepare_cases,
     validate_fields,
 )
+from .reserved_names import CONTRACT_SLUG, taken_message
 
 __all__ = [
     "BINDING_OK",
@@ -135,7 +136,7 @@ class ContractNotFoundError(LookupError):
 
 
 class ContractConflictError(ValueError):
-    """``contracts-contract-conflict``: a live contract has the handle, or the cases moved on.
+    """``contracts-contract-conflict``: another contract has the handle (deleted ones count), or the cases moved on.
 
     Attributes:
         current_hash: The content hash of the contract's latest revision, when the conflict is a
@@ -637,7 +638,8 @@ def create_contract(
     Raises:
         ContractInvalidError: A field, a binding or a case that cannot be stored.
         ContractTooLargeError: Over 500 cases or a body over 2 MiB.
-        ContractConflictError: A live contract of this workspace already has the handle.
+        ContractConflictError: A contract of this workspace already has the handle, or a deleted one
+            still holds it (#7784).
     """
     check_slug(slug)
     clean = validate_fields(fields)
@@ -687,7 +689,10 @@ def create_contract(
             cursor.execute("RELEASE SAVEPOINT contract_create")
         except psycopg2.errors.UniqueViolation as exc:
             cursor.execute("ROLLBACK TO SAVEPOINT contract_create")
-            raise ContractConflictError(f"A contract with the handle '{slug}' already exists.") from exc
+            live = f"A contract with the handle '{slug}' already exists."
+            raise ContractConflictError(
+                taken_message(_cursor_query(cursor), CONTRACT_SLUG, tenant_id, slug, live)
+            ) from exc
         _insert_cases(cursor, tenant_id, contract_id, stored)
         _insert_revision(cursor, tenant_id, contract_id, 1, stored, cases_hash(stored), actor, message)
         return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id)

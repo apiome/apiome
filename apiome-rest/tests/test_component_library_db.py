@@ -149,7 +149,7 @@ def _routes(
          list(published_revisions)),
         ("SELECT id FROM apiome.operational_component_revisions",
          list(duplicate_revision_rows)),
-        ("SELECT id FROM apiome.operational_components",
+        ("SELECT deleted_at IS NOT NULL AS deleted FROM apiome.operational_components",
          list(duplicate_component_rows)),
         ("FROM apiome.operational_components c", [component_row] if component_row else []),
         ("FROM apiome.versions v", [version_row] if version_row else []),

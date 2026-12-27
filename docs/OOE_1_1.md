@@ -137,7 +137,7 @@ Done when the 28 findings marked *first after 1.0* in [TRIAGE_1_0.md](TRIAGE_1_0
 
 | # | Ticket | Size | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 55 | ⬜ [#7784](https://github.com/apiome/apiome/issues/7784) | S | RDB.15 · db | Y | A deleted workspace's slug makes the next sign-up with that slug fail at INSERT. |
+| 55 | ✅ [#7784](https://github.com/apiome/apiome/issues/7784) | S | RDB.15 · db | Y | A deleted workspace's slug makes the next sign-up with that slug fail at INSERT. |
 | 56 | ⬜ [#7779](https://github.com/apiome/apiome/issues/7779) | S | RDB.10 · db | Y | Database passwords reach process arguments and the REPL history file. |
 | 57 | ⬜ [#7778](https://github.com/apiome/apiome/issues/7778) | M | RDB.9 · db | Y | Migrator: scripts are ordered lexically (V1000 sorts before V101), and `status` cannot see a database ahead of the code. |
 | 58 | ✅ [#7776](https://github.com/apiome/apiome/issues/7776) | S | RDB.7 · db | Y | Deleted users keep identities that block re-registration. Read the owner decisions of 2026-12-05 in its comments first: disabled accounts keep their e-mail, deleted ones release it. |

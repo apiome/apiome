@@ -111,7 +111,7 @@ class UniqueViolationError(Exception):
     def __init__(self) -> None:
         super().__init__(
             'duplicate key value violates unique constraint '
-            '"uq_workspace_custom_actions_tenant_name"'
+            '"workspace_custom_actions_tenant_name_key"'
         )
 
 
@@ -204,8 +204,21 @@ class TestCreateAction:
             )
 
         assert excinfo.value.name == "Open runbook"
+        assert "deleted" not in str(excinfo.value)
         assert conn.rollbacks == 1
-        assert conn.commits == 0
+        # The one commit ends the read that asks whether a deleted action holds the name (#7784).
+        assert conn.commits == 1
+        assert "deleted_at IS NOT NULL" in conn.statements[-1][0]
+
+    def test_a_name_a_deleted_action_holds_says_so(self):
+        conn = FakeConnection(results=[{"held_by_deleted": True}])
+        conn.raise_on = ("INSERT", UniqueViolationError())
+
+        with pytest.raises(CustomActionConflictError, match="A deleted custom action still holds the name"):
+            create_action(
+                FakeDb(conn), tenant_id=TENANT, created_by=USER, name="Open runbook", subject="class",
+                name_contains=None, effects=[{"type": "hydrate-set"}],
+            )
 
 
 class TestUpdateAction:

@@ -427,17 +427,25 @@ def test_resolve_max_tenants(row, expected):
     assert resolve_max_tenants(row) == expected
 
 
-def test_tx_rolls_back_on_slug_conflict_precheck():
+@pytest.mark.parametrize(
+    "deleted, message",
+    [
+        (False, "A tenant with this slug already exists"),
+        (True, "A deleted workspace still holds the slug 'acme-corp'"),  # RDB-15 (#7784)
+    ],
+)
+def test_tx_rolls_back_on_slug_conflict_precheck(deleted, message):
     conn, cursor = _mock_connection()
     cursor.fetchone.side_effect = [
         {"max_tenants": 5},
         {"c": 1},
-        {"?column?": 1},  # slug pre-check found an active tenant
+        {"deleted": deleted},  # the slug pre-check found a tenant
     ]
     dbi = _database_with(conn)
 
-    with pytest.raises(TenantSlugConflictError):
+    with pytest.raises(TenantSlugConflictError) as refused:
         dbi.provision_first_tenant(_USER_ID, "Acme Corp", "acme-corp")
+    assert message in refused.value.message
 
     conn.commit.assert_not_called()
     conn.rollback.assert_called_once()

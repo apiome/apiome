@@ -101,7 +101,7 @@ class ApiProductDeleteResponse(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    slug: str = Field(description="The deleted product's slug (now free for reuse).")
+    slug: str = Field(description="The deleted product's slug (it stays reserved).")
 
 
 def _tenant_id(auth_data: Dict[str, Any]) -> str:
@@ -309,7 +309,7 @@ def patch_tenant_product(
     response_model=ApiProductDeleteResponse,
     summary="Delete an API product",
     description=(
-        "Soft-delete a product; its slug is free again and its `includes` edges leave the "
+        "Soft-delete a product; its slug stays reserved and its `includes` edges leave the "
         "dependency graph. The Projects and MCP servers it bundled are untouched.\n\n"
         "Audited as `api_product.delete`. Requires `projects:delete`."
     ),

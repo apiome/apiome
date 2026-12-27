@@ -249,7 +249,7 @@ def delete_custom_action(
     action_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, bool]:
-    """Soft-delete a custom action, freeing its name for reuse."""
+    """Soft-delete a custom action. Its name stays reserved: a new action cannot take it."""
     _ = tenant_slug
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.EDIT)
     tenant_id = _tenant_id(auth_data)

@@ -70,6 +70,7 @@ from .export_service import ExportError, emit_canonical, resolve_emit_format
 from .fidelity import FidelityReport, analyze_fidelity
 from .format_maturity_result import maturity_and_warnings
 from .payload_analysis import PayloadAnalysisDocument, source_digest
+from .reserved_names import PROJECT_SLUG, held_by_deleted
 
 logger = logging.getLogger(__name__)
 
@@ -854,12 +855,14 @@ class SpecImportCommitter:
         )
 
     async def _slug_taken(self, tenant_id: str, slug: str) -> bool:
-        """True when ``slug`` already names a project of the tenant."""
+        """True when ``slug`` names a project of the tenant, or a deleted one still holds it (#7784)."""
 
         def _lookup() -> bool:
             from .database import db
 
-            return bool(db.get_project_by_slug(slug, tenant_id))
+            return bool(db.get_project_by_slug(slug, tenant_id)) or held_by_deleted(
+                db.execute_query, PROJECT_SLUG, tenant_id, slug
+            )
 
         return await asyncio.to_thread(_lookup)
 

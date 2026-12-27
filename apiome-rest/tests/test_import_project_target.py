@@ -39,7 +39,9 @@ class _FakeDb:
         *,
         projects: Optional[Dict[Tuple[str, str], Dict[str, Any]]] = None,
         versions: Optional[Set[Tuple[str, str, str]]] = None,
+        deleted_versions: Optional[Set[Tuple[str, str]]] = None,
     ) -> None:
+        self.deleted_versions = deleted_versions or set()
         self.projects = projects or {}
         self.versions = versions or set()
         self.project_lookups: list = []
@@ -57,6 +59,12 @@ class _FakeDb:
         if (project_id, version_id, tenant_id) in self.versions:
             return {"id": "version-record-1", "version_id": version_id}
         return None
+
+    def execute_query(self, sql: str, params: Any = ()) -> list:
+        """The deleted-version lookup of :func:`app.reserved_names.held_by_deleted`."""
+        assert "FROM apiome.versions" in sql and "deleted_at IS NOT NULL" in sql
+        label, project_id = params
+        return [{"held_by_deleted": True}] if (project_id, label) in self.deleted_versions else []
 
 
 def _publishable_project(**overrides: Any) -> Dict[str, Any]:
@@ -241,6 +249,21 @@ def test_skip_duplicate_versions_tolerates_the_collision(monkeypatch) -> None:
 
     assert resolved.existing_project_id == PROJECT
     assert fake.version_lookups == []
+
+
+def test_a_version_label_a_deleted_version_holds_is_refused(monkeypatch) -> None:
+    """RDB-15 (#7784): the unique key counts deleted versions, so the import could only fail later."""
+    fake = _FakeDb(
+        projects={(PROJECT, TENANT): _publishable_project()}, deleted_versions={(PROJECT, "2.0.0")}
+    )
+    _install(monkeypatch, fake)
+    metadata = _metadata(SpecImportProjectTarget(project_id=PROJECT), version_id="2.0.0")
+
+    with pytest.raises(ImportProjectTargetError) as excinfo:
+        resolve_import_project_target(metadata, tenant_id=TENANT)
+
+    assert excinfo.value.code == TARGET_VERSION_EXISTS
+    assert "A deleted version still holds the label '2.0.0'" in excinfo.value.message
 
 
 def test_typed_detail_carries_the_taxonomy_metadata() -> None:

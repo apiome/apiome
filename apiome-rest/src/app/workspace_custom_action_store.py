@@ -11,8 +11,8 @@ undeletable rather than merely unlisted, and the routes' "another tenant's row i
 falls out of the query shape instead of being asserted around it.
 
 **Deletes are soft.** ``deleted_at`` is set, never the row removed, matching ``apiome.domains``
-(V242): the partial unique index frees the name immediately, and the tombstone keeps the audit
-trail. Every read filters ``deleted_at IS NULL``.
+(V242), and the tombstone keeps the name reserved (V513, #7784) and the audit trail. Every read filters
+``deleted_at IS NULL``.
 
 **Reads commit.** Matching :mod:`app.workspace_summary_store`: psycopg2 opens a transaction for a
 bare SELECT too, and leaving the shared connection idle in one holds locks and blocks VACUUM.
@@ -29,6 +29,7 @@ import uuid as _uuid
 from typing import Any, Dict, List, Optional, Protocol, Sequence
 
 from .authoring_list_orders import CUSTOM_ACTIONS_ORDER
+from .reserved_names import CUSTOM_ACTION_NAME, held_by_deleted, reserved_message
 
 __all__ = [
     "ACTION_COLUMNS",
@@ -58,15 +59,25 @@ _UNSET: Any = object()
 
 
 class CustomActionConflictError(Exception):
-    """A live action in this tenant already holds this name.
+    """An action in this tenant already holds this name, a deleted one included.
 
     Attributes:
         name: The colliding name, so the route can print which one to change.
     """
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, *, deleted: bool = False) -> None:
+        """Build the refusal.
+
+        Args:
+            name: The colliding name.
+            deleted: Whether a deleted action holds it (#7784).
+        """
         self.name = name
-        super().__init__(f"A custom action named '{name}' already exists.")
+        super().__init__(
+            reserved_message(CUSTOM_ACTION_NAME, name)
+            if deleted
+            else f"A custom action named '{name}' already exists."
+        )
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -109,6 +120,25 @@ def _is_unique_violation(exc: Exception) -> bool:
     if _sqlstate(exc) == "23505":
         return True
     return "duplicate key" in str(exc).lower()
+
+
+def _name_conflict(conn: Any, tenant_id: str, name: str) -> CustomActionConflictError:
+    """The refusal of a taken name, telling a deleted holder from a live one (#7784).
+
+    Args:
+        conn: The connection, after its failed transaction was rolled back.
+        tenant_id: The tenant.
+        name: The colliding name.
+
+    Returns:
+        The error to raise.
+    """
+    with conn.cursor() as cursor:
+        deleted = held_by_deleted(
+            lambda query, params: _fetch_all(cursor, query, params), CUSTOM_ACTION_NAME, tenant_id, name
+        )
+    conn.commit()
+    return CustomActionConflictError(name, deleted=deleted)
 
 
 def _is_uuid(value: Optional[str]) -> bool:
@@ -238,7 +268,8 @@ def create_action(
         The inserted row.
 
     Raises:
-        CustomActionConflictError: When a live action in this tenant already holds the name.
+        CustomActionConflictError: When an action in this tenant already holds the name, deleted ones
+            included.
     """
     conn = db.connect()
     try:
@@ -257,7 +288,7 @@ def create_action(
     except Exception as exc:  # noqa: BLE001 - re-raised as a typed conflict or unchanged
         conn.rollback()
         if _is_unique_violation(exc):
-            raise CustomActionConflictError(name) from exc
+            raise _name_conflict(conn, tenant_id, name) from exc
         raise
     if row is None:  # pragma: no cover - RETURNING always yields a row on a successful INSERT
         raise RuntimeError("The custom action could not be created.")
@@ -295,7 +326,7 @@ def update_action(
         nothing was supplied, the current row is returned unchanged.
 
     Raises:
-        CustomActionConflictError: When the new name is taken by another live action.
+        CustomActionConflictError: When the new name is taken by another action, deleted ones included.
     """
     if not _is_uuid(action_id):
         return None
@@ -336,13 +367,13 @@ def update_action(
     except Exception as exc:  # noqa: BLE001 - re-raised as a typed conflict or unchanged
         conn.rollback()
         if _is_unique_violation(exc):
-            raise CustomActionConflictError(name or "") from exc
+            raise _name_conflict(conn, tenant_id, name or "") from exc
         raise
     return row
 
 
 def delete_action(db: _DbLike, *, tenant_id: str, action_id: str) -> bool:
-    """Soft-delete a custom action, freeing its name for reuse.
+    """Soft-delete a custom action. Its name stays reserved (#7784).
 
     Args:
         db: Database handle.

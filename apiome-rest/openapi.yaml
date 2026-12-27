@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, library items, imports, exports, governance, and MCP library
     surfaces.
-  version: 1.799.11
+  version: 1.799.12
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -3199,8 +3199,8 @@ paths:
         as `advice`: a case that resolves to no operation is saved and flagged.
 
 
-        At most 500 cases (`413`). A handle a live contract has is `409`. Requires
-        `contracts:create`; API keys need `contracts:write`.'
+        At most 500 cases (`413`). A handle another contract has, or a deleted one
+        still holds, is `409`. Requires `contracts:create`; API keys need `contracts:write`.'
       operationId: create_saved_contract_v1_tenants__tenant_slug__contracts_post
       parameters:
       - name: tenant_slug
@@ -3408,8 +3408,8 @@ paths:
       tags:
       - contracts
       summary: Delete a contract
-      description: 'Soft-delete a contract: it leaves the list and its handle is free
-        again, but its cases and revisions are kept. `GET …/contracts?state=deleted`
+      description: 'Soft-delete a contract: it leaves the list and its handle stays
+        reserved, and its cases and revisions are kept. `GET …/contracts?state=deleted`
         lists it and `POST …/{id}/restore` brings it back. Requires `contracts:delete`;
         API keys must be full access.'
       operationId: delete_saved_contract_v1_tenants__tenant_slug__contracts__contract_slug__delete
@@ -27619,8 +27619,7 @@ paths:
       - contract-assurance
       summary: Retire a verification target
       description: 'Soft-delete a target. The definition stays readable by id (`?include_deleted=true`)
-        so an evidence record that names it keeps resolving, and the slug is freed
-        for reuse.
+        so an evidence record that names it keeps resolving, and the slug stays reserved.
 
 
         Requires `verification_targets:delete`.'
@@ -53513,8 +53512,8 @@ paths:
       tags:
       - teams
       summary: Delete a team
-      description: 'Soft-delete a team: it disappears from reads and its slug becomes
-        free. A team that still owns entities is refused with **409** `team-owns-entities`
+      description: 'Soft-delete a team: it disappears from reads and its slug stays
+        reserved. A team that still owns entities is refused with **409** `team-owns-entities`
         and the `owned_count`, unless `reassign_to` names another live team to take
         them over.
 
@@ -54063,7 +54062,7 @@ paths:
       tags:
       - api-products
       summary: Delete an API product
-      description: 'Soft-delete a product; its slug is free again and its `includes`
+      description: 'Soft-delete a product; its slug stays reserved and its `includes`
         edges leave the dependency graph. The Projects and MCP servers it bundled
         are untouched.
 
@@ -54678,7 +54677,7 @@ paths:
       tags:
       - api-products
       summary: Delete an API plan
-      description: 'Soft-delete a plan; its slug is free again in this product.
+      description: 'Soft-delete a plan; its slug stays reserved in this product.
 
 
         Audited as `api_product.plan.delete`. Requires `projects:edit`.'
@@ -57818,7 +57817,7 @@ paths:
                         type: string
                         format: date-time
                         description: Observed At timestamp (ISO 8601).
-                        example: '2026-12-26T23:55:15Z'
+                        example: '2026-12-27T03:15:40Z'
                       method:
                         type: string
                         example: GET
@@ -80554,7 +80553,8 @@ paths:
       tags:
       - workspace
       summary: Delete Custom Action
-      description: Soft-delete a custom action, freeing its name for reuse.
+      description: 'Soft-delete a custom action. Its name stays reserved: a new action
+        cannot take it.'
       operationId: delete_custom_action_v1_workspace__tenant_slug__custom_actions__action_id__delete
       parameters:
       - name: tenant_slug
@@ -130156,7 +130156,7 @@ components:
         slug:
           type: string
           title: Slug
-          description: The deleted plan's slug (now free for reuse in this product).
+          description: The deleted plan's slug (it stays reserved in this product).
           example: pet-store
       additionalProperties: false
       type: object
@@ -130816,7 +130816,7 @@ components:
         slug:
           type: string
           title: Slug
-          description: The deleted product's slug (now free for reuse).
+          description: The deleted product's slug (it stays reserved).
           example: pet-store
       additionalProperties: false
       type: object
@@ -132054,13 +132054,13 @@ components:
           format: date-time
           title: Started At
           description: When the step's first send began.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the step's last send finished.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       additionalProperties: false
       type: object
       required:
@@ -132216,13 +132216,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run finished.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         steps:
           items:
             $ref: '#/components/schemas/ArazzoStepResult'
@@ -137874,7 +137874,7 @@ components:
           format: date-time
           title: Captured At
           description: Captured At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         via:
           type: string
           enum:
@@ -138044,7 +138044,7 @@ components:
           format: date-time
           title: Last Reported At
           description: Last Reported At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       type: object
       required:
       - operation
@@ -138189,7 +138189,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138318,7 +138318,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         revoked_at:
           anyOf:
           - type: string
@@ -138426,13 +138426,13 @@ components:
           format: date-time
           title: First Call At
           description: First Call At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         last_call_at:
           type: string
           format: date-time
           title: Last Call At
           description: Last Call At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         call_count:
           type: integer
           title: Call Count
@@ -138454,7 +138454,7 @@ components:
           format: date-time
           title: Expires At
           description: When the session goes, unless more calls arrive.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         field_usage:
           $ref: '#/components/schemas/CaptureFieldUsageTotals'
           description: 'Field-usage reports received (PFX-9.8); `operations: 0` means
@@ -142667,7 +142667,7 @@ components:
           format: date-time
           title: Started At
           description: Started At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         completed_at:
           anyOf:
           - type: string
@@ -144106,7 +144106,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       type: object
       required:
       - api_key
@@ -144149,7 +144149,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         workspaces:
           items:
             $ref: '#/components/schemas/CliLoginWorkspace'
@@ -144637,7 +144637,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -144820,7 +144820,7 @@ components:
           format: date-time
           title: Last Activity At
           description: The latest reply or status change.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         comment_count:
           type: integer
           minimum: 0.0
@@ -146193,13 +146193,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         duration_ms:
           type: integer
           minimum: 0.0
@@ -149181,7 +149181,7 @@ components:
           type: string
           title: Operation Uuid
           description: The apiome.path_operation UUID.
-          example: 99be7cd1-ffc1-4873-8bed-da88b1241126
+          example: 0163a136-78a7-4694-9dc8-1bdf97dbaa19
         method:
           type: string
           title: Method
@@ -154298,7 +154298,7 @@ components:
           type: string
           title: Deleted At
           description: Deleted At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         deleted_by:
           anyOf:
           - type: string
@@ -154539,7 +154539,7 @@ components:
           type: string
           title: Generated At
           description: Statement timestamp (ISO-8601, UTC).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         envelope:
           additionalProperties: true
           type: object
@@ -156779,7 +156779,7 @@ components:
           format: date-time
           title: Synchronized At
           description: When `commit_sha` / `source_digest` last moved.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         browse_url:
           anyOf:
           - type: string
@@ -163658,7 +163658,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         reports:
           items:
             $ref: '#/components/schemas/ExportRunTargetReport'
@@ -163883,7 +163883,7 @@ components:
           format: date-time
           title: Finished At
           description: Finished At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       additionalProperties: false
       type: object
       required:
@@ -165457,7 +165457,7 @@ components:
           format: date-time
           title: Last Activity At
           description: Last Activity At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         comments:
           items:
             $ref: '#/components/schemas/FeedbackComment'
@@ -175239,7 +175239,7 @@ components:
           format: date-time
           title: Started At
           description: When the run started.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         finished_at:
           anyOf:
           - type: string
@@ -175403,12 +175403,12 @@ components:
           type: string
           title: Acquired At
           description: When it was taken (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         expires_at:
           type: string
           title: Expires At
           description: When it lapses without a heartbeat (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         takeover:
           anyOf:
           - $ref: '#/components/schemas/TakeoverRecord'
@@ -182352,7 +182352,7 @@ components:
           format: date-time
           title: Checked At
           description: Checked At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         status:
           type: string
           title: Status
@@ -183497,7 +183497,7 @@ components:
           type: string
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         client_id:
           type: string
           title: Client Id
@@ -193360,7 +193360,7 @@ components:
           type: string
           title: Generated At
           description: When this rollup was computed (it is computed on every read).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         counts:
           $ref: '#/components/schemas/PactHealthCounts'
           description: Pairs per state.
@@ -193500,7 +193500,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -193658,7 +193658,7 @@ components:
           format: date-time
           title: Held At
           description: Held At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         decided_by_label:
           anyOf:
           - type: string
@@ -194923,7 +194923,7 @@ components:
           type: string
           title: Generated At
           description: When this was computed.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         pair:
           $ref: '#/components/schemas/PactPairHealth'
           description: The pair's health over the whole window.
@@ -201459,7 +201459,7 @@ components:
           title: Expires At
           description: When the consent stops authorizing runs. Required, timezone-aware,
             in the future.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         profiles_allowed:
           items:
             type: string
@@ -201526,13 +201526,13 @@ components:
           format: date-time
           title: Approved At
           description: When it was granted.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         expires_at:
           type: string
           format: date-time
           title: Expires At
           description: When it stops authorizing runs.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         profiles_allowed:
           items:
             type: string
@@ -205600,7 +205600,7 @@ components:
           type: string
           title: Taken At
           description: When the score was taken (ISO-8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         source:
           type: string
           title: Source
@@ -206154,7 +206154,7 @@ components:
           format: date-time
           title: Session Expires At
           description: When the current session ends.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       additionalProperties: false
       type: object
       required:
@@ -206177,7 +206177,7 @@ components:
           format: date-time
           title: Expires At
           description: Expires At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         return_to:
           anyOf:
           - type: string
@@ -212134,7 +212134,7 @@ components:
           format: date-time
           title: Resolved At
           description: When the target was resolved.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       additionalProperties: false
       type: object
       required:
@@ -215772,13 +215772,13 @@ components:
           format: date-time
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         last_seen_at:
           type: string
           format: date-time
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       additionalProperties: false
       type: object
       required:
@@ -215921,7 +215921,7 @@ components:
           format: date-time
           title: Received At
           description: Received At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         accepted:
           type: integer
           title: Accepted
@@ -226353,12 +226353,12 @@ components:
           type: string
           title: First Seen At
           description: First Seen At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         last_seen_at:
           type: string
           title: Last Seen At
           description: Last Seen At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
       additionalProperties: false
       type: object
       required:
@@ -228068,7 +228068,7 @@ components:
           format: date-time
           title: Detected At
           description: Detected At timestamp (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         detected_by:
           anyOf:
           - type: string
@@ -229152,7 +229152,7 @@ components:
           type: string
           title: Requested At
           description: When they asked (ISO 8601).
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         can_force_after:
           type: string
           title: Can Force After
@@ -229631,7 +229631,7 @@ components:
         slug:
           type: string
           title: Slug
-          description: The deleted team's slug (now free for reuse).
+          description: The deleted team's slug (it stays reserved).
           example: pet-store
         owned_count:
           type: integer
@@ -236525,13 +236525,13 @@ components:
           format: date-time
           title: Started At
           description: When the run began.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         finished_at:
           type: string
           format: date-time
           title: Finished At
           description: When the run ended.
-          example: '2026-12-26T23:55:15Z'
+          example: '2026-12-27T03:15:40Z'
         outcome:
           anyOf:
           - type: string

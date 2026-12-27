@@ -1,0 +1,33 @@
+---
+slug: deleted-items-keep-their-name
+title: "A deleted item keeps its name"
+description: "A new item cannot take the name of a deleted one, and the message now says why."
+authors: [apiome]
+---
+
+**Fixed.** Signing up with the slug of a deleted workspace failed with a server error. It is now
+refused with a message that says a deleted workspace still holds the slug. (#7784)
+
+{/* truncate */}
+
+### Fixed
+
+- **One rule for every name you choose.** A deleted item keeps its name or slug until it is
+  permanently deleted or renamed. The refusal names what holds it: "A deleted team still holds the
+  slug 'payments'."
+
+### Changed
+
+- **These no longer give up their name when deleted:** teams, API products and their plans, catalog
+  agents, models and components, API sources, verification targets and schedules, saved contracts,
+  reusable components and custom actions.
+- **A deleted contract can always be restored under its own handle**, because no new contract can
+  take it. See [Saved contracts](/ship/contracts/saved-contracts#delete-and-restore).
+- Consumers and pacticipants still free their name, because clients register them automatically.
+
+### For operators
+
+- Migration `V513` replaces 12 unique indexes. Where a deleted item shares its name with another
+  item, the deleted one is renamed to `<name>-deleted-<id>`. Run it before you start the new REST
+  API.
+- apiome-db 0.340.3, apiome-rest 1.987.12, apiome-ui 0.796.3, apiome-cli 0.205.5.

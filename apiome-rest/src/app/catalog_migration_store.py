@@ -70,6 +70,7 @@ from .database import db
 from .declared_dependencies import DeclaredReference, backstage_name, promote_unresolved, replace_declared
 from .entity_owner_store import record_suggestions_on_cursor
 from .entity_owners import owner_envelope_join, owner_ref_from_value
+from .reserved_names import CATALOG_COMPONENT_SLUG, TEAM_SLUG, taken_message
 from .revision_deprecation import is_uuid_string
 from .team_store import insert_team
 from .teams import TeamInput, TeamValidationError
@@ -1008,12 +1009,18 @@ def accept_suggestion(
 
     Raises:
         MigrationError: ``migration-suggestion-not-found``, ``migration-suggestion-decided``,
-            ``migration-slug-taken`` (another team or component has the slug) or ``migration-invalid``.
+            ``migration-slug-taken`` (another team or component has the slug, or a deleted one
+                holds it) or ``migration-invalid``.
     """
 
+    slug_key, slug = CATALOG_COMPONENT_SLUG, ""
+
     def work(cursor: Any) -> str:
+        nonlocal slug_key, slug
         row = _locked_suggestion(cursor, tenant_id, suggestion_id)
+        slug = (body.slug or row["slug"] or "").strip().lower()
         if row["suggestion_kind"] == "team":
+            slug_key = TEAM_SLUG
             _accept_team(cursor, tenant_id, row, body, actor)
         else:
             _accept_component(cursor, tenant_id, row, body, actor)
@@ -1022,8 +1029,9 @@ def accept_suggestion(
     try:
         decided = db._guarded_tx(work)
     except psycopg2.errors.UniqueViolation as exc:
+        message = "Another team or component already has that slug; choose another."
         raise MigrationError(
-            CODE_SLUG_TAKEN, "Another team or component already has that slug; choose another."
+            CODE_SLUG_TAKEN, taken_message(db.execute_query, slug_key, tenant_id, slug, message)
         ) from exc
     except psycopg2.errors.CheckViolation as exc:
         raise MigrationError(CODE_INVALID, "That name or slug is not valid.") from exc

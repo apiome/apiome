@@ -137,7 +137,7 @@ export async function createApiKey(
     });
   } catch (err) {
     if (isUniqueViolation(err)) {
-      throw new CliError(`An API key named "${input.name}" already exists for tenant ${tenant.slug}.`);
+      throw new CliError(`An API key named "${input.name}" already exists for tenant ${tenant.slug}. A deleted key keeps its name.`);
     }
     throw err;
   }

@@ -47,6 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import API_KEY_SCOPE_AGENT_INVOKE
 from .database import db
+from .reserved_names import API_KEY_NAME, taken_message
 from .tool_projection import TOOL_NAME_PATTERN
 
 __all__ = [
@@ -443,7 +444,14 @@ def create_agent_key(
     )
     if row is None:
         raise AgentKeyError(
-            CODE_AGENT_KEY_EXISTS, f"an API key named {name!r} already exists in this tenant"
+            CODE_AGENT_KEY_EXISTS,
+            taken_message(
+                db.execute_query,
+                API_KEY_NAME,
+                tenant_id,
+                name,
+                f"an API key named {name!r} already exists in this tenant",
+            ),
         )
     return AgentKeyCreated(**_out(row).model_dump(), secret=secret)
 

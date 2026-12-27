@@ -32,13 +32,13 @@ Applications and subscriptions (APX-2.1/2.2) and gateway provisioning (APX-4.1) 
 those three hooks find nobody to notify, nothing to revoke and nothing to move: they return ``0`` and
 each transition is still checked and audited. They are the only places those epics change.
 
-**A delete is soft**, freeing the slug.
+**A delete is soft** and keeps the slug reserved (#7784).
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import psycopg2
 from psycopg2.extras import Json
@@ -85,6 +85,7 @@ from .api_product_store import _audit, _iso, _read_members, _rows, _select_produ
 from .api_products import ApiProductMember
 from .consumer_contract_store import ConsumerActor
 from .database import db
+from .reserved_names import API_PLAN_SLUG, taken_message
 from .revision_deprecation import is_uuid_string
 
 __all__ = [
@@ -110,11 +111,13 @@ _PLAN_COLUMNS = """
 """
 
 
-def _run(work: Callable[[Any], Any]) -> Any:
+def _run(work: Callable[[Any], Any], *, new_slug: Optional[Callable[[], Tuple[str, str]]] = None) -> Any:
     """Run ``work`` in one transaction, translating a slug collision into a refusal.
 
     Args:
         work: A callable taking the cursor; whatever it returns is committed.
+        new_slug: Returns ``(product id, slug)`` when ``work`` creates a plan, so a refusal can say
+            that a deleted plan holds the slug (#7784). Called after ``work``, which finds the product.
 
     Returns:
         Whatever ``work`` returned.
@@ -126,7 +129,10 @@ def _run(work: Callable[[Any], Any]) -> Any:
     try:
         return db._guarded_tx(work)
     except psycopg2.errors.UniqueViolation as exc:
-        raise ApiPlanValidationError(CODE_SLUG_TAKEN, "another plan of this product already has that slug") from exc
+        message = "another plan of this product already has that slug"
+        if new_slug is not None:
+            message = taken_message(db.execute_query, API_PLAN_SLUG, *new_slug(), message)
+        raise ApiPlanValidationError(CODE_SLUG_TAKEN, message) from exc
 
 
 def _optional_text(value: Optional[str]) -> Optional[str]:
@@ -685,8 +691,12 @@ def create_plan(
     auth_config = normalize_auth_config(body.auth_strategy, body.auth_config)
     terms_url = normalize_terms_url(body.terms_url)
 
+    product_id = ""
+
     def work(cursor: Any) -> ApiPlanRecord:
+        nonlocal product_id
         product = _select_product(cursor, tenant_id, product_slug, lock=True)
+        product_id = str(product["id"])
         count = _rows(
             cursor,
             "SELECT count(*)::int AS n FROM apiome.api_plans WHERE product_id = %s::uuid AND deleted_at IS NULL",
@@ -721,7 +731,7 @@ def create_plan(
         })
         return _finish(cursor, tenant_id, product, slug)
 
-    return _run(work)
+    return _run(work, new_slug=lambda: (product_id, slug))
 
 
 def update_plan(
@@ -990,7 +1000,7 @@ def migrate_plan(
 
 
 def delete_plan(tenant_id: str, product_slug: str, plan_slug: str, *, actor: ConsumerActor) -> str:
-    """Soft-delete a plan, audited as ``api_product.plan.delete``. Its slug is free again.
+    """Soft-delete a plan, audited as ``api_product.plan.delete``. Its slug stays reserved (#7784).
 
     Args:
         tenant_id: The caller's tenant.

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.12] - 2026-12-26
+
+### Fixed
+- **A deleted entry keeps its name (RDB-15, #7784).** OpenAPI 1.799.12.
+  - Signing up with a deleted workspace's slug is a `409` that says so, not a failed insert.
+  - The other creates and renames answer `409` the same way. Needs `apiome-db` 0.340.3 (`V513`).
+
 ## [1.987.11] - 2026-12-26
 
 ### Fixed

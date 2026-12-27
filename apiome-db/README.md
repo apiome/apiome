@@ -110,6 +110,17 @@ the first statement must give:
 scripts are released and stay as they are: a changed comment changes the checksum. A script that
 runs outside a transaction also needs the `apiome:no-transaction` line described above.
 
+### Names of deleted rows
+
+A row with `deleted_at` set keeps its name or slug until it is permanently deleted or renamed. A
+workspace slug is unique in the database; every other name is unique in its workspace, or in its
+parent. So a unique index must not say `WHERE deleted_at IS NULL`, and a check for a free name must
+count deleted rows.
+
+`test/soft-delete-unique-indexes.test.ts` fails a unique index that skips deleted rows, unless
+`test/soft-delete-unique-index-allowlist.json` lists it with a reason: a link that has no name, for
+example, or a name that clients register by themselves.
+
 ### Seed data (development only)
 
 `apiome-db seed` applies the idempotent `*.sql` files in [`seed/dev/`](./seed/dev) (override

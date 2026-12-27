@@ -149,6 +149,7 @@ from .revision_dag import ancestors as revision_ancestors
 from .revision_dag import merge_base as revision_merge_base
 from .revision_lifecycle import prepare_version_metadata_update, sql_effective_lifecycle_expr
 from .version_path_copy import copy_paths_between_versions
+from .reserved_names import OPERATIONAL_COMPONENT_NAME, TENANT_SLUG, reserved_message
 from .review_lifecycle import (
     AUDIT_DECISION,
     AUDIT_RE_REQUESTED,
@@ -350,7 +351,7 @@ class TenantProvisioningError(Exception):
 
 
 class TenantSlugConflictError(TenantProvisioningError):
-    """The requested tenant slug is already in use by an active tenant."""
+    """The requested tenant slug is already in use, by an active tenant or by a deleted one."""
 
     code = "tenant-slug-taken"
 
@@ -2765,7 +2766,8 @@ class Database:
 
         Raises:
             TenantCapReachedError: The caller is at their max-tenants cap.
-            TenantSlugConflictError: An active tenant already uses ``slug``.
+            TenantSlugConflictError: A tenant already uses ``slug``; a deleted one keeps it
+                reserved (#7784), and the message says so.
             TenantProvisioningError: The owner role could not be resolved.
         """
         conn = self.connect()
@@ -2797,11 +2799,16 @@ class Database:
                     )
 
                 cursor.execute(
-                    "SELECT 1 FROM apiome.tenants WHERE slug = %s AND deleted_at IS NULL",
+                    "SELECT deleted_at IS NOT NULL AS deleted FROM apiome.tenants WHERE slug = %s",
                     (slug,),
                 )
-                if cursor.fetchone():
-                    raise TenantSlugConflictError("A tenant with this slug already exists")
+                holder = cursor.fetchone()
+                if holder:
+                    raise TenantSlugConflictError(
+                        reserved_message(TENANT_SLUG, slug)
+                        if holder["deleted"]
+                        else "A tenant with this slug already exists"
+                    )
 
                 cursor.execute(
                     """
@@ -36623,7 +36630,7 @@ class Database:
 
         Args:
             tenant_id: Owning tenant.
-            slug: Stable handle, unique among the tenant's live targets.
+            slug: Stable handle, unique among the tenant's targets, retired ones included.
             name: Display name.
             environment: ``mock`` | ``development`` | ``test`` | ``staging`` | ``production``.
             base_url: Normalized base URL.
@@ -36794,8 +36801,7 @@ class Database:
         """Retire a target without destroying it (ECA-1.2, #4730).
 
         Soft delete, because an ECA-1.3 evidence row names a target id and that reference must
-        keep resolving. The slug is freed for reuse (the uniqueness index is partial on
-        ``deleted_at IS NULL``).
+        keep resolving. The slug stays reserved (the uniqueness index counts retired targets, #7784).
 
         Args:
             target_id: The target to retire.
@@ -49581,8 +49587,8 @@ class Database:
             ``{"componentId": ..., "revisionId": ...}``.
 
         Raises:
-            ComponentLibraryConflictError: ``duplicate_component``,
-                ``schema_ref_required``, or ``schema_ref_not_found``.
+            ComponentLibraryConflictError: ``duplicate_component`` (with a ``message`` when a deleted
+                component holds the name, #7784), ``schema_ref_required``, or ``schema_ref_not_found``.
         """
         conn = self.connect()
         prev_autocommit = self._begin_tx(conn)
@@ -49590,16 +49596,17 @@ class Database:
             with conn.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT id FROM apiome.operational_components
+                    SELECT deleted_at IS NOT NULL AS deleted FROM apiome.operational_components
                     WHERE tenant_id = %s AND kind = %s AND name = %s
-                      AND deleted_at IS NULL
                     """,
                     (tenant_id, kind, name),
                 )
-                if cursor.fetchone():
-                    raise ComponentLibraryConflictError(
-                        "duplicate_component", {"name": name, "kind": kind}
-                    )
+                holder = cursor.fetchone()
+                if holder:
+                    payload = {"name": name, "kind": kind}
+                    if holder["deleted"]:
+                        payload["message"] = reserved_message(OPERATIONAL_COMPONENT_NAME, name)
+                    raise ComponentLibraryConflictError("duplicate_component", payload)
                 primitive = self._cursor_check_schema_reference(
                     cursor, tenant_id, kind, schema_primitive_id
                 )

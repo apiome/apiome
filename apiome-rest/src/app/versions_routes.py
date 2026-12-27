@@ -150,6 +150,7 @@ from .models import (
     VersionUpdateRequest,
 )
 from .publication_change_report import validate_manual_baseline_revision
+from .reserved_names import VERSION_LABEL, taken_message
 from .rate_limit import FixedWindowRateLimiter
 from .project_timeline import publish_audit_detail
 from .original_documents import legacy_source_columns_kept
@@ -1894,6 +1895,13 @@ def create_version(
     except Exception as e:
         # Check for unique constraint violation
         if "unique constraint" in str(e).lower() or "23505" in str(e):
+            conflict = taken_message(
+                db.execute_query,
+                VERSION_LABEL,
+                project_id,
+                version_id,
+                f"A version with ID '{version_id}' already exists in this project",
+            )
             _workflow_audit_push(
                 tenant_id,
                 project_id,
@@ -1904,13 +1912,10 @@ def create_version(
                     "httpStatus": 409,
                     "reason": "duplicate_version_line",
                     "versionLine": version_id,
-                    "message": f"A version with ID '{version_id}' already exists in this project",
+                    "message": conflict,
                 },
             )
-            raise HTTPException(
-                status_code=409,
-                detail=f"A version with ID '{version_id}' already exists in this project"
-            )
+            raise HTTPException(status_code=409, detail=conflict)
         _workflow_audit_push(
             tenant_id,
             project_id,
@@ -2011,7 +2016,13 @@ def fork_version_from_revision(
                 status_code=409,
                 detail={
                     "code": "version_exists",
-                    "message": f"Version {version_id} already exists in this project.",
+                    "message": taken_message(
+                        db.execute_query,
+                        VERSION_LABEL,
+                        project_id,
+                        version_id,
+                        f"Version {version_id} already exists in this project.",
+                    ),
                     "version_id": version_id,
                 },
             )

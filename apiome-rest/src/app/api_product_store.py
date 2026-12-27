@@ -24,14 +24,14 @@ stamping ``deprecated_at`` / ``retired_at``, and is audited as ``api_product.dep
 ``.reinstate``, ``.retire`` or ``.update``. A product retires only once every plan of it is retired
 (``api-product-plans-live``), so retiring a product never strands a plan that still has provisioning.
 
-**A delete is soft**, freeing the slug; the product's ``includes`` edges turn stale and drop out of
+**A delete is soft** and keeps the slug reserved (#7784); the product's ``includes`` edges turn stale and drop out of
 the blast radius.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import psycopg2
 
@@ -68,6 +68,7 @@ from .consumer_contract_store import ConsumerActor
 from .database import db
 from .keyset_lists import ListOrder, SortColumn
 from .keyset_pagination import Page
+from .reserved_names import API_PRODUCT_SLUG, taken_message
 from .revision_deprecation import is_uuid_string
 
 __all__ = [
@@ -86,8 +87,7 @@ __all__ = [
 #: The graph family a product write re-derives.
 _GRAPH_FAMILY = "includes"
 
-#: The unique index whose violation means "slug taken" (V387); the member identity key means "duplicate".
-_SLUG_INDEX = "idx_api_products_tenant_slug"
+#: The unique key whose violation means "duplicate member" (V387); any other means "slug taken".
 _MEMBER_KEY = "api_product_members_identity_key"
 
 #: The product columns every read selects, with the owner team and live member count beside them.
@@ -191,11 +191,13 @@ def _audit(
     )
 
 
-def _run(work: Callable[[Any], Any]) -> Any:
+def _run(work: Callable[[Any], Any], *, new_slug: Optional[Tuple[str, str]] = None) -> Any:
     """Run ``work`` in one transaction, translating a unique violation into a refusal.
 
     Args:
         work: A callable taking the cursor; whatever it returns is committed.
+        new_slug: ``(tenant id, slug)`` when ``work`` creates a product, so a refusal can say that a
+            deleted product holds the slug (#7784).
 
     Returns:
         Whatever ``work`` returned.
@@ -213,9 +215,10 @@ def _run(work: Callable[[Any], Any]) -> Any:
             raise ApiProductValidationError(
                 CODE_MEMBER_DUPLICATE, "the product already includes that member"
             ) from exc
-        raise ApiProductValidationError(
-            CODE_SLUG_TAKEN, "another product in this tenant already has that slug"
-        ) from exc
+        message = "another product in this tenant already has that slug"
+        if new_slug is not None:
+            message = taken_message(db.execute_query, API_PRODUCT_SLUG, *new_slug, message)
+        raise ApiProductValidationError(CODE_SLUG_TAKEN, message) from exc
 
 
 def _not_found(slug: str) -> ApiProductValidationError:
@@ -507,7 +510,7 @@ def list_products(tenant_id: str) -> List[ApiProductRecord]:
     return [_record(dict(row)) for row in _product_rows(tenant_id, None, None)]
 
 
-#: The order of the product list: by name; a slug is unique among a tenant's live products (#7196).
+#: The order of the product list: by name; a slug is unique among a tenant's products (#7196).
 PRODUCTS_ORDER = ListOrder(
     "api-products",
     (
@@ -643,7 +646,7 @@ def create_product(tenant_id: str, body: ApiProductInput, *, actor: ConsumerActo
         })
         return _finish(cursor, tenant_id, slug, check_portal=True)
 
-    return _run(work)
+    return _run(work, new_slug=(tenant_id, slug))
 
 
 def update_product(tenant_id: str, slug: str, patch: ApiProductPatch, *, actor: ConsumerActor) -> ApiProductRecord:
@@ -756,7 +759,7 @@ def _check_plans_retired(cursor: Any, product: Dict[str, Any]) -> None:
 
 
 def delete_product(tenant_id: str, slug: str, *, actor: ConsumerActor) -> str:
-    """Soft-delete a product, audited as ``api_product.delete``. Its slug is free again.
+    """Soft-delete a product, audited as ``api_product.delete``. Its slug stays reserved (#7784).
 
     Args:
         tenant_id: The caller's tenant.
