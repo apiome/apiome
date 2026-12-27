@@ -343,6 +343,7 @@ export default function TenantManagementClient() {
         confirmLabel: 'Delete tenant',
       }),
       consequence: 'Restoring the tenant does not bring its keys back.',
+      typeToConfirmHelp: `The tenant can be restored for ${purgeAfterDays} days. Its keys cannot.`,
     });
     if (!confirmed) return;
 

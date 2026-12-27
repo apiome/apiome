@@ -43,6 +43,7 @@ jest.mock('../lib/db/admin-actions', () => {
 });
 
 import * as actions from '../lib/db/admin-actions';
+import ConfirmDialog, { type ConfirmDialogProps } from '../src/app/components/dialogs/ConfirmDialog';
 import TenantManagementClient from '../src/app/admin/dashboard/tenants/TenantManagementClient';
 
 beforeEach(() => {
@@ -66,7 +67,23 @@ describe('admin Tenants: delete and restore', () => {
     expect(options.message).toContain('After 45 days its stored files are permanently deleted');
     expect(options.consequence).toBe('Restoring the tenant does not bring its keys back.');
     expect(options.typeToConfirm).toBe('Northwind');
+    expect(options.typeToConfirmHelp).toBe('The tenant can be restored for 45 days. Its keys cannot.');
     expect(actions.deleteTenant).not.toHaveBeenCalled();
+  });
+
+  test('the dialog itself does not say that a restorable delete cannot be undone', async () => {
+    mockConfirm.mockResolvedValue(false);
+    render(<TenantManagementClient />);
+    await screen.findByTestId('admin-deleted-tenants');
+    fireEvent.click(await screen.findByTitle('Actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Tenant' }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+
+    const options = mockConfirm.mock.calls[0][0] as unknown as ConfirmDialogProps;
+    render(<ConfirmDialog {...options} open onConfirm={jest.fn()} onCancel={jest.fn()} />);
+
+    expect(await screen.findByText(/can be restored for 45 days/)).toBeInTheDocument();
+    expect(screen.queryByText(/cannot be undone/)).not.toBeInTheDocument();
   });
 
   test('restores a deleted tenant and reads both lists again', async () => {
