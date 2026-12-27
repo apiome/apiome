@@ -10,10 +10,9 @@
  *   judged by the relay's IP guard before any connection is made.
  * - **Connect-time re-check** — the undici `Agent` used for guarded hops re-resolves inside the
  *   socket connect with the same guard, so a DNS-rebinding flip between the pre-check and the
- *   connect is also refused. The operator-configured mock origin uses a separate, unguarded
- *   agent (it is deployment infrastructure and often loopback in dev), and only when the hop
- *   matches that exact origin.
- * - **Allow-policy inputs** — the version's mock origin (env `APIOME_MOCK_PUBLIC_BASE_URL` +
+ *   connect is also refused. A separate, unguarded agent serves only the first hop of a request
+ *   to the version's own mock (deployment infrastructure, often loopback in dev), never a redirect.
+ * - **Allow-policy inputs** — the version's mock base URL (env `APIOME_MOCK_PUBLIC_BASE_URL` +
  *   `mock_enabled`, mirroring the version page) and its declared spec `servers[]` are looked up
  *   server-side from the request's context slugs (`getTryItVersion`: one statement, remembered
  *   for 30 s), so the browser cannot forge the policy. When that lookup fails the relay answers
@@ -41,7 +40,7 @@ import { Agent, request as undiciRequest } from 'undici';
 import type { Dispatcher } from 'undici';
 import { DatabaseUnavailableError, unavailableProblem } from '../../../../lib/db/errors';
 import { getTryItVersion } from '../../../../lib/db/tryIt';
-import { buildMockBaseUrl } from '../../../../lib/mock/mockUrl';
+import { buildMockBaseUrl, mockPublicBaseUrl } from '../../../../lib/mock/mockUrl';
 import { withClientAddress } from '../../../../lib/tryit/clientAddress';
 import {
   clientAddress,
@@ -103,8 +102,8 @@ function guardedLookup(hostname: string, options: LookupOptions, callback: Looku
 /** Dispatcher for untrusted hops: every socket connect re-resolves through the SSRF guard. */
 const guardedAgent = new Agent({ connect: { lookup: guardedLookup } });
 
-/** Dispatcher for the operator-configured mock origin only (exempt from the IP guard). */
-const mockOriginAgent = new Agent();
+/** Dispatcher for the first hop to the version's own mock only (exempt from the IP guard). */
+const mockAgent = new Agent();
 
 /** One HTTP exchange via undici, without following redirects (the relay follows manually). */
 const relayHttpRequest: RelayHttpRequest = async (url, init) => {
@@ -113,7 +112,7 @@ const relayHttpRequest: RelayHttpRequest = async (url, init) => {
     headers: init.headers,
     body: init.body ?? undefined,
     signal: init.signal,
-    dispatcher: init.ipGuard ? guardedAgent : mockOriginAgent,
+    dispatcher: init.ipGuard ? guardedAgent : mockAgent,
   });
   return {
     statusCode: response.statusCode,
@@ -135,24 +134,6 @@ function resolveAllAddresses(hostname: string): Promise<string[]> {
 /** JSON problem response (`{ detail }`), matching what `sendViaProxy` reads on refusals. */
 function problem(status: number, detail: string): Response {
   return Response.json({ detail }, { status });
-}
-
-/** The version's mock origin, or null when the mock is disabled or the env value is unusable. */
-function resolveMockOrigin(
-  mockEnabled: boolean,
-  tenantSlug: string,
-  projectSlug: string,
-  versionId: string
-): string | null {
-  if (!mockEnabled) return null;
-  const mockPublicBaseUrl = process.env.APIOME_MOCK_PUBLIC_BASE_URL || 'http://localhost:8775';
-  const mockBaseUrl = buildMockBaseUrl(mockPublicBaseUrl, tenantSlug, projectSlug, versionId);
-  if (!mockBaseUrl) return null;
-  try {
-    return new URL(mockBaseUrl).origin;
-  } catch {
-    return null;
-  }
 }
 
 /** `429 Too Many Requests` with the seconds to wait before the next request. */
@@ -289,19 +270,18 @@ async function relayForVersion(
     return problem(403, 'Unknown or unpublished API version.');
   }
 
+  const mockServerUrl = mockPublicBaseUrl();
   const policy: RelayPolicy = {
-    mockOrigin: resolveMockOrigin(
-      version.mock_enabled === true,
-      tenantSlug,
-      projectSlug,
-      version.version_id
-    ),
+    mockBaseUrl:
+      version.mock_enabled === true
+        ? buildMockBaseUrl(mockServerUrl, tenantSlug, projectSlug, version.version_id)
+        : null,
     specOrigins: deriveAllowedSpecOrigins(version.servers),
   };
 
   try {
     const outcome = await executeRelay(relayRequest, policy, {
-      httpRequest: withClientAddress(relayHttpRequest, visitorAddress),
+      httpRequest: withClientAddress(relayHttpRequest, visitorAddress, mockServerUrl),
       resolve: resolveAllAddresses,
     });
     if (outcome.kind === 'refused') {

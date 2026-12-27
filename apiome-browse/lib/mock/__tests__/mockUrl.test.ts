@@ -6,8 +6,27 @@
  * one-liner, and the OpenAPI sample-path picker's preference order and fallbacks.
  */
 
-import { describe, expect, it } from 'vitest';
-import { buildMockBaseUrl, mockCurlCommand, sampleMockPath } from '../mockUrl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildMockBaseUrl, mockCurlCommand, mockPublicBaseUrl, sampleMockPath } from '../mockUrl';
+
+describe('mockPublicBaseUrl', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['production', 'development'])('uses the configured URL in %s', (nodeEnv) => {
+    vi.stubEnv('NODE_ENV', nodeEnv);
+    vi.stubEnv('APIOME_MOCK_PUBLIC_BASE_URL', 'https://mock.example.com');
+    expect(mockPublicBaseUrl()).toBe('https://mock.example.com');
+  });
+
+  it('falls back to the local mock only outside production (RCB-6, #7585)', () => {
+    vi.stubEnv('APIOME_MOCK_PUBLIC_BASE_URL', undefined);
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(mockPublicBaseUrl()).toBe('http://localhost:8775');
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(mockPublicBaseUrl()).toBe('');
+    expect(buildMockBaseUrl(mockPublicBaseUrl(), 'acme', 'petstore', '1.0.0')).toBeNull();
+  });
+});
 
 describe('buildMockBaseUrl', () => {
   it('composes {mockHost}/{tenant}/{project}/{version}', () => {

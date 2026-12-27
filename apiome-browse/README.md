@@ -393,6 +393,10 @@ See the archived [TROUBLESHOOTING.md](../docs/archive/apiome-browse/TROUBLESHOOT
 - The Try It relay (`POST /api/try-it`) answers only Browse's own pages with the version page's
   token, within per-address, per-version and concurrency limits; custom hosts are off unless
   `BROWSE_TRY_IT_CUSTOM_HOSTS=on` (RCB-3, #7582 — `lib/tryit/relayGuard.ts`, `lib/tryit/relayToken.ts`)
+- The relay refuses private and loopback addresses on every hop. The one exception is the first hop
+  of a request to the version's own mock, under
+  `{APIOME_MOCK_PUBLIC_BASE_URL}/{tenant}/{project}/{version}/`. In production, an unset
+  `APIOME_MOCK_PUBLIC_BASE_URL` means the site has no mock (RCB-6, #7585)
 
 ## Performance
 

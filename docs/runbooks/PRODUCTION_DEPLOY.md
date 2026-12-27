@@ -144,6 +144,9 @@ Without it the mock still works, but everybody who uses Try It shares one rate l
 the caller's address from Caddy's `X-Forwarded-For` because Compose sets `APIOME_MOCK_TRUSTED_PROXIES`
 to Docker's private ranges; when another proxy stands in front of the mock, set its address there.
 
+On Browse, also set `APIOME_MOCK_PUBLIC_BASE_URL=https://<DEPLOY_MOCK_DOMAIN>`. Without it, Browse shows no mock
+and Try It refuses requests to it (#7585).
+
 `DEPLOY_MOCK_DOMAIN` is best a domain of its own, such as `mock.example.net` (#7735). The mock serves
 content that publishers write, and the session cookie covers every host under
 `BETTER_AUTH_COOKIE_DOMAIN`, so browsers send it to `mock.example.com` too. The mock's `nosniff` and
