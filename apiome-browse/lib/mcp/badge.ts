@@ -13,6 +13,7 @@
  */
 
 import { basePath, withBasePath } from '../basePath';
+import { escapeXml } from '../escapeXml';
 
 /** The metrics the badge endpoint can render, in display order. `grade` is the default. */
 export const BADGE_METRICS = ['grade', 'health', 'version'] as const;
@@ -103,15 +104,31 @@ export function badgeAltText(endpointName: string, metric: BadgeMetric): string 
 export type BadgeSnippetFormat = 'markdown' | 'html' | 'url';
 
 /**
+ * Escape text for a Markdown image's alt: the brackets that would end it, the backslash, and the
+ * characters that open a code span or an HTML tag.
+ */
+function escapeMarkdownText(raw: string): string {
+  return raw.replace(/[\\[\]`<]/g, '\\$&');
+}
+
+/** Percent-encode the parentheses `encodeURIComponent` keeps, which would end a Markdown URL. */
+function escapeMarkdownUrl(url: string): string {
+  return url.replace(/\(/g, '%28').replace(/\)/g, '%29');
+}
+
+/**
  * Compose a copyable badge snippet in one of the supported formats.
  *
  * `markdown` and `html` wrap the badge image in a link to the endpoint's detail page (so a reader
  * clicks through to the catalog); `url` is the bare image URL for consumers that only want the SVG.
  *
+ * RCB-11 (#7590): the alt text carries the publisher's endpoint name into somebody else's README or
+ * page, so it and the URLs are escaped for the format, and line breaks become spaces.
+ *
  * @param format - `markdown`, `html`, or `url`.
  * @param imageUrl - The badge image URL (from {@link badgeImageUrl}).
  * @param linkUrl - The endpoint detail-page URL (from {@link badgeLinkUrl}).
- * @param alt - Alt text describing the badge.
+ * @param alt - Alt text describing the badge, unescaped.
  * @returns The snippet text to place on the clipboard.
  */
 export function badgeSnippet(
@@ -120,11 +137,12 @@ export function badgeSnippet(
   linkUrl: string,
   alt: string
 ): string {
+  const altLine = alt.replace(/\s+/g, ' ');
   switch (format) {
     case 'markdown':
-      return `[![${alt}](${imageUrl})](${linkUrl})`;
+      return `[![${escapeMarkdownText(altLine)}](${escapeMarkdownUrl(imageUrl)})](${escapeMarkdownUrl(linkUrl)})`;
     case 'html':
-      return `<a href="${linkUrl}"><img src="${imageUrl}" alt="${alt}" /></a>`;
+      return `<a href="${escapeXml(linkUrl)}"><img src="${escapeXml(imageUrl)}" alt="${escapeXml(altLine)}" /></a>`;
     case 'url':
     default:
       return imageUrl;
