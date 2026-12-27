@@ -10,6 +10,10 @@
  * It also answers `429` for a search page whose visitor has no search left (REL-9, #8097): a page cannot set
  * a status itself. The page does the counting (`searchPageLimiter` in `lib/http/visitorLimit.ts`).
  *
+ * A request that goes through gets the report-only content security policy (RCB-29, #7608). It names the REST
+ * and mock origins, which are known when the server runs; the headers in `next.config.ts` are fixed when
+ * the site is built.
+ *
  * Static assets are not matched — they need no database.
  */
 
@@ -17,16 +21,17 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { shedReason } from '../lib/db/availability';
 import { RETRY_AFTER_SECONDS } from '../lib/db/errors';
 import { searchPageLimiter, tooManyRequestsHeaders } from '../lib/http/visitorLimit';
+import { reportOnlyPolicyHeader } from '../lib/security-headers';
 
 /**
  * Refuse the request when the database cannot take it, or its visitor has searched too often.
  *
  * @param request - The request.
- * @returns A `503` or `429` response, or nothing to let the request through.
+ * @returns A `503` or `429` response, or one that lets the request through with the policy header.
  */
-export function proxy(request: NextRequest): NextResponse | undefined {
+export function proxy(request: NextRequest): NextResponse {
   const reason = shedReason();
-  if (!reason) return refuseSearch(request);
+  if (!reason) return refuseSearch(request) ?? letThrough();
   return new NextResponse('The API Library is temporarily unavailable. Try again shortly.', {
     status: 503,
     headers: {
@@ -36,6 +41,16 @@ export function proxy(request: NextRequest): NextResponse | undefined {
       'X-Apiome-Shed': reason,
     },
   });
+}
+
+/**
+ * Let the request through, and send the report-only policy with its answer.
+ *
+ * @returns The response Next continues with.
+ */
+function letThrough(): NextResponse {
+  const { key, value } = reportOnlyPolicyHeader(process.env);
+  return NextResponse.next({ headers: { [key]: value } });
 }
 
 /**

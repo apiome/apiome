@@ -19,7 +19,8 @@ const nextConfig: NextConfig = {
   },
 
   // Base path for hosting at a sub-path (e.g., /browse)
-  // Set NEXT_PUBLIC_BASE_PATH environment variable to configure
+  // Set NEXT_PUBLIC_BASE_PATH environment variable to configure. It is fixed when the site is built, and
+  // `next start` reads it here again: both must see the same value (the Dockerfile sets it for both).
   // Example: NEXT_PUBLIC_BASE_PATH=/browse
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
 
@@ -53,14 +54,14 @@ const nextConfig: NextConfig = {
 
   /**
    * Security headers on every page and route (RCB-10, #7589): frame denial, HSTS, nosniff,
-   * referrer and permissions policies, and a report-only CSP whose `connect-src` names the REST and
-   * mock origins (plus `BROWSE_CSP_CONNECT_SRC`). `lib/security-headers.ts` is the one source of
-   * truth. Next stores the result in the build, so the environment is read at build time.
+   * referrer and permissions policies. `lib/security-headers.ts` is the one source of truth. Next stores
+   * the result in the build, so the report-only CSP, which names this deployment's REST and mock
+   * origins, is sent by `src/proxy.ts` instead (RCB-29, #7608).
    *
    * @returns The header rules Next applies to responses.
    */
   async headers() {
-    return securityHeaderRules(process.env);
+    return securityHeaderRules();
   },
 };
 

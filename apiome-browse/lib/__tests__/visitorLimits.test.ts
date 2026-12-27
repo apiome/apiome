@@ -132,8 +132,11 @@ describe('the search page', () => {
     vi.resetModules();
     const { default: SearchPage } = await import('../../src/app/search/page');
     const { TooManySearches } = await import('../../src/app/search/TooManySearches');
-    const viaProxy = (address: string, path = '/search?q=order') =>
-      proxy(new NextRequest(`${SITE}${path}`, { headers: from(address) }));
+    /** The proxy's refusal, or nothing when it lets the request through. */
+    const viaProxy = (address: string, path = '/search?q=order') => {
+      const response = proxy(new NextRequest(`${SITE}${path}`, { headers: from(address) }));
+      return response.headers.has('x-middleware-next') ? undefined : response;
+    };
     const render = async (address: string) => {
       incoming.headers = from(address);
       const element = await SearchPage({ searchParams: Promise.resolve({ q: 'order' }) });

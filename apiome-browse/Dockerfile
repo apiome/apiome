@@ -72,7 +72,13 @@ COPY apiome-ui/lib/contracts-check-payload.ts apiome-ui/lib/contracts-check-repo
 # Set environment variables for build
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Build Next.js application (will read from .env.production automatically)
+# The sub-path Browse is hosted under, such as /browse. The one public setting fixed in the image: Next
+# writes it into every script and link. The addresses (NEXT_PUBLIC_REST_API_BASE_URL and
+# APIOME_MOCK_PUBLIC_BASE_URL) are read when the container runs, so they are no build arguments (RCB-29, #7608).
+ARG NEXT_PUBLIC_BASE_PATH=""
+ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
+
+# Build Next.js application
 RUN node /app/node_modules/next/dist/bin/next build
 
 # Stage 3: Runner (Production)
@@ -85,6 +91,10 @@ WORKDIR /app/apiome-browse
 # Set to production environment
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# `next start` reads the base path from next.config.ts again; it must be the one the site was built with.
+ARG NEXT_PUBLIC_BASE_PATH=""
+ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs

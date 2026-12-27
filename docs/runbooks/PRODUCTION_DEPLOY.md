@@ -145,6 +145,9 @@ Without it the mock still works, but everybody who uses Try It shares one rate l
 the caller's address from Caddy's `X-Forwarded-For` because Compose sets `APIOME_MOCK_TRUSTED_PROXIES`
 to Docker's private ranges; when another proxy stands in front of the mock, set its address there.
 
+Browse needs `NEXT_PUBLIC_REST_API_BASE_URL=https://<DEPLOY_API_DOMAIN>/v1`, the REST API as browsers reach it, in
+its container's environment. It does not start without it (#7608).
+
 On Browse, also set `APIOME_MOCK_PUBLIC_BASE_URL=https://<DEPLOY_MOCK_DOMAIN>`. Without it, Browse shows no mock
 and Try It refuses requests to it (#7585).
 
@@ -390,6 +393,10 @@ dc ps                         # verify healthy
 ```
 
 The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8).
+
+Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's environment file sets
+`NEXT_PUBLIC_REST_API_BASE_URL`: Browse exits at start without it (#7608). A host that runs
+`scripts/start-browse.sh` picks up the new image by itself, so check it before the image is published.
 
 Because the migration is a separate gated step, schema and code roll forward together but are
 reviewed independently. Always take the pre-migration backup — it is the §8 rollback point.

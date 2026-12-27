@@ -68,7 +68,7 @@ POSTGRES_DB=apiome
 POSTGRES_PASSWORD=password
 POSTGRES_PORT=5432
 
-# REST API Base URL (for fetching specifications)
+# REST API Base URL as visitors' browsers reach it. Required in production: Browse does not start without it.
 NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:8000/v1
 
 # REST API Base URL the Browse *server* uses for /tenant/{slug}/agents.json and /llms.txt (optional;
@@ -81,9 +81,19 @@ APIOME_REST_INTERNAL_BASE_URL=
 NEXT_PUBLIC_BASE_PATH=
 
 # Extra origins the browser may connect to, besides this site and the REST and mock origins
-# (optional; the content security policy's connect-src). Read at build time.
+# (optional; the content security policy's connect-src).
 BROWSE_CSP_CONNECT_SRC=
 ```
+
+**Build time or run time.** `NEXT_PUBLIC_BASE_PATH` is the only setting fixed when Browse is built. Everything else,
+`NEXT_PUBLIC_REST_API_BASE_URL` and `APIOME_MOCK_PUBLIC_BASE_URL` included, is read when the server runs, so one image
+serves every deployment (RCB-29, #7608):
+
+- Server components read the addresses with `publicConfig()` (`lib/publicConfig.ts`) and pass them to client
+  components as props. Never read `process.env.NEXT_PUBLIC_…` for an address: Next.js replaces it with the
+  value it had at build time. `publicConfig.test.ts` fails on one.
+- The `localhost` defaults are for development. A production server without `NEXT_PUBLIC_REST_API_BASE_URL` logs
+  why and exits with code `1`.
 
 ### Security headers and the editor
 
@@ -91,8 +101,8 @@ Every response carries security headers (`lib/security-headers.ts`, set from `ne
 `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, HSTS,
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a
 `Permissions-Policy`, and the full policy as `Content-Security-Policy-Report-Only`. `X-Powered-By` is
-not sent. Next stores the headers in the build, so `NEXT_PUBLIC_REST_API_BASE_URL`,
-`APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC` must be set when you build.
+not sent. Next stores the headers of `next.config.ts` in the build, so the report-only policy, which names
+the REST and mock origins, is sent by `src/proxy.ts` with the values Browse was started with.
 
 The Monaco editor (Code view, Try It, response viewer) is served by Browse itself from
 `/monaco-editor/<version>/vs/…`, out of the installed `monaco-editor` package
@@ -122,9 +132,18 @@ NEXT_PUBLIC_BASE_PATH=/browse
 # From the repository root: the image installs from the root yarn.lock
 docker build -f apiome-browse/Dockerfile \
   --build-arg NEXT_PUBLIC_BASE_PATH=/browse \
-  --build-arg NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
   -t apiome-browse:latest .
+
+# The addresses are given to the container, not to the build
+docker run -d -p 3003:3003 \
+  -e NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 \
+  -e APIOME_MOCK_PUBLIC_BASE_URL=https://mock.example.com \
+  -e DATABASE_URL='postgresql://apiome_browse_ro:<password>@<host>:5432/apiome' \
+  apiome-browse:latest
 ```
+
+The image keeps the base path for `next start`, which reads it again. Do not set `NEXT_PUBLIC_BASE_PATH` on the
+container: another value, or an empty one, breaks the links and scripts.
 
 ### Development
 
@@ -140,6 +159,8 @@ The application will be available at `http://localhost:3000` (or next available 
 yarn workspace apiome-browse build
 yarn workspace apiome-browse start
 ```
+
+`start` needs `NEXT_PUBLIC_REST_API_BASE_URL`, and the `NEXT_PUBLIC_BASE_PATH` the site was built with.
 
 ### Page caching
 

@@ -6,7 +6,7 @@
  * Calls made in the visitor's browser do not belong here.
  */
 
-import { DEFAULT_REST_API_BASE_URL } from '../security-headers';
+import { publicConfig } from '../publicConfig';
 
 /** Deadline of the reader-session calls: a page or a sign-in is waiting for a small answer. */
 export const REST_SESSION_TIMEOUT_MS = 5_000;
@@ -25,13 +25,13 @@ export interface RestFetchInit extends Omit<RequestInit, 'signal'> {
 /**
  * The REST root as the Browse server reaches it, ending in `/v1`: the internal address
  * (`APIOME_REST_INTERNAL_BASE_URL`, for example `http://rest:8000/v1` inside a container network) when
- * one is configured, else the browser-facing `NEXT_PUBLIC_REST_API_BASE_URL`, else the local default.
+ * one is configured, else the browser-facing one ({@link publicConfig}).
  *
  * @param env - The environment to read (`process.env` by default).
  * @returns The REST root.
  */
 export function serverRestBase(env: Record<string, string | undefined> = process.env): string {
-  return env.APIOME_REST_INTERNAL_BASE_URL || env.NEXT_PUBLIC_REST_API_BASE_URL || DEFAULT_REST_API_BASE_URL;
+  return env.APIOME_REST_INTERNAL_BASE_URL || publicConfig(env).restApiBaseUrl;
 }
 
 /**
