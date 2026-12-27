@@ -177,6 +177,7 @@ describe('hydration (#7593)', () => {
     const errors = await serverThenHydrate(
       <TenantClient
         tenantSlug="acme"
+        restApiBaseUrl="https://api.example.com/v1"
         tenant={{ id: 't', name: 'Acme', slug: 'acme', created_at: '2026-12-05T23:30:00Z' }}
         projects={[
           { id: 'p', name: 'Pets', slug: 'pets', created_at: '2026-12-05T23:30:00Z', operation_count: 1234 },

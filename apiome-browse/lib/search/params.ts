@@ -96,13 +96,16 @@ export interface SearchUrlState {
   all?: string;
 }
 
-/** Split a repeated-or-comma-separated URL value into clean tokens. */
+/**
+ * Split a repeated-or-comma-separated URL value into clean tokens. A NUL character is dropped:
+ * PostgreSQL refuses text that holds one, and a mangled link is not a database failure.
+ */
 export function splitParam(value: string | string[] | null | undefined): string[] {
   const raw = Array.isArray(value) ? value : value == null ? [] : [value];
   const out: string[] = [];
   for (const item of raw) {
     for (const piece of String(item).split(',')) {
-      const token = piece.trim();
+      const token = piece.replaceAll('\0', '').trim();
       if (token && !out.includes(token)) out.push(token);
     }
   }

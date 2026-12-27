@@ -8,8 +8,8 @@
  * ETag and cache headers. Anonymous and cacheable.
  */
 
-import { serverRestBase } from '../../../../../../lib/portal/api';
 import { changelogMarkdownUpstreamUrl } from '../../../../../../lib/changelog/markdownRoute';
+import { restFetch, serverRestBase } from '../../../../../../lib/rest/restFetch';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function GET(
 ): Promise<Response> {
   const { tenantSlug, projectSlug } = await params;
   const upstream = changelogMarkdownUpstreamUrl(
-    serverRestBase(process.env),
+    serverRestBase(),
     tenantSlug,
     projectSlug,
     new URL(request.url).searchParams
@@ -31,8 +31,10 @@ export async function GET(
   if (inm) headers['If-None-Match'] = inm;
 
   let res: Response;
+  let body: string;
   try {
-    res = await fetch(upstream, { headers, cache: 'no-store' });
+    res = await restFetch(upstream, { headers, cache: 'no-store' });
+    body = await res.text();
   } catch {
     return new Response('Changelog unavailable', { status: 502 });
   }
@@ -45,5 +47,5 @@ export async function GET(
   if (res.status === 304) return new Response(null, { status: 304, headers: out });
   if (res.status === 404) return new Response('Not found', { status: 404 });
   if (!res.ok) return new Response('Changelog unavailable', { status: 502 });
-  return new Response(await res.text(), { status: 200, headers: out });
+  return new Response(body, { status: 200, headers: out });
 }

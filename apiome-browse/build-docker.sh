@@ -127,7 +127,8 @@ test_image() {
     local test_container="apiome-browse-test-$$"
     docker run -d \
         --name "$test_container" \
-        -p 3001:3000 \
+        -p 3001:3003 \
+        -e NEXT_PUBLIC_REST_API_BASE_URL="http://localhost:8000/v1" \
         -e BETTER_AUTH_SECRET="test-secret-key-for-testing-only" \
         -e ADMIN_PASSWORD="test-password" \
         "${IMAGE_NAME}:${TAG}" > /dev/null
@@ -313,12 +314,6 @@ services:
       - PGPASSWORD=\${PGPASSWORD}
     networks:
       - apiome-network
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
 networks:
   apiome-network:

@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { registerPool } from './availability';
+import { statementTimeoutMs } from './statementTimeout';
 
 /**
  * The `statement_timeout` session option for the pool.
@@ -8,8 +9,7 @@ import { registerPool } from './availability';
  *   when it is `0`.
  */
 export function statementTimeoutOption(): string {
-  const parsed = parseInt(process.env.DB_STATEMENT_TIMEOUT_MS || '', 10);
-  const ms = Number.isFinite(parsed) && parsed >= 0 ? parsed : 30000;
+  const ms = statementTimeoutMs();
   return ms > 0 ? ` -c statement_timeout=${ms}` : '';
 }
 

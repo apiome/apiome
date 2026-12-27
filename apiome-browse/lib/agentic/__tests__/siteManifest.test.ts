@@ -10,28 +10,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   SITE_MANIFEST_CACHE_CONTROL,
   serveSiteManifest,
-  serverRestApiBaseUrl,
   siteManifestLinks,
   siteManifestRestUrl,
   xregistryRegistryUrl,
 } from '../siteManifest';
 
 const REST = 'http://rest.internal:8000/v1';
-
-describe('serverRestApiBaseUrl', () => {
-  it('prefers the internal address, then the public one, then the local default', () => {
-    expect(
-      serverRestApiBaseUrl({
-        APIOME_REST_INTERNAL_BASE_URL: 'http://rest:8000/v1',
-        NEXT_PUBLIC_REST_API_BASE_URL: 'https://api.example.com/v1',
-      })
-    ).toBe('http://rest:8000/v1');
-    expect(serverRestApiBaseUrl({ NEXT_PUBLIC_REST_API_BASE_URL: 'https://api.example.com/v1' })).toBe(
-      'https://api.example.com/v1'
-    );
-    expect(serverRestApiBaseUrl({})).toBe('http://localhost:8000/v1');
-  });
-});
 
 describe('siteManifestRestUrl', () => {
   it('encodes the tenant and passes the site root', () => {
@@ -64,7 +48,7 @@ describe('serveSiteManifest', () => {
     expect(response.headers.get('cache-control')).toBe(SITE_MANIFEST_CACHE_CONTROL);
     expect(fetchImpl).toHaveBeenCalledWith(
       `${REST}/browse/tenants/acme/agents.json?site_url=https%3A%2F%2Fbrowse.example.com`,
-      { headers: { Accept: 'application/json' } }
+      { headers: { Accept: 'application/json' }, signal: expect.any(AbortSignal) }
     );
   });
 
@@ -127,7 +111,7 @@ describe('xregistryRegistryUrl (MFX-34.2)', () => {
     );
   });
 
-  it('encodes the slug and falls back to the local REST API', () => {
-    expect(xregistryRegistryUrl('a b')).toBe('http://localhost:8000/v1/browse/tenants/a%20b/xregistry');
+  it('encodes the slug', () => {
+    expect(xregistryRegistryUrl('a b', 'https://api.example.com/v1')).toBe('https://api.example.com/v1/browse/tenants/a%20b/xregistry');
   });
 });

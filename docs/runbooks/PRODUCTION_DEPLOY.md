@@ -91,8 +91,9 @@ sudo cp deploy/nginx/apiome.conf /etc/nginx/conf.d/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-It replaces `X-Forwarded-For` rather than appending to it, because Browse counts requests by the first
-entry. Customers' own domains stay on Caddy, which issues their certificates on demand.
+It replaces `X-Forwarded-For` rather than appending to it. The web app and Browse limit requests by the
+address counted from the right of that header, one place for each proxy (`APIOME_TRUSTED_PROXY_HOPS`, default
+`1`). With a CDN in front of nginx, append (`$proxy_add_x_forwarded_for`) and set `2` on both. Customers' own domains stay on Caddy, which issues their certificates on demand.
 
 ---
 
@@ -143,6 +144,13 @@ whose request they relay (#7736). Compose gives it to rest and mock; set the **s
 Without it the mock still works, but everybody who uses Try It shares one rate limit. The mock reads
 the caller's address from Caddy's `X-Forwarded-For` because Compose sets `APIOME_MOCK_TRUSTED_PROXIES`
 to Docker's private ranges; when another proxy stands in front of the mock, set its address there.
+
+Browse needs `NEXT_PUBLIC_REST_API_BASE_URL=https://<DEPLOY_API_DOMAIN>/v1`, the REST API as browsers reach it, in
+its container's environment. It does not start without it (#7608). Leave `PORT` out of that environment, or set it to
+`3003`: since apiome-browse 0.74.9 the image listens on the port it names (#7623).
+
+On Browse, also set `APIOME_MOCK_PUBLIC_BASE_URL=https://<DEPLOY_MOCK_DOMAIN>`. Without it, Browse shows no mock
+and Try It refuses requests to it (#7585).
 
 `DEPLOY_MOCK_DOMAIN` is best a domain of its own, such as `mock.example.net` (#7735). The mock serves
 content that publishers write, and the session cookie covers every host under
@@ -234,7 +242,14 @@ curl -fsS https://$DEPLOY_API_DOMAIN/livez && echo               # process liven
 curl -fsS https://$DEPLOY_API_DOMAIN/readyz && echo              # DB-checked readiness
 curl -fsS https://$DEPLOY_MCP_DOMAIN/health && echo              # MCP health
 curl -fsS -o /dev/null -w "%{http_code}\n" https://$DEPLOY_STUDIO_DOMAIN/  # Studio (expect 307/200)
+
+# Browse, on the host that runs its container:
+curl -fsS http://127.0.0.1:3003/livez && echo                    # process liveness, never the database
+curl -fsS http://127.0.0.1:3003/readyz && echo                   # 503 while Browse refuses pages
+docker inspect --format '{{.State.Health.Status}}' apiome-browse # the image's own check (expect healthy)
 ```
+
+Point no liveness probe at a Browse page: pages answer 503 while the database is away (#7623).
 
 `/readyz` returns 200 only once REST can reach a **migrated** database; a 503 means migrations
 have not been applied (re-check §4.4). The deploy is "working" when REST, MCP, and Studio respond over HTTPS.
@@ -405,6 +420,11 @@ dc ps                         # verify healthy
 ```
 
 The first upgrade that applies V510 needs one more step, once: give Browse its read-only role (§4.8).
+
+Before the first upgrade to apiome-browse 0.74.8 or later, check that Browse's environment file sets
+`NEXT_PUBLIC_REST_API_BASE_URL`: Browse exits at start without it (#7608). A host that runs
+`scripts/start-browse.sh` picks up the new image by itself, so check it before the image is published. For 0.74.9 or
+later, check in the same file that `PORT` is absent or `3003` (#7623).
 
 From `apiome-browse` 0.75.0, set `BROWSE_PUBLIC_URL` on Browse before you upgrade it (§4.9).
 

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { base64ToBytes } from '../body';
 import {
   checkTargetAllowed,
+  crossOriginHeaders,
   deriveAllowedSpecOrigins,
   executeRelay,
   isBlockedIp,
@@ -16,7 +17,6 @@ import {
   serverUrlWithDefaults,
   SSRF_BLOCKED_CODE,
   statusTextFor,
-  stripSensitiveHeaders,
   type RelayHttpRequest,
   type RelayHttpResponse,
   type RelayPolicy,
@@ -45,7 +45,7 @@ const relayRequest = (over: Partial<RelayRequest> = {}): RelayRequest => ({
   ...over,
 });
 
-const openPolicy: RelayPolicy = { mockOrigin: null, specOrigins: [] };
+const openPolicy: RelayPolicy = { mockBaseUrl: null, specOrigins: [] };
 
 /** Wrap body text as the async-iterable stream shape the relay reads. */
 function bodyStream(
@@ -135,6 +135,19 @@ describe('parseRelayEnvelope', () => {
     });
   });
 
+  it('rejects header values the HTTP client would refuse to send (RCB-7)', () => {
+    for (const value of ['日本', 'caf\u0119', 'a\u0001b', 'a\u007fb']) {
+      expect(parseRelayEnvelope(envelope({ headers: { 'X-Name': value } }))).toEqual({
+        ok: false,
+        detail: 'Invalid value for header X-Name.',
+      });
+    }
+    // Tabs and Latin-1 are sendable.
+    expect(parseRelayEnvelope(envelope({ headers: { 'X-Name': 'a\tcaf\u00e9' } }))).toMatchObject({
+      ok: true,
+    });
+  });
+
   it('rejects request bodies over the cap', () => {
     const body = 'x'.repeat(MAX_REQUEST_BODY_BYTES + 1);
     expect(parseRelayEnvelope(envelope({ body }))).toMatchObject({ ok: false });
@@ -201,11 +214,27 @@ describe('isBlockedIp', () => {
     '64:ff9b::a00:1', // NAT64-embedded 10.0.0.1
     '2002:a00:1::', // 6to4-embedded 10.0.0.1
     '[::1]', // bracketed, as URL hostnames arrive
+    '::7f00:1', // IPv4-compatible 127.0.0.1
+    '::10.0.0.1', // IPv4-compatible, dotted
+    '::808:808', // IPv4-compatible is deprecated: blocked whatever it embeds
+    '64:ff9b:1::1', // local-use NAT64
+    '64:ff9b:1:ffff::a00:1',
+    '2001::1', // Teredo
+    '2001:0:4136:e378:8000:63bf:3fff:fdd2',
+    '2001:db8::1', // documentation
+    '2001:db8:ffff::1',
   ])('blocks IPv6 %s', (ip) => {
     expect(isBlockedIp(ip)).toBe(true);
   });
 
-  it.each(['2606:4700::1111', '::ffff:8.8.8.8', '2400:cb00::1'])(
+  it.each([
+    '2606:4700::1111',
+    '::ffff:8.8.8.8',
+    '2400:cb00::1',
+    '64:ff9b::808:808', // NAT64-embedded 8.8.8.8
+    '2001:4860:4860::8888', // next to Teredo and the documentation range
+    '2001:db9::1',
+  ])(
     'allows public IPv6 %s',
     (ip) => {
       expect(isBlockedIp(ip)).toBe(false);
@@ -256,11 +285,11 @@ describe('serverUrlWithDefaults / deriveAllowedSpecOrigins', () => {
 
 describe('checkTargetAllowed', () => {
   const policy: RelayPolicy = {
-    mockOrigin: 'http://mock.example.com',
+    mockBaseUrl: 'http://mock.example.com/acme/petstore/1.2',
     specOrigins: ['https://api.example.com'],
   };
 
-  it('allows mock targets matching the mock origin', () => {
+  it('allows mock targets under the version’s mock base URL', () => {
     expect(
       checkTargetAllowed('http://mock.example.com/acme/petstore/1.2/pets', { kind: 'mock' }, policy)
     ).toEqual({ allowed: true });
@@ -273,6 +302,18 @@ describe('checkTargetAllowed', () => {
     expect(
       checkTargetAllowed('http://other.example.com/x', { kind: 'mock' }, policy)
     ).toMatchObject({ allowed: false });
+  });
+
+  it('allows only the path of a mock base URL that has one, not its whole host (RCB-6)', () => {
+    const shared: RelayPolicy = {
+      mockBaseUrl: 'https://api.example.com/mock/acme/petstore/1.2',
+      specOrigins: [],
+    };
+    const verdict = (path: string) =>
+      checkTargetAllowed(`https://api.example.com${path}`, { kind: 'mock' }, shared).allowed;
+    expect(verdict('/mock/acme/petstore/1.2/pets')).toBe(true);
+    expect(verdict('/acme/petstore/1.2/pets')).toBe(false);
+    expect(verdict('/admin')).toBe(false);
   });
 
   it('allows spec targets only for declared origins', () => {
@@ -323,15 +364,26 @@ describe('header hygiene', () => {
     });
   });
 
-  it('strips credential headers for cross-origin redirects', () => {
+  it('keeps only the allow-listed headers for cross-origin redirects (RCB-7)', () => {
+    const kept = {
+      Accept: 'application/json',
+      'Accept-Language': 'en',
+      'Content-Type': 'application/json',
+      'User-Agent': 'test',
+      'accept-encoding': 'identity',
+    };
     expect(
-      stripSensitiveHeaders({
+      crossOriginHeaders({
+        ...kept,
         Authorization: 'Bearer token',
         'X-API-Key': 'k',
-        'x-auth-token': 't',
+        'x-access-token': 't',
+        'X-Goog-Api-Key': 'k',
+        apikey: 'k',
+        'X-Custom-Key': 'k',
         'X-Trace': 'abc',
       })
-    ).toEqual({ 'X-Trace': 'abc' });
+    ).toEqual(kept);
   });
 
   it('strips Set-Cookie from responses and joins multi-valued headers', () => {
@@ -499,6 +551,72 @@ describe('executeRelay', () => {
     });
   });
 
+  it('returns the 504 envelope when the resolver never answers (RCB-7)', async () => {
+    const httpRequest = vi.fn<RelayHttpRequest>();
+    const outcome = await executeRelay(
+      relayRequest(),
+      openPolicy,
+      fakeDeps(httpRequest, { resolve: () => new Promise(() => {}), timeoutMs: 25 })
+    );
+    expect(outcome).toMatchObject({
+      kind: 'response',
+      envelope: { status: 504, gateway: true, body: expect.stringContaining('did not respond') },
+    });
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
+  it('returns the 504 envelope when the HTTP client ignores the abort while connecting (RCB-7)', async () => {
+    const httpRequest = vi.fn<RelayHttpRequest>(() => new Promise(() => {}));
+    const outcome = await executeRelay(
+      relayRequest(),
+      openPolicy,
+      fakeDeps(httpRequest, { timeoutMs: 25 })
+    );
+    expect(outcome).toMatchObject({
+      kind: 'response',
+      envelope: { status: 504, gateway: true, body: expect.stringContaining('did not respond') },
+    });
+    expect(httpRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses localhost names without asking the resolver', async () => {
+    const resolve = vi.fn(async () => ['93.184.216.34']);
+    for (const host of ['localhost', 'LOCALHOST.', 'api.localhost']) {
+      const outcome = await executeRelay(
+        relayRequest({ url: `http://${host}:8000/` }),
+        openPolicy,
+        fakeDeps(vi.fn(), { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+    }
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ECONNREFUSED', 'the connection was refused'],
+    ['ENOTFOUND', 'the host name could not be resolved'],
+    ['UND_ERR_CONNECT_TIMEOUT', 'the connection timed out'],
+    ['UND_ERR_SOCKET', 'the connection was closed'],
+    ['CERT_HAS_EXPIRED', 'its TLS certificate could not be verified'],
+    ['SOMETHING_ELSE', 'the request failed'],
+  ])('describes %s with a fixed phrase, never the raw error (RCB-7)', async (code, phrase) => {
+    const raw = Object.assign(new Error('connect 127.0.0.1:8775 raw detail'), { code });
+    for (const err of [raw, new Error('raw detail', { cause: raw })]) {
+      const outcome = await executeRelay(
+        relayRequest(),
+        openPolicy,
+        fakeDeps(vi.fn(async () => Promise.reject(err)))
+      );
+      expect(outcome).toMatchObject({
+        kind: 'response',
+        envelope: {
+          status: 502,
+          body: `Relay notice: could not reach https://api.example.com (${phrase}).`,
+        },
+      });
+    }
+  });
+
   it('flags the body as truncated when the stream aborts mid-read', async () => {
     const body: RelayHttpResponse['body'] = {
       async *[Symbol.asyncIterator]() {
@@ -570,7 +688,35 @@ describe('executeRelay', () => {
     });
     expect(calls[1].headers).not.toHaveProperty('Authorization');
     expect(calls[1].headers).not.toHaveProperty('Content-Type');
-    expect(calls[1].headers).toMatchObject({ 'X-Trace': 'z' });
+    expect(calls[1].headers).not.toHaveProperty('X-Trace');
+  });
+
+  it('never sends a header it does not know across origins, on any later hop (RCB-7)', async () => {
+    const locations = [
+      'https://api.example.com/v2', // same origin: the key goes along
+      'https://other.example.com/', // another origin: it does not
+      'https://api.example.com/v3', // nor when the chain comes back
+    ];
+    const sent: Record<string, string>[] = [];
+    const httpRequest: RelayHttpRequest = async (_url, init) => {
+      const location = locations[sent.length];
+      sent.push(init.headers);
+      return location
+        ? httpResponse({ statusCode: 307, headers: { location }, body: bodyStream([]) })
+        : httpResponse();
+    };
+    await executeRelay(
+      relayRequest({ headers: { 'X-Custom-Key': 'secret', Accept: 'application/json' } }),
+      openPolicy,
+      fakeDeps(httpRequest)
+    );
+    expect(sent.map((headers) => headers['X-Custom-Key'])).toEqual([
+      'secret',
+      'secret',
+      undefined,
+      undefined,
+    ]);
+    expect(sent[3]).toEqual({ Accept: 'application/json', 'accept-encoding': 'identity' });
   });
 
   it('keeps method and body on 307 redirects within the same origin', async () => {
@@ -624,10 +770,10 @@ describe('executeRelay', () => {
     expect(httpRequest).toHaveBeenCalledTimes(3);
   });
 
-  it('exempts the operator-configured mock origin from the IP guard', async () => {
+  it('exempts the version’s mock from the IP guard', async () => {
     const httpRequest = vi.fn<RelayHttpRequest>(async () => httpResponse({ body: bodyStream(['mocked']) }));
     const resolve = vi.fn(async () => ['127.0.0.1']);
-    const policy: RelayPolicy = { mockOrigin: 'http://localhost:8775', specOrigins: [] };
+    const policy: RelayPolicy = { mockBaseUrl: 'http://localhost:8775/acme/petstore/1.2', specOrigins: [] };
     const outcome = await executeRelay(
       relayRequest({
         url: 'http://localhost:8775/acme/petstore/1.2/pets',
@@ -650,13 +796,86 @@ describe('executeRelay', () => {
         body: bodyStream([]),
       })
     );
-    const policy: RelayPolicy = { mockOrigin: 'http://localhost:8775', specOrigins: [] };
+    const policy: RelayPolicy = { mockBaseUrl: 'http://localhost:8775/acme/petstore/1.2', specOrigins: [] };
     const outcome = await executeRelay(
       relayRequest({ url: 'http://localhost:8775/acme/petstore/1.2/pets', target: { kind: 'mock' } }),
       policy,
       fakeDeps(httpRequest)
     );
     expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+  });
+
+  // RCB-6 (#7585): the exemption follows the kind of target asked for, not each hop's URL.
+  describe('the mock exemption is for mock targets, on the first hop, under the version', () => {
+    const MOCK_BASE_URL = 'http://localhost:8775/acme/petstore/1.2';
+    const policy: RelayPolicy = {
+      mockBaseUrl: MOCK_BASE_URL,
+      specOrigins: ['https://api.example.com', 'http://localhost:8775'],
+    };
+    /** `localhost` is loopback; every other host is public. */
+    const resolve = vi.fn(async (hostname: string) =>
+      hostname === 'localhost' ? ['127.0.0.1'] : ['93.184.216.34']
+    );
+    /** An upstream that redirects its first request to `location` and answers any other. */
+    const redirectingTo = (location: string) =>
+      vi
+        .fn<RelayHttpRequest>(async () => httpResponse())
+        .mockImplementationOnce(async () =>
+          httpResponse({ statusCode: 307, headers: { location }, body: bodyStream([]) })
+        );
+
+    it.each([
+      ['spec', { kind: 'spec' }],
+      ['custom', { kind: 'custom', customHostConfirmed: true }],
+    ] as const)('refuses a redirect into the mock origin from a %s target', async (_kind, target) => {
+      const httpRequest = redirectingTo(`${MOCK_BASE_URL}/__capture__/field-usage`);
+      const outcome = await executeRelay(
+        relayRequest({ method: 'POST', body: '{"a":1}', target }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+      expect(httpRequest).toHaveBeenCalledTimes(1);
+      expect(httpRequest.mock.calls[0][1].ipGuard).toBe(true);
+    });
+
+    it('guards a redirect from the mock back into its own origin', async () => {
+      const httpRequest = redirectingTo(`${MOCK_BASE_URL}/pets/1`);
+      const outcome = await executeRelay(
+        relayRequest({ url: `${MOCK_BASE_URL}/pets`, target: { kind: 'mock' } }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+      expect(httpRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it('guards a spec server declared on the mock origin', async () => {
+      const httpRequest = vi.fn<RelayHttpRequest>(async () => httpResponse());
+      const outcome = await executeRelay(
+        relayRequest({ url: `${MOCK_BASE_URL}/pets`, target: { kind: 'spec' } }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused', detail: expect.stringContaining('SSRF') });
+      expect(httpRequest).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'http://localhost:8775/__preview__',
+      'http://localhost:8775/acme/petstore/1.20/pets',
+      'http://localhost:8775/acme/petstore/1.2/../../../__preview__',
+      'http://localhost:8775/acme/petstore/1.2/%2e%2e/2.0/pets',
+    ])('refuses a mock target outside the version: %s', async (url) => {
+      const httpRequest = vi.fn<RelayHttpRequest>(async () => httpResponse());
+      const outcome = await executeRelay(
+        relayRequest({ url, target: { kind: 'mock' } }),
+        policy,
+        fakeDeps(httpRequest, { resolve })
+      );
+      expect(outcome).toMatchObject({ kind: 'refused' });
+      expect(httpRequest).not.toHaveBeenCalled();
+    });
   });
 
   it('never leaks Set-Cookie back to the browser', async () => {

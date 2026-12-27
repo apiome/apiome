@@ -3,14 +3,20 @@ version: '3.8'
 services:
   apiome-browse:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # The repository root: the image installs from the root yarn.lock
+      context: ..
+      dockerfile: apiome-browse/Dockerfile
+      args:
+        # Fixed when the image is built: rebuild after changing it
+        NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
     container_name: apiome-browse
     ports:
-      - "3000:3000"
+      - "3000:3003"
     environment:
-      # REST API Base URL
-      - NEXT_PUBLIC_REST_API_BASE_URL=${NEXT_PUBLIC_REST_API_BASE_URL:-http://localhost:8000/v1}
+      # Required: the REST API as visitors' browsers reach it. Browse does not start without it.
+      - NEXT_PUBLIC_REST_API_BASE_URL=${NEXT_PUBLIC_REST_API_BASE_URL:?set it to the REST API address browsers reach, ending in /v1}
+      # The mock server as visitors' browsers reach it; empty = this site has no mock
+      - APIOME_MOCK_PUBLIC_BASE_URL=${APIOME_MOCK_PUBLIC_BASE_URL:-}
       # REST API Base URL the Browse server itself uses (agents.json / llms.txt); defaults to the one above
       - APIOME_REST_INTERNAL_BASE_URL=${APIOME_REST_INTERNAL_BASE_URL:-}
       # The address visitors open: origin plus base path. Feeds, manifests and portal sign-in need it

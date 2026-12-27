@@ -64,6 +64,8 @@ interface TenantClientProps {
   /** The tenant's API products on the portal (APX-1.3, #6100); the section hides when empty. */
   products?: PortalProductSummary[];
   tenantSlug: string;
+  /** The REST root browsers reach, from the server (`publicConfig()`). */
+  restApiBaseUrl: string;
 }
 
 type LayoutMode = 'grid' | 'table';
@@ -106,7 +108,7 @@ function projectFacetMeta(project: Project): { label: string; value?: string }[]
   return meta;
 }
 
-export function TenantClient({ tenant, projects, products = [], tenantSlug }: TenantClientProps) {
+export function TenantClient({ tenant, projects, products = [], tenantSlug, restApiBaseUrl }: TenantClientProps) {
   const basePath = configuredBasePath();
   // The stored layout arrives after hydration (useStoredPref returns the grid as the server
   // snapshot), so the server HTML and the first client render agree (#7593).
@@ -196,7 +198,7 @@ export function TenantClient({ tenant, projects, products = [], tenantSlug }: Te
           ))}
           {/* The read-only xRegistry over the same public artifacts (MFX-34.2): for CloudEvents tooling. */}
           <a
-            href={xregistryRegistryUrl(tenantSlug, process.env.NEXT_PUBLIC_REST_API_BASE_URL)}
+            href={xregistryRegistryUrl(tenantSlug, restApiBaseUrl)}
             className="inline-flex items-center rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-mono text-xs font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
             title="Read-only xRegistry of every published schema and CloudEvents message definition"
           >

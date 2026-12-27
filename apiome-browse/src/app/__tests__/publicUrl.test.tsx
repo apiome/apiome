@@ -80,6 +80,7 @@ beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/browse');
   vi.stubEnv('BROWSE_PUBLIC_URL', PUBLIC_URL);
+  vi.stubEnv('NEXT_PUBLIC_REST_API_BASE_URL', 'https://api.example.com/v1');
   vi.stubGlobal('fetch', upstream);
   upstream.mockReset();
   upstream.mockImplementation(async () => new Response('{}', { status: 200 }));

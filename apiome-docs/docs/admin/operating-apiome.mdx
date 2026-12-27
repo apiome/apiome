@@ -182,12 +182,12 @@ site set limits on every connection they open, so a stuck session ends with an e
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | Web app | `60000` | The same, for the web app's connections. |
 | `DB_CONNECT_TIMEOUT_SECONDS` | REST API | `10` | How long to wait for a new connection to PostgreSQL. |
 | `DB_STATEMENT_TIMEOUT_MS` | REST API | `30000` | How long one statement may run on a request. A statement that runs longer fails, and the request answers `503` with error type `statement_timeout`. |
-| `DB_STATEMENT_TIMEOUT_MS` | Web app, browse site | `30000` | The same limit for the web app's and the browse site's statements. A statement that runs longer fails, and the page section or action that ran it shows an error. On the browse site a search that runs longer shows the page **This search did not finish.** with a **Try again** button, and the search palette's suggestion request answers `503` with `Retry-After`. |
+| `DB_STATEMENT_TIMEOUT_MS` | Web app, browse site | `30000` | The same limit for the web app's and the browse site's statements. A statement that runs longer fails, and the page section or action that ran it shows an error. A search on the browse site has a shorter limit; see [Search on the browse site](#search-on-the-browse-site). |
 | `DB_LONG_STATEMENT_TIMEOUT_MS` | REST API | `1800000` | How long one statement may run in an import, an export, a document migration or a background job. |
 | `DB_POOL_CONNECTION_TIMEOUT_MS` | Web app | `10000` | How long a request waits for a free connection when all of the pool's are in use. |
 
-`0` turns a limit off. The REST API skips its session limits when `DATABASE_URL` already carries
-an `options` parameter, so yours win.
+`0` turns a limit off, except the browse site's search limit. The REST API skips its session limits when
+`DATABASE_URL` already carries an `options` parameter, so yours win.
 
 If the app stops responding, look at what the sessions are doing. Each service names its
 connections (`apiome-rest`, `apiome-ui`, `apiome-browse`, and `apiome-mcp-catalog` /
@@ -205,6 +205,48 @@ SELECT pid, application_name, state, wait_event_type, wait_event,
 
 A row whose `state` is `idle in transaction` and whose `pid` appears in other rows' `blocked_by` is
 the session holding everyone up; `SELECT pg_terminate_backend(<pid>);` ends it.
+
+#### Search on the browse site
+
+Anybody can search the browse site, and its search palette asks while a visitor types. So that slow searches
+cannot hold up the other pages, a search has limits of its own:
+
+- **3 seconds.** A search that runs longer is stopped. The search page shows **This search did not finish.**
+  with a **Try again** button, and the palette's request answers `503` with `Retry-After`. When the browse
+  site's `DB_STATEMENT_TIMEOUT_MS` is shorter than 3 seconds, that limit applies.
+- **Half the connections.** Each browse process runs at most half of `DB_POOL_MAX` searches at once (`5` with
+  the default of `10`). A search beyond that waits up to 3 seconds for its turn, and then fails the same way,
+  with `too many searches are running` in the browse site's log. If you see that often, raise `DB_POOL_MAX` or
+  add a browse site instance.
+- **Dropped requests.** When a visitor types on or leaves, the palette's statement is cancelled in the
+  database.
+
+#### Requests per visitor on the browse site
+
+One address may send so many requests a minute. A budget refills evenly, so a short burst is fine, and a person
+who types or clicks fast does not reach it:
+
+| Setting | Default | What it limits |
+| --- | --- | --- |
+| `BROWSE_SUGGEST_PER_MINUTE` | `300` | Suggestions in the search palette (`GET /api/search/suggest`). |
+| `BROWSE_SEARCH_PER_MINUTE` | `120` | The search page (`/search`): each search, filter and page of results. |
+| `BROWSE_HIT_VERSIONS_PER_MINUTE` | `120` | **Show all versions** on a search result (`GET /api/search/hit-versions`). |
+| `BROWSE_TRY_IT_SAMPLE_PER_MINUTE` | `60` | **Generate sample** in the Try It panel (`POST /api/try-it/sample`). |
+| `APIOME_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the browse site add an entry to `X-Forwarded-For`. |
+
+Over a limit the answer is `429` with `Retry-After`. The palette keeps what it shows and asks again after that
+time; the search page says **Too many searches**. Each browse site process counts on its own. Requests to
+the Try It relay have [limits of their own](#try-it-relay-limits).
+
+**The address** is the `X-Forwarded-For` entry `APIOME_TRUSTED_PROXY_HOPS` places from the right, so what a caller
+writes into the header itself does not count. Without the header it is `X-Real-IP`. Set
+`APIOME_TRUSTED_PROXY_HOPS` to `2` behind a CDN and a load balancer that both add an entry: with `1`, all visitors
+would be counted as the CDN. A number higher than the proxies you have lets a caller choose its address, and
+so does a browse site that can be reached without its proxy.
+
+**When the proxy sends neither header**, the browse site cannot tell visitors apart. They share one budget, 20
+times each limit, and its log says once `A request names no client address`. Have the proxy set
+`X-Forwarded-For`.
 
 ### How long sign-in and permission checks are cached
 
@@ -1679,6 +1721,8 @@ render costs, not one visit:
 | Compare | 3 | One changelog row for the pair being compared, without its entries. |
 | Changelog feeds (`changelog.xml`, `changelog.json`) | 1 when unchanged, 2 otherwise | A reader that sends `If-None-Match` gets `304` from one small query. |
 | Try It (`POST /api/try-it`) | 1, then 0 for 30 seconds | See below. |
+| Search | 2 | The search, then the version menus of its results. |
+| Search palette (`GET /api/search/suggest`) | 1 | One statement for each request the palette sends. |
 | API product | 4 | Each member API reads at most 200 version labels. |
 | MCP server | 2 | The server's tools, resources and prompts are read once. |
 | MCP collection | 2 | Read once for the page and its title. |
@@ -1711,7 +1755,7 @@ a full connection pool told search engines that the pages they asked for were go
 | --- | --- |
 | Every connection in the pool is in use, and as many requests again are waiting for one | `503` with `Retry-After: 5`, before the page is rendered |
 | A statement could not get a connection (the pool timed out, PostgreSQL refused or dropped it) | `500` for that request, then `503` with `Retry-After: 5` for the next 5 seconds |
-| One statement ran past `DB_STATEMENT_TIMEOUT_MS` | `500` for that page (the error page, with **Try again**); other requests are not affected |
+| One statement ran past its time limit (`DB_STATEMENT_TIMEOUT_MS`; for a search, at most 3 seconds) | `500` for that page (the error page, with **Try again**); other requests are not affected |
 | A feed, the Try It relay or a search API route could not read the database | `503` with `Retry-After: 5` |
 | The page really does not exist | `404`, as before |
 
@@ -1772,15 +1816,90 @@ A request that fails the first two answers `403`. Over a limit, the relay answer
 | `BROWSE_TRY_IT_MAX_CONCURRENT` | `16` | Relayed requests one browse site process runs at the same time. |
 | `BROWSE_TRY_IT_TOKEN_SECRET` | a random key per process | The key that signs the page tokens, at least 32 characters. **Set the same value on every browse site process** behind a load balancer: without it, a token minted by one process is refused by the others. |
 
-The limits are counted per browse site process. The client address is the first `X-Forwarded-For`
-entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and does not pass on values a
-client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
-one budget.
+The limits are counted per browse site process. How the browse site finds the client address is under
+[Requests per visitor](#requests-per-visitor-on-the-browse-site).
 
 The mock has rate limits of its own. Set `APIOME_MOCK_CLIENT_ADDRESS_SECRET` on the browse site to the
 value the mock has, and the relay names each reader to the mock, which then limits them one by one.
 Without it, all readers of the browse site share one limit on each workspace's mocks. Other hosts are
 never sent the reader's address.
+
+The relay refuses private and loopback addresses, also when a server redirects to one. The one
+exception is a request to the version's own mock, under
+`APIOME_MOCK_PUBLIC_BASE_URL/{tenant}/{project}/{version}/`; a redirect to the mock does not get it.
+**Set `APIOME_MOCK_PUBLIC_BASE_URL` on the browse site in production.** Without it the site has no mock:
+version pages do not show one, and the relay refuses requests to it.
+
+One relayed request takes at most 10 seconds, DNS included; then the reader sees a `504` notice. The
+relay asks the DNS servers of the browse site's machine directly, so names that are only in its hosts
+file do not resolve, except the mock's. When a server redirects to another origin, only the `Accept`,
+`Accept-Language`, `Content-Type` and `User-Agent` headers the reader sent go along, never an API key.
+
+### Browse site addresses
+
+One browse site image serves every deployment. Only the base path is fixed when the image is built; the
+rest is read when the site starts:
+
+| Setting | Read | What it does |
+| --- | --- | --- |
+| `NEXT_PUBLIC_REST_API_BASE_URL` | When the site runs | **Required.** The REST API as visitors' browsers reach it, ending in `/v1`, such as `https://api.example.com/v1`. The pages give it to the browser, which loads specifications, exports, SDKs and badges from it. |
+| `BROWSE_PUBLIC_URL` | When the site runs | **Set it in production.** The address visitors open. See [Browse site public address](#browse-site-public-address). |
+| `APIOME_REST_INTERNAL_BASE_URL` | When the site runs | The REST API as the browse site's own server reaches it, such as `http://rest:8000/v1`. Unset uses the address above. |
+| `APIOME_MOCK_PUBLIC_BASE_URL` | When the site runs | The mock server as visitors reach it. Unset means the site has no mock. |
+| `BROWSE_CSP_CONNECT_SRC` | When the site runs | More origins for the [content security policy](#browse-site-security-headers). |
+| `NEXT_PUBLIC_BASE_PATH` | **When the image is built** | The sub-path the site is hosted under, such as `/browse`. Rebuild to change it. |
+
+**A production server does not start without `NEXT_PUBLIC_REST_API_BASE_URL`.** It exits with code `1`, and its log
+says `[apiome-browse] not started: NEXT_PUBLIC_REST_API_BASE_URL is not set`. Set it in the container's
+environment and start it again. Only `yarn dev` falls back to `http://localhost:8000/v1`.
+
+To host the site under a sub-path, pass it as a build argument, from the repository root:
+
+```bash
+docker build -f apiome-browse/Dockerfile --build-arg NEXT_PUBLIC_BASE_PATH=/browse -t apiome-browse:latest .
+docker run -d -p 3003:3003 --env-file .env.browse apiome-browse:latest
+```
+
+The image keeps the base path for its health check too. Leave `NEXT_PUBLIC_BASE_PATH` out of the container's
+environment: the site keeps the path it was built with, and the health check would ask another one.
+
+No `.env` file goes into the image build, `.env.production` included. Give the settings to the container.
+
+The site listens on port `3003`. `PORT` in the container's environment changes that, so leave it out unless you
+publish the other port.
+
+### Browse site health checks
+
+The browse site answers two probes. Neither reads the database, and both answer while pages are refused:
+
+| Path | Answers | Use it for |
+| --- | --- | --- |
+| `/livez` | `200` with `{"status":"alive"}` while the process is up | Liveness: restart the container when it fails |
+| `/readyz` | `200` with `{"status":"ready"}`, or `503` with `{"status":"not_ready","reason":"…"}` and `Retry-After: 5` while the site refuses pages | Readiness: send visitors to another instance |
+
+The `reason` is `saturated` (every database connection is in use, and as many requests again are waiting) or
+`unavailable` (a connection failed in the last 5 seconds), the same as in the `X-Apiome-Shed` header of a refused page.
+`/readyz` reports what the site's own requests met. An instance that has had no visitors yet says `ready` without
+having tried the database.
+
+**Never point a liveness probe at `/` or another page.** Pages answer `503` while the database is busy or away, and
+restarting the browse site does not bring the database back.
+
+The Docker image checks itself: its `HEALTHCHECK` asks `/livez` every 30 seconds, and `docker ps` shows `healthy` or
+`unhealthy`. Docker alone does not restart an unhealthy container. Kubernetes ignores `HEALTHCHECK`, so set the probes:
+
+```yaml
+livenessProbe:
+  httpGet: { path: /livez, port: 3003 }
+  periodSeconds: 30
+  timeoutSeconds: 5
+readinessProbe:
+  httpGet: { path: /readyz, port: 3003 }
+  periodSeconds: 5
+  timeoutSeconds: 5
+```
+
+Under a sub-path, put it in front: `/browse/livez` and `/browse/readyz`.
 
 ### Browse site public address
 
@@ -1853,7 +1972,7 @@ every response it sends carries these headers:
 | --- | --- |
 | `Content-Security-Policy` | `frame-ancestors 'none'`: no site may frame the browse site |
 | `X-Frame-Options` | `DENY`, the same for older browsers |
-| `Content-Security-Policy-Report-Only` | The full policy, below |
+| `Content-Security-Policy-Report-Only` | The full policy, below. Not sent with static files or with a `429` or `503` from the site's overload checks |
 | `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` (browsers ignore it over plain HTTP) |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
@@ -1868,9 +1987,9 @@ browse site only, images from the site, `https:` and the REST and mock origins, 
 (`connect-src`) to:
 
 - the browse site itself;
-- the origin of `NEXT_PUBLIC_REST_API_BASE_URL` (default `http://localhost:8000`): portal sign-in,
+- the origin of `NEXT_PUBLIC_REST_API_BASE_URL`: portal sign-in,
   search, exports and SDK downloads call it from the browser;
-- the origin of `APIOME_MOCK_PUBLIC_BASE_URL` (default `http://localhost:8775`);
+- the origin of `APIOME_MOCK_PUBLIC_BASE_URL`, when it is set;
 - every source in `BROWSE_CSP_CONNECT_SRC`.
 
 **Allow another origin.** When the console reports a blocked connection to an origin the browser
@@ -1884,10 +2003,8 @@ BROWSE_CSP_CONNECT_SRC="https://gateway.example.com wss://events.example.com"
 Only host sources are accepted (an origin, a `*.` wildcard host, a scheme such as `wss:`); an item
 holding a quote or `;` is dropped.
 
-**Set them before you build.** Next.js writes the headers into the build, so the policy uses the
-values of `NEXT_PUBLIC_REST_API_BASE_URL`, `APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC`
-at `next build`. Changing them on a running container changes the site but not its policy: rebuild
-the image. For the Docker image, put them in `apiome-browse/.env.production`, which the build reads.
+**Restart to change it.** The policy uses the values the site was started with, like the pages do (see
+[Browse site addresses](#browse-site-addresses)). There is no need to rebuild the image.
 
 **The editor comes from the browse site.** The code view, the Try It body editor and the response
 viewer use the Monaco editor. The browse site serves it from `/monaco-editor/<version>/vs/…`, out

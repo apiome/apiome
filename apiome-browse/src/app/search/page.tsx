@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { searchPublicMcpCatalog } from '../../../lib/db/helper';
 import { runCatalogSearch, runHitVersionsLookup } from '../../../lib/db/search';
+import { searchPageLimiter } from '../../../lib/http/visitorLimit';
 import { resolveSearchRequest, type SearchUrlState } from '../../../lib/search/params';
 import { textNeedles } from '../../../lib/search/query';
 import { sanitizeSearchInput } from '../utils/searchValidation';
 import { SearchClient } from './SearchClient';
+import { TooManySearches } from './TooManySearches';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +31,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<RawParams> }) {
+  // REL-9 (#8097): `src/proxy.ts` answers 429 once the budget is spent. This counts the search, and stops the
+  // ones that passed the proxy at the same moment.
+  if (!searchPageLimiter().take(await headers()).allowed) return <TooManySearches />;
+
   const sp = await searchParams;
   const state: SearchUrlState = {
     q: sanitizeSearchInput(first(sp.q) ?? ''),

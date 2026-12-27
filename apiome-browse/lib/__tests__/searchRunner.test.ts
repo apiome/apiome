@@ -1,26 +1,30 @@
 /**
  * The search runner's contract (DBP-1.16, #7199): facets computed once per search, a timeout
- * surfaced as an error instead of "no results", and capped suggestion counts reported as floors.
+ * or any other failure
+ * surfaced as an error instead of "no results" (RCB-22, #7601), and capped suggestion counts reported as floors.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 
-vi.mock('../db/db', () => ({
-  default: { query },
+vi.mock('../db/db', async () => ({
+  default: (await import('./searchPoolMock')).searchPoolMock(query),
   isStatementTimeout: (err: unknown) => (err as { code?: string } | null)?.code === '57014',
 }));
 
 import { runAllHitVersions, runCatalogSearch, runCatalogSuggest, runHitVersionsLookup } from '../db/search';
+import { resetAvailability, shedReason } from '../db/availability';
 import { DatabaseUnavailableError } from '../db/errors';
+import { searchPublicMcpCatalog } from '../db/helper';
 import { HIT_VERSIONS_ALL_CAP, HIT_VERSIONS_CAP } from '../search/compare';
 import type { CatalogSearchHit } from '../search/hits';
 import { SEARCH_KIND_CAP } from '../search/sql';
 import { clearBrowseCache } from '../db/ttlCache';
 import { SearchTimeoutError } from '../search/errors';
-import { resolveSearchRequest } from '../search/params';
+import { SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, resolveSearchRequest } from '../search/params';
 import { SUGGEST_MEMBER_CAP } from '../search/suggestSql';
+import { GET as suggestRoute } from '../../src/app/api/search/suggest/route';
 
 const ORGS = [{ value: 'acme', label: 'Acme', count: 30 }];
 
@@ -47,6 +51,7 @@ function computesFacets(call: unknown[]): boolean {
 
 beforeEach(() => {
   clearBrowseCache();
+  resetAvailability();
   delete process.env.BROWSE_CACHE_TTL_SECONDS;
   query.mockReset();
   query.mockImplementation(async (text: string) => ({ rows: [searchRow(text.includes('FROM hits GROUP BY 1, 2'))] }));
@@ -137,17 +142,44 @@ describe('runCatalogSearch facets', () => {
   });
 });
 
+describe('runCatalogSearch page count (RCB-21, #7600)', () => {
+  const REACHABLE = SEARCH_MAX_PAGE * SEARCH_PAGE_SIZE;
+
+  /** Search with a statement that finds `total` hits, spread so that no kind reaches its cap. */
+  async function searchFinding(total: number) {
+    const kind_facets = ['operation', 'schema', 'property'].map((value) => ({ value, count: Math.ceil(total / 3) }));
+    query.mockResolvedValueOnce({ rows: [{ ...searchRow(true), total, total_all_kinds: total, kind_facets }] });
+    return runCatalogSearch(resolveSearchRequest({ q: 'id' }));
+  }
+
+  it('offers no page past the last one that can be opened, and says the result is cut', async () => {
+    const response = await searchFinding(REACHABLE + 1);
+    expect(response.pageCount).toBe(SEARCH_MAX_PAGE);
+    expect(response.truncated).toBe(true);
+    // Every hit was counted: the total is exact, though not every hit can be paged to.
+    expect(response.total).toBe(REACHABLE + 1);
+    expect(response.totalIsFloor).toBe(false);
+  });
+
+  it.each([
+    [REACHABLE, SEARCH_MAX_PAGE],
+    [26, 2],
+    [0, 0],
+  ])('%i hits all fit: %i pages, not cut', async (total, pageCount) => {
+    expect(await searchFinding(total)).toMatchObject({ pageCount, truncated: false, totalIsFloor: false });
+  });
+
+  it('is cut, and its total a floor, when a kind reached its cap', async () => {
+    const kind_facets = [{ value: 'property', count: SEARCH_KIND_CAP }];
+    query.mockResolvedValueOnce({ rows: [{ ...searchRow(true), total: SEARCH_KIND_CAP, kind_facets }] });
+    expect(await runCatalogSearch(resolveSearchRequest({ q: 'id' }))).toMatchObject({ truncated: true, totalIsFloor: true });
+  });
+});
+
 describe('runCatalogSearch failures', () => {
   it('throws SearchTimeoutError when the statement was cancelled by statement_timeout', async () => {
     query.mockRejectedValueOnce({ code: '57014', message: 'canceling statement due to statement timeout' });
     await expect(runCatalogSearch(resolveSearchRequest({ q: 'order' }))).rejects.toBeInstanceOf(SearchTimeoutError);
-  });
-
-  it('still renders any other failure as an empty result', async () => {
-    query.mockRejectedValueOnce({ code: '42P01', message: 'relation does not exist' });
-    const response = await runCatalogSearch(resolveSearchRequest({ q: 'order' }));
-    expect(response.total).toBe(0);
-    expect(response.rows).toEqual([]);
   });
 
   it('runs nothing for an empty request', async () => {
@@ -197,17 +229,68 @@ describe('runCatalogSuggest', () => {
     expect(text).not.toContain('hits_all');
   });
 
-  it('throws SearchTimeoutError on a statement timeout and is empty on any other failure', async () => {
+  it('throws SearchTimeoutError on a statement timeout', async () => {
     query.mockRejectedValueOnce({ code: '57014' });
     await expect(runCatalogSuggest(request)).rejects.toBeInstanceOf(SearchTimeoutError);
-    query.mockRejectedValueOnce(new Error('connection refused'));
-    expect(await runCatalogSuggest(request)).toMatchObject({ rows: [], total: 0, truncated: false });
   });
 
   it('runs nothing when no suggestable kind can honour the request', async () => {
     const severity = { ...resolveSearchRequest({ q: 'order severity:breaking' }), perPage: 8, page: 1 };
     expect((await runCatalogSuggest(severity)).rows).toEqual([]);
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe('a search failure is an error, never "no results" (RCB-22, #7601)', () => {
+  const refused = () => Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:5432'), { code: 'ECONNREFUSED' });
+  const sqlError = () => Object.assign(new Error('operator does not exist: text = date'), { code: '42883' });
+  const timeout = () => Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+  const suggest = () => suggestRoute(new Request('https://browse.example.test/api/search/suggest?q=order'));
+
+  const runners: [string, () => Promise<unknown>][] = [
+    ['runCatalogSearch', () => runCatalogSearch(resolveSearchRequest({ q: 'order' }))],
+    ['runCatalogSuggest', () => runCatalogSuggest(resolveSearchRequest({ q: 'order' }))],
+    ['searchPublicMcpCatalog', () => searchPublicMcpCatalog('order', 'relevance')],
+  ];
+
+  it.each(runners)('%s throws on an outage and starts the load shedding', async (scope, run) => {
+    query.mockRejectedValue(refused());
+    await expect(run()).rejects.toMatchObject({ name: 'DatabaseUnavailableError', scope });
+    expect(shedReason()).toBe('unavailable');
+  });
+
+  it.each(runners)('%s throws on a SQL error, without refusing other requests', async (scope, run) => {
+    query.mockRejectedValue(sqlError());
+    await expect(run()).rejects.toMatchObject({ name: 'DatabaseUnavailableError', scope });
+    expect(shedReason()).toBeNull();
+  });
+
+  it('a slow search does not refuse other requests', async () => {
+    query.mockRejectedValue(timeout());
+    await expect(runCatalogSearch(resolveSearchRequest({ q: 'order' }))).rejects.toBeInstanceOf(SearchTimeoutError);
+    expect(shedReason()).toBeNull();
+  });
+
+  it.each([
+    ['an outage', refused],
+    ['a SQL error', sqlError],
+    ['a timeout', timeout],
+  ])('the suggestion route answers 503 with Retry-After on %s', async (_name, failure) => {
+    query.mockRejectedValue(failure());
+    const response = await suggest();
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('5');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body = await response.text();
+    expect(body).not.toContain('"rows"');
+    expect(body).not.toMatch(/ECONNREFUSED|10\.0\.0\.5|operator does not exist/);
+  });
+
+  it('the suggestion route still answers 200 when nothing matches', async () => {
+    query.mockResolvedValue({ rows: [{ total: 0, kind_facets: [], rows: [] }] });
+    const response = await suggest();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ q: 'order', rows: [], total: 0 });
   });
 });
 
@@ -236,8 +319,10 @@ describe('hit version menus (DBP-1.27)', () => {
   });
 
   it('renders no menus, not an error, when the lookup fails or nothing is eligible', async () => {
-    query.mockRejectedValue(new Error('connection refused'));
+    query.mockRejectedValue(new Error('timeout exceeded when trying to connect'));
     expect(await runHitVersionsLookup([versionHit()])).toEqual({ versions: {}, counts: {} });
+    // The outage still reaches the load shedding (RCB-22).
+    expect(shedReason()).toBe('unavailable');
     query.mockClear();
     expect(await runHitVersionsLookup([versionHit({ hit_type: 'project' })])).toEqual({ versions: {}, counts: {} });
     expect(query).not.toHaveBeenCalled();

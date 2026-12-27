@@ -1,0 +1,30 @@
+---
+slug: try-it-relay-mock-exemption
+title: "Try It: a redirect can no longer reach the mock server's internal address"
+description: "The browse site's Try It relay contacts a private address only for a request to the version's own mock, never after a redirect."
+authors: [apiome]
+---
+
+The browse site's Try It relay refuses private and loopback addresses, except for the mock server. That
+exception covered the mock's whole host, so another server could redirect a request to any path on
+it. (#7585)
+
+{/* truncate */}
+
+### Fixed
+
+- **A redirect never skips the address check**, wherever it leads. Only a request sent to the version's
+  own mock does, under `/{tenant}/{project}/{version}/`.
+- **A mock URL with a path**, such as `https://api.example.com/mock`, no longer exempts the rest of that
+  host.
+- **In production, the browse site no longer falls back to `http://localhost:8775`** when
+  `APIOME_MOCK_PUBLIC_BASE_URL` is unset. See
+  [Try It relay limits](/admin/operating-apiome#try-it-relay-limits).
+
+### For operators
+
+- Set `APIOME_MOCK_PUBLIC_BASE_URL` on a production browse site. Without it, version pages show no mock and
+  Try It refuses requests to it.
+- A specification that lists the mock's private address as a server can no longer be tried through that
+  server: choose the mock in **Try It** instead.
+- apiome-browse 0.74.2, apiome-ui 0.796.7.

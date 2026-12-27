@@ -5,6 +5,7 @@
  */
 
 import { apiPath } from '../basePath';
+import { refClosure } from './refClosure';
 
 export class SampleSynthesisError extends Error {
   constructor(
@@ -16,7 +17,17 @@ export class SampleSynthesisError extends Error {
   }
 }
 
-/** Request a schema-valid synthesized body from the browse sample endpoint. */
+/**
+ * Request a schema-valid synthesized body from the browse sample endpoint.
+ *
+ * Only the parts of `spec` the schema refers to are sent: the route caps the request at 256 KB, which
+ * a whole specification often exceeds (RCB-23, #7602).
+ *
+ * @param input - The body schema, the whole parsed document it belongs to, the seed, and the field name
+ *   the synthesis starts from (`requestBody` by default).
+ * @returns The sample and the seed it was made with.
+ * @throws SampleSynthesisError when the endpoint refuses, with its message and status.
+ */
 export async function fetchGeneratedBodySample(input: {
   schema: Record<string, unknown>;
   spec: unknown;
@@ -28,7 +39,7 @@ export async function fetchGeneratedBodySample(input: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       schema: input.schema,
-      spec: input.spec,
+      spec: refClosure(input.spec, input.schema),
       seed: input.seed,
       field: input.field ?? 'requestBody',
     }),

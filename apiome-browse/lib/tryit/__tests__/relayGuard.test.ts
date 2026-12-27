@@ -5,7 +5,6 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  clientAddress,
   ConcurrencyGate,
   DEFAULT_CLIENT_REQUESTS_PER_MINUTE,
   DEFAULT_MAX_CONCURRENT_RELAYS,
@@ -91,14 +90,6 @@ describe('isSameOriginRequest', () => {
   });
 });
 
-describe('clientAddress', () => {
-  it('reads the first forwarded hop, then X-Real-IP, then unknown', () => {
-    expect(clientAddress(headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }))).toBe('203.0.113.7');
-    expect(clientAddress(headers({ 'x-real-ip': ' 198.51.100.2 ' }))).toBe('198.51.100.2');
-    expect(clientAddress(headers({}))).toBe('unknown');
-  });
-});
-
 describe('TokenBucketLimiter', () => {
   it('allows a burst of perMinute, then asks the caller to wait', () => {
     let now = 0;
@@ -123,6 +114,14 @@ describe('TokenBucketLimiter', () => {
     expect(limiter.take('a').allowed).toBe(true);
     expect(limiter.take('a').allowed).toBe(true);
     expect(limiter.take('a').allowed).toBe(false);
+  });
+
+  it('peek answers what take would, and takes nothing', () => {
+    const limiter = new TokenBucketLimiter(1, 100, () => 0);
+    expect(limiter.peek('a')).toEqual({ allowed: true });
+    expect(limiter.peek('a')).toEqual({ allowed: true });
+    expect(limiter.take('a')).toEqual({ allowed: true });
+    expect(limiter.peek('a')).toEqual({ allowed: false, retryAfterSeconds: 60 });
   });
 
   it('keeps at most maxKeys buckets, dropping the least recently used', () => {

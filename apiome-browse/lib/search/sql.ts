@@ -94,13 +94,24 @@ export function hasVersionFilters(request: SearchRequest): boolean {
 /**
  * A small parameter registry: every value becomes `$n`, and repeated values reuse their slot so
  * the ten union members do not bind the same pattern ten times.
+ *
+ * PostgreSQL gives each `$n` one type, so a slot is reused only for the same value *and* type: the
+ * text `2026-01-01` and the date `2026-01-01` are two parameters (RCB-22, #7601).
  */
 export class Params {
   readonly values: unknown[] = [];
   private readonly index = new Map<string, string>();
 
-  add(value: unknown): string {
-    const key = typeof value === 'string' ? `s:${value}` : `j:${JSON.stringify(value)}`;
+  /**
+   * Bind a value.
+   *
+   * @param value - The value.
+   * @param sqlType - The SQL type the statement casts the slot to; leave it out for text patterns,
+   *   text arrays and limits, whose slots never meet.
+   * @returns The value's `$n`.
+   */
+  add(value: unknown, sqlType: 'date' | '' = ''): string {
+    const key = typeof value === 'string' ? `s:${sqlType}:${value}` : `j:${sqlType}:${JSON.stringify(value)}`;
     const hit = this.index.get(key);
     if (hit) return hit;
     this.values.push(value);
@@ -620,8 +631,8 @@ export function versionFilterClauses(
     clauses.push(`EXISTS (SELECT 1 FROM apiome.version_tags vt
                     WHERE vt.version_id = ${cols.versionPk} AND LOWER(vt.name) = ANY(${params.add(request.tags)}::text[]))`);
   }
-  if (request.after) clauses.push(`${cols.publishedAt} >= ${params.add(request.after)}::date`);
-  if (request.before) clauses.push(`${cols.publishedAt} < ${params.add(request.before)}::date`);
+  if (request.after) clauses.push(`${cols.publishedAt} >= ${params.add(request.after, 'date')}::date`);
+  if (request.before) clauses.push(`${cols.publishedAt} < ${params.add(request.before, 'date')}::date`);
   return clauses;
 }
 
@@ -684,18 +695,22 @@ function scopeFilters(request: SearchRequest, params: Params): string {
   return clauses.length > 0 ? clauses.join('\n      AND ') : 'TRUE';
 }
 
-/** The ORDER BY for the page, per sort mode. */
+/**
+ * The ORDER BY for the page, per sort mode. Every page runs the statement again, so each mode ends in
+ * the unique `hit_id`: without it PostgreSQL may order equal hits differently each time, and a page
+ * would repeat or skip some (RCB-21, #7600).
+ */
 export function orderBySql(sort: SearchRequest['sort']): string {
   switch (sort) {
     case 'newest':
-      return 'published_at DESC NULLS LAST, rank DESC, title ASC';
+      return 'published_at DESC NULLS LAST, rank DESC, title ASC, hit_id ASC';
     case 'oldest':
-      return 'published_at ASC NULLS LAST, rank DESC, title ASC';
+      return 'published_at ASC NULLS LAST, rank DESC, title ASC, hit_id ASC';
     case 'name':
-      return 'LOWER(name_key) ASC, rank DESC, published_at DESC NULLS LAST';
+      return 'LOWER(name_key) ASC, rank DESC, published_at DESC NULLS LAST, hit_id ASC';
     case 'relevance':
     default:
-      return 'rank DESC, published_at DESC NULLS LAST, title ASC';
+      return 'rank DESC, published_at DESC NULLS LAST, title ASC, hit_id ASC';
   }
 }
 
@@ -760,12 +775,13 @@ export function buildCatalogSearchSql(request: SearchRequest, options: CatalogSe
 
   // DBP-1.27: only the kinds the request asks for produce rows. The others are run only to be
   // counted (for the scope tabs), and not at all when the caller already has those counts. Every
-  // kind is capped on its own, so no kind can crowd another out.
+  // kind is capped on its own, so no kind can crowd another out. The cap is ordered (RCB-21, #7600):
+  // it keeps the kind's best matches, and the same ones on every page.
   const scope = scopeSql(request, params);
   const svFilter = scopeFilters(request, params);
   const capSlot = params.add(SEARCH_KIND_CAP);
   const capped = (kind: HitKind) =>
-    `      (SELECT ${HIT_COLUMNS.join(', ')} FROM (\n${MEMBERS[kind]({ request, params })}\n      ) member LIMIT ${capSlot})`;
+    `      (SELECT ${HIT_COLUMNS.join(', ')} FROM (\n${MEMBERS[kind]({ request, params })}\n      ) member ORDER BY rank DESC, hit_id ASC LIMIT ${capSlot})`;
   const wanted = runnable.filter((kind) => request.kinds.includes(kind));
   const others = options.otherKindCounts === false ? [] : runnable.filter((kind) => !request.kinds.includes(kind));
   const members = wanted.map(capped);

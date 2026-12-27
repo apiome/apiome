@@ -20,23 +20,25 @@ import {
 export function PactBadges({
   tenantSlug,
   projectSlug,
+  restApiBaseUrl,
   compact = false,
 }: {
   tenantSlug: string;
   projectSlug: string;
+  /** The REST root browsers reach, from the server (`publicConfig()`). */
+  restApiBaseUrl: string;
   compact?: boolean;
 }) {
   const [items, setItems] = useState<PactBadgeItem[]>([]);
 
   useEffect(() => {
-    const base = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
     const controller = new AbortController();
-    fetch(pactBadgesUrl(base, tenantSlug, projectSlug), { signal: controller.signal })
+    fetch(pactBadgesUrl(restApiBaseUrl, tenantSlug, projectSlug), { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((body) => setItems(parsePactBadges(body)))
       .catch(() => setItems([]));
     return () => controller.abort();
-  }, [tenantSlug, projectSlug]);
+  }, [restApiBaseUrl, tenantSlug, projectSlug]);
 
   if (items.length === 0) return null;
   return (

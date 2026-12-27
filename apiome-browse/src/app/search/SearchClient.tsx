@@ -25,6 +25,7 @@ import {
   type SearchScope,
 } from '../../../lib/search/kinds';
 import {
+  SEARCH_MAX_PAGE,
   SEARCH_SORTS,
   SEARCH_SORT_LABELS,
   patchSearchRequest,
@@ -326,6 +327,9 @@ export function SearchClient({
   const groups = useMemo(() => (grouped ? groupHitsByKind(rows) : [{ kind: null, rows }]), [grouped, rows]);
   const pageStart = response.total === 0 ? 0 : (response.page - 1) * response.perPage + 1;
   const pageEnd = Math.min(response.page * response.perPage, response.total);
+  // This tab fills every page that can be opened, and there are more results than those pages hold.
+  const reachable = SEARCH_MAX_PAGE * response.perPage;
+  const pagesCut = response.truncated && response.total >= reachable;
 
   return (
     <>
@@ -412,7 +416,7 @@ export function SearchClient({
                     {count !== null && (
                       <span className={`rounded-full px-1.5 text-[10.5px] tabular-nums ${active ? 'bg-[var(--brand-soft)] text-[var(--brand-soft-text)]' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'}`}>
                         {formatCount(count)}
-                        {scope === 'all' && response.truncated ? '+' : ''}
+                        {scope === 'all' && response.totalIsFloor ? '+' : ''}
                       </span>
                     )}
                   </button>
@@ -485,7 +489,7 @@ export function SearchClient({
                       ) : (
                         <>
                           <span className="font-semibold text-zinc-900 dark:text-zinc-50">
-                            {response.truncated && request.scope === 'all' ? 'More than ' : ''}
+                            {response.totalIsFloor && request.scope === 'all' ? 'More than ' : ''}
                             {formatCount(response.total)} {response.total === 1 ? 'result' : 'results'}
                           </span>
                           {hasText && (
@@ -605,6 +609,11 @@ export function SearchClient({
 
                   {response.pageCount > 1 && (
                     <Pagination page={response.page} pageCount={response.pageCount} onPage={(p) => go(patchSearchRequest(request, { page: p > 1 ? String(p) : null }))} />
+                  )}
+                  {pagesCut && (
+                    <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
+                      Only the first {formatCount(reachable)} results can be opened. Narrow the search to see the rest.
+                    </p>
                   )}
                 </>
               )}

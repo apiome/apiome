@@ -38,6 +38,16 @@ export class DatabaseUnavailableError extends Error {
 /** What the `503` says. */
 const UNAVAILABLE_TEXT = 'The API Library is temporarily unavailable. Try again shortly.';
 
+/**
+ * The answer to a request its visitor gave up on: nobody reads it, and the access log shows it apart
+ * from a failure (`499`, as nginx writes it).
+ *
+ * @returns An empty `499` response.
+ */
+export function abandonedResponse(): Response {
+  return new Response(null, { status: 499 });
+}
+
 /** The headers of every `503` Browse answers for the database. */
 function unavailableHeaders(contentType: string): Record<string, string> {
   return {

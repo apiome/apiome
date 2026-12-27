@@ -5,7 +5,7 @@
  * arbitrary API hosts (CORS), so the Try It panel relays composed requests through the browse
  * server. An unguarded relay is an SSRF hole, so every dispatch is wrapped in strict guardrails:
  *
- * - **Target allow-policy** — only the version's mock origin, the origins declared by the spec's
+ * - **Target allow-policy** — only the version's mock base URL, the origins declared by the spec's
  *   `servers[]` (from `apiome.version_server`), and user-confirmed custom hosts are relayed;
  *   everything else is refused (HTTP 403 with a `detail` message, per the contract in
  *   `send.ts`).
@@ -14,15 +14,19 @@
  *   169.254.169.254), loopback, CGNAT, or another non-public range. The route handler
  *   additionally re-resolves inside the socket connect (see `route.ts`), so a DNS-rebinding
  *   flip between check and connect is also caught. Redirects are followed manually and every
- *   hop is re-checked. The operator-configured mock origin is the one exemption: it is
- *   deployment infrastructure (often `localhost` in dev) and is only reachable when the target
- *   matches that exact origin.
+ *   hop is re-checked. The version's own mock is the one exemption: it is deployment
+ *   infrastructure (often `localhost` in dev). It holds only for a request whose target is the
+ *   mock, on the first hop, under the version's mock base URL; a redirect never earns it
+ *   (RCB-6, #7585).
  * - **Caps** — response bodies are truncated at {@link MAX_RESPONSE_BYTES} (flagged via the
- *   envelope's `truncated`), and the whole exchange (all redirect hops + body) is aborted at
+ *   envelope's `truncated`), and the whole exchange (DNS, all redirect hops, body) is aborted at
  *   {@link RELAY_TIMEOUT_MS}.
- * - **Credential hygiene** — cookies are stripped in both directions, `Authorization`/API-key
- *   headers are dropped when a redirect changes origin, and nothing here logs or persists
+ * - **Credential hygiene** — cookies are stripped in both directions, only the headers in
+ *   {@link CROSS_ORIGIN_HEADERS} survive a redirect to another origin (an API-key scheme may use any
+ *   header name, so a list of secret names cannot be complete), and nothing here logs or persists
  *   request contents.
+ * - **Fixed failure phrases** — the notice of a failed connection never carries the HTTP client's
+ *   own error text, which names internal addresses (RCB-7, #7586).
  *
  * The response envelope (`{ status, statusText, headers, body, bodyEncoding, durationMs,
  * sizeBytes, truncated, gateway? }`) matches what `sendViaProxy` in `send.ts` unwraps; upstream
@@ -60,7 +64,7 @@ export const MAX_RESPONSE_BYTES = 1024 * 1024;
 /** Maximum accepted outgoing request-body size in bytes (1 MiB). */
 export const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 
-/** Total wall-clock budget for one relayed exchange (all redirect hops + body read). */
+/** Total wall-clock budget for one relayed exchange (DNS, all redirect hops, body read). */
 export const RELAY_TIMEOUT_MS = 10_000;
 
 /** Maximum redirect hops followed before the final 3xx is relayed as-is. */
@@ -142,6 +146,10 @@ const FORBIDDEN_METHODS = new Set(['CONNECT', 'TRACE', 'TRACK']);
 
 /** RFC 7230 header-name token. */
 const HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+/** A character the HTTP client refuses in a header value: only tab, printable ASCII and Latin-1
+ * can be sent. */
+const UNSENDABLE_HEADER_VALUE_RE = /[^\t\x20-\x7e\x80-\xff]/;
 
 const MAX_URL_LENGTH = 8192;
 const MAX_HEADER_COUNT = 64;
@@ -256,7 +264,7 @@ export function parseRelayEnvelope(
     if (
       typeof value !== 'string' ||
       value.length > MAX_HEADER_VALUE_LENGTH ||
-      /[\r\n\0]/.test(value)
+      UNSENDABLE_HEADER_VALUE_RE.test(value)
     ) {
       return { ok: false, detail: `Invalid value for header ${name}.` };
     }
@@ -393,10 +401,8 @@ function isBlockedIpv6(groups: number[]): boolean {
   const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
   const embeddedV4 = g6 * 0x10000 + g7;
 
-  // :: (unspecified) and ::1 (loopback).
-  if (groups.slice(0, 7).every((g) => g === 0)) {
-    if (g7 === 0 || g7 === 1) return true;
-  }
+  // ::/96 — unspecified (::), loopback (::1) and the deprecated IPv4-compatible ::a.b.c.d.
+  if (groups.slice(0, 6).every((g) => g === 0)) return true;
   // ::ffff:a.b.c.d IPv4-mapped — judge by the embedded IPv4 address.
   if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
     return isBlockedIpv4(embeddedV4);
@@ -405,6 +411,9 @@ function isBlockedIpv6(groups: number[]): boolean {
   if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
     return isBlockedIpv4(embeddedV4);
   }
+  if (g0 === 0x0064 && g1 === 0xff9b && g2 === 1) return true; // 64:ff9b:1::/48 local-use NAT64
+  if (g0 === 0x2001 && g1 === 0) return true; // 2001::/32 Teredo
+  if (g0 === 0x2001 && g1 === 0x0db8) return true; // 2001:db8::/32 documentation
   // 2002::/16 6to4 — the IPv4 address is embedded in groups 1-2.
   if (g0 === 0x2002) {
     return isBlockedIpv4(g1 * 0x10000 + g2);
@@ -421,7 +430,8 @@ function isBlockedIpv6(groups: number[]): boolean {
  *
  * Blocked: RFC1918, loopback, link-local (169.254.0.0/16 — covers cloud metadata endpoints),
  * CGNAT, "this network", documentation/benchmarking, multicast/reserved, their IPv6
- * equivalents, and IPv6 forms that embed a blocked IPv4 address (mapped, NAT64, 6to4).
+ * equivalents, IPv6 forms that embed a blocked IPv4 address (mapped, NAT64, 6to4), and
+ * IPv4-compatible, local-use NAT64 and Teredo addresses whatever they embed.
  * Unparseable input is blocked (fail closed).
  *
  * @param ip - A textual IPv4/IPv6 address (IPv6 may be bracketed, as in URL hostnames).
@@ -442,9 +452,10 @@ export function isBlockedIp(ip: string): boolean {
 
 /** The server-side allow-policy inputs, derived from the browsed version. */
 export interface RelayPolicy {
-  /** The version's mock origin (from `APIOME_MOCK_PUBLIC_BASE_URL`), or null when its mock is
-   * disabled. This operator-configured origin is exempt from the IP guard. */
-  mockOrigin: string | null;
+  /** The version's mock base URL, `{APIOME_MOCK_PUBLIC_BASE_URL}/{tenant}/{project}/{version}`, or
+   * null when its mock is disabled or the site has no mock server configured. The first hop of a
+   * `mock` target is exempt from the IP guard, and must be under this URL. */
+  mockBaseUrl: string | null;
   /** Origins declared by the version's spec `servers[]` (variable defaults substituted). */
   specOrigins: string[];
 }
@@ -508,13 +519,31 @@ export function deriveAllowedSpecOrigins(rows: VersionServerRow[]): string[] {
   return [...origins];
 }
 
+/**
+ * Whether a URL is under a base URL: the same origin, and a path below the base's path. Both are
+ * compared as parsed, so `..` segments are resolved first.
+ *
+ * @param url - The parsed URL to test.
+ * @param baseUrl - The base URL, with or without a trailing slash.
+ * @returns True when `url` is under `baseUrl`; false when `baseUrl` is not a valid URL.
+ */
+function isUnderBaseUrl(url: URL, baseUrl: string): boolean {
+  let base: URL;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    return false;
+  }
+  return url.origin === base.origin && url.pathname.startsWith(`${base.pathname.replace(/\/+$/, '')}/`);
+}
+
 /** Outcome of {@link checkTargetAllowed}. */
 export type TargetVerdict = { allowed: true } | { allowed: false; detail: string };
 
 /**
  * Apply the host allow-policy to the composed request's target.
  *
- * - `mock` targets must match the version's mock origin exactly (and the mock must be enabled).
+ * - `mock` targets must be under the version's mock base URL (and the mock must be enabled).
  * - `spec` targets must match one of the origins declared by the spec's `servers[]`.
  * - `custom` targets require the user's explicit confirmation flag.
  *
@@ -543,10 +572,10 @@ export function checkTargetAllowed(
 
   switch (target.kind) {
     case 'mock':
-      if (!policy.mockOrigin) {
-        return { allowed: false, detail: 'Mock is not enabled for this version.' };
+      if (!policy.mockBaseUrl) {
+        return { allowed: false, detail: 'The mock is not available for this version.' };
       }
-      if (url.origin !== policy.mockOrigin) {
+      if (!isUnderBaseUrl(url, policy.mockBaseUrl)) {
         return { allowed: false, detail: "The target does not match this version's mock server." };
       }
       return { allowed: true };
@@ -592,13 +621,16 @@ const DROPPED_REQUEST_HEADERS = new Set([
   'accept-encoding',
 ]);
 
-/** Credential-bearing headers dropped when a redirect leaves the current origin. */
-const SENSITIVE_HEADERS = new Set([
-  'authorization',
-  'proxy-authorization',
-  'x-api-key',
-  'api-key',
-  'x-auth-token',
+/**
+ * The only request headers that follow a redirect to another origin. An allow-list, because an API
+ * key may travel in a header of any name. `accept-encoding` is the relay's own `identity`.
+ */
+const CROSS_ORIGIN_HEADERS = new Set([
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'content-type',
+  'user-agent',
 ]);
 
 /** Response headers never relayed back: cookies (credential hygiene). */
@@ -624,18 +656,15 @@ export function sanitizeRequestHeaders(headers: Record<string, string>): Record<
 }
 
 /**
- * Drop credential-bearing headers (used when a redirect changes origin).
+ * Keep only the headers that may follow a redirect to another origin.
  *
  * @param headers - The current sanitized header map.
- * @returns A new header map without {@link SENSITIVE_HEADERS}.
+ * @returns A new header map with only {@link CROSS_ORIGIN_HEADERS}.
  */
-export function stripSensitiveHeaders(headers: Record<string, string>): Record<string, string> {
-  const clean: Record<string, string> = {};
-  for (const [name, value] of Object.entries(headers)) {
-    if (SENSITIVE_HEADERS.has(name.toLowerCase())) continue;
-    clean[name] = value;
-  }
-  return clean;
+export function crossOriginHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => CROSS_ORIGIN_HEADERS.has(name.toLowerCase()))
+  );
 }
 
 /**
@@ -774,14 +803,60 @@ function headerValue(
   return undefined;
 }
 
-/** True when the error (or its cause chain) carries {@link SSRF_BLOCKED_CODE}. */
-function isSsrfBlockedError(err: unknown): boolean {
+/** The `code`s of an error and its cause chain, outermost first. */
+function errorCodes(err: unknown): string[] {
+  const codes: string[] = [];
   let current: unknown = err;
   for (let depth = 0; depth < 8 && isObject(current); depth++) {
-    if (current.code === SSRF_BLOCKED_CODE) return true;
+    if (typeof current.code === 'string') codes.push(current.code);
     current = current.cause;
   }
-  return false;
+  return codes;
+}
+
+/** True when the error (or its cause chain) carries {@link SSRF_BLOCKED_CODE}. */
+function isSsrfBlockedError(err: unknown): boolean {
+  return errorCodes(err).includes(SSRF_BLOCKED_CODE);
+}
+
+const TLS_FAILURE = 'its TLS certificate could not be verified';
+
+/** What the caller is told about a failed connection, by error code. */
+const FAILURE_PHRASES = new Map<string, string>([
+  ['ECONNREFUSED', 'the connection was refused'],
+  ['ENOTFOUND', 'the host name could not be resolved'],
+  ['EAI_AGAIN', 'the host name could not be resolved'],
+  ['ENODATA', 'the host name could not be resolved'],
+  ['ESERVFAIL', 'the host name could not be resolved'],
+  ['ETIMEOUT', 'the host name could not be resolved'],
+  ['EHOSTUNREACH', 'the host is unreachable'],
+  ['ENETUNREACH', 'the host is unreachable'],
+  ['ETIMEDOUT', 'the connection timed out'],
+  ['UND_ERR_CONNECT_TIMEOUT', 'the connection timed out'],
+  ['ECONNRESET', 'the connection was closed'],
+  ['EPIPE', 'the connection was closed'],
+  ['UND_ERR_SOCKET', 'the connection was closed'],
+  ['CERT_HAS_EXPIRED', TLS_FAILURE],
+  ['DEPTH_ZERO_SELF_SIGNED_CERT', TLS_FAILURE],
+  ['SELF_SIGNED_CERT_IN_CHAIN', TLS_FAILURE],
+  ['UNABLE_TO_GET_ISSUER_CERT_LOCALLY', TLS_FAILURE],
+  ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', TLS_FAILURE],
+  ['ERR_TLS_CERT_ALTNAME_INVALID', TLS_FAILURE],
+]);
+
+/**
+ * Describe a failed exchange without repeating the HTTP client's error text, which names the
+ * address it connected to.
+ *
+ * @param err - What the HTTP client threw.
+ * @returns One of a fixed set of phrases.
+ */
+function failurePhrase(err: unknown): string {
+  for (const code of errorCodes(err)) {
+    const phrase = FAILURE_PHRASES.get(code);
+    if (phrase) return phrase;
+  }
+  return 'the request failed';
 }
 
 /** Build a synthesized gateway envelope (upstream unreachable / timed out). */
@@ -811,6 +886,30 @@ function isIpLiteral(hostname: string): boolean {
   return parseIpv4(hostname) !== null || parseIpv6(hostname) !== null;
 }
 
+/** True for `localhost` and the names under it, which are loopback by definition (RFC 6761). */
+function isLocalhostName(hostname: string): boolean {
+  return /(^|\.)localhost\.?$/i.test(hostname);
+}
+
+/**
+ * Wait for a promise, but no longer than until the signal aborts. The work itself is not stopped;
+ * its late result is ignored.
+ *
+ * @param work - The promise to wait for.
+ * @param signal - The signal that ends the wait.
+ * @returns The promise's result; rejects when the signal aborts first.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolvePromise, rejectPromise) => {
+    const onAbort = () => rejectPromise(new Error('aborted'));
+    if (signal.aborted) onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    work
+      .then(resolvePromise, rejectPromise)
+      .finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
 /**
  * The verdict of {@link guardTargetHost}: `ok`, or a refusal (`refused`: the host is not public)
  * or a gateway failure (`gateway`: the host could not be resolved).
@@ -829,19 +928,23 @@ export type HostGuardVerdict =
  *
  * @param hostname The URL's hostname (IPv6 literals may keep their brackets).
  * @param resolve Resolves a hostname to all of its addresses.
+ * @param signal Ends the wait for `resolve` when it aborts; the host then counts as not resolved.
  * @returns The verdict.
  */
 export async function guardTargetHost(
   hostname: string,
-  resolve: (hostname: string) => Promise<string[]>
+  resolve: (hostname: string) => Promise<string[]>,
+  signal?: AbortSignal
 ): Promise<HostGuardVerdict> {
   const bare = bareHostname(hostname);
   if (isIpLiteral(bare)) {
     return isBlockedIp(bare) ? { ok: false, refused: SSRF_REFUSAL_DETAIL } : { ok: true };
   }
+  if (isLocalhostName(bare)) return { ok: false, refused: SSRF_REFUSAL_DETAIL };
   let addresses: string[];
   try {
-    addresses = await resolve(bare);
+    const lookup = resolve(bare);
+    addresses = await (signal ? untilAborted(lookup, signal) : lookup);
   } catch {
     return { ok: false, gateway: `Could not resolve host ${bare}.` };
   }
@@ -893,9 +996,9 @@ async function readBodyCapped(
  *
  * Redirects are followed manually (up to `maxRedirects`, then the 3xx is relayed as-is) so the
  * IP guard re-runs on every hop; 303 — and 301/302 on non-GET — rewrite to GET and drop the
- * body, and credential headers are stripped when a hop changes origin. The operator-configured
- * mock origin is the only hop exempt from the IP guard (it is deployment infrastructure, often
- * loopback in dev).
+ * body, and only {@link CROSS_ORIGIN_HEADERS} are kept when a hop changes origin. The first hop of
+ * a `mock` target is the only one exempt from the IP guard (the mock is deployment infrastructure,
+ * often loopback in dev); no redirect is, wherever it leads.
  *
  * Upstream connection failures and timeouts come back as synthesized 502/504 envelopes rather
  * than refusals, because the target was legitimate — it just did not answer.
@@ -930,6 +1033,14 @@ export async function executeRelay(
   const elapsed = () => Math.max(0, now() - started);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timedOut = (): RelayOutcome => ({
+    kind: 'response',
+    envelope: gatewayEnvelope(
+      504,
+      `Relay notice: the target did not respond within ${timeoutMs / 1000}s, so the request was aborted.`,
+      elapsed()
+    ),
+  });
 
   try {
     let url = new URL(request.url);
@@ -938,9 +1049,11 @@ export async function executeRelay(
     let body = request.body;
 
     for (let hop = 0; hop <= maxRedirects; hop++) {
-      const exempt = policy.mockOrigin !== null && url.origin === policy.mockOrigin;
+      // `checkTargetAllowed` has established that a mock target's URL is under the version's mock.
+      const exempt = hop === 0 && request.target.kind === 'mock';
       if (!exempt) {
-        const guard = await guardTargetHost(url.hostname, resolve);
+        const guard = await guardTargetHost(url.hostname, resolve, controller.signal);
+        if (controller.signal.aborted) return timedOut();
         if (!guard.ok) {
           if (guard.refused) return { kind: 'refused', detail: guard.refused };
           return {
@@ -952,33 +1065,29 @@ export async function executeRelay(
 
       let response: RelayHttpResponse;
       try {
-        response = await httpRequest(url.toString(), {
-          method,
-          headers,
-          body,
-          signal: controller.signal,
-          ipGuard: !exempt,
-        });
+        // undici does not act on an abort until it has connected, which includes the DNS lookup.
+        response = await untilAborted(
+          httpRequest(url.toString(), {
+            method,
+            headers,
+            body,
+            signal: controller.signal,
+            ipGuard: !exempt,
+          }),
+          controller.signal
+        );
       } catch (err) {
         if (isSsrfBlockedError(err)) {
           return { kind: 'refused', detail: SSRF_REFUSAL_DETAIL };
         }
         if (controller.signal.aborted) {
-          return {
-            kind: 'response',
-            envelope: gatewayEnvelope(
-              504,
-              `Relay notice: the target did not respond within ${timeoutMs / 1000}s, so the request was aborted.`,
-              elapsed()
-            ),
-          };
+          return timedOut();
         }
-        const message = err instanceof Error ? err.message : String(err);
         return {
           kind: 'response',
           envelope: gatewayEnvelope(
             502,
-            `Relay notice: could not reach ${url.origin} (${message}).`,
+            `Relay notice: could not reach ${url.origin} (${failurePhrase(err)}).`,
             elapsed()
           ),
         };
@@ -1013,7 +1122,7 @@ export async function executeRelay(
             );
           }
           if (next.origin !== url.origin) {
-            headers = stripSensitiveHeaders(headers);
+            headers = crossOriginHeaders(headers);
           }
           url = next;
           continue;

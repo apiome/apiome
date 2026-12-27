@@ -8,6 +8,7 @@ import { hitHref } from '../../../../lib/search/hits';
 import { formatCount } from '../../../../lib/format';
 import { HIT_KIND_LABELS, scopeOfKind, type HitKind } from '../../../../lib/search/kinds';
 import { parseQuery, textNeedles } from '../../../../lib/search/query';
+import { retryAfterMs } from '../../../../lib/http/retryAfter';
 import { suggestUrl, toSearchParams } from '../../../../lib/search/params';
 import { sanitizeSearchInput } from '../../utils/searchValidation';
 import { HitRow } from './HitRow';
@@ -57,6 +58,8 @@ export function SearchPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<SuggestResponse | null>(null);
+  /** The last suggestion request failed: say so, rather than that nothing matches (RCB-22, #7601). */
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
@@ -64,6 +67,8 @@ export function SearchPalette() {
   const listRef = useRef<HTMLUListElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const requestSeq = useRef(0);
+  /** On the `performance.now()` clock, the time before which no suggestion request is sent: the last one was over the limit (#8097). */
+  const waitUntil = useRef(0);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -77,6 +82,7 @@ export function SearchPalette() {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery(initial);
     setResult(null);
+    setFailed(false);
     setActive(0);
     setRecent(readRecentSearches());
     setOpen(true);
@@ -135,27 +141,49 @@ export function SearchPalette() {
     const q = query.trim();
     if (!q) {
       setResult(null);
+      setFailed(false);
       setLoading(false);
       return;
     }
     const seq = ++requestSeq.current;
+    const controller = new AbortController();
     setLoading(true);
-    const timer = setTimeout(async () => {
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      let waiting = false;
       try {
-        const res = await fetch(suggestUrl(q), { cache: 'no-store' });
+        const res = await fetch(suggestUrl(q), { cache: 'no-store', signal: controller.signal });
+        // Over the limit: keep what the palette shows, and ask again when the server says so.
+        if (res.status === 429 && !controller.signal.aborted) {
+          const wait = retryAfterMs(res.headers.get('Retry-After'));
+          waitUntil.current = performance.now() + wait;
+          waiting = true;
+          timer = setTimeout(ask, wait);
+          return;
+        }
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as SuggestResponse;
         if (seq === requestSeq.current) {
           setResult(body);
+          setFailed(false);
           setActive(0);
         }
       } catch {
-        if (seq === requestSeq.current) setResult({ q, rows: [], total: 0, totalAllKinds: 0, kinds: [], tookMs: 0 });
+        // Clearing the box or closing does not advance `seq`: an abort is not a failure.
+        if (seq === requestSeq.current && !controller.signal.aborted) {
+          setResult(null);
+          setFailed(true);
+        }
       } finally {
-        if (seq === requestSeq.current) setLoading(false);
+        if (seq === requestSeq.current && !waiting) setLoading(false);
       }
-    }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    };
+    timer = setTimeout(ask, Math.max(DEBOUNCE_MS, waitUntil.current - performance.now()));
+    // Typing on, clearing the box or closing drops the request, and the server cancels its search (#7615).
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, open]);
 
   const needles = useMemo(() => textNeedles(parseQuery(query)), [query]);
@@ -361,6 +389,11 @@ export function SearchPalette() {
               </li>
             );
           })}
+          {q && !loading && failed && (
+            <li className="px-3 py-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400" role="presentation">
+              Suggestions are not available right now. Try again in a moment, or press Enter to run the full search.
+            </li>
+          )}
           {q && !loading && result && result.rows.length === 0 && (
             <li className="px-3 py-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400" role="presentation">
               Nothing in the latest versions matches <span className="font-mono">&ldquo;{q}&rdquo;</span>. Press Enter to search every version and filter.
