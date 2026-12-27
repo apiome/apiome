@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 
 import pytest
@@ -177,3 +178,33 @@ def test_load_json_schema_file_from_url(httpx_mock: object) -> None:
     document = load_json_schema_file(url)
 
     assert document["title"] == "Email"
+
+
+_BOM = b"\xef\xbb\xbf"
+
+
+@pytest.mark.parametrize("name", ["spec.json", "spec.yaml"])
+def test_local_file_with_a_bom_is_read_without_it(tmp_path: Path, name: str) -> None:
+    """A UTF-8 byte-order mark (PowerShell ``Out-File``) is not part of the document (#7688)."""
+    path = tmp_path / name
+    path.write_bytes(_BOM + _OPENAPI_JSON.encode("utf-8"))
+
+    assert read_document_text(str(path))[0] == _OPENAPI_JSON
+    assert load_openapi_file(str(path))["info"]["title"] == "Remote API"
+
+
+def test_stdin_is_decoded_as_utf8_whatever_the_locale(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Piped bytes are UTF-8, not the locale's encoding, and a BOM is removed (#7688)."""
+    text = '{"title": "Caf\u00e9 \u2014 \u65e5\u672c"}'
+    stdin = TextIOWrapper(BytesIO(_BOM + text.encode("utf-8")), encoding="cp1252")
+    monkeypatch.setattr("sys.stdin", stdin)
+
+    assert read_document_text("-") == (text, None)
+
+
+def test_url_body_with_a_bom_is_read_without_it(httpx_mock: object) -> None:
+    """A served file that starts with a BOM parses like the local one (#7688)."""
+    url = "https://example.com/openapi.json"
+    httpx_mock.add_response(url=url, content=_BOM + _OPENAPI_JSON.encode("utf-8"))  # type: ignore[attr-defined]
+
+    assert load_openapi_file(url)["info"]["title"] == "Remote API"

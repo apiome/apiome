@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -37,6 +37,7 @@ jest.mock('@lib/auth/session-client', () => ({
   useAuthSession: () => ({ data: { user: { user_id: 'u-1', current_tenant_id: 't-1' } } }),
 }));
 
+import { guardedPush } from '../src/app/hooks/leaveCheck';
 import ProductEditorClient from '../src/app/ade/dashboard/products/[slug]/ProductEditorClient';
 import {
   draftFromPlan,
@@ -268,6 +269,17 @@ describe('Plans section', () => {
       ],
     });
     expect(patch.body).not.toHaveProperty('slug');
+  });
+
+  it('asks before leaving with an unsaved plan (RCU-62, #7866)', async () => {
+    const leave = jest.fn();
+    await renderEditor();
+    fireEvent.click(screen.getByTestId('plan-new'));
+    const editor = await screen.findByTestId('plan-editor');
+    fireEvent.change(within(editor).getByLabelText(/^Name/), { target: { value: 'Partner' } });
+    act(() => guardedPush({ push: leave }, '/ade/dashboard'));
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    expect(leave).not.toHaveBeenCalled();
   });
 
   it('deletes a plan after a confirmation', async () => {

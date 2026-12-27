@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.799.4**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.799.8**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `versions` · 71 operations
 
@@ -532,6 +532,8 @@ Request body for version branch from revision.
 **Version Branch Merge**
 
 Execute merge into target branch: new revision with two parents, three-way materialization.
+
+Schemas are merged; paths, servers and security schemes are copied from the target tip.
 
 Operation id: `version_branch_merge_v1_versions__tenant_slug___project_id__version_branches_merge_post`
 

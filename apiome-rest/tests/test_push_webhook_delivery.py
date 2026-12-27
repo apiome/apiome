@@ -205,10 +205,10 @@ def test_a_subscription_to_an_internal_host_is_never_sent_and_keeps_no_preview()
         patch("app.push_webhook_delivery.decrypt_signing_secret", return_value="secret"),
         patch("app.ssrf_guard._resolve_host_ips", return_value=["10.0.0.5"]),
         patch("app.ssrf_guard.settings.ssrf_allow_private", False),
-        patch("httpx.HTTPTransport.handle_request") as transport,
+        patch("httpcore.SyncBackend.connect_tcp") as connect,
     ):
         deliver_one_due_event(db, _row(subscription_url="https://internal-host.corp/hook"))
-    transport.assert_not_called()
+    connect.assert_not_called()
     kw = db.finalize_push_webhook_delivery_attempt.call_args[1]
     assert kw["http_status"] is None
     assert kw["response_body_preview"] is None

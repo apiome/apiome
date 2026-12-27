@@ -134,7 +134,14 @@ credentials in the URL, and every resolved address must be public. That second c
 an allowlisted-but-internal address (`http://169.254.169.254/…`) from turning the mock into a
 confused deputy. Redirects are never followed — chasing one would deliver to a URL no entry
 authorized. A deployment whose receiver legitimately runs beside it (a CI job's own listener) opts
-into private targets explicitly with `--callback-allow-private`.
+into private targets explicitly with `--callback-allow-private`. The REST API's
+`APIOME_SSRF_ALLOW_PRIVATE` has no effect on the mock.
+
+The host is looked up once for each connection, and the mock connects to the address it checked. A
+name that resolves to a private address, even only on a retry, ends the delivery as `rejected`. A
+name that does not resolve counts as an attempt without an answer, and is retried like one.
+Outbound proxy variables (`HTTPS_PROXY`) are ignored, because a proxy would look the host up itself.
+The attempt ceiling covers the whole attempt: DNS, connection, request and answer.
 
 ### Deterministic retries
 

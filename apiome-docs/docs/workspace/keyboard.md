@@ -114,6 +114,9 @@ immediately; `Esc` closes the pane.
 Generated from the shortcut registry (`apiome-ui/lib/shortcuts.ts`); a test fails if a shortcut
 is added there without a row here.
 
+While a dialog, a pane or a menu has the focus, only the shortcuts marked “even while typing” work: a
+single key such as `N` or `G` does nothing to the page behind it.
+
 | Shortcut | Does | Where |
 |---|---|---|
 | `⌘ K` | Open the command palette | Anywhere, even while typing |

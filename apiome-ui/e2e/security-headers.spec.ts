@@ -26,6 +26,7 @@ for (const route of ROUTES) {
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(headers['permissions-policy']).toContain('camera=()');
+    expect(headers['x-robots-tag']).toBe('noindex, nofollow');
     expect(headers['x-powered-by']).toBeUndefined();
   });
 }
@@ -37,4 +38,13 @@ test('the test-drive viewer keeps its own same-origin framing policy', async ({ 
   expect(headers['content-security-policy']).toContain("frame-ancestors 'self'");
   expect(headers['x-frame-options']).toBeUndefined();
   expect(headers['referrer-policy']).toBe('no-referrer');
+  expect(headers['x-robots-tag']).toBe('noindex, nofollow');
+});
+
+test('/robots.txt asks every crawler to stay out, signed out', async ({ request }) => {
+  const response = await request.get('/robots.txt', { maxRedirects: 0 });
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/plain');
+  expect(await response.text()).toMatch(/User-Agent: \*\nDisallow: \/\n/i);
 });

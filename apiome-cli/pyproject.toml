@@ -28,6 +28,9 @@ dependencies = [
     # Round-trip YAML loader for `apiome lint --fix` file rewrites (GVM-3.3): keeps comments,
     # key order and quoting, which the yaml12 / PyYAML loaders drop.
     "ruamel.yaml>=0.18",
+    # Searches with a schema's `pattern` (#7686): reads ECMAScript syntax `re` does not, such as
+    # \p{L} and (?<name>…), and can stop a match that backtracks. apiome-rest uses it too.
+    "regex>=2024.4.16",
 ]
 
 [project.scripts]

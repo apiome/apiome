@@ -51,9 +51,24 @@ export function inAppNavigationTarget(
   const linkTarget = anchor.getAttribute('target');
   if (linkTarget && linkTarget !== '_self') return null;
 
+  return leavingDestination(anchor.getAttribute('href') ?? '', location);
+}
+
+/**
+ * Where an address leads, or `null` when going there would not leave the current screen inside the
+ * app: the same path and query (at most another hash), another origin, or not an address at all.
+ *
+ * @param href The address, absolute or relative.
+ * @param location The current location (injectable for tests). Defaults to `window.location`.
+ * @returns The destination as `pathname + search + hash` (ready for `router.push`), or `null`.
+ */
+export function leavingDestination(
+  href: string,
+  location: Pick<Location, 'href' | 'origin' | 'pathname' | 'search'> = window.location
+): string | null {
   let url: URL;
   try {
-    url = new URL(anchor.getAttribute('href') ?? '', location.href);
+    url = new URL(href, location.href);
   } catch {
     return null;
   }
@@ -95,6 +110,18 @@ export function pushUnsavedGuardSentinel(): void {
   );
 }
 
+/** How many of the guard's own traversals ({@link silentHistoryGo}) are under way. */
+let silentTraversals = 0;
+
+/**
+ * Whether the guard itself is moving through history, so a `popstate` is not the reader's Back.
+ *
+ * @returns True while a {@link silentHistoryGo} has not finished.
+ */
+export function isSilentTraversal(): boolean {
+  return silentTraversals > 0;
+}
+
 /**
  * Traverse history by `delta` while hiding the resulting `popstate` from every other listener.
  *
@@ -108,9 +135,11 @@ export function pushUnsavedGuardSentinel(): void {
 export function silentHistoryGo(delta: number): Promise<void> {
   return new Promise((resolve) => {
     let done = false;
+    silentTraversals += 1;
     const finish = () => {
       if (done) return;
       done = true;
+      silentTraversals -= 1;
       window.removeEventListener('popstate', swallow, true);
       resolve();
     };
@@ -124,13 +153,21 @@ export function silentHistoryGo(delta: number): Promise<void> {
   });
 }
 
+/** The removal under way, if any: the traversal is asynchronous, and a second one would go too far. */
+let removal: Promise<void> | null = null;
+
 /**
  * Drop the sentinel when it is the current entry, so a clean screen leaves no duplicate behind.
+ * Calls made while a removal is under way share it.
  *
  * @returns Resolves when the history is back on the original entry (immediately when there was
  *   no sentinel to remove).
  */
 export function removeUnsavedGuardSentinel(): Promise<void> {
+  if (removal) return removal;
   if (!isUnsavedGuardSentinel(window.history.state)) return Promise.resolve();
-  return silentHistoryGo(-1);
+  removal = silentHistoryGo(-1).then(() => {
+    removal = null;
+  });
+  return removal;
 }

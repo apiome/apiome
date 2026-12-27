@@ -19,11 +19,17 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
+}));
+
+import ShortcutsHost from '../src/app/components/shell/ShortcutsHost';
 import RolesClient from '../src/app/ade/dashboard/roles/RolesClient';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 import { DOCS_MEMBERS, DOCS_ROLES } from './helpers/access-docs-data';
@@ -485,6 +491,45 @@ describe('the unsaved-changes guard', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     expect(await screen.findByTestId('roles-new-dialog')).toBeInTheDocument();
+  });
+
+  it('asks before a G-jump leaves the page, and Cancel keeps the draft (RCU-62, #7866)', async () => {
+    mockApi();
+    await renderRoles();
+    render(<ShortcutsHost currentTenantId="t-1" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Billing View' }));
+
+    fireEvent.keyDown(document.body, { key: 'g' });
+    fireEvent.keyDown(document.body, { key: 'p' });
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId('unsaved-changes-cancel'));
+    expect(screen.getByTestId('roles-save-bar')).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('asks on a link, and Save stores the role before leaving', async () => {
+    const calls = mockApi();
+    await renderRoles();
+    await userEvent.click(screen.getByRole('button', { name: 'Billing View' }));
+
+    await userEvent.click(screen.getByRole('link', { name: 'Members' }));
+    await userEvent.click(await screen.findByTestId('unsaved-changes-save'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/members'));
+    expect(calls.find((call) => call.method === 'PUT')?.url).toContain('role-owner');
+  });
+
+  it('stays, and says why, when that save is refused', async () => {
+    mockApi({ failWrite: { match: 'PUT', error: 'The access service refused the change' } });
+    await renderRoles();
+    await userEvent.click(screen.getByRole('button', { name: 'Billing View' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Members' }));
+    await userEvent.click(await screen.findByTestId('unsaved-changes-save'));
+
+    expect(await screen.findByTestId('roles-error')).toHaveTextContent('refused the change');
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('does not ask when there is nothing to lose', async () => {

@@ -14,7 +14,8 @@
  *   the workspace's. A scheduled run needs a target, which only an override can name. **Add
  *   override** / **Edit** open the override dialog; **Remove** deletes one.
  *
- * Each section reads, fails and retries on its own.
+ * Each section reads, fails and retries on its own. Leaving with unsaved defaults or an unsaved
+ * override asks first; the page holds one guard over both.
  */
 
 import * as React from 'react';
@@ -35,6 +36,9 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { PactsTabs } from '../pactOverview/PactsTabs';
 import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
+import { useUnsavedChangesGuard } from '@/app/hooks/useUnsavedChangesGuard';
+import { useDialogDismissGuard } from '@/app/hooks/useDialogDismissGuard';
+import { useReportDirty } from '@/app/hooks/useReportDirty';
 import { formatWhen, type Pacticipant } from '@lib/pact-pacticipants';
 import {
   CADENCES,
@@ -125,17 +129,22 @@ export function settingsBodyOf(form: SettingsForm): { body: SettingsBody } | { e
 /**
  * The workspace defaults form.
  *
- * @param props - The stored settings and what saving them does.
+ * @param props - The stored settings, what saving them does, and who to tell about unsaved changes.
  * @returns The form.
  */
 function SettingsPanel({
   settings,
   onSave,
+  onDirtyChange,
 }: {
   settings: VerificationSettings;
   onSave: (body: SettingsBody) => Promise<VerificationSettings>;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [form, setForm] = React.useState<SettingsForm>(() => formOf(settings));
+  /** What is stored, as the form shows it: the settings read, then each save's answer. */
+  const [baseline, setBaseline] = React.useState<SettingsForm>(form);
+  useReportDirty(JSON.stringify(form) !== JSON.stringify(baseline), onDirtyChange);
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
@@ -155,6 +164,7 @@ function SettingsPanel({
     try {
       const saved = await onSave(checked.body);
       setForm(formOf(saved));
+      setBaseline(formOf(saved));
       setMessage({ tone: 'ok', text: 'Saved.' });
     } catch (caught) {
       setMessage({ tone: 'error', text: describeFailure(caught, 'Could not save the settings') });
@@ -317,7 +327,8 @@ export function overrideBodyOf(values: {
 /**
  * The override dialog: provider, optional consumer, and what it overrides.
  *
- * @param props - What is edited, the pacticipants and targets to choose from, and the callbacks.
+ * @param props - What is edited, the pacticipants and targets to choose from, and the callbacks (closing asks
+ *   first when something was changed).
  * @returns The dialog.
  */
 function OverrideDialog({
@@ -327,6 +338,7 @@ function OverrideDialog({
   targetsError,
   onSave,
   onClose,
+  onDirtyChange,
 }: {
   draft: OverrideDraft;
   pacticipants: Pacticipant[];
@@ -334,6 +346,7 @@ function OverrideDialog({
   targetsError: string | null;
   onSave: (body: OverrideBody) => Promise<void>;
   onClose: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const existing = draft.existing;
   const [provider, setProvider] = React.useState(existing?.provider ?? '');
@@ -345,6 +358,11 @@ function OverrideDialog({
   const [target, setTarget] = React.useState(existing?.target ?? '');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const values = JSON.stringify([provider, consumer, cadence, threshold, target]);
+  const [initialValues] = React.useState(values);
+  const dirty = values !== initialValues;
+  useReportDirty(dirty, onDirtyChange);
+  const dismissGuard = useDialogDismissGuard({ busy, dirty, onClose });
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -364,7 +382,7 @@ function OverrideDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={dismissGuard.onOpenChange}>
       <DialogContent data-testid="prx-override-dialog">
         <DialogHeader>
           <DialogTitle>{existing ? 'Edit override' : 'Add override'}</DialogTitle>
@@ -466,7 +484,7 @@ function OverrideDialog({
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
+            <Button type="button" variant="outline" onClick={dismissGuard.requestClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="prx-override-save">
@@ -475,6 +493,7 @@ function OverrideDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+      {dismissGuard.dialog}
     </Dialog>
   );
 }
@@ -662,6 +681,9 @@ export default function VerificationSettingsClient() {
   const [targets, setTargets] = React.useState<TargetOption[] | null>(null);
   const [targetsError, setTargetsError] = React.useState<string | null>(null);
   const [removeError, setRemoveError] = React.useState<string | null>(null);
+  const [settingsDirty, setSettingsDirty] = React.useState(false);
+  const [overrideDirty, setOverrideDirty] = React.useState(false);
+  const leaveGuard = useUnsavedChangesGuard({ dirty: settingsDirty || overrideDirty });
 
   const loadSettings = React.useCallback(async () => {
     setSettings({ data: null, error: null });
@@ -776,6 +798,7 @@ export default function VerificationSettingsClient() {
                   const saved = await saveSettings(body);
                   return saved;
                 }}
+                onDirtyChange={setSettingsDirty}
               />
             )}
           </Panel>
@@ -826,8 +849,10 @@ export default function VerificationSettingsClient() {
             targetsError={targetsError}
             onSave={save}
             onClose={() => setDraft(null)}
+            onDirtyChange={setOverrideDirty}
           />
         ) : null}
+        {leaveGuard.dialog}
       </PageBody>
     </Page>
   );

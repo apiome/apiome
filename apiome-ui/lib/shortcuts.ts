@@ -147,7 +147,7 @@ export interface ShortcutDefinition {
    */
   keys?: readonly string[];
   /**
-   * Whether the chord fires while the reader is typing.
+   * Whether the chord fires while the reader is typing, or from inside an open overlay.
    *
    * Defaults to **false** for every printable shortcut, which is the acceptance criterion:
    * a bare `N` in a filter box types an N. The three command-modifier chords the shell
@@ -156,6 +156,13 @@ export interface ShortcutDefinition {
    * half-way through a filter is a palette that fails at the one moment it is wanted.
    */
   allowWhileTyping?: boolean;
+  /**
+   * Whether this binding yields the key to any other binding that claims it.
+   *
+   * The shell sets it on `N` and `I`. Registration order alone cannot settle those: on a direct
+   * load the page's effects run before the shell's, so the shell would be the most recent.
+   */
+  fallback?: boolean;
 }
 
 /**
@@ -266,6 +273,22 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   // `type` is normalised by the DOM, so an unknown or missing value reads as `text`.
   const type = (target as HTMLInputElement).type;
   return !NON_TEXT_INPUT_TYPES.has(type);
+}
+
+/** The overlays that own the keyboard while they are open. */
+const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
+/**
+ * Whether an event target is inside an open overlay: a dialog, drawer, popover, menu or listbox.
+ *
+ * A single key pressed there belongs to the overlay (RCU-62, #7866). `N` answered by the shell
+ * would navigate the page *under* a modal and drop the modal's state.
+ *
+ * @param target The event target, as `EventTarget | null`.
+ * @returns `true` when only a command-modifier chord may fire.
+ */
+export function isOverlayTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OVERLAY_SELECTOR) !== null;
 }
 
 /** `<input type>` values that accept no typed text, so a printable shortcut is safe there. */
@@ -489,8 +512,9 @@ export interface ListActionShortcutDefinition extends ShortcutDefinition {
  * the chip beside it and the row a reader clicks instead all lead to one dialog.
  *
  * They are `list` scope because that is where a reader meets them, and because a list page
- * that owns a better `N` (its own "New…" dialog, no navigation) registers over the top of
- * this one for as long as it is mounted.
+ * that owns a better `N` (its own "New…" dialog, no navigation) takes the key from this one
+ * for as long as it is mounted, whichever of the two registered first
+ * ({@link ShortcutDefinition.fallback}).
  */
 export const LIST_ACTION_SHORTCUTS: readonly ListActionShortcutDefinition[] = [
   {

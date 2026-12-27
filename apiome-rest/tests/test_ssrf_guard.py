@@ -6,13 +6,16 @@ dependency, so it is mocked to return controlled addresses; every other check
 runs in-process.
 """
 
+import asyncio
+import time
 from unittest.mock import patch
 
+import httpcore
 import httpx
 import pytest
 
 from app import ssrf_guard
-from app.ssrf_guard import SSRFError, build_guarded_client, validate_url
+from app.ssrf_guard import SSRFError, build_guarded_async_client, build_guarded_client, validate_url
 
 
 def _resolve_to(*ips):
@@ -187,3 +190,186 @@ def test_guarded_client_blocks_redirect_to_internal_host():
         with build_guarded_client(transport=transport, follow_redirects=True) as client:
             with pytest.raises(SSRFError, match="non-public"):
                 client.get("https://public.example/start")
+
+
+# ===========================================================================
+# Pinned connections: the socket opens to the address that was checked (#7732)
+# ===========================================================================
+
+PUBLIC_IP = "93.184.216.34"
+OK_RESPONSE = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+
+
+class _Wire:
+    """Stands in for the network under a guarded client and records what reaches it.
+
+    ``refuse`` names addresses that do not accept a connection.
+    """
+
+    def __init__(self, monkeypatch, refuse=()):
+        self.connected = []  # hosts/addresses a socket was asked for
+        self.server_names = []  # SNI names
+        self.sent = b""
+        wire = self
+
+        class _Stream(httpcore.MockStream):
+            def write(self, buffer, timeout=None):
+                wire.sent += buffer
+
+            def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+                wire.server_names.append(server_hostname)
+                return self
+
+        class _AsyncStream(httpcore.AsyncMockStream):
+            async def write(self, buffer, timeout=None):
+                wire.sent += buffer
+
+            async def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+                wire.server_names.append(server_hostname)
+                return self
+
+        def _open(host):
+            wire.connected.append(host)
+            if host in refuse:
+                raise httpcore.ConnectError("refused by the test")
+
+        def _connect(self, host, port, **kwargs):
+            _open(host)
+            return _Stream([OK_RESPONSE])
+
+        async def _async_connect(self, host, port, **kwargs):
+            _open(host)
+            return _AsyncStream([OK_RESPONSE])
+
+        monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", _connect)
+        monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", _async_connect)
+
+
+def _get(kind, url, **kwargs):
+    """GET ``url`` through the sync or async guarded client."""
+    if kind == "sync":
+        with build_guarded_client(**kwargs) as client:
+            return client.get(url)
+
+    async def _run():
+        async with build_guarded_async_client(**kwargs) as client:
+            return await client.get(url)
+
+    return asyncio.run(_run())
+
+
+@pytest.fixture
+def no_proxy_env(monkeypatch):
+    """No proxy, whatever the machine running the tests has configured."""
+    monkeypatch.setattr("httpx._utils.getproxies", dict)
+    monkeypatch.setattr(ssrf_guard.settings, "ssrf_allow_private", False)
+
+
+both_clients = pytest.mark.parametrize("kind", ["sync", "async"])
+
+
+@both_clients
+def test_the_socket_opens_to_the_checked_address(monkeypatch, no_proxy_env, kind):
+    """DNS answers public, then loopback: one lookup, and the loopback answer is never used."""
+    wire = _Wire(monkeypatch)
+    answers = iter([[PUBLIC_IP], ["127.0.0.1"]])
+    monkeypatch.setattr(ssrf_guard, "_resolve_host_ips", lambda host: next(answers))
+    assert _get(kind, "https://rebind.example/spec.json").status_code == 200
+    assert wire.connected == [PUBLIC_IP]
+
+
+@both_clients
+def test_host_header_and_sni_keep_the_name(monkeypatch, no_proxy_env, kind):
+    wire = _Wire(monkeypatch)
+    with _resolve_to(PUBLIC_IP):
+        _get(kind, "https://api.example/spec.json")
+    assert wire.server_names == ["api.example"]
+    assert b"\r\nhost: api.example\r\n" in wire.sent.lower()
+
+
+@both_clients
+@pytest.mark.parametrize("ips", [["10.0.0.5"], [PUBLIC_IP, "127.0.0.1"]])
+def test_a_private_answer_opens_no_socket(monkeypatch, no_proxy_env, kind, ips):
+    wire = _Wire(monkeypatch)
+    with _resolve_to(*ips), pytest.raises(SSRFError, match="non-public"):
+        _get(kind, "https://internal.example/")
+    assert wire.connected == []
+
+
+@both_clients
+def test_the_next_checked_address_is_tried(monkeypatch, no_proxy_env, kind):
+    wire = _Wire(monkeypatch, refuse=["2606:4700::1111"])
+    with _resolve_to("2606:4700::1111", PUBLIC_IP):
+        assert _get(kind, "https://dual.example/").status_code == 200
+    assert wire.connected == ["2606:4700::1111", PUBLIC_IP]
+
+
+@both_clients
+def test_no_reachable_address_is_a_connect_error(monkeypatch, no_proxy_env, kind):
+    _Wire(monkeypatch, refuse=[PUBLIC_IP])
+    with _resolve_to(PUBLIC_IP), pytest.raises(httpx.ConnectError):
+        _get(kind, "https://down.example/")
+
+
+@both_clients
+@pytest.mark.parametrize(
+    ("setting", "allow_private", "allowed"),
+    [
+        (True, None, True),
+        (False, None, False),
+        (True, False, False),  # the caller's False wins over APIOME_SSRF_ALLOW_PRIVATE
+        (False, True, True),
+    ],
+)
+def test_the_caller_decides_and_the_setting_is_the_default(
+    monkeypatch, no_proxy_env, kind, setting, allow_private, allowed
+):
+    wire = _Wire(monkeypatch)
+    monkeypatch.setattr(ssrf_guard.settings, "ssrf_allow_private", setting)
+    if allowed:
+        assert _get(kind, "http://127.0.0.1/", allow_private=allow_private).status_code == 200
+    else:
+        with pytest.raises(SSRFError, match="non-public"):
+            _get(kind, "http://127.0.0.1/", allow_private=allow_private)
+        assert wire.connected == []
+
+
+@both_clients
+def test_behind_a_proxy_the_name_is_still_checked(monkeypatch, no_proxy_env, kind):
+    """The proxy resolves the host, so the guard connects to the proxy but checks the name first."""
+    wire = _Wire(monkeypatch)
+    monkeypatch.setattr("httpx._utils.getproxies", lambda: {"http": "http://10.1.1.1:3128"})
+    with _resolve_to("10.0.0.5"), pytest.raises(SSRFError, match="non-public"):
+        _get(kind, "http://internal.example/")
+    assert wire.connected == []
+    with _resolve_to(PUBLIC_IP):
+        assert _get(kind, "http://api.example/").status_code == 200
+    assert wire.connected == ["10.1.1.1"]
+
+
+def test_async_lookups_time_out_with_the_connection(monkeypatch, no_proxy_env):
+    wire = _Wire(monkeypatch)
+
+    def _slow(host):
+        time.sleep(0.3)
+        return [PUBLIC_IP]
+
+    monkeypatch.setattr(ssrf_guard, "_resolve_host_ips", _slow)
+    with pytest.raises(httpx.ConnectTimeout):
+        _get("async", "https://slow.example/", timeout=0.05)
+    assert wire.connected == []
+
+
+@both_clients
+def test_a_local_socket_transport_is_refused(no_proxy_env, kind):
+    transport = httpx.HTTPTransport if kind == "sync" else httpx.AsyncHTTPTransport
+    with pytest.raises(SSRFError, match="local socket"):
+        _get(kind, "http://example.com/", transport=transport(uds="/tmp/none.sock"))
+
+
+def test_an_unknown_transport_layout_fails_loudly(monkeypatch):
+    """If httpx/httpcore change, building the client fails instead of dropping the guard."""
+    transport = httpx.HTTPTransport()
+    transport._pool = object()
+    with pytest.raises(RuntimeError, match="cannot install the SSRF guard"):
+        build_guarded_client(transport=transport)

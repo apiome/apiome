@@ -35025,10 +35025,8 @@ class Database:
             params.append(list(object_ids))
         kept = ""
         if tenant_cutoff is not None:
-            kept = (
-                "AND NOT EXISTS (SELECT 1 FROM apiome.tenants t "
-                "WHERE t.id::text = o.tenant_id::text AND t.deleted_at > %s)"
-            )
+            # ``document_objects.tenant_id`` is text and need not be a uuid, so it is not cast.
+            kept = "AND o.tenant_id NOT IN (SELECT t.id::text FROM apiome.tenants t WHERE t.deleted_at > %s)"
             params.append(tenant_cutoff)
         params.append(int(limit))
         return self.execute_query(
