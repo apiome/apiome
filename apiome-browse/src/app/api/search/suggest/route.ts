@@ -8,10 +8,11 @@
  * palette can offer "see all operations". A count marked `capped` is a floor.
  *
  * Public, read-only, never cached: the catalog changes whenever someone publishes. A statement
- * that runs past the database statement timeout answers `503` with `Retry-After`, never a hung
- * request and never a false "no matches".
+ * that runs past the database statement timeout, or a database that cannot answer (RCB-22, #7601),
+ * is a `503` with `Retry-After`, never a hung request and never a false "no matches".
  */
 
+import { DatabaseUnavailableError, RETRY_AFTER_SECONDS, unavailableProblem } from '../../../../../lib/db/errors';
 import { runCatalogSuggest } from '../../../../../lib/db/search';
 import { SearchTimeoutError } from '../../../../../lib/search/errors';
 import { resolveSearchRequest } from '../../../../../lib/search/params';
@@ -21,9 +22,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const SUGGEST_PAGE_SIZE = 8;
-
-/** Seconds a client should wait before asking again after a timeout. */
-const RETRY_AFTER_SECONDS = 5;
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -62,6 +60,7 @@ export async function GET(request: Request): Promise<Response> {
         { status: 503, headers: { ...headers, 'Retry-After': String(RETRY_AFTER_SECONDS) } }
       );
     }
+    if (err instanceof DatabaseUnavailableError) return unavailableProblem();
     throw err;
   }
 }

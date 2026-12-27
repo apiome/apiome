@@ -349,6 +349,8 @@ never a 404:
 - a route handler answers `503` with `Retry-After`;
 - a page renders the error boundary (`500`), and is not cached; a page that sent its skeleton first
   (`loading.tsx`) has already answered `200`;
+- a search is no exception: "no results" only ever means that nothing matches. The suggestion route
+  answers `503`, and the search page renders its own error page (`src/app/search/error.tsx`);
 - `src/proxy.ts` answers `503` with `Retry-After` before rendering while the pool is saturated —
   every client checked out and as many requests waiting — or for 5 seconds after a connection
   failure (`lib/db/availability.ts`).

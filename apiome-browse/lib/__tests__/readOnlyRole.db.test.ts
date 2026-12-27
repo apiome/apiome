@@ -212,13 +212,14 @@ describe.skipIf(!DATABASE_URL)('Browse as apiome_browse_ro (real PG)', () => {
       { q: 'zephyr', format: 'openapi', paradigm: 'rest', after: '2026-01-01', before: '2027-01-01' },
       { q: 'zephyr', severity: 'breaking' },
       { q: 'zephyr', page: '2' },
+      // One value as text and as a date, and filters without a word (RCB-22, #7601).
+      { q: '2026-01-01', after: '2026-01-01' },
+      { q: '2026-01-01 before:2026-01-01' },
+      { q: `org:${tag}` },
     ];
     for (const search of searches) {
       const request = resolveSearchRequest(search);
       await runCatalogSearch(request);
-      // A palette request for one of these two kinds alone fails for any role: its statement leaves a
-      // parameter unused, so PostgreSQL cannot type it. The requests for every kind cover their SQL.
-      if (search.type === 'organization' || search.type === 'product') continue;
       await runCatalogSuggest(request);
     }
     const hits = (['version', 'operation', 'schema'] as const).map((hit_type) => ({
@@ -290,11 +291,9 @@ describe.skipIf(!DATABASE_URL)('Browse as apiome_browse_ro (real PG)', () => {
     }
     expect(scopes.length).toBeGreaterThan(20);
     expect(scopes.filter((scope) => !holder.scopes.has(scope)), 'was never run by this test').toEqual([]);
-    // Statements sent to the pool directly have no scope to look for: these are the known ones (the
-    // three search runners, called above; `dbQuery` itself; the start-up check, below).
-    expect(direct.sort()).toEqual([
-      'db/query.ts', 'db/query.ts', 'db/roleCheck.ts', 'db/search.ts', 'db/search.ts', 'db/search.ts',
-    ]);
+    // Statements sent to the pool directly have no scope to look for: these are the known ones
+    // (`dbQuery` itself; the start-up check, below).
+    expect(direct.sort()).toEqual(['db/query.ts', 'db/query.ts', 'db/roleCheck.ts']);
   });
 
   it('holds no grant on a table Browse does not read', async () => {

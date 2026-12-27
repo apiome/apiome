@@ -1,0 +1,25 @@
+---
+slug: browse-search-failures
+title: "A failed search says so"
+description: "The browse site shows an error, not an empty result, when a search cannot run."
+authors: [apiome]
+---
+
+When the browse site's database could not answer, a search showed no results, as if nothing matched. It now
+says that the search failed. (#7601)
+
+{/* truncate */}
+
+### Fixed
+
+- **A search that fails shows an error page** with **Try again**, on the search page and on the MCP search page.
+- **The search palette says "Suggestions are not available right now."** Its request answers `503` with
+  `Retry-After`.
+- **A search counts as a sign of an outage.** When it cannot reach the database, the browse site answers `503`
+  for the next 5 seconds, as it already did for its other pages.
+- **Searching for a date and filtering on the same date works**, as in `2026-01-01 after:2026-01-01`. It always
+  came back empty.
+- **The palette suggests for a filter without a word**, such as `org:acme`, and for `type:organization` and
+  `type:product`. Those came back empty too.
+
+This is in `apiome-browse` 0.74.5.

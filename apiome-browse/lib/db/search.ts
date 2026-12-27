@@ -3,16 +3,17 @@
 /**
  * Run the catalog search (see `lib/search/sql.ts`) against the browse database.
  *
- * Server-only: it owns the pool, the timing, and the failure contract. A failing statement is
- * logged and renders as an empty result with the same shape — except one that PostgreSQL cancelled
- * for running past the pool's `statement_timeout`: that is thrown as a `SearchTimeoutError`,
- * so the visitor gets an error page (or the palette a 503) instead of a false "no results"
- * (DBP-1.16, #7199).
+ * Server-only: it owns the timing and the failure contract. An empty result only ever means that
+ * nothing matches. A failing statement is thrown, so the visitor gets an error page (or the palette
+ * a 503) instead of a false "no results": as a `SearchTimeoutError` when PostgreSQL cancelled it for
+ * running past the pool's `statement_timeout` (DBP-1.16, #7199), and as a `DatabaseUnavailableError`
+ * otherwise (RCB-22, #7601).
  */
 
 import { unstable_noStore as noStore } from 'next/cache';
-import connectionPool, { isStatementTimeout } from './db';
-import { dbQuery } from './query';
+import { isStatementTimeout } from './db';
+import { DatabaseUnavailableError } from './errors';
+import { dbQuery, softly } from './query';
 import { searchFacetCache } from './ttlCache';
 import { emptySearchResponse, type CatalogSearchHit, type CatalogSearchResponse, type FacetBucket, type ProjectFacet } from '../search/hits';
 import { SearchTimeoutError } from '../search/errors';
@@ -26,6 +27,18 @@ import {
   type HitVersionCounts,
   type HitVersionsMap,
 } from '../search/compare';
+
+/**
+ * Tell a search that ran too long apart from every other database failure.
+ *
+ * @param err - What a search's `dbQuery` rejected with.
+ * @returns Never: it throws `SearchTimeoutError` when the statement was cancelled by
+ *   `statement_timeout`, and `err` itself otherwise.
+ */
+function rethrowSearchFailure(err: unknown): never {
+  if (err instanceof DatabaseUnavailableError && isStatementTimeout(err.cause)) throw new SearchTimeoutError();
+  throw err;
+}
 
 interface SearchRow {
   total: number;
@@ -77,9 +90,10 @@ function facetCacheKey(request: SearchRequest): string {
  * are never empty.
  *
  * @param request The resolved request.
- * @returns The response; empty (not an error) for an empty request, an un-runnable combination of
- *   filters, or a database failure other than a timeout.
+ * @returns The response; empty (not an error) for an empty request or an un-runnable combination of
+ *   filters.
  * @throws SearchTimeoutError when the statement was cancelled by `statement_timeout`.
+ * @throws DatabaseUnavailableError when the database failed in any other way.
  */
 export async function runCatalogSearch(request: SearchRequest): Promise<CatalogSearchResponse> {
   noStore();
@@ -88,45 +102,40 @@ export async function runCatalogSearch(request: SearchRequest): Promise<CatalogS
 
   const started = performance.now();
   const key = facetCacheKey(request);
-  try {
-    /** Run the statement, with or without the facet aggregates and the other kinds' counts. */
-    const run = async (facets: boolean): Promise<SearchRow | undefined> => {
-      const statement = buildCatalogSearchSql(request, { facets, otherKindCounts: facets });
-      if (!statement) return undefined;
-      const result = await connectionPool.query<SearchRow>(statement.text, statement.values);
-      return result.rows[0];
-    };
+  /** Run the statement, with or without the facet aggregates and the other kinds' counts. */
+  const run = async (facets: boolean): Promise<SearchRow | undefined> => {
+    const statement = buildCatalogSearchSql(request, { facets, otherKindCounts: facets });
+    if (!statement) return undefined;
+    const result = await dbQuery<SearchRow>('runCatalogSearch', statement.text, statement.values).catch(
+      rethrowSearchFailure
+    );
+    return result.rows[0];
+  };
 
-    // Page 1 always computes the facets; a later page reuses them when this process has them.
-    const cached = request.page > 1 ? searchFacetCache.peek<CachedSearchFacets>(key) : undefined;
-    const row = await run(!cached);
-    if (!row) return emptySearchResponse(request.page, request.perPage);
-    const facets: CachedSearchFacets = cached?.value ?? {
-      filters: filterFacetsOf(row),
-      kinds: row.kind_facets ?? [],
-      totalAllKinds: Number(row.total_all_kinds) || 0,
-    };
-    if (!cached) searchFacetCache.store(key, facets);
+  // Page 1 always computes the facets; a later page reuses them when this process has them.
+  const cached = request.page > 1 ? searchFacetCache.peek<CachedSearchFacets>(key) : undefined;
+  const row = await run(!cached);
+  if (!row) return emptySearchResponse(request.page, request.perPage);
+  const facets: CachedSearchFacets = cached?.value ?? {
+    filters: filterFacetsOf(row),
+    kinds: row.kind_facets ?? [],
+    totalAllKinds: Number(row.total_all_kinds) || 0,
+  };
+  if (!cached) searchFacetCache.store(key, facets);
 
-    const total = Number(row.total) || 0;
-    return {
-      total,
-      totalAllKinds: facets.totalAllKinds,
-      // A kind that reached its cap has more hits than were counted.
-      truncated: facets.kinds.some((bucket) => bucket.count >= SEARCH_KIND_CAP),
-      page: request.page,
-      perPage: request.perPage,
-      pageCount: Math.max(0, Math.ceil(total / request.perPage)),
-      rows: Array.isArray(row.rows) ? row.rows : [],
-      facets: { kinds: facets.kinds, ...facets.filters },
-      tookMs: Math.round(performance.now() - started),
-    };
-  } catch (err) {
-    const e = err as { message?: string };
-    console.error('[db] runCatalogSearch:', e?.message ?? err);
-    if (isStatementTimeout(err)) throw new SearchTimeoutError();
-    return emptySearchResponse(request.page, request.perPage);
-  }
+  const total = Number(row.total) || 0;
+  return {
+    total,
+    totalAllKinds: facets.totalAllKinds,
+    // A kind that reached its cap has more hits than were counted.
+    truncated: facets.kinds.some((bucket) => bucket.count >= SEARCH_KIND_CAP),
+    page: request.page,
+    perPage: request.perPage,
+    pageCount: Math.max(0, Math.ceil(total / request.perPage)),
+    rows: Array.isArray(row.rows) ? row.rows : [],
+    facets: { kinds: facets.kinds, ...facets.filters },
+    tookMs: Math.round(performance.now() - started),
+  };
 }
 
 /** What the palette gets back for one keystroke. */
@@ -154,9 +163,10 @@ const EMPTY_SUGGESTIONS: CatalogSuggestResponse = { rows: [], total: 0, truncate
  * Run the palette's name-only suggestion statement (see `lib/search/suggestSql.ts`).
  *
  * @param request The resolved request; `perPage` is how many suggestions to return.
- * @returns The suggestions; empty (not an error) for an empty request, a request no suggestable
- *   kind can honour, or a database failure other than a timeout.
+ * @returns The suggestions; empty (not an error) for an empty request or a request no suggestable
+ *   kind can honour.
  * @throws SearchTimeoutError when the statement was cancelled by `statement_timeout`.
+ * @throws DatabaseUnavailableError when the database failed in any other way.
  */
 export async function runCatalogSuggest(request: SearchRequest): Promise<CatalogSuggestResponse> {
   noStore();
@@ -165,27 +175,22 @@ export async function runCatalogSuggest(request: SearchRequest): Promise<Catalog
   if (!statement) return EMPTY_SUGGESTIONS;
 
   const started = performance.now();
-  try {
-    const result = await connectionPool.query<SuggestRow>(statement.text, statement.values);
-    const row = result.rows[0];
-    if (!row) return EMPTY_SUGGESTIONS;
-    // A kind that filled its cap has more matches than were read: report the cap as a floor.
-    const kinds = (row.kind_facets ?? []).map((bucket) =>
-      bucket.count >= SUGGEST_MEMBER_CAP ? { ...bucket, count: SUGGEST_MEMBER_CAP, capped: true } : bucket
-    );
-    return {
-      rows: Array.isArray(row.rows) ? row.rows : [],
-      total: kinds.reduce((sum, bucket) => sum + bucket.count, 0),
-      truncated: kinds.some((bucket) => bucket.capped),
-      kinds,
-      tookMs: Math.round(performance.now() - started),
-    };
-  } catch (err) {
-    const e = err as { message?: string };
-    console.error('[db] runCatalogSuggest:', e?.message ?? err);
-    if (isStatementTimeout(err)) throw new SearchTimeoutError();
-    return EMPTY_SUGGESTIONS;
-  }
+  const result = await dbQuery<SuggestRow>('runCatalogSuggest', statement.text, statement.values).catch(
+    rethrowSearchFailure
+  );
+  const row = result.rows[0];
+  if (!row) return EMPTY_SUGGESTIONS;
+  // A kind that filled its cap has more matches than were read: report the cap as a floor.
+  const kinds = (row.kind_facets ?? []).map((bucket) =>
+    bucket.count >= SUGGEST_MEMBER_CAP ? { ...bucket, count: SUGGEST_MEMBER_CAP, capped: true } : bucket
+  );
+  return {
+    rows: Array.isArray(row.rows) ? row.rows : [],
+    total: kinds.reduce((sum, bucket) => sum + bucket.count, 0),
+    truncated: kinds.some((bucket) => bucket.capped),
+    kinds,
+    tookMs: Math.round(performance.now() - started),
+  };
 }
 
 /** What {@link runHitVersionsLookup} returns for a page of hits. */
@@ -226,14 +231,10 @@ export async function runHitVersionsLookup(rows: readonly CatalogSearchHit[]): P
   noStore();
   const statement = buildHitVersionsSql(rows);
   if (!statement) return { versions: {}, counts: {} };
-  try {
-    const result = await connectionPool.query<HitVersionsRow>(statement.text, statement.values);
+  return softly({ versions: {}, counts: {} }, async () => {
+    const result = await dbQuery<HitVersionsRow>('runHitVersionsLookup', statement.text, statement.values);
     return toHitVersionsLookup(result.rows);
-  } catch (err) {
-    const e = err as { message?: string };
-    console.error('[db] runHitVersionsLookup:', e?.message ?? err);
-    return { versions: {}, counts: {} };
-  }
+  });
 }
 
 /**

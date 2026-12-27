@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSearchRequest } from '../params';
-import { SEARCH_KIND_CAP, applicableKinds, buildCatalogSearchSql, escapeLikePattern, orderBySql } from '../sql';
+import { Params, SEARCH_KIND_CAP, applicableKinds, buildCatalogSearchSql, escapeLikePattern, orderBySql } from '../sql';
 import { HIT_KINDS } from '../kinds';
 import { publicChangelogBaselineGate } from '../../db/gates';
 
@@ -32,7 +32,31 @@ describe('applicableKinds', () => {
   });
 });
 
+describe('Params', () => {
+  it('reuses the slot of a repeated value, but never across two SQL types (RCB-22, #7601)', () => {
+    const params = new Params();
+    expect(params.add('2026-01-01')).toBe('$1');
+    expect(params.add('2026-01-01')).toBe('$1');
+    expect(params.add('2026-01-01', 'date')).toBe('$2');
+    expect(params.add('2026-01-01', 'date')).toBe('$2');
+    expect(params.values).toEqual(['2026-01-01', '2026-01-01']);
+  });
+});
+
 describe('buildCatalogSearchSql', () => {
+  it.each([
+    { q: '2026-01-01', after: '2026-01-01' },
+    { q: '2026-01-01', before: '2026-01-01' },
+    { q: '2026-01-01 after:2026-01-01' },
+  ])('binds a date filter apart from the same text in the query: %o (RCB-22, #7601)', (state) => {
+    const { text } = build(state);
+    const dateSlots = new Set([...text.matchAll(/(\$\d+)::date/g)].map((m) => m[1]));
+    const textSlots = new Set([...text.matchAll(/LOWER\([^\n]*?\) = (\$\d+) THEN/g)].map((m) => m[1]));
+    expect(dateSlots.size).toBe(1);
+    expect(textSlots.size).toBe(1);
+    expect([...textSlots].filter((slot) => dateSlots.has(slot))).toEqual([]);
+  });
+
   it('returns null when the scope and the filters leave nothing to run', () => {
     expect(buildCatalogSearchSql(resolveSearchRequest({ q: 'x method:GET', scope: 'schemas' }))).toBeNull();
   });

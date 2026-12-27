@@ -57,6 +57,8 @@ export function SearchPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<SuggestResponse | null>(null);
+  /** The last suggestion request failed: say so, rather than that nothing matches (RCB-22, #7601). */
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
@@ -77,6 +79,7 @@ export function SearchPalette() {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery(initial);
     setResult(null);
+    setFailed(false);
     setActive(0);
     setRecent(readRecentSearches());
     setOpen(true);
@@ -135,6 +138,7 @@ export function SearchPalette() {
     const q = query.trim();
     if (!q) {
       setResult(null);
+      setFailed(false);
       setLoading(false);
       return;
     }
@@ -147,10 +151,14 @@ export function SearchPalette() {
         const body = (await res.json()) as SuggestResponse;
         if (seq === requestSeq.current) {
           setResult(body);
+          setFailed(false);
           setActive(0);
         }
       } catch {
-        if (seq === requestSeq.current) setResult({ q, rows: [], total: 0, totalAllKinds: 0, kinds: [], tookMs: 0 });
+        if (seq === requestSeq.current) {
+          setResult(null);
+          setFailed(true);
+        }
       } finally {
         if (seq === requestSeq.current) setLoading(false);
       }
@@ -361,6 +369,11 @@ export function SearchPalette() {
               </li>
             );
           })}
+          {q && !loading && failed && (
+            <li className="px-3 py-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400" role="presentation">
+              Suggestions are not available right now. Try again in a moment, or press Enter to run the full search.
+            </li>
+          )}
           {q && !loading && result && result.rows.length === 0 && (
             <li className="px-3 py-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400" role="presentation">
               Nothing in the latest versions matches <span className="font-mono">&ldquo;{q}&rdquo;</span>. Press Enter to search every version and filter.
