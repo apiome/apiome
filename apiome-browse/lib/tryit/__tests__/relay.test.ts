@@ -565,6 +565,20 @@ describe('executeRelay', () => {
     expect(httpRequest).not.toHaveBeenCalled();
   });
 
+  it('returns the 504 envelope when the HTTP client ignores the abort while connecting (RCB-7)', async () => {
+    const httpRequest = vi.fn<RelayHttpRequest>(() => new Promise(() => {}));
+    const outcome = await executeRelay(
+      relayRequest(),
+      openPolicy,
+      fakeDeps(httpRequest, { timeoutMs: 25 })
+    );
+    expect(outcome).toMatchObject({
+      kind: 'response',
+      envelope: { status: 504, gateway: true, body: expect.stringContaining('did not respond') },
+    });
+    expect(httpRequest).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses localhost names without asking the resolver', async () => {
     const resolve = vi.fn(async () => ['93.184.216.34']);
     for (const host of ['localhost', 'LOCALHOST.', 'api.localhost']) {

@@ -1065,13 +1065,17 @@ export async function executeRelay(
 
       let response: RelayHttpResponse;
       try {
-        response = await httpRequest(url.toString(), {
-          method,
-          headers,
-          body,
-          signal: controller.signal,
-          ipGuard: !exempt,
-        });
+        // undici does not act on an abort until it has connected, which includes the DNS lookup.
+        response = await untilAborted(
+          httpRequest(url.toString(), {
+            method,
+            headers,
+            body,
+            signal: controller.signal,
+            ipGuard: !exempt,
+          }),
+          controller.signal
+        );
       } catch (err) {
         if (isSsrfBlockedError(err)) {
           return { kind: 'refused', detail: SSRF_REFUSAL_DETAIL };
