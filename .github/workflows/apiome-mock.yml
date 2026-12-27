@@ -8,6 +8,8 @@ on:
       - 'apiome-mock/**'
       # apiome-mcp and apiome-rest are editable dependencies: their code and packaging only.
       - 'apiome-mcp/src/**'
+      # The statement checker both services' database-role tests use (#8107).
+      - 'apiome-mcp/tests/shared/**'
       - 'apiome-mcp/pyproject.toml'
       - 'apiome-mcp/README.md'
       - 'apiome-rest/src/**'
@@ -29,6 +31,8 @@ on:
       - 'apiome-mock/**'
       # apiome-mcp and apiome-rest are editable dependencies: their code and packaging only.
       - 'apiome-mcp/src/**'
+      # The statement checker both services' database-role tests use (#8107).
+      - 'apiome-mcp/tests/shared/**'
       - 'apiome-mcp/pyproject.toml'
       - 'apiome-mcp/README.md'
       - 'apiome-rest/src/**'

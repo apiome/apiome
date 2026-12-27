@@ -497,6 +497,11 @@ uv sync
 uv run apiome-mock serve
 ```
 
+In production, sign in to the database as the role `apiome_mock` (migration V517), which may do only what
+the mock needs: `postgresql://apiome_mock:<password>@<host>:5432/apiome`. As the owner of the database the
+mock works too, and logs the warning `database_role_is_owner` at each start. Steps:
+[`PRODUCTION_DEPLOY.md`](../docs/runbooks/PRODUCTION_DEPLOY.md), §4.9.
+
 ## Tests
 
 ```bash
@@ -508,7 +513,9 @@ uv run pytest
 
 The real-database tests skip unless `APIOME_MOCK_TEST_DATABASE_URL` names a scratch database migrated
 with apiome-db (they empty tables; never point them at one in use). CI sets it, and
-`APIOME_MOCK_DB_TESTS_REQUIRED=1` turns a skip into a failure.
+`APIOME_MOCK_DB_TESTS_REQUIRED=1` turns a skip into a failure. Sign in to it as a superuser: the tests act
+as `apiome_mock`. `tests/test_database_role_db.py` checks every statement in the source against that role's
+rights, so **a query that needs a new right fails there until a migration grants it**.
 
 CI runs `uv lock --check`. The lock records the versions and dependencies of `apiome-rest` and
 `apiome-mcp`, so **run `uv lock` here whenever either of them (or apiome-mock) changes version or

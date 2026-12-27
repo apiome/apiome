@@ -1,0 +1,26 @@
+---
+slug: mcp-and-mock-database-roles
+title: "The MCP server and the mock get database roles of their own"
+description: "A migration creates apiome_mcp and apiome_mock, which can do only what each service needs. Set their passwords once to use them."
+authors: [apiome]
+---
+
+**Security.** The MCP server and the mock answer calls from the internet, but both signed in to the
+database as the owner of every table. Each now has a role that can do only what the service needs:
+no user accounts, no changes to your API descriptions, no schema changes. (#8107)
+
+{/* truncate */}
+
+- **A warning at start.** A service that still signs in as the owner says so in its log, once per start.
+- **A time limit.** A statement may run for 30 seconds as either role.
+
+## Upgrading
+
+Run `migrate`: V517 creates the roles, without a password and unable to sign in. If the migrating role
+is not a superuser, it needs `CREATEROLE`. Nothing changes until you give the roles their passwords and set
+them for the services: see
+[Database roles of the MCP server and the mock](/admin/operating-apiome#database-roles-of-the-mcp-server-and-the-mock).
+
+Restoring a backup on a new server now needs these roles to exist first, or `--no-privileges`.
+
+- apiome-db 0.341.0, apiome-mcp 0.24.0, apiome-mock 0.29.0.

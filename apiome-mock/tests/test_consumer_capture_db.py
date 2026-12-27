@@ -31,9 +31,11 @@ import pytest
 from app.pact_capture import ConsumerTag
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from service_statements import as_owner, role_options
 
 from apiome_mock import consumer_capture
 from apiome_mock.consumer_capture import ConsumerCaptureRecorder, PendingCall, sweep_expired_captures
+from apiome_mock.database_pool import MOCK_ROLE
 from apiome_mock.settings import Settings
 from apiome_mock.tenant_limits import invalidate_tenant_limits, resolve_tenant_limits
 
@@ -46,7 +48,8 @@ pytestmark = [
 
 
 async def _fetch(pool: AsyncConnectionPool, sql: str, params: Any = None) -> list[dict[str, Any]]:
-    async with pool.connection() as conn:
+    """Run a statement of the test's own, as the owner."""
+    async with as_owner(pool) as conn:
         async with conn.cursor(row_factory=dict_row) as cur:
             await cur.execute(sql, params)
             return list(await cur.fetchall()) if cur.description else []
@@ -115,7 +118,9 @@ def _call(
 def _run(body: Any) -> None:
     async def _main() -> None:
         assert DB_URL is not None
-        pool = AsyncConnectionPool(DB_URL, min_size=1, max_size=4, open=False, kwargs={"autocommit": True})
+        # As the role the mock signs in with (REL-17, #8107).
+        kwargs = {"autocommit": True, "options": role_options(MOCK_ROLE)}
+        pool = AsyncConnectionPool(DB_URL, min_size=1, max_size=4, open=False, kwargs=kwargs)
         await pool.open()
         seeds = [await _seed(pool), await _seed(pool)]
         try:

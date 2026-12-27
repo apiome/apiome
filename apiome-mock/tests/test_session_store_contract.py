@@ -15,7 +15,9 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 
 import pytest
 from psycopg_pool import AsyncConnectionPool
+from service_statements import as_owner, role_options
 
+from apiome_mock.database_pool import MOCK_ROLE
 from apiome_mock.memory_session_store import InMemorySessionStore
 from apiome_mock.postgres_session_store import PostgresSessionStore
 from apiome_mock.scenarios import Scenario, _sequence_call_number
@@ -68,7 +70,7 @@ def _caps(**overrides: Any) -> SessionCaps:
 
 async def reset_postgres_tables(pool: AsyncConnectionPool) -> None:
     """Empty the session tables (DELETE, so the slot trigger keeps the count at zero)."""
-    async with pool.connection() as conn:
+    async with as_owner(pool) as conn:
         await conn.execute("DELETE FROM apiome.mock_session")
         await conn.execute("UPDATE apiome.mock_session_slots SET session_count = 0")
 
@@ -84,7 +86,9 @@ async def open_store(
         yield InMemorySessionStore(caps, clock=clock.monotonic), None
         return
     assert DB_URL is not None
-    pool = AsyncConnectionPool(DB_URL, min_size=1, max_size=8, open=False, kwargs={"autocommit": True})
+    # As the role the mock signs in with (REL-17, #8107).
+    kwargs = {"autocommit": True, "options": role_options(MOCK_ROLE)}
+    pool = AsyncConnectionPool(DB_URL, min_size=1, max_size=8, open=False, kwargs=kwargs)
     await pool.open()
     try:
         await reset_postgres_tables(pool)

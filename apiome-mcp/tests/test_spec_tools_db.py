@@ -36,6 +36,7 @@ from unittest.mock import AsyncMock, patch
 
 import psycopg
 import pytest
+from service_statements import as_owner, role_options
 
 import legacy_project_list_tool
 import legacy_spec_list_tags_tool
@@ -45,6 +46,7 @@ import legacy_spec_search_tool
 import legacy_spec_semantic_search_tool
 from apiome_mcp import project_list_tool, spec_list_tags_tool, spec_list_tool, spec_search_tool
 from apiome_mcp import spec_semantic_search_tool as semantic
+from apiome_mcp.database_role import MCP_ROLE
 from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.scope import Scope
 from apiome_mcp.settings import Settings
@@ -99,7 +101,10 @@ class _CountingConnection:
 
 
 class CountingPool:
-    """Opens one autocommit connection per checkout (as the product pool does) and records SQL."""
+    """Opens one autocommit connection per checkout, as the product pool does, and records SQL.
+
+    Its sessions act as ``apiome_mcp``, the role the product signs in with (REL-17, #8107).
+    """
 
     def __init__(self, url: str) -> None:
         self._url = url
@@ -109,7 +114,9 @@ class CountingPool:
     async def connection(self) -> Any:
         from pgvector.psycopg import register_vector_async
 
-        async with await psycopg.AsyncConnection.connect(self._url, autocommit=True) as conn:
+        async with await psycopg.AsyncConnection.connect(
+            self._url, autocommit=True, options=role_options(MCP_ROLE)
+        ) as conn:
             await register_vector_async(conn)
             yield _CountingConnection(conn, self)
 
@@ -185,8 +192,11 @@ def test_set_based_loader_returns_the_rows_of_the_per_operation_loader(
         async with pool.connection() as conn:
             new = await fetch_openapi_generation_inputs_async(conn, seeded[size])
             new_count = len(pool.statements)
+        # The old loader reads a column the product no longer does, so it runs as the owner.
+        async with as_owner(pool) as conn:
+            pool.statements.clear()
             old = await legacy_spec_openapi_loaders.fetch_openapi_generation_inputs_async(conn, seeded[size])
-            return new, old, new_count, len(pool.statements) - new_count
+            return new, old, new_count, len(pool.statements)
 
     new, old, new_count, old_count = asyncio.run(run())
     assert _canonical(new) == _canonical(old)
@@ -253,7 +263,7 @@ def test_document_matches_one_generated_from_the_per_operation_loader(
     document = asyncio.run(build_spec_get_openapi_response(pool, spec_id=str(sid)))
 
     async def legacy() -> Any:
-        async with pool.connection() as conn:
+        async with as_owner(pool) as conn:
             return await legacy_spec_openapi_loaders.fetch_openapi_generation_inputs_async(conn, sid)
 
     classes, properties, paths, security, servers = asyncio.run(legacy())

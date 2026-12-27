@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from service_statements import as_owner
 
 from apiome_mock.postgres_session_store import (
     PostgresSessionStore,
@@ -29,7 +30,8 @@ pytestmark = [
 
 
 async def _fetch(pool: AsyncConnectionPool, sql: str, params: Any = None) -> list[dict[str, Any]]:
-    async with pool.connection() as conn:
+    """Run a statement of the test's own, as the owner."""
+    async with as_owner(pool) as conn:
         async with conn.cursor(row_factory=dict_row) as cur:
             await cur.execute(sql, params)
             return list(await cur.fetchall())

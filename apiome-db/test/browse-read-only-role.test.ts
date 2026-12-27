@@ -49,6 +49,8 @@ describe.skipIf(!SCHEMA_TEST_URL)("V510 on a migrated database", () => {
     client = new pg.Client({ connectionString: SCHEMA_TEST_URL });
     await client.connect();
     await client.query("BEGIN");
+    // The two role migrations' tests rewrite the grants of the same tables: one at a time.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('apiome role grants'))");
   });
 
   afterAll(async () => {

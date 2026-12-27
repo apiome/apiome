@@ -73,9 +73,10 @@ verified the restore — and grades it `pass` / `warn` / `fail` against these ta
      the day's backup only after the new one has been written completely.
 
 **Not in any backup:** cluster-wide objects — roles, role passwords, tablespaces — and other
-databases on the same server. In the Docker Compose deployment there are two roles: the
-`POSTGRES_USER` the Postgres container creates on first start, so a new container recreates it, and
-`apiome_browse_ro`, the read-only role of Browse, which migration V510 creates (§4.3, step 3). On
+databases on the same server. In the Docker Compose deployment there are four roles: the
+`POSTGRES_USER` the Postgres container creates on first start, so a new container recreates it;
+`apiome_browse_ro`, the read-only role of Browse, which migration V510 creates; and `apiome_mcp` and
+`apiome_mock`, the roles of those services, which migration V517 creates (§4.3, step 3). On
 a managed or shared server, keep the role definitions yourself, for example
 `pg_dumpall --globals-only --no-role-passwords > globals.sql` after every role change, stored with
 your infrastructure code.
@@ -311,11 +312,17 @@ the instant you chose, compare with a replay from before it started.
    overwrite an existing file. Keep the plaintext archive on encrypted storage, and delete it once
    the restore is done.
 3. **Recreate roles** the database needs (§2, *Not in any backup*), if this is a new server. The
-   archive holds grants to `apiome_browse_ro`, and `pg_restore --exit-on-error` stops at the first
-   one when the role is missing:
+   archive holds grants to three roles, and `pg_restore --exit-on-error` stops at the first one
+   whose role is missing. Give each the password its service has:
    ```sql
    CREATE ROLE apiome_browse_ro LOGIN;
    \password apiome_browse_ro
+   CREATE ROLE apiome_mcp LOGIN;
+   \password apiome_mcp
+   ALTER ROLE apiome_mcp SET statement_timeout = '30s';
+   CREATE ROLE apiome_mock LOGIN;
+   \password apiome_mock
+   ALTER ROLE apiome_mock SET statement_timeout = '30s';
    ```
 4. **Create an empty database and restore** into it:
    ```bash
@@ -323,10 +330,11 @@ the instant you chose, compare with a replay from before it started.
    pg_restore --exit-on-error --dbname=apiome_restore /secure/restore/apiome.dump
    ```
    To restore without the original owners and grants (a server without those roles), add
-   `--no-owner --no-privileges`; the restoring role then owns everything. Browse's role then has no
-   grants: run `psql -v ON_ERROR_STOP=1 -d apiome_restore -f` with
-   `apiome-db/scripts/V510__browse_read_only_role_8096.sql`, and again with any later migration that
-   grants to `apiome_browse_ro` (that script can be run any number of times).
+   `--no-owner --no-privileges`; the restoring role then owns everything. The three service
+   roles then have no grants: run `psql -v ON_ERROR_STOP=1 -d apiome_restore -f` with
+   `apiome-db/scripts/V510__browse_read_only_role_8096.sql` and
+   `apiome-db/scripts/V517__mcp_and_mock_database_roles_8107.sql`, and then with any later migration
+   that grants to one of the roles (both scripts can be run any number of times).
 5. **Confirm** the schema version — the restored `public.flyway_schema_history` must show every
    migration as applied:
    ```bash

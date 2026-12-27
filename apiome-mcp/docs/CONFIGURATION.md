@@ -6,7 +6,7 @@ Runtime configuration is loaded from the environment by [`Settings`](../src/apio
 
 | Environment variable | Required | Default | Valid range / notes |
 |---------------------|----------|---------|---------------------|
-| **`APIOME_MCP_DATABASE_URL`** | Yes | — | PostgreSQL URL (`postgres://` or `postgresql://`). Field: `database_url`. |
+| **`APIOME_MCP_DATABASE_URL`** | Yes | — | PostgreSQL URL (`postgres://` or `postgresql://`). Field: `database_url`. In production, sign in as the role **`apiome_mcp`** (migration V517), which may do only what this service needs: `postgresql://apiome_mcp:<password>@<host>:5432/apiome`. As the owner of the database the server works too, and logs the warning `database_role_is_owner` at each start. Steps: `docs/runbooks/PRODUCTION_DEPLOY.md`, §4.9. |
 | **`APIOME_MCP_INTERNAL_SECRET`** | Yes | — | Minimum **16** characters. Used for internal signing material (e.g. HMAC). Field: `internal_secret` (secret value). |
 | **`APIOME_MCP_LOG_LEVEL`** | No | `INFO` | One of: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` (case-insensitive; normalized to uppercase). |
 | **`APIOME_MCP_TRANSPORT`** | No | `stdio` | `stdio` or `http`. Stored on `Settings`; **`apiome-mcp serve` still requires `--transport stdio` or `--transport http` to run a transport**—without those flags the CLI validates configuration and exits. |

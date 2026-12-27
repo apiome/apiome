@@ -179,7 +179,9 @@ services:
     environment:
       # No dev fallback — a weak MCP internal secret in production is a real exposure.
       APIOME_MCP_INTERNAL_SECRET: ${APIOME_MCP_INTERNAL_SECRET:?set APIOME_MCP_INTERNAL_SECRET in your .env (min 16 chars; openssl rand -base64 24)}
-      APIOME_MCP_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your .env}@postgres:5432/${POSTGRES_DB:-apiome}
+      # With APIOME_MCP_DB_PASSWORD set, MCP signs in as apiome_mcp (V517): `?user=` replaces the user
+      # before the `@`. Without it, as the owner, with a warning at each start. Runbook §4.9.
+      APIOME_MCP_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${APIOME_MCP_DB_PASSWORD:-${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your .env}}@postgres:5432/${POSTGRES_DB:-apiome}${APIOME_MCP_DB_PASSWORD:+?user=apiome_mcp}
       # AGX-2.4 sandbox toolsets (target=mock) must reach the same mock host the Control
       # Panel publishes, so both services read one deploy domain.
       APIOME_MCP_MOCK_PUBLIC_BASE_URL: https://${DEPLOY_MOCK_DOMAIN:?set DEPLOY_MOCK_DOMAIN in your .env}
@@ -193,7 +195,8 @@ services:
 
   mock:
     environment:
-      APIOME_MOCK_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your .env}@postgres:5432/${POSTGRES_DB:-apiome}
+      # As for `mcp` above, with the role apiome_mock (runbook §4.9).
+      APIOME_MOCK_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${APIOME_MOCK_DB_PASSWORD:-${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your .env}}@postgres:5432/${POSTGRES_DB:-apiome}${APIOME_MOCK_DB_PASSWORD:+?user=apiome_mock}
       # Must match the value given to `rest` above; empty leaves /__preview__ disabled (#5528).
       APIOME_MOCK_INTERNAL_TOKEN: ${APIOME_MOCK_INTERNAL_TOKEN:-}
       # Must match `rest` above and Browse; empty ignores signed caller addresses (#7736).

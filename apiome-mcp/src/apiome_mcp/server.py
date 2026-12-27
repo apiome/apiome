@@ -28,6 +28,7 @@ from apiome_mcp.contract_tools import (
     build_contract_trace_check_response,
 )
 from apiome_mcp.database_pool import MCP_DB_POOL_KEY, create_async_pool, get_db_pool, ping_pool
+from apiome_mcp.database_role import MCP_ROLE, warn_if_owner_role
 from apiome_mcp.export_tools import build_export_targets_response, build_version_export_response
 from apiome_mcp.logging_config import configure_logging
 from apiome_mcp.mcp_auth import McpAuthContext, require_mcp_auth
@@ -80,6 +81,7 @@ async def database_lifespan(server: Any) -> Any:
                 _log.info("database_pool_ready")
             except Exception as exc:
                 _log.warning("database_pool_probe_failed_at_startup", error=str(exc))
+            await warn_if_owner_role(pool, MCP_ROLE)
             sweep = start_agent_usage_sweep(pool, settings)
             try:
                 # DBP-1.21: one batched writer for audit rows, one HTTP client for embeddings.
