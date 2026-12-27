@@ -328,10 +328,13 @@ Soft-delete is the default for `delete`/`revoke` (`deleted_at` set, row disabled
 removes the row. References accept either a UUID id or the natural key (user email, tenant
 slug, API-key prefix).
 
-`users delete` without `--hard` calls `apiome.soft_delete_user(uuid)` (V512), as the admin console
+`users delete` without `--hard` calls `apiome.soft_delete_user(uuid)` (V516), as the admin console
 does. It ends the user's sessions and releases their email address, phone number, linked sign-ins and
 unused confirmation links, so the person can sign up again; that makes a new account, and the deleted
-one cannot be restored. To block someone and keep their account, disable it in the admin console.
+one cannot be restored. It also removes the user's tenant memberships, roles and license. It refuses,
+and changes nothing, when the user is the only administrator of a tenant that is not deleted: run
+`tenants add-user <tenant> <user> --admin` for someone else first, or delete the tenant. To block someone
+and keep their account, disable it in the admin console.
 
 `users delete --hard` removes the row, and only when nothing refers to the account: no project, version,
 audit row or other record names it, and it administers no tenant. Otherwise it lists the tables that
@@ -356,7 +359,7 @@ document bucket is only marked: apiome-rest deletes its files first, then its ro
 | What | Delete | Permanent delete |
 |------|--------|------------------|
 | Tenant | `tenants.deleted_at`; can be restored for `APIOME_TENANT_PURGE_GRACE_DAYS` (30) | `apiome.purge_tenant(uuid, integer)` (V514), by apiome-rest's daily job or `tenants delete --hard` |
-| User | `apiome.soft_delete_user(uuid)` (V512); the row stays, its identities are released; cannot be restored | Only an account nothing refers to: `users delete --hard` |
+| User | `apiome.soft_delete_user(uuid)` (V516); the row stays, its identities are released and its memberships removed; cannot be restored; refused for a live tenant's only administrator | Only an account nothing refers to: `users delete --hard` |
 | Project | `projects.deleted_at` | apiome-rest and apiome-ui, in a fixed order; refused while an audit row refers to it |
 
 `purge_tenant` deletes a bounded number of rows a call; commit and call it until it returns true. It reads

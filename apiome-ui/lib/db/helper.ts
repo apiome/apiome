@@ -298,7 +298,7 @@ export async function resolveTenantAdminForSession(
 }
 
 /**
- * The `tenant_users` rows of one tenant, joined to their users.
+ * The `tenant_users` rows of one tenant, joined to their users. Deleted users are left out.
  *
  * A safety bound, not a page: at most `MAX_UNPAGED_ROWS` (1,000) members are read.
  *
@@ -308,7 +308,7 @@ export async function resolveTenantAdminForSession(
 export async function getTenantUsers(tenantId: string) {
   const result = await connectionPool.query(
     `SELECT a.id, a.tenant_id, a.user_id, b.name, b.email FROM apiome.tenant_users a, apiome.users b 
-     WHERE b.id = a.user_id AND a.tenant_id = $1
+     WHERE b.id = a.user_id AND a.tenant_id = $1 AND b.deleted_at IS NULL
      LIMIT $2`,
     [tenantId, MAX_UNPAGED_ROWS]);
   return JSON.stringify(result.rows);

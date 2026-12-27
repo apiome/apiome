@@ -1,7 +1,7 @@
 /**
- * Deleting a user goes through `apiome.soft_delete_user` (V512, #7776), which releases the email
- * address, phone number and sign-in identities (apiome-db's `soft-delete-user.test.ts` checks that
- * against PostgreSQL). A deleted account never counts as an existing one: signing up again with the
+ * Deleting a user goes through `apiome.soft_delete_user` (V516, #7776, #7808), which releases
+ * the email address, phone number and sign-in identities and removes memberships and license
+ * (apiome-db's `soft-delete-user*.test.ts` check that against PostgreSQL). A deleted account never counts as an existing one: signing up again with the
  * address works. A disabled one does, and the refusal says so.
  */
 
@@ -55,6 +55,14 @@ describe('deleteUser', () => {
       success: false,
       error: 'User not found or already deleted',
     });
+  });
+
+  it('says which tenant the user is the only administrator of', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const refusal = 'This user is the only administrator of Acme (acme).';
+    mockQuery.mockRejectedValue(Object.assign(new Error(refusal), { code: '55000' }));
+    expect(JSON.parse(await deleteUser('u-1'))).toEqual({ success: false, error: refusal });
+    error.mockRestore();
   });
 
   it('reports a database failure', async () => {
