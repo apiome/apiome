@@ -165,20 +165,18 @@ export function SpecViewer({
       setSpec(data);
       onSpecChange?.(data, format);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      if (message.includes('Failed to fetch')) {
-        setError(
-          `Cannot connect to API. Please ensure the REST API is running at ${restApiBaseUrl} and CORS is configured.`
-        );
+      if (err instanceof TypeError) {
+        // `fetch` got no answer; each browser words it differently.
+        setError('The specification did not arrive. Check your connection, then reload the page.');
       } else {
-        setError(message);
+        setError(err instanceof Error ? err.message : 'Unknown error');
       }
       setSpec(null);
       onSpecChange?.(null, format);
     } finally {
       setLoading(false);
     }
-  }, [buildUrl, format, restApiBaseUrl, onSpecChange]);
+  }, [buildUrl, format, onSpecChange]);
 
   useEffect(() => {
     loadSpec();

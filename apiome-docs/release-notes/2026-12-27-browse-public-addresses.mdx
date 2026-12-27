@@ -1,0 +1,36 @@
+---
+slug: browse-public-addresses
+title: "One Browse image works for every deployment"
+description: "The browse site reads its REST API and mock addresses when it starts, refuses to start without the REST address, and no longer sends visitors to localhost."
+authors: [apiome]
+---
+
+The browse site read its REST API address twice: when its image was built, for the pact badges and the xRegistry link,
+and when it ran, for everything else. An image built without the address sent visitors to `http://localhost:8000`.
+(#7608)
+
+{/* truncate */}
+
+### Fixed
+
+- **One address.** The site reads `NEXT_PUBLIC_REST_API_BASE_URL` and `APIOME_MOCK_PUBLIC_BASE_URL` when it runs, and gives
+  them to every page. The same image works for every deployment.
+- **No `localhost` in production.** A production server without `NEXT_PUBLIC_REST_API_BASE_URL` says so in its log and
+  exits with code `1`.
+- **The content security policy follows the running site.** `Content-Security-Policy-Report-Only` names the addresses the
+  site was started with. Changing them, or `BROWSE_CSP_CONNECT_SRC`, needs a restart and no new image.
+- **`--build-arg NEXT_PUBLIC_BASE_PATH=/browse` works.** The Docker build ignored it.
+- **A specification that cannot be loaded** tells the visitor to check the connection and reload the page. It used to
+  tell them to start the REST API and configure CORS.
+
+### Before you upgrade
+
+- **Set `NEXT_PUBLIC_REST_API_BASE_URL` in the browse site's container environment**, to the REST API as browsers reach it,
+  such as `https://api.example.com/v1`. A value that was only in `apiome-browse/.env.production` when the image was built
+  no longer counts, and the site does not start.
+- **Under a sub-path**, build the image with `--build-arg NEXT_PUBLIC_BASE_PATH=/browse`, and remove
+  `NEXT_PUBLIC_BASE_PATH` from the container's environment.
+
+See [Browse site addresses](/admin/operating-apiome#browse-site-addresses).
+
+This is in `apiome-browse` 0.74.8.

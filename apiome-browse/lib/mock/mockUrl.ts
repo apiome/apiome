@@ -25,13 +25,14 @@ const DEVELOPMENT_MOCK_PUBLIC_BASE_URL = 'http://localhost:8775';
  * In production an unset variable means the site has no mock server. Falling back to loopback there
  * would let the Try It relay reach whatever listens on that port of the Browse host (RCB-6, #7585).
  *
+ * @param env - The environment to read (`process.env` by default).
  * @returns `APIOME_MOCK_PUBLIC_BASE_URL`; when unset, the local mock outside production and an empty
  *   string (which {@link buildMockBaseUrl} turns into `null`) in production.
  */
-export function mockPublicBaseUrl(): string {
-  const configured = process.env.APIOME_MOCK_PUBLIC_BASE_URL?.trim();
+export function mockPublicBaseUrl(env: Record<string, string | undefined> = process.env): string {
+  const configured = env.APIOME_MOCK_PUBLIC_BASE_URL?.trim();
   if (configured) return configured;
-  return process.env.NODE_ENV === 'production' ? '' : DEVELOPMENT_MOCK_PUBLIC_BASE_URL;
+  return env.NODE_ENV === 'production' ? '' : DEVELOPMENT_MOCK_PUBLIC_BASE_URL;
 }
 
 /**

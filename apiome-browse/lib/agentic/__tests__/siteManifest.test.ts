@@ -123,7 +123,7 @@ describe('xregistryRegistryUrl (MFX-34.2)', () => {
     );
   });
 
-  it('encodes the slug and falls back to the local REST API', () => {
-    expect(xregistryRegistryUrl('a b')).toBe('http://localhost:8000/v1/browse/tenants/a%20b/xregistry');
+  it('encodes the slug', () => {
+    expect(xregistryRegistryUrl('a b', 'https://api.example.com/v1')).toBe('https://api.example.com/v1/browse/tenants/a%20b/xregistry');
   });
 });

@@ -113,6 +113,32 @@ describe('apiome-browse image runtime config', () => {
   });
 });
 
+describe('apiome-browse image settings (RCB-29, #7608)', () => {
+  const builder = instructions.slice(
+    instructions.search(/^FROM .* AS builder$/m),
+    instructions.search(/^FROM .* AS runner$/m)
+  );
+  const runner = instructions.slice(instructions.search(/^FROM .* AS runner$/m));
+
+  it('takes the base path, and nothing else, as a build argument', () => {
+    const names = [...instructions.matchAll(/^ARG\s+(\w+)/gm)].map((m) => m[1]);
+    expect(new Set(names)).toEqual(new Set(['NEXT_PUBLIC_BASE_PATH']));
+  });
+
+  it('builds and starts with the same base path', () => {
+    const setting = 'ARG NEXT_PUBLIC_BASE_PATH=""\nENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH';
+    expect(builder).toContain(setting);
+    expect(builder.indexOf(setting)).toBeLessThan(builder.indexOf('next build'));
+    expect(runner).toContain(setting);
+  });
+
+  it('is started in CI and by Compose with a REST address, never a localhost default', () => {
+    expect(workflow).toMatch(/docker run -d -e NEXT_PUBLIC_REST_API_BASE_URL=https:\/\/\S+ "\$IMAGE"/);
+    const compose = read('apiome-browse/docker-compose.yml');
+    expect(compose).toContain('NEXT_PUBLIC_REST_API_BASE_URL=${NEXT_PUBLIC_REST_API_BASE_URL:?');
+  });
+});
+
 describe('apiome-browse image context', () => {
   it('sends the root manifest, lockfile, Yarn config and every workspace manifest', () => {
     const allowed = new Set(

@@ -3,7 +3,9 @@
  *
  * It keeps a request without a client address recognisable for the per-visitor limits (REL-9, #8097).
  *
- * In production it checks the database role (REL-8, #8096). The check is not awaited, so a slow or
+ * In production the server stops when its public REST address is not set (RCB-29, #7608).
+ *
+ * In production it also checks the database role (REL-8, #8096). The check is not awaited, so a slow or
  * absent database does not delay the first request.
  */
 export async function register(): Promise<void> {
@@ -12,6 +14,8 @@ export async function register(): Promise<void> {
   const { watchForMissingAddresses } = await import('../lib/http/callerAddress');
   watchForMissingAddresses();
   if (process.env.NODE_ENV !== 'production') return;
+  const { exitWithoutPublicConfig } = await import('../lib/publicConfig');
+  exitWithoutPublicConfig();
   const { warnIfRoleCanWrite } = await import('../lib/db/roleCheck');
   void warnIfRoleCanWrite();
 }

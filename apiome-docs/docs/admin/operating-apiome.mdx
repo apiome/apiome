@@ -1835,6 +1835,33 @@ relay asks the DNS servers of the browse site's machine directly, so names that 
 file do not resolve, except the mock's. When a server redirects to another origin, only the `Accept`,
 `Accept-Language`, `Content-Type` and `User-Agent` headers the reader sent go along, never an API key.
 
+### Browse site addresses
+
+One browse site image serves every deployment. Only the base path is fixed when the image is built; the
+rest is read when the site starts:
+
+| Setting | Read | What it does |
+| --- | --- | --- |
+| `NEXT_PUBLIC_REST_API_BASE_URL` | When the site runs | **Required.** The REST API as visitors' browsers reach it, ending in `/v1`, such as `https://api.example.com/v1`. The pages give it to the browser, which loads specifications, exports, SDKs and badges from it. |
+| `APIOME_REST_INTERNAL_BASE_URL` | When the site runs | The REST API as the browse site's own server reaches it, such as `http://rest:8000/v1`. Unset uses the address above. |
+| `APIOME_MOCK_PUBLIC_BASE_URL` | When the site runs | The mock server as visitors reach it. Unset means the site has no mock. |
+| `BROWSE_CSP_CONNECT_SRC` | When the site runs | More origins for the [content security policy](#browse-site-security-headers). |
+| `NEXT_PUBLIC_BASE_PATH` | **When the image is built** | The sub-path the site is hosted under, such as `/browse`. Rebuild to change it. |
+
+**A production server does not start without `NEXT_PUBLIC_REST_API_BASE_URL`.** It exits with code `1`, and its log
+says `[apiome-browse] not started: NEXT_PUBLIC_REST_API_BASE_URL is not set`. Set it in the container's
+environment and start it again. Only `yarn dev` falls back to `http://localhost:8000/v1`.
+
+To host the site under a sub-path, pass it as a build argument, from the repository root:
+
+```bash
+docker build -f apiome-browse/Dockerfile --build-arg NEXT_PUBLIC_BASE_PATH=/browse -t apiome-browse:latest .
+docker run -d -p 3003:3003 --env-file .env.browse apiome-browse:latest
+```
+
+The image keeps the base path for the running site too. Leave `NEXT_PUBLIC_BASE_PATH` out of the container's
+environment: another value there, or an empty one, breaks the site's links and scripts.
+
 ### Browse site database role
 
 The browse site is public and only reads, so give it a database role that can do nothing else.
@@ -1873,7 +1900,7 @@ every response it sends carries these headers:
 | --- | --- |
 | `Content-Security-Policy` | `frame-ancestors 'none'`: no site may frame the browse site |
 | `X-Frame-Options` | `DENY`, the same for older browsers |
-| `Content-Security-Policy-Report-Only` | The full policy, below |
+| `Content-Security-Policy-Report-Only` | The full policy, below. Not sent with static files or with a `429` or `503` from the site's overload checks |
 | `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` (browsers ignore it over plain HTTP) |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
@@ -1888,9 +1915,9 @@ browse site only, images from the site, `https:` and the REST and mock origins, 
 (`connect-src`) to:
 
 - the browse site itself;
-- the origin of `NEXT_PUBLIC_REST_API_BASE_URL` (default `http://localhost:8000`): portal sign-in,
+- the origin of `NEXT_PUBLIC_REST_API_BASE_URL`: portal sign-in,
   search, exports and SDK downloads call it from the browser;
-- the origin of `APIOME_MOCK_PUBLIC_BASE_URL` (default `http://localhost:8775`);
+- the origin of `APIOME_MOCK_PUBLIC_BASE_URL`, when it is set;
 - every source in `BROWSE_CSP_CONNECT_SRC`.
 
 **Allow another origin.** When the console reports a blocked connection to an origin the browser
@@ -1904,10 +1931,8 @@ BROWSE_CSP_CONNECT_SRC="https://gateway.example.com wss://events.example.com"
 Only host sources are accepted (an origin, a `*.` wildcard host, a scheme such as `wss:`); an item
 holding a quote or `;` is dropped.
 
-**Set them before you build.** Next.js writes the headers into the build, so the policy uses the
-values of `NEXT_PUBLIC_REST_API_BASE_URL`, `APIOME_MOCK_PUBLIC_BASE_URL` and `BROWSE_CSP_CONNECT_SRC`
-at `next build`. Changing them on a running container changes the site but not its policy: rebuild
-the image. For the Docker image, put them in `apiome-browse/.env.production`, which the build reads.
+**Restart to change it.** The policy uses the values the site was started with, like the pages do (see
+[Browse site addresses](#browse-site-addresses)). There is no need to rebuild the image.
 
 **The editor comes from the browse site.** The code view, the Try It body editor and the response
 viewer use the Monaco editor. The browse site serves it from `/monaco-editor/<version>/vs/…`, out

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { loadMcpEndpointPage } from '../../../../../lib/db/routeLoaders';
+import { publicConfig } from '../../../../../lib/publicConfig';
 import { McpEndpointDetailClient } from './McpEndpointDetailClient';
 
 /** Nothing is rendered at build time; each page is cached from its first visit (RCB-30, #7609). */
@@ -21,7 +22,7 @@ export default async function McpEndpointDetailPage({
 
   // Browser-reachable REST base (ends in /v1); the badge helper reduces it to the origin the public
   // /mcp/badge/* route is served from.
-  const restApiBaseUrl = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
+  const { restApiBaseUrl } = publicConfig();
 
   return (
     <McpEndpointDetailClient

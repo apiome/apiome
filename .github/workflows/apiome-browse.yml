@@ -95,13 +95,14 @@ jobs:
           node apiome-browse/scripts/image-lockfile-check.mjs compare "$installed" yarn.lock
 
       # `next start` loads next.config.ts again, so an image can build and still not start. Any HTTP
-      # answer passes: there is no database here, so a page may answer 500.
+      # answer passes: there is no database here, so a page may answer 500. Browse does not start without
+      # its public REST address (RCB-29), which the image does not carry.
       - name: Check the image starts
         env:
           IMAGE: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
         run: |
           set -euo pipefail
-          container=$(docker run -d "$IMAGE")
+          container=$(docker run -d -e NEXT_PUBLIC_REST_API_BASE_URL=https://api.example.com/v1 "$IMAGE")
           trap 'docker rm -f "$container" > /dev/null' EXIT
           for _ in $(seq 1 30); do
             if docker exec "$container" node -e \

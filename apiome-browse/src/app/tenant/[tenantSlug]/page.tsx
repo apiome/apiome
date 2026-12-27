@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { loadTenantPage } from "../../../../lib/db/routeLoaders";
+import { publicConfig } from "../../../../lib/publicConfig";
 import { TenantClient } from "./TenantClient";
 import { ReaderProvider } from "../../components/ReaderProvider";
 import { ReaderStatus } from "../../components/ReaderStatus";
@@ -30,7 +31,13 @@ export default async function TenantPage({
           <ReaderStatus tenantSlug={tenantSlug} returnTo={`/tenant/${tenantSlug}`} />
         </ReaderProvider>
       </div>
-      <TenantClient tenant={tenant} projects={projects} products={products} tenantSlug={tenantSlug} />
+      <TenantClient
+        tenant={tenant}
+        projects={projects}
+        products={products}
+        tenantSlug={tenantSlug}
+        restApiBaseUrl={publicConfig().restApiBaseUrl}
+      />
     </>
   );
 }

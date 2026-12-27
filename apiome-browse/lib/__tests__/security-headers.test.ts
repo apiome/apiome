@@ -4,7 +4,7 @@ import {
   connectSources,
   isSafeCspSource,
   reportOnlyContentSecurityPolicy,
-  securityHeaderRules,
+  reportOnlyPolicyHeader,
   securityHeaders,
   urlOrigin,
   type SecurityHeader,
@@ -36,7 +36,8 @@ describe('next.config security headers (RCB-10, #7589)', () => {
     expect(header(headers, 'X-Content-Type-Options')).toBe('nosniff');
     expect(header(headers, 'Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(header(headers, 'Strict-Transport-Security')).toBe('max-age=63072000; includeSubDomains');
-    expect(header(headers, 'Content-Security-Policy-Report-Only')).toContain("default-src 'self'");
+    // Fixed in the build, so it must not name this deployment's addresses (RCB-29, #7608).
+    expect(header(headers, 'Content-Security-Policy-Report-Only')).toBeUndefined();
   });
 });
 
@@ -94,8 +95,9 @@ describe('connectSources', () => {
     ).toEqual(['https://api.example.com', 'https://mock.example.com']);
   });
 
-  it('falls back to the local defaults', () => {
+  it('falls back to the local defaults, but never in production (RCB-29, #7608)', () => {
     expect(connectSources({})).toEqual(['http://localhost:8000', 'http://localhost:8775']);
+    expect(connectSources({ NODE_ENV: 'production' })).toEqual([]);
   });
 
   it('adds BROWSE_CSP_CONNECT_SRC, once each, and drops unsafe items', () => {
@@ -131,12 +133,11 @@ describe('urlOrigin and isSafeCspSource', () => {
   });
 });
 
-describe('securityHeaders and securityHeaderRules', () => {
-  it('sends the full policy report-only and enforces frame denial', () => {
-    const headers = securityHeaders({ connectSrc: [] });
+describe('securityHeaders and reportOnlyPolicyHeader', () => {
+  it('enforces frame denial', () => {
+    const headers = securityHeaders();
     expect(headers.map((h) => h.key)).toEqual([
       'Content-Security-Policy',
-      'Content-Security-Policy-Report-Only',
       'X-Frame-Options',
       'Strict-Transport-Security',
       'X-Content-Type-Options',
@@ -147,12 +148,12 @@ describe('securityHeaders and securityHeaderRules', () => {
   });
 
   it('reads the origins and dev mode from the environment', () => {
-    const [rule] = securityHeaderRules({
+    const { key, value: policy } = reportOnlyPolicyHeader({
       NODE_ENV: 'development',
       NEXT_PUBLIC_REST_API_BASE_URL: 'https://api.example.com/v1',
       APIOME_MOCK_PUBLIC_BASE_URL: 'https://mock.example.com',
     });
-    const policy = header(rule.headers, 'Content-Security-Policy-Report-Only')!;
+    expect(key).toBe('Content-Security-Policy-Report-Only');
     expect(directive(policy, 'connect-src')).toBe(
       "connect-src 'self' https://api.example.com https://mock.example.com ws: wss:",
     );
