@@ -17,6 +17,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { readBodyCapped } from '../../../../../lib/http/readBodyCapped';
 import { feedbackRestUrl, isFeedbackSegment, isThreadId, type FeedbackAction } from '../../../../../lib/portal/feedback';
 import {
   isSameOriginPost,
@@ -83,9 +84,9 @@ export async function forwardFeedback(
 
   let body: string | undefined;
   if (method === 'POST') {
-    body = await request.text();
-    if (body.length > MAX_BODY_BYTES) return refuse(413, 'feedback-too-large', 'That message is too long.');
-    if (!body) body = '{}';
+    const text = await readBodyCapped(request, MAX_BODY_BYTES);
+    if (text === null) return refuse(413, 'feedback-too-large', 'That message is too long.');
+    body = text || '{}';
   }
 
   try {
