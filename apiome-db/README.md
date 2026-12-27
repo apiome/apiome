@@ -304,11 +304,12 @@ users create   --name --email (--password | --password-stdin | --random-password
                                             [--unverified] [--disabled]
 users list     [--all]
 users set-password <email|id> (--password | --password-stdin | --random-password)
-users delete   <email|id> [--hard]
+users delete   <email|id> [--hard]             --hard: only an account nothing refers to
 
 tenants create      --name [--slug] [--description] [--disabled] [--sample-creator <email|id>]
 tenants list        [--all]
 tenants delete      <slug|id> [--hard [--confirm-slug <slug>]]
+                                            --hard: purge one that is already soft-deleted
 tenants add-user    <slug|id> <email|id> [--admin]
 tenants remove-user <slug|id> <email|id> [--admin-only]
 tenants members     <slug|id>
@@ -332,6 +333,10 @@ does. It ends the user's sessions and releases their email address, phone number
 unused confirmation links, so the person can sign up again; that makes a new account, and the deleted
 one cannot be restored. To block someone and keep their account, disable it in the admin console.
 
+`users delete --hard` removes the row, and only when nothing refers to the account: no project, version,
+audit row or other record names it, and it administers no tenant. Otherwise it lists the tables that
+refer to it and deletes nothing.
+
 `api-keys create --scopes` takes a comma-separated list: `*` (full access, the default),
 `diff:read`, `lint:read`, `usage:ingest`, `registry:read`, `registry:write`, `pact:read`,
 `pact:publish`, `pact:verify`, `contracts:check`, `contracts:read`, `contracts:write`,
@@ -340,11 +345,31 @@ one cannot be restored. To block someone and keep their account, disable it in t
 In an interactive session, type a command without the `apiome-db` prefix; `help` lists them and
 `exit` leaves. With input piped in, each line runs as one command.
 
-`tenants delete --hard` is permanent and takes every row that cascades from the tenant: over 400
-tables can hold some. It first lists how many rows each table would lose, then asks you to type the
-tenant's slug. `--yes` does not confirm it; without a terminal, pass `--confirm-slug <slug>`. Run it
-without either to see the list and delete nothing. PostgreSQL still refuses to delete a tenant whose
-projects hold classes or other rows that do not cascade; nothing is deleted then. Use the soft delete.
+`tenants delete --hard` purges a tenant now instead of when its restore window ends. It is permanent and
+works only on a tenant that is already soft-deleted. It first lists how many rows each table would
+lose, then asks you to type the tenant's slug. `--yes` does not confirm it; without a terminal, pass
+`--confirm-slug <slug>`. Run it without either to see the list and delete nothing. A tenant with its own
+document bucket is only marked: apiome-rest deletes its files first, then its rows.
+
+#### How deleting works
+
+| What | Delete | Permanent delete |
+|------|--------|------------------|
+| Tenant | `tenants.deleted_at`; can be restored for `APIOME_TENANT_PURGE_GRACE_DAYS` (30) | `apiome.purge_tenant(uuid, integer)` (V514), by apiome-rest's daily job or `tenants delete --hard` |
+| User | `apiome.soft_delete_user(uuid)` (V512); the row stays, its identities are released; cannot be restored | Only an account nothing refers to: `users delete --hard` |
+| Project | `projects.deleted_at` | apiome-rest and apiome-ui, in a fixed order; refused while an audit row refers to it |
+
+`purge_tenant` deletes a bounded number of rows a call; commit and call it until it returns true. It reads
+the foreign keys to find the tenant's tables and to put every table before the ones it references, so
+it covers a new table by itself. Keys that do not cascade (`classes` → `versions`, `projects` → `users`
+and others) are kept on purpose: they stop a stray `DELETE`. When you add a table:
+
+- **It holds a tenant's data.** Give it a foreign key that leads to `tenants`. A table with a `tenant_id`
+  that the purge does not reach fails `test/purge-tenant.test.ts`, unless it is listed there with the
+  reason it outlives the tenant.
+- **It names a user as evidence** (who approved, who signed). Use `ON DELETE SET NULL` and keep the
+  person's name or email address in a `…_label` column. Use `ON DELETE CASCADE` only for the account's own
+  rows, such as sessions and preferences.
 
 #### Audit trail
 
@@ -357,7 +382,7 @@ tenant's hash chain, so administrators see them in **Access audit**.
 |--------|------------|-------|
 | `cli.user.created`, `cli.user.password_reset`, `cli.user.deleted` | `users create`, `set-password`, `delete` | none (`tenant_id` NULL) |
 | `cli.tenant.created`, `cli.tenant.sample_provisioned` | `tenants create`, `provision-sample` | the tenant's |
-| `cli.tenant.deleted` | `tenants delete` | the tenant's; with `--hard`, none, with the row counts in `detail` |
+| `cli.tenant.deleted` | `tenants delete` | the tenant's; with `--hard`, none, with the row counts in `detail`. The daily job's purges are in `apiome.tenant_purges` only |
 | `cli.member.added`, `cli.member.admin_granted` | `tenants add-user` | the tenant's |
 | `cli.member.removed`, `cli.member.admin_revoked` | `tenants remove-user` | the tenant's |
 | `cli.api_key.created`, `cli.api_key.revoked` | `api-keys create`, `revoke` | the tenant's |

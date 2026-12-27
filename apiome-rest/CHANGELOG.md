@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.987.13] - 2026-12-26
+
+### Added
+- **Deleted tenants are purged (RDB-13, #7782).** OpenAPI 1.799.13. Needs `apiome-db` 0.340.4 (`V514`).
+  - The daily job `retention_deleted_tenants` permanently deletes a tenant's rows
+    `APIOME_TENANT_PURGE_GRACE_DAYS` (30) after it was deleted.
+  - A probe consent keeps `approved_by_label` when its approver's account is erased.
+
 ## [1.987.12] - 2026-12-26
 
 ### Fixed

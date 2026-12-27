@@ -347,8 +347,8 @@ usersCmd
 
 usersCmd
   .command("delete <user>")
-  .description("Soft-delete a user and release their email, phone and sign-ins; --hard removes the row (user = email or id)")
-  .option("--hard", "Permanently delete instead of soft-deleting", false)
+  .description("Soft-delete a user and release their email, phone and sign-ins; --hard removes the row of an account nothing refers to (user = email or id)")
+  .option("--hard", "Permanently delete; refused when anything refers to the account", false)
   .action(async (user: string, opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
     await withClient(connectionOf(g), (client) =>
@@ -398,8 +398,8 @@ tenantsCmd
 
 tenantsCmd
   .command("delete <tenant>")
-  .description("Soft-delete (disable) a tenant; --hard removes the row (tenant = slug or id)")
-  .option("--hard", "Permanently delete the tenant and every row that cascades from it (lists the rows per table, then asks for the slug)", false)
+  .description("Soft-delete (disable) a tenant; --hard purges one that is already soft-deleted (tenant = slug or id)")
+  .option("--hard", "Purge a soft-deleted tenant and all its rows now (lists the rows per table, then asks for the slug)", false)
   .option("--confirm-slug <slug>", "With --hard: the tenant's slug, instead of typing it at the prompt (--yes is not enough)")
   .action(async (tenant: string, opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;

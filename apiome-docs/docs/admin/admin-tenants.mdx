@@ -98,14 +98,38 @@ revoked: create new ones. A deleted tenant's slug cannot be used for another ten
 
 You can restore for 30 days. Set `APIOME_TENANT_PURGE_GRACE_DAYS` (whole days, at least 1) to change
 that, with **the same value for the app and the REST API**. After that, **Restore** is turned off and
-the REST API's retention run permanently deletes the tenant's files from the
-[document store](./document-store.mdx#deleted-tenants): the original documents of its imports,
-rendered and frozen documents, and export downloads. The tenant's database rows are not erased
-automatically yet.
+the tenant is [purged](#what-a-purge-deletes).
 
 A tenant whose files have already been deleted cannot be restored, even inside that time. This applies
 to a tenant deleted before this release whose files the retention run had already removed. Restoring a
 tenant also revokes any key it still has, such as after `apiome-db tenants delete`.
+
+### What a purge deletes
+
+A purge is permanent. Once the 30 days are over, the REST API's worker deletes:
+
+- the tenant's files in the [document store](./document-store.mdx#deleted-tenants): the original
+  documents of its imports, rendered and frozen documents, and export downloads;
+- **every database row of the tenant**: projects, versions, members, keys, pacts, contracts, usage and
+  its access audit. A daily job, [`retention_deleted_tenants`](./data-retention.mdx#deleted-tenants),
+  does this in small steps.
+
+The people who were members keep their accounts. The tenant's slug becomes free again. One row in
+`apiome.tenant_purges` records the slug, when the purge ran and how many rows of each table it deleted.
+Backups made before the purge still hold the tenant until they are pruned.
+
+To purge a deleted tenant without waiting, run this on the server:
+
+```bash
+apiome-db tenants delete northwind-payments --hard
+```
+
+It lists how many rows each table would lose and asks you to type the slug. It refuses a tenant that is
+not deleted yet. Once a purge has begun, the tenant cannot be restored.
+
+A tenant with [its own bucket](./document-store.mdx) loses its files first, because its bucket
+settings are rows of the tenant. The command then only marks the tenant. The next document retention
+run deletes the files, and the next daily job deletes the rows.
 
 ## Manage members
 

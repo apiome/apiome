@@ -1380,10 +1380,12 @@ running worker, every submit waits the full time and then answers `202`.
 
 #### Retention jobs
 
-Nineteen of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
+Twenty of the scheduled jobs delete old rows. `retention_jobs` moves finished jobs out of
 `apiome.job` into `apiome.job_history` and prunes old history, with `APIOME_JOB_RETENTION_HOURS`
-(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other eighteen,
-`retention_<name>`, each call one of the database's purge functions once a day, in batches.
+(default `24`) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default `30`). The other nineteen,
+`retention_<name>`, each call one of the database's purge functions once a day, in batches. One of
+them, `retention_deleted_tenants`, permanently deletes
+[tenants that were deleted 30 days ago](./data-retention.mdx#deleted-tenants).
 [Data retention](./data-retention.mdx#what-is-kept-for-how-long) lists every one of them: the rows
 it deletes, how long they are kept and the setting.
 
@@ -1392,7 +1394,7 @@ A day after the scheduler first starts on this release, each purge starts deleti
 than its retention — everything those tables have kept since they were created. To keep more, raise
 the setting **before** you upgrade. To hold a purge back, turn its schedule off
 (`UPDATE apiome.job_schedule SET enabled = false WHERE name = 'retention_verification_evidence'`),
-or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all eighteen
+or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before the first start to create all nineteen
 turned off.
 :::
 
@@ -1527,8 +1529,8 @@ cannot use it. For a nullable column that is usually empty, use a partial index 
 the check can use it, and rows that leave the column empty cost nothing. The `apiome-db` schema test
 (`test/foreign-key-index-coverage.test.ts`, run in CI on a migrated database) fails on a foreign key with
 no usable index. The only exceptions are the references to `users` listed in
-`apiome-db/test/foreign-key-index-allowlist.json`. Users are hard-deleted only by `apiome-db users delete`,
-which accepts the scan.
+`apiome-db/test/foreign-key-index-allowlist.json`. Users are hard-deleted only by
+`apiome-db users delete --hard`, which accepts the scan.
 
 ### What the browse site and the public directory API cache
 

@@ -714,7 +714,7 @@ export async function deleteTenant(tenantId: string) {
  * @param options Page size and cursor.
  * @returns `{ success, tenants, hasMore, nextCursor, purgeAfterDays }`; each tenant carries
  *   `deleted_at`, `purge_after` (when the restore window ends) and `restorable` (false once the window
- *   has ended or the document store has been emptied for it).
+ *   has ended, the document store has been emptied for it, or its purge has begun).
  */
 export async function getDeletedTenants(options: AdminListOptions = {}) {
   try {
@@ -727,7 +727,8 @@ export async function getDeletedTenants(options: AdminListOptions = {}) {
         t.deleted_at,
         t.deleted_at + make_interval(days => $1::int) AS purge_after,
         t.deleted_at > CURRENT_TIMESTAMP - make_interval(days => $1::int)
-          AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id) AS restorable`,
+          AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id)
+          AND NOT EXISTS (SELECT 1 FROM apiome.tenant_purges g WHERE g.tenant_id = t.id) AS restorable`,
         from: 'FROM apiome.tenants t',
         where: ['t.deleted_at IS NOT NULL'],
         params: [days],
@@ -749,7 +750,8 @@ export async function getDeletedTenants(options: AdminListOptions = {}) {
  * Clears `deleted_at` and re-stamps `updated_at`, so the window starts again if it is deleted again.
  * Keys revoked by {@link deleteTenant} stay revoked. Keys still live are revoked here too: a workspace
  * deleted some other way (`apiome-db tenants delete`, or this console before #7811) kept them. A
- * workspace whose stored files have already been deleted cannot be restored.
+ * workspace whose stored files have already been deleted, or whose purge has begun (#7782), cannot be
+ * restored.
  *
  * @param tenantId The workspace.
  * @returns `{ success, message }`, or `{ success: false, error }` when the tenant is not deleted or
@@ -764,6 +766,7 @@ export async function restoreTenant(tenantId: string) {
          WHERE id = $1 AND deleted_at IS NOT NULL
            AND deleted_at > CURRENT_TIMESTAMP - make_interval(days => $2::int)
            AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = tenants.id)
+           AND NOT EXISTS (SELECT 1 FROM apiome.tenant_purges g WHERE g.tenant_id = tenants.id)
          RETURNING id`,
         [tenantId, tenantPurgeGraceDays()]
       );

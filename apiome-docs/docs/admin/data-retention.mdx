@@ -64,11 +64,49 @@ UPDATE apiome.job_schedule SET next_run_at = now() WHERE name = 'retention_expor
 | `retention_email_verification_tokens` | E-mail verification links, with the password an unfinished sign-up chose | Expired | `7` days | `APIOME_EMAIL_VERIFICATION_TOKEN_RETENTION_DAYS` |
 | `retention_quality_snapshots` | [Quality history](../build/quality-history.mdx) snapshots. The newest snapshot of each version is never deleted | Taken | `730` days | `APIOME_QUALITY_SNAPSHOT_RETENTION_DAYS` |
 
+| `retention_deleted_tenants` | Everything of a deleted tenant: see [Deleted tenants](#deleted-tenants) | Deleted | `30` days | `APIOME_TENANT_PURGE_GRACE_DAYS` |
+
 The four export schedules share one setting, which matches the 90 days the export history is
 kept. An export run is deleted by its start time whatever its status.
 
 A verification link is valid for 24 hours. A person who did not finish signing up within the
 retention after that signs up again.
+
+### Deleted tenants
+
+[Deleting a tenant](./admin-tenants.mdx#delete-and-restore-a-tenant) keeps its rows for 30 days, so that
+it can be restored. The schedule `retention_deleted_tenants` then deletes them for good. It works
+differently from the other purges:
+
+- It calls `apiome.purge_tenant` again and again. Each call deletes at most one batch of rows from at
+  most 25 tables, and commits. A purge that is interrupted goes on where it stopped.
+- The tables, and the order to empty them in, are read from the database's foreign keys. A run takes
+  up to 20 tenants and 2,000 calls; the next run does the rest.
+- If one tenant cannot be purged, the others still are. The job then ends as failed, with the
+  tenant's id in its error.
+- A tenant with its own document bucket waits until its files are deleted.
+
+`apiome.tenant_purges` keeps one row per purge. `completed_at` is empty while one is in progress.
+`rows_deleted` leaves out the few append-only tables, such as the Slate audit logs, whose rows the
+database lets go only together with their parent row:
+
+```sql
+SELECT tenant_slug, tenant_deleted_at, started_at, completed_at, rows_deleted
+  FROM apiome.tenant_purges ORDER BY started_at DESC;
+```
+
+Never delete from `apiome.tenants` directly. PostgreSQL refuses once the tenant has any class, and that
+is deliberate: some foreign keys do not cascade, so that a stray `DELETE` cannot take a tenant's work.
+
+:::caution Before you upgrade
+Tenants deleted more than 30 days ago are purged about a day after the scheduler first starts on
+this release. To keep them, raise `APIOME_TENANT_PURGE_GRACE_DAYS` before you upgrade.
+:::
+
+### Deleted users
+
+A deleted user's row stays, without the email address, phone number and sign-ins, so that a project
+still has its creator: see [Delete an account](./users.mdx#delete-an-account).
 
 ### Finished webhook deliveries keep no body and no token
 

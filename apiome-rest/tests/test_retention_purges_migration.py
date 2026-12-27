@@ -23,6 +23,10 @@ _MIGRATION = _SCRIPTS / "V502__retention_purges_7787.sql"
 #: Later scripts that add a scheduled purge in the V502 shape (V506: quality history, #7923).
 _LATER_PURGES = (_SCRIPTS / "V506__quality_snapshots_7923.sql",)
 
+#: Retention jobs that are more than one batched function: the job table's own, and deleted tenants,
+#: which are purged step by step (V514, #7782). Both are tested in tests/test_scheduled_jobs.py.
+_NOT_A_PURGE_FUNCTION = ("retention_jobs", "retention_deleted_tenants")
+
 _RUN = "11111111-1111-4111-8111-111111111111"
 
 
@@ -55,7 +59,7 @@ def _purge_calls() -> Dict[str, Tuple[str, Any]]:
     """Schedule name → the one statement its handler runs, for every purge job."""
     calls: Dict[str, Tuple[str, Any]] = {}
     for job in SCHEDULED_JOBS:
-        if job.lane_name != RETENTION_LANE or job.name == "retention_jobs":
+        if job.lane_name != RETENTION_LANE or job.name in _NOT_A_PURGE_FUNCTION:
             continue
         db = _RecordingDb()
         job.handler(db)
@@ -94,7 +98,7 @@ def test_a_negative_retention_never_reaches_the_database_and_the_function_clamps
     # #7787: four functions put their cutoff in the future on a negative argument.
     code = _code()
     for job in SCHEDULED_JOBS:
-        if job.lane_name != RETENTION_LANE or job.name == "retention_jobs":
+        if job.lane_name != RETENTION_LANE or job.name in _NOT_A_PURGE_FUNCTION:
             continue
         for setting in (
             "verification_evidence_retention_days",

@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, library items, imports, exports, governance, and MCP library surfaces.",
-    "version": "1.799.12",
+    "version": "1.799.13",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -266974,21 +266974,35 @@
               }
             ],
             "title": "Approved By",
-            "description": "User who granted it."
+            "description": "User who granted it; null once that user's account is erased."
+          },
+          "approved_by_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Probe Consent schema."
+              },
+              {
+                "type": "null",
+                "description": "Probe Consent schema."
+              }
+            ],
+            "title": "Approved By Label",
+            "description": "E-mail address of who granted it, as it was then. Always kept."
           },
           "approved_at": {
             "type": "string",
             "format": "date-time",
             "title": "Approved At",
             "description": "When it was granted.",
-            "example": "2026-12-27T03:15:40Z"
+            "example": "2026-12-27T03:34:37Z"
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
             "title": "Expires At",
             "description": "When it stops authorizing runs.",
-            "example": "2026-12-27T03:15:40Z"
+            "example": "2026-12-27T03:34:37Z"
           },
           "profiles_allowed": {
             "items": {

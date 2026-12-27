@@ -221,7 +221,12 @@ class ProbeConsentRecord(BaseModel):
     tenant_id: str = Field(description="Tenant that owns it.")
     target_id: str = Field(description="Verification target it authorizes probing.")
     ownership_declared: bool = Field(description="The grantor's ownership declaration.")
-    approved_by: Optional[str] = Field(default=None, description="User who granted it.")
+    approved_by: Optional[str] = Field(
+        default=None, description="User who granted it; null once that user's account is erased."
+    )
+    approved_by_label: Optional[str] = Field(
+        default=None, description="E-mail address of who granted it, as it was then. Always kept."
+    )
     approved_at: datetime = Field(description="When it was granted.")
     expires_at: datetime = Field(description="When it stops authorizing runs.")
     profiles_allowed: List[str] = Field(description="Profiles it authorizes.")
@@ -277,6 +282,7 @@ _CONSENT_COLUMNS = """
     target_id::text AS target_id,
     ownership_declared,
     approved_by::text AS approved_by,
+    approved_by_label,
     approved_at,
     expires_at,
     profiles_allowed,
@@ -356,6 +362,7 @@ def consent_record_from_row(
         target_id=str(row["target_id"]),
         ownership_declared=bool(row["ownership_declared"]),
         approved_by=row.get("approved_by"),
+        approved_by_label=row.get("approved_by_label"),
         approved_at=row["approved_at"],
         expires_at=row["expires_at"],
         profiles_allowed=list(row.get("profiles_allowed") or []),
@@ -506,7 +513,8 @@ def grant_consent(
         tenant_id: The caller's tenant.
         target: The target (already resolved in this tenant).
         grant: The validated grant body.
-        actor: The approving user; ``user_id`` is required (``approved_by`` is NOT NULL).
+        actor: The approving user; ``user_id`` is required (the database refuses a consent
+            without ``approved_by``, and fills ``approved_by_label`` from the user).
         now: The grant time.
 
     Returns:

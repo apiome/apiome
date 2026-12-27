@@ -2063,7 +2063,8 @@ class Settings(BaseSettings):
         ge=0,
         validation_alias=AliasChoices("APIOME_DOCUMENT_GC_GRACE_HOURS", "document_gc_grace_hours"),
     )
-    # How long a deleted tenant can be restored (RCU-7, #7811). Its stored files are kept that long.
+    # How long a deleted tenant can be restored (RCU-7, #7811). Its stored files and its rows are kept
+    # that long, then deleted for good (#7782).
     # apiome-ui reads the same variable for its restore window.
     tenant_purge_grace_days: int = Field(
         default=30,

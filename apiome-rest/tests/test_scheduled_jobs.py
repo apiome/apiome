@@ -164,9 +164,9 @@ def _record(monkeypatch, name: str, calls: List[str], result: Any = 1) -> None:
 def test_names_and_kinds_are_unique_and_shaped():
     names = [job.name for job in SCHEDULED_JOBS]
     kinds = [job.kind_name for job in SCHEDULED_JOBS]
-    assert len(set(names)) == len(names) == 40
+    assert len(set(names)) == len(names) == 41
     assert len(set(kinds)) == len(kinds)
-    assert len(scheduled_kinds()) == 40
+    assert len(scheduled_kinds()) == 41
     for job in SCHEDULED_JOBS:
         assert job.name.replace("_", "").isalnum() and job.name == job.name.lower()
         assert job.kind_name.startswith(("sweep.", "retention."))
@@ -175,14 +175,14 @@ def test_names_and_kinds_are_unique_and_shaped():
     assert scheduled_job("not_a_schedule") is None
 
 
-def test_the_table_is_the_twenty_one_sweeps_job_retention_and_the_eighteen_purges():
+def test_the_table_is_the_twenty_one_sweeps_job_retention_the_eighteen_purges_and_deleted_tenants():
     names = {job.name for job in SCHEDULED_JOBS}
     assert set(SWEEP_CALLS) <= names and len(SWEEP_CALLS) == 21
-    assert "retention_jobs" in names
+    assert {"retention_jobs", "retention_deleted_tenants"} <= names
     assert set(PURGES) | set(ARGLESS_PURGES) <= names
     # The nine purges nothing called, the eight V502 added (#7787), and V506's (#7923).
     assert len(PURGES) + len(ARGLESS_PURGES) == 9 + 8 + 1
-    assert len(names) == 21 + 1 + 18
+    assert len(names) == 21 + 1 + 18 + 1
 
 
 def test_sdk_regen_sweeps_with_the_worker_version(monkeypatch):
@@ -475,3 +475,54 @@ def test_job_retention_stops_after_its_batch_limit(monkeypatch):
     result = scheduled_job("retention_jobs").handler(db)
     assert len(db.calls) == JOB_RETENTION_MAX_BATCHES
     assert result["jobs_deleted"] == 10 * JOB_RETENTION_MAX_BATCHES
+
+
+# ── Deleted tenants (#7782) ─────────────────────────────────────────────────────────────────
+
+
+class TenantPurgeDb:
+    """Answers ``tenant_purges_due`` with ``steps``' tenants, and each purge after that many steps."""
+
+    def __init__(self, steps) -> None:
+        self.left = dict(steps)
+        self.calls: List[Tuple[str, Any]] = []
+
+    def execute_query(self, query: str, params: Any = None):
+        self.calls.append((query, params))
+        if "tenant_purges_due" in query:
+            return [{"tenant_id": tenant} for tenant in self.left]
+        tenant = params[0]
+        if self.left[tenant] is None:
+            raise RuntimeError("a key blocks the delete")
+        self.left[tenant] -= 1
+        return [{"done": self.left[tenant] <= 0}]
+
+
+def test_deleted_tenants_are_purged_step_by_step(monkeypatch):
+    monkeypatch.setattr(scheduled_jobs.settings, "tenant_purge_grace_days", 45)
+    monkeypatch.setattr(scheduled_jobs.settings, "retention_purge_batch_size", 500)
+    db = TenantPurgeDb({"t-1": 3, "t-2": 1})
+    assert scheduled_job("retention_deleted_tenants").handler(db) == {"tenants_purged": 2, "steps": 4}
+    assert db.calls[0][1] == (45, scheduled_jobs.TENANT_PURGE_MAX_TENANTS)
+    assert [params for _, params in db.calls[1:]] == [("t-1", 500)] * 3 + [("t-2", 500)]
+
+
+def test_no_deleted_tenant_means_one_query():
+    db = TenantPurgeDb({})
+    assert scheduled_job("retention_deleted_tenants").handler(db) == {"tenants_purged": 0, "steps": 0}
+    assert len(db.calls) == 1
+
+
+def test_a_tenant_that_cannot_be_purged_fails_the_job_after_the_others(caplog):
+    db = TenantPurgeDb({"t-1": None, "t-2": 2})
+    with pytest.raises(RuntimeError, match=r"1 tenant\(s\) could not be purged: t-1"):
+        scheduled_job("retention_deleted_tenants").handler(db)
+    assert db.left["t-2"] == 0
+    assert "tenant purge of t-1" in caplog.text
+
+
+def test_a_run_stops_at_its_step_limit(monkeypatch):
+    monkeypatch.setattr(scheduled_jobs, "TENANT_PURGE_MAX_STEPS", 5)
+    db = TenantPurgeDb({"t-1": 9, "t-2": 1})
+    assert scheduled_job("retention_deleted_tenants").handler(db) == {"tenants_purged": 0, "steps": 5}
+    assert db.left == {"t-1": 4, "t-2": 1}

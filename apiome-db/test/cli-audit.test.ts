@@ -46,12 +46,13 @@ function fakeClient(answer?: (sql: string) => { rows: unknown[]; rowCount: numbe
       return { rows: [{ id: USER_ID, email: "ada@example.com", name: "Ada" }], rowCount: 1 };
     }
     if (/FROM apiome\.tenants WHERE/.test(sql) && /SELECT id, slug/.test(sql)) {
-      return { rows: [{ id: TENANT_ID, slug: "acme-corp", name: "Acme" }], rowCount: 1 };
+      return { rows: [{ id: TENANT_ID, slug: "acme-corp", name: "Acme", deleted: true }], rowCount: 1 };
     }
     if (/FROM apiome\.api_keys WHERE/.test(sql) && /^\s*SELECT/.test(sql)) {
       return { rows: [{ id: "k1", name: "ci", key_prefix: "sk_abcd12345...", tenant_id: TENANT_ID }], rowCount: 1 };
     }
-    if (/FROM pg_constraint/.test(sql)) return { rows: [], rowCount: 0 };
+    if (/FROM pg_constraint|FROM apiome\.tenant_purge_steps/.test(sql)) return { rows: [], rowCount: 0 };
+    if (/purge_tenant\(/.test(sql)) return { rows: [{ purged: true }], rowCount: 1 };
     if (/provision_sample_project/.test(sql)) return { rows: [{ project_id: "p1" }], rowCount: 1 };
     if (/soft_delete_user/.test(sql)) return { rows: [{ deleted: true }], rowCount: 1 };
     if (/INSERT INTO apiome\.tenants/.test(sql)) return { rows: [{ id: TENANT_ID, slug: params[1] }], rowCount: 1 };
@@ -204,11 +205,15 @@ describe("admin commands write their audit row in the same transaction", () => {
     expect(auditRows(calls).map(({ tenantId, action, target }) => ({ tenantId, action, target }))).toEqual(rows);
 
     // One transaction, and every write (the audit rows among them) is inside it.
-    const begins = calls.flatMap((c, i) => (/^BEGIN$/.test(c.sql) ? [i] : []));
+    // (`tenants delete --hard` first reads the purge's plan in a transaction it rolls back.)
+    const begins = calls.flatMap((c, i) =>
+      /^BEGIN$/.test(c.sql) && calls.slice(i).find((d) => /^(COMMIT|ROLLBACK)$/.test(d.sql))?.sql === "COMMIT" ? [i] : [],
+    );
     const commits = calls.flatMap((c, i) => (/^COMMIT$/.test(c.sql) ? [i] : []));
     expect([begins.length, commits.length]).toEqual([1, 1]);
     calls.forEach((call, i) => {
-      if (!/^\s*(INSERT|UPDATE|DELETE)|provision_sample_project|soft_delete_user/.test(call.sql)) return;
+      if (!/^\s*(INSERT|UPDATE|DELETE)|provision_sample_project|soft_delete_user|purge_tenant\(/.test(call.sql)) return;
+      if (i < begins[0]! && calls.slice(i).find((d) => /^(COMMIT|ROLLBACK)$/.test(d.sql))?.sql === "ROLLBACK") return;
       expect(i, call.sql).toBeGreaterThan(begins[0]!);
       expect(i, call.sql).toBeLessThan(commits[0]!);
     });

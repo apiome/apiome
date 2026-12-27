@@ -338,7 +338,7 @@ export default function TenantManagementClient() {
         consequence:
           'Every member loses access now, and its API keys and MCP keys are revoked for good. ' +
           `Projects and versions are kept for ${purgeAfterDays} days, and you can restore the tenant from ` +
-          `Deleted tenants in that time. After ${purgeAfterDays} days its stored files are permanently deleted.`,
+          `Deleted tenants in that time. After ${purgeAfterDays} days it is permanently deleted, with everything in it.`,
         typeToConfirm: true,
         confirmLabel: 'Delete tenant',
       }),

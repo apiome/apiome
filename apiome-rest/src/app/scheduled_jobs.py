@@ -490,6 +490,55 @@ def _purge_job(slug: str, function: str, days_setting: Optional[str], default_da
     )
 
 
+#: Most tenants one run purges; the rest wait for the next run.
+TENANT_PURGE_MAX_TENANTS = 20
+
+#: Most ``purge_tenant`` steps one run takes, all tenants together. A tenant that needs more is
+#: finished by the next runs: the purge goes on where it stopped.
+TENANT_PURGE_MAX_STEPS = 2000
+
+
+def _purge_deleted_tenants(db: Any) -> Dict[str, int]:
+    """Permanently delete tenants whose restore window has ended (#7782, V514).
+
+    ``apiome.purge_tenant`` deletes a bounded number of rows a call and each call commits, so no
+    transaction is long. A tenant that fails is logged and does not stop the others.
+
+    Args:
+        db: Database handle.
+
+    Returns:
+        ``{"tenants_purged": n, "steps": s}``.
+
+    Raises:
+        RuntimeError: When a tenant could not be purged, after the others were, so that the job is
+            recorded as failed.
+    """
+    days = clamp_retention_days(settings.tenant_purge_grace_days, 30)
+    batch = max(1, int(settings.retention_purge_batch_size))
+    due = db.execute_query(
+        "SELECT tenant_id::text AS tenant_id FROM apiome.tenant_purges_due(%s, %s)",
+        (days, TENANT_PURGE_MAX_TENANTS),
+    )
+    purged = steps = 0
+    failed: List[str] = []
+    for tenant_id in [row["tenant_id"] for row in due or []]:
+        try:
+            while steps < TENANT_PURGE_MAX_STEPS:
+                steps += 1
+                rows = db.execute_query("SELECT apiome.purge_tenant(%s::uuid, %s) AS done", (tenant_id, batch))
+                if rows and rows[0]["done"]:
+                    purged += 1
+                    log.info("tenant %s permanently deleted", tenant_id)
+                    break
+        except Exception:
+            log.exception("tenant purge of %s", tenant_id)
+            failed.append(tenant_id)
+    if failed:
+        raise RuntimeError(f"{len(failed)} tenant(s) could not be purged: {', '.join(failed)}")
+    return {"tenants_purged": purged, "steps": steps}
+
+
 def _floor(setting: str, minimum: int) -> Callable[[Any], float]:
     """An interval read from ``setting`` and never below ``minimum`` seconds."""
     return lambda s: max(minimum, int(getattr(s, setting)))
@@ -823,6 +872,17 @@ SCHEDULED_JOBS: List[ScheduledJob] = [
         "quality_snapshot_retention_days",
         730,
         "Delete quality snapshots older than the retention, keeping each version's newest",
+    ),
+    ScheduledJob(
+        "retention_deleted_tenants",
+        "retention.deleted_tenants",
+        _purge_deleted_tenants,
+        _raw("retention_purge_interval_seconds"),
+        "Permanently delete tenants whose restore window has ended",
+        setting="APIOME_RETENTION_PURGE_INTERVAL_SECONDS",
+        disabled_interval=float(_DAY),
+        lane=RETENTION_LANE,
+        lease_seconds=300,
     ),
 ]
 

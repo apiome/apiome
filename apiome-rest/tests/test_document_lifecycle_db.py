@@ -16,6 +16,7 @@ Skips when no database with V406 is reachable. These tests commit; the fixture r
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator
 
@@ -151,6 +152,32 @@ def test_a_deleted_tenant_leaves_nothing_under_its_prefix(ctx) -> None:
     again = LifecycleReport()
     lc.purge_deleted_tenants(ctx["db"], ctx["store"], LifecycleOptions(tenant_grace=timedelta(hours=1)), again)
     assert again.tenants_purged == 0
+
+
+def test_files_of_a_tenant_whose_rows_are_already_purged_are_deleted(ctx) -> None:
+    """`apiome-db tenants delete --hard` erases the rows first; the files follow, whatever the grace (#7782)."""
+    if not _one(ctx, "SELECT to_regclass('apiome.tenant_purges') AS t").get("t"):
+        pytest.skip("V514 not applied")
+    gone = str(uuid.uuid4())
+    ctx["store"].put(gone, b"left behind")
+    _one(
+        ctx,
+        "INSERT INTO apiome.tenant_purges (tenant_id, tenant_slug, tenant_deleted_at, completed_at) "
+        "VALUES (%s::uuid, %s, now(), now())",
+        (gone, f"gone-{gone}"),
+    )
+    options = LifecycleOptions(tenant_grace=timedelta(days=30))
+    try:
+        report = LifecycleReport()
+        lc.purge_deleted_tenants(ctx["db"], ctx["store"], options, report)
+        assert report.tenants_purged == 1 and report.tenant_objects_deleted == 1
+        assert not (ctx["store"].root / ctx["store"].tenant_prefix(gone)).exists()
+        again = LifecycleReport()
+        lc.purge_deleted_tenants(ctx["db"], ctx["store"], options, again)
+        assert again.tenants_purged == 0
+    finally:
+        for table in ("tenant_purges", "document_tenant_purges", "document_lifecycle_events"):
+            _one(ctx, f"DELETE FROM apiome.{table} WHERE tenant_id::text = %s", (gone,))
 
 
 def test_a_tenant_inside_the_grace_period_is_kept(ctx) -> None:

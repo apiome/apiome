@@ -86,6 +86,8 @@ describe('restoreTenant', () => {
     expect(mockClientQuery.mock.calls[1][1]).toEqual(['t-1', 30]);
     // A workspace whose files are already deleted is not restored.
     expect(restore).toContain('NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = tenants.id)');
+    // Nor one that is being purged (#7782).
+    expect(restore).toContain('NOT EXISTS (SELECT 1 FROM apiome.tenant_purges g WHERE g.tenant_id = tenants.id)');
     // Keys of a workspace deleted some other way do not come back to life.
     expect(apiKeys).toContain('UPDATE apiome.api_keys SET deleted_at = CURRENT_TIMESTAMP, enabled = false');
     expect(apiKeys).toContain('WHERE tenant_id = $1 AND deleted_at IS NULL');
@@ -117,7 +119,8 @@ describe('getDeletedTenants', () => {
     expect(flat(mockQuery.mock.calls[0][0])).toContain('WHERE t.deleted_at IS NOT NULL');
     expect(mockQuery.mock.calls[0][1]?.[0]).toBe(45);
     expect(flat(mockQuery.mock.calls[0][0])).toContain(
-      'AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id) AS restorable',
+      'AND NOT EXISTS (SELECT 1 FROM apiome.document_tenant_purges p WHERE p.tenant_id = t.id) ' +
+        'AND NOT EXISTS (SELECT 1 FROM apiome.tenant_purges g WHERE g.tenant_id = t.id) AS restorable',
     );
   });
 });

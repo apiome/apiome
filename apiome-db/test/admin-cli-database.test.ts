@@ -227,11 +227,21 @@ describe.skipIf(!SCHEMA_TEST_URL)("admin CLI on a migrated database (RDB-11)", (
     expect(created.code, created.stderr).toBe(0);
     await runCli(["tenants", "add-user", "gone", "ada@example.com", "--admin", "--database-url", db.url]);
 
+    // Only a tenant that is already soft-deleted can be purged (#7782).
+    const live = await runCli(["tenants", "delete", "gone", "--hard", "--confirm-slug", "gone", "--database-url", db.url]);
+    expect(live.code).not.toBe(0);
+    expect(live.stderr).toContain("Tenant gone is not deleted");
+    expect((await runCli(["--yes", "tenants", "delete", "gone", "--database-url", db.url])).code).toBe(0);
+
     const refused = await runCli(["tenants", "delete", "gone", "--hard", "--yes", "--database-url", db.url]);
     expect(refused.code).not.toBe(0);
     expect(refused.stderr).toMatch(/apiome\.tenant_users +1/);
-    expect(refused.stderr).toMatch(/apiome\.access_audit +2/);
+    expect(refused.stderr).toMatch(/apiome\.access_audit +3/);
     expect(refused.stderr).toContain("--confirm-slug gone");
+    await withDatabase(db.url, async (client) => {
+      // Asking does not begin the purge: the tenant could still be restored.
+      expect((await client.query("SELECT 1 FROM apiome.tenant_purges")).rowCount).toBe(0);
+    });
 
     const done = await runCli(["tenants", "delete", "gone", "--hard", "--confirm-slug", "gone", "--database-url", db.url]);
     expect(done.code, done.stderr).toBe(0);
@@ -245,7 +255,25 @@ describe.skipIf(!SCHEMA_TEST_URL)("admin CLI on a migrated database (RDB-11)", (
     });
   }, 120_000);
 
-  it("the row list reaches tables that hang off the tenant through other tables", async () => {
+  it("users delete --hard refuses an account something refers to, and removes one that owns nothing", async () => {
+    const owner = await runCli(["--yes", "users", "delete", "ada@example.com", "--hard", "--database-url", db.url]);
+    expect(owner.code).not.toBe(0);
+    expect(owner.stderr).toMatch(/cannot be hard-deleted.*apiome\.projects \(\d+\)/);
+    expect(owner.stderr).toMatch(/apiome\.tenant_administrators \(\d+\)/);
+
+    const created = await runCli([
+      "users", "create", "--name", "Nobody", "--email", "nobody@example.com", "--random-password", "--database-url", db.url,
+    ]);
+    expect(created.code, created.stderr).toBe(0);
+    const gone = await runCli(["--yes", "users", "delete", "nobody@example.com", "--hard", "--database-url", db.url]);
+    expect(gone.code, gone.stderr).toBe(0);
+    await withDatabase(db.url, async (client) => {
+      expect((await client.query("SELECT 1 FROM apiome.users WHERE email = 'nobody@example.com'")).rowCount).toBe(0);
+    });
+  }, 120_000);
+
+  it("the row list reaches tables that hang off the tenant through other tables, and all of them are purged", async () => {
+    expect((await runCli(["--yes", "tenants", "delete", "acme-corp", "--database-url", db.url])).code).toBe(0);
     const run = await runCli(["tenants", "delete", "acme-corp", "--hard", "--database-url", db.url]);
     expect(run.code).not.toBe(0);
     const expected = await withDatabase(db.url, async (client) => {
@@ -260,5 +288,18 @@ describe.skipIf(!SCHEMA_TEST_URL)("admin CLI on a migrated database (RDB-11)", (
     expect(Number(expected.schemas)).toBeGreaterThan(0);
     expect(run.stderr).toMatch(new RegExp(`apiome\\.versions +${expected.versions}\\n`));
     expect(run.stderr).toMatch(new RegExp(`apiome\\.class_schema +${expected.schemas}\\n`));
-  }, 60_000);
+    expect(run.stderr).toMatch(/apiome\.classes +\d+\n/); // does not cascade from its version
+
+    const done = await runCli(["--json", "tenants", "delete", "acme-corp", "--hard", "--confirm-slug", "acme-corp", "--database-url", db.url]);
+    expect(done.code, done.stderr).toBe(0);
+    expect(JSON.parse(done.stdout)).toMatchObject({ slug: "acme-corp", deleted: "hard" });
+    await withDatabase(db.url, async (client) => {
+      const left = await client.query(
+        `SELECT (SELECT count(*) FROM apiome.tenants WHERE slug = 'acme-corp')::int AS tenants,
+                (SELECT count(*) FROM apiome.tenant_purges WHERE tenant_slug = 'acme-corp' AND completed_at IS NOT NULL)::int AS purges,
+                (SELECT count(*) FROM apiome.users WHERE email = 'ada@example.com')::int AS owner`,
+      );
+      expect(left.rows).toEqual([{ tenants: 0, purges: 1, owner: 1 }]);
+    });
+  }, 120_000);
 });
