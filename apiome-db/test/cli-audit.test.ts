@@ -53,6 +53,7 @@ function fakeClient(answer?: (sql: string) => { rows: unknown[]; rowCount: numbe
     }
     if (/FROM pg_constraint/.test(sql)) return { rows: [], rowCount: 0 };
     if (/provision_sample_project/.test(sql)) return { rows: [{ project_id: "p1" }], rowCount: 1 };
+    if (/soft_delete_user/.test(sql)) return { rows: [{ deleted: true }], rowCount: 1 };
     if (/INSERT INTO apiome\.tenants/.test(sql)) return { rows: [{ id: TENANT_ID, slug: params[1] }], rowCount: 1 };
     if (/INSERT INTO apiome\.users/.test(sql)) return { rows: [{ id: USER_ID }], rowCount: 1 };
     if (/INSERT INTO apiome\.api_keys/.test(sql)) return { rows: [{ id: "k1", scopes: ["*"] }], rowCount: 1 };
@@ -207,7 +208,7 @@ describe("admin commands write their audit row in the same transaction", () => {
     const commits = calls.flatMap((c, i) => (/^COMMIT$/.test(c.sql) ? [i] : []));
     expect([begins.length, commits.length]).toEqual([1, 1]);
     calls.forEach((call, i) => {
-      if (!/^\s*(INSERT|UPDATE|DELETE)|provision_sample_project/.test(call.sql)) return;
+      if (!/^\s*(INSERT|UPDATE|DELETE)|provision_sample_project|soft_delete_user/.test(call.sql)) return;
       expect(i, call.sql).toBeGreaterThan(begins[0]!);
       expect(i, call.sql).toBeLessThan(commits[0]!);
     });

@@ -347,7 +347,7 @@ usersCmd
 
 usersCmd
   .command("delete <user>")
-  .description("Soft-delete (disable) a user; --hard removes the row (user = email or id)")
+  .description("Soft-delete a user and release their email, phone and sign-ins; --hard removes the row (user = email or id)")
   .option("--hard", "Permanently delete instead of soft-deleting", false)
   .action(async (user: string, opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;

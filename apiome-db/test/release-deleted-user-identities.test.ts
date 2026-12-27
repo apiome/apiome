@@ -1,7 +1,7 @@
 /**
  * Structural assertions over V319: deleting an account releases its email address and sign-in
- * identities, so the person can sign up again. DB-free contract tests; apiome-ui's `deleteUser`
- * (`apiome-ui/lib/db/admin-helper.ts`) does the same for each new deletion.
+ * identities, so the person can sign up again. DB-free contract tests; for each new deletion
+ * `apiome.soft_delete_user` (V512) does the same and more, see `soft-delete-user.test.ts`.
  */
 
 import fs from "node:fs/promises";

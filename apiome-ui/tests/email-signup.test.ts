@@ -1,8 +1,9 @@
 /**
- * Email sign-up — the pure parts (SGN-1.1, #5650): availability, tokens, link states and the two
+ * Email sign-up — the pure parts (SGN-1.1, #5650): availability, tokens, link states and the
  * emails.
  */
 import {
+  buildAccountDisabledEmail,
   buildAccountExistsEmail,
   buildVerificationEmail,
   classifyVerificationToken,
@@ -99,6 +100,17 @@ describe('the verification email', () => {
 
   it('greets plainly with no name', () => {
     expect(buildVerificationEmail({ name: '  ', link: 'https://a.dev/x' }).text).toMatch(/^Hello,/);
+  });
+});
+
+describe('the account-disabled email', () => {
+  it('says the account is disabled, and never carries a verification link', () => {
+    const message = buildAccountDisabledEmail({ name: '<b>Ada</b>', signInUrl: 'https://app.apiome.dev/login' });
+    expect(message.subject).toBe('Your Apiome account is disabled');
+    expect(message.text).toContain('this account is disabled');
+    expect(message.text).toContain('https://app.apiome.dev/login');
+    expect(message.text).not.toContain('/signup/verify');
+    expect(message.html).not.toContain('<b>Ada');
   });
 });
 

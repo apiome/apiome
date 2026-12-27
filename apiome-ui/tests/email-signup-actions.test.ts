@@ -141,11 +141,19 @@ describe('startEmailSignup', () => {
     expect(mockSendSignupEmail.mock.calls[0][1].subject).toBe('Confirm your email for Apiome');
   });
 
-  it('sends nothing for a disabled account, and still answers ok', async () => {
-    mockFindSignupAccount.mockResolvedValue({ ...NEW_ACCOUNT, verified: true, enabled: false });
-    await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: true });
-    expect(mockSendSignupEmail).not.toHaveBeenCalled();
-  });
+  it.each([true, false])(
+    'answers a disabled account (verified: %s) like a new address, and tells only the owner it is disabled',
+    async (verified) => {
+      mockFindSignupAccount.mockResolvedValue({ ...NEW_ACCOUNT, verified, enabled: false });
+      await expect(startEmailSignup(GOOD)).resolves.toEqual({ ok: true });
+      expect(mockCreateUser).not.toHaveBeenCalled();
+      expect(mockIssueVerificationToken).not.toHaveBeenCalled();
+      expect(mockSendSignupEmail).toHaveBeenCalledTimes(1);
+      const [to, message] = mockSendSignupEmail.mock.calls[0];
+      expect(to).toBe('ada@example.com');
+      expect(message.subject).toBe('Your Apiome account is disabled');
+    }
+  );
 
   it('treats a lost race on the unique email as an existing address', async () => {
     mockFindSignupAccount.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...NEW_ACCOUNT, verified: true });
