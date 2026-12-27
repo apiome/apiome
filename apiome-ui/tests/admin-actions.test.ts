@@ -25,6 +25,8 @@ jest.mock('../lib/db/admin-helper', () => {
     'createTenant',
     'updateTenant',
     'deleteTenant',
+    'getDeletedTenants',
+    'restoreTenant',
     'addUserToTenant',
     'removeUserFromTenant',
     'addTenantAdministrator',
@@ -73,7 +75,7 @@ beforeEach(() => {
 
 describe('admin console actions', () => {
   test('wrap every admin-helper function the console uses', () => {
-    expect(NAMES.length).toBe(41);
+    expect(NAMES.length).toBe(43);
   });
 
   test.each(NAMES)('%s refuses without the super-admin session', async (name) => {

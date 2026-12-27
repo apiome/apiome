@@ -175,6 +175,7 @@ Done when an anonymous caller cannot exhaust, script or see into what belongs to
 | 87 | ✅ [#7839](https://github.com/apiome/apiome/issues/7839) | M | R21.8 · ui | Y | Home shows data of suspended memberships and disabled workspaces (RCU-35). |
 | 88 | ✅ [#7562](https://github.com/apiome/apiome/issues/7562) | S | R21.9 · rest | Y | A webhook test run gives any member with `pacts:create` the stored secrets (RCH-39). Decided 2026-12-05: saved webhooks only. |
 | 89 | ✅ [#7532](https://github.com/apiome/apiome/issues/7532) | S | R21.10 · rest | N | Webhook delivery logs show secrets sent in headers with ordinary names (RCH-9). After #7562, in the same code. |
+| 143 | ✅ [#8244](https://github.com/apiome/apiome/issues/8244) | S | R21.13 · ui · rest | Y | Search engines may crawl the UI and the REST API: `robots.txt` and `noindex` on both; Browse stays open. Added 2026-12-25, an exception to the freeze decided by the owner. |
 
 > **Checkpoint:** No caller can use up another workspace's mock, quota or MCP server; no key or secret reaches a URL or a log; from outside, only the public endpoints answer.
 
@@ -191,7 +192,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 94 | ✅ [#7671](https://github.com/apiome/apiome/issues/7671) | S | R23.5 · cli | Y | `pact setup --write-secrets` copies the caller's own key into every linked repository without asking (RCC-6). |
 | 95 | ✅ [#7673](https://github.com/apiome/apiome/issues/7673) | S | R23.6 · cli | Y | URLs that carry secrets are printed and sent to Apiome (RCC-8). |
 | 96 | ✅ [#7675](https://github.com/apiome/apiome/issues/7675) | S | R23.7 · cli | Y | `install.sh` installs whatever is on `main`, not the latest release (RCC-10). Before the gate: 1.0 is installed with it. |
-| 97 | ⬜ [#7732](https://github.com/apiome/apiome/issues/7732) | M | R23.8 · mock | Y | Outbound calls: DNS can change after the check, and a slow DNS server stalls the mock (RMK-8). |
+| 97 | ✅ [#7732](https://github.com/apiome/apiome/issues/7732) | M | R23.8 · mock | Y | Outbound calls: DNS can change after the check, and a slow DNS server stalls the mock (RMK-8). |
 | 98 | ⬜ [#7734](https://github.com/apiome/apiome/issues/7734) | M | R23.9 · mock | N | Anyone can trigger callbacks with their own payload, and `..` escapes the allowed paths (RMK-10). After #7732, in the same code. |
 | 99 | ✅ [#7730](https://github.com/apiome/apiome/issues/7730) | M | R23.10 · mock | Y | Consumer capture needs an API key; without one, only from an allow-list that starts empty (RMK-6). Decided 2026-12-05. |
 | 100 | ✅ [#7531](https://github.com/apiome/apiome/issues/7531) | S | R23.11 · rest | Y | A cache purge accepts another workspace's release (RCH-8). |
@@ -199,7 +200,7 @@ Done when no open finding leaks a secret, crosses workspaces, loses data or brea
 | 102 | ✅ [#7560](https://github.com/apiome/apiome/issues/7560) | S | R23.13 · rest | Y | The size limit on fetched documents is checked only after the whole answer is in memory (RCH-37). |
 | 103 | ⬜ [#7828](https://github.com/apiome/apiome/issues/7828) | M | R23.14 · ui | Y | Anyone can sign up with someone else's address and block their Google or GitHub sign-in (RCU-24). |
 | 104 | ⬜ [#7808](https://github.com/apiome/apiome/issues/7808) | M | R23.15 · ui | Y | Deleting a user can leave a workspace with no administrator (RCU-4). With the owner decisions on #7782 and #7776: accounts are disabled, not deleted. |
-| 105 | ⬜ [#7811](https://github.com/apiome/apiome/issues/7811) | S | R23.16 · ui | Y | Deleting a workspace leaves its keys, versions and memberships in place, against what the dialog says (RCU-7). After #7785, which decides what a disabled workspace hides. |
+| 105 | ✅ [#7811](https://github.com/apiome/apiome/issues/7811) | S | R23.16 · ui | Y | Deleting a workspace leaves its keys, versions and memberships in place, against what the dialog says (RCU-7). After #7785, which decides what a disabled workspace hides. |
 | 106 | ✅ [#7542](https://github.com/apiome/apiome/issues/7542) | M | R23.18 · rest | Y | Merge and rollback drop paths, operations and shared parts from the new revision (RCH-19). Decided 2026-12-05: they must carry everything. After #7541, in the same code. |
 | 107 | ✅ [#7549](https://github.com/apiome/apiome/issues/7549) | S | R23.19 · rest | Y | The OpenAPI import worker has no time limit and can hang for good (RCH-26). |
 | 108 | ✅ [#7687](https://github.com/apiome/apiome/issues/7687) | M | R23.20 · cli | Y | Import: query strings in path keys are dropped, and distinct operations collapse into one (RCC-22). |

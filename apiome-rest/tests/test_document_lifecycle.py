@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
@@ -53,6 +53,7 @@ class FakeDb:
         self.flagged: List[str] = []
         self.stale: List[str] = []
         self.reindexed: set = set()
+        self.cutoffs: Dict[str, Any] = {}
 
     # objects ------------------------------------------------------------------------------
     def add(self, object_id: str, data: bytes, *, tenant: str = TENANT, refs: int = 0, roles=(), backend="db") -> str:
@@ -72,7 +73,9 @@ class FakeDb:
     def document_object_ids_for_versions(self, version_ids):
         return sorted({link["object_id"] for link in self.links if link["version_id"] in version_ids})
 
-    def list_unreferenced_document_objects(self, *, cutoff, object_ids=None, limit=500):
+    def list_unreferenced_document_objects(self, *, cutoff, object_ids=None, tenant_cutoff=None, limit=500):
+        if tenant_cutoff is not None:
+            self.cutoffs["unreferenced_tenant"] = tenant_cutoff
         rows = [o for o in self.objects.values() if o["ref_count"] == 0]
         if object_ids is not None:
             rows = [o for o in rows if o["id"] in object_ids]
@@ -95,6 +98,7 @@ class FakeDb:
         return out
 
     def list_purgeable_tenants(self, *, cutoff, limit=20):
+        self.cutoffs["purgeable_tenants"] = cutoff
         return [t for t in self.tenants if t["id"] not in self.purged_tenants]
 
     def tenant_document_object_ids(self, tenant_id):
@@ -299,9 +303,10 @@ class TestRun:
         assert "orphan" in db.objects
 
     def test_options_follow_the_settings(self):
-        cfg = SimpleNamespace(document_gc_grace_hours=2.5, document_integrity_sample=7)
+        cfg = SimpleNamespace(document_gc_grace_hours=2.5, document_integrity_sample=7, tenant_purge_grace_days=45)
         options = LifecycleOptions.from_settings(cfg)
         assert options.grace == timedelta(hours=2.5) and options.integrity_sample == 7
+        assert options.tenant_grace == timedelta(days=45)
         assert options.gc and not options.integrity_all and not options.dry_run
 
 
@@ -309,6 +314,13 @@ class TestRun:
 
 
 class TestTenants:
+    def test_a_deleted_tenants_files_wait_for_the_restore_window(self, db, store):
+        """Neither pass may delete a restorable tenant's files after the 24-hour object grace (#7811)."""
+        lc.run_document_lifecycle(db, LifecycleOptions(integrity_sample=0), store=store, **_no_lock_options())
+        for cutoff in (db.cutoffs["unreferenced_tenant"], db.cutoffs["purgeable_tenants"]):
+            age = datetime.now(timezone.utc) - cutoff
+            assert timedelta(days=30) <= age < timedelta(days=30, minutes=1)
+
     def test_a_deleted_tenant_leaves_nothing_under_its_prefix(self, db, store):
         _stored(db, store, "o1", b"one")
         _stored(db, store, "o2", b"two")
